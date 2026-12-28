@@ -40,8 +40,10 @@ pub fn fetch_text(url: &str) -> Result<String, String> {
         .get(url)
         .send()
         .and_then(|response| response.error_for_status())
-        .map_err(|error| error.to_string())?;
-    response.text().map_err(|error| error.to_string())
+        .map_err(|error| lattice_core::http::error_chain(&error))?;
+    response
+        .text()
+        .map_err(|error| lattice_core::http::error_chain(&error))
 }
 
 /// Read the first of `urls` that answers, in order (a feed's home, then the
@@ -72,14 +74,14 @@ pub fn download(url: &str, mut progress: impl FnMut(Option<f32>)) -> Result<Vec<
         .get(url)
         .send()
         .and_then(|response| response.error_for_status())
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| lattice_core::http::error_chain(&error))?;
     let total = response.content_length().filter(|total| *total > 0);
     let mut bytes = Vec::with_capacity(total.unwrap_or(0) as usize);
     let mut chunk = vec![0; 64 * 1024];
     loop {
         let read = response
             .read(&mut chunk)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| lattice_core::http::error_chain(&error))?;
         if read == 0 {
             break;
         }

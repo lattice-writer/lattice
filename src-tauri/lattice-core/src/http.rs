@@ -2,7 +2,12 @@
 //! string and proxy use are chosen in one place. Callers add what is specific
 //! to them (a redirect policy, a connect timeout) on the returned builder.
 
+#[cfg(target_os = "macos")]
+mod macos_proxy;
+
+use hyper_util::client::proxy::matcher::Matcher;
 use reqwest::blocking::{Client, ClientBuilder};
+use std::error::Error;
 use std::sync::Once;
 use std::time::Duration;
 
@@ -24,14 +29,59 @@ pub fn install_tls_provider() {
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn blocking_builder() -> ClientBuilder {
     install_tls_provider();
-    Client::builder()
+    let builder = Client::builder();
+    #[cfg(target_os = "macos")]
+    let builder = builder.proxy(system_proxy());
+    builder
 }
 
 /// An async client builder, the only way to start one.
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn async_builder() -> reqwest::ClientBuilder {
     install_tls_provider();
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder();
+    #[cfg(target_os = "macos")]
+    let builder = builder.proxy(system_proxy());
+    builder
+}
+
+/// Stands in for reqwest's own reading of the system proxy, which knows no
+/// PAC file or exceptions list (`macos_proxy.rs`). `no_proxy()` removes it.
+#[cfg(target_os = "macos")]
+fn system_proxy() -> reqwest::Proxy {
+    reqwest::Proxy::custom(|url| macos_proxy::route(url.as_str()))
+}
+
+/// The rules every client here follows for `url`, for a connection reqwest
+/// does not make (the Overleaf websocket). May block while a PAC file runs.
+pub(crate) fn proxies_for(url: &str) -> Matcher {
+    #[cfg(target_os = "macos")]
+    return match macos_proxy::route(url) {
+        Some(proxy) => Matcher::builder().all(proxy).build(),
+        None => Matcher::builder().build(),
+    };
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = url;
+        Matcher::from_system()
+    }
+}
+
+/// `error` with everything under it. reqwest's own text stops at "error
+/// sending request for url (…)", which does not say whether a name did not
+/// resolve, a proxy refused or a certificate was rejected.
+pub fn error_chain(error: &dyn Error) -> String {
+    let mut text = error.to_string();
+    let mut under = error.source();
+    while let Some(source) = under {
+        let cause = source.to_string();
+        if !text.contains(&cause) {
+            text.push_str(": ");
+            text.push_str(&cause);
+        }
+        under = source.source();
+    }
+    text
 }
 
 /// A blocking client builder with an overall per-request deadline.

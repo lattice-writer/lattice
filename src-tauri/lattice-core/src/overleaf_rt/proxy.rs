@@ -26,6 +26,19 @@ const MAX_ANSWER: usize = 8 * 1024;
 pub(super) trait Transport: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Transport for T {}
 
+/// The websocket's TLS settings: certificates are checked by the operating
+/// system's verifier, as reqwest's are (`http.rs`). tokio-tungstenite's own
+/// default trusts only the bundled webpki roots, which rejects a network whose
+/// root CA is installed in the system store (a corporate or school proxy).
+pub(super) fn system_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
+    use rustls_platform_verifier::ConfigVerifierExt;
+    // The verifier builds its config on the process-default crypto provider.
+    crate::http::install_tls_provider();
+    rustls::ClientConfig::with_platform_verifier()
+        .map(Arc::new)
+        .map_err(|e| format!("Could not load the system's trusted certificates: {e}"))
+}
+
 /// A byte stream to `origin` (an `http(s)://` address, the scheme proxy rules
 /// are written against), tunneled where `proxies` names one for it. TLS to
 /// `origin` itself is the caller's; `tls` is for an `https://` proxy.

@@ -19,12 +19,11 @@ pub(super) fn handshake_blocking(
     let client = crate::http::blocking_as(USER_AGENT, Duration::from_secs(20))
         .build()
         .map_err(|e| format!("Could not build the HTTP client: {e}"))?;
-    let response = client
-        .get(&url)
-        .header("Cookie", cookie)
-        .header("Origin", origin)
-        .send()
-        .map_err(|e| format!("Could not reach Overleaf ({e})."))?;
+    let response =
+        client.get(&url).header("Cookie", cookie).header("Origin", origin).send().map_err(|e| {
+            let e = crate::http::error_chain(&e);
+            format!("Could not reach Overleaf ({e}).")
+        })?;
     let status = response.status();
     let final_url = response.url().to_string();
     let handed_back: Vec<String> = (response.headers().get_all(reqwest::header::SET_COOKIE).iter())

@@ -7,6 +7,7 @@ use super::account::{ensure_user_id, load_session, normalize_host, SessionFile};
 use super::files::{retain_syncable, BuildPdf, OverleafIgnore};
 use super::link::{load_state, SyncState, PAUSED};
 use super::retry_after::retry_after;
+use crate::http::error_chain;
 use crate::overleaf_rt::{SESSION_EXPIRED, USER_AGENT};
 use crate::util::err;
 use crate::wide_event;
@@ -137,7 +138,10 @@ fn send_with_retries(mut request: RequestBuilder) -> reqwest::Result<Response> {
 }
 
 pub(super) fn send(request: RequestBuilder) -> Result<Response, String> {
-    send_as(request, |e| format!("Could not reach Overleaf: {e}"))
+    send_as(request, |e| {
+        let e = error_chain(&e);
+        format!("Could not reach Overleaf: {e}")
+    })
 }
 
 /// `what` completes "Overleaf returned 500 …", e.g. "for the project chat".
@@ -170,6 +174,7 @@ pub(super) fn fetch_projects_page(
         .header(COOKIE, cookie)
         .header(ACCEPT, "text/html,application/xhtml+xml");
     expect_success(send(request)?, "for the project list")?.text().map_err(|error| {
+        let error = error_chain(&error);
         format!("Could not reach Overleaf while reading the project list: {error}")
     })
 }
@@ -288,6 +293,7 @@ fn download_once(request: RequestBuilder, progress: DownloadProgress) -> Result<
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) => {
+                let error = error_chain(&error);
                 return Err(Download::Interrupted(format!(
                     "Could not reach Overleaf while reading the project download: {error}"
                 )));

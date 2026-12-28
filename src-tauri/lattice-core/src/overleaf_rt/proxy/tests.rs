@@ -2,9 +2,9 @@
 //! Overleaf requests use. The proxy here is a local stand-in; the choice of
 //! proxy is handed in, so no test touches the process's environment.
 
-use super::super::client::{lock, system_tls_config, RealtimeClient, RealtimeConfig};
+use super::super::client::{lock, RealtimeClient, RealtimeConfig};
 use super::super::mock_server::start_mock;
-use super::dial;
+use super::{dial, system_tls_config};
 use crate::runtime as rt;
 use hyper_util::client::proxy::matcher::Matcher;
 use std::io::{Read, Write};

@@ -86,6 +86,7 @@ pub fn probe(
         remote.request(&probe_client(&remote.host)?, Method::GET, "/updates?min_count=1", None);
     let response = send_as(request, |error| {
         PROBE_CLIENTS.lock().unwrap_or_else(PoisonError::into_inner).remove(&remote.host);
+        let error = crate::http::error_chain(&error);
         format!("Could not reach Overleaf: {error}")
     })?;
     let body: Value = expect_success(response, "for the project history")?.json().map_err(err)?;
