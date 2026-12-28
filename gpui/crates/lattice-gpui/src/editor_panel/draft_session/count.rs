@@ -1,6 +1,8 @@
-//! The words one draft wrote: a Chinese character is one, so is an English
-//! word or a number; punctuation is none, and in LaTeX neither are commands,
-//! comments or the keys they name.
+//! The words one draft wrote, by the status bar's rule
+//! (`lattice_core::texcount::count_words`). In LaTeX, commands, comments and
+//! the keys they name are not writing, so they are taken out first.
+
+use lattice_core::texcount::count_words;
 
 /// Commands whose braced argument is a name, not prose.
 const NAMES_AN_ARGUMENT: [&str; 12] = [
@@ -19,15 +21,23 @@ const NAMES_AN_ARGUMENT: [&str; 12] = [
 ];
 
 pub(super) fn count(text: &str, latex: bool) -> usize {
-    let mut words = 0;
-    let mut in_word = false;
+    if latex {
+        count_words(&prose(text))
+    } else {
+        count_words(text)
+    }
+}
+
+/// `text` with a space where each command or comment was.
+fn prose(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        if latex && c == '%' {
+        if c == '%' {
             while chars.next_if(|c| *c != '\n').is_some() {}
-            in_word = false;
-        } else if latex && c == '\\' {
-            in_word = false;
+            kept.push(' ');
+        } else if c == '\\' {
+            kept.push(' ');
             let mut name = String::new();
             while let Some(c) = chars.next_if(char::is_ascii_alphabetic) {
                 name.push(c);
@@ -41,45 +51,21 @@ pub(super) fn count(text: &str, latex: bool) -> usize {
                     while chars.next().is_some_and(|c| c != close) {}
                 }
             }
-        } else if is_cjk(c) {
-            words += 1;
-            in_word = false;
-        } else if c.is_alphanumeric() {
-            words += usize::from(!in_word);
-            in_word = true;
         } else {
-            // "don't", "well-known" and "3.14" stay one.
-            in_word = in_word
-                && matches!(c, '\'' | '’' | '-' | '.' | ',')
-                && chars.peek().is_some_and(|next| {
-                    next.is_alphanumeric()
-                        && !is_cjk(*next)
-                        && (!matches!(c, '.' | ',') || next.is_ascii_digit())
-                });
+            kept.push(c);
         }
     }
-    words
-}
-
-fn is_cjk(c: char) -> bool {
-    matches!(c, '\u{3040}'..='\u{30ff}'
-        | '\u{3400}'..='\u{4dbf}'
-        | '\u{4e00}'..='\u{9fff}'
-        | '\u{ac00}'..='\u{d7af}'
-        | '\u{f900}'..='\u{faff}'
-        | '\u{20000}'..='\u{3ffff}')
+    kept
 }
 
 #[cfg(test)]
 mod tests {
     use super::count;
 
-    /// The plan's counting rule: one Chinese character is one, one English
-    /// word or number is one, punctuation and LaTeX commands are none.
+    /// The plan's counting rule: LaTeX commands, comments and named keys are
+    /// not words. What is one word belongs to `texcount`'s tests.
     #[test]
-    fn counts_characters_words_and_numbers_but_not_latex() {
-        assert_eq!(count("气温来自 42 个气象站。", false), 9);
-        assert_eq!(count("We don't use a well-known 3.14, ever.", false), 7);
+    fn latex_commands_comments_and_keys_are_not_words() {
         assert_eq!(
             count(
                 "\\subsection{Data} see~\\cite{zhao2021heat} % note\n\\% 50\\%",
