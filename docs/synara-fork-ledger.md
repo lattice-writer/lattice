@@ -32,7 +32,12 @@ PR 119 is the only change over the previous pin `332c2eb13`.
 - **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
   The embed browser and server regressions pass at this pin.
   In an unbundled Lattice build with the staged runtime, reply and composer selections match the Markdown and PDF ones, and the copied text is the same as at the previous pin.
-- **Not run:** no size report, packaged app or start with port 3773 occupied; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
+- **Staged size:** `pnpm size:report` passes on this pin, and the staged Synara runtime is 178.8 MB (178,823,157 bytes; 21,368 bytes more than at `989d47f74`).
+- **Packaged app:** the [pin-change checklist](release-process.md#after-a-synara-pin-change) passes in a notarized macOS package built from Lattice `309540aa2`, with a Claude sign-in and a temporary project.
+  The service also started while another process held port 3773.
+  Selected text in a reply and in the composer draws as rounded blue blocks in light and dark.
+- **Other platforms:** the Windows installer check and the Linux AppImage build passed.
+- **Not run:** the Agent panel in the classic Windows and Linux app was not looked at.
 
 **Fork size.** `git diff --shortstat 724cc93e4 6e845551c` in the fork (upstream `v2.7.0`): 1142 files, +116,987 / −14,702 lines.
 
