@@ -30,8 +30,8 @@ import {
   SPREADSHEET_LOCAL_ORIGIN,
   SpreadsheetDocumentError,
   applySpreadsheetCellChanges,
+  applySpreadsheetSourceChanges,
   reconcileSpreadsheetDocChanges,
-  replaceSpreadsheetDocFromSource,
   seedSpreadsheetDoc,
   spreadsheetDocContent,
   spreadsheetSnapshotFromDoc,
@@ -40,7 +40,6 @@ import { jsonEqual } from "../../lib/equality";
 
 const SERIALIZE_DEBOUNCE_MS = 300;
 const SERIALIZE_IDLE_TIMEOUT_MS = 1_000;
-const MAX_PATCHED_REMOTE_CELLS = 1_000;
 const SET_RANGE_VALUES_MUTATION = "sheet.mutation.set-range-values";
 const FUNCTIONS_PANEL_SELECTOR = '[data-u-comp="sheets-formula-functions-panel"]';
 const VIEW_KEYS = ["zoomRatio", "scrollTop", "scrollLeft"] as const;
@@ -286,7 +285,7 @@ function SpreadsheetEditorSurface({
 
   useEffect(() => {
     if (!source.trim() || source === localSourceRef.current) return;
-    if (source !== spreadsheetDocContent(doc)) replaceSpreadsheetDocFromSource(doc, source);
+    if (source !== spreadsheetDocContent(doc)) applySpreadsheetSourceChanges(doc, localSourceRef.current, source);
     localSourceRef.current = source;
   }, [doc, source]);
 
@@ -368,27 +367,26 @@ function SpreadsheetEditorSurface({
       if (disposed) return;
       const next = withPlainCellText(spreadsheetSnapshotFromDoc(doc));
       if (jsonEqual(next, renderedSnapshot)) return;
-      const sameStructure = structureFingerprint(next) === structureFingerprint(renderedSnapshot);
-      const cells = sameStructure ? changedCells(renderedSnapshot, next) : [];
-      if (cells.length > 0 && cells.length <= MAX_PATCHED_REMOTE_CELLS) {
-        asRemote(() => {
-          for (const { sheetId, row, column, value } of cells) {
-            if (!workbook.getSheetBySheetId(sheetId)) continue;
-            // Explicit nulls clear fields the remote cell no longer has.
-            const cell = value && { v: null, f: null, p: null, si: null, custom: null, ref: null, xf: null, s: null, ...value };
-            univerAPI.syncExecuteCommand(SET_RANGE_VALUES_MUTATION, {
-              unitId: workbook.getId(),
-              subUnitId: sheetId,
-              cellValue: { [row]: { [column]: cell } },
-            }, { onlyLocal: true, fromCollab: true });
-          }
-          renderedSnapshot = next;
-        });
-      } else if (sameStructure) {
-        renderedSnapshot = next;
-      } else {
+      // A patched cell can only name a style the open workbook already holds.
+      const restyled = Object.entries(next.styles).some(([id, style]) => !jsonEqual(style, renderedSnapshot.styles[id]));
+      if (restyled || structureFingerprint(next) !== structureFingerprint(renderedSnapshot)) {
         replaceWorkbook(next);
+        return;
       }
+      const patches: Record<string, Record<number, Record<number, Record<string, unknown> | null>>> = {};
+      for (const { sheetId, row, column, value } of changedCells(renderedSnapshot, next)) {
+        // Explicit nulls clear fields the remote cell no longer has.
+        ((patches[sheetId] ??= {})[row] ??= {})[column] = value && { v: null, f: null, p: null, si: null, custom: null, ref: null, xf: null, s: null, ...value };
+      }
+      asRemote(() => {
+        for (const [subUnitId, cellValue] of Object.entries(patches)) {
+          if (!workbook.getSheetBySheetId(subUnitId)) continue;
+          // Not `onlyLocal`: the formula engine ignores such a write, so
+          // nothing that reads these cells would be worked out again.
+          univerAPI.syncExecuteCommand(SET_RANGE_VALUES_MUTATION, { unitId: workbook.getId(), subUnitId, cellValue }, { fromCollab: true });
+        }
+        renderedSnapshot = next;
+      });
     };
 
     let appearanceSyncQueued = false;

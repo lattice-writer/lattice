@@ -28,6 +28,8 @@ export const SPREADSHEET_AGENT_ORIGIN = "spreadsheet-agent";
  * workbook, both of which it produces as soon as a sheet opens.
  */
 export const SPREADSHEET_DERIVED_ORIGIN = "spreadsheet-derived";
+/** The file changed outside this editor: the open workbook has yet to draw it. */
+export const SPREADSHEET_SOURCE_ORIGIN = "spreadsheet-source";
 const SPREADSHEET_SEED_ORIGIN = "spreadsheet-seed";
 const CONTENT_KEY = "content";
 const STYLES_KEY = "spreadsheetStyles";
@@ -598,5 +600,11 @@ export function reconcileSpreadsheetDoc(
   }, origin);
 }
 
-export const replaceSpreadsheetDocFromSource = (doc: Y.Doc, source: string, origin: unknown = SPREADSHEET_LOCAL_ORIGIN) =>
-  reconcileSpreadsheetDoc(doc, parseWorkbook(source), origin);
+/**
+ * Bring an outside rewrite of the file into the document: only what differs
+ * from the text the document last read or wrote. A file may hold a formula
+ * without its computed value, so replacing the whole document would blank
+ * every result, and would drop an edit not yet written.
+ */
+export const applySpreadsheetSourceChanges = (doc: Y.Doc, previous: string, next: string) =>
+  reconcileSpreadsheetDocChanges(doc, parseWorkbook(previous), parseWorkbook(next), SPREADSHEET_SOURCE_ORIGIN);
