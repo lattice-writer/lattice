@@ -14,8 +14,8 @@
 //! hold the project's lease.
 
 use super::{
-    committed_text, ensure_internal_ignored, git_command, git_output, git_run, has_head,
-    identity_fallback, is_repository, nul_separated, require_git, rev_parse, run_git,
+    ensure_internal_ignored, git_command, git_output, git_run, has_head, identity_fallback,
+    is_repository, nul_separated, require_git, rev_parse, run_git,
 };
 use crate::commands;
 use base64::Engine;
