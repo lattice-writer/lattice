@@ -27,7 +27,8 @@ PR 119 is the only change over the previous pin `332c2eb13`.
   Elsewhere in the embed, the native highlight takes the same blue instead of the accent color; standalone Synara keeps its own.
 - **Range:** web app only; no migration or protocol contract changed.
   `apps/web/package.json` gains `fast-check` as a test dependency, so `bun.lock` changes; nothing the service ships changes.
-- **Open:** the fork's streaming-follow browser test (`MessagesTimeline.scroll.browser.tsx`) failed on a developer Mac at this change and passed in the fork's CI; whether the selection layer slows streaming is still being measured.
+- **Open:** the fork's streaming-follow browser test (`MessagesTimeline.scroll.browser.tsx`) can time out on a slow or busy Mac.
+  It does so at the previous pin too, with no measurable speed difference between the two, so the fix belongs to the test's one-second wait and is not in this pin.
 - **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
   The embed browser and server regressions pass at this pin.
   In an unbundled Lattice build with the staged runtime, reply and composer selections match the Markdown and PDF ones, and the copied text is the same as at the previous pin.
