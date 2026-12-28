@@ -348,9 +348,16 @@ impl StructuredDocument {
     }
 
     /// The project's local annotations (`EditorComment`s, as the Tauri app
-    /// stores them) and who signs a reply (`{ id, name }`).
-    pub fn set_annotations(&mut self, comments: Value, author: Value, cx: &mut Context<Self>) {
-        let payload = json!({ "comments": comments, "author": author });
+    /// stores them), who signs a reply (`{ id, name }`) and the passage a
+    /// note is being written on (`EditorCommentDraft`, or null).
+    pub fn set_annotations(
+        &mut self,
+        comments: Value,
+        author: Value,
+        draft: Value,
+        cx: &mut Context<Self>,
+    ) {
+        let payload = json!({ "comments": comments, "author": author, "draft": draft });
         self.set_latex_value(
             payload,
             "tex:annotations",

@@ -193,7 +193,8 @@ impl EditorPanel {
         }
     }
 
-    /// Send the Visual page the project's annotations and who signs a reply.
+    /// Send the Visual page the project's annotations, who signs a reply and
+    /// the passage a note is being written on.
     pub(super) fn forward_latex_annotations(&mut self, cx: &mut Context<Self>) {
         let Some(document) = self.latex_visual_document().cloned() else {
             return;
@@ -212,8 +213,9 @@ impl EditorPanel {
         let comments = serde_json::to_value(comments).unwrap_or(Value::Array(Vec::new()));
         let author = store::author(&root, cx);
         let author = json!({ "id": author.id, "name": author.name });
+        let draft = self.draft_passage(cx);
         document.update(cx, |document, cx| {
-            document.set_annotations(comments, author, cx)
+            document.set_annotations(comments, author, draft, cx)
         });
     }
 

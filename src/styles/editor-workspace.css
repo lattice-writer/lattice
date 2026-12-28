@@ -1368,9 +1368,10 @@ button.paper-identity-source:focus-visible { outline: var(--focus-ring-width) so
   .latex-outline-rail-marks { color: var(--text-secondary); }
 }
 
+/* The passage a note is being written on keeps the selection's colour, and
+   does not fade while the keyboard is in the note. */
 .editor-comment-draft {
-  background-color: var(--control-active-soft);
-  border-bottom: 2px solid var(--control-active);
+  background-color: var(--code-selection-focused);
   border-radius: 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;

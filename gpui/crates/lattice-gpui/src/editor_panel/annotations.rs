@@ -444,6 +444,7 @@ impl EditorPanel {
             _field: subscription,
         });
         self.place_annotations(cx);
+        self.forward_latex_annotations(cx);
         cx.notify();
         true
     }
@@ -451,6 +452,25 @@ impl EditorPanel {
     /// Whether a note is being written.
     pub fn composing_annotation(&self) -> bool {
         self.annotations.draft.is_some()
+    }
+
+    /// The passage a note is being written on, as `EditorCommentDraft` has it
+    /// (offsets in UTF-16), for a page that draws it itself; null without one.
+    pub(super) fn draft_passage(&self, cx: &App) -> serde_json::Value {
+        let Some(draft) = &self.annotations.draft else {
+            return serde_json::Value::Null;
+        };
+        let snapshot = self.buffer.read(cx).snapshot();
+        let text = self.buffer.read(cx).text();
+        let units = model::Utf16::new(&text);
+        serde_json::json!({
+            "path": self.relative,
+            "from": units.to_units(draft.range.start.to_offset(&snapshot)),
+            "to": units.to_units(draft.range.end.to_offset(&snapshot)),
+            "quote": draft.quote,
+            "prefix": draft.prefix,
+            "suffix": draft.suffix,
+        })
     }
 
     /// Save the note being written: a new annotation on its passage, or,
@@ -520,6 +540,7 @@ impl EditorPanel {
         if let Some(id) = added {
             self.annotations.draft = None;
             self.place_annotations(cx);
+            self.forward_latex_annotations(cx);
             window.focus(&self.editor.focus_handle(cx), cx);
             cx.emit(EditorPanelEvent::Annotation(AnnotationRequest::Created(
                 id.clone(),
@@ -553,6 +574,7 @@ impl EditorPanel {
             return;
         };
         self.place_annotations(cx);
+        self.forward_latex_annotations(cx);
         if !outside {
             window.focus(&self.editor.focus_handle(cx), cx);
         }

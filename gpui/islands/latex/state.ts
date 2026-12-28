@@ -9,6 +9,7 @@ import type { CitationInfo, ReferenceInfo } from "../../../src/editor/latex/late
 import type { CompiledBuild } from "../../../src/editor/latex/compiled-labels";
 import type { GrammarIgnores } from "../../../src/editor/harper-spellcheck";
 import type { EditorComment } from "../../../src/editor/comments/editor-comment-data";
+import type { EditorCommentDraft } from "../../../src/editor/comments/editor-comments";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
 import type { OutlineNode } from "../../../src/editor/latex/latex-outline";
 import type { FileNode } from "../../../src/app-types";
@@ -22,7 +23,12 @@ export type ProjectIndex = { citations: CitationInfo[]; references: ReferenceInf
 export type Spelling = { enabled: boolean; words: string[]; ignores: GrammarIgnores };
 export type Unused = { labels: string[]; citations: string[] };
 export type Outline = { nodes: OutlineNode[]; rootPath: string; pdf: string | null };
-export type Annotations = { comments: EditorComment[]; author: { id: string; name: string } };
+export type Annotations = {
+  comments: EditorComment[];
+  author: { id: string; name: string };
+  /** The passage a note is being written on. */
+  draft?: EditorCommentDraft | null;
+};
 
 /** Where the reader was: the caret and the line at the top, as offsets into the file. */
 export type ViewState = { head: number; top: number };

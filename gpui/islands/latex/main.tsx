@@ -43,7 +43,7 @@
  *   tex:spelling      { enabled, words, ignores }   Settings' spell check, the project's dictionary and ignores
  *   tex:unused        { labels, citations }   what nothing uses (empty while TexLab reports it)
  *   tex:outline       { nodes, rootPath, pdf }   the manuscript's outline for the rail, and its PDF's token
- *   tex:annotations   { comments, author }   the project's local annotations on the file, and who signs a reply
+ *   tex:annotations   { comments, author, draft }   the file's local annotations, who signs a reply, the passage being noted
  *   md:presence       { cursors }       co-authors' Overleaf carets (also `doc:open`'s `presence`)
  *   tex:overleaf      { threads, anchors, hues, mode, canAct }   a linked Overleaf project's threads on the
  *                     file, for their marks and margin review (also `doc:open`'s `overleaf`)
@@ -109,7 +109,9 @@ import { flattenProjectPaths } from "../../../src/build/compile-diagnostics";
 import type { IgnoreGrammar } from "../../../src/editor/harper-spellcheck";
 import { LatexOutlineRail } from "../../../src/editor/latex/latex-outline-rail";
 import { EditorCommentCards } from "../../../src/canvas/editor-comment-cards";
-import { CommentCardHosts, editorCommentsExtension, setEditorCommentsEffect } from "../../../src/editor/comments/editor-comments";
+import {
+  CommentCardHosts, editorCommentsExtension, setEditorCommentDraftEffect, setEditorCommentsEffect, type EditorCommentDraft,
+} from "../../../src/editor/comments/editor-comments";
 import type { EditorComment } from "../../../src/editor/comments/editor-comment-data";
 import {
   marginReviewExtension, overleafCursorsExtension, overleafTrackChangesExtension, setOverleafCursorsEffect,
@@ -152,6 +154,7 @@ let presenceCursors: PresenceCursor[] = [];
 /** The file's Overleaf review, which the suggestions' marks and cards read when they run. */
 let overleafReview: OverleafReview = NO_OVERLEAF_REVIEW;
 let editorComments: EditorComment[] = [];
+let editorCommentDraft: EditorCommentDraft | null = null;
 /** Where a note's card is drawn over its hovered passage (`EditorCommentCards`). */
 const commentCards = new CommentCardHosts();
 /** A gutter pin's name, as the canvas names it (`document-canvas.tsx`). */
@@ -271,7 +274,7 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
       cards: commentCards,
       onOpenAnnotation: (comment) => host().post("tex:open-annotation", { id: comment.id }),
       getComments: () => editorComments,
-      getDraft: () => null,
+      getDraft: () => editorCommentDraft,
     }),
   ];
 }
@@ -391,6 +394,10 @@ function Latex() {
     editorComments = [...annotations.comments, ...overleafComments];
     editorView?.dispatch({ effects: setEditorCommentsEffect.of(editorComments) });
   }, [annotations.comments, overleafComments]);
+  useEffect(() => {
+    editorCommentDraft = annotations.draft ?? null;
+    editorView?.dispatch({ effects: setEditorCommentDraftEffect.of(editorCommentDraft) });
+  }, [annotations.draft]);
   // Figures load again once the project's files change.
   useEffect(() => {
     if (assetRevision) editorView?.dispatch({ effects: latexVisualDataChanged.of(null) });

@@ -138,6 +138,7 @@ impl EditorPanel {
         let range = draft.range.start.to_offset(&snapshot)..draft.range.end.to_offset(&snapshot);
         self.annotations.draft = None;
         self.place_annotations(cx);
+        self.forward_latex_annotations(cx);
         let (start, end) = (
             snapshot.offset_to_point(range.start),
             snapshot.offset_to_point(range.end),
