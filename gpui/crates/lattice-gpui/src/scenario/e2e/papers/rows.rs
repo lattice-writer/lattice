@@ -299,7 +299,7 @@ impl Run {
         key: &str,
     ) -> Result<Parts> {
         // The panel eases to a new size; the row is measured where it rests.
-        self.real_time(cx, Duration::from_millis(300), "panel settles")
+        self.real_time(cx, Duration::from_millis(300), "panel eases to width")
             .await;
         self.paper_redraw(cx).await?;
         let row = self.paper_row(cx, papers, key)?;
