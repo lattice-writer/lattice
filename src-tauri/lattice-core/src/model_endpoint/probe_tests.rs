@@ -159,10 +159,9 @@ fn http_failures_are_named_and_the_key_never_echoes() {
 
 #[test]
 fn an_unreachable_address_fails_before_any_check() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    drop(listener);
-    let report = run(Protocol::OpenAiCompletions, &base, "m", None);
+    // Port 1, not a port bound and released here: a test running in parallel
+    // can be handed a released one for its fake server, which then answers.
+    let report = run(Protocol::OpenAiCompletions, "http://127.0.0.1:1", "m", None);
     assert_eq!(report.passed, []);
     assert_eq!(report.problem, Some(Problem::Unreachable));
 }
