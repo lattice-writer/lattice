@@ -11,12 +11,16 @@
 //! icons (named by tooltip) and lose their words, and at 520px or less the
 //! title keeps only its dot (the CSS's container queries on the editor's
 //! panels).
+//!
+//! The bar stands over every view of the file, source or not. It also counts
+//! the project's changed files, and lists them (`review_files.rs`).
 
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::Selectable as _;
+use lattice_core::project::Untracked;
 use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
@@ -40,23 +44,49 @@ fn compact(id: &'static str, icon: Icon, label: SharedString) -> IconButton {
 }
 
 impl EditorPanel {
+    /// `body` with the bar over it, while there is one.
+    pub(super) fn under_review_bar(
+        &mut self,
+        body: AnyElement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(bar) = self.render_review_bar(window, cx) else {
+            return body;
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(bar)
+            .child(div().flex_1().min_h_0().child(body))
+            .into_any_element()
+    }
+
     /// The bar, while review mode is on for this file.
-    pub(super) fn render_review_bar(
+    fn render_review_bar(
         &mut self,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let state = self.review_bar_state(cx)?;
         let root = self.project_root(cx);
-        let (marked, notice) = store::try_store(cx).map_or((false, None), |store| {
-            let store = store.read(cx);
-            (store.marked(&root), store.notice(&root))
-        });
+        let (marked, notice, automatic) =
+            store::try_store(cx).map_or((false, None, false), |store| {
+                let store = store.read(cx);
+                (
+                    store.marked(&root),
+                    store.notice(&root),
+                    store.automatic(&root),
+                )
+            });
         let palette = cx.palette().clone();
         let width = self.editor_width.get().map_or(f32::MAX, f32::from);
         let icons_only = width <= ICONS_ONLY;
         let dot_only = width <= DOT_ONLY;
-        let none = state.count == 0;
+        // A new file is decided whole, though no change in it is marked.
+        let none = state.count == 0 && !state.new;
+        let nowhere = state.count == 0 && state.files == 0;
         let at_change = state.index.is_some();
         // A reject rewrites written text, which a timed draft holds still.
         let drafting = self.drafting(cx);
@@ -98,7 +128,16 @@ impl EditorPanel {
                     .into_any_element()
             }
         };
-        let count = if none {
+        let count = if let Some(reason) = self.review_marks.untracked {
+            SharedString::from(match reason {
+                Untracked::TooLarge => t!("Not tracked: over 4 MB"),
+                Untracked::NotText => t!("Not tracked: not a text file"),
+                Untracked::Hidden => t!("Not tracked: a build or hidden file"),
+                Untracked::Link => t!("Not tracked: a link"),
+            })
+        } else if state.new {
+            SharedString::from(tc!("a file with tracked changes", "New file"))
+        } else if state.count == 0 {
             SharedString::from(t!("No changes"))
         } else if let Some(index) = state.index {
             tc!(
@@ -108,6 +147,8 @@ impl EditorPanel {
                 state.count
             )
             .into()
+        } else if state.count == 1 {
+            SharedString::from(t!("1 change"))
         } else {
             tc!(
                 "tracked changes waiting for review",
@@ -172,6 +213,21 @@ impl EditorPanel {
                     .whitespace_nowrap()
                     .child(count),
             )
+            .children((state.files > 0).then(|| {
+                let label: SharedString = if state.files == 1 {
+                    t!("1 changed file").into()
+                } else {
+                    t!("{0} changed files", state.files).into()
+                };
+                Button::new("review-files", label)
+                    .ghost()
+                    .compact()
+                    .selected(self.review_marks.listing)
+                    .on_click(act(|panel, _, cx| {
+                        panel.review_marks.listing = !panel.review_marks.listing;
+                        cx.notify();
+                    }))
+            }))
             .child(
                 group(2.)
                     .child(
@@ -180,14 +236,14 @@ impl EditorPanel {
                             Icon::CHEVRON_UP,
                             t!("Previous change").into(),
                         )
-                        .disabled(none)
+                        .disabled(nowhere)
                         .on_click(act(|panel, window, cx| {
                             panel.review_step(false, window, cx)
                         })),
                     )
                     .child(
                         compact("review-next", Icon::CHEVRON_DOWN, t!("Next change").into())
-                            .disabled(none)
+                            .disabled(nowhere)
                             .on_click(act(|panel, window, cx| panel.review_step(true, window, cx))),
                     ),
             )
@@ -215,14 +271,14 @@ impl EditorPanel {
                         Icon::LIST_CHECKS,
                         t!("Accept all").into(),
                         none,
-                        act(|panel, _, cx| panel.review_accept_all(cx)),
+                        act(|panel, _, cx| panel.review_accept_file(cx)),
                     ))
                     .child(text_button(
                         "review-reject-all",
                         Icon::LIST_X,
                         t!("Reject all").into(),
                         none || drafting,
-                        act(|panel, _, cx| panel.review_reject_all(cx)),
+                        act(|panel, window, cx| panel.review_reject_file(window, cx)),
                     )),
             )
             .child(
@@ -237,9 +293,9 @@ impl EditorPanel {
                                 store.update(cx, |store, cx| store.set_marked(&root, !marked, cx));
                             })
                     })
-                    .child({
+                    .children((!automatic).then(|| {
                         let root = root.clone();
-                        let pending = state.count > 0;
+                        let pending = state.files > 0;
                         text_button(
                             "review-stop",
                             Icon::PEN_OFF,
@@ -254,7 +310,11 @@ impl EditorPanel {
                                 }
                             }),
                         )
-                    }),
+                    })),
+            )
+            .children(
+                (self.review_marks.listing && state.files > 0)
+                    .then(|| self.render_review_files(cx)),
             )
             .children(notice.map(|notice| {
                 let root = root.clone();

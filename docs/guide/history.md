@@ -33,3 +33,12 @@ Choose **Compare…** in the History toolbar, then pick a **From** and a **To** 
 ## Track changes
 
 The **Track changes** button in the title bar (hidden at first: show it under **Settings › Appearance › Places**, or use the command palette) turns on review mode: your edits from then on are marked in the source as you type (the button then reads **Stop tracking changes**). The review bar steps through them with **Previous change** and **Next change**, and has **Accept**, **Reject**, **Accept all**, **Reject all** and **Show changes in the PDF**. It works without Overleaf.
+
+**On the Mac app**, every text file in the project up to 4 MB is tracked, not only `.tex` and `.bib`: Markdown, Typst, HTML, code and plain text included. Build output and hidden files are not, and the bar says why on a file it leaves out.
+
+- Each change says who made it: **You**, the **AI Assistant**, a connected program by its name, or **Outside Lattice**. Text two of them wrote shows both names.
+- The bar stands over the source, split, preview and visual views. Its file count opens a list of the changed files, where you accept or reject each, or all of them at once. **Next change** carries on into the next changed file.
+- A new file is listed as **New file** rather than coloured in; rejecting it moves it to the Trash. A deleted file is listed too, and rejecting brings it back. A renamed file keeps its tracked changes.
+- Boards, spreadsheets and slide decks are accepted or rejected as whole files. In the Markdown visual editor the bar counts and decides changes, but the changes are marked only in the source.
+- Edits your Overleaf co-authors sync in, and restoring a version, are not marked.
+- With Track changes off nothing is marked, the Agent's edits included. To have them marked anyway, turn on **Settings › Editor & builds › Mark the Agent’s changes**: what the Agent and connected programs change then waits for review, and what you type does not.

@@ -62,6 +62,14 @@ impl Shell {
 
     /// The page reported the turn's presence (`null`: no live turn).
     pub(super) fn agent_turn(&mut self, presence: Option<Value>, cx: &mut Context<Self>) {
+        // Its last writes are seen on disk a moment after it ends.
+        if presence.is_none()
+            && self.agent.state.turn.presence.is_some()
+            && let Some(root) = self.root(cx)
+        {
+            self.review_modes(cx)
+                .update(cx, |modes, _| modes.turn_ended(&root));
+        }
         self.agent.state.turn.presence = presence;
         self.agent.state.turn.decks.clear();
         self.tell_decks_of_turn(cx);

@@ -1216,6 +1216,16 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("{path} is not a file review mode tracks.", &[("path", Arg::Param(0))]),
     },
     Entry {
+        file: "project/tracking.rs",
+        literal: "{path} is not a file whose changes are tracked.",
+        text: Text::Message("{path} is not a file whose changes are tracked.", &[("path", Arg::Param(0))]),
+    },
+    Entry {
+        file: "project/tracking.rs",
+        literal: "Review mode is off in this project.",
+        text: Text::Message("Review mode is off in this project.", &[]),
+    },
+    Entry {
         file: "latex/changes/review.rs",
         literal: "Review mode is off in this project.",
         text: Text::Message("Review mode is off in this project.", &[]),

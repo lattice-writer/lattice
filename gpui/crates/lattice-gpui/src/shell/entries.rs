@@ -14,6 +14,7 @@ use super::{Shell, trellis_layout::file_key};
 use crate::{
     editor_panel::place_memory,
     file_tree::{FileTreeEvent, FileTreePanel},
+    history::review_mode::store::Source,
     moved_paths, notices,
 };
 
@@ -122,6 +123,12 @@ impl Shell {
                 project.update(cx, |project, cx| project.rescan(cx));
                 match created {
                     Ok(created) if !folder => {
+                        // The writer's own new file, not one to review.
+                        this.review_modes(cx).update(cx, |modes, cx| {
+                            if modes.automatic(&root) {
+                                modes.observe(&root, &created, "", Source::Typed, cx);
+                            }
+                        });
                         this.open_path(root.join(created), None, window, cx);
                     }
                     Ok(_) => {}
@@ -254,10 +261,10 @@ impl Shell {
                                 None,
                                 None,
                             )
-                            .map(|written| Some(written.content))
+                            .map(|written| Some((text, written.content)))
                         });
                         match written {
-                            Ok(Some(text)) => rewritten.push((moved, text)),
+                            Ok(Some((before, after))) => rewritten.push((moved, before, after)),
                             Ok(None) => {}
                             Err(error) => return (changes, rewritten, Some(error)),
                         }
@@ -268,7 +275,14 @@ impl Shell {
             this.update(cx, |this, cx| {
                 project.update(cx, |project, cx| project.entries_changed(cx));
                 this.apply_path_changes(&changes, cx);
-                for (path, text) in rewritten {
+                for (path, before, text) in rewritten {
+                    // Lattice rewrote the paths for the move: no change to
+                    // review.
+                    if let Some(root) = this.root(cx) {
+                        this.review_modes(cx).update(cx, |modes, cx| {
+                            modes.advance(&root, &path, &before, &text, cx)
+                        });
+                    }
                     if let Some(editor) = this
                         .open_editors()
                         .into_iter()
@@ -310,6 +324,12 @@ impl Shell {
             let deleted = deleted.await;
             this.update_in(cx, |this, window, cx| {
                 project.update(cx, |project, cx| project.entries_changed(cx));
+                if deleted.is_ok()
+                    && let Some(root) = this.root(cx)
+                {
+                    this.review_modes(cx)
+                        .update(cx, |modes, cx| modes.deleted_by_writer(&root, &paths, cx));
+                }
                 if let Err(error) = &deleted {
                     notices::error(t!("Could not delete it"), error.clone(), cx);
                 }
@@ -355,6 +375,8 @@ impl Shell {
         let Some(root) = self.root(cx) else {
             return;
         };
+        self.review_modes(cx)
+            .update(cx, |modes, cx| modes.moved(&root, changes, cx));
         place_memory::paths_moved(&root, |file| remap(file, changes), cx);
         crate::editor_panel::table_widths::paths_moved(&root, |file| remap(file, changes), cx);
         crate::editor_panel::list_folds::paths_moved(&root, |file| remap(file, changes), cx);

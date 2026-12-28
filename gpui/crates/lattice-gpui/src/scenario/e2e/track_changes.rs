@@ -301,6 +301,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/history/review_mode.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/review_marks.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/review_bar.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/review_files.rs",
         "gpui/crates/lattice-gpui/src/shell/review_mode_flow.rs",
         "gpui/crates/lattice-gpui/src/pdf/review_marking.rs",
     ],

@@ -771,7 +771,12 @@ impl OverleafBridge {
                 match result {
                     Ok(result) => {
                         this.version_read = Some(Instant::now());
-                        let brought = [result.pulled.clone(), result.merged.clone()].concat();
+                        let brought = [
+                            result.pulled.clone(),
+                            result.merged.clone(),
+                            result.deleted_local.clone(),
+                        ]
+                        .concat();
                         crate::history::review_mode::store::after_sync(
                             &root, reviewed, &brought, cx,
                         );

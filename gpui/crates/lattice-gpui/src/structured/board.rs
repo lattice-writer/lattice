@@ -111,6 +111,18 @@ impl StructuredDocument {
         cx.emit(StructuredEvent::Flushed);
     }
 
+    /// The whole board becomes the file's text, dropping what it holds.
+    pub(super) fn replace_board(&mut self, cx: &mut Context<Self>) {
+        let Some(board) = &mut self.board else {
+            return;
+        };
+        // An edit waiting to be written is part of what is dropped.
+        board.save = None;
+        let view = board.view.clone();
+        let source = self.source.clone();
+        view.update(cx, |view, cx| view.replace_file(&source, cx));
+    }
+
     /// The file changed outside: merged into the open board.
     pub(super) fn merge_board(&mut self, cx: &mut Context<Self>) {
         let Some(board) = &self.board else {

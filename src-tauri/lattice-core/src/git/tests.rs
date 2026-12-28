@@ -598,3 +598,22 @@ fn a_restore_saves_the_project_first_only_when_it_can_restore() {
     assert_eq!(git(&root, &["show", "HEAD~:a.tex"]), "one");
     assert!(root.join("gone.tex").exists() && !root.join("new.tex").exists());
 }
+
+#[test]
+fn a_switch_moves_head_and_leaves_the_files_it_wrote_committed() {
+    let Some(root) = repo("head-move") else { return };
+    commit(&root, &[("notes.md", "one\n")], "one");
+    git(&root, &["branch", "other"]);
+    commit(&root, &[("notes.md", "two\n"), ("paper.tex", "tex\n")], "two");
+    let (committed, switched) = head_move(&root).unwrap();
+    assert!(!switched, "a commit writes no file");
+
+    git(&root, &["checkout", "other"]);
+    let (moved, switched) = head_move(&root).unwrap();
+    assert!(switched && moved != committed);
+    root.write("draft.md", "new\n");
+    let paths = ["notes.md", "draft.md"].map(String::from);
+    assert_eq!(committed_paths(&root, &paths), ["notes.md"]);
+    root.write("notes.md", "edited\n");
+    assert_eq!(committed_paths(&root, &paths), Vec::<String>::new());
+}

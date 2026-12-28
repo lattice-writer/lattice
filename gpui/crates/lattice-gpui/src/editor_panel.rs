@@ -92,6 +92,7 @@ pub mod proofread;
 mod python;
 pub mod rail_outline;
 mod review_bar;
+mod review_files;
 mod review_marks;
 mod save;
 mod save_slot;
@@ -698,12 +699,13 @@ impl Render for EditorPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // A board, sheet or deck fills its panel alone: no status bar.
         if let Some(document) = self.structured.clone() {
+            let body = self.under_review_bar(document.into_any_element(), window, cx);
             return div()
                 .key_context("LatticeEditor")
                 .size_full()
                 .flex()
                 .flex_col()
-                .child(div().flex_1().min_h_0().child(document))
+                .child(div().flex_1().min_h_0().child(body))
                 .child(crate::paint_probe::probe())
                 .into_any_element();
         }
@@ -730,13 +732,13 @@ impl Render for EditorPanel {
                 .size_full()
                 .flex()
                 .flex_col()
-                .children(self.render_review_bar(window, cx))
                 .children(search)
                 .child(self.render_source(window, cx))
                 .into_any_element(),
         };
         let bib = self.bib_for_view(window, cx);
         let body = self.render_views(editor, status, bib, cx);
+        let body = self.under_review_bar(body, window, cx);
         let root = Self::latex_commands(div().key_context("LatticeEditor"), cx);
         let root = Self::definition_actions(Self::latex_input_actions(root, cx), cx);
         let root = Self::note_card_copy(Self::citation_card_actions(root, cx), cx);

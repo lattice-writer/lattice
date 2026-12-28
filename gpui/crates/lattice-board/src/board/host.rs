@@ -118,6 +118,22 @@ impl BoardView {
         self.commit(Some(CaptureUpdateAction::Never), cx);
     }
 
+    /// The file's text replaces what is open, elements it lacks included:
+    /// a rejected change, which `merge_file` would keep for its higher
+    /// version. Not an undo step.
+    pub fn replace_file(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Ok(board) = Board::from_file(text) else {
+            return;
+        };
+        self.unreadable = None;
+        self.files = board.files.clone();
+        self.app.apply_exported(&board.app);
+        self.scene.replace_all_elements(board.elements.clone());
+        self.base = board;
+        self.sync_linear();
+        self.commit(Some(CaptureUpdateAction::Never), cx);
+    }
+
     /// The reader's camera, kept out of the file: `{ scrollX, scrollY, zoom }`.
     pub fn view_state(&self) -> Value {
         let v = self.viewport();

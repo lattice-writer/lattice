@@ -126,6 +126,14 @@ impl HistoryPanel {
         );
     }
 
+    /// What a restore writes is another version, not a change to review.
+    fn restoring(&self, only: Option<String>, cx: &mut Context<Self>) {
+        if let Some(root) = &self.root {
+            crate::history::review_mode::store::store(cx)
+                .update(cx, |store, _| store.restoring(root, only));
+        }
+    }
+
     pub(in crate::history) fn restore_file(
         &mut self,
         hash: String,
@@ -152,6 +160,7 @@ impl HistoryPanel {
                 if this.waits_for_draft(Some(&path), cx) {
                     return;
                 }
+                this.restoring(Some(path.clone()), cx);
                 this.run_action(
                     move |root| {
                         lattice_core::git::restore_file(root, &hash, &path)?;
@@ -183,6 +192,7 @@ impl HistoryPanel {
                     return;
                 }
                 let hash = hash.clone();
+                this.restoring(None, cx);
                 this.run_action(
                     move |root| {
                         lattice_core::git::restore_project(root, &hash)?;
@@ -223,6 +233,7 @@ impl HistoryPanel {
                     return;
                 };
                 let (id, only) = (id.clone(), only.clone());
+                this.restoring(only.clone(), cx);
                 let run = cx.background_executor().spawn(async move {
                     lattice_core::project::revert(&root, &id, only.as_deref()).map(|_| ())
                 });

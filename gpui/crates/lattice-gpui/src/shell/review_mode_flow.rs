@@ -68,17 +68,20 @@ impl Shell {
         }
     }
 
-    fn review_modes(&self, cx: &mut App) -> Entity<ReviewModes> {
+    pub(super) fn review_modes(&self, cx: &mut App) -> Entity<ReviewModes> {
         let _ = self;
         store::store(cx)
     }
 
-    /// Whether review mode is on in the open project.
+    /// Whether the writer turned review mode on in the open project.
     pub(crate) fn reviewing(&self, cx: &App) -> bool {
         let Some(root) = self.root(cx) else {
             return false;
         };
-        store::try_store(cx).is_some_and(|store| store.read(cx).active(&root))
+        store::try_store(cx).is_some_and(|store| {
+            let store = store.read(cx);
+            store.active(&root) && !store.automatic(&root)
+        })
     }
 
     /// Keep the review store read for the open project, and the marked PDF
@@ -114,8 +117,9 @@ impl Shell {
             .on_click(cx.listener(|shell, _, _, cx| shell.toggle_review_mode(cx)))
     }
 
-    /// Turn review mode on, with the open file's unsaved text as its base,
-    /// or ask before turning it off.
+    /// Turn review mode on, with what the editors show as the bases, or ask
+    /// before turning it off. Tracking already on for the Agent's changes
+    /// alone takes the writer's too.
     pub(crate) fn toggle_review_mode(&mut self, cx: &mut Context<Self>) {
         let Some(root) = self.root(cx) else {
             return;
@@ -124,12 +128,24 @@ impl Shell {
             store::confirm_stop(root, cx);
             return;
         }
-        let open = self.active_editor().map(|editor| {
-            let editor = editor.read(cx);
-            (editor.relative().to_string(), editor.review_text(cx))
-        });
         let modes = self.review_modes(cx);
-        modes.update(cx, |modes, cx| modes.start(&root, open, cx));
+        modes.update(cx, |modes, cx| {
+            if modes.active(&root) {
+                modes.set_automatic(&root, false, cx);
+            } else {
+                modes.start(&root, false, cx);
+            }
+        });
+    }
+
+    /// Files of the open project changed on disk (`None`: any may have):
+    /// tracked changes read them.
+    pub(super) fn review_files_changed(&self, paths: Option<Vec<String>>, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        self.review_modes(cx)
+            .update(cx, |modes, cx| modes.reconcile(&root, paths, cx));
     }
 
     /// A build of the paper finished: the marked PDF follows it.

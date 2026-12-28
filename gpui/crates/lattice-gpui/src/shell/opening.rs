@@ -135,6 +135,7 @@ impl Shell {
             // a sync's own writes apart).
             crate::project::ProjectEvent::FilesChanged(paths) => {
                 let paths = paths.clone();
+                this.review_files_changed(paths.clone(), cx);
                 // TeXcount reads the manuscript from disk, so a source written
                 // there, from outside or by a save here, is counted again;
                 // typing is not. The save's own report and an open editor's

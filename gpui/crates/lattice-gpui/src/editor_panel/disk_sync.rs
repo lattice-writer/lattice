@@ -11,7 +11,10 @@ use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
 use super::{DiskVersion, EditorPanel, EditorPanelEvent, Vanished, save::normalize_breaks};
-use crate::notices::{self, Notice, NoticeAction};
+use crate::{
+    history::review_mode::store::Source,
+    notices::{self, Notice, NoticeAction},
+};
 
 /// How long a missing file is given to come back before it counts as gone:
 /// a save that deletes the old file before writing the new one leaves the
@@ -90,6 +93,7 @@ impl EditorPanel {
                     return;
                 }
                 this.disk = DiskVersion::Seen(stat);
+                this.review_seen(&content, Source::Disk, cx);
                 this.wash_landed(&content, cx);
                 this.replace_text(content, cx);
                 cx.emit(EditorPanelEvent::DiskEdit);

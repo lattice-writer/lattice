@@ -26,6 +26,8 @@
 //! - [`editor_images`] — images the editors save, held and removed once
 //!   nothing mentions them.
 //! - [`history`] — undoable transactions and the history log.
+//! - [`tracking`] — which files the native app tracks changes in, their bases
+//!   and who wrote into them.
 //! - [`review_mode`] — review mode's bases, the text tracked changes are
 //!   shown against.
 //!
@@ -74,6 +76,7 @@ mod symbols;
 pub mod templates;
 #[cfg(test)]
 pub(crate) mod test_support;
+mod tracking;
 mod tree;
 #[cfg(test)]
 mod tree_build_folders_tests;
@@ -197,6 +200,12 @@ pub use symbols::{
     CitationSite, Symbol,
 };
 pub use symbols::{RenameSymbolResult, UnusedSymbols};
+pub use tracking::{
+    is_tracked_location, load_authorship, load_tracking, move_tracked_bases, remove_tracked_base,
+    save_authorship, save_tracked_base, set_tracking_automatic, start_tracking, stop_tracking,
+    tracked_files, tracked_text, trash_tracked_file, untracked_reason, Author, Authorship, Touch,
+    Tracking, Untracked, LARGEST_TRACKED_FILE,
+};
 pub use tree::{project_tree_path_visible, scan_tree, tree_files, TreeView};
 pub use tree::{read_file, stat_file, ProjectFileStat};
 pub(crate) use typst_root::including_typst_root;

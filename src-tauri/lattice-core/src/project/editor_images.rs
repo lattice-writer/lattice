@@ -409,7 +409,7 @@ fn send_out(absolute: &Path, destination: Destination) -> Result<(), String> {
 /// On macOS the crate's default asks Finder through Apple Events, which a
 /// hardened-runtime app cannot do without an entitlement and a permission
 /// prompt; the file manager call needs neither and still lands in the Trash.
-fn to_trash(path: &Path) -> Result<(), String> {
+pub(super) fn to_trash(path: &Path) -> Result<(), String> {
     #[allow(unused_mut)]
     let mut context = trash::TrashContext::default();
     #[cfg(target_os = "macos")]

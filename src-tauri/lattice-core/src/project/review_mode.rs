@@ -34,10 +34,19 @@ const REVIEW_OFF: &str = "Review mode is off in this project.";
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ReviewState {
-    started_at: String,
+pub(super) struct ReviewState {
+    pub(super) started_at: String,
     #[serde(default)]
-    excluded: Vec<String>,
+    pub(super) excluded: Vec<String>,
+    /// The bases cover every text file (`super::tracking`), not the paper's alone.
+    #[serde(default)]
+    pub(super) tracks_text: bool,
+    /// See `super::tracking::Tracking::automatic`.
+    #[serde(default)]
+    pub(super) automatic: bool,
+    /// Files other than the paper's that tracking left without a base.
+    #[serde(default)]
+    pub(super) skipped: Vec<String>,
 }
 
 /// Review mode as a project has it: when it was turned on, each file's base
@@ -63,7 +72,7 @@ pub fn review_base_directory(root: &Path) -> PathBuf {
     root.join(BASE_DIRECTORY)
 }
 
-fn read_state(root: &Path) -> Result<Option<ReviewState>, String> {
+pub(super) fn read_state(root: &Path) -> Result<Option<ReviewState>, String> {
     match fs::read_to_string(root.join(STATE_PATH)) {
         Ok(raw) => serde_json::from_str(&raw).map(Some).map_err(err),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -136,9 +145,14 @@ pub fn start_review(root: &Path) -> Result<ReviewBases, String> {
     for (path, text) in &bases {
         write_file(&directory.join(path), text)?;
     }
-    let state = ReviewState { started_at: Utc::now().to_rfc3339(), excluded };
-    let raw = serde_json::to_string_pretty(&state).map_err(err)?;
-    write_file(&root.join(STATE_PATH), &format!("{raw}\n"))?;
+    let state = ReviewState {
+        started_at: Utc::now().to_rfc3339(),
+        excluded,
+        tracks_text: false,
+        automatic: false,
+        skipped: Vec::new(),
+    };
+    write_state(root, &state)?;
     Ok(ReviewBases { started_at: state.started_at, bases, excluded: state.excluded })
 }
 
@@ -162,8 +176,13 @@ pub fn stop_review(root: &Path) -> Result<(), String> {
     }
 }
 
+pub(super) fn write_state(root: &Path, state: &ReviewState) -> Result<(), String> {
+    let raw = serde_json::to_string_pretty(state).map_err(err)?;
+    write_file(&root.join(STATE_PATH), &format!("{raw}\n"))
+}
+
 /// Written whole beside itself and renamed over, so a base is never half there.
-fn write_file(path: &Path, text: &str) -> Result<(), String> {
+pub(super) fn write_file(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(err)?;
     }

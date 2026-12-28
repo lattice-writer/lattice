@@ -25,7 +25,7 @@ use crate::mcp::{
 mod clients;
 pub use clients::{Client, Source};
 
-use crate::{agent_panels, interface, shell::Shell};
+use crate::{agent_panels, history::review_mode::store as review_store, interface, shell::Shell};
 use crate::{
     app_log::{self, Level, NewEntry},
     mcp::{
@@ -574,6 +574,21 @@ fn answer(
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
             action @ (Action::CreateDocument { .. } | Action::DocumentTool { .. }) => {
+                // Only the calls that change the document; a read announces no
+                // write.
+                let writes = match &action {
+                    Action::CreateDocument { path } => Some(path),
+                    Action::DocumentTool { path, action, .. } => {
+                        (!action.contains("list") && !action.contains("read")).then_some(path)
+                    }
+                    _ => None,
+                };
+                if let Some(path) = writes {
+                    cx.update(|cx| {
+                        review_store::store(cx)
+                            .update(cx, |store, _| store.expect(&site.root, path, None, &who))
+                    });
+                }
                 let work = match windows.get(&site.window) {
                     Some((shell, handle)) => cx.update(|cx| {
                         cx.update_window(*handle, |_, window, cx| {
@@ -616,6 +631,14 @@ fn answer(
             }
             action => {
                 let root = site.root;
+                // Track changes signs the write with the client's name.
+                if let Action::WriteFile { relative, content } = &action {
+                    cx.update(|cx| {
+                        review_store::store(cx).update(cx, |store, _| {
+                            store.expect(&root, relative, Some(content), &who)
+                        })
+                    });
+                }
                 let work = cx.background_spawn(async move { perform(&root, action) });
                 cx.spawn(async move |cx| {
                     let outcome = work.await;

@@ -243,6 +243,11 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .terms(t!("Curly quotes dashes ellipsis typography")),
         Entry::row(Editor, editor, "typewriter-mode", t!("Typewriter mode"))
             .terms(t!("Centre the caret line while writing")),
+        Entry::row(Editor, editor, "mark-agent-changes", t!("Mark the Agent’s changes"))
+            .terms(t!("Track changes review Agent"))
+            .description(t!(
+                "What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked."
+            )),
         Entry::row(Editor, editor, "auto-build", t!("Automatic build"))
             .terms(format!("{} ⌘S", t!("Manual only"))),
         Entry::row(Editor, editor, "aux-files", t!("Auxiliary files"))

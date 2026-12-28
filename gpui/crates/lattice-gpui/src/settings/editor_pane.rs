@@ -115,6 +115,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.typewriter_mode = on),
     );
+    let mark_agent = controls::switch(
+        "mark-agent-changes",
+        settings.mark_agent_changes,
+        false,
+        |on, _, cx| super::update(cx, |settings| settings.mark_agent_changes = on),
+    );
     let mut rows = vec![row(
         dialog,
         Row::new("editor-keymap", t!("Editor keymap")).control(keymap),
@@ -193,6 +199,18 @@ fn editor(
                     cx,
                 )
                 .control(typewriter)
+                .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("mark-agent-changes", t!("Mark the Agent’s changes"))
+                .description(
+                    t!("What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked."),
+                    cx,
+                )
+                .control(mark_agent)
                 .wrap(Wrap::Never),
             width,
             cx,

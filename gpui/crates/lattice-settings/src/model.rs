@@ -551,6 +551,9 @@ pub struct Settings {
     /// Adding a paper also saves its full text (Markdown and overview), not
     /// only its citation (`lattice.papers.save-full-text.v1`); on until turned off.
     pub save_full_text: bool,
+    /// Settings › Editor & builds: mark what the Agent and connected programs
+    /// change even while Track changes is off; off until turned on.
+    pub mark_agent_changes: bool,
     /// Settings › Editor & builds › Beta updates: the app checks its release
     /// channel (`crate::updater`) only while this is on; off until turned on.
     pub app_updates: bool,
@@ -674,6 +677,7 @@ impl Settings {
             agent_panel_consent: choice(field("agentPanelConsent"), Default::default()),
             link_destination: choice(field("linkDestination"), Default::default()),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
+            mark_agent_changes: field("markAgentChanges") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),
             python_environments: field("pythonEnvironments")

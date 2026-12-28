@@ -364,6 +364,15 @@ impl StructuredDocument {
         self.merge_board(cx);
     }
 
+    /// The buffer is about to take `source` in place of what the page holds,
+    /// unsaved edits included: a rejected change, which merging would keep.
+    pub fn replace_source(&mut self, source: String, cx: &mut Context<Self>) {
+        self.source = source;
+        let source = self.source.clone();
+        self.post("doc:source", json!({ "source": source }), cx);
+        self.replace_board(cx);
+    }
+
     /// The file moved within the project.
     pub fn moved_to(&mut self, relative: String, cx: &mut Context<Self>) {
         self.relative = relative;

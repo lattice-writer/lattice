@@ -1,3 +1,25 @@
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "1 changed file"
+msgstr "1 个文件有改动"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgid "Accept all files"
+msgstr "接受全部文件"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgctxt "a file with tracked changes"
+msgid "Deleted"
+msgstr "已删除"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgctxt "a file with tracked changes"
+msgid "Edited"
+msgstr "已修改"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgid "Every changed file goes back to how it was, and new files move to the Trash."
+msgstr "每个改过的文件恢复原样，新文件移到废纸篓。"
+
 #: lattice-gpui/src/history/conflict_resolver.rs
 msgid "Incoming text"
 msgstr "传入的文字"
@@ -6,10 +28,63 @@ msgstr "传入的文字"
 msgid "Keeping {name}"
 msgstr "保留 {name}"
 
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Mark the Agent’s changes"
+msgstr "标出 Agent 的修改"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgctxt "a file with tracked changes"
+msgid "New file"
+msgstr "新文件"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Not tracked: a build or hidden file"
+msgstr "未跟踪：编译产物或隐藏文件"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Not tracked: a link"
+msgstr "未跟踪：这是一个链接"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Not tracked: not a text file"
+msgstr "未跟踪：不是文字文件"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Not tracked: over 4 MB"
+msgstr "未跟踪：超过 4 MB"
+
 #: lattice-gpui/src/history/view.rs
 msgid "On Overleaf, not merged yet"
 msgstr "在 Overleaf 上，尚未合并"
 
+#: lattice-gpui/src/editor_panel/review_marks.rs
+msgid "Outside Lattice"
+msgstr "Lattice 之外"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgid "Reject all changes in the project?"
+msgstr "退回项目里的全部修改？"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgid "Reject all files"
+msgstr "退回全部文件"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "Track changes review Agent"
+msgstr "跟踪修订 审阅 Agent"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked."
+msgstr "即使没打开跟踪修订，Agent 和已连接程序的修改也会等你审阅。你自己输入的内容不会标出。"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "{0} changed files"
+msgstr "{0} 个文件有改动"
+
 #: lattice-gpui/src/history/conflict_resolver.rs
 msgid "{name} removed this part."
 msgstr "{name} 删掉了这部分。"
+
+#: lattice-gpui/src/host_errors/catalog.rs
+msgid "{path} is not a file whose changes are tracked."
+msgstr "{path} 不是跟踪修订的文件。"

@@ -54,3 +54,16 @@ pub fn note(root: &Path, paths: impl IntoIterator<Item = String>, cx: &mut App) 
             .ok();
     }
 }
+
+/// Whether the Agent panel's turn in the project at `root` is running or
+/// waiting, in any window: what is written meanwhile is taken as its own.
+pub fn turn_running(root: &Path, cx: &App) -> bool {
+    runtime::surfaces(cx).into_iter().any(|surface| {
+        surface.upgrade().is_some_and(|surface| {
+            let surface = surface.read(cx);
+            surface.kind() == SurfaceKind::Agent
+                && surface.presence().is_some()
+                && surface.root().is_some_and(|shown| same_root(shown, root))
+        })
+    })
+}

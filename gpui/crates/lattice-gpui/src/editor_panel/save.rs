@@ -13,6 +13,7 @@ use lattice_core::project as core_project;
 use lattice_i18n::t;
 
 use super::{DiskVersion, EditorPanel, EditorPanelEvent, SaveStatus, vanished_key};
+use crate::history::review_mode::store::Source;
 use crate::notices;
 
 /// The pause in typing after which the file saves; a build follows each save.
@@ -257,7 +258,11 @@ impl EditorPanel {
             let Some(merged) = merged else {
                 return this.update(cx, |this, _| this.status == SaveStatus::Saved);
             };
-            this.update(cx, |this, cx| this.replace_text(merged, cx))?;
+            this.update(cx, |this, cx| {
+                // Signed as the outside's before the buffer takes it.
+                this.review_seen(&merged, Source::Disk, cx);
+                this.replace_text(merged, cx)
+            })?;
             Ok(true)
         })
     }
