@@ -160,10 +160,12 @@ function places(state: EditorState): { from: MediaPlace[]; to: MediaTarget[] } {
   return { from, to };
 }
 
-/** What is wrong with the file a move wrote, or nothing. */
-function faults(state: EditorState, baseline: Parameters<typeof serializeMarkdown>[1]): string[] {
+/** What is wrong with the file a move wrote, or nothing; a copy leaves `copied` there twice. */
+function faults(state: EditorState, baseline: Parameters<typeof serializeMarkdown>[1], copied?: string): string[] {
   const text = serializeMarkdown(state.doc, baseline).text;
-  const found = NAMES.filter((name) => text.split(`${name}.`).length !== 2).map((name) => `${name} is not there once`);
+  const found = NAMES.filter((name) => text.split(`${name}.`).length !== (name === copied ? 3 : 2)).map((name) => `${name} is there the wrong number of times`);
+  // Five tags on a line are no row, so the width check below would not see them.
+  if (text.split("\n").some((line) => (line.match(/<(?:img|iframe)\b/g)?.length ?? 0) > 4)) found.push("more than four on a line");
   const reopened = openMarkdown(text, engineSchema());
   if ("unavailable" in reopened) return [reopened.unavailable];
   const rowsIn = (doc: PmNode) => {
@@ -178,12 +180,16 @@ function faults(state: EditorState, baseline: Parameters<typeof serializeMarkdow
     const widths = parseRow(source)!.items.map((item) => item.width);
     if (widths.reduce((a, b) => a + b, 0) !== share(widths.length) || widths.some((width) => width < 15)) found.push(`widths ${widths}`);
   }
-  if (text.includes("fifth.html") && !/<iframe src="fifth\.html" width="(?:600|\d+%)" height="140"><\/iframe>/.test(text)) found.push("the page's source changed");
+  const pages = text.match(/<iframe[^>]*fifth\.html[\s\S]*?<\/iframe>/g) ?? [];
+  if (pages.some((page) => !/^<iframe src="fifth\.html" width="(?:600|\d+%)" height="140"><\/iframe>$/.test(page))) found.push("the page's source changed");
   return found.length ? [...found, text] : [];
 }
 
 describe("moving pictures and pages", () => {
-  it("keeps each once, in rows that fill the line and read back, from every place to every other", () => {
+  it.each([
+    { copy: false, does: "keeps each once" },
+    { copy: true, does: "adds one of the copied and keeps the rest" },
+  ])("$does, in rows that fill the line and read back, from every place to every other", ({ copy }) => {
     const opened = openMarkdown(FILE, engineSchema());
     if ("unavailable" in opened) throw new Error(opened.unavailable);
     const state = EditorState.create({ doc: opened.doc });
@@ -191,15 +197,16 @@ describe("moving pictures and pages", () => {
     const gaps = Array.from({ length: state.doc.content.size + 1 }, (_value, pos) => pos);
     const wrong: unknown[] = [];
     let moves = 0;
-    const check = (move: ReturnType<typeof dropBeside>, label: unknown) => {
+    const check = (move: ReturnType<typeof dropBeside>, source: MediaPlace, label: unknown) => {
       if (!move) return;
       moves += 1;
-      const found = faults(state.apply(move), opened.baseline);
+      const carried = mediaAt(state, source)!.source;
+      const found = faults(state.apply(move), opened.baseline, copy ? NAMES.find((name) => carried.includes(`${name}.`)) : undefined);
       if (found.length) wrong.push({ label, found });
     };
     for (const source of from) {
-      for (const target of to) check(dropBeside(state, source, target, () => null), { source, target });
-      for (const gap of gaps) if (state.doc.resolve(gap).parent.inlineContent === false) check(dropOutOfRow(state, source, gap, () => null), { source, gap });
+      for (const target of to) check(dropBeside(state, source, target, () => null, copy), source, { source, target });
+      for (const gap of gaps) if (state.doc.resolve(gap).parent.inlineContent === false) check(dropOutOfRow(state, source, gap, () => null, copy), source, { source, gap });
     }
     expect(wrong.slice(0, 5)).toEqual([]);
     // Ten sources and the places beside and between them: far fewer moves would mean most were refused.
