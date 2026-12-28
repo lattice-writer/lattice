@@ -683,6 +683,25 @@ mod tests {
         );
     }
 
+    /// Intent: the original survives whatever is typed around and into a
+    /// waiting change, one edit after another.
+    #[test]
+    fn the_original_holds_through_a_run_of_typing() {
+        let mut base = "The cat sat.\n".to_string();
+        let mut seen = "The dog sat.\n".to_string();
+        for (text, expected) in [
+            ("The dogs sat.\n", "The cat sat.\n"),
+            ("The dogs sat. Then.\n", "The cat sat. Then.\n"),
+            ("The hotdogs sat. Then.\n", "The cat sat. Then.\n"),
+            ("Now the hotdogs sat. Then.\n", "Now the cat sat. Then.\n"),
+            ("Now the hotdogs sat.\n", "Now the cat sat.\n"),
+        ] {
+            base = base_beside(&base, &seen, text).0;
+            seen = text.to_string();
+            assert_eq!(base, expected, "after {text:?}");
+        }
+    }
+
     #[test]
     fn stepping_wraps_round() {
         let found = hunks("a b c d\n", "a B c D\n");

@@ -81,10 +81,16 @@ impl ReviewModes {
                 {
                     return None;
                 }
+                // Only a new file may be taken away: any other with no
+                // original at hand is left as it is.
+                let after = self.base_for(root, path);
+                if after.is_none() && change != Change::New {
+                    return None;
+                }
                 Some(Decision {
                     path: path.clone(),
                     before,
-                    after: self.base_for(root, path),
+                    after,
                     authors: self.authorship(root, path).cloned(),
                     undoes: false,
                 })
