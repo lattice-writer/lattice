@@ -89,7 +89,8 @@ const SOURCE = [
 
 const WORDS = ["Title", "Intro", "alpha", "beta", "gamma", "gammamore", "quoted", "second", "Name", "delta", "frameone", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "sigma", "tau", "lambda", "mu", "nu", "omicron", "pi", "chi", "upsilon", "psi", "omega", "phi", "beth", "gimel", "daleth"];
 
-const wordsIn = (text: string) => WORDS.filter((word) => new RegExp(`(^|[^A-Za-z])${word}(?![A-Za-z])`).test(text));
+const PATTERNS = WORDS.map((word) => new RegExp(`(^|[^A-Za-z])${word}(?![A-Za-z])`));
+const wordsIn = (text: string) => WORDS.filter((_word, index) => PATTERNS[index]!.test(text));
 /** A line without its place: quote markers, indentation and a list marker. */
 const content = (line: string) => line.replace(/^[\s>]*(?:(?:\d+[.)]|[-*+])\s+)?/, "");
 const numbered = (line: string) => line.replace(/^([\s>]*)\d+([.)])/, "$1#$2");
@@ -154,15 +155,26 @@ type Segment = { from: number; to: number; at: number };
 
 /** The segment of `before`'s lines that, lifted out and set down elsewhere, gives `after`'s; null when no one segment does. */
 function movedSegment(before: string[], after: string[], words: string[], holds: (segment: Segment) => boolean): Segment | null {
+  if (before.length !== after.length) return null;
+  // Worked out once per line: this search runs for every case, and the whole check has to fit one test's time limit.
+  const perLine = before.map(wordsIn);
+  const [wasNumbered, isNumbered, wasContent, isContent] = [before.map(numbered), after.map(numbered), before.map(content), after.map(content)];
+  const wanted = words.join();
   for (let from = 0; from < before.length; from += 1) {
+    const found = new Set<string>();
     for (let to = from + 1; to <= before.length; to += 1) {
-      const rest = [...before.slice(0, from), ...before.slice(to)];
-      const segment = before.slice(from, to);
-      if (wordsIn(segment.join("\n")).join() !== words.join()) continue;
-      for (let at = 0; at <= rest.length; at += 1) {
-        const unmoved = [...after.slice(0, at), ...after.slice(at + segment.length)];
-        const moved = after.slice(at, at + segment.length);
-        if (unmoved.map(numbered).join("\n") === rest.map(numbered).join("\n") && moved.map(content).join("\n") === segment.map(content).join("\n") && holds({ from, to, at })) return { from, to, at };
+      for (const word of perLine[to - 1]!) found.add(word);
+      if (WORDS.filter((word) => found.has(word)).join() !== wanted) continue;
+      const size = to - from;
+      for (let at = 0; at + size <= after.length; at += 1) {
+        const moved = () => wasContent.slice(from, to).every((line, index) => isContent[at + index] === line);
+        // The lines outside the segment, in order, on both sides.
+        const unmoved = () => wasNumbered.every((line, index) => {
+          if (index >= from && index < to) return true;
+          const rest = index < from ? index : index - size;
+          return isNumbered[rest < at ? rest : rest + size] === line;
+        });
+        if (moved() && unmoved() && holds({ from, to, at })) return { from, to, at };
       }
     }
   }
@@ -216,7 +228,8 @@ describe.each([["LF", SOURCE], ["CRLF", SOURCE.replace(/\n/g, "\r\n")]])("moving
     expect(failures.slice(0, 8)).toEqual([]);
     expect(failures).toHaveLength(0);
     expect(cases).toBeGreaterThan(900);
-  });
+    // Over 900 moves in one case, and the shared CI runner is several times slower than a developer's machine.
+  }, 60_000);
 
   // LATT-967's brief: "往上拖一块时，它越过的表格会被重写，手工对齐的空格丢失". The keyboard move remembers no move,
   // so this is the serializer's own matching of blocks to their source.
