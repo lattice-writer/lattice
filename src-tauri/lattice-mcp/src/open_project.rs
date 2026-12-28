@@ -284,5 +284,6 @@ fn shown(folder: &Path) -> String {
     folder.display().to_string()
 }
 
-#[cfg(test)]
+// The rules are the Mac app's, and their cases are written as its paths.
+#[cfg(all(test, unix))]
 mod tests;
