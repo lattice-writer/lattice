@@ -79,6 +79,10 @@ pub fn start(system: &mut impl System) -> Result<SessionFile, String> {
         match launched {
             // It was quitting when the call arrived.
             None if !running => {
+                // The writer may have turned it off and quit meanwhile.
+                if !system.switch_on() {
+                    return Err(SWITCH_OFF.to_string());
+                }
                 system.launch()?;
                 launched = Some(system.elapsed());
             }
@@ -115,6 +119,8 @@ mod tests {
         appears: Option<u32>,
         ready: Option<u32>,
         exits: Option<u32>,
+        /// The step the writer turns the switch off at.
+        off_at: Option<u32>,
         step: u32,
         launches: u32,
     }
@@ -138,7 +144,7 @@ mod tests {
         }
 
         fn switch_on(&mut self) -> bool {
-            self.on
+            self.on && self.off_at.is_none_or(|at| self.step < at)
         }
 
         fn app_running(&mut self) -> bool {
@@ -147,6 +153,7 @@ mod tests {
 
         fn launch(&mut self) -> Result<(), String> {
             assert!(!self.alive(), "started an app that was running: {self:?}");
+            assert!(self.switch_on(), "started with the switch off: {self:?}");
             self.launches += 1;
             if self.fails { Err("no login".to_string()) } else { Ok(()) }
         }
@@ -173,24 +180,27 @@ mod tests {
                     for appears in times {
                         for ready in times {
                             for exits in times {
-                                let mut fake = Fake {
-                                    on,
-                                    already,
-                                    fails,
-                                    appears,
-                                    ready,
-                                    exits,
-                                    step: 0,
-                                    launches: 0,
-                                };
-                                let before = fake;
-                                let answer = start(&mut fake);
-                                assert!(fake.launches <= 1, "{before:?}");
-                                if !on || (already && exits.is_none()) {
-                                    assert_eq!(fake.launches, 0, "{before:?}");
-                                }
-                                if answer.is_ok() {
-                                    assert!(fake.session().is_some(), "{before:?}");
+                                for off_at in [None, Some(1), Some(12)] {
+                                    let mut fake = Fake {
+                                        on,
+                                        already,
+                                        fails,
+                                        appears,
+                                        ready,
+                                        exits,
+                                        off_at,
+                                        step: 0,
+                                        launches: 0,
+                                    };
+                                    let before = fake;
+                                    let answer = start(&mut fake);
+                                    assert!(fake.launches <= 1, "{before:?}");
+                                    if !on || (already && exits.is_none()) {
+                                        assert_eq!(fake.launches, 0, "{before:?}");
+                                    }
+                                    if answer.is_ok() {
+                                        assert!(fake.session().is_some(), "{before:?}");
+                                    }
                                 }
                             }
                         }
@@ -208,6 +218,7 @@ mod tests {
             appears: Some(1),
             ready: Some(4),
             exits: None,
+            off_at: None,
             step: 0,
             launches: 0,
         }
@@ -226,5 +237,9 @@ mod tests {
         let mut quitting = Fake { exits: Some(2), appears: Some(3), ..running };
         assert!(start(&mut quitting).is_ok());
         assert_eq!(quitting.launches, 1);
+        let mut turned_off = Fake { off_at: Some(1), ..quitting };
+        (turned_off.step, turned_off.launches) = (0, 0);
+        assert_eq!(start(&mut turned_off), Err(SWITCH_OFF.to_string()));
+        assert_eq!(turned_off.launches, 0);
     }
 }

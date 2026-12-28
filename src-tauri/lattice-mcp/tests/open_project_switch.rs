@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 /// The captain's rule: with the MCP switch off no call starts Lattice, and
 /// the answer says where to turn it on. The switch on is asked too, so that
 /// reading the wrong file or key cannot pass as "off". The plan's rule with
-/// it: each request gets exactly one answer, a start that fails included.
+/// it: each request gets exactly one answer, a start that fails included. And
+/// an app it starts gets none of the calling agent's environment.
 #[test]
 fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
     let scratch = tempfile::tempdir().unwrap();
@@ -27,14 +28,21 @@ fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
 <key>CFBundleIdentifier</key><string>app.leo1oel.lattice-beta</string>
 <key>CFBundleExecutable</key><string>Lattice Beta</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
 </dict></plist>
 "#,
     )
     .unwrap();
-    // An app that leaves a mark and quits, should the bridge start it.
+    // An app that writes down its environment and quits, should the bridge
+    // start it.
     let started = home.join("started");
     let app = contents.join("MacOS/Lattice Beta");
-    std::fs::write(&app, format!("#!/bin/sh\ntouch '{}'\n", started.display())).unwrap();
+    let writes = format!(
+        "#!/bin/sh\n/usr/bin/env > '{0}.part' && /bin/mv '{0}.part' '{0}'\n",
+        started.display()
+    );
+    std::fs::write(&app, writes).unwrap();
     std::fs::set_permissions(&app, std::fs::Permissions::from_mode(0o755)).unwrap();
     let bridge = contents.join("MacOS/lattice-mcp-bridge");
     std::fs::copy(env!("CARGO_BIN_EXE_lattice-mcp-bridge"), &bridge).unwrap();
@@ -46,6 +54,8 @@ fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
         std::fs::write(data.join("settings.json"), format!(r#"{{"mcpHost":{switch}}}"#)).unwrap();
         let mut running = Command::new(&bridge)
             .env("HOME", &home)
+            // An agent's own key, which must not become the app's.
+            .env("ANTHROPIC_API_KEY", "not-a-real-key")
             .env_remove("LATTICE_MCP_SESSION")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -85,4 +95,6 @@ fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
             "{on}"
         );
     }
+    let environment = std::fs::read_to_string(&started).expect("the scratch app was started");
+    assert!(!environment.contains("ANTHROPIC_API_KEY"), "the app was given the caller's key");
 }
