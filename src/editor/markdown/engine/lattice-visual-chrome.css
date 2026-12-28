@@ -348,7 +348,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-surface .lx-md-wiki-link::before { content: "[["; opacity: 0.45; }
 .lx-md-editor .lx-md-surface .lx-md-wiki-link::after { content: "]]"; opacity: 0.45; }
 .lx-md-editor .lx-md-surface :is(.lx-md-wiki-link, .lx-md-citation):hover { background: color-mix(in srgb, var(--status-info) 18%, transparent); }
-.lx-md-editor .lx-md-surface :is(.lx-md-wiki-link, .lx-md-citation).ProseMirror-selectednode { background: var(--editor-selection-surface); outline: none; }
+.lx-md-editor .lx-md-surface :is(.lx-md-wiki-link, .lx-md-citation).ProseMirror-selectednode { background: var(--editor-selection-fill); outline: none; }
 
 /* Task items inside ordinary lists (GFM allows mixing): a row of the item's box and its text, after the list's bullet
    or number (lattice-visual-editor.css draws it, task-markers.ts). The items after one in a numbered list keep their

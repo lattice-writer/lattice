@@ -87,9 +87,11 @@ describe("PDF selection highlight", () => {
   // near white, so a highlight in the accent did not show on it.
   it("draws in a color that shows on the paper page in either theme", () => {
     const css = String(readFileSync("src/pdf/pdf-viewer.css", "utf8"))
-    const tint = /\.pdf-sel-rect \{[^}]*background: color-mix\(in srgb, var\((--[\w-]+)\)/.exec(css)?.[1]
+    const fill = /\.pdf-sel-rect \{[^}]*background: var\((--[\w-]+)\)/.exec(css)?.[1]
+    const foundations = String(readFileSync("src/styles/foundations.css", "utf8"))
+    const tint = new RegExp(`${fill}: color-mix\\(in srgb, var\\((--[\\w-]+)\\) \\d+%, transparent\\)`).exec(foundations)?.[1]
     expect(tint).toBe("--editor-selection-tint")
-    expect(String(readFileSync("src/styles/foundations.css", "utf8"))).toMatch(new RegExp(`${tint}: #[0-9a-f]{6};`))
+    expect(foundations).toMatch(new RegExp(`${tint}: #[0-9a-f]{6};`))
     expect(String(readFileSync("src/styles/theme.css", "utf8"))).not.toContain(`${tint}:`)
   })
 

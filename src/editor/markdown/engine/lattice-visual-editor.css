@@ -141,8 +141,8 @@
 /* A selected inline formula draws its own highlight; the hidden DOM range ProseMirror keeps around it must not paint as text (WebKit painted it from the paragraph start). */
 .lx-md-editor .lx-md-surface.ProseMirror-hideselection:has(.lx-md-math.is-selected) ::selection { background: transparent; }
 /* The drawn selection (drawn-selection.ts) stands in for the native highlight
-   while it shows: one band per line, only as wide as its selected text and as
-   tall as the line pitch, so lines of a block meet with no seam.
+   while it shows: the PDF reader's rounded outline, as one path
+   (lib/selection-shape).
    It lies over the text, so it is blended rather than laid on: on a light
    page multiply and on a dark one screen give the tint over the bare page,
    as the native highlight did, and leave the ink as it was. */
@@ -161,20 +161,23 @@
   top: 0;
   left: 0;
   border-radius: 4px;
-  background: var(--editor-selection-surface);
+  background: var(--editor-selection-fill);
   mix-blend-mode: multiply;
 }
 .lx-md-editor .lx-md-selection-node[hidden] { display: none; }
 :root[data-theme="dark"] .lx-md-editor .lx-md-selection-node { mix-blend-mode: screen; }
 .lx-md-editor .lx-md-selection { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; pointer-events: none; }
-.lx-md-editor .lx-md-selection-band {
+.lx-md-editor .lx-md-selection-shape {
   position: absolute;
   top: 0;
   left: 0;
-  background: var(--editor-selection-surface);
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: var(--editor-selection-fill);
   mix-blend-mode: multiply;
 }
-:root[data-theme="dark"] .lx-md-editor .lx-md-selection-band { mix-blend-mode: screen; }
+:root[data-theme="dark"] .lx-md-editor .lx-md-selection-shape { mix-blend-mode: screen; }
 /* The box dragged from the page's empty space to select blocks (chrome/block-marquee.ts): the selection's
    blue, fainter than the boxes of the blocks it selects, so those read through it. Meanwhile the pointer
    is an arrow, not a text cursor, and no caret blinks. */

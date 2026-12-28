@@ -117,7 +117,7 @@
 /* The page is paper in both themes, so its highlight is the editor's
    selection blue at one strength: the dark theme's graphite accent is near
    white and its highlight did not show on the page. */
-.pdf-text-layer .pdf-sel-rect { position: absolute; z-index: 0; pointer-events: none; background: color-mix(in srgb, var(--editor-selection-tint) 35%, transparent); }
+.pdf-text-layer .pdf-sel-rect { position: absolute; z-index: 0; pointer-events: none; background: var(--editor-selection-fill); }
 .pdf-copy-field { position: fixed; top: 0; left: 0; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
 .pdf-text-layer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
 .pdf-text-layer.selecting .endOfContent { top: 0; }

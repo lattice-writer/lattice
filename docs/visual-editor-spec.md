@@ -1781,13 +1781,23 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
 
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`.
 
-**R-CHR-6: Native selection.** Native selection highlighting is hidden only for a whole-node
-selection, not for text ranges that contain rich blocks. A whole-node (block) selection draws no
+**R-CHR-6: Drawn selection.** A text selection is drawn as the PDF reader draws one, in
+`--editor-selection-fill` (the selection blue at 35%), with the native highlight hidden:
+- One rounded outline with 0.22 em left and right of the selected text, 0.18 em above and below a
+  glyph's height, and a 0.3 em corner radius (half that on an inner corner).
+- Rows that stand over one another are one block: the lines of a paragraph, and across paragraphs,
+  list items and the room a heading keeps above it. A short line does not reach across a wide space.
+- A table or display formula that scrolls sideways is cut to what shows; an inline formula or chip
+  counts as its whole box; a selected blank line shows a small piece.
+- It covers every selected character and the middle of none that is not selected.
+
+A whole-node (block) selection draws no
 text highlight inside the block; instead it draws one box around the block's own border box,
 outset 4px on every side with a 4px corner radius (a list's box reaching left over its items'
 bullets or numbers, never narrower). A table's grip selects the whole table, header included
-(`allowTableNodeSelection`); dragging across its cells still yields a cell selection.
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:247 "hides native selection only for a NodeSelection, not ranges containing selected NodeViews"`; `src/editor/markdown/engine/block-select.test.tsx`, `src/editor/markdown/engine/drawn-selection.ts`.
+(`allowTableNodeSelection`); dragging across its cells still yields a cell selection. The box,
+selected cells and a selected formula or chip are filled in the same colour.
+Derived from: `src/lib/selection-shape/shape.test.ts`; `src/editor/markdown/visual-markdown-editor.test.tsx:247 "hides native selection only for a NodeSelection, not ranges containing selected NodeViews"`; `src/editor/markdown/engine/block-select.test.tsx`, `src/editor/markdown/engine/drawn-selection.ts`.
 
 **R-CHR-7: Emoji.** "Emoji" in the slash menu removes the query and opens a searchable emoji
 picker; picking inserts Unicode (R-FMT-19).
