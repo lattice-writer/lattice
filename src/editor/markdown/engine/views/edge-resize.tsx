@@ -8,7 +8,7 @@
 /* eslint-disable react-refresh/only-export-components -- the drag and the bars that start it belong together */
 import { useReducer, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { Editor } from "@tiptap/react";
-import { leaveRestingSource } from "../control-press";
+import { leaveRestingSource } from "../resting-source";
 import "./edge-resize.css";
 
 type ResizeEdge = "left" | "right" | "bottom";

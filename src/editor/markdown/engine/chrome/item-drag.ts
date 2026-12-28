@@ -22,7 +22,7 @@ import { chooseBlock } from "../block-keys";
 import { moveInlineImage, moveRun, runAt } from "../block-move";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
-import { leaveRestingSource } from "../control-press";
+import { leaveRestingSource } from "../resting-source";
 import { isItem, isList } from "../list-fold-model";
 import { scrollerOf } from "../viewport-anchor";
 import { dropOutOfRow } from "../media-move";
