@@ -609,7 +609,7 @@ describe("SpreadsheetEditor", () => {
     expect(univerMock.api?.syncExecuteCommand).toHaveBeenCalledWith(
       "sheet.mutation.set-range-values",
       expect.objectContaining({ cellValue: { 0: { 0: expect.objectContaining({ v: 42 }) } } }),
-      { onlyLocal: true, fromCollab: true },
+      { fromCollab: true },
     );
 
     await applyRemote({ type: "rename_sheet", sheet: "Sheet1", name: "Remote" });
@@ -618,5 +618,27 @@ describe("SpreadsheetEditor", () => {
     expect(firstSheet(replacement.data)).toMatchObject({ name: "Remote", scrollTop: 240, scrollLeft: 80, zoomRatio: 1.4 });
     expect(replacement.setActiveSheet).toHaveBeenCalled();
     expect(localOrigins).toEqual([]);
+  });
+
+  it("draws an outside rewrite of the file without dropping the results worked out for its formulas", async () => {
+    const file = createDefaultSpreadsheet("Outside");
+    firstSheet(file.workbook).cellData = { 0: { 0: { v: "Baseline" }, 1: { f: "=1+1" } } };
+    const onChange = vi.fn<(next: string) => void>();
+    const editor = (source: string) => <SpreadsheetEditor path="outside.lattice-sheet" source={source} onChange={onChange} onPersist={async () => true} />;
+    const view = render(editor(serializeSpreadsheetFile(file.workbook)));
+    const workbook = univerMock.workbooks[0];
+    const sheet = firstSheet(workbook.data);
+    sheet.cellData[0][1] = { f: "=1+1", v: 2 };
+    await settled(() => univerMock.api!.commandListener!({
+      id: "sheet.mutation.set-range-values",
+      type: 2,
+      params: { unitId: workbook.getId(), subUnitId: sheet.id, cellValue: { 0: { 1: { v: 2 } } } },
+    }, { onlyLocal: true, fromFormula: true }));
+
+    firstSheet(file.workbook).cellData[0][0] = { v: "Baseline B" };
+    await settled(() => view.rerender(editor(serializeSpreadsheetFile(file.workbook))));
+
+    expect(sheet.cellData[0]).toMatchObject({ 0: { v: "Baseline B" }, 1: { f: "=1+1", v: 2 } });
+    expect(firstSheet(await savedWorkbook(onChange)).cellData[0]).toMatchObject({ 0: { v: "Baseline B" }, 1: { f: "=1+1", v: 2 } });
   });
 });
