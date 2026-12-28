@@ -22,5 +22,4 @@ export function currentChanges(spans: readonly { id: string; from: number; to: n
 
 /** The author's colour; the accent for the writer's own changes. */
 export const changeDot = (change: { own?: boolean; hue: number }): string =>
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value
   change.own ? "var(--accent)" : hueColor(change.hue);

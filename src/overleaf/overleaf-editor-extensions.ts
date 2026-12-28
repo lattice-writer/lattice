@@ -292,7 +292,7 @@ class DeletedTextWidget extends WidgetType {
 }
 
 /** The changes drawn stronger with the caret at `head`: those it is on, joined for the caller to compare. */
-export function currentTrackedChanges(doc: Text, changes: TrackedChange[], head: number): string {
+function currentTrackedChanges(doc: Text, changes: TrackedChange[], head: number): string {
   const spans = changes.flatMap((change) => {
     const range = trackedChangeRange(doc, change);
     return range ? [{ id: change.id, ...range }] : [];
@@ -359,12 +359,18 @@ export function buildTrackedChangeTooltipDom(changes: TrackedChange[], actions: 
     }
     const { removed, added } = actions.drawn?.(change)
       ?? (change.deletion ? { removed: change.text, added: "" } : { removed: "", added: change.text });
-    const body = element("div", "cm-tracked-change-tooltip-body lx-change-drawn");
+    const body = element("div", "cm-tracked-change-tooltip-body");
+    body.classList.add("lx-change-drawn");
     const taken = changeWords(removed).words;
     const put = changeWords(added).words;
-    if (taken) body.append(element("span", "lx-change is-delete", taken));
+    const word = (kind: "is-insert" | "is-delete", text: string) => {
+      const span = element("span", "lx-change", text);
+      span.classList.add(kind);
+      return span;
+    };
+    if (taken) body.append(word("is-delete", taken));
     if (taken && put) body.append(" ");
-    if (put) body.append(element("span", "lx-change is-insert", put));
+    if (put) body.append(word("is-insert", put));
     const row = element("div", "cm-tracked-change-tooltip-actions");
     for (const [label, act] of [[i18n._(msg`Accept`), actions.onAccept], [i18n._(msg`Reject`), actions.onReject]] as const) {
       const button = element("button", "", label);
