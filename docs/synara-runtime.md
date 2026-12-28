@@ -61,6 +61,7 @@ describes what the sidecar is and how it is built and synced; it is not a second
   client identity, checkpoint namespace, and the exposed tool catalog.
 - Synara 2.0.0's Mates and inbox chat recaps never reach Lattice either: `isServerMatesEnabled()` is false under the `lattice` profile, so their RPCs, streams and routes are off, and the secret-request tool and the find/call tool fallback stay out of the tool catalog.
 - Synara 2.6.0's Infinity and 2.7.0's Swarm never reach Lattice: the `lattice` profile turns both off in the server's gate and the embed's, so Swarm's tools stay out of the model's catalog.
+- Synara 2.7.1's Exa web search never reaches Lattice: Exa trains models on queries, so `synara_web_search` is left off the [tool allowlist](#agent-tool-boundary).
 - Synara Design (Synara Alto/Pro) never reaches Lattice. The `lattice` profile refuses the design canvas before reading any entitlement, so its tools stay out of the model's catalog and every `canvas.*` RPC, its event stream and the per-turn canvas context are off; the embed also renders no canvas surface and never offers the plan upsell.
 
 The model-visible boundary is genuinely confined to the host profile: agent, provider, persistence,

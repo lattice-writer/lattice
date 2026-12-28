@@ -19,7 +19,10 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `e4c02fe0d`, the merge commit of fork PR [121](https://github.com/leo1oel/synara/pull/121) on `amp/lattice-v1.6.8-sync`.
+The current pin is `19c4eb019`, the merge commit of fork PR [122](https://github.com/leo1oel/synara/pull/122) on `amp/lattice-v1.6.8-sync`.
+It moves the fork's baseline from upstream 2.7.0 to **2.7.1**; see [its entry](#synara-271-compatibility) for what changed, what stays off and how to go back.
+
+Under it, `e4c02fe0d` is the merge commit of fork PR [121](https://github.com/leo1oel/synara/pull/121).
 It brings fork PRs [120](https://github.com/leo1oel/synara/pull/120) and 121 over the previous pin `6e845551c`.
 
 - **Composer buttons (PR 121):** in the light embed, Send, Stop and Resume are filled with Lattice's accent color (ink green by default, following the writer's choice) instead of near black.
@@ -573,6 +576,49 @@ Three upstream behaviours are kept as they are, on the captain's call:
 The server adds migration 143 (usage analytics deleted tokens), which runs once after the pre-migration backup on a 1.5.1-era database; a Lattice that pins 1.5.1 again would meet the newer database. Upstream's macOS update and shutdown, Linux ARM64 and CI changes have no embedded surface. Its simulator control reached the embed's device dock until the current pin, which stops Lattice granting it (see [the current pin](#the-current-pin)). Pi stays at 1.4.0.
 
 The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342.3 MiB (342.1 MiB with the 1.5.1 runtime) against the 400 MiB ceiling.
+
+## Synara 2.7.1 compatibility
+
+The pin brings upstream `v2.7.1` (`28977a61b`) into the fork.
+`19c4eb019`, the merge commit of fork PR [122](https://github.com/leo1oel/synara/pull/122), has the previous pin `e4c02fe0d` as its first parent and the reviewed branch as its second.
+That branch merges `v2.7.1` with its history, so the next sync starts from 2.7.1.
+
+**In the Agent panel.**
+
+- Long chats use less memory, and quitting no longer waits on a reconnecting window.
+- Reconnecting and sending are faster, and a briefly stalled server is waited out for longer before the panel says it is busy (in Chinese too).
+- A stopped Codex run records its ending, and busy terminals no longer freeze.
+- A commit subject stays clean when Git has `log.showSignature` on.
+- GitHub issue and pull request links open through Lattice: the embed drops upstream's new in-panel opener, both on click and in the link menu.
+- The embed's frame reset also covers upstream's new content card layers, so the panel keeps no gap or rounded corner.
+
+**Turned off under the `lattice` profile.**
+
+- **Exa web search** (`synara_web_search`) is not offered, because Exa trains models on queries.
+  The tool is not in `LATTICE_NATIVE_TOOL_NAMES`, `mcpTransport.lattice.test.ts` lists it in `NEVER_EXPOSED`, and upstream's Connectors page, which turns it on, is not embedded.
+- **Swarm**, **Infinity**, **Mates** and **chat recaps** stay off, as before.
+
+No tool, skill or prompt is added for the model.
+The fork keeps the behavior listed for [2.7.0](#synara-270-compatibility).
+
+**Migrations and going back.**
+There is no new database migration: both pins stop at 158.
+Moving the pin back to `e4c02fe0d` therefore undoes this upgrade, and an older service opens the same database.
+It does not undo the one-way upgrade to 158 that 2.7.0 brought.
+
+**Protocol and dependencies.**
+The WebSocket protocol stays at epoch 1, revision 3; a client may now send an optional `x-synara-stream-window` header, which Lattice's Rust client does not.
+No dependency version changed in the server's or the web app's `package.json`; `bun.lock` changed, and upstream patches `@base-ui/react` 1.7.0 so a closed submenu drops its listener.
+
+**Fork size.** `git diff --shortstat v2.7.1 19c4eb019` in the fork: 1148 files, +117,150 / −14,713 lines.
+
+**Checks.**
+The fork PR's independent review and GitHub checks passed at `ba9a2b23e`, the second parent of the pin.
+`check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass against `e4c02fe0d`, using clean checkouts of both pins.
+
+**Not run.**
+No staging, size report, installed app or Lattice embed regression.
+The [pin-change checklist](release-process.md#after-a-synara-pin-change) and the fork's [embed regressions](synara-runtime.md#syncing-upstream) are owed before the next release, with extra attention to disconnect and reconnect and to the edges of the panel and its settings pages.
 
 ## Synara 2.7.0 compatibility
 
