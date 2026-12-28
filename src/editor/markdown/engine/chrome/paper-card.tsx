@@ -3,7 +3,7 @@
  * shows and offers (latex-hover-cards.ts), in the same classes. Why cited and
  * the uses in the paper are left out: both read a TeX document.
  */
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useReducer, type ComponentProps, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Check, TriangleAlert } from "lucide-react";
@@ -28,7 +28,7 @@ export function PaperCard({ paper, onOpen, onGotoEntry, edit, ...card }: Compone
   edit: ReactNode;
 }) {
   const { t } = useLingui();
-  const [copied, setCopied] = useState(false);
+  const [copied, dispatch] = useReducer((_: boolean, action: "copied" | "expired") => action === "copied", false);
   const key = paper.citationKey;
   const authors = paperBylineAuthors(paper);
   // No-break spaces keep the year with the venue's last word when the line wraps.
@@ -38,8 +38,8 @@ export function PaperCard({ paper, onOpen, onGotoEntry, edit, ...card }: Compone
   const source = paperSourceLabel(paper);
   const copy = async () => {
     if (!key || !await writeText(key).then(() => true, () => false)) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    dispatch("copied");
+    setTimeout(() => dispatch("expired"), 1600);
   };
   return (
     <div {...card} role="group" aria-label={paper.title}>
