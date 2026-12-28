@@ -28,6 +28,15 @@
   ],
   "steps": [
     {
+      "step": "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed both tries in the Mac mini nightlies on main 407cf973c (run 52182354578) and 60fbf6d0b (run 52186856635) with the screen locked, and passed on 60fbf6d0b's sources with the display awake. An environment cause, not a product bug",
+      "followup": "pre-release"
+    },
+    {
       "step": "once the PDF is saved, the Markdown page takes its print copy down",
       "platforms": [
         "macos"

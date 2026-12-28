@@ -219,8 +219,9 @@ function runVitest() {
  */
 function keepDisplayOn() {
   if (process.platform !== "darwin") return;
-  spawnSync("caffeinate", ["-u", "-t", "5"], { stdio: "inherit" });
+  // The hold first: the display goes off again the moment -u expires, if nothing holds it by then.
   spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
+  spawnSync("caffeinate", ["-u", "-t", "5"], { stdio: "inherit" });
 }
 
 /** The nightly record `report` reads for this run, or a failure that says why there is none. */
