@@ -263,7 +263,7 @@ impl Shell {
     fn scroll_table(&self, cx: &App) -> Option<Arc<Table>> {
         let view = self.pdf.read(cx).docked_view().read(cx);
         let (pdf, digest) = view.shown()?;
-        self.parts.get::<ScrollSync>().tables.of(pdf, &digest)
+        self.parts.get::<ScrollSync>().tables.of(pdf, digest)
     }
 
     fn offer_scroll_sync(&mut self, cx: &mut Context<Self>) {
