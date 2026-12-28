@@ -722,11 +722,6 @@ pub(super) static ENTRIES: &[Entry] = &[
     },
     Entry {
         file: "project/tracking.rs",
-        literal: "Review mode is off in this project.",
-        text: Text::Message("Review mode is off in this project.", &[]),
-    },
-    Entry {
-        file: "project/tracking.rs",
         literal: "{path} changed after it was reviewed, so it was left as it is.",
         text: Text::Message("{path} changed after it was reviewed, so it was left as it is.", &[("path", Arg::Param(0))]),
     },

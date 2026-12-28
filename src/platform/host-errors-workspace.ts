@@ -49,7 +49,6 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
 
   // Tracked changes (project/tracking.rs)
   ["project/tracking.rs", "{path} is not a file whose changes are tracked.", ([path]) => t`${path} is not a file whose changes are tracked.`],
-  ["project/tracking.rs", "Review mode is off in this project.", () => t`Review mode is off in this project.`],
   ["project/tracking.rs", "{path} changed after it was reviewed, so it was left as it is.", ([path]) => t`${path} changed after it was reviewed, so it was left as it is.`],
   ["project/tracking.rs", "{path} changed; its earlier text is in {}.", ([path, copy]) => t`${path} changed; its earlier text is in ${copy}.`],
 
