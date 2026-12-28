@@ -247,7 +247,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
 
 function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: SideSlot | null, copy: boolean): void {
   const editor = (view.dom as HTMLElement & { editor?: Editor }).editor!;
-  dispatchBlocks(editor, (state) => {
+  const dropped = dispatchBlocks(editor, (state) => {
     const gap = slot?.drop.kind === "gap" ? slot.drop.pos : null;
     const transaction = side
       ? dropBesideSlot(view, target, side)
@@ -259,6 +259,21 @@ function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: Sid
     // What landed is selected as blocks, so the arrows go on from it.
     return transaction && chooseBlock(transaction);
   });
+  if (dropped) keepSelection(view);
+}
+
+/**
+ * A press on a picture is the surface's too, and the release that ends the drag
+ * would leave the caret under the pointer: inside a row, that opens its source.
+ * The window hears that `mouseup` after the surface has.
+ */
+function keepSelection(view: EditorView): void {
+  const { doc, selection } = view.state;
+  const keep = () => {
+    if (!view.isDestroyed && view.state.doc === doc && !view.state.selection.eq(selection)) view.dispatch(chooseBlock(view.state.tr.setSelection(selection)));
+  };
+  window.addEventListener("mouseup", keep, { once: true });
+  setTimeout(() => window.removeEventListener("mouseup", keep), 0);
 }
 
 /**

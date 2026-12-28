@@ -142,7 +142,7 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   };
 
   return (
-    <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} role="group" aria-label={t`HTML`}>
+    <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} data-row={(row && !sourceShown) || undefined} role="group" aria-label={t`HTML`}>
       {/* A row carries its own handles and buttons on its items; the header would lie over the last one. */}
       {(!row || sourceShown) && <span className="lx-md-raw-header" contentEditable={false}>
         <span

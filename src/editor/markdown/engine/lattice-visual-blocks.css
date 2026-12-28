@@ -764,7 +764,9 @@
 /* --- Pictures and pages side by side ----------------------------------------- */
 
 /* The shares and the spaces between them add up to the line, as they do where the file is read elsewhere. */
-.lx-md-editor .lx-md-row { display: flex; align-items: flex-start; margin: var(--space-3) 0 var(--lx-md-flow); }
+.lx-md-editor .lx-md-row { display: flex; align-items: flex-start; }
+/* A row is pictures on the line, not a block of source: no box, so its shares are of the text column. */
+.lx-md-editor .lx-md-raw[data-row] { padding: 0; border: 0; background: none; margin-block: var(--space-3) var(--lx-md-flow); }
 .lx-md-editor .lx-md-row-item { position: relative; flex: 0 1 auto; min-width: 0; }
 .lx-md-editor .lx-md-row-item .lx-md-image,
 .lx-md-editor .lx-md-row-item .lx-md-image-frame { display: block; width: 100%; }

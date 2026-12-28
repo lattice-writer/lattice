@@ -10,6 +10,8 @@ class FakeIntersectionObserver {
   readonly rootMargin: string;
   readonly thresholds = [0];
   disconnectCount = 0;
+  /** Targets on screen: a real observer reports one as it starts observing it, and says nothing when already observing. */
+  static onScreen = new Set<Element>();
 
   constructor(private readonly callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
     this.root = options?.root ?? null;
@@ -17,7 +19,11 @@ class FakeIntersectionObserver {
     FakeIntersectionObserver.instances.push(this);
   }
 
-  observe = (element: Element) => this.elements.add(element);
+  observe = (element: Element) => {
+    if (this.elements.has(element)) return;
+    this.elements.add(element);
+    if (FakeIntersectionObserver.onScreen.has(element)) this.emit(element, true);
+  };
   unobserve = (element: Element) => this.elements.delete(element);
   disconnect = () => {
     this.disconnectCount += 1;
@@ -52,6 +58,7 @@ describe("useNearViewport", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     FakeIntersectionObserver.instances = [];
+    FakeIntersectionObserver.onScreen.clear();
   });
 
   it("shares one observer, stages intersecting content together, and briefly retains content outside the buffer", () => {
@@ -100,6 +107,17 @@ describe("useNearViewport", () => {
     expect(preload().elements).toEqual(new Set([byId("item")]));
     expect(byId("first")).toHaveTextContent("true");
     expect(byId("media")).toHaveTextContent("true");
+  });
+
+  // LATT-968: a picture dropped beside one already in a list item stayed a loading box until a scroll.
+  it("tells media mounting in an item already on screen that it is visible", () => {
+    const item = (...names: string[]) => <Scroll><li data-testid="item">{probes(...names)}</li></Scroll>;
+    const view = render(item("first"));
+    FakeIntersectionObserver.onScreen.add(byId("item"));
+    emit("item", true, FakeIntersectionObserver.instances[1]!);
+    view.rerender(item("first", "added"));
+
+    expect(byId("added")).toHaveTextContent("true");
   });
 
   it("materializes visible content immediately even when buffered work is queued", () => {

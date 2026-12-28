@@ -62,5 +62,5 @@
     margin-bottom: calc(-1 * var(--lx-md-keep, 0px));
   }
 
-  .lx-md-editor.lx-md-print :is(.lx-md-figure, .lx-md-image, .lx-md-math-block, .lx-md-mermaid, tr) { break-inside: avoid; }
+  .lx-md-editor.lx-md-print :is(.lx-md-figure, .lx-md-row, .lx-md-image, .lx-md-math-block, .lx-md-mermaid, tr) { break-inside: avoid; }
 }

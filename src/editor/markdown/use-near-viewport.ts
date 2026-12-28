@@ -107,12 +107,13 @@ export function useNearViewport<T extends Element>() {
       if (visible) setNearViewport(true);
     };
     const targetListeners = shared.listeners.get(observed) ?? new Set<VisibilityListener>();
-    const firstForTarget = targetListeners.size === 0;
     targetListeners.add(listener);
     shared.listeners.set(observed, targetListeners);
-    if (firstForTarget) {
-      shared.preloadObserver.observe(observed);
-      shared.visibleObserver.observe(observed);
+    // An observer reports a target once when it starts observing it, then only as it crosses the edge. Media that
+    // mounts in an item already observed (a picture dropped beside another) would wait for a scroll, so start again.
+    for (const observer of [shared.preloadObserver, shared.visibleObserver]) {
+      observer.unobserve(observed);
+      observer.observe(observed);
     }
     return () => {
       clearTimeout(offscreenTimer);
