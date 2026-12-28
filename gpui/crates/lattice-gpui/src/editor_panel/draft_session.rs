@@ -12,9 +12,10 @@ use gpui::{App, Context, FocusHandle, Focusable as _, Subscription, Task, Window
 use language::{Bias, Point, PointUtf16, Unclipped};
 use lattice_editor::draft::DraftGate;
 use lattice_i18n::t;
+use lattice_ui::components::ToastLevel;
 
 use super::{DocumentView, EditorPanel, EditorPanelEvent};
-use crate::notices::{self, Notice, ToastLevel};
+use crate::notices::{self, Notice};
 
 mod cards;
 mod count;
