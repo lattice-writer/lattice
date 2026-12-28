@@ -34,8 +34,8 @@
  * LICENSE) turns on nothing. A change to ci.yml turns on all of ci.yml's
  * jobs, one to gpui.yml all of gpui.yml's, and one to .github/actions/
  * everything. A change to what picks the jobs, the local stages and the
- * trailer's cover (CI_CONTROL: this file, ci-local.mjs, ci-local-select.mjs,
- * gpui-e2e-modules.mjs and the Windows and Linux e2e tiers) runs their unit
+ * trailer's cover (CI_CONTROL: this file, ci-compile-inputs.mjs, ci-local.mjs,
+ * ci-local-select.mjs, gpui-e2e-modules.mjs and the Windows and Linux e2e tiers) runs their unit
  * tests and the lint and build job when nothing else but their tests and
  * documentation changed (selectorOnly): what can go wrong there is a wrong
  * pick, which those tests check, while the apps' own jobs would only run
@@ -89,6 +89,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gpuiIncludes } from "./ci-compile-inputs.mjs";
 import { coveredJobs, macosNeeds, parseTrailer, resolveCover } from "./ci-local-select.mjs";
 import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -108,7 +109,7 @@ const CI_JOBS = JOBS.filter((job) => job !== "gpui");
 // (selectorOnly). A diff that edits these lists themselves runs everything
 // (github), so a change never widens the rule that judges it.
 export const CI_CONTROL_TESTS = ["scripts/ci-local-mode.test.mjs", "scripts/ci-local-select.test.mjs", "scripts/ci-local.test.mjs", "scripts/ci-tier.test.mjs", "scripts/gpui-actions-e2e.test.mjs", "scripts/gpui-e2e-light.test.mjs", "scripts/gpui-e2e-modules.test.mjs", "scripts/gpui-e2e-verdict.test.mjs", "scripts/gpui-main-baseline-agent.test.mjs", "scripts/gpui-main-baseline.test.mjs", "scripts/gpui-nightly.test.mjs", "scripts/linux-gpui-e2e-tier.test.mjs", "scripts/windows-e2e-tier.test.mjs"];
-export const CI_CONTROL = new Set(["scripts/ci-tier.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-actions-e2e.mjs", "scripts/ci-local.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]);
+export const CI_CONTROL = new Set(["scripts/ci-tier.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-actions-e2e.mjs", "scripts/ci-local.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]);
 
 // What `pnpm build` reads besides the sources tsc already checked: a change
 // to any of them can move the bundle the budgets measure.
@@ -164,20 +165,6 @@ function testReadPaths() {
       const at = line.indexOf(":");
       return { test: line.slice(0, at), read: line.slice(at + 1).replace(/[./]+$/, "") };
     });
-}
-
-/** Files outside gpui/ that a GPUI .rs compiles in (THIRD_PARTY_NOTICES.md among them). */
-function gpuiIncludes() {
-  const includes = [];
-  for (const source of git("ls-files", "-z", "gpui/crates/*.rs").split("\0").filter(Boolean)) {
-    const text = readFileSync(path.join(repo, source), "utf8");
-    if (!text.includes("include_")) continue;
-    for (const match of text.matchAll(/\binclude_(?:str|bytes)!\(\s*"([^"]+)"/g)) {
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(source), match[1]));
-      if (!target.startsWith("gpui/") && !target.startsWith("..")) includes.push(target);
-    }
-  }
-  return includes;
 }
 
 /**
