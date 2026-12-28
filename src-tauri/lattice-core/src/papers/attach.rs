@@ -10,11 +10,13 @@
 //! or not Zotero still has the file where it was.
 
 use super::bundle::{
-    build_in_scratch, bundle_result, reset_asset_manifest, swap_in_bundle, validate_paper_bundle,
-    web_reference_id, FetchResult, PaperMetadata, ANYDOC_CONVERTER,
+    build_in_scratch, bundle_result, swap_in_bundle, web_reference_id, FetchResult, PaperMetadata,
+    PDF_CONVERTER,
 };
-use super::convert::{pdf_text, MAX_DOWNLOAD_BYTES};
+use super::bundle_assets::{reset_asset_manifest, validate_paper_bundle};
+use super::convert::MAX_DOWNLOAD_BYTES;
 use super::markdown::{markdown_has_body, normalize_imported_markdown, prefixed_line};
+use super::pdf_text::{pdf_text, PdfText};
 use crate::project;
 use crate::util::err;
 use std::fs;
@@ -42,44 +44,51 @@ pub fn attach_pdf_file(
     }
     let bytes = fs::read(path).map_err(err)?;
     let file_name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
-    let body = pdf_text(&bytes)?;
-    attach_converted_pdf(root, citation_key, &bytes, &body, file_name)
+    let text = pdf_text(&bytes)?.require_text()?;
+    attach_converted_pdf(root, citation_key, &bytes, &text, file_name)
 }
 
-/// The bundle for a PDF whose text `body` the caller already converted.
+/// The bundle for a PDF whose text the caller already converted.
 pub(super) fn attach_converted_pdf(
-    root: &Path, citation_key: &str, bytes: &[u8], body: &str, file_name: Option<String>,
+    root: &Path, citation_key: &str, bytes: &[u8], text: &PdfText, file_name: Option<String>,
 ) -> Result<FetchResult, String> {
-    attach_pdf_bundle(root, citation_key, bytes, body, file_name, false)
+    attach_pdf_bundle(root, citation_key, bytes, text, file_name, false)
 }
 
 /// As `attach_converted_pdf`; `local_only` marks a paper no public record
-/// was found for, and `body` may be empty for a PDF without a text layer
+/// was found for. `text.body` is empty for a PDF without a text layer
 /// (the bundle then keeps only the PDF).
 pub(super) fn attach_pdf_bundle(
-    root: &Path, citation_key: &str, bytes: &[u8], body: &str, file_name: Option<String>,
+    root: &Path, citation_key: &str, bytes: &[u8], text: &PdfText, file_name: Option<String>,
     local_only: bool,
 ) -> Result<FetchResult, String> {
     let id = web_reference_id(&format!("citation:{}", citation_key.to_lowercase()));
     let dir = project::creation_path(root, &format!(".research/papers/{id}"))?;
     build_in_scratch(root, |output_dir| {
-        let title =
-            prefixed_line(body, "# ").or(file_name).unwrap_or_else(|| citation_key.to_string());
+        let body = text.marked_body();
+        let fidelity = match &text.gap {
+            Some(gap) if gap.no_text => gap.note(),
+            _ => format!("Converted from the PDF text layer. Figures are absent and equations may be garbled; verify against {ORIGINAL_PDF}, beside this file, before quoting."),
+        };
+        let title = prefixed_line(&text.body, "# ")
+            .or(file_name)
+            .unwrap_or_else(|| citation_key.to_string());
         // The caveat names the kept PDF: an agent that reaches this text by a
         // search hit or a mention, rather than through list_papers' pdfPath,
         // would otherwise go looking for "the PDF" outside the bundle.
         let markdown = normalize_imported_markdown(&format!(
-            "---\ntitle: {}\nsource: \"pdf-text-layer\"\nfidelity: \"Converted from the PDF text layer. Figures are absent and equations may be garbled; verify against {ORIGINAL_PDF}, beside this file, before quoting.\"\n---\n\n{body}",
+            "---\ntitle: {}\nsource: \"pdf-text-layer\"\nfidelity: \"{fidelity}\"\n---\n\n{body}",
             serde_json::to_string(&title).map_err(err)?,
         ));
         fs::write(output_dir.join("paper.md"), &markdown).map_err(err)?;
         fs::write(output_dir.join(ORIGINAL_PDF), bytes).map_err(err)?;
         reset_asset_manifest(output_dir)?;
         let metadata = PaperMetadata {
-            complete: markdown_has_body(body),
+            complete: markdown_has_body(&body) || text.gap.is_some(),
+            text_gap: text.gap.clone(),
             citation_key: citation_key.to_string(),
             local_only,
-            ..PaperMetadata::new(&id, &id, title, ANYDOC_CONVERTER, "pdf-text-layer", "", &markdown)
+            ..PaperMetadata::new(&id, &id, title, PDF_CONVERTER, "pdf-text-layer", "", &markdown)
         };
         validate_paper_bundle(output_dir, &metadata)?;
         metadata.write(output_dir)?;

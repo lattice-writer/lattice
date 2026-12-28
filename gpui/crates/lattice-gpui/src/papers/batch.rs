@@ -257,6 +257,7 @@ fn import_one(
             fetch_error: None,
             cancelled: false,
             note: None,
+            text_gap: None,
         }),
         None => core_papers::import_reference(
             &run.root,
@@ -440,11 +441,15 @@ impl PapersPanel {
                 item.state = ItemState::Added;
                 item.title = Some(imported.title.clone()).filter(|title| !title.trim().is_empty());
                 item.already_imported = imported.already_imported;
-                // What failed first, then where the annotations
-                // went: neither hides the other.
+                // What failed first, then where the annotations went,
+                // then what the text lacks: none hides another.
                 let notes: Vec<String> = [
                     imported.fetch_error.as_deref().and_then(failure_line),
                     zotero_note,
+                    imported
+                        .text_gap
+                        .as_ref()
+                        .map(super::downloads::text_gap_sentence),
                 ]
                 .into_iter()
                 .flatten()

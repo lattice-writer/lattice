@@ -43,7 +43,8 @@ fn import_notice(imported: &core_papers::ImportResult, notices: Notices) -> Opti
     let quiet = notices == Notices::Problems
         && !imported.cancelled
         && !imported.already_imported
-        && imported.fetch_error.is_none();
+        && imported.fetch_error.is_none()
+        && imported.text_gap.is_none();
     if quiet {
         return None;
     }
@@ -53,7 +54,7 @@ fn import_notice(imported: &core_papers::ImportResult, notices: Notices) -> Opti
         .map(|key| format!("\\cite{{{key}}}"));
     let title = &imported.title;
     let full_text = !imported.paper_path.is_empty();
-    Some(match (imported.cancelled, imported.already_imported, command) {
+    let said = match (imported.cancelled, imported.already_imported, command) {
         (true, _, Some(command)) if full_text => t!(
             "Cancellation arrived after “{0}” was added — cite it with {citationCommand}; its full text had already finished importing.",
             title
@@ -76,7 +77,24 @@ fn import_notice(imported: &core_papers::ImportResult, notices: Notices) -> Opti
         ),
         (false, true, None) => t!("“{title}” is already in Papers.", title = title),
         (false, false, command) => added_notice(imported, command),
+    };
+    Some(match imported.text_gap.as_ref().map(text_gap_sentence) {
+        Some(gap) => format!("{said} {gap}"),
+        None => said,
     })
+}
+
+/// What an added PDF's text lacks.
+pub(super) fn text_gap_sentence(gap: &core_papers::TextGap) -> String {
+    if gap.no_text {
+        t!("It has no full text: the PDF has no readable text, so only the PDF is kept.").into()
+    } else {
+        t!(
+            "Its full text is incomplete: pages {pages} of {count} could not be fully read.",
+            pages = gap.page_ranges(),
+            count = gap.page_count
+        )
+    }
 }
 
 /// A plain add, said in full: whether its full text came, and why not.
@@ -665,9 +683,30 @@ mod tests {
             fetch_error: None,
             cancelled: false,
             note: None,
+            text_gap: None,
         };
         edit(&mut result);
         result
+    }
+
+    #[test]
+    fn an_add_names_the_pages_its_text_lacks_even_when_its_row_says_the_rest() {
+        let gap = |no_text| {
+            result(|r| {
+                r.text_gap = Some(core_papers::TextGap {
+                    pages: vec![3, 4, 9],
+                    page_count: 12,
+                    no_text,
+                })
+            })
+        };
+        let said = |no_text| import_notice(&gap(no_text), Notices::Problems).unwrap();
+        assert!(
+            said(false).ends_with(
+                "Its full text is incomplete: pages 3–4, 9 of 12 could not be fully read."
+            )
+        );
+        assert!(said(true).ends_with("so only the PDF is kept."));
     }
 
     #[test]

@@ -9075,6 +9075,10 @@ msgstr "It can’t read other files, use your API keys or environment, or write 
 msgid "It flags phrases like “most early in training”, which it says are not errors."
 msgstr "It flags phrases like “most early in training”, which it says are not errors."
 
+#: src/papers/text-gap.ts
+msgid "It has no full text: the PDF has no readable text, so only the PDF is kept."
+msgstr "It has no full text: the PDF has no readable text, so only the PDF is kept."
+
 #: src/app/file-open-failure.ts
 msgid "It is {size}; the editor opens files up to {limit}. Open it in another app instead."
 msgstr "It is {size}; the editor opens files up to {limit}. Open it in another app instead."
@@ -9133,6 +9137,10 @@ msgstr "Its commands leave the palette, and its data and saved secrets are delet
 #: src/project/welcome-recent-list.tsx
 msgid "Its folder was not found"
 msgstr "Its folder was not found"
+
+#: src/papers/text-gap.ts
+msgid "Its full text is incomplete: pages {pages} of {count} could not be fully read."
+msgstr "Its full text is incomplete: pages {pages} of {count} could not be fully read."
 
 #: src/overleaf/overleaf-pasted-link.tsx
 msgid "Its owner may have turned link sharing off or reset the link. Ask them for a new one."

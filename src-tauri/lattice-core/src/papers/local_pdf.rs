@@ -21,13 +21,15 @@
 
 use super::attach::{attach_pdf_bundle, ORIGINAL_PDF};
 use super::bibliography::{commit_merged, HistoryMode};
-use super::convert::{pdf_text, MAX_DOWNLOAD_BYTES};
+use super::bundle::PaperMetadata;
+use super::convert::MAX_DOWNLOAD_BYTES;
 use super::github_citation::{self, Endpoints};
 use super::github_pdf::{commit_by_title, pick_titled_citation, same_title};
 use super::ids::{explicit_arxiv_id, same_arxiv_work};
 use super::import::{cancelled, import_reference, import_report, FullText};
 use super::library::list_papers;
 use super::markdown::prefixed_line;
+use super::pdf_text::{pdf_text, TextGap};
 use super::reference_search;
 use super::web_citation::merge_supplied_bibtex;
 use crate::models::ResolvedCitation;
@@ -344,14 +346,9 @@ fn inspect_with(
         probe.same_file = true;
         return Ok(probe);
     }
-    let body = match pdf_text(&bytes) {
-        Ok(body) => Some(body),
-        Err(error) if error.contains("text layer") => {
-            probe.scanned = true;
-            None
-        }
-        Err(error) => return Err(error),
-    };
+    let text = pdf_text(&bytes)?;
+    probe.scanned = text.body.is_empty();
+    let body = (!probe.scanned).then_some(text.body);
     let (info_title, info_author) = pdf_info(&bytes);
     let heading = body.as_deref().and_then(|body| prefixed_line(body, "# "));
     let known_title = heading.or(info_title);
@@ -556,6 +553,7 @@ pub fn add_local_pdf(
     progress("fulltext");
     let kept = keep_pdf(root, &key, &bytes, probe)?;
     Ok(ImportResult {
+        text_gap: kept_gap(root, &kept.0),
         arxiv_id: kept.0,
         paper_path: kept.1,
         citation_output: import_report(
@@ -598,6 +596,7 @@ fn already_there(root: &Path, probe: &LocalPdfProbe) -> ImportResult {
         papers.into_iter().find(|paper| paper.citation_key == probe.existing_key)
     });
     ImportResult {
+        text_gap: paper.as_ref().and_then(|paper| kept_gap(root, &paper.arxiv_id)),
         arxiv_id: paper.as_ref().map(|paper| paper.arxiv_id.clone()).unwrap_or_default(),
         citation_key: probe.existing_key.clone(),
         citation_output: import_report(
@@ -609,6 +608,12 @@ fn already_there(root: &Path, probe: &LocalPdfProbe) -> ImportResult {
         cancelled: false,
         ..cancelled(&probe.title)
     }
+}
+
+/// The pages the kept text of the bundle `id` lacks.
+fn kept_gap(root: &Path, id: &str) -> Option<TextGap> {
+    let dir = project::safe_path(root, &format!(".research/papers/{id}")).ok()?;
+    PaperMetadata::read(&dir)?.text_gap
 }
 
 /// Keep the PDF as the paper's own: a new bundle for the citation, or the
@@ -639,9 +644,9 @@ fn keep_pdf(
             }
         }
     }
-    let body = if probe.scanned { String::new() } else { pdf_text(bytes)? };
+    let text = pdf_text(bytes)?;
     let stem = probe.file_name.rsplit_once('.').map(|(stem, _)| stem.to_string());
-    let fetched = attach_pdf_bundle(root, key, bytes, &body, stem, probe.local_only())?;
+    let fetched = attach_pdf_bundle(root, key, bytes, &text, stem, probe.local_only())?;
     let has_text = !probe.scanned;
     Ok((fetched.arxiv_id.clone(), text_path(&fetched.arxiv_id, has_text)))
 }

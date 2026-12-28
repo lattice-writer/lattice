@@ -4,7 +4,8 @@
 //! The downloaded references of the project's other `.bib` files are listed
 //! apart, for their own reference lists.
 
-use super::bundle::{file_has_body, is_bundle_asset_path, read_asset_manifest, PaperMetadata};
+use super::bundle::{file_has_body, PaperMetadata};
+use super::bundle_assets::{is_bundle_asset_path, read_asset_manifest};
 use super::ids::validate_paper_key;
 use super::library_join::{take_bundle, take_bundles, CachedBundle};
 use super::markdown::markdown_has_body;

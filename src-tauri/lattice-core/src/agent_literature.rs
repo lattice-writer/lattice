@@ -165,19 +165,34 @@ impl LiteratureRequest {
             Self::FetchWebReference { url } => {
                 to_json(papers::fetch_web_reference(root, &url, &AtomicBool::new(false)))
             }
-            Self::Cite { query } => to_json(papers::import_reference(
-                root,
-                &query,
-                HistoryMode::Defer,
-                papers::FullText::Save,
-                &|_| {},
-                &AtomicBool::new(false),
-            )),
+            Self::Cite { query } => to_json(
+                papers::import_reference(
+                    root,
+                    &query,
+                    HistoryMode::Defer,
+                    papers::FullText::Save,
+                    &|_| {},
+                    &AtomicBool::new(false),
+                )
+                .map(say_text_gap),
+            ),
             Self::UpgradeBibliography { dry_run } => {
                 to_json(papers::upgrade_bibliography(root, dry_run, None))
             }
         }
     }
+}
+
+/// An Agent reads `note`, so what an added PDF's text lacks is said there.
+fn say_text_gap(mut result: papers::ImportResult) -> papers::ImportResult {
+    if let Some(gap) = &result.text_gap {
+        let said = gap.note();
+        result.note = Some(match result.note.take() {
+            Some(note) => format!("{note} {said}"),
+            None => said,
+        });
+    }
+    result
 }
 
 /// Serve `<executable> literature <json>` and exit the process; returns false

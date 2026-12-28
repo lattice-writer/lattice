@@ -9,6 +9,7 @@
  * fails or is slow never holds back the ones that resolved.
  */
 import { hostErrorMessage } from "../app-utils";
+import { textGapSentence, type TextGap } from "./text-gap";
 
 /** How many papers import at once: enough to hide each lookup's latency, few enough not to flood the services. */
 const ADDS_AT_ONCE = 4;
@@ -40,7 +41,7 @@ export type PaperAddItem = {
 
 /** What one import answered, as much of it as a row says; `note` says where its annotations went. */
 export type PaperAddOutcome = {
-  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; note?: string;
+  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; note?: string; textGap?: TextGap;
 } | undefined;
 
 /** What a batch is given for each paper. */
@@ -139,7 +140,8 @@ async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperA
     else {
       // The converter's stderr ends with its one meaningful "Error: …" line.
       const failure = result.fetchError?.trim().split("\n").filter((line) => line.trim()).pop()?.replace(/^Error:\s*/, "");
-      const note = [failure, result.note].filter(Boolean).join(" · ") || undefined;
+      const gap = result.textGap && textGapSentence(result.textGap);
+      const note = [failure, result.note, gap].filter(Boolean).join(" · ") || undefined;
       update(id, {
         state: "added", citationKey: result.citationKey, title: result.title || undefined,
         alreadyImported: result.alreadyImported, note,

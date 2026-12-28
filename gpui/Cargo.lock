@@ -339,22 +339,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34cd60c5e3152cef0a592f1b296f1cc93715d89d2551d85315828c3a09575ff4"
 
 [[package]]
-name = "anydoc"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae154cb7eea57f6844f090210f08b3609daf6bceea680daab472c54eb8a9bf56"
-dependencies = [
- "cfb",
- "csv",
- "encoding_rs",
- "flate2",
- "log",
- "pdf-inspector",
- "quick-xml 0.41.0",
- "zip",
-]
-
-[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1496,17 +1480,6 @@ name = "cesu8"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6d43a04d8753f35258c91f8ec639f792891f748a1edbd759cf1dcea3382ad83c"
-
-[[package]]
-name = "cfb"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a347dcabdae9c31b0825fd6a8bed285ec9c2acb89c47827126d52fa4f59cece3"
-dependencies = [
- "fnv",
- "uuid",
- "web-time",
-]
 
 [[package]]
 name = "cfg-expr"
@@ -7183,7 +7156,6 @@ dependencies = [
 name = "lattice-core"
 version = "0.40.1"
 dependencies = [
- "anydoc",
  "axum",
  "base64 0.22.1",
  "cap-std",
@@ -7203,6 +7175,7 @@ dependencies = [
  "md5",
  "minisign-verify",
  "notify 8.2.2",
+ "pdf-inspector",
  "portable-pty",
  "quick-xml 0.41.0",
  "regex",

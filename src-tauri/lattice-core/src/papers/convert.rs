@@ -6,8 +6,10 @@
 //! flattened into positioned glyphs. Only papers without usable source reach
 //! the deliberately lower-fidelity PDF text-layer fallback.
 
-use super::bundle::{reset_asset_manifest, ANYDOC_CONVERTER};
+use super::bundle::PDF_CONVERTER;
+use super::bundle_assets::reset_asset_manifest;
 use super::markdown::{clean_arxiv_source_markdown, markdown_has_body, parse_title};
+use super::pdf_text::{pdf_text, PdfText};
 use super::{
     check_cancelled, ensure_success, http_client, read_capped, send_checked, ARXIV2MD_CACHE_ENV,
 };
@@ -194,10 +196,11 @@ fn arxiv_source_extension(bytes: &[u8]) -> Result<&'static str, String> {
 fn pdf_fallback(
     requested: &str, base: &str, output_dir: &Path, previous_error: &str,
 ) -> Result<Conversion, String> {
-    let body =
-        download_pdf_text(&format!("https://arxiv.org/pdf/{requested}")).map_err(|pdf_error| {
+    let body = download_pdf_text(&format!("https://arxiv.org/pdf/{requested}"))
+        .map_err(|pdf_error| {
             format!("{previous_error}\nThe PDF fallback also failed: {pdf_error}")
-        })?;
+        })?
+        .marked_body();
     let title = body
         .lines()
         .find_map(|line| {
@@ -218,24 +221,11 @@ fn pdf_fallback(
     // abandoned stub conversion may have left assets behind — clear them so
     // the bundle matches its manifest.
     reset_asset_manifest(output_dir)?;
-    Ok(Conversion { markdown, converter: ANYDOC_CONVERTER, source: "arxiv-pdf" })
+    Ok(Conversion { markdown, converter: PDF_CONVERTER, source: "arxiv-pdf" })
 }
 
-pub(super) fn download_pdf_text(url: &str) -> Result<String, String> {
-    pdf_text(&download_pdf_bytes(url)?)
-}
-
-/// The text layer of a PDF as markdown, refused when there is next to none.
-pub(super) fn pdf_text(bytes: &[u8]) -> Result<String, String> {
-    let body = anydoc::to_markdown_bytes(bytes, anydoc::Format::Pdf)
-        .map_err(|error| format!("PDF conversion failed: {error}"))?;
-    if body.trim().len() < 200 {
-        return Err(
-            "The PDF has almost no text layer; a scanned paper needs OCR, which is not available."
-                .to_string(),
-        );
-    }
-    Ok(body)
+pub(super) fn download_pdf_text(url: &str) -> Result<PdfText, String> {
+    pdf_text(&download_pdf_bytes(url)?)?.require_text()
 }
 
 /// Whether `url` serves a PDF, by its `Content-Type` or, when the server

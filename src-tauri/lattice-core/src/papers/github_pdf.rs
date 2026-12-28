@@ -15,10 +15,11 @@
 use super::attach::attach_converted_pdf;
 use super::bibliography::{commit_merged, HistoryMode, Merged};
 use super::citation::normalized_paper_title;
-use super::convert::{download_pdf_bytes, pdf_text};
+use super::convert::download_pdf_bytes;
 use super::github_citation::{self, cff_bibtex, readme_bibtex_entries, Endpoints, Repository};
 use super::import::{cancelled, import_report};
 use super::markdown::prefixed_line;
+use super::pdf_text::pdf_text;
 use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
@@ -228,9 +229,9 @@ pub(super) fn import_github_pdf(
     if cancel.load(Ordering::Acquire) {
         return Ok(cancelled(&page));
     }
-    let body = pdf_text(&bytes)?;
+    let text = pdf_text(&bytes)?;
     let title =
-        prefixed_line(&body, "# ").or_else(|| pdf.file_stem()).unwrap_or_else(|| page.clone());
+        prefixed_line(&text.body, "# ").or_else(|| pdf.file_stem()).unwrap_or_else(|| page.clone());
     progress("resolving");
     let material = github_citation::material(&pdf.repository, endpoints)?;
     let (raw, note) = match pick_citation(
@@ -244,7 +245,7 @@ pub(super) fn import_github_pdf(
             (raw, format!("The citation is the one {owner}/{name} gives in its {origin}."))
         }
         None => (
-            pdf_citation_bibtex(&body, &title, None, &page),
+            pdf_citation_bibtex(&text.body, &title, None, &page),
             format!(
                 "{}/{} gives no citation for this PDF, so the entry was written from the PDF itself.",
                 pdf.repository.owner, pdf.repository.name
@@ -261,10 +262,11 @@ pub(super) fn import_github_pdf(
         .map(|entry| entry.title)
         .filter(|title| !title.trim().is_empty())
         .unwrap_or(title);
-    let fetched = attach_converted_pdf(root, &merged.key, &bytes, &body, pdf.file_stem())?;
+    let fetched = attach_converted_pdf(root, &merged.key, &bytes, &text, pdf.file_stem())?;
     Ok(ImportResult {
         arxiv_id: fetched.arxiv_id,
         paper_path: fetched.paper_path,
+        text_gap: fetched.text_gap,
         citation_output: import_report(
             &merged.key,
             "github-pdf",

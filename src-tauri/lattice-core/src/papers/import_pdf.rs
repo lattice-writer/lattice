@@ -34,8 +34,12 @@ pub(super) fn import_pdf_citation(
         project::safe_path(root, &format!(".research/papers/{}/metadata.json", fetched.arxiv_id))?;
     let metadata: PaperMetadata =
         serde_json::from_slice(&fs::read(metadata_path).map_err(err)?).map_err(err)?;
-    let markdown =
-        fs::read_to_string(project::safe_path(root, &fetched.paper_path)?).map_err(err)?;
+    // A scan has no text file to read.
+    let markdown = if fetched.paper_path.is_empty() {
+        String::new()
+    } else {
+        fs::read_to_string(project::safe_path(root, &fetched.paper_path)?).map_err(err)?
+    };
     progress("resolving");
     // The PDF's own information dictionary, when it states a title and
     // authors, beats the first line of its text for the fallback citation.
@@ -50,6 +54,7 @@ pub(super) fn import_pdf_citation(
     let captured = ImportResult {
         arxiv_id: fetched.arxiv_id,
         paper_path: fetched.paper_path,
+        text_gap: fetched.text_gap,
         ..cancelled(&metadata.title)
     };
     if cancel.load(Ordering::Acquire) {

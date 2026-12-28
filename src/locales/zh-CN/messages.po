@@ -9075,6 +9075,10 @@ msgstr "它不能读取其他文件，不能使用你的 API 密钥或环境变�
 msgid "It flags phrases like “most early in training”, which it says are not errors."
 msgstr "它会标出 “most early in training” 这类短语，而它自己也说明这些并不是错误。"
 
+#: src/papers/text-gap.ts
+msgid "It has no full text: the PDF has no readable text, so only the PDF is kept."
+msgstr "没有全文：这份 PDF 读不出文字，只保留了原 PDF。"
+
 #: src/app/file-open-failure.ts
 msgid "It is {size}; the editor opens files up to {limit}. Open it in another app instead."
 msgstr "文件大小为 {size}，编辑器最多只能打开 {limit} 的文件，请改用其他应用打开。"
@@ -9133,6 +9137,10 @@ msgstr "它的命令会从命令面板中移除，其数据和已保存的密钥
 #: src/project/welcome-recent-list.tsx
 msgid "Its folder was not found"
 msgstr "找不到它的文件夹"
+
+#: src/papers/text-gap.ts
+msgid "Its full text is incomplete: pages {pages} of {count} could not be fully read."
+msgstr "全文不完整：{count} 页中的第 {pages} 页没能完整读出。"
 
 #: src/overleaf/overleaf-pasted-link.tsx
 msgid "Its owner may have turned link sharing off or reset the link. Ask them for a new one."

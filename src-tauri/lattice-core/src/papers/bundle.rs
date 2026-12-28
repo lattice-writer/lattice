@@ -2,12 +2,14 @@
 //! `blog.md` (the alphaXiv overview), `paper_assets/` with its manifest, and
 //! `metadata.json`, which is what makes a bundle a reusable cache entry.
 
-use super::convert::{convert_paper, download_pdf_bytes, download_pdf_text, pdf_text, serves_pdf};
+use super::bundle_assets::{reset_asset_manifest, validate_paper_bundle};
+use super::convert::{convert_paper, download_pdf_bytes, download_pdf_text, serves_pdf};
 use super::ids::{arxiv_base_id, parse_arxiv_id, validate_arxiv_id};
 use super::markdown::{
     localize_arxiv_fragment_links, markdown_has_body, normalize_imported_markdown, parse_title,
     prefixed_line,
 };
+use super::pdf_text::{pdf_text, TextGap};
 use super::{check_cancelled, is_web_url};
 use crate::firecrawl::ScrapedPage;
 use crate::util::err;
@@ -15,7 +17,7 @@ use crate::util::{sha256_hex, swap_in_dir, DirSwapError};
 use crate::{alphaxiv, commands, project};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Component, Path};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use uuid::Uuid;
 
@@ -23,19 +25,22 @@ use uuid::Uuid;
 /// or the converters' output shape changes: a bundle from an older schema is
 /// rebuilt on its next fetch rather than kept with the old artifacts.
 pub(super) const PAPER_SCHEMA_VERSION: u32 = 8;
-const ASSET_MANIFEST_SCHEMA_VERSION: u32 = 1;
-const EMPTY_ASSET_MANIFEST: &str = "{\"schema_version\":1,\"assets\":[]}\n";
+pub(super) const ASSET_MANIFEST_SCHEMA_VERSION: u32 = 1;
+pub(super) const EMPTY_ASSET_MANIFEST: &str = "{\"schema_version\":1,\"assets\":[]}\n";
 /// The converter recorded on bundles built from the PDF text layer. Like the
 /// arxiv2md requirement in `commands`, this string is part of cache identity:
 /// bump it with either parser dependency so old bundles rebuild.
-pub(super) const ANYDOC_CONVERTER: &str = "anydoc@0.1.9/pdf-inspector@1.17.0";
+pub(super) const PDF_CONVERTER: &str = "pdf-inspector@1.17.0";
+/// Bundles the previous converter built stay readable.
+const ANYDOC_CONVERTER: &str = "anydoc@0.1.9/pdf-inspector@1.17.0";
 /// The converter recorded on webpage captures (see firecrawl.rs). Versioned
 /// by API generation, not by crate: the scrape output changes when the
 /// service's endpoint does.
 pub(super) const FIRECRAWL_CONVERTER: &str = "firecrawl-v2";
-const KNOWN_CONVERTERS: [&str; 4] = [
+pub(super) const KNOWN_CONVERTERS: [&str; 5] = [
     commands::ARXIV2MD.requirement,
     commands::ARXIV_SOURCE2MD.requirement,
+    PDF_CONVERTER,
     ANYDOC_CONVERTER,
     FIRECRAWL_CONVERTER,
 ];
@@ -71,6 +76,9 @@ pub(super) struct PaperMetadata {
     /// found: the library says so beside its row.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(super) local_only: bool,
+    /// The pages of the source PDF the text lacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) text_gap: Option<TextGap>,
     #[serde(default)]
     pub(super) paper_sha256: String,
     #[serde(default)]
@@ -94,6 +102,7 @@ impl PaperMetadata {
             source_url: source_url.to_string(),
             citation_key: String::new(),
             local_only: false,
+            text_gap: None,
             paper_sha256: sha256_hex(markdown),
             asset_manifest_schema_version: ASSET_MANIFEST_SCHEMA_VERSION,
         }
@@ -109,21 +118,6 @@ impl PaperMetadata {
     }
 }
 
-#[derive(Deserialize)]
-pub(super) struct AssetManifest {
-    schema_version: u32,
-    pub(super) assets: Vec<AssetManifestEntry>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct AssetManifestEntry {
-    pub(super) path: String,
-    sha256: String,
-    size: u64,
-    #[serde(rename = "type")]
-    mime_type: String,
-}
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FetchResult {
@@ -131,6 +125,9 @@ pub struct FetchResult {
     pub paper_path: String,
     pub blog_path: Option<String>,
     pub reused: bool,
+    /// The pages of the source PDF the text lacks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_gap: Option<TextGap>,
 }
 
 /// Record on the bundle `key` that its text is `citation_key`'s. Best effort:
@@ -373,7 +370,10 @@ fn fetch_bundle(
         m.schema_version == PAPER_SCHEMA_VERSION
             && m.complete
             && m.source_url == url
-            && (file_has_body(&dir.join("paper.md")) || file_has_body(&dir.join("blog.md")))
+            && (file_has_body(&dir.join("paper.md"))
+                || file_has_body(&dir.join("blog.md"))
+                // A scan's bundle has no text to have.
+                || (m.text_gap.is_some() && dir.join(super::attach::ORIGINAL_PDF).is_file()))
             && validate_paper_bundle(&dir, m).is_ok()
     });
     if reusable {
@@ -385,6 +385,7 @@ fn fetch_bundle(
         // Direct PDFs have no HTML title and must not go through the webpage
         // scraper. Reuse its URL-keyed bundle so readers and bibliography joins
         // keep the same contract, without pretending the PDF is an arXiv work.
+        let mut gap = None;
         let (title, body, from_pdf) = if let Some(paper_id) = alphaxiv::paper_id_from_url(url) {
             let paper = alphaxiv::resolve_paper(&paper_id)?
                 .ok_or_else(|| "The alphaXiv paper was not found.".to_string())?;
@@ -400,9 +401,13 @@ fn fetch_bundle(
             check_cancelled(cancel)?;
             let pdf_url = format!("https://www.alphaxiv.org/abs/{}.pdf", paper.universal_id);
             let body = match download_pdf_text(&pdf_url) {
-                Ok(body) if markdown_has_body(&body) => body,
+                Ok(text) if markdown_has_body(&text.body) => {
+                    let body = text.marked_body();
+                    gap = text.gap;
+                    body
+                }
                 result if blog.is_some() => {
-                    log::debug!("alphaXiv PDF unavailable; keeping overview: {result:?}");
+                    log::debug!("alphaXiv PDF unavailable; keeping overview: {:?}", result.err());
                     String::new()
                 }
                 Err(error) => return Err(error),
@@ -413,13 +418,16 @@ fn fetch_bundle(
             is_pdf_url(url) || (page.is_none() && may_serve_pdf(url) && serves_pdf(url))
         }) {
             let bytes = download_pdf_bytes(url)?;
-            let body = pdf_text(&bytes)?;
+            let text = pdf_text(&bytes)?;
             original_pdf = Some(bytes);
             let file_name = || {
                 let path = url.split(['?', '#']).next().unwrap_or(url);
                 path.rsplit('/').next().unwrap_or(url).to_string()
             };
-            (prefixed_line(&body, "# ").unwrap_or_else(file_name), body, true)
+            let title = prefixed_line(&text.body, "# ").unwrap_or_else(file_name);
+            let body = text.marked_body();
+            gap = text.gap;
+            (title, body, true)
         } else {
             let page = match page {
                 Some(page) => page,
@@ -430,9 +438,9 @@ fn fetch_bundle(
         };
         check_cancelled(cancel)?;
         let (source, converter, fidelity) = if from_pdf {
-            ("pdf-text-layer", ANYDOC_CONVERTER, "fidelity: \"Converted from the PDF text layer. Figures are absent and equations may be garbled; verify against the PDF before quoting.\"\n")
+            ("pdf-text-layer", PDF_CONVERTER, pdf_fidelity(gap.as_ref()))
         } else {
-            ("web", FIRECRAWL_CONVERTER, "")
+            ("web", FIRECRAWL_CONVERTER, String::new())
         };
         let markdown = normalize_imported_markdown(&format!(
             "---\ntitle: {}\nurl: {}\nsource: \"{source}\"\n{fidelity}---\n\n{body}",
@@ -450,7 +458,8 @@ fn fetch_bundle(
         }
         reset_asset_manifest(output_dir)?;
         let metadata = PaperMetadata {
-            complete: markdown_has_body(&body),
+            complete: markdown_has_body(&body) || gap.is_some(),
+            text_gap: gap,
             citation_key: cached.map(|m| m.citation_key).unwrap_or_default(),
             ..PaperMetadata::new(&id, &id, title, converter, source, url, &markdown)
         };
@@ -460,6 +469,15 @@ fn fetch_bundle(
         swap_in_bundle(output_dir, &dir)
     })?;
     Ok(bundle_result(&id, &dir, false))
+}
+
+/// The frontmatter line saying what a PDF's text can be trusted for.
+fn pdf_fidelity(gap: Option<&TextGap>) -> String {
+    let said = match gap {
+        Some(gap) if gap.no_text => gap.note(),
+        _ => "Converted from the PDF text layer. Figures are absent and equations may be garbled; verify against the PDF before quoting.".to_string(),
+    };
+    format!("fidelity: \"{said}\"\n")
 }
 
 /// Build a bundle in a scratch directory beside the library. Everything up to
@@ -500,74 +518,12 @@ pub(super) fn bundle_result(key: &str, dir: &Path, reused: bool) -> FetchResult 
         },
         blog_path: dir.join("blog.md").is_file().then(|| path("blog.md")),
         reused,
+        text_gap: PaperMetadata::read(dir).and_then(|metadata| metadata.text_gap),
     }
 }
 
 pub(super) fn file_has_body(path: &Path) -> bool {
     fs::read_to_string(path).ok().is_some_and(|markdown| markdown_has_body(&markdown))
-}
-
-/// An empty `paper_assets/`, replacing whatever a converter left there: text
-/// without extractable figures still owes the bundle its manifest.
-pub(super) fn reset_asset_manifest(dir: &Path) -> Result<(), String> {
-    let assets_dir = dir.join("paper_assets");
-    if assets_dir.exists() {
-        fs::remove_dir_all(&assets_dir).map_err(err)?;
-    }
-    fs::create_dir_all(&assets_dir).map_err(err)?;
-    fs::write(assets_dir.join("manifest.json"), EMPTY_ASSET_MANIFEST).map_err(err)
-}
-
-pub(super) fn read_asset_manifest(dir: &Path) -> Result<AssetManifest, String> {
-    let bytes = fs::read(dir.join("paper_assets/manifest.json")).map_err(err)?;
-    serde_json::from_slice(&bytes).map_err(|error| format!("Invalid paper asset manifest: {error}"))
-}
-
-/// A manifest path that stays inside the bundle's `paper_assets/`.
-pub(super) fn is_bundle_asset_path(path: &Path) -> bool {
-    path.starts_with("paper_assets")
-        && path.components().all(|component| matches!(component, Component::Normal(_)))
-}
-
-pub(super) fn validate_paper_bundle(
-    directory: &Path, metadata: &PaperMetadata,
-) -> Result<(), String> {
-    if !KNOWN_CONVERTERS.contains(&metadata.converter.as_str())
-        || metadata.asset_manifest_schema_version != ASSET_MANIFEST_SCHEMA_VERSION
-    {
-        return Err("The cached paper was produced by an unsupported converter.".to_string());
-    }
-    let paper = fs::read(directory.join("paper.md")).map_err(err)?;
-    if sha256_hex(&paper) != metadata.paper_sha256 {
-        return Err("The cached paper markdown does not match its metadata.".to_string());
-    }
-    let manifest = read_asset_manifest(directory)?;
-    if manifest.schema_version != ASSET_MANIFEST_SCHEMA_VERSION {
-        return Err("Unsupported paper asset manifest version.".to_string());
-    }
-    let canonical_directory = fs::canonicalize(directory).map_err(err)?;
-    for asset in manifest.assets {
-        let relative = Path::new(&asset.path);
-        if !is_bundle_asset_path(relative) {
-            return Err(format!("Unsafe paper asset path: {}", asset.path));
-        }
-        if !matches!(
-            asset.mime_type.as_str(),
-            "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/svg+xml"
-        ) {
-            return Err(format!("Unsupported paper asset type: {}", asset.mime_type));
-        }
-        let canonical_path = fs::canonicalize(directory.join(relative))
-            .map_err(|_| format!("Paper asset is missing: {}", asset.path))?;
-        if !canonical_path.starts_with(&canonical_directory) || !canonical_path.is_file() {
-            return Err(format!("Unsafe paper asset path: {}", asset.path));
-        }
-        let bytes = fs::read(&canonical_path).map_err(err)?;
-        if bytes.len() as u64 != asset.size || sha256_hex(&bytes) != asset.sha256 {
-            return Err(format!("Paper asset failed integrity validation: {}", asset.path));
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -632,6 +588,7 @@ mod tests {
         let escaping = r#"{"schema_version":1,"assets":[{"path":"paper_assets/../outside.png","sha256":"00","size":0,"type":"image/png"}]}"#;
         let arxiv2md = commands::ARXIV2MD.requirement;
         for (converter, manifest, asset, valid) in [
+            (PDF_CONVERTER, Some(EMPTY_ASSET_MANIFEST), None, true),
             (ANYDOC_CONVERTER, Some(EMPTY_ASSET_MANIFEST), None, true),
             ("anydoc@9.9.9", Some(EMPTY_ASSET_MANIFEST), None, false),
             (arxiv2md, None, None, false),

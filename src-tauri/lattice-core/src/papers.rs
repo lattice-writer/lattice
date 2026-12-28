@@ -30,6 +30,7 @@ mod agent_library;
 mod attach;
 mod bibliography;
 mod bundle;
+mod bundle_assets;
 mod citation;
 mod convert;
 mod github_citation;
@@ -42,6 +43,7 @@ mod library_join;
 mod library_search;
 mod local_pdf;
 mod markdown;
+mod pdf_text;
 mod reference_search;
 mod search_index;
 mod sources;
@@ -72,6 +74,7 @@ pub use library_search::{refresh_search_index, search_library, search_library_te
 pub use local_pdf::{
     add_local_pdf, inspect_local_pdf, local_pdf_path, LocalPdfFound, LocalPdfProbe,
 };
+pub use pdf_text::TextGap;
 pub use search_index::{LineHit, PaperTextMatch};
 pub(crate) use sources::remember_rewrite;
 pub(crate) use upgrade::is_preprint;
@@ -164,6 +167,9 @@ Open Settings → TeX doctor → Install required tools, then try again."
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportResult {
+    /// The pages of the added PDF the library has no full text of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_gap: Option<TextGap>,
     pub arxiv_id: String,
     pub title: String,
     pub paper_path: String,

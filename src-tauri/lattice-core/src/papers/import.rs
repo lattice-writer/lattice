@@ -69,6 +69,7 @@ pub(super) fn cancelled(title: &str) -> ImportResult {
         fetch_error: None,
         cancelled: true,
         note: None,
+        text_gap: None,
     }
 }
 
@@ -329,6 +330,7 @@ pub fn import_reference(
             .map(|item| item.arxiv_id.clone())
             .or(resolved_arxiv)
             .unwrap_or_default(),
+        text_gap: fetched.as_ref().and_then(|item| item.text_gap.clone()),
         paper_path: fetched.map(|item| item.paper_path).unwrap_or_default(),
         fetch_error,
         cancelled: cancel.load(Ordering::Acquire),
@@ -400,6 +402,7 @@ fn import_existing_arxiv_citation(
         fetch_error: fetched.err(),
         cancelled: cancel.load(Ordering::Acquire),
         note,
+        text_gap: None,
     })
 }
 

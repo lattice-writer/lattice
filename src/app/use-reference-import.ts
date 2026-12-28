@@ -14,6 +14,7 @@ import type { LocalPdfCard } from "../papers/pdf-card";
 import { openWithPdfPaths } from "../papers/pdf-paths";
 import { refreshCitedEntry } from "../papers/refresh-cited-entry";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
+import { textGapSentence, type TextGap } from "../papers/text-gap";
 import { defaultCitationFor } from "../editor/latex/citation-command";
 import { subscribeTauriEvent } from "./effect-helpers";
 import { showError, showNotice, showWarning } from "./notify";
@@ -29,6 +30,7 @@ type ImportResult = {
   fetchError?: string;
   cancelled?: boolean;
   paperPath?: string;
+  textGap?: TextGap;
 };
 
 /** How much an import says when it ends: everything, only what went wrong or differently, or nothing (its row says it). */
@@ -207,11 +209,11 @@ export function useReferenceImport({
       // to copy, so only a cancellation, a duplicate or a missing full text
       // still needs saying; the sheet's rows say even those.
       const quiet = notices === "none"
-        || (notices === "problems" && !result.cancelled && !result.alreadyImported && !result.fetchError);
+        || (notices === "problems" && !result.cancelled && !result.alreadyImported && !result.fetchError && !result.textGap);
       // A paper cited before keeps its old entry; offer to bring it up to date.
       const refresh = result.alreadyImported && result.citationKey && importRoot
         ? { label: t`Refresh entry`, onClick: () => refreshEntry(importRoot, result.citationKey!) } : undefined;
-      if (!quiet) showNotice(result.cancelled
+      const said = result.cancelled
         ? result.citationKey
           ? result.paperPath
             ? t({ message: `Cancellation arrived after “${result.title}” was added — cite it with ${citationCommand}; its full text had already finished importing.` })
@@ -229,7 +231,8 @@ export function useReferenceImport({
             : cited ? t`Imported “${title}” — cite it with ${citationCommand}.` : t`Imported “${title}”.`
           : cited
             ? t`Added “${title}” to the bibliography — cite it with ${citationCommand}. No full text to open.`
-            : t`Added “${title}” to the bibliography. No full text to open.`, undefined, refresh);
+            : t`Added “${title}” to the bibliography. No full text to open.`;
+      if (!quiet) showNotice(result.textGap ? `${said} ${textGapSentence(result.textGap)}` : said, undefined, refresh);
       return result;
     } catch (reason) {
       if (isTitleQuery(trimmed) && superseded()) return;
