@@ -1,0 +1,352 @@
+use super::*;
+
+fn changes(base: &str, current: &str) -> Vec<(bool, String)> {
+    hunks(base, current)
+        .iter()
+        .flat_map(|hunk| {
+            let mut out = Vec::new();
+            if hunk.base_to > hunk.base_from {
+                out.push((true, hunk.removed(base).to_string()));
+            }
+            if hunk.to > hunk.from {
+                out.push((false, hunk.added(current).to_string()));
+            }
+            out
+        })
+        .collect()
+}
+
+#[test]
+fn nothing_when_the_text_is_the_base() {
+    assert!(hunks("Same text.\n", "Same text.\n").is_empty());
+}
+
+#[test]
+fn a_corrected_word_not_its_whole_line() {
+    let base = "\\section{Intro}\nAttention lets a decoder look at encoder states.\nMore.\n";
+    let current = "\\section{Intro}\nAttention lets a decoder retrieve encoder states.\nMore.\n";
+    let found = hunks(base, current);
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        changes(base, current),
+        vec![(true, "look at".into()), (false, "retrieve".into())]
+    );
+    assert_eq!(found[0].from, current.find("retrieve").unwrap());
+}
+
+#[test]
+fn distant_paragraphs_stay_apart() {
+    let base = "One two three.\n\nFour five six.\n";
+    let current = "One 2 three.\n\nFour five 6.\n";
+    let inserted: Vec<_> = changes(base, current)
+        .into_iter()
+        .filter(|(deleted, _)| !deleted)
+        .map(|(_, text)| text)
+        .collect();
+    assert_eq!(inserted, ["2", "6"]);
+}
+
+#[test]
+fn chinese_reads_a_character_at_a_time() {
+    let base = "我们提出了一种新方法。\n";
+    let current = "我们提出了一种简单方法。\n";
+    assert_eq!(
+        changes(base, current),
+        vec![(true, "新".into()), (false, "简单".into())]
+    );
+}
+
+#[test]
+fn a_command_name_changes_not_its_slash() {
+    let base = "See \\emph{this}.\n";
+    let current = "See \\textbf{this}.\n";
+    assert_eq!(
+        changes(base, current),
+        vec![(true, "emph".into()), (false, "textbf".into())]
+    );
+}
+
+#[test]
+fn accept_and_reject_a_replacement() {
+    let base = "We look at states.\nThen more.\n";
+    let current = "We retrieve states.\nThen more.\n";
+    let hunk = hunks(base, current)[0];
+    let accepted = accepted_base(base, current, &hunk);
+    assert_eq!(accepted, current);
+    assert!(hunks(&accepted, current).is_empty());
+    assert_eq!(apply(current, &[reject_edit(base, &hunk)]), base);
+}
+
+#[test]
+fn one_accepted_of_several() {
+    let base = "Alpha beta.\n\nGamma delta.\n";
+    let current = "Alpha BETA.\n\nGamma DELTA.\n";
+    let found = hunks(base, current);
+    let accepted = accepted_base(base, current, &found[0]);
+    assert_eq!(accepted, "Alpha BETA.\n\nGamma delta.\n");
+    assert_eq!(
+        changes(&accepted, current),
+        vec![(true, "delta".into()), (false, "DELTA".into())]
+    );
+}
+
+#[test]
+fn reject_all_goes_back_to_the_base() {
+    let base = "Alpha beta.\n\nGamma delta.\n\nEpsilon.\n";
+    let current = "Alpha BETA.\n\nGamma.\n\nEpsilon zeta.\n\nNew paragraph.\n";
+    assert_eq!(
+        apply(current, &reject_all_edits(base, &hunks(base, current))),
+        base
+    );
+}
+
+#[test]
+fn a_coauthors_edit_moves_the_base() {
+    let base = "The model is fast.\nIt is small.\n";
+    let before = "The model is quick.\nIt is small.\n";
+    let at = before.find("small").unwrap();
+    let remote = [Edit {
+        range: at..at + 5,
+        insert: "tiny".into(),
+    }];
+    let after = apply(before, &remote);
+    let (advanced, touched) = advanced_base(base, &hunks(base, before), &remote);
+    assert_eq!(advanced, "The model is fast.\nIt is tiny.\n");
+    assert!(!touched);
+    assert_eq!(
+        changes(&advanced, &after),
+        vec![(true, "fast".into()), (false, "quick".into())]
+    );
+    assert_eq!(base_after(base, before, &after), (advanced, false));
+}
+
+#[test]
+fn coauthor_words_inside_the_writers_insertion_survive_its_reject() {
+    let base = "Results.\n";
+    let before = "Results are strong.\n";
+    let at = before.find("strong").unwrap();
+    let remote = [Edit {
+        range: at..at,
+        insert: "very ".into(),
+    }];
+    let after = apply(before, &remote);
+    let (advanced, touched) = advanced_base(base, &hunks(base, before), &remote);
+    assert!(touched);
+    assert!(advanced.contains("very "));
+    let rejected = apply(
+        &after,
+        &reject_all_edits(&advanced, &hunks(&advanced, &after)),
+    );
+    assert_eq!(rejected, advanced);
+}
+
+#[test]
+fn a_coauthors_deletion_up_to_the_writers_replacement_keeps_its_base_text() {
+    let base = "The old cat.\n";
+    let before = "The new cat.\n";
+    assert_eq!(hunks(base, before).len(), 1);
+    let remote = [Edit {
+        range: 0..4,
+        insert: String::new(),
+    }];
+    let after = apply(before, &remote);
+    let (advanced, _) = advanced_base(base, &hunks(base, before), &remote);
+    assert_eq!(advanced, "old cat.\n");
+    let rejected = apply(
+        &after,
+        &reject_all_edits(&advanced, &hunks(&advanced, &after)),
+    );
+    assert_eq!(rejected, "old cat.\n");
+}
+
+#[test]
+fn a_coauthors_deletion_up_to_the_writers_deletion_keeps_its_base_text() {
+    let base = "The old cat.\n";
+    let before = "The cat.\n";
+    let found = hunks(base, before);
+    assert_eq!(found.len(), 1);
+    let remote = [Edit {
+        range: 0..found[0].from,
+        insert: String::new(),
+    }];
+    let after = apply(before, &remote);
+    let (advanced, _) = advanced_base(base, &found, &remote);
+    assert_eq!(advanced, &base[found[0].from..]);
+    let rejected = apply(
+        &after,
+        &reject_all_edits(&advanced, &hunks(&advanced, &after)),
+    );
+    assert_eq!(rejected, advanced);
+}
+
+/// Intent: with only the Agent's changes marked, typing never alters the
+/// original a rejection writes back.
+#[test]
+fn typing_inside_a_waiting_change_leaves_the_original_alone() {
+    let base = "The cat sat.\n";
+    let seen = "The dog sat.\n";
+    let typed = |text| base_beside(base, seen, text, None);
+    assert_eq!(typed("The dogs sat.\n"), ("The cat sat.\n".into(), true));
+    assert_eq!(typed("The cat sat.\n"), ("The cat sat.\n".into(), true));
+    assert_eq!(
+        typed("The big dog sat.\n"),
+        ("The big cat sat.\n".into(), false)
+    );
+    assert_eq!(
+        typed("The dog sat down.\n"),
+        ("The cat sat down.\n".into(), false)
+    );
+    assert_eq!(typed("A dog sat.\n"), ("A cat sat.\n".into(), false));
+    // Beside what was taken out, which stays in the original.
+    assert_eq!(
+        base_beside("One two three.\n", "One three.\n", "1 three.\n", None),
+        ("1 two three.\n".into(), false)
+    );
+}
+
+/// What the observer does with each keystroke: the original after every
+/// state of `texts`.
+fn typed(base: &str, seen: &str, texts: impl IntoIterator<Item = String>) -> String {
+    let (mut base, mut seen, mut own) = (base.to_string(), seen.to_string(), None);
+    for text in texts {
+        let (next, inside) = base_beside(&base, &seen, &text, own.as_ref());
+        own = inside.then(|| typed_span(own, &seen, &text)).flatten();
+        (base, seen) = (next, text);
+    }
+    base
+}
+
+/// `words` typed a character at a time after `before` in `seen`, the first
+/// one replacing `over`.
+fn keys(seen: &str, before: &str, over: &str, words: &str) -> Vec<String> {
+    let start = seen.find(before).expect("the place") + before.len();
+    let rest = &seen[start + over.len()..];
+    words
+        .char_indices()
+        .map(|(at, c)| {
+            let typed = &words[..at + c.len_utf8()];
+            format!("{}{typed}{rest}", &seen[..start])
+        })
+        .collect()
+}
+
+/// Intent: the original survives whatever is typed around and into a
+/// waiting change, one edit after another.
+#[test]
+fn the_original_holds_through_a_run_of_typing() {
+    let states = [
+        "The dogs sat.\n",
+        "The dogs sat. Then.\n",
+        "The hotdogs sat. Then.\n",
+        "Now the hotdogs sat. Then.\n",
+        "Now the hotdogs sat.\n",
+    ];
+    assert_eq!(
+        typed("The cat sat.\n", "The dog sat.\n", states.map(String::from)),
+        "Now the cat sat.\n"
+    );
+
+    // Words over a changed word, then a sentence over a rewritten one.
+    for (base, seen, over, words) in [
+        ("The cat sat.\n", "The dog sat.\n", "dog", "big bird"),
+        ("The cat sat.\n", "The dog sat.\n", "dog", "drone"),
+        (
+            "One. It was slow today. End.\n",
+            "One. This took ages. End.\n",
+            "This took ages.",
+            "We waited two days.",
+        ),
+    ] {
+        let before = &seen[..seen.find(over).expect("what goes")];
+        let got = typed(base, seen, keys(seen, before, over, words));
+        assert_eq!(got, base, "{words}");
+    }
+
+    // A new sentence where one was only removed joins the original beside it.
+    let seen = "We ran it. We stopped.\n";
+    let texts = keys(seen, "We ran it. ", "", "It took days. ");
+    assert_eq!(
+        typed("We ran it. It was slow. We stopped.\n", seen, texts),
+        "We ran it. It was slow. It took days. We stopped.\n"
+    );
+
+    // Typed at the end of the paragraph above a removed one.
+    let seen = "A.\n\nC.\n";
+    assert_eq!(
+        typed(
+            "A.\n\nB.\n\nC.\n",
+            seen,
+            keys(seen, "A.", "", " More words.")
+        ),
+        "A. More words.\n\nB.\n\nC.\n"
+    );
+
+    // What was only removed, put back: the removal is over.
+    for (base, seen, text) in [
+        (
+            "A cat.\n\nX.\n\nB.\n\nC.\n",
+            "A dog.\n\nX.\n\nC.\n",
+            "A dog.\n\nX.\n\nB.\n\nC.\n",
+        ),
+        (
+            "A cat. One two three.\n",
+            "A dog. One three.\n",
+            "A dog. One two three.\n",
+        ),
+        (
+            "A cat.\n$$\nx\n$$\n$$\ny\n$$\nEnd.\n",
+            "A dog.\n$$\nx\n$$\nEnd.\n",
+            "A dog.\n$$\nx\n$$\n$$\ny\n$$\nEnd.\n",
+        ),
+    ] {
+        assert_eq!(base_beside(base, seen, text, None).0, base);
+    }
+    let seen = "One three.\n";
+    assert_eq!(
+        typed("One two three.\n", seen, keys(seen, "One ", "", "two ")),
+        "One two three.\n"
+    );
+}
+
+/// Intent: one edit moves an original once, however often it is heard of.
+#[test]
+fn an_edit_the_base_already_has_is_not_made_again() {
+    // Accepted as it was read, then named by the sync or merge.
+    assert_eq!(
+        base_after("The dog sat.\n", "The cat sat.\n", "The dog sat.\n").0,
+        "The dog sat.\n"
+    );
+    // Typed while a merge was open, then committed with it.
+    assert_eq!(
+        base_after(
+            "A typed.\n\nB.\n\nC cat.\n",
+            "A.\n\nB.\n\nC dog.\n",
+            "A typed.\n\nB, theirs.\n\nC dog.\n"
+        )
+        .0,
+        "A typed.\n\nB, theirs.\n\nC cat.\n"
+    );
+
+    // Typed one space from a change that waits.
+    assert_eq!(
+        base_after("The dog ran.\n", "The cat flew.\n", "The dog flew.\n").0,
+        "The dog ran.\n"
+    );
+    // A block whose first and last lines repeat: in the base already, and new.
+    let one = "A cat.\n$$\nx\n$$\nEnd.\n";
+    let both = "A cat.\n$$\nx\n$$\n$$\ny\n$$\nEnd.\n";
+    let dog = |text: &str| text.replace("cat", "dog");
+    assert_eq!(base_after(both, &dog(one), &dog(both)).0, both);
+    assert_eq!(base_after(one, &dog(one), &dog(both)).0, both);
+}
+
+#[test]
+fn stepping_wraps_round() {
+    let found = hunks("a b c d\n", "a B c D\n");
+    assert_eq!(found.len(), 2);
+    assert_eq!(step(&found, 0, 0, true), Some(0));
+    assert_eq!(step(&found, found[1].from, found[1].to, true), Some(0));
+    assert_eq!(step(&found, 0, 0, false), Some(1));
+    assert_eq!(hunk_at(&found, found[1].to, false), Some(1));
+    assert_eq!(hunk_at(&found, 1, true), Some(0));
+}

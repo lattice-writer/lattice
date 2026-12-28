@@ -64,7 +64,8 @@ pub fn renamed_between(root: &Path, before: &str, after: &str) -> Vec<(String, S
     let out = git_output(root, &args).unwrap_or_default();
     let fields: Vec<&str> = out.split('\0').collect();
     // Each is a status, the old path and the new.
-    fields.chunks_exact(3).map(|rename| (rename[1].to_string(), rename[2].to_string())).collect()
+    let renames = fields.as_chunks::<3>().0.iter();
+    renames.map(|[_, from, to]| (from.to_string(), to.to_string())).collect()
 }
 
 /// The text `revision` has at `path`, as committed.

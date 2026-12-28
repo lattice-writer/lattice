@@ -263,10 +263,11 @@ impl ReviewModes {
             review.automatic && !deciding && !calling && (author == Some(Author::You) || off);
         // What was typed inside a waiting change stays for review, signed too.
         let mut inside = false;
+        let own = review.typed.remove(path);
         if accepted {
             let base = match review.bases.get(path) {
                 Some(base) => {
-                    let (base, touched) = diff::base_beside(base, &seen, &text);
+                    let (base, touched) = diff::base_beside(base, &seen, &text, own.as_ref());
                     inside = touched;
                     Some(base)
                 }
@@ -280,6 +281,12 @@ impl ReviewModes {
             if let Some(base) = base {
                 review.bases.insert(path.to_string(), base);
             }
+        }
+        if accepted
+            && inside
+            && let Some(own) = diff::typed_span(own, &seen, &text)
+        {
+            review.typed.insert(path.to_string(), own);
         }
         let authorship = review
             .authors

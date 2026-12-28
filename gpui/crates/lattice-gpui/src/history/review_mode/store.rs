@@ -76,6 +76,8 @@ struct ProjectReview {
     /// Files left without a base that are not new: never tracked.
     excluded: HashSet<String>,
     authors: HashMap<String, Authorship>,
+    /// Where the writer last typed inside a waiting change (`typed_span`).
+    typed: HashMap<String, std::ops::Range<usize>>,
     /// The files with changes waiting.
     changes: BTreeMap<String, Change>,
     /// Files with a base that for now cannot be read as text: nothing in
