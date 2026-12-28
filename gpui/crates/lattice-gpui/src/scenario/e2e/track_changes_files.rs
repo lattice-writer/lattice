@@ -89,14 +89,19 @@ impl Run {
         // Another program's edit of an open Markdown file.
         fs::write(&notes, NOTES.replace("cat", "dog"))?;
         let listed = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
+        // The editor reads the file apart from tracking, and a rejection of
+        // text it does not show yet is refused.
+        let shown = self
+            .wait_for(cx, WAIT, |_, cx| editor.read(cx).text(cx).contains("dog"))
+            .await;
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| editor.review_reject_file(window, cx))
         })?;
         let back = self.on_disk(cx, &notes, Some(NOTES)).await;
         steps.check(
             "a Markdown file changed on disk is listed, and rejecting it puts its text back",
-            on && listed && back,
-            json!({ "on": on, "listed": listed, "back": back }),
+            on && listed && shown && back,
+            json!({ "on": on, "listed": listed, "shown": shown, "back": back }),
         );
 
         // A new file, rejected from its own tab, then ⌘Z.
