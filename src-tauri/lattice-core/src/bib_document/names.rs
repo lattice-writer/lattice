@@ -89,6 +89,11 @@ pub fn author_names(authors: &str) -> Vec<String> {
     parse_authors(authors).0.into_iter().map(|author| author.name).collect()
 }
 
+/// The first author's surname.
+pub(crate) fn first_surname(authors: &str) -> Option<String> {
+    parse_authors(authors).0.into_iter().next().map(|author| author.surname)
+}
+
 /// "Vaswani", "Vaswani and Shazeer" or "Vaswani et al."; `None` without
 /// authors.
 pub fn short_authors(authors: &str) -> Option<String> {

@@ -29,6 +29,7 @@ pub use edits::{
     add_field_edit, apply_edit, change_type_edit, delete_entry_edit, remove_field_edit,
     rename_key_edit, replace_value_edit, BibEdit,
 };
+pub(crate) use names::first_surname;
 pub use names::{author_names, short_authors};
 pub use values::{
     balanced_braces, bib_text_to_plain, editable_value, encode_value, entry_values, expand_value,

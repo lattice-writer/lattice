@@ -56,6 +56,7 @@ pub mod overleaf_git_token;
 pub mod overleaf_rt;
 pub mod paper_pdf_proxy;
 pub mod papers;
+pub mod pdf_citation;
 mod pdf_fonts;
 pub mod pdf_pages;
 mod platform_fs;
