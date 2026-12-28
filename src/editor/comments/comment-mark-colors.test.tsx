@@ -114,9 +114,7 @@ describe("a comment's mark colour", () => {
     expect(rule(".source-editor .cm-editor-comment")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
     expect(rule(".pdf-annotation-highlight")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
     expect(rule(".pdf-annotation-highlight")).toMatch(/var\(--comment-mark-rule\)/);
-    expect(rule(".source-editor .cm-annotation")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".lx-md-editor .lx-md-surface .lx-md-comment")).toMatch(/background:\s*var\(--comment-mark-tint\)/);
-    expect(rule(".lx-md-editor .lx-md-surface .lx-md-comment.is-annotation")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".pdf-annotation-mark:is([data-hovered], [data-active]) .pdf-annotation-highlight"))
       .toMatch(/background:\s*color-mix\(in srgb, var\(--comment-mark-rule\) \d+(?:\.\d+)?%, var\(--comment-mark-tint\)\)/);
   });

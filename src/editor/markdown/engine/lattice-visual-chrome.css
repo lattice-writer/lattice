@@ -430,10 +430,10 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   --lx-md-change-color: var(--control-active);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-4);
   max-width: min(340px, calc(100vw - var(--space-8)));
   min-width: 220px;
-  padding: 12px;
+  padding: var(--space-6);
   border-radius: 10px;
 }
 .lx-md-change-author { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); white-space: nowrap; }
@@ -450,7 +450,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 }
 .lx-md-comment-quote {
   margin: 0;
-  padding-inline: 2px;
+  padding-inline: var(--space-1);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

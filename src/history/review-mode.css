@@ -25,7 +25,7 @@
 }
 /* The writer's own changes are marked in the accent. */
 .review-bar-title > i {
-  background: var(--accent);
+  background: var(--control-active);
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);

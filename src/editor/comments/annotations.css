@@ -35,7 +35,7 @@
   gap: var(--space-4);
   min-width: 0;
   margin: 0;
-  padding-inline: 2px;
+  padding-inline: var(--space-1);
 }
 .annotation-quote-text {
   min-width: 0;

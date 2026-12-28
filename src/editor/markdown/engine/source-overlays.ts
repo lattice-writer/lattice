@@ -157,14 +157,14 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const from = start + lead.length;
     const to = end - trail.length;
     const spec = { change, inclusiveStart: false, inclusiveEnd: false };
+    const replaces = removedAt.has(change.position) && !lead;
     decorations.push(
-      Decoration.inline(from, to, { class: "lx-md-change lx-change is-insert", "data-lx-change": change.id, tabindex: "0" }, spec),
-      // The two ends reach past the words (tracked-changes.css); a whole
-      // surrogate pair is one end.
-      Decoration.inline(from, Math.min(to, from + (doc.textBetween(from, Math.min(to, from + 2)).codePointAt(0)! > 0xffff ? 2 : 1)), {
-        class: removedAt.has(change.position) && !lead ? "lx-change-start is-replacement" : "lx-change-start",
-      }),
-      Decoration.inline(Math.max(from, to - (/[\udc00-\udfff]$/.test(doc.textBetween(from, to)) ? 2 : 1)), to, { class: "lx-change-end" }),
+      Decoration.inline(from, to, {
+        class: replaces ? "lx-md-change lx-change is-insert is-replacement" : "lx-md-change lx-change is-insert",
+        "data-lx-change": change.id,
+        tabindex: "0",
+      }, spec),
+      ...changeEnds(from, to, change.id, { current: false, replaces }),
     );
   }
   for (const [index, cursor] of inputs.cursors.entries()) {
@@ -226,6 +226,7 @@ function removedWords(at: number, change: TrackedChange, drawn: { current: boole
     removed.tabIndex = 0;
     const { lead, words, trail } = changeWords(change.text);
     const painted = document.createElement("span");
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- class names
     painted.className = ["lx-change is-delete lx-change-start lx-change-end", drawn.current && "is-current", drawn.paired && !trail && "is-replaced"]
       .filter(Boolean)
       .join(" ");
@@ -242,12 +243,43 @@ function removedWords(at: number, change: TrackedChange, drawn: { current: boole
   });
 }
 
+/**
+ * The two ends of an insertion's block, reaching past its words without
+ * moving them (tracked-changes.css). Widgets rather than decorations on the
+ * first and last characters, which would split the change into three spans,
+ * each a tab stop and an anchor for its card.
+ */
+function changeEnds(from: number, to: number, id: string, { current, replaces }: { current: boolean; replaces: boolean }): Decoration[] {
+  const end = (at: number, edge: "start" | "end") => Decoration.widget(at, () => {
+    const cap = document.createElement("span");
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- class names
+    cap.className = `lx-change is-insert lx-change-cap lx-change-${edge}${current ? " is-current" : ""}`;
+    cap.setAttribute("aria-hidden", "true");
+    return cap;
+  }, { side: edge === "start" ? 1 : -1, ignoreSelection: true, key: `cap:${edge}:${id}:${current}`, capOf: id });
+  // A replacement's new words start where the old ones end: no green under those.
+  return replaces ? [end(to, "end")] : [end(from, "start"), end(to, "end")];
+}
+
 /** `decorations` with the changes the caret is on drawn stronger. */
 function withCurrentChanges(decorations: DecorationSet, doc: PmNode, head: number): DecorationSet {
   const hits = decorations.find(head, head, (spec) => Boolean(spec.change));
   if (!hits.length) return decorations;
-  const removals = hits.filter((hit) => hit.from === hit.to);
-  return decorations.remove(removals).add(doc, hits.map((hit) => hit.from === hit.to
-    ? removedWords(hit.from, hit.spec.change as TrackedChange, { current: true, paired: Boolean(hit.spec.paired) })
-    : Decoration.inline(hit.from, hit.to, { class: "is-current" })));
+  const redrawn: Decoration[] = [];
+  const replaced: Decoration[] = [];
+  for (const hit of hits) {
+    const change = hit.spec.change as TrackedChange;
+    if (hit.from === hit.to) {
+      replaced.push(hit);
+      redrawn.push(removedWords(hit.from, change, { current: true, paired: Boolean(hit.spec.paired) }));
+      continue;
+    }
+    const caps = decorations.find(hit.from, hit.to, (spec) => spec.capOf === change.id);
+    replaced.push(...caps);
+    redrawn.push(
+      Decoration.inline(hit.from, hit.to, { class: "is-current" }),
+      ...changeEnds(hit.from, hit.to, change.id, { current: true, replaces: caps.length === 1 }),
+    );
+  }
+  return decorations.remove(replaced).add(doc, redrawn);
 }
