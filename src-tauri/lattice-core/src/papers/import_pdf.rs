@@ -7,8 +7,9 @@ use super::bibliography::{commit_merged, HistoryMode};
 use super::bundle::{fetch_pdf_bundle, record_citation, PaperMetadata};
 use super::import::{cancelled, import_report};
 use super::local_pdf::pdf_info;
+use super::pdf_byline::first_page_byline;
 use super::sources::Source;
-use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
+use super::web_citation::{merge_supplied_bibtex_filling, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
 use crate::util::err;
@@ -42,15 +43,17 @@ pub(super) fn import_pdf_citation(
     };
     progress("resolving");
     // The PDF's own information dictionary, when it states a title and
-    // authors, beats the first line of its text for the fallback citation.
-    let (info_title, info_author) = fs::read(project::safe_path(
+    // authors, beats the text for the fallback citation; the first page
+    // supplies what it leaves out.
+    let bytes = fs::read(project::safe_path(
         root,
         &format!(".research/papers/{}/{ORIGINAL_PDF}", fetched.arxiv_id),
     )?)
-    .map(|bytes| pdf_info(&bytes))
     .unwrap_or_default();
+    let (info_title, info_author) = pdf_info(&bytes);
     let title = info_title.as_deref().unwrap_or(&metadata.title);
-    let raw = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url);
+    let byline = first_page_byline(&bytes, &[title, &metadata.title]);
+    let cited = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url, &byline);
     let captured = ImportResult {
         arxiv_id: fetched.arxiv_id,
         paper_path: fetched.paper_path,
@@ -64,7 +67,7 @@ pub(super) fn import_pdf_citation(
     // meanwhile: merge into the file as it is now, never as it was when the
     // import began (`commit_merged`).
     let merged = commit_merged(root, bibliography, history, &|base| {
-        merge_supplied_bibtex(root, base, &raw)
+        merge_supplied_bibtex_filling(root, base, &cited.bibtex, &cited.page_fields)
     })?;
     let (key, already_imported) = (merged.key, merged.existed);
     record_citation(root, &captured.arxiv_id, &key);
@@ -97,7 +100,9 @@ mod tests {
     #[cfg(unix)]
     use crate::{
         commands,
-        papers::test_support::{fake_raw_bibcite, one_page_pdf, tool_lock, ToolOverride},
+        papers::test_support::{
+            fake_raw_bibcite, one_page_pdf, pdf_lines, tool_lock, ToolOverride,
+        },
     };
 
     fn import(root: &Path, input: &str) -> Result<ImportResult, String> {
@@ -159,6 +164,31 @@ mod tests {
         };
         assert!(!full_text(Some("decoy")));
         assert!(full_text(imported.citation_key.as_deref()));
+    }
+
+    /// A PDF whose information dictionary is empty states its authors and date
+    /// on the first page, which is where the entry takes them from.
+    #[cfg(unix)]
+    #[test]
+    fn direct_pdf_import_reads_authors_and_date_from_the_first_page() {
+        let _lock = tool_lock();
+        let prose = "Evidence from the imported report remains readable in this body line.";
+        let mut lines = vec![
+            "Ada Lovelace and Alan Turing",
+            "Department of Computing, Example University",
+            "December 8, 2026",
+            "Abstract",
+        ];
+        lines.extend([prose; 6]);
+        let (url, server) = serve_once(pdf_lines("Direct PDF Study", &lines));
+        let project = TestProject::new("");
+        let _bibcite = ToolOverride::set(&commands::BIBCITE, &fake_raw_bibcite(&project.parent));
+        let imported = import(&project.root, &url).unwrap();
+        server.join().unwrap();
+        assert_eq!(imported.citation_key.as_deref(), Some("lovelace2026direct"));
+        let entry = project::parse_bibliography(&project.bibliography()).remove(0);
+        assert_eq!(entry.authors, "Ada Lovelace and Alan Turing");
+        assert_eq!(entry.year, "2026");
     }
 
     /// The download can take a minute; an entry the writer, Overleaf or the

@@ -9,6 +9,7 @@ use super::citation::{
     normalized_paper_title, paper_titles_match, supplied_citation_key, unused_key,
 };
 use super::ids::same_arxiv_work;
+use super::pdf_byline::Byline;
 use super::{http_client, is_web_url, read_capped};
 use crate::citation_audit::entry_fields;
 use crate::citation_format::{closes_at_end, reorder_names, NameOrder};
@@ -189,20 +190,28 @@ fn supplied_bibtex_with_source(raw: String, url: &str) -> String {
     format!("{},\n  url = {{{}}}\n{close}", body.trim_end().trim_end_matches(','), bib_url(url))
 }
 
+pub(super) struct PdfCitation {
+    pub(super) bibtex: String,
+    /// The fields read off the first page. They may complete an entry but
+    /// never replace what it already says (`merge_supplied_bibtex_filling`).
+    pub(super) page_fields: Vec<&'static str>,
+}
+
 /// The citation for a PDF: one it embeds, else its official landing page's
 /// with the PDF as the source, else only what is known for certain.
 pub(super) fn pdf_citation_bibtex(
-    markdown: &str, title: &str, author: Option<&str>, url: &str,
-) -> String {
+    markdown: &str, title: &str, author: Option<&str>, url: &str, byline: &Byline,
+) -> PdfCitation {
+    let supplied = |bibtex| PdfCitation { bibtex, page_fields: Vec::new() };
     if let Some(raw) = matching_supplied_bibtex(markdown, url, title) {
-        return supplied_bibtex_with_source(raw, url);
+        return supplied(supplied_bibtex_with_source(raw, url));
     }
     // A labelled, same-origin project URL on the first page is evidence of an
     // official landing page. Never search arbitrary URLs in the references.
     let first_page: String = markdown.chars().take(6000).collect();
     let website = Regex::new(r"(?im)(?:^|\s)(?:\*\*)?(?:Website|Project(?: page)?|Homepage)(?:\*\*)?:\s*(?:\[[^\]]*\]\()?<?(https?://[^\s)>]+)").unwrap();
     let source_origin = reqwest::Url::parse(url).ok().map(|url| url.origin());
-    let supplied = website.captures_iter(&first_page).take(3).find_map(|capture| {
+    let landing = website.captures_iter(&first_page).take(3).find_map(|capture| {
         let page_url = &capture[1];
         if Some(reqwest::Url::parse(page_url).ok()?.origin()) != source_origin {
             return None;
@@ -211,7 +220,7 @@ pub(super) fn pdf_citation_bibtex(
         let entry = project::parse_bibliography(&raw).into_iter().next()?;
         (normalized_paper_title(&entry.title) == normalized_paper_title(title)).then_some(raw)
     });
-    if let Some(raw) = supplied {
+    if let Some(raw) = landing {
         let key = project::parse_bibliography(&raw).remove(0).key;
         let mut fields = entry_fields(&raw);
         fields.insert("url".to_string(), url.to_string());
@@ -224,7 +233,7 @@ pub(super) fn pdf_citation_bibtex(
             .map(|(name, value)| format!("  {name} = {{{value}}}"))
             .collect::<Vec<_>>()
             .join(",\n");
-        return format!("@misc{{{key}pdf,\n{fields}\n}}\n");
+        return supplied(format!("@misc{{{key}pdf,\n{fields}\n}}\n"));
     }
     // Missing metadata stays missing. Internal review instructions must never
     // be printed as a bibliographic note in the user's manuscript.
@@ -233,14 +242,26 @@ pub(super) fn pdf_citation_bibtex(
         .filter(char::is_ascii_alphanumeric)
         .take(32)
         .collect::<String>();
-    let author = author
-        .map(|author| {
-            let people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
-            let people = people.map(|name| web_metadata::whole_organisation(bib_text(name)));
-            format!("  author = {{{}}},\n", people.collect::<Vec<_>>().join(" and "))
-        })
-        .unwrap_or_default();
-    format!("@misc{{{key}pdf,\n  title = {{{}}},\n{author}  url = {{{url}}}\n}}\n", bib_text(title))
+    let joined = |names: &mut dyn Iterator<Item = &str>| {
+        let names = names.map(|name| web_metadata::whole_organisation(bib_text(name)));
+        names.collect::<Vec<_>>().join(" and ")
+    };
+    let mut page_fields = Vec::new();
+    let mut fields = format!("  title = {{{}}},\n", bib_text(title));
+    if let Some(author) = author {
+        let mut people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
+        fields += &format!("  author = {{{}}},\n", joined(&mut people));
+    } else if !byline.authors.is_empty() {
+        let mut people = byline.authors.iter().map(String::as_str);
+        fields += &format!("  author = {{{}}},\n", joined(&mut people));
+        page_fields.push("author");
+    }
+    if let Some(year) = &byline.year {
+        fields += &format!("  year = {{{year}}},\n");
+        page_fields.push("year");
+    }
+    let bibtex = format!("@misc{{{key}pdf,\n{fields}  url = {{{url}}}\n}}\n");
+    PdfCitation { bibtex, page_fields }
 }
 
 /// The field list of one raw BibTeX entry, between its key's comma and the
@@ -365,6 +386,14 @@ fn same_value(name: &str, old: &str, new: &str) -> bool {
 pub(super) fn merge_supplied_bibtex(
     root: &Path, before: &str, raw: &str,
 ) -> Result<(String, String, bool), String> {
+    merge_supplied_bibtex_filling(root, before, raw, &[])
+}
+
+/// `merge_supplied_bibtex`, where a field named in `fill_only` is added to an
+/// existing entry that lacks it and never replaces one the entry has.
+pub(super) fn merge_supplied_bibtex_filling(
+    root: &Path, before: &str, raw: &str, fill_only: &[&str],
+) -> Result<(String, String, bool), String> {
     let scratch = ScratchBibliography::new("lattice-supplied-cite", None)?;
     run_bibcite_input(&scratch.path, raw, true, &AtomicBool::new(false))?;
     let validated = project::parse_bibliography(&scratch.read()?)
@@ -443,7 +472,9 @@ pub(super) fn merge_supplied_bibtex(
     let unchanged = fields.clone();
     let ordered = crate::citation_format::in_writers_order(supplied);
     for (name, value) in project::parse_bibliography_fields_syntax(entry_body(&ordered).unwrap()) {
-        if !fields.get(&name).is_some_and(|old| same_value(&name, old, &value)) {
+        let kept =
+            |old: &String| fill_only.contains(&name.as_str()) || same_value(&name, old, &value);
+        if !fields.get(&name).is_some_and(kept) {
             fields.insert(name, value);
         }
     }

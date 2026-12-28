@@ -19,6 +19,7 @@ use super::convert::download_pdf_bytes;
 use super::github_citation::{self, cff_bibtex, readme_bibtex_entries, Endpoints, Repository};
 use super::import::{cancelled, import_report};
 use super::markdown::prefixed_line;
+use super::pdf_byline::first_page_byline;
 use super::pdf_text::pdf_text;
 use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
@@ -245,7 +246,14 @@ pub(super) fn import_github_pdf(
             (raw, format!("The citation is the one {owner}/{name} gives in its {origin}."))
         }
         None => (
-            pdf_citation_bibtex(&text.body, &title, None, &page),
+            pdf_citation_bibtex(
+                &text.body,
+                &title,
+                None,
+                &page,
+                &first_page_byline(&bytes, &[&title]),
+            )
+            .bibtex,
             format!(
                 "{}/{} gives no citation for this PDF, so the entry was written from the PDF itself.",
                 pdf.repository.owner, pdf.repository.name

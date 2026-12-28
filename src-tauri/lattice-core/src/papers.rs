@@ -43,6 +43,7 @@ mod library_join;
 mod library_search;
 mod local_pdf;
 mod markdown;
+mod pdf_byline;
 mod pdf_text;
 mod reference_search;
 mod search_index;

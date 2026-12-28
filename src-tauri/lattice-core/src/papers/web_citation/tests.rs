@@ -1,6 +1,7 @@
 use super::*;
 use crate::papers::bundle::fetch_web_bundle;
 use crate::papers::library::read_paper;
+use crate::papers::pdf_byline::Byline;
 #[cfg(unix)]
 use crate::papers::test_support::{fake_raw_bibcite, tool_lock, ToolOverride};
 use crate::papers::test_support::{serve_once, TestProject};
@@ -9,6 +10,11 @@ use crate::test_support::TempDir;
 use std::path::Path;
 
 const SUPPLIED_BLOG: &str = "@misc{mirros2026sspace,\n title={S-Space: Exploring Spatial Workspace in Multimodal Models},\n author={{MirroS Team}},\n year={2026},\n month={September},\n url={https://mirros.ai/blog/s-space},\n note={Blog post}\n}";
+
+/// The citation of a PDF whose first page gave no byline.
+fn unread_pdf_citation(markdown: &str, title: &str, author: Option<&str>, url: &str) -> String {
+    pdf_citation_bibtex(markdown, title, author, url, &Byline::default()).bibtex
+}
 
 #[test]
 fn alphaxiv_citation_keeps_fields_and_supplies_a_stable_identity_and_missing_year() {
@@ -180,7 +186,9 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
         title,
         None,
         &pdf_url,
-    );
+        &Byline::default(),
+    )
+    .bibtex;
     server.join().unwrap();
     for expected in [
         "author = {{MirroS Team}}",
@@ -193,16 +201,16 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
     assert!(!raw.contains("Blog post"));
     let plain = "https://example.org/plain.pdf";
     let fallback =
-        pdf_citation_bibtex("# Plain PDF\n\nNo supplied citation.", "Plain PDF", None, plain);
+        unread_pdf_citation("# Plain PDF\n\nNo supplied citation.", "Plain PDF", None, plain);
     assert!(fallback.contains("url = {https://example.org/plain.pdf}"));
     assert!(!fallback.contains("note"));
     assert!(!fallback.contains("year"));
     assert!(!fallback.contains("author"));
     // The PDF's own author field stands in when nothing supplies a citation.
     let informed =
-        pdf_citation_bibtex("# Plain PDF", "Plain PDF", Some("Ada Lovelace; Alan Turing"), plain);
+        unread_pdf_citation("# Plain PDF", "Plain PDF", Some("Ada Lovelace; Alan Turing"), plain);
     assert!(informed.contains("author = {Ada Lovelace and Alan Turing}"), "{informed}");
-    let embedded = pdf_citation_bibtex(
+    let embedded = unread_pdf_citation(
         "@misc{official,title={Plain PDF},author={{Example Team}},year={2025}}",
         "Plain PDF",
         None,
@@ -469,10 +477,46 @@ fn a_pdf_entry_without_a_link_is_completed_from_its_saved_text() {
         ),
     );
     let before = format!("@misc{{anonymousXXXXdebates,\n  title = {{{title}}},\n}}\n");
-    let again = pdf_citation_bibtex("# Debates", title, None, url);
+    let again = unread_pdf_citation("# Debates", title, None, url);
     let (after, key, existed) = merge_supplied_bibtex(&project.root, &before, &again).unwrap();
     assert!(existed && key == "anonymousXXXXdebates", "{after}");
     let entries = project::parse_bibliography(&after);
     assert_eq!(entries.len(), 1, "{after}");
     assert_eq!((entries[0].key.as_str(), entries[0].url.as_deref()), (key.as_str(), Some(url)));
+}
+
+/// Authors and a year read off a PDF's first page complete the entry an earlier
+/// import left bare, under its old key, and never replace what the writer put there.
+#[cfg(unix)]
+#[test]
+fn a_first_page_byline_completes_a_pdf_entry_without_overwriting_it() {
+    let _lock = tool_lock();
+    let tools = TempDir::new("byline");
+    let _bibcite = ToolOverride::set(&crate::commands::BIBCITE, &fake_raw_bibcite(&tools));
+    let url = "https://example.org/debates.pdf";
+    let byline = Byline {
+        authors: vec!["Sophie L. Wang".into(), "Phillip Isola".into()],
+        year: Some("2026".into()),
+    };
+    let cited = pdf_citation_bibtex("# Debates", "Debates", None, url, &byline);
+    let merge = |before: &str| {
+        merge_supplied_bibtex_filling(Path::new(""), before, &cited.bibtex, &cited.page_fields)
+            .unwrap()
+    };
+    let (added, key, _) = merge("");
+    assert_eq!(key, "wang2026debates", "{added}");
+
+    let bare =
+        format!("@misc{{anonymousXXXXdebates,\n  title = {{Debates}},\n  url = {{{url}}}\n}}\n");
+    let (completed, key, existed) = merge(&bare);
+    let entry = project::parse_bibliography(&completed).remove(0);
+    assert!(existed && key == "anonymousXXXXdebates", "{completed}");
+    assert_eq!(entry.authors, "Sophie L. Wang and Phillip Isola");
+    assert_eq!(entry.year, "2026");
+
+    let edited = bare.replace(
+        "title = {Debates},",
+        "title = {Debates},\n  author = {Wang, Sophie},\n  year = {2025},",
+    );
+    assert_eq!(merge(&edited).0, edited);
 }
