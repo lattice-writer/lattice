@@ -161,14 +161,22 @@ fn narrowed(
         let held: Vec<Range<usize>> = waiting
             .iter()
             .map(|hunk| hunk.from..hunk.to)
-            .filter(|range| !range.is_empty())
             .chain(run.map(|run| run.range.clone()))
             .filter(|range| edit.range.start < range.end && edit.range.end > range.start)
             .collect();
         if !held.is_empty() {
             let (head, tail) = kept_ends(seen, &edit);
             let cut = edit.range.start + head..edit.range.end - tail;
-            if held.iter().all(|r| cut.end < r.start || cut.start > r.end) {
+            // Where words were only removed the range is empty, and an edit
+            // that stops there does not reach across them.
+            let clear = |r: &Range<usize>| {
+                if r.is_empty() {
+                    cut.end <= r.start || cut.start >= r.end
+                } else {
+                    cut.end < r.start || cut.start > r.end
+                }
+            };
+            if held.iter().all(clear) {
                 edit.insert = edit.insert[head..edit.insert.len() - tail].to_string();
                 edit.range = cut;
             } else if seen[cut.clone()].contains('\n')
@@ -238,6 +246,9 @@ pub fn base_beside(
             || end == hunk.from && one_word(if insert.is_empty() { before } else { insert }, after);
         ((hunk.from < hunk.to || insert.is_empty()) && lengthens)
             || (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
+            // Taking out what stands on both sides of removed words must not
+            // settle their removal.
+            || (hunk.from == hunk.to && start < hunk.from && hunk.from < end)
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
     // The buffer's own edits say what two texts can only guess: which of the
