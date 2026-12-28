@@ -501,10 +501,12 @@ impl AddPapers {
                     id: row.reference.id.clone(),
                     label: row.title,
                     kind: row.reference.kind,
-                    // A row added before its lookup answered has no byline
-                    // yet: "Looking up…" would stay beside its progress
-                    // until the sheet closes (`listed`).
-                    byline: if row.state == RowState::Resolving {
+                    // A row added without a record has only a note about its
+                    // lookup, "Looking up…" or what the import will do, which
+                    // would stay beside its progress and result (`listed`).
+                    byline: if row.state == RowState::Resolving
+                        || matches!(self.lookups.get(&row.reference.id), Some(Lookup::Failed(_)))
+                    {
                         String::new()
                     } else {
                         row.byline

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RootErrorBoundary } from "../telemetry/root-error-boundary";
+import { clearAddQueue, runAddQueue, type PaperAddRequest } from "./add-papers-queue";
 import { AddPapersSheet } from "./add-papers-sheet";
 import type { ResolvedCitationDraft } from "./bib-entry-dialog";
 import type { LocalPdfCard } from "./pdf-card";
@@ -81,10 +82,15 @@ describe("AddPapersSheet lookups", () => {
   });
 
   it("still adds a link to a PDF that no citation service knows", async () => {
-    await paste("https://example.com/report.pdf", vi.fn().mockRejectedValue("No record found"));
+    const added = vi.fn((items: PaperAddRequest[]) => void runAddQueue(items, async () => ({}), () => true));
+    await paste("https://example.com/report.pdf", vi.fn().mockRejectedValue("No record found"), vi.fn(), added);
     expect(await screen.findByText("Read from the PDF when added")).toBeInTheDocument();
     expect(stateOf("new")).toHaveTextContent("New");
     expect(screen.getByRole("button", { name: /^Add/ })).toBeEnabled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Add/ })); });
+    expect(screen.getByText("Added")).toBeInTheDocument();
+    expect(screen.queryByText("Read from the PDF when added")).not.toBeInTheDocument();
+    clearAddQueue();
   });
 });
 

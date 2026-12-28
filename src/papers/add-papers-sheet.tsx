@@ -232,7 +232,8 @@ export function AddPapersSheet(props: {
   const [focusAdd] = useState(() => addable.length > 0);
   const add = () => {
     if (!addable.length || adding || importingElsewhere) return;
-    setAddedFrom(addable);
+    // "Read from the PDF when added" is only true until the row is added.
+    setAddedFrom(addable.map((row) => lookups[row.reference.id]?.state === "failed" ? { ...row, byline: "" } : row));
     props.onAdd(addable.map((row) => ({
       id: row.reference.id,
       input: row.importInput ?? row.reference.input,
