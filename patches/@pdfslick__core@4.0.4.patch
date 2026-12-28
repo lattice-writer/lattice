@@ -1,5 +1,5 @@
 diff --git a/dist/esm/PDFSlick.d.ts b/dist/esm/PDFSlick.d.ts
-index 6cc3ef7e2eb39e774e775e146a5abb0ded853bdc..0b2515b719151de522a20c757aa2168358a27e1b 100644
+index 6cc3ef7..0b2515b 100644
 --- a/dist/esm/PDFSlick.d.ts
 +++ b/dist/esm/PDFSlick.d.ts
 @@ -1,4 +1,4 @@
@@ -18,7 +18,7 @@ index 6cc3ef7e2eb39e774e775e146a5abb0ded853bdc..0b2515b719151de522a20c757aa21683
      filename: string;
      l10n: L10n;
 diff --git a/dist/esm/index.js b/dist/esm/index.js
-index 1d71e015ffa9bfa6c842e6feea03896d55066c4c..89df0c45ab1b94c0ad75c3181cb8e3586feec33f 100644
+index a064f1e..8887f80 100644
 --- a/dist/esm/index.js
 +++ b/dist/esm/index.js
 @@ -2249,18 +2249,9 @@ class PDFSlickPrintService {
@@ -54,7 +54,7 @@ index 1d71e015ffa9bfa6c842e6feea03896d55066c4c..89df0c45ab1b94c0ad75c3181cb8e358
  const US_PAGE_NAMES = {
      "8.5x11": "Letter",
      "8.5x14": "Legal",
-@@ -2616,6 +2609,9 @@ class PDFSlick {
+@@ -2622,6 +2615,9 @@ class PDFSlick {
                  const filename = (_c = options === null || options === void 0 ? void 0 : options.filename) !== null && _c !== void 0 ? _c : getPdfFilenameFromUrl((_d = this.url) === null || _d === void 0 ? void 0 : _d.toString());
                  this.filename = filename;
                  const pdfDocumentLoader = getDocument(Object.assign(Object.assign({}, this.getDocumentParams), { url: this.url, enableHWA: this.enableHWA }));
@@ -65,19 +65,19 @@ index 1d71e015ffa9bfa6c842e6feea03896d55066c4c..89df0c45ab1b94c0ad75c3181cb8e358
                      pdfDocumentLoader.onProgress = options.onProgress;
                  }
 diff --git a/dist/pdf_viewer.css b/dist/pdf_viewer.css
-index ff0588b8375b565cfa6aef54d5878662e4d0974a..e2576f432591bb1bca3f238f6f419e5110f32779 100644
+index 8ad8a21..dc4064f 100644
 --- a/dist/pdf_viewer.css
 +++ b/dist/pdf_viewer.css
-@@ -3345,7 +3345,11 @@
- .sidebarCommentText .richText{
-   margin-block:0;
+@@ -3251,7 +3251,11 @@
+ .sidebarCommentText .richText {
+   margin-block: 0;
  
--  p:first-of-type{
+-  p:first-of-type {
 +  /* Lattice: :first-child, not :first-of-type. A positional pseudo-class on a
 +     bare "p" is tried on every paragraph in the page, and marks each parent as
 +     affected by positional rules, so every insertion restyles all following
 +     siblings; in a long visual document that is thousands of blocks. */
-+  p:first-child{
-     margin-block:0;
++  p:first-child {
+     margin-block: 0;
    }
  

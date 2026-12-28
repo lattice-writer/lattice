@@ -14,7 +14,7 @@ function pdfAssetUrl(relative: string): string {
 export const PDF_CMAP_URL = pdfAssetUrl("pdfjs/cmaps/");
 export const PDF_STANDARD_FONT_DATA_URL = pdfAssetUrl("pdfjs/standard_fonts/");
 
-/** PDFSlick 4.0.2 still asks PDF.js 6 for legacy document-property IDs. */
+/** Maps PDF.js's legacy document-property IDs to their Fluent names. */
 export function pdfSlickTranslationId(id: string): string {
   if (!id.startsWith("document_properties_page_size_")) return id;
   /* eslint-disable lingui/no-unlocalized-strings -- PDF.js message ids */
@@ -25,10 +25,9 @@ export function pdfSlickTranslationId(id: string): string {
 }
 
 /**
- * Preserve PDF.js's Fluent catalog and methods, translating only the stale IDs
- * PDFSlick's metadata parser asks for. PDFSlick also still passes the third
- * `fallback` argument that PDF.js 6.4 dropped from L10n.get (its print warning
- * has no message in the catalog at all); answer with it when nothing matches.
+ * Preserve PDF.js's Fluent catalog and methods, translating only legacy IDs.
+ * PDF.js 6.4 dropped L10n.get's third `fallback` argument; a caller that still
+ * passes one gets it when nothing matches.
  */
 export function adaptPdfSlickL10n(l10n: { get(ids: string | string[], args?: null): Promise<unknown> }) {
   const getTranslation = l10n.get.bind(l10n);

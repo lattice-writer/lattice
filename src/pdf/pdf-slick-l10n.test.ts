@@ -1,10 +1,9 @@
 import { expect, it } from "vitest";
 import { adaptPdfSlickL10n } from "./pdf-viewer-utils";
 
-// PDFSlick 4.0.2 passes a third `fallback` to L10n.get for its document-
-// properties strings and print warning; PDF.js 6.4 dropped that parameter, so
-// a message missing from the catalog came back undefined. Exercise the
-// installed PDF.js L10n, so an upgrade that changes it again fails here.
+// PDF.js 6.4 dropped L10n.get's `fallback` parameter and renamed its message
+// IDs. Exercise the installed PDF.js L10n, so an upgrade that changes it again
+// fails here.
 it("keeps PDFSlick's L10n fallbacks and legacy IDs working on the installed PDF.js", async () => {
   await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { GenericL10n } = await import("pdfjs-dist/web/pdf_viewer.mjs");
