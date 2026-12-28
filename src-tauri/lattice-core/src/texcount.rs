@@ -205,18 +205,24 @@ fn open_abstract_commands(source: &str) -> String {
     out
 }
 
-/// Whether `at` sits after an unescaped `%` on its line.
-fn in_comment(source: &str, at: usize) -> bool {
-    let line = &source[source[..at].rfind('\n').map_or(0, |start| start + 1)..at];
+/// Where `line`'s comment starts: its first unescaped `%`. `\%` is a
+/// percent sign, while `\\%` is a line break and then a comment.
+fn comment_start(line: &str) -> Option<usize> {
     let mut escaped = false;
-    for character in line.chars() {
+    for (at, character) in line.char_indices() {
         match character {
-            '%' if !escaped => return true,
+            '%' if !escaped => return Some(at),
             '\\' => escaped = !escaped,
             _ => escaped = false,
         }
     }
-    false
+    None
+}
+
+/// Whether `at` sits in the comment on its line.
+fn in_comment(source: &str, at: usize) -> bool {
+    let line = &source[source[..at].rfind('\n').map_or(0, |start| start + 1)..at];
+    comment_start(line).is_some()
 }
 
 /// The end of the group opened just before `from`, past its closing brace;
@@ -312,7 +318,7 @@ pub fn count_words(text: &str) -> usize {
 fn estimate_from_latex(source: &str) -> WordCount {
     let mut text = source
         .lines()
-        .map(|line| line.split_once('%').map_or(line, |(code, _)| code))
+        .map(|line| comment_start(line).map_or(line, |at| &line[..at]))
         .collect::<Vec<_>>()
         .join("\n");
     // Environments that are not body prose.
@@ -496,6 +502,16 @@ Number of headers: 6
         assert_eq!(count_words("，。！？ -- ❤\u{fe0f}"), 0);
         let count = estimate_from_latex("\\begin{document}\n我们提出一种方法。\n\\end{document}\n");
         assert_eq!(count.total, 8);
+    }
+
+    #[test]
+    fn an_escaped_percent_does_not_start_a_comment() {
+        let count = |line: &str| estimate_from_latex(line).total;
+        assert_eq!(count(r"rose 5\% over the baseline % old note"), 5);
+        assert_eq!(count(r"成功率提高了 5\%，超过基线。% 旧稿"), 11);
+        // After a line break the percent is bare again.
+        assert_eq!(count(r"one two \\% three"), 2);
+        assert_eq!(count(r"one \\\% two % three"), 2);
     }
 
     #[test]
