@@ -1,7 +1,8 @@
+#![cfg(target_os = "macos")]
 //! Timed drafting (`editor_panel/draft_session.rs`,
 //! `lattice_editor::draft`): the spec's one rule, that local input only adds
 //! text at the writing point, through the keys and the input method calls a
-//! person's typing makes.
+//! person's typing makes. macOS only: the input method calls are AppKit's.
 
 mod looks;
 mod rule;
