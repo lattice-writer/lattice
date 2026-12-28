@@ -1,6 +1,8 @@
 /**
  * Moving a block or list item by pointer drag (block-controls.tsx's grip,
  * list-folds.ts's bullet, an image, an HTML block's label and a task's box).
+ * A picture or page dragged to the side of another joins it in a row, shown by
+ * an upright drop line (media-drop.ts).
  * The drag is ProseMirror transactions, not native drag and drop, so it
  * behaves the same in WebKit. Without a move of more than 4 px a press and
  * release is a click, which the caller decides what it means. A block selected
@@ -22,10 +24,15 @@ import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
 import { isItem, isList } from "../list-fold-model";
 import { scrollerOf } from "../viewport-anchor";
+import { dropOutOfRow } from "../media-move";
+import { besideSlot, draggedMedia, dropBesideSlot, ratioIn, type SideSlot } from "./media-drop";
 import { gapSlots, isRightToLeft, itemSlots, pickSlot, startEdge, type Slot } from "./drop-slots";
 
-/** A block the drag moves: its DOM, its position, and what kind it is; an `image` is one inside a line of text. */
-export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image" };
+/**
+ * A block the drag moves: its DOM, its position, and what kind it is; an `image`
+ * is one inside a line of text, a `media` item `index` of the row at `position`.
+ */
+export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image" } | { element: HTMLElement; position: number; kind: "media"; index: number };
 
 /** A press that moves less than this is a click. */
 const DRAG_THRESHOLD = 4;
@@ -96,6 +103,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   document.body.append(line);
   let ghost: HTMLElement | null = null;
   let slot: Slot | null = null;
+  let side: SideSlot | null = null;
   let pointer = { x: start.clientX, y: start.clientY };
   let scrolling: number | null = null;
   let captured: number | null = null;
@@ -107,12 +115,25 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
 
   const aim = () => {
     if (view.isDestroyed || !ghost) return;
+    const media = draggedMedia(view, target);
+    side = media ? besideSlot(view, media, pointer.x, pointer.y) : null;
+    line.classList.toggle("is-side", side !== null);
+    line.style.height = side ? `${side.height}px` : "";
+    if (side) {
+      slot = null;
+      line.hidden = false;
+      line.style.top = `${side.top}px`;
+      line.style.left = `${side.x - 1}px`;
+      line.style.width = "";
+      return;
+    }
     const run = runAt(view.state, target.position);
     const node = view.state.doc.nodeAt(run.from);
     const parent = view.state.doc.resolve(run.from).parent;
-    const list = target.kind === "image" ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
+    const inside = target.kind === "image" || target.kind === "media";
+    const list = inside ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
     // A copy takes nothing out, so no place is ruled out for holding what is carried.
-    const moved = target.kind === "image" ? { ...run, from: target.position, to: target.position } : copying ? { ...run, to: run.from } : run;
+    const moved = inside ? { ...run, from: target.position, to: target.position } : copying ? { ...run, to: run.from } : run;
     const slots = gapSlots(view, moved, list);
     if (list) slots.push(...itemSlots(view, moved));
     slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
@@ -202,7 +223,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     swallowClick();
-    if (slot) drop(view, target, slot, copying);
+    if (slot || side) drop(view, target, slot, side, copying);
     view.focus();
     finish(true);
   };
@@ -224,12 +245,17 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   scroller?.addEventListener("scroll", aim, { passive: true });
 }
 
-function drop(view: EditorView, target: DragTarget, slot: Slot, copy: boolean): void {
+function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: SideSlot | null, copy: boolean): void {
   const editor = (view.dom as HTMLElement & { editor?: Editor }).editor!;
   dispatchBlocks(editor, (state) => {
-    const transaction = target.kind === "image"
-      ? (slot.drop.kind === "gap" ? moveInlineImage(state, target.position, slot.drop.pos, copy) : null)
-      : moveRun(state, runAt(state, target.position), slot.drop, copy);
+    const gap = slot?.drop.kind === "gap" ? slot.drop.pos : null;
+    const transaction = side
+      ? dropBesideSlot(view, target, side)
+      : target.kind === "image"
+        ? (gap === null ? null : moveInlineImage(state, target.position, gap, copy))
+        : target.kind === "media"
+          ? (gap === null ? null : dropOutOfRow(state, { pos: target.position, index: target.index }, gap, ratioIn(view)))
+          : moveRun(state, runAt(state, target.position), slot!.drop, copy);
     // What landed is selected as blocks, so the arrows go on from it.
     return transaction && chooseBlock(transaction);
   });

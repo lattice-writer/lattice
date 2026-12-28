@@ -10,41 +10,49 @@
 type Side = "width" | "height";
 /** An attribute's value as written, quotes included, from `from` to `to`; empty when it has none (`allowfullscreen`). */
 type Attribute = { value: string; from: number; to: number };
-type OpenTag = { attributes: Map<string, Attribute>; attributesEnd: number };
+export type OpenTag = { attributes: Map<string, Attribute>; attributesEnd: number; end: number };
 
 /** CSS values, as a browser reads them from the source; `height` may be left to `aspectRatio`. */
 export type IframeSize = { width: string; height: string; aspectRatio?: string };
 /** Whole pixels, or a width of the whole line, whatever that is where the file is read. */
-type NewIframeSize = { width?: number | "100%"; height?: number };
+type NewIframeSize = { width?: number | `${number}%`; height?: number };
 
 /** A browser's own width for an iframe that sets none. */
 const DEFAULT_WIDTH = "300px";
 
 const ATTRIBUTE = /\s+([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/y;
 
-/** The opening tag of a `source` that is one iframe and nothing else, or null. */
-function openTag(source: string): OpenTag | null {
-  const start = /^\s*<iframe(?=[\s/>])/i.exec(source);
-  if (!start) return null;
+/** The opening `<name>` tag at `from`, its offsets those of `source`, or null. */
+export function readTag(source: string, name: string, from = 0): OpenTag | null {
+  const start = new RegExp(`\\s*<${name}(?=[\\s/>])`, "iy");
+  start.lastIndex = from;
+  if (!start.exec(source)) return null;
   const attributes: OpenTag["attributes"] = new Map();
-  let end = start[0].length;
+  let end = start.lastIndex;
   for (;;) {
     ATTRIBUTE.lastIndex = end;
     const match = ATTRIBUTE.exec(source);
     if (!match) break;
     end = ATTRIBUTE.lastIndex;
-    const name = match[1]!.toLowerCase();
+    const attribute = match[1]!.toLowerCase();
     const value = match[2] ?? "";
     // The first of two attributes with one name is the one a browser keeps.
-    if (!attributes.has(name)) attributes.set(name, { value, from: end - value.length, to: end });
+    if (!attributes.has(attribute)) attributes.set(attribute, { value, from: end - value.length, to: end });
   }
-  const close = /^\s*\/?>/.exec(source.slice(end));
-  if (!close) return null;
+  const close = /\s*\/?>/y;
+  close.lastIndex = end;
+  return close.exec(source) ? { attributes, attributesEnd: end, end: close.lastIndex } : null;
+}
+
+/** The opening tag of a `source` that is one iframe and nothing else, or null. */
+function openTag(source: string): OpenTag | null {
+  const tag = readTag(source, "iframe");
+  if (!tag) return null;
   // Whatever stands before the closing tag is the iframe's own text, markup included; without one, all of it is.
-  const content = source.slice(end + close[0].length);
+  const content = source.slice(tag.end);
   const closing = /<\/iframe\s*>/i.exec(content);
   if (closing && content.slice(closing.index + closing[0].length).trim()) return null;
-  return { attributes, attributesEnd: end };
+  return tag;
 }
 
 const quoteLength = (value: string) => (/^["']/.test(value) ? 1 : 0);

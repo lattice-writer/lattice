@@ -1,0 +1,192 @@
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
+import { describe, expect, it } from "vitest";
+import { engineSchema } from "./engine-schema";
+import { openMarkdown, serializeMarkdown } from "./markdown-document";
+import { dropBeside, dropOutOfRow, mediaAt, type MediaPlace, type MediaTarget } from "./media-move";
+import { dragBar, evenWidths, parseRow, setWidths, writeRow, type MediaTag } from "./media-row";
+
+// Rules, from LATT-968's brief ("任何情况下成立的规则"): a row's widths and spaces add up to the whole line; dragging a
+// bar changes only the two beside it; what is written reads back as the same items at the same widths; no other byte
+// of an iframe's source changes. And from its goal: at most four to a row, none narrower than 15%.
+
+const COUNTS = [2, 3, 4];
+/** Every list of `length` entries of `values`. */
+const tuples = <T>(values: readonly T[], length: number): T[][] => (length === 0 ? [[]] : tuples(values, length - 1).flatMap((head) => values.map((value) => [...head, value])));
+/** The line less 2% for each space between `count` items. */
+const share = (count: number) => [0, 100, 98, 96, 94][count]!;
+
+/** Every row of whole widths of at least 15 that fills the line. */
+function fullRows(count: number, room = share(count)): number[][] {
+  if (count === 1) return room >= 15 ? [[room]] : [];
+  const rows: number[][] = [];
+  for (let first = 15; first <= room - 15 * (count - 1); first += 1) rows.push(...fullRows(count - 1, room - first).map((rest) => [first, ...rest]));
+  return rows;
+}
+
+describe("row widths", () => {
+  it("fill the line, none under 15, whatever shapes join", () => {
+    const wrong = COUNTS.flatMap((count) => tuples([null, 0.05, 0.4, 1, 16 / 9, 4, 30], count).filter((ratios) => {
+      const widths = evenWidths(ratios);
+      return widths.length !== count || widths.some((width) => !Number.isInteger(width) || width < 15) || widths.reduce((a, b) => a + b, 0) !== share(count);
+    }));
+    expect(wrong).toEqual([]);
+  });
+
+  it("change only beside the dragged bar, and still fill the line", () => {
+    const wrong: unknown[] = [];
+    for (const count of COUNTS) {
+      for (const widths of fullRows(count)) {
+        for (let bar = 0; bar < count - 1; bar += 1) {
+          for (let wanted = -3; wanted <= 101; wanted += 2.6) {
+            const next = dragBar(widths, bar, wanted);
+            const others = next.some((width, index) => index !== bar && index !== bar + 1 && width !== widths[index]);
+            if (others || next.some((width) => !Number.isInteger(width) || width < 15) || next.reduce((a, b) => a + b, 0) !== share(count)) wrong.push({ widths, bar, wanted, next });
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+/** Items a writer's file holds; `%` marks where the width stands. */
+const SOURCES: { tag: MediaTag; source: (width: string) => string }[] = [
+  { tag: "img", source: (width) => `<img src="a.png" alt="A &amp; &quot;B&quot;" width="${width}" />` },
+  { tag: "img", source: (width) => `<img   src='b c.png' width="${width}">` },
+  { tag: "iframe", source: (width) => `<iframe src="p.html"  width="${width}" height="140" allowfullscreen></iframe>` },
+  { tag: "iframe", source: (width) => `<iframe title='a > b' src=p.html width="${width}" style="border:0">fallback</iframe>` },
+  { tag: "iframe", source: (width) => `<iframe\n  src="p.html"\n  width="${width}"\n></iframe>` },
+];
+
+describe("a written row", () => {
+  it("reads back as the same items at the same widths, only widths changed", () => {
+    const wrong: unknown[] = [];
+    for (const count of COUNTS) {
+      for (const picked of tuples(SOURCES, count)) {
+        const widths = evenWidths(picked.map((_item, index) => (index === 0 ? 2 : 1)));
+        const written = writeRow(picked.map((item) => ({ tag: item.tag, source: item.source("640") })), widths);
+        const read = parseRow(written);
+        const expected = picked.map((item, index) => item.source(`${widths[index]}%`));
+        if (!read || read.items.some((item, index) => item.source !== expected[index]) || read.items.length !== count) wrong.push({ written, expected });
+        else if (setWidths(read, widths) !== written) wrong.push({ rewritten: setWidths(read, widths), written });
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  const row = '<img src="a.png" alt="" width="58%" /> <iframe src="p.html" width="40%" height="140"></iframe>';
+  it.each([
+    ["at the top", row],
+    ["on two lines", row.replace(" <iframe", "\n<iframe")],
+    ["not adding up", row.replace("58%", "20%")],
+    ["in a centred paragraph", `<p align="center">\n  ${row}\n</p>`],
+    ["in a third-level item", `- one\n  - two\n    - ${row}`],
+    ["under a third-level item's text", `- one\n  - two\n    - three\n\n      ${row}`],
+    ["in a quote", `> ${row.replace(" <iframe", "\n> <iframe")}`],
+    ["with CRLF line ends", `Text\r\n\r\n${row}\r\n\r\nMore\r\n`],
+  ])("is drawn as one row and keeps the file's bytes %s", (_name, file) => {
+    const opened = openMarkdown(file, engineSchema());
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const rows: number[] = [];
+    opened.doc.descendants((node) => {
+      const read = node.type.name === "latticeRawBlock" ? parseRow(node.textContent) : null;
+      if (read) rows.push(read.items.length);
+    });
+    expect(rows).toEqual([2]);
+    expect(serializeMarkdown(opened.doc, opened.baseline).text).toBe(file);
+  });
+
+  it.each([
+    ["badges without percentages", '<img src="a.svg" width="90"> <img src="b.svg">'],
+    ["text between pictures", '<img src="a.png" width="49%"> and <img src="b.png" width="49%">'],
+    ["one picture", '<img src="a.png" width="49%">'],
+    ["five pictures", Array(5).fill('<img src="a.png" width="18%">').join(" ")],
+    ["a paragraph closing early", '<p><img src="a.png" width="49%"> <img src="b.png" width="49%"></p> tail'],
+  ])("leaves %s alone", (_name, source) => {
+    expect(parseRow(source)).toBeNull();
+  });
+});
+
+const FILE = [
+  "- one",
+  "  - two",
+  "    - ![first](first.png)",
+  "",
+  "![second](second.png)",
+  "",
+  '<img src="third.png" width="49%" /> <img src="fourth.png" width="49%" />',
+  "",
+  'Text ![inline](inline.png) around.',
+  "",
+  '<iframe src="fifth.html" width="600" height="140"></iframe>',
+  "",
+  '<img src="sixth.png" width="24%" /> <img src="seventh.png" width="24%" /> <img src="eighth.png" width="23%" /> <img src="ninth.png" width="23%" />',
+  "",
+].join("\n");
+const NAMES = ["first", "second", "third", "fourth", "inline", "fifth", "sixth", "seventh", "eighth", "ninth"];
+
+/** Every picture and page of the document, and every place beside one. */
+function places(state: EditorState): { from: MediaPlace[]; to: MediaTarget[] } {
+  const from: MediaPlace[] = [];
+  const to: MediaTarget[] = [];
+  state.doc.descendants((node: PmNode, pos) => {
+    const row = node.type.name === "latticeRawBlock" ? parseRow(node.textContent) : null;
+    if (row) {
+      row.items.forEach((_item, index) => from.push({ pos, index }));
+      for (let index = 0; index <= row.items.length; index += 1) to.push({ pos, index });
+    } else if (mediaAt(state, { pos, index: null })) {
+      from.push({ pos, index: null });
+      to.push({ pos, side: "left" }, { pos, side: "right" });
+    }
+    return true;
+  });
+  return { from, to };
+}
+
+/** What is wrong with the file a move wrote, or nothing. */
+function faults(state: EditorState, baseline: Parameters<typeof serializeMarkdown>[1]): string[] {
+  const text = serializeMarkdown(state.doc, baseline).text;
+  const found = NAMES.filter((name) => text.split(`${name}.`).length !== 2).map((name) => `${name} is not there once`);
+  const reopened = openMarkdown(text, engineSchema());
+  if ("unavailable" in reopened) return [reopened.unavailable];
+  const rowsIn = (doc: PmNode) => {
+    const rows: string[] = [];
+    doc.descendants((node) => {
+      if (node.type.name === "latticeRawBlock" && parseRow(node.textContent)) rows.push(node.textContent);
+    });
+    return rows;
+  };
+  if (rowsIn(reopened.doc).join("|") !== rowsIn(state.doc).join("|")) found.push("rows read back differently");
+  for (const source of rowsIn(state.doc)) {
+    const widths = parseRow(source)!.items.map((item) => item.width);
+    if (widths.reduce((a, b) => a + b, 0) !== share(widths.length) || widths.some((width) => width < 15)) found.push(`widths ${widths}`);
+  }
+  if (text.includes("fifth.html") && !/<iframe src="fifth\.html" width="(?:600|\d+%)" height="140"><\/iframe>/.test(text)) found.push("the page's source changed");
+  return found.length ? [...found, text] : [];
+}
+
+describe("moving pictures and pages", () => {
+  it("keeps each once, in rows that fill the line and read back, from every place to every other", () => {
+    const opened = openMarkdown(FILE, engineSchema());
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const state = EditorState.create({ doc: opened.doc });
+    const { from, to } = places(state);
+    const gaps = Array.from({ length: state.doc.content.size + 1 }, (_value, pos) => pos);
+    const wrong: unknown[] = [];
+    let moves = 0;
+    const check = (move: ReturnType<typeof dropBeside>, label: unknown) => {
+      if (!move) return;
+      moves += 1;
+      const found = faults(state.apply(move), opened.baseline);
+      if (found.length) wrong.push({ label, found });
+    };
+    for (const source of from) {
+      for (const target of to) check(dropBeside(state, source, target, () => null), { source, target });
+      for (const gap of gaps) if (state.doc.resolve(gap).parent.inlineContent === false) check(dropOutOfRow(state, source, gap, () => null), { source, gap });
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
+    // Ten sources and the places beside and between them: far fewer moves would mean most were refused.
+    expect(moves).toBeGreaterThan(150);
+  });
+});

@@ -19,6 +19,7 @@ import { ANCHOR_SOURCE, type RawBlockKind } from "./engine-schema";
 import { detailsRange } from "./html-details";
 import { htmlElementRange, svgParagraph } from "./html-blocks";
 import { htmlImage, imageKey } from "./html-image";
+import { parseRow } from "./media-row";
 import {
   CALLOUT, COMPONENTS_WITH_BODY, DETAILS, MODELLED_COMPONENTS, findClosingTag, readOpenTag, type ComponentProp,
 } from "./mdx-components";
@@ -261,6 +262,9 @@ function block(node: RootContent, context: Context): JSONContent {
   switch (node.type) {
     case "paragraph": {
       const source = sliceOf(node, context);
+      // Pictures and pages side by side (media-row.ts). Inside a container the later lines carry its prefixes.
+      const lines = context.nested ? source.replace(/\n[ \t>]*/g, "\n") : source;
+      if (parseRow(lines)) return rawBlock("html", lines);
       // A whole-paragraph `\[…\]` on one line is a formula (R-RT-21).
       const single = source.match(SINGLE_LINE_DISPLAY);
       if (single) return { type: "paragraph", content: [{ type: "latticeMath", attrs: { tex: single[1], source } }] };
@@ -424,7 +428,9 @@ function listItem(item: ListItem, context: Context): JSONContent {
   const [head, ...rest] = item.children;
   // An image written as HTML on the item's line ("- <img src=…>") is its text, as "- ![…](…)" is: CommonMark reads
   // that line as an HTML block, but the editor writes an item whose text is only an image that way.
-  const opensWithText = head?.type === "paragraph" || (head?.type === "html" && htmlImage(sliceOf(head, context)) != null);
+  // A row of pictures is a block, so an item whose line holds one has no text of its own.
+  const opensWithText = (head?.type === "paragraph" && !parseRow(sliceOf(head, context).replace(/\n[ \t>]*/g, "\n")))
+    || (head?.type === "html" && htmlImage(sliceOf(head, context)) != null);
   // An item that starts with another block (a list, a quote, code) has no text of its own: the editor writes an item
   // whose text is empty without it ("- - b", the child list on the item's line), so the empty text comes back before
   // those blocks. That includes a `#` heading ("- ## Methods"). A heading underlined with `-` or `=` stays

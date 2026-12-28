@@ -11,6 +11,7 @@ import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
 import { UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
 import { imageKey, writeImageTag } from "./html-image";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
+import { parseRow } from "./media-row";
 import { citationKey, displayMathTex, SINGLE_LINE_DISPLAY } from "./markdown-to-document";
 import { writeOpenTag, type ComponentProp } from "./mdx-components";
 import { semanticKey } from "./semantic-key";
@@ -96,6 +97,8 @@ function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
       return { type: "footnoteDefinition", identifier: label.toLowerCase(), label, children: blocks(node.children, options) };
     }
     default:
+      // A row of pictures is read from a paragraph, and written as one so it keeps a blank line after text.
+      if (node.type.name === "latticeRawBlock" && parseRow(node.textContent)) return { type: "paragraph", children: [{ type: "latticeRaw", value: node.textContent }] };
       // Raw blocks, and defensively anything unknown: its text is its Markdown.
       return { type: "html", value: node.textContent };
   }

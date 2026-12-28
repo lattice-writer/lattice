@@ -39,7 +39,7 @@ import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
 /** Schemes that never reach the DOM as an image source. */
-const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
+export const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
 
 const MIN_WIDTH = 48;
 
@@ -52,7 +52,7 @@ type Align = "left" | "center" | "right";
  * view with both resize bars in reach. The height is held through the width:
  * a box given a width and a max-height of its own would squash the image.
  */
-function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProperties {
+export function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProperties {
   const aspectRatio = `${natural.width} / ${natural.height}`;
   if (authoredWidth) return { width: "100%", aspectRatio };
   const widthAtMaxHeight = `calc(var(--lx-md-image-max-height) * ${natural.width / natural.height})`;
@@ -60,7 +60,7 @@ function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProperties 
 }
 
 /** The zoom's close button shows a cross: the library's own icon, two arrows pointing in, does not read as a way out. */
-function CloseZoomIcon() {
+export function CloseZoomIcon() {
   return <X aria-hidden="true" />;
 }
 
@@ -174,7 +174,7 @@ export function ImageView(props: NodeViewProps) {
                   <AlignRight aria-hidden="true" />
                 </IconButton>
               </span>
-              <ImageProperties {...props} />
+              <NodeProperties {...props} />
             </span>
             <ResizeHandles onGrab={grab} />
           </>
@@ -184,30 +184,48 @@ export function ImageView(props: NodeViewProps) {
   );
 }
 
-/** Source and description, committed as typed; closing rests the caret right after the image. */
-function ImageProperties(props: NodeViewProps) {
+/** The properties of an image node; closing rests the caret right after the image. */
+function NodeProperties({ node, editor, getPos }: NodeViewProps) {
+  return (
+    <ImageProperties
+      src={String(node.attrs.src ?? "")}
+      alt={String(node.attrs.alt ?? "")}
+      onChange={(attrs) => setNodeAttrs(editor, getPos, node, attrs)}
+      onClose={() => {
+        const position = getPos();
+        if (typeof position !== "number") return;
+        const { state } = editor;
+        const after = Math.min(position + node.nodeSize, state.doc.content.size);
+        editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, after)));
+        editor.view.focus();
+      }}
+    />
+  );
+}
+
+/** Source and description, committed as typed. */
+export function ImageProperties(props: {
+  src: string;
+  alt: string;
+  onChange: (attrs: { src?: string; alt?: string | null }) => void;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
-  const [src, setSrc] = useState(String(props.node.attrs.src ?? ""));
-  const [alt, setAlt] = useState(String(props.node.attrs.alt ?? ""));
+  const [src, setSrc] = useState(props.src);
+  const [alt, setAlt] = useState(props.alt);
   const close = () => {
     setOpen(false);
-    const position = props.getPos();
-    if (typeof position !== "number") return;
-    const { state } = props.editor;
-    const after = Math.min(position + props.node.nodeSize, state.doc.content.size);
-    props.editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, after)));
-    props.editor.view.focus();
+    props.onClose();
   };
   const keys = useCommitKeys(close, close);
-  const update = (attrs: Record<string, unknown>) => setNodeAttrs(props.editor, props.getPos, props.node, attrs);
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
         if (next) {
-          setSrc(String(props.node.attrs.src ?? ""));
-          setAlt(String(props.node.attrs.alt ?? ""));
+          setSrc(props.src);
+          setAlt(props.alt);
           setOpen(true);
         } else {
           close();
@@ -230,7 +248,7 @@ function ImageProperties(props: NodeViewProps) {
               spellCheck={false}
               onChange={(event) => {
                 setSrc(event.target.value);
-                update({ src: event.target.value });
+                props.onChange({ src: event.target.value });
               }}
               {...keys}
             />
@@ -242,7 +260,7 @@ function ImageProperties(props: NodeViewProps) {
               value={alt}
               onChange={(event) => {
                 setAlt(event.target.value);
-                update({ alt: event.target.value || null });
+                props.onChange({ alt: event.target.value || null });
               }}
               {...keys}
             />

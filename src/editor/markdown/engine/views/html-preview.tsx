@@ -14,6 +14,9 @@
  * resized from its edges as an image is (R-BLK-3); the new size goes back into
  * the source's own width and height.
  *
+ * A block that is a row of pictures and pages is drawn side by side
+ * (media-row-view.tsx).
+ *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { useLayoutEffect, useReducer, useRef } from "react";
@@ -24,8 +27,10 @@ import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { useProjectImageReader } from "../../project-image-host";
 import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
+import { parseRow } from "../media-row";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
+import { MediaRowView } from "./media-row-view";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
 import { onLiveNode } from "./view-chrome";
@@ -97,6 +102,7 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   const editable = editor.isEditable;
   const source = node.textContent;
   const iframe = iframeSize(source);
+  const row = parseRow(source);
   // A read-only view has no caret to follow, so its source is a plain toggle.
   const [readOnlySource, setReadOnlySource] = useReducer((_shown: boolean, next: boolean) => next, false);
   const caretInside = useEditorState({
@@ -137,7 +143,8 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
 
   return (
     <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} role="group" aria-label={t`HTML`}>
-      <span className="lx-md-raw-header" contentEditable={false}>
+      {/* A row carries its own handles and buttons on its items; the header would lie over the last one. */}
+      {(!row || sourceShown) && <span className="lx-md-raw-header" contentEditable={false}>
         <span
           className="lx-md-raw-label"
           data-drag={editable || undefined}
@@ -162,8 +169,9 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
             {sourceShown ? <Eye aria-hidden="true" /> : <Code aria-hidden="true" />}
           </IconButton>
         )}
-      </span>
-      {!sourceShown && (
+      </span>}
+      {!sourceShown && row && <MediaRowView node={node} editor={editor} getPos={getPos} row={row} onEditSource={editSource} />}
+      {!sourceShown && !row && (
         <div
           className="lx-md-html-preview"
           contentEditable={false}

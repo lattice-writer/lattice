@@ -4460,6 +4460,7 @@ msgid "Close Git workspace"
 msgstr "Close Git workspace"
 
 #: src/editor/markdown/engine/views/image-view.tsx
+#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Close image"
 msgstr "Close image"
 
@@ -6611,6 +6612,7 @@ msgstr "Edit figure source"
 
 #: src/app/use-command-table.ts
 #: src/editor/markdown/engine/views/html-preview.tsx
+#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Edit HTML"
 msgstr "Edit HTML"
 
@@ -7026,6 +7028,7 @@ msgid "Expand {name}"
 msgstr "Expand {name}"
 
 #: src/editor/markdown/engine/views/image-view.tsx
+#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Expand image"
 msgstr "Expand image"
 
@@ -8284,6 +8287,7 @@ msgstr "How to connect Claude Code or Codex"
 
 #: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/html-preview.tsx
+#: src/editor/markdown/engine/views/media-row-view.tsx
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "HTML"
 msgstr "HTML"
@@ -8376,6 +8380,7 @@ msgstr "Ignored sentences must hold at most 2000 characters."
 
 #: src/editor/markdown/engine/chrome/slash-items.ts
 #: src/editor/markdown/engine/views/image-view.tsx
+#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Image"
 msgstr "Image"
 
@@ -10802,6 +10807,14 @@ msgstr "Move the block up or down"
 #: src/editor/editor-keymap.ts
 msgid "Move the line up or down"
 msgstr "Move the line up or down"
+
+#: src/editor/markdown/engine/views/media-row-view.tsx
+msgid "Move this page"
+msgstr "Move this page"
+
+#: src/editor/markdown/engine/views/media-row-view.tsx
+msgid "Move this picture"
+msgstr "Move this picture"
 
 #: src/trellis/trellis-labels.ts
 msgid "Moved"
@@ -14760,6 +14773,10 @@ msgstr "Resize reference list and details"
 msgid "Resize right panel"
 msgstr "Resize right panel"
 
+#: src/editor/markdown/engine/views/media-row-view.tsx
+msgid "Resize the two beside this line"
+msgstr "Resize the two beside this line"
+
 #: src/papers/bib-entry-dialog.tsx
 msgid "Resolve"
 msgstr "Resolve"
@@ -15332,6 +15349,14 @@ msgstr "Running without the sandbox: .bib changes are reviewed after each turn"
 #: src/settings/theme-settings.tsx
 msgid "Sage"
 msgstr "Sage"
+
+#: src/editor/markdown/engine/views/media-row-view.tsx
+msgid "Same height"
+msgstr "Same height"
+
+#: src/editor/markdown/engine/views/media-row-view.tsx
+msgid "Same width"
+msgstr "Same width"
 
 #: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts

@@ -1432,6 +1432,23 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1246 "keeps a
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2910 "loads %s through the host asset reader"`, `:2478`, `:2953 "expands a Markdown image beyond its rendered editor size"`,
 `:2975`, `:2998`, `:1952 "rests after a final image without selecting it when properties close"`, `:2004 "does not let embed or media components load local files or script schemes"`, `:1215`.
 
+**R-BLK-3a: Pictures and pages side by side.**
+A block that is two to four `<img>` or `<iframe>` tags, each with a percentage `width`, is a row, drawn side by side with its tops level.
+It is read wherever HTML may stand, on one line or several, in a `<p>` or `<div>` wrapper, and whatever its widths add up to; drawing it changes no byte.
+Lattice writes one line with one space between the tags and whole widths that add up to 100 less 2 for each space, none under 15, so the same file lines up on GitHub.
+A row that opens with a picture and holds a tag written over several lines is wrapped in `<p>`.
+- Dragging a picture, or a page by its "HTML" tag, to the left or right edge of another draws an upright drop line, and the release puts the two in one row, or adds it to that row.
+  A fifth does not fit, and a linked picture or one in a table cell cannot join.
+- When items join or leave, the widths are evened: in proportion to the pictures' shapes, so they stand level, or equal when a page or an unread picture is among them.
+- Each item has its own grip at its top left, shown under the pointer, beside the block's grip in the margin, which moves the whole row.
+  An item dragged within its row keeps its width; dragged between blocks it stands alone again, a picture at its own size and a page across the line.
+  A row left with one item stops being a row.
+- A thin line as tall as the row stands between two items.
+  Dragging it shares the width between those two only, showing both percentages; near the place where they are level it snaps there, and a double click returns to it.
+- A picture in a row has its properties button and no alignment or resize bars; a page keeps its bottom resize bar.
+- Each drop, drag of a line and resize is one undo step.
+- Only `width` changes in an item's source when it is resized or moved.
+
 **R-BLK-4: Display math `[KEEP]`.** `$$\n…\n$$` and multi-line `\[\n…\n\]` render as KaTeX
 display blocks. A display block is an atomic block: selecting it shows properties and delete
 controls only, with no separate "edit equation" button. It stays selected after a move.

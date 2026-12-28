@@ -760,3 +760,66 @@
 .lx-md-language-popover .lx-md-language-option[data-active] { background: var(--control-hover-surface); }
 .lx-md-language-popover .lx-md-language-option svg { width: 14px; height: 14px; color: var(--text-secondary); }
 .lx-md-language-popover .lx-md-language-empty { padding: var(--space-4); color: var(--text-tertiary); font-size: var(--type-body-size); text-align: center; }
+
+/* --- Pictures and pages side by side ----------------------------------------- */
+
+/* The shares and the spaces between them add up to the line, as they do where the file is read elsewhere. */
+.lx-md-editor .lx-md-row { display: flex; align-items: flex-start; margin: var(--space-3) 0 var(--lx-md-flow); }
+.lx-md-editor .lx-md-row-item { position: relative; flex: 0 1 auto; min-width: 0; }
+.lx-md-editor .lx-md-row-item .lx-md-image,
+.lx-md-editor .lx-md-row-item .lx-md-image-frame { display: block; width: 100%; }
+.lx-md-editor .lx-md-row-item [data-rmiz] { display: block; }
+/* A thin line as tall as the row, inside a wider strip that takes the press. */
+.lx-md-editor .lx-md-row-bar { position: relative; flex: 0 0 auto; align-self: stretch; }
+.lx-md-editor .lx-md-row-bar[role="separator"] { cursor: ew-resize; touch-action: none; }
+.lx-md-editor .lx-md-row-bar[role="separator"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--control-active);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fast);
+}
+.lx-md-editor .lx-md-row-bar[role="separator"]::after { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 50%; width: 14px; transform: translateX(-50%); }
+.lx-md-editor .lx-md-row:is(:hover, [data-sizing]) .lx-md-row-bar::before { opacity: 0.45; }
+.lx-md-editor .lx-md-row .lx-md-row-bar:is(:hover, [data-active])::before { opacity: 1; }
+/* An item's own handle is a raised plate on its corner, apart from the bare grip that moves the whole row from the margin. */
+.lx-md-editor .lx-md-row-grip,
+.lx-md-editor .lx-md-row-tools,
+.lx-md-editor .lx-md-row-share,
+.lx-md-editor .lx-md-row-level {
+  position: absolute;
+  z-index: 2;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface-elevated) 90%, transparent);
+  box-shadow: var(--elevation-raised);
+  color: var(--text-secondary);
+  user-select: none;
+}
+.lx-md-editor .lx-md-row-grip {
+  top: var(--space-3);
+  left: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: var(--control-size-icon-compact);
+  height: var(--control-size-icon-compact);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity var(--motion-fast);
+}
+.lx-md-editor .lx-md-row-grip svg { width: 15px; height: 15px; }
+.lx-md-editor .lx-md-row-tools { top: var(--space-3); right: var(--space-3); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); opacity: 0; transition: opacity var(--motion-fast); }
+.lx-md-editor .lx-md-row-tag { font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); letter-spacing: 0.05em; cursor: grab; touch-action: none; }
+.lx-md-editor .lx-md-row-item:is(:hover, :focus-within) :is(.lx-md-row-grip, .lx-md-row-tools) { opacity: 1; }
+.lx-md-editor .lx-md-row-item:hover .lx-md-resize-handle { opacity: 1; }
+.lx-md-editor .lx-md-row[data-sizing] :is(.lx-md-row-grip, .lx-md-row-tools, .lx-md-image-toolbar) { opacity: 0; }
+.lx-md-editor .lx-md-row[data-sizing] iframe { pointer-events: none; }
+.lx-md-editor .lx-md-row-share,
+.lx-md-editor .lx-md-row-level { padding: var(--space-1) var(--space-3); font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.lx-md-editor .lx-md-row-share { bottom: var(--space-3); left: 50%; transform: translateX(-50%); }
+.lx-md-editor .lx-md-row-item[data-kind="iframe"] .lx-md-row-share { left: var(--space-3); transform: none; }
+.lx-md-editor .lx-md-row-level { top: 50%; left: 50%; transform: translate(-50%, -50%); }
