@@ -438,9 +438,10 @@ function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: Markdo
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
-  for (const mode of ["literal", "safe"] as const) {
+  // Authored blank lines first; an edit can leave two blocks that only read apart with one between them.
+  for (const [mode, authoredSpacing] of [["literal", true], ["literal", false], ["safe", false]] as const) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
-    const tree = documentToMarkdownTree(nodes, baseline.options) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
+    const tree = documentToMarkdownTree(nodes, { ...baseline.options, authoredSpacing }) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
     const text = stringifyMarkdownTree(tree, mode);
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);
     // The run's bytes are exactly its entries: no leading or trailing gap.

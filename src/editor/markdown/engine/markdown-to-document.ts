@@ -28,7 +28,7 @@ import { extendPhrasing, PAPER_HREF, type Phrasing } from "./inline-syntax";
 import { spanColor } from "./inline-color";
 import { alignTextSource } from "./text-source-alignment";
 import { itemWithEmptyItems } from "./list-empty-items";
-import { looseItem } from "./list-looseness";
+import { blankBetween, looseItem, spaced } from "./list-looseness";
 import { end, sliceOf, start, Unmodelled, type Positioned } from "./source-slices";
 import { inferPaperSpans, looksLikeLayoutMarker, readLayoutMarker, spansFit, type Span } from "./table-spans";
 
@@ -304,17 +304,20 @@ function block(node: RootContent, context: Context): JSONContent {
   }
 }
 
-/** The blocks of a container, with table-layout comments joined to their tables. */
-function nestedBlocks(children: RootContent[], context: Context): JSONContent[] {
+/**
+ * The blocks of a container, with table-layout comments joined to their tables. `previous` is given for a list item's
+ * blocks, which record the blank line before them: the node the first one follows, or null.
+ */
+function nestedBlocks(children: RootContent[], context: Context, previous?: RootContent | null): JSONContent[] {
   const result: JSONContent[] = [];
+  let before = previous;
   for (let index = 0; index < children.length; index += 1) {
+    const first = children[index]!;
     const table = layoutTableRange(children, index, context);
-    if (table) {
-      result.push(table.json);
-      index += 1;
-      continue;
-    }
-    result.push(block(children[index]!, context));
+    if (table) index += 1;
+    const json = table ? table.json : block(first, context);
+    result.push(before ? spaced(json, blankBetween(before, first, context)) : json);
+    if (previous !== undefined) before = children[index]!;
   }
   return result;
 }
@@ -375,7 +378,9 @@ function list(node: List, context: Context): JSONContent {
   const first = markers[0];
   if (!first) throw new Unmodelled();
   const nested = { ...context, nested: true };
-  const content = items.map((item) => listItem(item, nested));
+  const gaps = items.slice(1).map((item, index) => blankBetween(items[index]!, item, context));
+  // The first item follows nothing, but splitting it makes an item that does: that one takes the gap under the first.
+  const content = items.map((item, index) => spaced(listItem(item, nested), gaps[Math.max(index - 1, 0)] ?? null));
   // A list of only task items is a task list; GFM also lets tasks sit among plain items. Read from the items as
   // modelled: an item read again (itemWithEmptyItems) or a box alone (loneBox) finds its box only then.
   const taskList = !node.ordered && content.every((item) => item.type === "taskItem");
@@ -412,8 +417,9 @@ function listItem(item: ListItem, context: Context): JSONContent {
   const again = itemWithEmptyItems(item, context.source, context.definitions);
   if (again) {
     const json = listItem(again.item, { ...context, source: again.source, nested: true });
-    // The blank line added for reading makes the item loose; it keeps its own spacing.
-    return { ...json, attrs: { ...json.attrs, spread: Boolean(item.spread) } };
+    // The blank line added for reading makes the item loose; it keeps its own spacing, and what it records before
+    // its blocks was read from the altered source.
+    return { ...json, attrs: { ...json.attrs, spread: Boolean(item.spread) }, content: json.content?.map((child) => spaced(child, null)) };
   }
   const [head, ...rest] = item.children;
   // An image written as HTML on the item's line ("- <img src=…>") is its text, as "- ![…](…)" is: CommonMark reads
@@ -429,8 +435,8 @@ function listItem(item: ListItem, context: Context): JSONContent {
   const content = !head
     ? [{ type: "paragraph" }]
     : textless
-      ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context)]
-      : [box == null ? block(head, context) : { type: "paragraph" }, ...nestedBlocks(rest, context)];
+      ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context, null)]
+      : [box == null ? block(head, context) : { type: "paragraph" }, ...nestedBlocks(rest, context, head)];
   const checked = item.checked ?? (box == null ? null : box !== " ");
   const spread = looseItem(item, context);
   if (checked == null) return { type: "listItem", attrs: { spread }, content };

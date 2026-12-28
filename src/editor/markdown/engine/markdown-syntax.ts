@@ -40,6 +40,8 @@ export type LatticeNodeStyle = {
   autolink?: "angle" | "literal";
   /** Exact source of a formula, kept while its TeX is unchanged. */
   source?: string;
+  /** Whether a blank line stood before a list item, or before a block in one. */
+  blankBefore?: boolean;
   /** A table's layout comment (merged cells), written directly above it. */
   layoutMarker?: string;
 };
@@ -400,6 +402,21 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
 type List = Extract<RootContent, { type: "list" }>;
 
 /**
+ * The blank line, or the lack of one, that the source had before a list item or a block in it. Without a blank line a
+ * paragraph runs into a following paragraph or setext underline, so those keep the default, as does indented code,
+ * which mdast-util-to-markdown has to part from a list before it. Listed first among the joins, so the ones below
+ * that a correct reading needs win over what was authored.
+ */
+const authoredSpacing: Join = (left, right, parent) => {
+  if (parent.type !== "list" && parent.type !== "listItem") return undefined;
+  const style = styleOf(right);
+  if (style?.blankBefore == null) return undefined;
+  if (style.blankBefore) return 1;
+  if (parent.type === "listItem" && left.type === "paragraph" && (right.type === "paragraph" || style.setext)) return undefined;
+  return right.type === "code" && style.indented ? undefined : 0;
+};
+
+/**
  * Whether a nested list has to stand a blank line below the text before it.
  * CommonMark lets no list whose first item is empty, and no numbered list that
  * starts past 1, interrupt a paragraph, so written tight under the item's text
@@ -528,7 +545,7 @@ function processorFor(mode: SerializeMode): Serializer {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads(mode === "literal")] })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [authoredSpacing, listBelowText, tightItemMisreads(mode === "literal")] })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)

@@ -19,7 +19,11 @@ import { inferPaperSpans, sameSpans, writeLayoutMarker, type Span } from "./tabl
 /** A minimal mdast node shape; see the note on `Positioned` in markdown-to-document. */
 export type MdNode = { type: string; children?: MdNode[]; value?: string; data?: { lattice?: LatticeNodeStyle }; [key: string]: unknown };
 
-export type SerializeOptions = { paperSpans?: boolean };
+export type SerializeOptions = {
+  paperSpans?: boolean;
+  /** False writes lists spaced by their `spread` alone, for a run the authored blank lines no longer read back from. */
+  authoredSpacing?: boolean;
+};
 
 const styled = (node: MdNode, style: LatticeNodeStyle): MdNode => ({ ...node, data: { lattice: style } });
 
@@ -37,6 +41,16 @@ function blocks(nodes: readonly PmNode[], options: SerializeOptions): MdNode[] {
 }
 
 function block(node: PmNode, options: SerializeOptions): MdNode {
+  return spaced(node, unspacedBlock(node, options), options);
+}
+
+function spaced(node: PmNode, written: MdNode, options: SerializeOptions): MdNode {
+  const blankBefore = node.attrs.blankBefore as boolean | null;
+  if (blankBefore == null || options.authoredSpacing === false) return written;
+  return { ...written, data: { lattice: { ...written.data?.lattice, blankBefore } } };
+}
+
+function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
   const attrs = node.attrs as Record<string, unknown>;
   switch (node.type.name) {
     case "paragraph": {
@@ -54,12 +68,12 @@ function block(node: PmNode, options: SerializeOptions): MdNode {
     case "bulletList":
     case "taskList":
       return styled(
-        { type: "list", ordered: false, start: null, spread: Boolean(attrs.spread), children: node.children.map((item) => listItem(item, options)) },
+        { type: "list", ordered: false, start: null, spread: Boolean(attrs.spread), children: node.children.map((item) => spaced(item, listItem(item, options), options)) },
         { bullet: String(attrs.bullet ?? "-") },
       );
     case "orderedList":
       return styled(
-        { type: "list", ordered: true, start: attrs.start ?? 1, spread: Boolean(attrs.spread), children: node.children.map((item) => listItem(item, options)) },
+        { type: "list", ordered: true, start: attrs.start ?? 1, spread: Boolean(attrs.spread), children: node.children.map((item) => spaced(item, listItem(item, options), options)) },
         { delimiter: String(attrs.delimiter ?? "."), incrementListMarker: attrs.incrementListMarker !== false },
       );
     case "codeBlock":

@@ -371,6 +371,10 @@ here, with the requirement it rests on.
   A heading underlined with `-` or `=` is the exception, since its first line is the item's own text: it stays source, unless the underline is a line of list markers (`-`, `1.`, `- -`), which is how earlier versions of the editor wrote an empty first nested item and is read again as one.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
   An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
+- **Blank lines in an edited list.**
+  An edit in a list rewrites the whole list, and each item and each block in an item keeps the blank line, or the lack of one, that the file had before it, so the lines that change are the ones the edit changed.
+  A new item made by splitting one takes that item's spacing, and where the source says nothing (a block the editor made) the list's or the item's looseness decides.
+  A blank line that the file must have to read back as shown (below) is written whatever the source had.
 - **Blocks in a list item.**
   The slash menu puts a heading, an image, a code block, a quote, a table or a separator chosen in a list item's text under that text, nested in the item at its level, and leaves the text as it was; the image file picker does the same with the image it imports, and so does an image pasted or dropped in the text.
   An image pasted over selected items, or dropped between two, goes at the end of the last item before it, still inside it.

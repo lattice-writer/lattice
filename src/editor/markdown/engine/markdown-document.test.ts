@@ -1,5 +1,6 @@
 /** Clean implementation for Lattice; spec: docs/visual-editor-spec.md */
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
@@ -453,5 +454,55 @@ describe("opening a document again", () => {
     if ("unavailable" in paper) throw new Error(paper.unavailable);
     expect(paper.baseline.options).toEqual({ paperSpans: true });
     expect(paper.doc).not.toBe(first.doc);
+  });
+});
+
+// Rule, from a reported bug: a letter typed in a list whose items hold figures and tables put a blank line between
+// every two items, since one `spread` flag stood for gaps the file had authored one by one.
+describe("blank lines in an edited list", () => {
+  const list = [
+    "- first", "  - figure", "", '    <img src="a.png" />', "", "    Caption.", "  - tight sibling", "  - table", "",
+    "    | a |", "    | --- |", "    | 1 |", "", "- second", "  - child", "- third", "",
+  ].join("\n");
+
+  /** Type a letter at the end of the paragraph reading `text`, or split its item there, and write the file. */
+  function editAt(source: string, text: string, split = false): string {
+    const { doc, baseline } = open(source);
+    let at = -1;
+    doc.descendants((node, pos) => { if (node.type.name === "paragraph" && node.textContent === text) at = pos + node.nodeSize - 1; });
+    const tr = EditorState.create({ doc }).tr;
+    const next = split ? tr.split(at, 2).insertText("new", at + 4) : tr.insertText("!", at);
+    const written = serializeMarkdown(next.doc, baseline);
+    expect(written.verified).toBe(true);
+    return written.text;
+  }
+
+  it.each(["first", "figure", "Caption.", "tight sibling", "table", "second", "child", "third"])(
+    "writes only the edited line after typing in %s",
+    (text) => {
+      expect(editAt(list, text)).toBe(list.replace(new RegExp(`${text.replace(".", "\\.")}$`, "m"), `${text}!`));
+    },
+  );
+
+  it("adds only the new item's line when one is split from a tight item of a mixed list", () => {
+    expect(editAt(list, "tight sibling", true)).toBe(list.replace("  - tight sibling\n", "  - tight sibling\n  - new\n"));
+    expect(editAt(list, "third", true)).toBe(list.replace("- third\n", "- third\n- new\n"));
+  });
+
+  it("keeps a loose list loose", () => {
+    const loose = "1. one\n\n2. two\n\n3. three\n";
+    expect(editAt(loose, "two")).toBe(loose.replace("two", "two!"));
+    expect(editAt(loose, "one", true)).toBe("1. one\n\n2. new\n\n3. two\n\n4. three\n");
+  });
+
+  it("still parts two paragraphs that the authored spacing would join", () => {
+    // Splitting the text under the code gives a second paragraph that carries "no blank line" too.
+    const source = "- a\n  ```\n  x\n  ```\n  onetwo\n- c\n";
+    const { doc, baseline } = open(source);
+    let at = -1;
+    doc.descendants((node, pos) => { if (node.type.name === "paragraph" && node.textContent === "onetwo") at = pos + 4; });
+    const written = serializeMarkdown(EditorState.create({ doc }).tr.split(at).doc, baseline);
+    expect(written.verified).toBe(true);
+    expect(written.text).toBe(source.replace("onetwo", "one\n\n  two"));
   });
 });

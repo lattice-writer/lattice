@@ -6,7 +6,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { Mark, Node, getSchema, type AnyExtension, type Attributes, type KeyboardShortcutCommand } from "@tiptap/core";
+import { Extension, Mark, Node, getSchema, type AnyExtension, type Attributes, type KeyboardShortcutCommand } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Code from "@tiptap/extension-code";
 import CodeBlock from "@tiptap/extension-code-block";
@@ -70,7 +70,7 @@ const htmlTagSelector = "[data-lattice-html]";
 
 /** Style attribute names, dropped when two documents are compared for meaning. */
 export const STYLE_ATTRIBUTES = new Set([
-  "setext", "bullet", "delimiter", "incrementListMarker", "spread", "fence", "closeFence", "indented", "markup", "marker", "autolink",
+  "setext", "bullet", "delimiter", "incrementListMarker", "spread", "blankBefore", "fence", "closeFence", "indented", "markup", "marker", "autolink",
   "source", "sourceKey", "html", "openTag", "closeTag", "outerMarks", "inner", "propsKey", "bodyKey", "legacy", "layout", "colwidth",
 ]);
 
@@ -340,6 +340,7 @@ export function engineSchemaExtensions(options: EngineSchemaOptions = {}): AnyEx
     HorizontalRule.extend({ addAttributes: () => style({ markup: null }) }),
     HardBreak.extend({ addAttributes: () => style({ markup: null }) }),
     ...listExtensions(),
+    AuthoredSpacing,
     LatticeCodeBlock,
     ...markExtensions(),
     LatticeImage.configure({ inline: true, allowBase64: true }),
@@ -388,6 +389,22 @@ export const LatticeImage = Image.extend({
       ...style({ source: null, sourceKey: null, html: false }),
     };
   },
+});
+
+/**
+ * Whether the source had a blank line before a list item, or before a block in one. A list has a single `spread`
+ * flag and authored lists mix both, so without this an edit respaces every item of the list it lands in. Null where
+ * the source said nothing, such as a newly made block: the list's and the item's `spread` decide there.
+ */
+const AuthoredSpacing = Extension.create({
+  name: "latticeAuthoredSpacing",
+  addGlobalAttributes: () => [{
+    types: [
+      "listItem", "taskItem", "paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList", "codeBlock",
+      "horizontalRule", "table", "latticeRawBlock", "latticeMathBlock", "latticeComponent", "latticeFootnote",
+    ],
+    attributes: style({ blankBefore: null }),
+  }],
 });
 
 /** GFM lets a list mix task items with plain ones; a list of only task items is a task list. */
