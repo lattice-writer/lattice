@@ -7,9 +7,8 @@
  */
 /* eslint-disable react-refresh/only-export-components -- the drag and the bars that start it belong together */
 import { useReducer, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
+import { leaveRestingSource } from "../control-press";
 import "./edge-resize.css";
 
 type ResizeEdge = "left" | "right" | "bottom";
@@ -34,31 +33,10 @@ function lineWidth(box: HTMLElement): number {
   return Number.POSITIVE_INFINITY;
 }
 
-/** Where the document's first text outside source and code begins, or null. */
-function firstText(doc: PmNode): number | null {
-  let start: number | null = null;
-  doc.descendants((node, position) => {
-    if (start === null && node.isTextblock && !node.type.spec.code) start = position + 1;
-    return start === null;
-  });
-  return start;
-}
-
-/**
- * ⌘Z right after a drag is the resize's, so the text takes the focus when it
- * was elsewhere (the page in a frame, a toolbar). A caret resting in an HTML
- * block's source, as in a file that opens with one, would open that block; it
- * moves to the first ordinary text, or selects the block where there is none.
- */
+/** ⌘Z right after a drag is the resize's, so the text takes the focus when it was elsewhere (the page in a frame, a toolbar). */
 function takeFocus(editor: Editor) {
   if (editor.view.hasFocus()) return;
-  const { doc, selection, tr } = editor.state;
-  if (selection instanceof TextSelection && selection.$from.parent.type.name === "latticeRawBlock") {
-    const text = firstText(doc);
-    editor.view.dispatch(tr.setSelection(text === null
-      ? NodeSelection.create(doc, selection.$from.before())
-      : TextSelection.create(doc, text)));
-  }
+  leaveRestingSource(editor.view);
   editor.view.focus();
 }
 

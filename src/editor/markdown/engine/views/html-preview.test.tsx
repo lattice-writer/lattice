@@ -258,3 +258,42 @@ After.
     expect(document.querySelector(".lx-md-resize-handle")).toBeNull();
   });
 });
+
+describe("pressing a control under a leading HTML block", () => {
+  // The caret of a file just opened rests in its first block, so a press that focused the editor would open its source.
+  const TEXT = `<iframe src="figures/cka-null.html" width="500" height="380"></iframe>
+
+\`\`\`html
+<p>Hi</p>
+\`\`\`
+
+![Plot](figures/plot.png)
+
+After.
+`;
+
+  it.each([
+    "Show HTML preview",
+    "Copy code",
+    "Delete code block",
+    "Code block settings",
+    "Code block language: HTML. Click to change.",
+    "Align left",
+    "Image properties",
+  ])("leaves the focus where it was for %s", async (name) => {
+    renderEditor(TEXT);
+    // jsdom focuses nothing on a press; a cancelled mousedown is what keeps a browser from doing so.
+    expect(fireEvent.mouseDown(await screen.findByRole("button", { name }), { button: 0 })).toBe(false);
+  });
+
+  it("keeps the block drawn when a task is ticked, which focuses the editor", async () => {
+    const { onChange } = renderEditor(`${TEXT}\n- [ ] a task\n`);
+    await screen.findByTitle("HTML preview");
+    const task = screen.getByRole("checkbox");
+    fireEvent.mouseDown(task, { button: 0 });
+    fireEvent.click(task);
+    await waitFor(() => expect(surface()).toHaveFocus());
+    await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toContain("- [x] a task"));
+    expect(block()).toHaveAttribute("data-preview", "true");
+  });
+});

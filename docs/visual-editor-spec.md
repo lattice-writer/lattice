@@ -327,6 +327,11 @@ here, with the requirement it rests on.
   caret resting in an HTML block's source moves to the first ordinary text
   then, since a focused caret there would open the source. A selected block
   stays selected when canonical text replaces it.
+- **Pressing a control in the document (R-BLK-3, R-BLK-7, R-BLK-16).** A press
+  on a button or task checkbox does not move the focus into the text, so a
+  caret resting in an HTML block's source does not open it and shift the control
+  from under the pointer. A task checkbox focuses the editor when ticked, so the
+  resting caret leaves the block first, as after a resize.
 - **Loading and IME (R-PUB-8, R-PUB-10, R-PUB-18).** A file switch or
   canonical text applies on a microtask, outside React's commit. A switch
   keeps the surface busy and read-only until the new file is shown. The Enter

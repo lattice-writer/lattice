@@ -10,6 +10,7 @@
 import { mergeAttributes, type AnyExtension } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { CodeHighlight } from "./code-highlight";
+import { ControlPress } from "./control-press";
 import { EngineKeymap, type ImeGuard } from "./engine-keymap";
 import {
   Component, FootnoteDefinition, FootnoteReference, InlineMath, LatticeCodeBlock, LatticeImage, LatticeTable, MathBlock, RawBlock,
@@ -55,6 +56,7 @@ export function engineNodeViews(options: { ime: ImeGuard }): AnyExtension[] {
     }),
     CodeHighlight,
     ImageFigures,
+    ControlPress,
     FootnoteNumbering,
     EngineKeymap.configure({ ime: options.ime }),
   ];
