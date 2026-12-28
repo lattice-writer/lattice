@@ -273,6 +273,37 @@ fn a_sentence_typed_before_the_agents_is_kept() {
     let mut typing = Typing::new("The cat sat.\n", seen, true);
     typing.typed(keys(seen, "", "", "We waited here. "));
     assert_eq!(typing.base, "We waited here. The cat sat.\n");
+
+    // A comma shared with the original splits the comparison on the way.
+    let mut typing = Typing::new("First, the cat sat.\n", seen, true);
+    typing.typed(keys(seen, "", "", "Then, we left. "));
+    assert_eq!(typing.base, "Then, we left. First, the cat sat.\n");
+}
+
+/// Intent: wrapping the Agent's words in brackets, one step of two edits, and
+/// typing on never moves those words into the original.
+#[test]
+fn brackets_around_the_agents_words_keep_them_out_of_the_original() {
+    let insert = |at, text: &str| Edit {
+        range: at..at,
+        insert: text.to_string(),
+    };
+    let wrapped = "(A dog) ran off.\n";
+    let (base, _, run) = base_beside(
+        "The cat sat.\n",
+        "A dog ran off.\n",
+        wrapped,
+        Some(vec![insert(0, "("), insert(5, ")")]),
+        None,
+    );
+    let (base, _, _) = base_beside(
+        &base,
+        wrapped,
+        "(A dog), ran off.\n",
+        Some(vec![insert(7, ",")]),
+        run,
+    );
+    assert_eq!(base, "(The cat sat.\n");
 }
 
 /// Intent: deleting or typing right beside the Agent's change in the source
