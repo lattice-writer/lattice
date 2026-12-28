@@ -112,10 +112,13 @@ fn gives(seen: &str, made: &[Edit], text: &str) -> bool {
 /// The buffer's edits, none of them counted as inside a change or a run it only
 /// carries along: Format document, its undo and a paragraph pasted again are
 /// each one edit from the first difference to the last. `None` where such an
-/// edit also rewrites lines beyond them, which only the two texts tell apart.
+/// edit also spans lines beyond them and keeps at least half of what it
+/// replaces, which only the two texts tell apart. Where most of it goes, as when
+/// other lines are pasted over these, the texts would pair unrelated words.
 fn narrowed(
     made: Vec<Edit>,
     seen: &str,
+    text: &str,
     waiting: &[Hunk],
     run: Option<&TypingRun>,
 ) -> Option<Vec<Edit>> {
@@ -136,6 +139,11 @@ fn narrowed(
                 edit.range = cut;
             } else if seen[cut.clone()].contains('\n')
                 && held.iter().any(|r| cut.start < r.start || cut.end > r.end)
+                && 2 * guessed_edits(run.map(|run| run.range.end), seen, text)
+                    .iter()
+                    .map(|guess| guess.range.len())
+                    .sum::<usize>()
+                    <= cut.len()
             {
                 return None;
             }
@@ -185,7 +193,7 @@ pub fn base_beside(
     // punctuation a paste shares with its neighbours it replaced.
     let edits = made
         .filter(|made| gives(seen, made, text))
-        .and_then(|made| narrowed(made, seen, &waiting, run.as_ref()))
+        .and_then(|made| narrowed(made, seen, text, &waiting, run.as_ref()))
         .unwrap_or_else(|| guessed_edits(run.as_ref().map(|run| run.range.end), seen, text));
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.

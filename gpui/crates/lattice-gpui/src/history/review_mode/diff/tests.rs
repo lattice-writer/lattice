@@ -525,6 +525,42 @@ fn a_wide_edit_over_a_change_keeps_the_writers_part() {
     );
 }
 
+/// Intent: lines the writer pastes other text over and takes back with undo are
+/// not moved in the original.
+#[test]
+fn lines_replaced_and_undone_leave_the_original_alone() {
+    for (base, theirs, agents, pasted) in [
+        (
+            "The cat sat.\nIt left, and we waited.\nSnow fell.\n",
+            "cat",
+            "dog",
+            "A bird sang.\nThen it flew, and we ate.",
+        ),
+        (
+            "我们用旧方法训练模型。\n结果很好。\n后面还有。\n",
+            "旧",
+            "新",
+            "本文的结果更好。",
+        ),
+    ] {
+        let seen = base.replace(theirs, agents);
+        let over = seen.match_indices('\n').nth(1).expect("two lines").0;
+        let text = format!("{pasted}{}", &seen[over..]);
+        let paste = Edit {
+            range: 0..over,
+            insert: pasted.into(),
+        };
+        let (based, _, run) = base_beside(base, &seen, &text, Some(vec![paste]), None);
+        assert_eq!(based, base);
+        let undo = Edit {
+            range: 0..pasted.len(),
+            insert: seen[..over].into(),
+        };
+        let (based, _, _) = base_beside(&based, &text, &seen, Some(vec![undo]), run);
+        assert_eq!(based, base);
+    }
+}
+
 /// Intent: after another version of a file comes in, typing goes on as usual.
 #[test]
 fn a_run_of_typing_from_another_text_is_dropped() {
