@@ -79,12 +79,27 @@ pub(super) fn identity_conflicts(before: &str, remote: &str) -> Vec<String> {
     let local_authors = author_names(&field_value(&local, "author"));
     let remote_authors = author_names(&field_value(&other, "author"));
     if local_authors.is_empty()
-        || local_authors != remote_authors
-        || has_repeated_authors(&remote_authors)
+        || (local_authors != remote_authors && !only_adds_namesakes(&local_authors, &other))
     {
         reasons.push("author".into());
     }
     reasons
+}
+
+/// Whether `remote` differs from the `local` authors only by namesakes: people
+/// it lists under a name `local` has once. An entry that lost the second of two
+/// "Hao Wang"s is still that paper.
+fn only_adds_namesakes(local: &[Vec<String>], remote: &BTreeMap<String, String>) -> bool {
+    let authors = format!("{{{}}}", field_value(remote, "author"));
+    let listed = author_names(&authors);
+    let kept = deduplicated_authors(&authors, has_paper_identifier(remote)).unwrap_or(authors);
+    let mut once: Vec<Vec<String>> = Vec::new();
+    for name in &listed {
+        if !once.contains(name) {
+            once.push(name.clone());
+        }
+    }
+    author_names(&kept) == listed && once == local
 }
 
 /// A non-applicable result that shows the conflicting record for review.

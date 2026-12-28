@@ -132,7 +132,7 @@ pub(super) fn merge_metadata(before: &str, remote: &str, published: bool) -> Aud
 }
 
 /// Local repairs that need no source: protect mixed-case title words, drop
-/// repeated authors, and remove an annual venue's redundant year volume.
+/// repeated authors (see `deduplicated_authors`), and remove an annual venue's redundant year volume.
 pub(super) fn cleanup_result(checked: AuditResult) -> AuditResult {
     if checked.status == "conflict" {
         return checked;
@@ -161,7 +161,10 @@ pub(super) fn cleanup_result(checked: AuditResult) -> AuditResult {
             changed = true;
         }
     }
-    if let Some(author) = expressions.get("author").and_then(|raw| deduplicated_authors(raw)) {
+    let identified = has_paper_identifier(&values);
+    if let Some(author) =
+        expressions.get("author").and_then(|raw| deduplicated_authors(raw, identified))
+    {
         expressions.insert("author".into(), author);
         changed = true;
     }
