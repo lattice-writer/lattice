@@ -337,6 +337,14 @@ impl PdfView {
         self.citation.shown.as_ref().map(|shown| &shown.content)
     }
 
+    /// Where the card shown last drew, for a scenario to press its button.
+    pub fn citation_card_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.citation
+            .shown
+            .as_ref()
+            .and_then(|_| self.citation.card.get())
+    }
+
     /// Where on the window the first link to `name` that is on screen
     /// centres, for a scenario to rest the pointer on.
     pub fn named_link_center(&self, name: &str) -> Option<Point<Pixels>> {

@@ -19,23 +19,28 @@ use crate::{
         PapersPanel,
         reader::{PaperReader, ReaderView},
     },
-    pdf::FitMode,
+    pdf::{CitationContent, FitMode},
     scenario::Run,
 };
 
 const BLOG: &str = "# Attention, briefly\n\nA reading of the Transformer paper.\n";
 
 /// A small PDF PDFium opens (its cross-reference table is rebuilt on load):
-/// one Letter page holding the paper's title and the full text's first
-/// sentence, in Helvetica, so a passage of either can be found on it.
+/// one Letter page holding the paper's title, the full text's first
+/// sentence, so a passage of either can be found on it, and a citation linked
+/// to its reference entry as hyperref links one, in Helvetica.
 fn pdf() -> Vec<u8> {
-    let content = "BT /F1 12 Tf 72 720 Td (Attention Is All You Need) Tj 0 -24 Td (The dominant sequence transduction models are based on recurrent networks.) Tj ET";
+    let content = "BT /F1 12 Tf 72 720 Td (Attention Is All You Need) Tj 0 -24 Td (The dominant sequence transduction models are based on recurrent networks.) Tj ET \
+        BT /F1 12 Tf 72 672 Td (As in [1].) Tj 0 -32 Td ([1] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton. Layer normalization.) Tj 16 -14 Td (arXiv preprint arXiv:1607.06450, 2016.) Tj ET";
     format!(
-        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n5 0 obj<</Length {}>>stream\n{content}\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R/Names<</Dests 6 0 R>>>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R/Annots[7 0 R]>>endobj\n4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n5 0 obj<</Length {}>>stream\n{content}\nendstream\nendobj\n6 0 obj<</Names[(cite.ba2016)[3 0 R/XYZ 72 652 null]]>>endobj\n7 0 obj<</Type/Annot/Subtype/Link/Rect[101 669 117 682]/Border[0 0 0]/A<</S/GoTo/D(cite.ba2016)>>>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
         content.len()
     )
     .into_bytes()
 }
+
+/// The entry that PDF's citation links to, as a card reads it.
+const CITED: &str = "[1] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton. Layer normalization. arXiv preprint arXiv:1607.06450, 2016.";
 
 /// What the reading page draws, read from its DOM: the masthead's title,
 /// the editor in its reading form, KaTeX's formulas.
@@ -217,6 +222,7 @@ impl Run {
         );
         self.island_shot(cx, "paper-reader-pdf").await?;
         if pdf_shown {
+            self.paper_pdf_citation(cx, steps, &reader).await?;
             self.paper_pdf_fit_width(cx, steps, &reader).await?;
             self.paper_pdf_actions(cx, steps, root, bundle, &reader)
                 .await?;
@@ -238,6 +244,58 @@ impl Run {
         self.paper_browser_failure(cx, steps, &reader).await?;
 
         self.press(cx, 'w', true).await?;
+        Ok(())
+    }
+
+    /// A citation in the paper's own PDF, whose key is its authors': the
+    /// card reads the entry it links to, which the library does not have.
+    async fn paper_pdf_citation(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        reader: &Entity<PaperReader>,
+    ) -> Result<()> {
+        let Some(view) = cx.update(|cx| reader.read(cx).pdf_view()) else {
+            return Ok(());
+        };
+        let mut at = None;
+        for _ in 0..50 {
+            at = cx.update(|cx| view.read(cx).named_link_center("cite.ba2016"));
+            if at.is_some() {
+                break;
+            }
+            self.real_time(cx, Duration::from_millis(200), "poll for link position")
+                .await;
+        }
+        let mut shown = None;
+        if let Some(at) = at {
+            for position in [at, gpui::point(at.x, at.y - gpui::px(200.))] {
+                self.with_window(cx, move |_, window, cx| {
+                    window.dispatch_event(
+                        gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+                            position,
+                            pressed_button: None,
+                            modifiers: gpui::Modifiers::default(),
+                        }),
+                        cx,
+                    );
+                })?;
+                self.real_time(
+                    cx,
+                    Duration::from_millis(500),
+                    "the card opens, then closes",
+                )
+                .await;
+                if position == at {
+                    shown = cx.update(|cx| view.read(cx).citation_card().cloned());
+                }
+            }
+        }
+        steps.check(
+            "the paper's PDF shows a citation's reference entry on hover",
+            shown == Some(CitationContent::Entry(CITED.into())),
+            json!({ "link": at.is_some(), "card": format!("{shown:?}") }),
+        );
         Ok(())
     }
 

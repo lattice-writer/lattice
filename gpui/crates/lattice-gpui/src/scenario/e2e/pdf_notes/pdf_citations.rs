@@ -1,7 +1,9 @@
-//! A citation's card over its link in the compiled PDF
-//! (`pdf-citation-hover.tsx`): a document built with hyperref cites the
-//! fixture's `knuth1984`; the pointer resting on the citation link opens
-//! the entry's card after its delay, and leaving the link closes it.
+//! A citation's card over its link in a PDF: a document built with hyperref
+//! cites the fixture's `knuth1984`; the pointer resting on the citation link
+//! opens the paper's card after its delay, leaving the link closes it, and
+//! View in references goes to the list and back. A copy of the built PDF in
+//! the project folder is a PDF from elsewhere: its card finds the same paper
+//! by the reference list's own words.
 
 use std::{path::Path, time::Duration};
 
@@ -10,7 +12,7 @@ use gpui::AsyncApp;
 use serde_json::json;
 
 use super::Steps;
-use crate::scenario::Run;
+use crate::{pdf::CitationContent, scenario::Run};
 
 impl Run {
     pub(super) async fn pdf_citations(
@@ -22,7 +24,7 @@ impl Run {
         let document = root.join("cite-check.tex");
         std::fs::write(
             &document,
-            "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nAs \\cite{knuth1984} sets out.\n\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n",
+            "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nAs \\cite{knuth1984} sets out.\n\\newpage\n\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n",
         )?;
         self.open(cx, &document, Some(4))?;
         self.flushed(cx).await;
@@ -45,8 +47,14 @@ impl Run {
             self.real_time(cx, Duration::from_millis(200), "poll for link position")
                 .await;
         }
-        let card =
-            |cx: &mut AsyncApp| cx.update(|cx| view.read(cx).citation_card().map(str::to_string));
+        // The card's key and title; a paper found by its entry has no key.
+        let work = |content: Option<&CitationContent>| {
+            content.map(|content| match content {
+                CitationContent::Work(work) => (work.key.clone(), work.title.clone()),
+                CitationContent::Entry(entry) => (None, format!("entry: {entry}")),
+            })
+        };
+        let card = |cx: &mut AsyncApp| cx.update(|cx| work(view.read(cx).citation_card()));
         let move_to = |cx: &mut AsyncApp, position: gpui::Point<gpui::Pixels>| {
             self.with_window(cx, move |_, window, cx| {
                 window.dispatch_event(
@@ -62,7 +70,7 @@ impl Run {
         let (mut early, mut opened, mut closed) = (None, None, None);
         if let Some(at) = at {
             move_to(cx, at)?;
-            // Not before its 250 ms delay.
+            // Not before its 150 ms delay.
             self.real_time(cx, Duration::from_millis(80), "hover delay not yet elapsed")
                 .await;
             early = card(cx);
@@ -78,7 +86,12 @@ impl Run {
         }
         steps.check(
             "PDF: resting on a citation link opens its entry's card after a moment, and leaving it closes the card",
-            built && shown && at.is_some() && early.is_none() && opened.as_deref() == Some("knuth1984") && closed.is_none(),
+            built
+                && shown
+                && at.is_some()
+                && early.is_none()
+                && opened == Some((Some("knuth1984".into()), "The TeXbook".into()))
+                && closed.is_none(),
             json!({ "built": built, "shown": shown, "link": at.map(|at| format!("{at:?}")), "early": early, "opened": opened, "closed": closed }),
         );
 
@@ -113,6 +126,70 @@ impl Run {
             left_open.is_some() && left_closed.is_none() && escape_open.is_some() && escape_closed.is_none(),
             json!({ "left_open": left_open, "left_closed": left_closed, "escape_open": escape_open, "escape_closed": escape_closed }),
         );
+
+        let (mut jumped_to, mut back_at) = (None, None);
+        if let Some(at) = at {
+            move_to(cx, at)?;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
+            if let Some(card) = cx.update(|cx| view.read(cx).citation_card_bounds()) {
+                // View in references, at the card's lower right.
+                let button =
+                    gpui::point(card.right() - gpui::px(46.), card.bottom() - gpui::px(22.));
+                move_to(cx, button)?;
+                self.click_at(cx, button)?;
+                self.flushed(cx).await;
+                jumped_to = Some(cx.update(|cx| view.read(cx).current_page()));
+                cx.update(|cx| view.update(cx, |view, cx| view.navigate(false, cx)));
+                self.flushed(cx).await;
+                back_at = Some(cx.update(|cx| view.read(cx).current_page()));
+            }
+        }
+        steps.check(
+            "PDF: View in references on a citation card goes to the list, and Back returns",
+            jumped_to == Some(1) && back_at == Some(0),
+            json!({ "jumped_to": jumped_to, "back_at": back_at }),
+        );
+
+        let copy = root.join("cite-copy.pdf");
+        std::fs::copy(root.join("cite-check.pdf"), &copy)?;
+        self.open(cx, &copy, None)?;
+        let mut found = None;
+        for _ in 0..50 {
+            found = cx.update(|cx| {
+                let view = self
+                    .shell
+                    .read(cx)
+                    .file_pdf_tabs()
+                    .first()?
+                    .read(cx)
+                    .live_view()
+                    .clone();
+                let at = view.read(cx).named_link_center("cite.knuth1984")?;
+                Some((view, at))
+            });
+            if found.is_some() {
+                break;
+            }
+            self.real_time(cx, Duration::from_millis(200), "poll for link position")
+                .await;
+        }
+        let mut foreign = None;
+        if let Some((copied, at)) = &found {
+            move_to(cx, *at)?;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
+            foreign = cx.update(|cx| work(copied.read(cx).citation_card()));
+            self.snapshot(cx, "pdf-citation-card-project-file").await;
+            move_to(cx, gpui::point(at.x, at.y + gpui::px(200.)))?;
+            self.press(cx, 'w', true).await?;
+        }
+        steps.check(
+            "PDF: a project PDF's citation card finds the library's paper by its reference entry",
+            foreign == Some((None, "The TeXbook".into())),
+            json!({ "link": found.is_some(), "card": foreign }),
+        );
+        std::fs::remove_file(&copy).ok();
 
         // main.tex built again takes the live PDF back.
         self.open(cx, &root.join("main.tex"), Some(1))?;

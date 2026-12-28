@@ -422,6 +422,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/pdf/view/window_wide.rs",
         "gpui/crates/lattice-gpui/src/pdf/named_links.rs",
         "gpui/crates/lattice-gpui/src/shell/pdf_citations.rs",
+        "src-tauri/lattice-core/src/pdf_citation.rs",
         "gpui/crates/lattice-gpui/src/pdf/view/column.rs",
         "gpui/crates/lattice-gpui/src/pdf/comment_margin.rs",
         "gpui/crates/lattice-gpui/src/annotations/card.rs",
