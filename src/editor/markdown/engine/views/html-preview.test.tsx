@@ -42,6 +42,7 @@ function renderEditor(text: string, props: Partial<Props> = {}) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("HTML block preview", () => {
@@ -100,6 +101,33 @@ describe("HTML block preview", () => {
     renderEditor("<div><script>steal()</script></div>\n");
     expect(await screen.findByTitle("HTML preview")).toHaveAttribute("sandbox", "allow-scripts");
     expect(shadow()).toBeNull();
+  });
+
+  // LATT-946: the native app's loader answers with an asset URL, not the page itself.
+  const PAGE_IN_LIST = `- A figure
+
+    <iframe src="figures/cka-null.html" width="100%" height="380" style="border:0"></iframe>
+`;
+  const assetUrl = "lattice://island/asset/figures/cka-null.html?v=1798457215205";
+  const framed = async () => new DOMParser().parseFromString((await screen.findByTitle("HTML preview")).getAttribute("srcdoc")!, "text/html");
+
+  it("runs a project page the loader names by URL, inside the same sandbox", async () => {
+    const page = "<!doctype html><p>零假设</p><script>draw()</script>";
+    const fetch = vi.fn(async (url: string) => new Response(url === assetUrl ? page : "", { status: url === assetUrl ? 200 : 404 }));
+    vi.stubGlobal("fetch", fetch);
+    renderEditor(PAGE_IN_LIST, { onLoadAsset: async () => assetUrl });
+    await waitFor(async () => expect((await framed()).querySelector("iframe")?.getAttribute("srcdoc")).toBe(page));
+    expect((await framed()).querySelector("iframe")!.getAttribute("sandbox")).toBe("allow-scripts");
+  });
+
+  it.each([
+    ["is missing", async () => null],
+    ["cannot be fetched", async () => assetUrl],
+  ])("says which project page it could not read when the file %s", async (_name, onLoadAsset) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
+    renderEditor(PAGE_IN_LIST, { onLoadAsset });
+    await waitFor(async () => expect((await framed()).body.textContent).toContain("Could not read figures/cka-null.html"));
+    expect((await framed()).querySelector("iframe")).toBeNull();
   });
 
   it("says when the markup has nothing to show", async () => {

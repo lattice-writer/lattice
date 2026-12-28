@@ -5364,6 +5364,10 @@ msgstr "Could not reach Overleaf: {error}"
 msgid "Could not reach the TeX Live package repository. Check the network connection, then try again."
 msgstr "Could not reach the TeX Live package repository. Check the network connection, then try again."
 
+#: src/editor/markdown/engine/views/html-sandbox-frame.tsx
+msgid "Could not read {path}"
+msgstr "Could not read {path}"
+
 #: src/build/tex-doctor-messages.ts
 #: src/platform/host-errors-themes.ts
 #: src/platform/host-errors-workspace.ts

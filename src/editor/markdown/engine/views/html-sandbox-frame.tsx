@@ -15,31 +15,52 @@ const INITIAL_HEIGHT = 96;
 /** Taller pages scroll inside the frame; an unbounded frame would push the rest of the document away. */
 const MAX_HEIGHT = 1600;
 
-type LoadedResource = { projectPath: string; dataUrl: string };
+/** `dataUrl` is null for a file that could not be read. */
+type LoadedResource = { projectPath: string; dataUrl: string | null };
 
-const withResource = (current: Map<string, string>, { projectPath, dataUrl }: LoadedResource) => (
-  current.get(projectPath) === dataUrl ? current : new Map(current).set(projectPath, dataUrl)
-);
+const isPage = (projectPath: string) => projectPath.toLocaleLowerCase().endsWith(".html");
+
+const withResource = (current: Map<string, string | null>, { projectPath, dataUrl }: LoadedResource) => {
+  // An image that fails a re-read keeps the bytes it has; a page says it cannot be read.
+  const next = dataUrl ?? (isPage(projectPath) ? null : current.get(projectPath) ?? null);
+  return current.get(projectPath) === next ? current : new Map(current).set(projectPath, next);
+};
 const replaceHeight = (_: number, next: number) => next;
+const replaceLoaded = (_: string, next: string) => next;
+
+/**
+ * An embedded page is inlined as its text. The Tauri app's loader hands that
+ * over as a data URL; the native app's hands over an asset URL to read.
+ */
+async function pageDataUrl(url: string): Promise<string> {
+  if (url.startsWith("data:")) return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${response.status}`);
+  return `data:text/html;charset=utf-8,${encodeURIComponent(await response.text())}`;
+}
 
 export function HtmlSandboxFrame({ source }: { source: string }) {
   const { t } = useLingui();
   const { activePath, loadAsset, revision } = useProjectAssetHost();
-  const [resources, addResource] = useReducer(withResource, null, () => new Map<string, string>());
+  const [resources, addResource] = useReducer(withResource, null, () => new Map<string, string | null>());
   const [height, setHeight] = useReducer(replaceHeight, INITIAL_HEIGHT);
+  const [loadedHtml, setLoadedHtml] = useReducer(replaceLoaded, "");
   const frame = useRef<HTMLIFrameElement>(null);
+  const referenced = useMemo(() => [...referencedProjectResources(source, activePath)], [activePath, source]);
 
   useEffect(() => {
     if (!loadAsset) return;
     let cancelled = false;
-    for (const projectPath of referencedProjectResources(source, activePath)) {
-      void loadAsset(projectPath).then((dataUrl) => {
-        if (cancelled || !dataUrl) return;
-        addResource({ projectPath, dataUrl });
-      }).catch(() => undefined);
+    for (const projectPath of referenced) {
+      void loadAsset(projectPath)
+        .then((url) => (url && isPage(projectPath) ? pageDataUrl(url) : url))
+        .catch(() => null)
+        .then((dataUrl) => {
+          if (!cancelled) addResource({ projectPath, dataUrl });
+        });
     }
     return () => { cancelled = true; };
-  }, [activePath, loadAsset, revision, source]);
+  }, [loadAsset, referenced, revision]);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent<unknown>) => {
@@ -57,9 +78,11 @@ export function HtmlSandboxFrame({ source }: { source: string }) {
   }, []);
 
   const html = useMemo(
-    () => buildPreviewDocument(source, activePath, resources, t`Relative project links are unavailable in this preview`, "embedded"),
+    () => buildPreviewDocument(source, activePath, resources, t`Relative project links are unavailable in this preview`, "embedded", (path) => t`Could not read ${path}`),
     [activePath, resources, source, t],
   );
+  // Export PDF waits for this (print-drawn.ts).
+  const loading = Boolean(loadAsset && referenced.some((path) => !resources.has(path))) || loadedHtml !== html;
 
   return (
     <iframe
@@ -69,6 +92,8 @@ export function HtmlSandboxFrame({ source }: { source: string }) {
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={html}
+      data-loading={loading || undefined}
+      onLoad={() => setLoadedHtml(html)}
       style={{ height }}
     />
   );

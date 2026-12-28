@@ -1,8 +1,9 @@
 /**
  * When a print of a document has drawn everything it will (print-view.tsx):
- * its fonts are loaded, no image or diagram is still on its way, every image
- * has its bytes, and nothing in it has changed for a moment, so late layout
- * (a diagram's measured labels, a table's saved widths) has settled too.
+ * its fonts are loaded, no image, diagram or HTML frame is still on its way,
+ * every image has its bytes, and nothing in it has changed for a moment, so
+ * late layout (a diagram's measured labels, a table's saved widths) has
+ * settled too.
  *
  * Polls are counted rather than timed, so the cap holds however busy the page
  * is, and the wait reads no clock.
@@ -15,7 +16,7 @@ const QUIET_POLLS = 3;
 const MAX_POLLS = 200;
 
 /** Placeholders the engine's views draw while their content is on its way. */
-const WAITING = ".lx-md-image-loading, .lx-md-mermaid-loading";
+const WAITING = ".lx-md-image-loading, .lx-md-mermaid-loading, .lx-md-html-frame[data-loading]";
 
 function waiting(root: HTMLElement): boolean {
   if (root.querySelector(WAITING)) return true;

@@ -62,14 +62,23 @@ export function referencedProjectResources(source: string, path: string): Set<st
 export function buildPreviewDocument(
   source: string,
   path: string,
-  resources: Map<string, string>,
+  resources: Map<string, string | null>,
   relativeLinkTitle: string,
   mode: "page" | "embedded" = "page",
+  unreadableText: (projectPath: string) => string = (projectPath) => projectPath,
 ): string {
   const document = new DOMParser().parseFromString(source, "text/html");
   const resourceAt = (src: string) => {
     const projectPath = htmlPreviewProjectPath(src, path);
     return projectPath ? resources.get(projectPath) : undefined;
+  };
+  // A page that could not be read says so where it would have been, rather than leaving its frame blank.
+  const showUnreadable = (frame: HTMLIFrameElement, projectPath: string) => {
+    const notice = document.createElement("p");
+    notice.dataset.latticePreview = "unreadable";
+    notice.setAttribute("style", "font:13px/1.5 -apple-system,system-ui,sans-serif;color:#8a8a8a;overflow-wrap:anywhere");
+    notice.textContent = unreadableText(projectPath);
+    frame.replaceWith(notice);
   };
   const inject = (parent: HTMLElement, tag: "style" | "script", name: string, text: string) => {
     const element = document.createElement(tag);
@@ -84,6 +93,10 @@ export function buildPreviewDocument(
   for (const frame of document.querySelectorAll<HTMLIFrameElement>("iframe[src]")) {
     const frameSource = frame.getAttribute("src") ?? "";
     const dataUrl = resourceAt(frameSource);
+    if (dataUrl === null) {
+      showUnreadable(frame, htmlPreviewProjectPath(frameSource, path)!);
+      continue;
+    }
     const embeddedHtml = htmlSourceFromDataUrl(frameSource) ?? (dataUrl ? htmlSourceFromDataUrl(dataUrl) : null);
     if (embeddedHtml == null) continue;
     frame.removeAttribute("src");
@@ -108,8 +121,9 @@ export function buildPreviewDocument(
   /* eslint-disable lingui/no-unlocalized-strings -- script source and markup injected into the preview frame */
   inject(document.body, "script", "fragment-navigation", `document.addEventListener("click",(event)=>{const link=event.target instanceof Element?event.target.closest("a[href]"):null;if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;const href=link.getAttribute("href");if(!href)return;if(/^(?:https?:|mailto:)/i.test(href)){event.preventDefault();parent.postMessage({type:${JSON.stringify(HTML_PREVIEW_OPEN_EXTERNAL)},href},"*");return}if(href==="#"||!href.startsWith("#"))return;let id;try{id=decodeURIComponent(href.slice(1))}catch{return}const target=document.getElementById(id);if(!target)return;event.preventDefault();target.scrollIntoView()});`);
   if (mode === "embedded") {
+    // The load measure is sent at once: WebKit gives a frame out of view no animation frames, and print never scrolls to it.
     // html is measured by its own box: scrollHeight never drops below the frame, so a shrinking page would leave the frame tall.
-    inject(document.body, "script", "height-bridge", `(()=>{let frame=0;const send=()=>{frame=0;const root=document.documentElement,body=document.body;const bottom=body.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(body).marginBottom)||0);parent.postMessage({type:${JSON.stringify(HTML_EMBED_HEIGHT)},height:Math.ceil(Math.max(root.getBoundingClientRect().height,bottom))},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("resize",schedule,{passive:true});window.addEventListener("load",schedule);new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
+    inject(document.body, "script", "height-bridge", `(()=>{let frame=0;const send=()=>{frame=0;const root=document.documentElement,body=document.body;const bottom=body.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(body).marginBottom)||0);parent.postMessage({type:${JSON.stringify(HTML_EMBED_HEIGHT)},height:Math.ceil(Math.max(root.getBoundingClientRect().height,bottom))},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("resize",schedule,{passive:true});window.addEventListener("load",send);new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
   } else inject(document.body, "script", "scrollbar-bridge", `(()=>{const type=${JSON.stringify(HTML_PREVIEW_SCROLL)};const scrollType=${JSON.stringify(HTML_PREVIEW_SET_SCROLL_TOP)};const zoomType=${JSON.stringify(HTML_PREVIEW_SET_ZOOM)};let frame=0;const send=()=>{frame=0;const root=document.scrollingElement||document.documentElement;parent.postMessage({type,clientHeight:root.clientHeight,scrollHeight:root.scrollHeight,scrollTop:root.scrollTop},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});window.addEventListener("message",(event)=>{if(event.source!==parent||!event.data)return;const root=document.scrollingElement||document.documentElement;if(event.data.type===scrollType&&typeof event.data.scrollTop==="number")root.scrollTop=event.data.scrollTop;else if(event.data.type===zoomType&&typeof event.data.scale==="number"&&event.data.scale>0)document.documentElement.style.zoom=String(event.data.scale);else return;schedule()});new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
   return `<!doctype html>${document.documentElement.outerHTML}`;
   /* eslint-enable lingui/no-unlocalized-strings */
