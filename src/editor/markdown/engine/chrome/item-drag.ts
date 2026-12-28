@@ -22,6 +22,7 @@ import { chooseBlock } from "../block-keys";
 import { moveInlineImage, moveRun, runAt } from "../block-move";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
+import { leaveRestingSource } from "../control-press";
 import { isItem, isList } from "../list-fold-model";
 import { scrollerOf } from "../viewport-anchor";
 import { dropOutOfRow } from "../media-move";
@@ -243,6 +244,8 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     }
     swallowClick();
     if (view.state.doc === pressed && side !== "stay" && (slot || side)) drop(view, target, slot, side, copying);
+    // A drag that wrote nothing leaves the caret where it was, which in a file opening on a row is inside its source.
+    leaveRestingSource(view);
     view.focus();
     finish(true);
   };
