@@ -18,6 +18,7 @@ export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown;
  * references: CommonMark takes a component's `{"…"}` spelling for text. `|` is
  * a reference too, or it would split a table cell.
  */
+/* eslint-disable lingui/no-unlocalized-strings -- Markdown HTML syntax */
 const attributeValue = (value: string) => value.replace(/[&"|\n\r]/g, (char) => (
   char === "&" ? "&amp;" : char === "\"" ? "&quot;" : `&#${char.charCodeAt(0)};`
 ));
@@ -28,6 +29,7 @@ export function writeImageTag(props: readonly ComponentProp[]): string {
   ));
   return `<img ${attributes.join(" ")} />`;
 }
+/* eslint-enable lingui/no-unlocalized-strings */
 
 /**
  * An HTML `<img>` with only the attributes Lattice writes (`src`, `alt`,
