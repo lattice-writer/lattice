@@ -301,6 +301,12 @@ impl BasePanel for SynaraPanel {
             self.sync_shown(cx);
         }
     }
+
+    // A panel closed or removed hears this, never `set_active(false)`. Its
+    // page is a native view, drawn until something hides it.
+    fn on_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_active(false, window, cx);
+    }
 }
 
 impl Panel for SynaraPanel {
