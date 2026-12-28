@@ -6,9 +6,9 @@
  *   the text. A `javascript:` or similar URL is refused.
  * - The hover card opens after a 300 ms dwell on a link (150 ms on a citation,
  *   as the PDF's citation card) and closes 150 ms after the pointer leaves
- *   both. External links show their page's metadata; project links offer Edit
- *   link and fetch nothing. A citation of a library paper shows its title,
- *   which opens it, authors, venue and year.
+ *   both (300 ms for a paper card, which has buttons to reach). External links
+ *   show their page's metadata; project links offer Edit link and fetch
+ *   nothing. A citation of a library paper shows its card (paper-card.tsx).
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -24,12 +24,12 @@ import { ExternalLink, Pencil } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { openMarkdownLink, projectAssetMarkdownHref, resolveProjectLink } from "../../markdown-link-routing";
-import { paperBylineAuthors, paperSourceLabel } from "../../../../papers/paper-identity";
 import { parsePaperLinkPath } from "../../../../papers/paper-link";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { PAPER_HREF } from "../inline-syntax";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { loadLinkPreview, type LinkMetadata } from "./link-preview";
+import { PaperCard } from "./paper-card";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 
 const UNSAFE_URL = /^\s*(?:javascript|vbscript|data|file):/i;
@@ -307,6 +307,7 @@ function CitationEditor({ editor, host, at }: { editor: Editor; host: ChromeHost
 const DWELL_MS = 300;
 const CITATION_DWELL_MS = 150;
 const GRACE_MS = 150;
+const CITATION_GRACE_MS = 300;
 
 type Hovered = { anchor: HTMLAnchorElement; href: string; citation: boolean };
 
@@ -336,7 +337,8 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
       const anchor = (event.target as Element | null)?.closest?.("a[href]");
       if (!anchor) return;
       clearTimeout(pending.open);
-      pending.close = setTimeout(() => setHovered(null), GRACE_MS);
+      clearTimeout(pending.close);
+      pending.close = setTimeout(() => setHovered(null), anchor.hasAttribute("data-lattice-citation") ? CITATION_GRACE_MS : GRACE_MS);
     };
     surface.addEventListener("mouseover", onOver);
     surface.addEventListener("mouseout", onOut);
@@ -395,22 +397,24 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
     ref: setElement,
     onMouseEnter: () => clearTimeout(timers.current.close),
     onMouseLeave: () => {
-      timers.current.close = setTimeout(() => setHovered(null), GRACE_MS);
+      timers.current.close = setTimeout(() => setHovered(null), paper ? CITATION_GRACE_MS : GRACE_MS);
     },
   };
   if (paper) {
-    const authors = paperBylineAuthors(paper);
-    const publication = [paper.venue || paperSourceLabel(paper), paper.year].filter(Boolean).join(", ");
+    const { onOpenCitation, onGotoCitationEntry } = host.props();
+    const key = paper.citationKey;
+    const openPaper = () => {
+      if (!key || !onOpenCitation) return open();
+      setHovered(null);
+      onOpenCitation(key);
+    };
+    const gotoEntry = key && onGotoCitationEntry ? () => {
+      setHovered(null);
+      onGotoCitationEntry(key);
+    } : undefined;
     return createPortal(
-      <div {...cardProps} className={`citation-hover-card pdf-citation-hover lx-md-paper-card ${popupMotionClassName}`} role="group" aria-label={paper.title} style={{ position: "fixed", left: 0, top: 0 }}>
-        <div className="lx-md-paper-card-head">
-          {paper.citationKey && <span className="citation-card-key">{paper.citationKey}</span>}
-          {editButton}
-        </div>
-        <button type="button" className="citation-card-title" onClick={open}>{paper.title}</button>
-        {authors && <span className="citation-card-authors">{authors}</span>}
-        {publication && <em className="citation-card-venue">{publication}</em>}
-      </div>,
+      <PaperCard {...cardProps} key={hovered.href} paper={paper} onOpen={openPaper} onGotoEntry={gotoEntry} edit={editButton}
+        className={`citation-hover-card pdf-citation-hover lx-md-paper-card ${popupMotionClassName}`} style={{ position: "fixed", left: 0, top: 0 }} />,
       document.body,
     );
   }

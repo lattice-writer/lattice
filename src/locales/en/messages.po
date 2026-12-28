@@ -5005,6 +5005,7 @@ msgstr "Convert selection to inline math"
 #: src/agent/agent-visual-dialog.tsx
 #: src/app/plugin-palette-host.ts
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 #: src/editor/markdown/engine/views/code-block-view.tsx
 #: src/settings/mcp-host-section.tsx
 msgid "Copied"
@@ -5078,6 +5079,7 @@ msgid "Copy JSON"
 msgstr "Copy JSON"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Copy key"
 msgstr "Copy key"
 
@@ -7915,6 +7917,7 @@ msgid "Go to definition"
 msgstr "Go to definition"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Go to entry"
 msgstr "Go to entry"
 
@@ -12261,6 +12264,7 @@ msgid "Open page"
 msgstr "Open page"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 #: src/papers/bib-entry-detail.tsx
 #: src/project/paper-inspector.tsx
 msgid "Open paper"
@@ -20235,6 +20239,7 @@ msgid "Verified"
 msgstr "Verified"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Verified by Crossref"
 msgstr "Verified by Crossref"
 

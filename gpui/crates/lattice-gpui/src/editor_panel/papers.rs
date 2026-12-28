@@ -69,7 +69,7 @@ fn page_papers(papers: &[PaperSummary]) -> Value {
         papers
             .iter()
             .map(|paper| {
-                json!({
+                let mut entry = json!({
                     "arxivId": paper.arxiv_id,
                     "title": paper.title,
                     "authors": paper.authors,
@@ -80,7 +80,11 @@ fn page_papers(papers: &[PaperSummary]) -> Value {
                     "citationKey": paper.citation_key,
                     "hasFullText": paper.has_full_text,
                     "hasBlog": paper.has_blog,
-                })
+                });
+                if let Some(health) = &paper.citation_health {
+                    entry["citationHealth"] = json!(health);
+                }
+                entry
             })
             .collect(),
     )

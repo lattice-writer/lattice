@@ -68,6 +68,10 @@ export type VisualMarkdownEditorProps = {
   workspaceIndex?: MarkdownWorkspaceIndex | null;
   /** Downloaded paper library backing the `@` citation typeahead. */
   papers?: PaperSummary[];
+  /** A citation card's Open paper; without it the card follows the chip's link. */
+  onOpenCitation?: (key: string) => void;
+  /** A citation card's Go to entry; offered only when set. */
+  onGotoCitationEntry?: (key: string) => void;
   macros?: Record<string, string>;
   onUndo: () => boolean;
   onRedo: () => boolean;

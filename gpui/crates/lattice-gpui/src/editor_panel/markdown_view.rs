@@ -117,6 +117,13 @@ impl EditorPanel {
                 path: path.clone(),
                 line: *line,
             }),
+            MarkdownEvent::OpenCitation(key) => self.open_visual_citation(key, None, window, cx),
+            MarkdownEvent::GotoCitation(key) => {
+                let entry = self.project.read(cx).index().read(cx).citation_entry(key);
+                if let Some((path, line)) = entry {
+                    cx.emit(EditorPanelEvent::OpenLocation { path, line });
+                }
+            }
             MarkdownEvent::Caret(line, column) => {
                 let moved = self.cursor.0 != *line;
                 self.cursor = (*line, *column);

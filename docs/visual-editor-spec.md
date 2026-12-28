@@ -1768,8 +1768,10 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:3017 "opens l
 - Path suggestions stay closed while the field is empty.
 - Hovering a link opens a preview after a 300 ms dwell and closes it 150 ms after leaving.
 - A relative project link offers "Edit link" and fetches no metadata.
-- A citation of a library paper opens its card after 150 ms: its title (which opens the paper),
-  authors, venue (else its arXiv id, DOI or site) and year, with "Edit link" while editable.
+- A citation of a library paper opens its card after 150 ms, as the LaTeX `\cite` card: key,
+  title, authors, venue and year, Crossref health and source, Open paper (also the title), Go to
+  entry where the host opens the bibliography, Copy key, and "Edit link" while editable. It stays
+  300 ms after the pointer leaves, long enough to cross to it.
 - External link metadata is fetched through the host and cached in an LRU. Concurrent requests
   are coalesced. A blocked response is not cached; a malformed response or an aborted request
   yields none.

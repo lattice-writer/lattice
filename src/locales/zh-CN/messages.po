@@ -5005,6 +5005,7 @@ msgstr "改成公式"
 #: src/agent/agent-visual-dialog.tsx
 #: src/app/plugin-palette-host.ts
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 #: src/editor/markdown/engine/views/code-block-view.tsx
 #: src/settings/mcp-host-section.tsx
 msgid "Copied"
@@ -5078,6 +5079,7 @@ msgid "Copy JSON"
 msgstr "复制 JSON"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Copy key"
 msgstr "复制引用名"
 
@@ -7915,6 +7917,7 @@ msgid "Go to definition"
 msgstr "跳到定义"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Go to entry"
 msgstr "跳到条目"
 
@@ -12261,6 +12264,7 @@ msgid "Open page"
 msgstr "打开网页"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 #: src/papers/bib-entry-detail.tsx
 #: src/project/paper-inspector.tsx
 msgid "Open paper"
@@ -20235,6 +20239,7 @@ msgid "Verified"
 msgstr "已核实"
 
 #: src/editor/latex/latex-hover-cards.ts
+#: src/editor/markdown/engine/chrome/paper-card.tsx
 msgid "Verified by Crossref"
 msgstr "已经 Crossref 核验"
 

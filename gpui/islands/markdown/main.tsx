@@ -93,6 +93,7 @@ import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown
 import type { ListFold } from "../../../src/editor/markdown/engine/list-folds";
 import { useListFoldsProp } from "./list-folds-prop";
 import { importAsset, loadAsset, readProjectFile } from "./project-files";
+import { citationActions } from "./citation-actions";
 import { PrintCopy, usePrintRequest } from "./print";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
@@ -606,6 +607,7 @@ function Markdown() {
           onOpenProjectPath={onOpenProjectPath}
           workspaceIndex={workspaceIndex}
           papers={papers}
+          {...citationActions}
           macros={macros}
           onUndo={onUndo}
           onRedo={onRedo}

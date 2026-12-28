@@ -117,7 +117,7 @@ impl EditorPanel {
         });
     }
 
-    /// A Visual card's Open paper: what the source's card opens for `key`,
+    /// A Visual card's or a Markdown card's Open paper: what the source's card opens for `key`,
     /// the library's paper, else the source its entry cites. Not through
     /// the source cards' library, which reads this panel, being updated here.
     pub(super) fn open_visual_citation(

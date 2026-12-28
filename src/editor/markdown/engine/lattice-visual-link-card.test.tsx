@@ -64,6 +64,12 @@ describe("a citation's hover card shows the library paper", () => {
       expect(card).toHaveTextContent("Ashish Vaswani, Noam Shazeer");
       expect(card).toHaveTextContent("Advances in Neural Information Processing Systems, 2017");
       expect(card).not.toHaveTextContent(".research/papers");
+      expect(within(card).getByRole("button", { name: "Copy key" })).toBeInTheDocument();
+      // The pointer crosses to the card: it is still there well after leaving the chip.
+      fireEvent.mouseOut(screen.getByRole("link", { name: "@vaswani2017attention" }));
+      await act(() => vi.advanceTimersByTimeAsync(250));
+      fireEvent.mouseEnter(card);
+      await act(() => vi.advanceTimersByTimeAsync(500));
       fireEvent.click(within(card).getByRole("button", { name: "Attention Is All You Need" }));
       expect(open).toHaveBeenCalledWith(".research/papers/1706.03762/paper.md");
     } finally {

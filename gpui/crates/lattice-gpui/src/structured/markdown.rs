@@ -67,6 +67,10 @@ pub enum MarkdownEvent {
     OpenPath(String),
     /// A jump to a 1-based line of a project file (a `\ref`'s label).
     OpenLocation(String, u32),
+    /// A citation card's Open paper, for this key.
+    OpenCitation(String),
+    /// A citation card's Go to entry, for this key.
+    GotoCitation(String),
     /// The caret moved to this 1-based line and column of the file.
     Caret(u32, u32),
     /// Split: the source line the preview's centre maps to, fractional
@@ -492,6 +496,14 @@ impl StructuredDocument {
                     let line = payload.get("line").and_then(Value::as_u64).unwrap_or(1);
                     MarkdownEvent::OpenLocation(path, line.max(1) as u32)
                 }
+                None => return,
+            },
+            "md:open-citation" => match text(payload, "key") {
+                Some(key) => MarkdownEvent::OpenCitation(key),
+                None => return,
+            },
+            "md:goto-citation" => match text(payload, "key") {
+                Some(key) => MarkdownEvent::GotoCitation(key),
                 None => return,
             },
             "md:caret" => {
