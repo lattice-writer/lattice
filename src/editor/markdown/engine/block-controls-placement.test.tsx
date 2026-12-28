@@ -206,5 +206,10 @@ describe("block controls while typing with the pointer at rest", () => {
     // The page's own moves never reach the document: entering it is all the editor hears.
     fireEvent.mouseOver(html!.querySelector("iframe")!, { clientX: 150, clientY: 260 });
     expect((await screen.findByRole("button", { name: "Select block" })).parentElement!.style.top).toBe("200px");
+
+    // Scrolling can bring the page under a pointer that stays where it is.
+    act(() => editor.view.dispatch(editor.state.tr.insertText("s", 1)));
+    fireEvent.mouseOver(html!.querySelector("iframe")!, { clientX: 150, clientY: 260 });
+    expect((await screen.findByRole("button", { name: "Select block" })).parentElement!.style.top).toBe("200px");
   });
 });

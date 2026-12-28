@@ -154,9 +154,10 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
     let pointer = "";
     const onMove = (event: MouseEvent) => {
       // A browser also sends mouseover when content is redrawn under a pointer at rest, as typing does; that one
-      // must not bring back the controls the edit put away.
+      // must not bring back the controls the edit put away. An iframe's counts even at rest (one scrolled under the
+      // pointer): no later move over its page reaches here.
       const at = `${event.clientX},${event.clientY}`;
-      if (event.type === "mouseover" && at === pointer) return;
+      if (event.type === "mouseover" && at === pointer && !(event.target instanceof HTMLIFrameElement)) return;
       pointer = at;
       // An open menu keeps the controls it hangs from where they are.
       if (menuOpen.current || isItemDragging(editor.view) || !editor.isEditable) return;
