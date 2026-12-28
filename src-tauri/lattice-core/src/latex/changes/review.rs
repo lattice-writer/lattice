@@ -45,10 +45,8 @@ const OPTIONS: ChangesPdfOptions = ChangesPdfOptions {
 /// that no line moves. In maths ulem draws its leaders over the formula, which
 /// an opaque tint would hide, so there the formula is boxed and set on top.
 /// The `{}` keeps the space before a relation that opens an `align` column.
-/// Under xeCJK only xeCJKfntef lets ulem break between Chinese characters.
 const MARKUP: &str = r"%DIF LATTICE MARKUP
 \RequirePackage{color}
-\ifdefined\xeCJKsetup\RequirePackage{xeCJKfntef}\fi
 \definecolor{latticeadd}{RGB}{217,230,225}
 \definecolor{latticedel}{RGB}{247,232,232}
 \definecolor{latticestrike}{RGB}{188,65,62}

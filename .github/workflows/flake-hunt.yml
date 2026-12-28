@@ -122,7 +122,8 @@ jobs:
   # mwe (example-image), caption (subcaption), mylatexformat (the preamble
   # format), latexdiff with the zref and changebar its marked PDF loads, and
   # the packages and fonts the NeurIPS and ICLR templates load (courier is
-  # times' typewriter face, helvetic ICLR's headings). rust-cache keys a cache
+  # times' typewriter face, helvetic ICLR's headings), and XeTeX, ctex and an
+  # arphic font for the Chinese PDF with changes marked. rust-cache keys a cache
   # by job id, so `shared-key: rust` puts this job's id in place of `tex` and
   # it restores what ci.yml's `rust` job last compiled on main.
   tex:
@@ -147,7 +148,8 @@ jobs:
           echo /Library/TeX/texbin >> "$GITHUB_PATH"
           sudo /Library/TeX/texbin/tlmgr update --self
           sudo /Library/TeX/texbin/tlmgr install latexmk mwe caption mylatexformat latexdiff zref changebar \
-            lineno environ trimspaces units booktabs psnfss times courier helvetic symbol microtype
+            lineno environ trimspaces units booktabs psnfss times courier helvetic symbol microtype \
+            xetex ctex xecjk fontspec ulem zhnumber arphic-ttf
       - run: cargo test --manifest-path src-tauri/Cargo.toml "latex::" -- --ignored
 
   record:

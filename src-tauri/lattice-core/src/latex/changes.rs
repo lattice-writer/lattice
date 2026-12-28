@@ -69,6 +69,11 @@ const LATEXDIFF_MISSING: &str = "latexdiff is not installed. It comes with MacTe
 /// Where latexdiff's own definitions end; ours follow and win.
 const PREAMBLE_END: &str = "%DIF END PREAMBLE EXTENSION ADDED BY LATEXDIFF";
 
+/// Under xeCJK only xeCJKfntef lets ulem, which draws every mark, break a
+/// line between Chinese characters. xeCJK must already be loaded to be seen.
+const CJK_LINE_BREAKS: &str = r"\ifdefined\xeCJKsetup\RequirePackage{xeCJKfntef}\fi
+";
+
 const CANCELLED: &str = "The export with changes marked was cancelled.";
 
 /// How many times one attempt shows a change unmarked and builds again
@@ -279,6 +284,7 @@ fn latexdiff_output(
 
 /// `tex` with the definitions in `block` after latexdiff's own.
 fn with_markup(tex: &str, block: &str) -> String {
+    let block = format!("{CJK_LINE_BREAKS}{block}");
     if let Some(at) = tex.find(PREAMBLE_END) {
         let end = tex[at..].find('\n').map_or(tex.len(), |line| at + line + 1);
         return format!("{}{block}{}", &tex[..end], &tex[end..]);
@@ -581,6 +587,38 @@ mod tests {
                 .unwrap()
                 .simplified
         );
+    }
+
+    /// A mark that cannot break between Chinese characters runs its line off the page.
+    #[test]
+    #[ignore = "requires latexdiff, XeLaTeX with ctex and the arphic fonts"]
+    fn long_chinese_changes_wrap_in_the_exported_pdf() {
+        let (older, newer) = (TempDir::new("changes-cjk-older"), TempDir::new("changes-cjk-newer"));
+        // A font from the TeX tree: ctex's own macOS set can ask to download one.
+        let paper = |body: &str| {
+            format!("\\documentclass[fontset=none]{{ctexart}}\n\\setCJKmainfont{{gbsn00lp.ttf}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
+        };
+        older.write("main.tex", paper(&"这一句会被整段删除。".repeat(8)));
+        newer.write("main.tex", paper(&"这是新增的很长内容，".repeat(8)));
+        let latexdiff = commands::resolve("latexdiff");
+        let (exports, capture) = (ChangesExports::default(), TempDir::new("changes-cjk-capture"));
+        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
+        let Ok(tex) =
+            latexdiff_output(&run, &latexdiff, &older, &newer, "main.tex", OPTIONS, false)
+        else {
+            panic!("latexdiff failed");
+        };
+        let tex = with_markup(&tex, &markup_definitions(OPTIONS));
+        let mut manifest = project::default_manifest("paper");
+        manifest.engine = "xelatex".into();
+        let versions = Versions { older: &older, newer: &newer, document: "main.tex" };
+        let Ok((_, unmarked)) = build_repairing(&run, versions, tex, &manifest) else {
+            panic!("the marked document did not build");
+        };
+        assert_eq!(unmarked, 0);
+        let log = fs::read(newer.join("main-changes.log")).unwrap();
+        let log = String::from_utf8_lossy(&log);
+        assert!(!log.contains("Overfull \\hbox"), "{log}");
     }
 
     /// A change whose marks stop TeX is shown unmarked and the build runs
