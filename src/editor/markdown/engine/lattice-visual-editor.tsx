@@ -13,7 +13,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Extension, type EditorOptions } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
