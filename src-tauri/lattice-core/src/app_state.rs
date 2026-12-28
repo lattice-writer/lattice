@@ -446,19 +446,22 @@ mod tests {
         for name in ["closed", "open"] {
             std::fs::create_dir_all(folder.join(name)).unwrap();
         }
-        let closing = state.project(&closed).changes_exports.sleep_for_test(&folder.join("closed"));
-        let quitting = state.project(&open).changes_exports.sleep_for_test(&folder.join("open"));
-        let (closing_pid, quitting_pid) = (pid("closed"), pid("open"));
+        // One start at a time. macOS marks spawn's error pipe close-on-exec
+        // only after creating it, so a child forked in that gap holds the
+        // other spawn() until it dies: here, past the other export's time
+        // limit, which then ends the export this test expects to find running.
         let mut reaper = Reaper::default();
-        reaper.hold(closing_pid);
-        reaper.hold(quitting_pid);
+        let closing = state.project(&closed).changes_exports.sleep_for_test(&folder.join("closed"));
+        let closing_pid = reaper.hold(pid("closed"));
+        let quitting = state.project(&open).changes_exports.sleep_for_test(&folder.join("open"));
+        let quitting_pid = reaper.hold(pid("open"));
 
         state.release_window("project-1");
         state.retire_unused_projects();
         assert!(exits(closing_pid), "latexdiff outlived the project it compared");
         assert!(closing.join().unwrap());
-        // The other window's export is its own, and keeps running: the
-        // stand-in never exits by itself, so a single look is conclusive.
+        // The other window's export is its own, and keeps running: only its
+        // time limit would end the stand-in, so a single look is conclusive.
         assert!(
             unsafe { libc::kill(quitting_pid as i32, 0) } == 0,
             "latexdiff of the open project was stopped"
