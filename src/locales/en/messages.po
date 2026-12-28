@@ -15830,8 +15830,20 @@ msgid "Select the text to proofread first."
 msgstr "Select the text to proofread first."
 
 #: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Select whole callout"
+msgstr "Select whole callout"
+
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Select whole fold"
+msgstr "Select whole fold"
+
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 msgid "Select whole list"
 msgstr "Select whole list"
+
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Select whole quote"
+msgstr "Select whole quote"
 
 #: src/canvas/paper-selection-actions.tsx
 msgid "Selected passage"

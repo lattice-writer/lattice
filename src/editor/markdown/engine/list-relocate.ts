@@ -132,15 +132,15 @@ export function dropOptions(rows: readonly Row[], moved: { from: number; to: num
   return boundaries;
 }
 
-/** The siblings a drag of the item at `position` moves: the items selected together when it is one of them, else it alone. */
-export function itemsToMove(state: EditorState, position: number, group: { parent: PmNode; parentStart: number; first: number; last: number } | null): MovedItems {
-  const $at = state.doc.resolve(position);
-  const index = $at.index();
-  const listPos = $at.before();
-  if (group && group.parent === $at.parent && group.parentStart === $at.start() && group.first <= index && index <= group.last) {
-    return { listPos, first: group.first, last: group.last };
+/** `from`…`to`, widened over every quote, callout or list that taking it out would leave empty. */
+export function emptiedRange(doc: PmNode, from: number, to: number): { from: number; to: number } {
+  let $from = doc.resolve(from);
+  while ($from.depth > 0 && from === $from.start() && to === $from.end() && !$from.parent.canReplace(0, $from.parent.childCount, Fragment.empty)) {
+    from = $from.before();
+    to = $from.after();
+    $from = doc.resolve(from);
   }
-  return { listPos, first: index, last: index };
+  return { from, to };
 }
 
 /**
@@ -170,7 +170,9 @@ export function relocateItems(state: EditorState, moved: MovedItems, destination
   const whole = moved.first === 0 && moved.last === list.childCount - 1;
   const insertAt = slot ? childStart(slot.listPos, doc.nodeAt(slot.listPos)!, slot.index) : wrapAt;
   const transaction = state.tr;
-  if (whole) transaction.delete(moved.listPos, moved.listPos + list.nodeSize);
+  // A quote or callout holding only this list goes with it.
+  const out = whole ? emptiedRange(doc, moved.listPos, moved.listPos + list.nodeSize) : null;
+  if (out) transaction.delete(out.from, out.to);
   else transaction.delete(from, to);
   const at = transaction.mapping.map(insertAt, 1);
   let target: number;

@@ -20,8 +20,7 @@
   --lx-md-flow: 0.85em;
   --lx-md-code-surface: color-mix(in srgb, var(--text-primary) 6%, transparent);
   /* The text's margins are lanes. Before the text, the block controls'
-     (chrome/block-controls.tsx): Add block below and the grip, the seam
-     between them, their gap to the text, and as much again clear of whatever
+     (chrome/block-controls.tsx): Add block below and the grip, their gap to the text, and as much again clear of whatever
      lies beyond, a panel's edge or the heading rail. After it, the same lane,
      where right-to-left blocks draw their controls. */
   --lx-md-gutter: calc(var(--space-10) + var(--space-12) + var(--gap-hairline) + 2 * var(--space-3));

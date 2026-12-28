@@ -1,7 +1,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { EditorState, NodeSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
-import { moveRun, BLOCK_MOVE, runAt, type Drop } from "./block-move";
+import { moveRun, BLOCK_MOVE, runAt, sameListKind, type Drop } from "./block-move";
 import { moveBlockUp } from "./block-moves";
 import { engineSchema } from "./engine-schema";
 import { isItem, isList } from "./list-fold-model";
@@ -17,6 +17,10 @@ import { rememberMove } from "./source-move";
 // word of its own, so where it went and how often it occurs are read off the file alone.
 
 const SOURCE = [
+  "---",
+  "title: rho",
+  "---",
+  "",
   "# Title here",
   "",
   "Intro paragraph with a [link](https://example.com).",
@@ -50,18 +54,43 @@ const SOURCE = [
   "",
   "Last   kappa paragraph.",
   "",
+  "",
+  "> sigma alone",
+  "",
+  "> - tau only",
+  "",
+  "- lambda one",
+  "",
+  "mu between",
+  "",
+  "- nu two",
+  "",
+  "omicron middle",
+  "",
+  "- [ ] pi boxed",
+  "",
 ].join("\n");
 
-const WORDS = ["Title", "Intro", "alpha", "beta", "gamma", "gammamore", "quoted", "second", "Name", "delta", "frameone", "epsilon", "zeta", "eta", "theta", "iota", "kappa"];
+const WORDS = ["Title", "Intro", "alpha", "beta", "gamma", "gammamore", "quoted", "second", "Name", "delta", "frameone", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "sigma", "tau", "lambda", "mu", "nu", "omicron", "pi"];
 
 const wordsIn = (text: string) => WORDS.filter((word) => new RegExp(`(^|[^A-Za-z])${word}(?![A-Za-z])`).test(text));
 /** A line without its place: quote markers, indentation and a list marker. */
 const content = (line: string) => line.replace(/^[\s>]*(?:(?:\d+[.)]|[-*+])\s+)?/, "");
 const numbered = (line: string) => line.replace(/^([\s>]*)\d+([.)])/, "$1#$2");
-const written = (text: string) => text.split("\n").filter((line) => !/^[\s>]*$/.test(line));
+const isBlank = (line: string) => /^[\s>]*$/.test(line);
+const written = (text: string) => text.split(/\r?\n/).filter((line) => !isBlank(line));
+/** The blank lines under each written line. */
+const gaps = (text: string) => {
+  const under: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!isBlank(line)) under.push("");
+    else if (under.length) under[under.length - 1] += `${line}\n`;
+  }
+  return under;
+};
 
-const OPEN = () => {
-  const opened = openMarkdown(SOURCE, engineSchema());
+const open = (source: string) => {
+  const opened = openMarkdown(source, engineSchema());
   if ("unavailable" in opened) throw new Error(opened.unavailable);
   return opened;
 };
@@ -80,7 +109,8 @@ function movable(doc: PmNode): number[] {
 /** Every place a drag may drop it, as drop-slots.ts offers them, without their places on screen. */
 function drops(doc: PmNode, position: number): Drop[] {
   const node = doc.nodeAt(position)!;
-  const lists = isItem(node) || isList(node);
+  const list = isItem(node) ? doc.resolve(position).parent : isList(node) ? node : null;
+  const lists = !!list;
   const end = position + node.nodeSize;
   const found: Drop[] = [];
   const walk = (parent: PmNode, start: number) => {
@@ -88,7 +118,7 @@ function drops(doc: PmNode, position: number): Drop[] {
     for (let index = 0; index <= parent.childCount; index += 1) {
       const before = index > 0 ? parent.child(index - 1) : null;
       const after = index < parent.childCount ? parent.child(index) : null;
-      const beside = lists && ((before && isList(before)) || (after && isList(after)));
+      const beside = !!list && [before, after].some((other) => other && isList(other) && sameListKind(other, list));
       if ((!isItem(parent) || (index > 0 && !lists)) && !beside && !(at > position && at < end)) found.push({ kind: "gap", pos: at });
       if (after && !isList(parent) && !after.isTextblock && after.type.name !== "table" && !(at >= position && at < end)) walk(after, at + 1);
       if (after && isList(parent) && !(at >= position && at < end)) walk(after, at + 1);
@@ -104,8 +134,10 @@ function drops(doc: PmNode, position: number): Drop[] {
   return found;
 }
 
+type Segment = { from: number; to: number; at: number };
+
 /** The segment of `before`'s lines that, lifted out and set down elsewhere, gives `after`'s; null when no one segment does. */
-function movedSegment(before: string[], after: string[], words: string[]): { from: number; to: number; at: number } | null {
+function movedSegment(before: string[], after: string[], words: string[], holds: (segment: Segment) => boolean): Segment | null {
   for (let from = 0; from < before.length; from += 1) {
     for (let to = from + 1; to <= before.length; to += 1) {
       const rest = [...before.slice(0, from), ...before.slice(to)];
@@ -114,15 +146,30 @@ function movedSegment(before: string[], after: string[], words: string[]): { fro
       for (let at = 0; at <= rest.length; at += 1) {
         const unmoved = [...after.slice(0, at), ...after.slice(at + segment.length)];
         const moved = after.slice(at, at + segment.length);
-        if (unmoved.map(numbered).join("\n") === rest.map(numbered).join("\n") && moved.map(content).join("\n") === segment.map(content).join("\n")) return { from, to, at };
+        if (unmoved.map(numbered).join("\n") === rest.map(numbered).join("\n") && moved.map(content).join("\n") === segment.map(content).join("\n") && holds({ from, to, at })) return { from, to, at };
       }
     }
   }
   return null;
 }
 
-describe("moving a block leaves every other byte as written", () => {
-  const { doc, baseline } = OPEN();
+/** Whether the blank lines between two written lines away from the move's ends are no longer the authored ones. */
+function changedGap(source: string, result: string, { from, to, at }: { from: number; to: number; at: number }): boolean {
+  const order = written(source).map((_line, index) => index);
+  const segment = order.splice(from, to - from);
+  order.splice(at, 0, ...segment);
+  const before = gaps(source);
+  const after = gaps(result);
+  const inside = (line: number) => line >= from && line < to;
+  return order.some((line, index) => {
+    if (order[index + 1] !== line + 1 || inside(line) !== inside(line + 1)) return false;
+    // Inside the moved block the blank lines take the prefix of where they land.
+    return inside(line) ? after[index]!.split("\n").length !== before[line]!.split("\n").length : after[index] !== before[line];
+  });
+}
+
+describe.each([["LF", SOURCE], ["CRLF", SOURCE.replace(/\n/g, "\r\n")]])("moving a block leaves every other byte as written (%s)", (ending, source) => {
+  const { doc, baseline } = open(source);
   const state = EditorState.create({ doc });
 
   it("moves every block and item to every place, each block once and no other line changed", () => {
@@ -138,18 +185,21 @@ describe("moving a block leaves every other byte as written", () => {
         const result = serializeMarkdown(transaction.doc, baseline);
         const name = `${doc.nodeAt(position)!.type.name} ${doc.nodeAt(position)!.textContent.slice(0, 20)} -> ${JSON.stringify(drop)}`;
         if (!result.verified) failures.push(`${name}: not verified`);
+        if (ending === "CRLF" && /(?<!\r)\n/.test(result.text)) failures.push(`${name}: a line ending changed`);
+        if (!result.text.startsWith(source.slice(0, source.indexOf("# Title")))) failures.push(`${name}: frontmatter changed`);
         const words = wordsIn(moved.map((node) => JSON.stringify(node.toJSON())).join("\n"));
-        const counts = WORDS.filter((word) => wordsIn(result.text).includes(word) && result.text.split(word).length !== SOURCE.split(word).length);
+        const counts = WORDS.filter((word) => wordsIn(result.text).includes(word) && result.text.split(word).length !== source.split(word).length);
         if (counts.length || wordsIn(result.text).length !== WORDS.length) failures.push(`${name}: blocks lost or repeated ${counts}\n${result.text}`);
-        const before = written(SOURCE);
-        const after = written(result.text);
-        const unchanged = before.map(numbered).join("\n") === after.map(numbered).join("\n");
-        if (!unchanged && !movedSegment(before, after, words)) failures.push(`${name}: other lines changed\n${result.text}`);
+        const unchanged = written(source).map(numbered).join("\n") === written(result.text).map(numbered).join("\n");
+        const kept = (segment: Segment) => !changedGap(source, result.text, segment);
+        if (!movedSegment(written(source), written(result.text), words, kept) && !(unchanged && kept({ from: 0, to: 0, at: 0 }))) {
+          failures.push(`${name}: other lines, or blank lines away from the move, changed\n${result.text}`);
+        }
       }
     }
     expect(failures.slice(0, 8)).toEqual([]);
     expect(failures).toHaveLength(0);
-    expect(cases).toBeGreaterThan(400);
+    expect(cases).toBeGreaterThan(900);
   });
 
   // LATT-967's brief: "往上拖一块时，它越过的表格会被重写，手工对齐的空格丢失". The keyboard move remembers no move,
@@ -158,6 +208,6 @@ describe("moving a block leaves every other byte as written", () => {
     const image = movable(doc).find((pos) => doc.nodeAt(pos)!.firstChild?.type.name === "image")!;
     let next = EditorState.create({ doc, selection: NodeSelection.create(doc, image) });
     for (let step = 0; step < 2; step += 1) moveBlockUp(next, (transaction) => { next = next.apply(transaction); });
-    expect(serializeMarkdown(next.doc, baseline).text).toContain("\n| Name   |   Score |\n|:-------|--------:|\n| delta  |       1 |\n");
+    expect(serializeMarkdown(next.doc, baseline).text.replace(/\r\n/g, "\n")).toContain("\n| Name   |   Score |\n|:-------|--------:|\n| delta  |       1 |\n");
   });
 });

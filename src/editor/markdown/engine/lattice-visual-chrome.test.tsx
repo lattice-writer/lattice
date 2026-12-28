@@ -14,7 +14,8 @@ import { activateAppLocale } from "../../../i18n";
 import { beginPaperDrag, PAPER_DRAG_TYPE } from "../../../papers/paper-drag";
 import { MarkdownWorkspaceIndex } from "../markdown-workspace-index";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
-import { moveBlockDown, moveBlockTo, moveBlockUp } from "./block-moves";
+import { moveRun, runAt, type Drop } from "./block-move";
+import { moveBlockDown, moveBlockUp } from "./block-moves";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { clearLinkPreviews } from "./chrome/link-preview";
 
@@ -469,15 +470,12 @@ describe("block moves (R-FMT-15, R-FMT-16)", () => {
     await waitFor(() => expect(lastChange(onChange)).toBe("7. Charlie\n8. Alpha\n9. Bravo longer\n10. Delta"));
   });
 
-  it("never moves a list whole at its edges or joins two lists", () => {
+  it("never moves a list whole at its edges by keyboard", () => {
     const { editor } = renderEditor("Before\n\n- Alpha\n- Bravo longer\n\nBetween\n\n- Charlie\n\nAfter");
     caret(editor, nodePos(editor, "Alpha") + 1);
     expect(moveBlockUp(editor.state, editor.view.dispatch)).toBe(false);
     caret(editor, nodePos(editor, "Bravo longer") + 1);
     expect(moveBlockDown(editor.state, editor.view.dispatch)).toBe(false);
-    const alpha = editor.state.doc.resolve(nodePos(editor, "Alpha")).before();
-    const charlie = editor.state.doc.resolve(nodePos(editor, "Charlie")).before();
-    expect(moveBlockTo(editor.state, editor.view.dispatch, alpha, charlie, false)).toBe(false);
   });
 
   it("keeps a moved formula selected and its bytes", async () => {
@@ -505,7 +503,7 @@ describe("block moves (R-FMT-15, R-FMT-16)", () => {
     caret(editor, nodePos(editor, "Alpha") + 1, nodePos(editor, "Bravo longer") + 3);
     const item = (text: string) => editor.state.doc.resolve(nodePos(editor, text)).before(-1);
     act(() => {
-      expect(moveBlockTo(editor.state, editor.view.dispatch, item("Alpha"), item("Delta"), true)).toBe(true);
+      drop(editor, item("Alpha"), { kind: "slot", listPos: 0, index: 4 });
     });
     await waitFor(() => expect(lastChange(onChange)).toBe("- Charlie\n- Delta\n- Alpha\n- Bravo longer"));
     caret(editor, nodePos(editor, "Delta") + 1);
@@ -520,11 +518,16 @@ describe("block moves (R-FMT-15, R-FMT-16)", () => {
     const first = 0;
     const second = editor.state.doc.child(0).nodeSize;
     act(() => {
-      expect(moveBlockTo(editor.state, editor.view.dispatch, first, second, true)).toBe(true);
+      drop(editor, first, { kind: "gap", pos: second + editor.state.doc.child(1).nodeSize });
     });
     await waitFor(() => expect(lastChange(onChange)).toBe("Second\n\nFirst\n\nThird"));
   });
 });
+
+/** The drop of a drag of the block at `position`. */
+function drop(editor: Editor, position: number, to: Drop) {
+  editor.view.dispatch(moveRun(editor.state, runAt(editor.state, position), to)!);
+}
 
 describe("block controls (R-CHR-5)", () => {
   const setRect = (element: Element, rect: DOMRect) => vi.spyOn(element, "getBoundingClientRect").mockReturnValue(rect);
@@ -586,17 +589,17 @@ describe("block controls (R-CHR-5)", () => {
       return style;
     });
     fireEvent.pointerDown(grip, { button: 0, clientY: 158 });
-    fireEvent.pointerMove(window, { clientY: 208 });
+    fireEvent.pointerMove(window, { clientY: 208, buttons: 1 });
     styles.mockRestore();
     expect(document.querySelector(".lx-md-drag-ghost p")).toHaveStyle({ fontSize: "13px", lineHeight: "21px" });
     const line = document.querySelector<HTMLElement>(".lx-md-drop-line")!;
     expect(line.parentElement).toBe(document.body);
     expect(line.hidden).toBe(false);
     // An item can also leave its list, past the prose after it.
-    fireEvent.pointerMove(window, { clientY: 290 });
+    fireEvent.pointerMove(window, { clientY: 290, buttons: 1 });
     expect(line.hidden).toBe(false);
     expect(line.style.top).toBe("287px");
-    fireEvent.pointerMove(window, { clientY: 208 });
+    fireEvent.pointerMove(window, { clientY: 208, buttons: 1 });
     fireEvent.pointerUp(window, { clientY: 208 });
     await waitFor(() => expect(lastChange(onChange)).toBe("Before\n\n- Alpha\n- Charlie\n- Bravo longer\n\nAfter"));
     expect(document.querySelector(".lx-md-drag-ghost, .lx-md-drop-line")).toBeNull();

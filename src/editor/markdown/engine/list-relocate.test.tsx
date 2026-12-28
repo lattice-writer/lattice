@@ -3,7 +3,8 @@ import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
-import { dropOptions, itemsToMove, listRows, relocateItems, rootListPositions } from "./list-relocate";
+import { runAt } from "./block-move";
+import { dropOptions, listRows, relocateItems, rootListPositions } from "./list-relocate";
 
 // The request: a list item can be dragged to a chosen level of its list, including as a child of another item, and
 // "the drop indicator shows the target level". The pointer picks a boundary and a depth from the rows on screen;
@@ -32,11 +33,8 @@ async function dropped(text: string, item: string, after: string, depth: number)
     return itemPos < 0;
   });
   const rows = rootListPositions(doc).flatMap((root) => listRows(doc, root));
-  const moved = itemsToMove(editor.state, itemPos, null);
-  const list = doc.nodeAt(moved.listPos)!;
-  let from = moved.listPos + 1;
-  for (let index = 0; index < moved.first; index += 1) from += list.child(index).nodeSize;
-  const to = from + list.child(moved.first).nodeSize;
+  const { from, to, first, last } = runAt(editor.state, itemPos);
+  const moved = { listPos: doc.resolve(itemPos).before(), first, last };
   const boundary = dropOptions(rows, { from, to }).find((candidate) => (candidate.row < 0 ? "" : rows[candidate.row]!.node.firstChild!.textContent) === after && candidate.levels.some((level) => level.depth === depth));
   const level = boundary?.levels.find((candidate) => candidate.depth === depth);
   if (!level) return null;

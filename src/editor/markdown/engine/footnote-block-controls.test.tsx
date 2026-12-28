@@ -79,7 +79,7 @@ describe("footnote block controls (R-BLK-6, R-CHR-5)", () => {
     expect((editor.state.selection as NodeSelection).node?.attrs.label).toBe("b");
     fireEvent.mouseMove(blocks[2]!, { clientX: 150, clientY: 230 });
     fireEvent.pointerDown(await screen.findByRole("button", { name: "Select block" }), { button: 0, clientY: 230 });
-    fireEvent.pointerMove(window, { clientY: 158 });
+    fireEvent.pointerMove(window, { clientY: 158, buttons: 1 });
     fireEvent.pointerUp(window, { clientY: 158 });
     await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("Claim.[^a] Other.[^b]\n\n[^b]: Second note.\n\n[^a]: First note."));
   });

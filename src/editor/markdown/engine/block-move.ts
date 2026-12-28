@@ -13,7 +13,7 @@ import { canJoin } from "@tiptap/pm/transform";
 import { selectBlocks } from "./block-selection";
 import { selectedGroup } from "./block-moves";
 import { isList, listFoldsKey, type FoldMeta } from "./list-fold-model";
-import { fittingType, relocateItems, type Destination } from "./list-relocate";
+import { emptiedRange, fittingType, relocateItems, widen, type Destination } from "./list-relocate";
 
 /** The components whose body is ordinary blocks, which the controls and a drag may enter. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- component names
@@ -22,6 +22,9 @@ const OPEN_COMPONENTS = new Set(["Callout", "Accordion", "details"]);
 /** Whether `node` is a quote, callout or fold: a block holding blocks of its own. */
 export const isContainer = (node: PmNode): boolean => node.type.name === "blockquote"
   || (node.type.name === "latticeComponent" && OPEN_COMPONENTS.has(String(node.attrs.name)));
+
+/** Frontmatter is frontmatter only as the file's first bytes, so it stays there and nothing goes above it. */
+export const isFrontmatter = (node: PmNode | null): boolean => node?.type.name === "latticeRawBlock" && node.attrs.kind === "frontmatter";
 
 /** Adjacent children `first`…`last` of the node holding position `from` (the start of child `first`). */
 export type Run = { from: number; to: number; first: number; last: number };
@@ -36,7 +39,7 @@ export function runAt(state: EditorState, position: number): Run {
   const $at = state.doc.resolve(position);
   const index = $at.index();
   const selected = selectedGroup(state);
-  const together = selected && selected.parent === $at.parent && selected.first <= index && index <= selected.last;
+  const together = selected && selected.parent === $at.parent && selected.parentStart === $at.start() && selected.first <= index && index <= selected.last;
   const first = together ? selected.first : index;
   const last = together ? selected.last : index;
   let from = $at.start();
@@ -52,11 +55,19 @@ const childrenOf = (parent: PmNode, first: number, last: number) => {
   return nodes;
 };
 
+/** Whether Markdown reads the two lists as one kind when they stand side by side: a checklist is a bulleted list. */
+export const sameListKind = (a: PmNode, b: PmNode): boolean => (a.type.name === "orderedList") === (b.type.name === "orderedList");
+
 /** Two lists of one kind that a move left side by side read as one list in Markdown, so they become one. */
 function joinListsAt(transaction: Transaction, pos: number): void {
-  const $pos = transaction.doc.resolve(pos);
-  const { nodeBefore, nodeAfter } = $pos;
-  if (nodeBefore && nodeAfter && isList(nodeBefore) && nodeBefore.type === nodeAfter.type && canJoin(transaction.doc, pos)) transaction.join(pos);
+  const { nodeBefore, nodeAfter } = transaction.doc.resolve(pos);
+  if (!nodeBefore || !nodeAfter || !isList(nodeBefore) || !isList(nodeAfter) || !sameListKind(nodeBefore, nodeAfter)) return;
+  // A checklist's schema holds only task items, so it becomes plain before it can take, or join, items without a box.
+  if (nodeBefore.type !== nodeAfter.type) {
+    widen(transaction, pos - nodeBefore.nodeSize, nodeAfter.content);
+    widen(transaction, pos, nodeBefore.content);
+  }
+  if (canJoin(transaction.doc, pos)) transaction.join(pos);
 }
 
 /**
@@ -69,6 +80,7 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
   const parent = $from.parent;
   const nodes = childrenOf(parent, run.first, run.last);
   const items = isList(parent);
+  if (isFrontmatter(nodes[0]!) || (drop.kind === "gap" && drop.pos === 0 && isFrontmatter(doc.firstChild))) return null;
   if (drop.kind !== "gap") {
     // A whole list dragged among items joins their level as its own items.
     const list = !items && nodes.length === 1 && isList(nodes[0]!) ? nodes[0]! : null;
@@ -82,21 +94,24 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
   // Items leaving their list take it along, or a list of their own.
   const from = whole ? listPos : run.from;
   const to = whole ? listPos + parent.nodeSize : run.to;
-  if (drop.pos >= from && drop.pos <= to) return null;
+  const out = emptiedRange(doc, from, to);
+  const widened = out.from !== from;
+  // Where a container goes with its only block, the places just outside it unwrap the block, so they move it.
+  if (widened ? drop.pos > out.from && drop.pos < out.to : drop.pos >= from && drop.pos <= to) return null;
   const content = !items ? Fragment.fromArray(nodes) : whole ? Fragment.from(parent) : Fragment.from(fittingType(parent, Fragment.fromArray(nodes)).create(parent.attrs, nodes));
   const $drop = doc.resolve(drop.pos);
   if (!$drop.parent.canReplace($drop.index(), $drop.index(), content)) return null;
-  const $start = doc.resolve(from);
-  const emptied = whole ? $start : $from;
-  if (!emptied.parent.canReplace(emptied.index(), emptied.index() + (whole ? 1 : nodes.length), Fragment.empty)) return null;
-  const transaction = state.tr.delete(from, to);
+  const $out = doc.resolve(out.from);
+  const removed = whole || widened ? 1 : nodes.length;
+  if (!$out.parent.canReplace($out.index(), $out.index() + removed, Fragment.empty)) return null;
+  const transaction = state.tr.delete(out.from, out.to);
   const at = transaction.mapping.map(drop.pos, 1);
   transaction.insert(at, content);
   const inside = items ? at + 1 : at;
   transaction.setMeta(listFoldsKey, { moved: { from: run.from, to: run.to, insertAt: inside } } satisfies FoldMeta);
   const steps = transaction.steps.length;
   // The later join first, so the earlier position still holds.
-  const seams = [transaction.mapping.slice(0, 1).map(from), at + content.size, at];
+  const seams = [transaction.mapping.map(out.from), at + content.size, at];
   for (const seam of [...new Set(seams)].sort((a, b) => b - a)) joinListsAt(transaction, transaction.mapping.slice(steps).map(seam));
   const landed = transaction.mapping.slice(steps).map(inside);
   const end = landed + (items ? nodes.reduce((size, node) => size + node.nodeSize, 0) : content.size);
@@ -110,6 +125,7 @@ export function moveInlineImage(state: EditorState, position: number, gap: numbe
   if (!image) return null;
   const paragraph = state.schema.nodes.paragraph!.create(null, image);
   const $gap = state.doc.resolve(gap);
+  if (gap === 0 && isFrontmatter(state.doc.firstChild)) return null;
   if (!$gap.parent.canReplaceWith($gap.index(), $gap.index(), paragraph.type)) return null;
   const transaction = state.tr.delete(position, position + image.nodeSize);
   const at = transaction.mapping.map(gap, 1);

@@ -1,8 +1,8 @@
 /**
  * Moving blocks in the visual engine (spec R-FMT-15, R-FMT-16, R-BLK-19):
  * the block around the caret, the selected list items, or the blocks a box
- * selected together (block-selection.ts), move one step up or down, or to a
- * dropped position. A list item moves among its siblings, never
+ * selected together (block-selection.ts), move one step up or down (a drag's
+ * drop is block-move.ts's). A list item moves among its siblings, never
  * taking the whole list along at an edge and never joining two lists; where
  * the host folds lists (list-folds.ts), at the edge of a nested list it steps
  * into the neighbouring parent's nested list, staying within its top-level
@@ -67,7 +67,7 @@ const offsetOf = (parent: PmNode, index: number) => {
  * before child `target` (or at the end when `target` is the child count),
  * keeping the selection on what moved.
  */
-function moveChildren(state: EditorState, group: Group, target: number, selectMoved = false): Transaction | null {
+function moveChildren(state: EditorState, group: Group, target: number): Transaction | null {
   const { parent, parentStart, first, last } = group;
   if (target >= first && target <= last + 1) return null;
   const from = parentStart + offsetOf(parent, first);
@@ -79,9 +79,7 @@ function moveChildren(state: EditorState, group: Group, target: number, selectMo
   // A moved item keeps its fold (list-folds.ts).
   transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt } } satisfies FoldMeta);
   const selection = state.selection;
-  if (selectMoved && first === last) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, insertAt));
-  } else if (selection instanceof BlockSelection) {
+  if (selection instanceof BlockSelection) {
     transaction.setSelection(movedBlocks(transaction, selection, from, insertAt));
   } else if (selection instanceof NodeSelection) {
     transaction.setSelection(NodeSelection.create(transaction.doc, insertAt + (selection.from - from)));
@@ -170,24 +168,3 @@ function moveBlock(state: EditorState, dispatch: Dispatch, direction: -1 | 1, ou
 
 export const moveBlockUp = (state: EditorState, dispatch: Dispatch, outline = false) => moveBlock(state, dispatch, -1, outline);
 export const moveBlockDown = (state: EditorState, dispatch: Dispatch, outline = false) => moveBlock(state, dispatch, 1, outline);
-
-/**
- * Move the block (or list item) at `position` so it sits before the sibling at
- * `targetPosition`, or after it when `after`. Both must share a parent: a
- * list item never leaves its list. When the selection spans several siblings
- * including this one (list items selected together), they all move.
- */
-export function moveBlockTo(state: EditorState, dispatch: Dispatch, position: number, targetPosition: number, after: boolean): boolean {
-  const $at = state.doc.resolve(position);
-  const $target = state.doc.resolve(targetPosition);
-  if ($at.parent !== $target.parent || $at.depth !== $target.depth) return false;
-  const index = $at.index();
-  const selected = selectedGroup(state);
-  const group: Group = selected && selected.parent === $at.parent && selected.first <= index && index <= selected.last
-    ? selected
-    : { parent: $at.parent, parentStart: $at.start(), first: index, last: index, depth: $at.depth };
-  const transaction = moveChildren(state, group, $target.index() + (after ? 1 : 0), true);
-  if (!transaction) return false;
-  dispatch?.(transaction);
-  return true;
-}

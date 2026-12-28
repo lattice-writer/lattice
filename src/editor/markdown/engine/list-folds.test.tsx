@@ -93,7 +93,7 @@ describe("list folds", () => {
     await waitFor(() => expect(item("a")).toBeTruthy());
     const before = editor.state.selection.toJSON();
     fireEvent.mouseDown(item("a"), { clientX: 10, clientY: 10 });
-    fireEvent.pointerMove(window, { clientX: 10, clientY: 60 });
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 60, buttons: 1 });
     fireEvent.pointerUp(window, { clientX: 10, clientY: 60 });
     await settle();
     expect(item("a").getAttribute("data-lx-fold")).toBe("open");

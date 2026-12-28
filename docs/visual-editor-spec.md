@@ -1810,8 +1810,9 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
   block in the same container. The viewport is preserved through deferred publication, and a line
   added below the fold is revealed with about 40 px of breathing room.
 - A click on a grip selects its block and opens a menu: Duplicate, Turn into (text blocks and
-  lists), Select whole list (on an item), Delete. Delete also removes a list or container it
-  would leave empty.
+  lists), Select whole list (on an item), Select whole quote, callout or fold (on a block inside
+  one), Delete. Delete also removes a list or container it would leave empty, and so does a drag
+  that takes the only block out of one. A page zoomed into a list item drops only inside it.
 - A drag starts after 4 px, from a grip, a bullet, a task box, an image or an HTML block's label.
   It shows a ghost that keeps the source font metrics, and a drop line, rendered outside the
   clipped viewport, at the gap the pointer's height picks and the level its sideways move picks.
@@ -1820,7 +1821,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
   or a cancelled pointer moves nothing. One drag is one undo step.
 - After a move every block is in the file once, and nothing but the moved block, its place's
   prefixes and markers, ordered numbers and the blank lines around it is rewritten. Inside a
-  callout or fold the moved container may be rewritten by the serializer.
+  callout or fold the moved container may be rewritten by the serializer, as may the line of text
+  an image is dragged out of.
 - Delete removes a node-selected block.
 
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`; `src/editor/markdown/engine/block-controls-placement.test.tsx`; `src/editor/markdown/engine/block-drag.test.tsx`; `src/editor/markdown/engine/block-move.bounded.test.ts`.

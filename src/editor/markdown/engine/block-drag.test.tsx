@@ -4,12 +4,14 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { NodeSelection } from "@tiptap/pm/state";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
+import { runAt } from "./block-move";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
+import { zoomTo } from "./list-zoom";
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tauri-apps/api/core")>()), invoke: vi.fn() }));
 
@@ -51,7 +53,7 @@ describe("dragging a block", () => {
     const onChange = renderEditor("First\n\nSecond\n\nThird");
     place();
     fireEvent.pointerDown(await gripAt(110), { button: 0, clientX: 60, clientY: 110 });
-    fireEvent.pointerMove(window, { clientX: 60, clientY: 208 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 208, buttons: 1 });
     expect(document.querySelector<HTMLElement>(".lx-md-drop-line")!.hidden).toBe(false);
     if (end === "Escape") fireEvent.keyDown(window, { key: "Escape" });
     else fireEvent.pointerCancel(window);
@@ -67,7 +69,7 @@ describe("dragging a block", () => {
     const blocks = place();
     const frame = await waitFor(() => blocks[2]!.querySelector<HTMLElement>(".lx-md-image-frame") ?? Promise.reject(new Error("not drawn")));
     fireEvent.pointerDown(frame, { button: 0, clientX: 150, clientY: 190 });
-    fireEvent.pointerMove(window, { clientX: 150, clientY: 92 });
+    fireEvent.pointerMove(window, { clientX: 150, clientY: 92, buttons: 1 });
     fireEvent.pointerUp(window, { clientX: 150, clientY: 92 });
     await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("![A plot](plot.png)\n\nFirst\n\nSecond"));
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -86,11 +88,160 @@ describe("dragging a block", () => {
     setRect(surface().querySelector("ul")!, new DOMRect(100, 100, 400, 60));
     const box = items[0]!.querySelector<HTMLInputElement>("input")!;
     fireEvent.pointerDown(box, { button: 0, clientX: 125, clientY: 110 });
-    fireEvent.pointerMove(window, { clientX: 125, clientY: 170 });
+    fireEvent.pointerMove(window, { clientX: 125, clientY: 170, buttons: 1 });
     fireEvent.pointerUp(window, { clientX: 125, clientY: 170 });
     fireEvent.click(box);
     await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("- [ ] two\n- [ ] one"));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+const nodePos = (editor: Editor, text: string) => {
+  let found = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (found < 0 && node.isTextblock && node.textContent === text) found = pos;
+    return found < 0;
+  });
+  return found;
+};
+
+const dragTo = (from: Element, start: { clientX: number; clientY: number }, end: { clientX: number; clientY: number }) => {
+  fireEvent.pointerDown(from, { button: 0, ...start });
+  fireEvent.pointerMove(window, { ...end, buttons: 1 });
+  fireEvent.pointerUp(window, end);
+};
+
+const imageFrame = (within: Element) => waitFor(() => within.querySelector<HTMLElement>(".lx-md-image-frame") ?? Promise.reject(new Error("not drawn")));
+
+// LATT-967's brief: "图片和 HTML 整块可拖", "列表项里的内容块可以拖进拖出".
+describe("where a dragged block lands", () => {
+  it("takes an emptied quote with the only image in it", async () => {
+    const onChange = renderEditor("First\n\n> ![A plot](plot.png)");
+    const blocks = place();
+    dragTo(await imageFrame(blocks[1]!), { clientX: 150, clientY: 150 }, { clientX: 150, clientY: 92 });
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("![A plot](plot.png)\n\nFirst"));
+  });
+
+  it("takes an image out of a table cell and leaves the cell", async () => {
+    renderEditor("First\n\n| head |\n| --- |\n| ![A plot](plot.png) |");
+    const blocks = place();
+    dragTo(await imageFrame(blocks[1]!), { clientX: 150, clientY: 150 }, { clientX: 150, clientY: 92 });
+    const { doc } = surface().editor.state;
+    expect(doc.child(0).firstChild?.type.name).toBe("image");
+    expect(doc.child(2).type.name).toBe("table");
+    expect(doc.child(2).textContent).toBe("head");
+  });
+
+  it("keeps a numbered list its own list when dropped beside a bulleted one", async () => {
+    const onChange = renderEditor("- one\n- two\n\nBetween\n\n1. a\n2. b");
+    const blocks = place();
+    [...surface().querySelectorAll("li")].forEach((item, index) => {
+      const top = index < 2 ? 100 + index * 14 : 180 + (index - 2) * 14;
+      setRect(item, new DOMRect(120, top, 380, 14));
+      setRect(item.querySelector("p")!, new DOMRect(120, top, 380, 14));
+    });
+    dragTo(await gripAt(184, "Select numbered list"), { clientX: 60, clientY: 184 }, { clientX: 60, clientY: blocks[0]!.getBoundingClientRect().top - 12 });
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("1. a\n2. b\n\n- one\n- two\n\nBetween"));
+  });
+
+  it("stays inside the item the page is zoomed into", async () => {
+    renderEditor("- top\n\n  first\n\n  second\n\n- other", { folds: [], onChange: vi.fn(), onZoom: vi.fn() });
+    const { editor } = surface();
+    act(() => { zoomTo(editor.view, 1); });
+    setRect(surface(), new DOMRect(100, 80, 400, 400));
+    setRect(surface().querySelector("ul")!, new DOMRect(100, 100, 400, 108));
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(100, 100, 400, 108));
+    const lines = [...item.querySelectorAll("p")];
+    lines.forEach((line, index) => setRect(line, new DOMRect(100, 100 + index * 40, 400, 28)));
+    dragTo(await gripAt(150), { clientX: 60, clientY: 150 }, { clientX: 60, clientY: 260 });
+    const top = editor.state.doc.child(0).child(0);
+    expect(top.textContent).toBe("topsecondfirst");
+  });
+
+  it("chooses the level from the right edge in right-to-left text", async () => {
+    renderEditor("- item\n\nMoved");
+    surface().style.direction = "rtl";
+    setRect(surface(), new DOMRect(100, 80, 400, 400));
+    setRect(surface().querySelector("ul")!, new DOMRect(100, 100, 400, 28));
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(100, 100, 370, 28));
+    setRect(item.querySelector("p")!, new DOMRect(100, 100, 370, 28));
+    setRect(surface().children[1]!, new DOMRect(100, 140, 400, 28));
+    dragTo(await gripAt(150), { clientX: 540, clientY: 150 }, { clientX: 510, clientY: 130 });
+    expect(surface().editor.state.doc.child(0).child(0).textContent).toBe("itemMoved");
+  });
+
+  // The move is written from the file as it is; an edit still waiting to be published would make it rewrite the quote.
+  it("publishes a waiting edit first, so a move inside a quote keeps a table's padding", async () => {
+    const table = "> | Name   |   Score |\n> |:-------|--------:|\n> | delta  |       1 |";
+    const onChange = renderEditor(`${table}\n>\n> ![A plot](plot.png)\n\nTail`);
+    const blocks = place();
+    const frame = await imageFrame(blocks[0]!);
+    const quote = blocks[0]!;
+    setRect(quote.querySelector("table")!.closest("blockquote > *")!, new DOMRect(120, 100, 380, 12));
+    setRect(frame.closest("blockquote > *")!, new DOMRect(120, 114, 380, 14));
+    const { editor } = surface();
+    act(() => { editor.commands.insertContentAt(editor.state.doc.content.size - 1, "s"); });
+    dragTo(frame, { clientX: 150, clientY: 120 }, { clientX: 150, clientY: 101 });
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(`> ![A plot](plot.png)\n>\n${table}\n\nTails`));
+  });
+});
+
+// LATT-967's brief: "按 Esc 或指针被取消时不移动任何东西", and nothing else on the page is affected by giving a drag up.
+describe("giving a drag up", () => {
+  const start = async () => {
+    renderEditor("First\n\nSecond");
+    place();
+    fireEvent.pointerDown(await gripAt(110), { button: 0, clientX: 60, clientY: 110 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 168, buttons: 1 });
+  };
+  const nextClick = () => {
+    const button = document.body.appendChild(document.createElement("button"));
+    const clicked = vi.fn();
+    button.addEventListener("click", clicked);
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.pointerUp(button);
+    fireEvent.click(button);
+    button.remove();
+    return clicked;
+  };
+
+  it("leaves the next click alone after a cancelled pointer", async () => {
+    await start();
+    fireEvent.pointerCancel(window);
+    expect(nextClick()).toHaveBeenCalled();
+  });
+
+  it("takes the click of the button still held at Escape, and no later one", async () => {
+    await start();
+    fireEvent.keyDown(window, { key: "Escape" });
+    const held = vi.fn();
+    window.addEventListener("click", held, { once: true });
+    fireEvent.pointerUp(window);
+    fireEvent.click(document.body);
+    expect(held).not.toHaveBeenCalled();
+    window.removeEventListener("click", held);
+    expect(nextClick()).toHaveBeenCalled();
+  });
+
+  it("forgets a release that never arrived", async () => {
+    await start();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(nextClick()).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a press with Control held", { ctrlKey: true }, 1],
+    ["a release that never arrives", {}, 0],
+  ])("drags nothing after %s", async (_name, press, buttons) => {
+    renderEditor("First\n\n![A plot](plot.png)");
+    const blocks = place();
+    fireEvent.pointerDown(await imageFrame(blocks[1]!), { button: 0, clientX: 150, clientY: 150, ...press });
+    fireEvent.pointerMove(window, { clientX: 150, clientY: 92, buttons });
+    expect(document.querySelector(".lx-md-drag-ghost, .lx-md-drop-line")?.matches(".lx-md-drag-ghost") ?? false).toBe(false);
+    fireEvent.pointerUp(window, { clientX: 150, clientY: 92 });
+    expect(surface().editor.state.doc.child(0).textContent).toBe("First");
   });
 });
 
@@ -146,6 +297,42 @@ describe("the grip's menu", () => {
     pick("Turn into…");
     pick("Heading 2");
     await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("First\n\n## Second"));
+  });
+
+  it("selects the whole quote from a block inside it", async () => {
+    renderEditor("> one\n>\n> two");
+    setRect(surface(), new DOMRect(100, 80, 400, 400));
+    setRect(surface().children[0]!, new DOMRect(100, 100, 400, 68));
+    [...surface().querySelectorAll("blockquote > p")].forEach((line, index) => setRect(line, new DOMRect(120, 100 + index * 40, 380, 28)));
+    pressGrip(await gripAt(150));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select whole quote" }));
+    expect((surface().editor.state.selection as NodeSelection).node?.type.name).toBe("blockquote");
+  });
+
+  it("gives the list of types the keyboard", async () => {
+    await open("First\n\nSecond", 150);
+    const turn = screen.getByRole("menuitem", { name: "Turn into…" });
+    act(() => turn.focus());
+    fireEvent.keyDown(turn, { key: "Enter" });
+    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menuitem"));
+    expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+  });
+
+  // Items selected in one copy are not selected in the other.
+  it("duplicates into blocks of their own", async () => {
+    await open("> - a\n> - b", 110);
+    pick("Duplicate");
+    const { editor } = surface();
+    const item = (copy: number) => {
+      const found: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "listItem") found.push(pos);
+      });
+      return found[copy * 2]!;
+    };
+    act(() => { editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, nodePos(editor, "a") + 1, nodePos(editor, "b") + 2))); });
+    const run = runAt(editor.state, item(1));
+    expect([run.first, run.last]).toEqual([0, 0]);
   });
 
   it("offers a list's whole list actions from its first row", async () => {

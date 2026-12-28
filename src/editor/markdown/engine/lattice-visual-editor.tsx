@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { Extension, type EditorOptions } from "@tiptap/core";
+import type { EditorOptions } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -35,6 +35,7 @@ import type { ImeGuard } from "./engine-keymap";
 import { MathMacrosContext } from "./engine-node-views";
 import { editorExtensions, readingExtensions } from "./editor-extensions";
 import { useRawBlockLabels } from "./raw-block-labels";
+import { attachHost, hostHistory, hostOf } from "./host-history";
 import { adoptNodes, openMarkdown, serializeMarkdown, type MarkdownBaseline } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
@@ -394,31 +395,6 @@ function notifyConflict(host: Host, draft: string) {
   });
 }
 
-/** The host this editor instance serves, installed once the editor exists (see the load effect). */
-type HostStorage = { host: Host | null };
-const hostOf = (editor: Editor | null | undefined) => (
-  (editor?.storage as unknown as { latticeHost?: HostStorage } | undefined)?.latticeHost?.host ?? null
-);
-
-function attachHost(editor: Editor, host: Host) {
-  (editor.storage as unknown as { latticeHost: HostStorage }).latticeHost.host = host;
-}
-
-/** History belongs to the host: undo and redo publish the pending edit, then ask the host. */
-const HostHistory = Extension.create<object, HostStorage>({
-  name: "latticeHost",
-  addStorage: () => ({ host: null }),
-  addKeyboardShortcuts() {
-    const delegate = (command: "onUndo" | "onRedo") => () => {
-      const host = this.storage.host;
-      if (!host) return false;
-      publishPending(host);
-      return host.props[command]();
-    };
-    return { "Mod-z": delegate("onUndo"), "Mod-Shift-z": delegate("onRedo"), "Mod-y": delegate("onRedo") };
-  },
-});
-
 /** ProseMirror props for the writing surface: its accessible role, and link opening. */
 function surfaceProps(label: string): EditorOptions["editorProps"] {
   return {
@@ -430,7 +406,7 @@ function surfaceProps(label: string): EditorOptions["editorProps"] {
       // opens its page (R-INL-6). Handled on the DOM click, not ProseMirror's
       // position-mapped click, so it never depends on layout.
       click: (view, event) => {
-        const host = hostOf((view.dom as HTMLElement & { editor?: Editor }).editor);
+        const host = hostOf<Host>((view.dom as HTMLElement & { editor?: Editor }).editor);
         if (!host || event.shiftKey || event.altKey || window.getSelection()?.isCollapsed === false) return false;
         const target = event.target as HTMLElement | null;
         const wiki = target?.closest?.("[data-lattice-wiki]");
@@ -452,12 +428,12 @@ function surfaceProps(label: string): EditorOptions["editorProps"] {
       // IME: never publish or hand the document away mid-composition, and apply
       // canonical text that arrived during it once the composition ends.
       compositionstart: (view) => {
-        const host = hostOf((view.dom as HTMLElement & { editor?: Editor }).editor);
+        const host = hostOf<Host>((view.dom as HTMLElement & { editor?: Editor }).editor);
         if (host) host.composing = true;
         return false;
       },
       compositionend: (view) => {
-        const host = hostOf((view.dom as HTMLElement & { editor?: Editor }).editor);
+        const host = hostOf<Host>((view.dom as HTMLElement & { editor?: Editor }).editor);
         // The committing Enter can follow in the same turn (WebKit); the keymap swallows it.
         if (host) host.ime.composingUntil = performance.now() + 50;
         // WebKit can deliver the committing transaction right after compositionend.
@@ -533,7 +509,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
   });
   const [chrome] = useState(() => createChrome(props));
   // Extensions are read once, when the editor is created; labels are fixed then.
-  const [extensions] = useState(() => editorExtensions(labels, ime, chrome, HostHistory));
+  const [extensions] = useState(() => editorExtensions(labels, ime, chrome, hostHistory(publishPending)));
   const [reading] = useState(() => () => readingExtensions(labels, ime));
 
   // A large read-only document opens passive until the reader asks for the complete editor (R-PERF-1–3).
@@ -606,7 +582,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
     const current = host.current;
     current.editor = editor;
     if (!editor || editor.isDestroyed) return;
-    attachHost(editor, current);
+    attachHost(editor, current, publishPending);
     if (current.baseline) current.baseline = rebindBaseline(current.baseline, editor);
     if (current.path !== activePath) {
       // Publish the previous file's pending edit through the previous file's publisher.

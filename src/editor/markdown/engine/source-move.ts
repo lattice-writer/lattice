@@ -149,14 +149,22 @@ function renumber(lines: Line[], before: PmNode, after: PmNode): void {
 function* spliced(lines: readonly Line[], from: number, to: number, at: number, block: readonly Line[], prefix: string, loose: boolean): Generator<Line[]> {
   const gap: Line = { text: prefix.trimEnd() };
   const isBlank = (line: Line | undefined) => !!line && BLANK.test(line.text);
-  for (const drop of [true, false]) {
+  // One blank line goes with the removed lines, else both (two lists they stood between become one), else none.
+  for (const drop of [1, 2, 0]) {
     for (const before of [loose, !loose]) {
       for (const after of [loose, !loose]) {
         let low = from;
         let high = to + 1;
         // One of the blank lines the removal leaves doubled, or trailing, goes with it.
-        if (drop && isBlank(lines[high]) && (low === 0 || isBlank(lines[low - 1]))) high += 1;
-        else if (drop && isBlank(lines[low - 1]) && !lines.slice(high).some((line) => line.text !== "")) low -= 1;
+        if (drop === 2) {
+          if (!isBlank(lines[high]) || !isBlank(lines[low - 1])) continue;
+          high += 1;
+          low -= 1;
+        } else if (drop && isBlank(lines[high]) && (low === 0 || isBlank(lines[low - 1]))) {
+          // At the end of a quote it is the quote's own `>` line that goes, not the line closing the quote.
+          if (low > 0 && lines[low - 1]!.text.length > lines[high]!.text.length) low -= 1;
+          else high += 1;
+        } else if (drop && isBlank(lines[low - 1]) && !lines.slice(high).some((line) => line.text !== "")) low -= 1;
         const rest = [...lines.slice(0, low), ...lines.slice(high)];
         const where = at >= high ? at - (high - low) : Math.min(at, low);
         const insert = [...block];
@@ -186,6 +194,9 @@ export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generat
   const move = moves.get(after);
   if (!move) return;
   const { before, moved } = move;
+  // A move among the page's own blocks is left to the serializer, which keeps each block's bytes without a second read.
+  const kept = new Set(before.children);
+  if (after.children.every((block) => kept.has(block))) return;
   const body = baseline.entries.map((entry) => entry.gapBefore + entry.source).join("") + baseline.trailing;
   const lines: Line[] = body.split("\n").map((text) => ({ text }));
   const placed = new Map<PmNode, Placed>();

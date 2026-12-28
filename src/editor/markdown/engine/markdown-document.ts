@@ -381,7 +381,10 @@ function serializeMoved(doc: PmNode, baseline: MarkdownBaseline): SerializedMark
   // Empty paragraphs have no Markdown.
   const written = (nodes: readonly PmNode[]) => semanticKey(nodes.filter((node) => node.type.name !== "paragraph" || node.childCount > 0));
   let expected: string | null = null;
+  const tried = new Set<string>();
   for (const body of movedBodies(doc, baseline)) {
+    if (tried.has(body)) continue;
+    tried.add(body);
     expected ??= written(doc.children);
     const { entries, trailing, labels } = parseBlocks(body, doc.type.schema, "", true, baseline.options);
     if (written(entries.map((entry) => entry.node)) !== expected) continue;

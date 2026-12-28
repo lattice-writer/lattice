@@ -11,16 +11,23 @@ import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../components/ui/dropdown-menu";
+import { isContainer } from "../block-move";
 import { isItem, isList } from "../list-fold-model";
+import { emptiedRange } from "../list-relocate";
 import { TOOLBAR_BLOCK_TYPES } from "./selection-toolbar-items";
 import { turnBlockInto } from "./selection-toolbar";
+
+/** The list of types replaces the focused item, and nothing else in a non-modal menu takes the focus. */
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /** A copy of the node at `position` right after it; a list takes copies of its items at its end, since two lists side by side are one. */
 function duplicateAt(editor: Editor, position: number): void {
   const node = editor.state.doc.nodeAt(position);
   if (!node) return;
   const at = isList(node) ? position + node.nodeSize - 1 : position + node.nodeSize;
-  const content = isList(node) ? node.content : Fragment.from(node);
+  // Fresh nodes: a drag and its source move tell blocks apart by object.
+  const copy = editor.schema.nodeFromJSON(node.toJSON());
+  const content = isList(node) ? copy.content : Fragment.from(copy);
   const transaction = editor.state.tr.insert(at, content);
   transaction.setSelection(NodeSelection.create(transaction.doc, at));
   editor.view.dispatch(transaction.scrollIntoView());
@@ -29,19 +36,13 @@ function duplicateAt(editor: Editor, position: number): void {
 /** Delete the node at `position`, and with it any list or container it leaves empty. */
 function deleteAt(editor: Editor, position: number): void {
   const { doc } = editor.state;
-  let from = position;
-  let node = doc.nodeAt(position);
+  const node = doc.nodeAt(position);
   if (!node) return;
-  let $at = doc.resolve(from);
-  while ($at.depth > 0 && $at.parent.childCount === 1 && !$at.parent.canReplace(0, 1, Fragment.empty)) {
-    node = $at.parent;
-    from = $at.before();
-    $at = doc.resolve(from);
-  }
+  const { from, to } = emptiedRange(doc, position, position + node.nodeSize);
   // The page keeps a line to write on.
-  const transaction = $at.depth === 0 && doc.childCount === 1
-    ? editor.state.tr.replaceWith(from, from + node.nodeSize, editor.schema.nodes.paragraph!.create())
-    : editor.state.tr.delete(from, from + node.nodeSize);
+  const transaction = from === 0 && to === doc.content.size
+    ? editor.state.tr.replaceWith(from, to, editor.schema.nodes.paragraph!.create())
+    : editor.state.tr.delete(from, to);
   transaction.setSelection(Selection.near(transaction.doc.resolve(Math.min(from, transaction.doc.content.size))));
   editor.view.dispatch(transaction.scrollIntoView());
 }
@@ -52,6 +53,15 @@ function listAround(doc: PmNode, position: number): number | null {
   if (node && isList(node)) return position;
   if (!isItem(node)) return null;
   return doc.resolve(position).before();
+}
+
+/** The nearest quote, callout or fold around the block at `position`. */
+function containerAround(doc: PmNode, position: number): { pos: number; node: PmNode } | null {
+  const $at = doc.resolve(position);
+  for (let depth = $at.depth; depth > 0; depth -= 1) {
+    if (isContainer($at.node(depth))) return { pos: $at.before(depth), node: $at.node(depth) };
+  }
+  return null;
 }
 
 /** Text a block type can be given: a paragraph, heading, list, quote or code, not an image, table or kept source. */
@@ -73,6 +83,9 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
   const node = editor.state.doc.nodeAt(position);
   const list = listAround(editor.state.doc, position);
   if (!node) return null;
+  const around = containerAround(editor.state.doc, position);
+  const wholeAround = !around ? null : around.node.type.name === "blockquote" ? t`Select whole quote`
+    : around.node.attrs.name === "Callout" ? t`Select whole callout` : t`Select whole fold`;
   const select = (at: number) => editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)));
   return (
     <DropdownMenu open modal={false} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -88,8 +101,8 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
         }}
       >
         {types
-          ? TOOLBAR_BLOCK_TYPES.map((type) => (
-            <DropdownMenuItem key={type.id} onSelect={() => turnBlockInto(editor, type.id)}>{i18n._(type.label)}</DropdownMenuItem>
+          ? TOOLBAR_BLOCK_TYPES.map((type, index) => (
+            <DropdownMenuItem key={type.id} ref={index === 0 ? focusOnMount : undefined} onSelect={() => turnBlockInto(editor, type.id)}>{i18n._(type.label)}</DropdownMenuItem>
           ))
           : (
             <>
@@ -105,6 +118,7 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
                 </DropdownMenuItem>
               )}
               {list !== null && list !== position && <DropdownMenuItem onSelect={() => select(list)}>{t`Select whole list`}</DropdownMenuItem>}
+              {around && <DropdownMenuItem onSelect={() => select(around.pos)}>{wholeAround}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => deleteAt(editor, position)}>{t`Delete`}</DropdownMenuItem>
             </>

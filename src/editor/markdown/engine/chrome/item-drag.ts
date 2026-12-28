@@ -9,18 +9,20 @@
  *
  * The drop line shows where the blocks land (drop-slots.ts): the pointer's
  * height picks the gap, its sideways move from where the block was picks the
- * level, and the line starts at that level's left edge. Near the pane's top or
+ * level, and the line starts at that level's edge. Near the pane's top or
  * bottom the page scrolls. Escape, a lost window or a cancelled pointer moves
  * nothing.
  */
+import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { BLOCK_MOVE, moveInlineImage, moveRun, runAt } from "../block-move";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
+import { flushPendingEdit } from "../host-history";
 import { isItem, isList } from "../list-fold-model";
 import { rememberMove } from "../source-move";
 import { scrollerOf } from "../viewport-anchor";
-import { gapSlots, itemSlots, pickSlot, type Slot } from "./drop-slots";
+import { gapSlots, isRightToLeft, itemSlots, pickSlot, startEdge, type Slot } from "./drop-slots";
 
 /** A block the drag moves: its DOM, its position, and what kind it is; an `image` is one inside a line of text. */
 export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image" };
@@ -40,7 +42,9 @@ export function blockDragTarget(view: EditorView, position: number): DragTarget 
 /** An image alone on its line is dragged as that block; one among text leaves the line. */
 export function imageDragTarget(view: EditorView, position: number): DragTarget | null {
   const $at = view.state.doc.resolve(position);
-  if ($at.parent.type.name === "paragraph" && $at.parent.childCount === 1) return blockDragTarget(view, $at.before());
+  // A table cell keeps its line, so its image leaves it as one among text does.
+  const alone = $at.parent.type.name === "paragraph" && $at.parent.childCount === 1 && !["tableCell", "tableHeader"].includes($at.node($at.depth - 1).type.name);
+  if (alone) return blockDragTarget(view, $at.before());
   const element = view.nodeDOM(position);
   return element instanceof HTMLElement ? { element, position, kind: "image" } : null;
 }
@@ -62,14 +66,30 @@ function swallowClick(): void {
   setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 }
 
+/** A drag given up with the button still held: its release must not click what it was pressed on. */
+function swallowHeldRelease(): void {
+  const disarm = () => {
+    window.removeEventListener("pointerup", release, true);
+    window.removeEventListener("pointerdown", disarm, true);
+  };
+  const release = () => {
+    disarm();
+    swallowClick();
+  };
+  window.addEventListener("pointerup", release, true);
+  // A release that never arrived must not take the next click.
+  window.addEventListener("pointerdown", disarm, true);
+}
+
 /**
  * Follow the pointer from a press at `start` until its release. `finish` hears
  * whether the release ended a drag (the block moved if it was dropped on a
  * boundary) or was a click, which moved nothing. A cancelled press calls
  * nothing.
  */
-export function beginItemDrag(view: EditorView, target: DragTarget, start: { clientX: number; clientY: number }, finish: (dragged: boolean) => void): void {
-  if (dragging.has(view)) return;
+export function beginItemDrag(view: EditorView, target: DragTarget, start: { clientX: number; clientY: number; ctrlKey?: boolean }, finish: (dragged: boolean) => void): void {
+  // A Control-click opens the system menu on macOS, which keeps the release.
+  if (dragging.has(view) || start.ctrlKey) return;
   const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
   const scroller = scrollerOf(view.dom);
   const line = document.createElement("div");
@@ -81,7 +101,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   let pointer = { x: start.clientX, y: start.clientY };
   let scrolling: number | null = null;
   let captured: number | null = null;
-  const startLeft = (target.kind === "image" ? target.element.parentElement ?? target.element : target.element).getBoundingClientRect().left;
+  const startAt = startEdge((target.kind === "image" ? target.element.parentElement ?? target.element : target.element).getBoundingClientRect(), isRightToLeft(view));
   dragging.add(view);
   // An iframe's page takes the pointer's moves and its release from this one, from the press on.
   frame?.setAttribute("data-lx-item-pressed", "");
@@ -90,12 +110,12 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     if (view.isDestroyed || !ghost) return;
     const run = runAt(view.state, target.position);
     const node = view.state.doc.nodeAt(run.from);
-    const items = isList(view.state.doc.resolve(run.from).parent);
-    const lists = target.kind !== "image" && (items || (run.first === run.last && !!node && isList(node)));
+    const parent = view.state.doc.resolve(run.from).parent;
+    const list = target.kind === "image" ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
     const moved = target.kind === "image" ? { ...run, from: target.position, to: target.position } : run;
-    const slots = gapSlots(view, moved, lists);
-    if (lists) slots.push(...itemSlots(view, run));
-    slot = pickSlot(slots, pointer.y, startLeft + pointer.x - start.clientX);
+    const slots = gapSlots(view, moved, list);
+    if (list) slots.push(...itemSlots(view, run));
+    slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
     line.hidden = !slot;
     if (!slot) return;
     line.style.top = `${slot.y - 1}px`;
@@ -113,6 +133,11 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     scrolling = requestAnimationFrame(scrollFrame);
   };
   const move = (event: PointerEvent) => {
+    // The release was taken by something else (a system menu, another window).
+    if (event.buttons === 0) {
+      stop();
+      return;
+    }
     pointer = { x: event.clientX, y: event.clientY };
     if (!ghost && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < DRAG_THRESHOLD) return;
     if (!ghost) {
@@ -145,9 +170,9 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     line.remove();
     ghost?.remove();
   };
-  const cancel = () => {
-    // The button is still down: its release must not click what it was pressed on.
-    if (ghost) window.addEventListener("pointerup", swallowClick, { capture: true, once: true });
+  const cancel = (event: Event) => {
+    // A cancelled pointer releases nothing; Escape and a lost window leave the button down.
+    if (ghost && event.type !== "pointercancel") swallowHeldRelease();
     stop();
   };
   const release = () => {
@@ -166,7 +191,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
-    cancel();
+    cancel(event);
   };
   window.addEventListener("selectstart", hold, true);
   window.addEventListener("dragstart", hold, true);
@@ -179,6 +204,8 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
 }
 
 function drop(view: EditorView, target: DragTarget, slot: Slot): void {
+  // The move is written from the file as it now is (source-move.ts).
+  flushPendingEdit((view.dom as HTMLElement & { editor?: Editor }).editor);
   const before = view.state.doc;
   const transaction = target.kind === "image"
     ? (slot.drop.kind === "gap" ? moveInlineImage(view.state, target.position, slot.drop.pos) : null)
@@ -191,7 +218,7 @@ function drop(view: EditorView, target: DragTarget, slot: Slot): void {
 
 /**
  * What the drag carries on screen: every block selected together with the
- * pressed one, when it is one of them (as `moveBlockTo` moves them all), else
+ * pressed one, when it is one of them (as `runAt` moves them all), else
  * the pressed block alone.
  */
 function draggedElements(view: EditorView, target: DragTarget): HTMLElement[] {
