@@ -12,7 +12,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 /* eslint-disable react-refresh/only-export-components -- the figure decoration belongs with the view */
-import { useCallback, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
+import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
 /** Schemes that never reach the DOM as an image source. */
@@ -42,21 +43,6 @@ const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
 const MIN_WIDTH = 48;
 
 type Align = "left" | "center" | "right";
-
-/**
- * The width an image may be given: its line's, inside the padding. An image
- * is drawn no wider (`max-width: 100%`), so a width past it would only be a
- * stretch of the drag that changes nothing on screen.
- */
-function lineWidth(image: HTMLElement): number {
-  for (let line = image.parentElement; line; line = line.parentElement) {
-    const style = getComputedStyle(line);
-    if (style.display.startsWith("inline")) continue;
-    const width = line.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-    return width > 0 ? width : Number.POSITIVE_INFINITY;
-  }
-  return Number.POSITIVE_INFINITY;
-}
 
 /**
  * The box an image of `natural` size is drawn in, at its aspect ratio: the
@@ -86,49 +72,25 @@ export function ImageView(props: NodeViewProps) {
   const { nearViewport, viewportRef } = useNearViewport<HTMLSpanElement>();
   const image = useProjectImage(safe && authored ? authored : undefined, nearViewport);
   const [loaded, setLoaded] = useState(false);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
   const frame = useRef<HTMLSpanElement>(null);
   const frameRef = useCallback((element: HTMLSpanElement | null) => {
     frame.current = element;
     viewportRef(element);
   }, [viewportRef]);
-  const width = dragWidth ?? (typeof node.attrs.width === "number" ? node.attrs.width : null);
   const align = (node.attrs.align as Align | null) ?? "center";
+  const { dragged, grab } = useEdgeResize({
+    editor,
+    getPos,
+    box: frame,
+    minWidth: MIN_WIDTH,
+    centered: align === "center",
+    onResize: (size) => setNodeAttrs(editor, getPos, node, { width: size.width }),
+  });
+  const width = dragged?.width ?? (typeof node.attrs.width === "number" ? node.attrs.width : null);
   const editable = editor.isEditable;
   const alt = String(node.attrs.alt ?? "");
   const missing = !safe || !authored || image.targetExistence === "missing";
   const reserved = image.naturalSize ? reservedBox(image.naturalSize, width != null) : undefined;
-
-  const startResize = (side: "left" | "right", event: ReactPointerEvent) => {
-    const element = frame.current;
-    if (!element) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
-    const startWidth = element.getBoundingClientRect().width;
-    const available = lineWidth(element);
-    // The resize cursor stays on while the pointer is off the edge it pulls.
-    const surface = element.closest<HTMLElement>(".lx-md-editor");
-    surface?.setAttribute("data-image-resize", "");
-    let latest = startWidth;
-    const move = (moveEvent: PointerEvent) => {
-      const delta = (moveEvent.clientX - startX) * (side === "right" ? 1 : -1) * (align === "center" ? 2 : 1);
-      latest = Math.round(Math.min(available, Math.max(MIN_WIDTH, startWidth + delta)));
-      setDragWidth(latest);
-    };
-    const end = (endEvent: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      surface?.removeAttribute("data-image-resize");
-      setDragWidth(null);
-      // A drag the system takes away (a gesture, the window losing the pointer) leaves the width as it was.
-      if (endEvent.type === "pointerup" && Math.round(latest) !== Math.round(startWidth)) setNodeAttrs(editor, getPos, node, { width: latest });
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  };
 
   const setAlign = (next: Align) => {
     const value = next === "center" && node.attrs.align !== "center" ? null : next;
@@ -146,7 +108,7 @@ export function ImageView(props: NodeViewProps) {
         ref={frameRef}
         className="lx-md-image-frame"
         style={width ? { width: `${width}px` } : undefined}
-        data-resizing={dragWidth == null ? undefined : ""}
+        data-resizing={dragged ? "" : undefined}
         contentEditable={false}
       >
         {missing
@@ -206,8 +168,7 @@ export function ImageView(props: NodeViewProps) {
               </span>
               <ImageProperties {...props} />
             </span>
-            <span className="lx-md-resize-handle" data-side="left" onPointerDown={(event) => startResize("left", event)} aria-hidden="true" />
-            <span className="lx-md-resize-handle" data-side="right" onPointerDown={(event) => startResize("right", event)} aria-hidden="true" />
+            <ResizeHandles onGrab={grab} />
           </>
         )}
       </span>

@@ -13,6 +13,9 @@ const HTML_PREVIEW_SCROLLBAR_STYLES = `
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }`;
 
+/** The authored iframe over the whole frame, wherever its own style would put it. */
+const HTML_IFRAME_STYLES = "iframe{position:fixed!important;inset:0!important;width:100%;height:100%;margin:0!important;box-sizing:border-box!important}";
+
 function htmlPreviewProjectPath(target: string, documentPath: string): string | null {
   const rawPath = target.trim().split(/[?#]/, 1)[0];
   if (!rawPath || rawPath.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(rawPath)) return null;
@@ -57,14 +60,17 @@ export function referencedProjectResources(source: string, path: string): Set<st
  * relative links disabled, and bridge scripts for scrolling and zoom, since the
  * opaque-origin frame is otherwise unreachable from the host. An "embedded"
  * document (HTML inside a Markdown file) reports its content height instead,
- * so the host can size the frame to it and leave scrolling to the page.
+ * so the host can size the frame to it and leave scrolling to the page. An
+ * "iframe" document is one authored iframe, which fills a frame the host has
+ * sized as its source asks: its own size is left out, so a resize changes the
+ * host's box alone and never reloads the page in it.
  */
 export function buildPreviewDocument(
   source: string,
   path: string,
   resources: Map<string, string | null>,
   relativeLinkTitle: string,
-  mode: "page" | "embedded" = "page",
+  mode: "page" | "embedded" | "iframe" = "page",
   unreadableText: (projectPath: string) => string = (projectPath) => projectPath,
 ): string {
   const document = new DOMParser().parseFromString(source, "text/html");
@@ -112,6 +118,14 @@ export function buildPreviewDocument(
   isolatedBase.href = "about:blank";
   document.head.prepend(isolatedBase);
   if (mode === "page") inject(document.head, "style", "scrollbar", HTML_PREVIEW_SCROLLBAR_STYLES);
+  if (mode === "iframe") {
+    const frame = document.querySelector("iframe");
+    for (const side of ["width", "height"]) {
+      frame?.removeAttribute(side);
+      frame?.style.removeProperty(side);
+    }
+    inject(document.head, "style", "iframe", HTML_IFRAME_STYLES);
+  }
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const href = link.getAttribute("href")?.trim() ?? "";
     if (/^(?:#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(href)) continue;
@@ -124,7 +138,7 @@ export function buildPreviewDocument(
     // The load measure is sent at once: WebKit gives a frame out of view no animation frames, and print never scrolls to it.
     // html is measured by its own box: scrollHeight never drops below the frame, so a shrinking page would leave the frame tall.
     inject(document.body, "script", "height-bridge", `(()=>{let frame=0;const send=()=>{frame=0;const root=document.documentElement,body=document.body;const bottom=body.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(body).marginBottom)||0);parent.postMessage({type:${JSON.stringify(HTML_EMBED_HEIGHT)},height:Math.ceil(Math.max(root.getBoundingClientRect().height,bottom))},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("resize",schedule,{passive:true});window.addEventListener("load",send);new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
-  } else inject(document.body, "script", "scrollbar-bridge", `(()=>{const type=${JSON.stringify(HTML_PREVIEW_SCROLL)};const scrollType=${JSON.stringify(HTML_PREVIEW_SET_SCROLL_TOP)};const zoomType=${JSON.stringify(HTML_PREVIEW_SET_ZOOM)};let frame=0;const send=()=>{frame=0;const root=document.scrollingElement||document.documentElement;parent.postMessage({type,clientHeight:root.clientHeight,scrollHeight:root.scrollHeight,scrollTop:root.scrollTop},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});window.addEventListener("message",(event)=>{if(event.source!==parent||!event.data)return;const root=document.scrollingElement||document.documentElement;if(event.data.type===scrollType&&typeof event.data.scrollTop==="number")root.scrollTop=event.data.scrollTop;else if(event.data.type===zoomType&&typeof event.data.scale==="number"&&event.data.scale>0)document.documentElement.style.zoom=String(event.data.scale);else return;schedule()});new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
+  } else if (mode === "page") inject(document.body, "script", "scrollbar-bridge", `(()=>{const type=${JSON.stringify(HTML_PREVIEW_SCROLL)};const scrollType=${JSON.stringify(HTML_PREVIEW_SET_SCROLL_TOP)};const zoomType=${JSON.stringify(HTML_PREVIEW_SET_ZOOM)};let frame=0;const send=()=>{frame=0;const root=document.scrollingElement||document.documentElement;parent.postMessage({type,clientHeight:root.clientHeight,scrollHeight:root.scrollHeight,scrollTop:root.scrollTop},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});window.addEventListener("message",(event)=>{if(event.source!==parent||!event.data)return;const root=document.scrollingElement||document.documentElement;if(event.data.type===scrollType&&typeof event.data.scrollTop==="number")root.scrollTop=event.data.scrollTop;else if(event.data.type===zoomType&&typeof event.data.scale==="number"&&event.data.scale>0)document.documentElement.style.zoom=String(event.data.scale);else return;schedule()});new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
   return `<!doctype html>${document.documentElement.outerHTML}`;
   /* eslint-enable lingui/no-unlocalized-strings */
 }

@@ -27,6 +27,18 @@ describe("runnable HTML in Markdown", () => {
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
   });
 
+  // Intent: an embedded page is resized like an image; a page that reloaded with each drag would lose its state.
+  it("builds the same document for one iframe at any size, without the size in it", () => {
+    const build = (iframe: string) => buildPreviewDocument(iframe, "notes/a.md", new Map(), "no links", "iframe");
+    const html = build('<iframe src="https://example.com/plot" style="border: 0" width="640" height="380"></iframe>');
+    expect(build('<iframe src="https://example.com/plot" style="border: 0" width="100%" height="212"></iframe>')).toBe(html);
+    const frame = new DOMParser().parseFromString(html, "text/html").querySelector("iframe")!;
+    expect([frame.hasAttribute("width"), frame.hasAttribute("height")]).toEqual([false, false]);
+    expect(frame.getAttribute("style")).toContain("border: 0");
+    expect(build('<iframe src="https://example.com/plot" style="border: 0; width: 640px; height: 380px"></iframe>'))
+      .toBe(build('<iframe src="https://example.com/plot" style="border: 0; width: 100%; height: 212px"></iframe>'));
+  });
+
   it("opens only web and mail links the frame asks for", () => {
     expect(externalUrlFromFrameMessage({ type: HTML_PREVIEW_OPEN_EXTERNAL, href: "https://example.com/a" })?.hostname).toBe("example.com");
     expect(externalUrlFromFrameMessage({ type: HTML_PREVIEW_OPEN_EXTERNAL, href: "javascript:alert(1)" })).toBeNull();

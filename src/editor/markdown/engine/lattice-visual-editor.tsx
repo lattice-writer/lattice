@@ -47,6 +47,7 @@ import { TableControls } from "./views/table-controls";
 import { EngineChrome, EngineFindBar, createChrome } from "./chrome/engine-chrome";
 import { watchPointerHold, type PointerHold } from "../../../lib/pointer-hold";
 import { CANONICAL } from "./canonical-meta";
+import { replaceDocument } from "./replace-document";
 import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
 import "./lattice-visual-chrome.css";
@@ -231,38 +232,6 @@ function landOn(host: Host, range: { from: number; to: number }): boolean {
     if (!editor.isDestroyed) editor.view.dispatch(setRevealFlash(editor.view.state.tr, null));
   }, REVEAL_FLASH_MS);
   return true;
-}
-
-/**
- * Replace the editor's document without an undo step, an update event, or a
- * publication. Only the blocks that differ are replaced, so formulas and
- * images elsewhere stay mounted when canonical text comes back.
- */
-function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = false) {
-  const current = editor.state.doc;
-  let start = 0;
-  let from = 0;
-  while (start < current.childCount && start < doc.childCount && current.child(start).eq(doc.child(start))) {
-    from += current.child(start).nodeSize;
-    start += 1;
-  }
-  let end = 0;
-  let to = current.content.size;
-  let newTo = doc.content.size;
-  while (
-    end < current.childCount - start && end < doc.childCount - start
-    && current.child(current.childCount - 1 - end).eq(doc.child(doc.childCount - 1 - end))
-  ) {
-    to -= current.child(current.childCount - 1 - end).nodeSize;
-    newTo -= doc.child(doc.childCount - 1 - end).nodeSize;
-    end += 1;
-  }
-  if (start === current.childCount && start === doc.childCount) return;
-  const transaction = editor.state.tr.replaceWith(from, to, doc.slice(from, newTo).content);
-  // A first document opens with the caret at its start, as one read at creation does.
-  if (caretAtStart) transaction.setSelection(Selection.atStart(transaction.doc));
-  transaction.setMeta(CANONICAL, true).setMeta("addToHistory", false).setMeta("preventUpdate", true);
-  editor.view.dispatch(transaction);
 }
 
 /**

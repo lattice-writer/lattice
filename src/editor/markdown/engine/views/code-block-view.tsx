@@ -8,7 +8,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/
 import {
   CODE_LANGUAGES, codeLanguageLabel, metaTitle, metaWidth, rendersHtml, rendersMermaid, resolveCodeLanguage, withMetaTitle, withMetaWidth,
 } from "../code-languages";
+import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { MermaidDiagram } from "./mermaid-preview";
 import { deleteNode, Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
@@ -100,9 +101,10 @@ export function CodeBlockView(props: NodeViewProps) {
       </div>
       {preview && (
         <PreviewSurface
+          editor={editor}
+          getPos={getPos}
           title={title}
           width={metaWidth(meta)}
-          editable={editable}
           onResize={(width) => setMeta(withMetaWidth(meta, width))}
         >
           {html ? <HtmlSandboxFrame source={code} /> : <MermaidDiagram chart={code} />}
@@ -254,53 +256,33 @@ function CodeSettings({ title, onCommit }: { title: string; onCommit: (title: st
  * A rendered preview with its title attached, `w=<n>px` wide, resizable from
  * its left and right edges only; the new width is written when the drag ends.
  */
-function PreviewSurface({ title, width, editable, onResize, children }: {
+function PreviewSurface({ editor, getPos, title, width, onResize, children }: Pick<NodeViewProps, "editor" | "getPos"> & {
   title: string;
   width: number | null;
-  editable: boolean;
   onResize: (width: number) => void;
   children: React.ReactNode;
 }) {
   const surface = useRef<HTMLDivElement>(null);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const shown = dragWidth ?? width;
-  const startDrag = (side: "left" | "right", event: ReactPointerEvent) => {
-    const element = surface.current;
-    if (!element) return;
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = element.getBoundingClientRect().width;
-    const available = element.parentElement?.getBoundingClientRect().width || Number.POSITIVE_INFINITY;
-    let latest = startWidth;
-    const move = (moveEvent: PointerEvent) => {
-      const delta = (moveEvent.clientX - startX) * (side === "right" ? 2 : -2);
-      latest = Math.round(Math.min(available, Math.max(MIN_PREVIEW_WIDTH, startWidth + delta)));
-      setDragWidth(latest);
-    };
-    const end = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      setDragWidth(null);
-      if (Math.abs(latest - startWidth) >= 1) onResize(latest);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-  };
+  const { dragged, grab } = useEdgeResize({
+    editor,
+    getPos,
+    box: surface,
+    minWidth: MIN_PREVIEW_WIDTH,
+    centered: true,
+    onResize: (size) => onResize(size.width),
+  });
+  const shown = dragged?.width ?? width;
   return (
     <div
       ref={surface}
       className="lx-md-code-preview"
+      data-resizing={dragged ? "" : undefined}
       contentEditable={false}
       style={shown ? { width: `${shown}px` } as CSSProperties : undefined}
     >
       {title && <div className="lx-md-code-preview-title">{title}</div>}
       {children}
-      {editable && (
-        <>
-          <span className="lx-md-resize-handle" data-side="left" onPointerDown={(event) => startDrag("left", event)} aria-hidden="true" />
-          <span className="lx-md-resize-handle" data-side="right" onPointerDown={(event) => startDrag("right", event)} aria-hidden="true" />
-        </>
-      )}
+      {editor.isEditable && <ResizeHandles onGrab={grab} />}
     </div>
   );
 }

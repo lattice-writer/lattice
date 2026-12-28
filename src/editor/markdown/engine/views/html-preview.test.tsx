@@ -2,12 +2,14 @@
  * Block HTML in the visual editor (R-BLK-16): drawn from the sanitized markup,
  * its source shown while the caret is in it, and the file left byte for byte.
  * A block holding a script runs in the sandboxed frame an .html file previews
- * in instead (LATT-574, item 6).
+ * in instead (LATT-574, item 6). A block that is one iframe resizes from its
+ * edges as an image does, its new size goes into the source, and one undo
+ * takes the resize back, as asked for embedded pages.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
@@ -145,3 +147,101 @@ describe("HTML block preview", () => {
   });
 });
 
+describe("resizing an embedded page", () => {
+  const PAGE = `Results
+
+<iframe src="figures/cka-null.html" width="500" height="380" style="border:0"></iframe>
+
+After.
+`;
+  const frame = () => screen.getByTitle("HTML preview");
+  const box = () => document.querySelector<HTMLElement>(".lx-md-iframe")!;
+  const bars = () => [...document.querySelectorAll<HTMLElement>(".lx-md-iframe .lx-md-resize-handle")].map((bar) => bar.dataset.side);
+
+  /** Drag a bar of the page, laid out as `drawn` in a line `line` wide, by `dx` and `dy`. */
+  function drag(side: "left" | "right" | "bottom", dx: number, dy: number, { drawn = [500, 380], line = 500 } = {}) {
+    vi.spyOn(box(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, drawn[0], drawn[1]));
+    vi.spyOn(box().parentElement!, "clientWidth", "get").mockReturnValue(line);
+    fireEvent.pointerDown(box().querySelector(`[data-side="${side}"]`)!, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+  }
+
+  it.each([
+    // Centered, so 50 px at one edge is 100 px of width; the height keeps the page's proportions.
+    ["the right edge", "right", -50, 30, 'width="400" height="304"'],
+    ["the left edge", "left", 50, 0, 'width="400" height="304"'],
+    ["the bottom edge", "bottom", 40, -80, 'width="500" height="300"'],
+  ] as const)("writes the new size into the source from %s", async (_name, side, dx, dy, size) => {
+    const { onChange } = renderEditor(PAGE);
+    await screen.findByTitle("HTML preview");
+    expect(bars()).toEqual(["left", "right", "bottom"]);
+    const page = frame().getAttribute("srcdoc");
+    drag(side, dx, dy);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls.map(([text]) => text)).toEqual([PAGE.replace('width="500" height="380"', size)]);
+    // The page in the frame goes on running: it is not loaded again at its new size.
+    expect(frame().getAttribute("srcdoc")).toBe(page);
+  });
+
+  it("writes a page dragged to the whole line as 100%, in a list item too", async () => {
+    const text = `- A figure
+
+    <iframe src="figures/cka-null.html" width=300 style="border:0; height: 200px"></iframe>
+`;
+    const { onChange } = renderEditor(text);
+    await screen.findByTitle("HTML preview");
+    drag("right", 400, 0, { drawn: [300, 200], line: 450 });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"').replace("200px", "300px"));
+  });
+
+  it("goes back with one undo, straight after the drag, and keeps showing the page", async () => {
+    const onUndo = vi.fn(() => true);
+    const props = { activePath: "notes.md", onChangeMarkdown: vi.fn<Props["onChangeMarkdown"]>(() => true), onUndo, onRedo: () => true };
+    const view = render(<LatticeVisualMarkdownEditor text={PAGE} {...props} />);
+    await screen.findByTitle("HTML preview");
+    expect(surface()).not.toHaveFocus();
+    drag("right", -50, 0);
+    await waitFor(() => expect(props.onChangeMarkdown).toHaveBeenCalledTimes(1));
+    view.rerender(<LatticeVisualMarkdownEditor text={props.onChangeMarkdown.mock.lastCall![0]} {...props} />);
+    await waitFor(() => expect(box().style.width).toBe("400px"));
+
+    fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    view.rerender(<LatticeVisualMarkdownEditor text={PAGE} {...props} />);
+    await waitFor(() => expect(box()?.style.width).toBe("500px"));
+    expect(block()).toHaveAttribute("data-preview", "true");
+  });
+
+  it("stays the selected block when a page is added above it", async () => {
+    const pages = [1, 2, 3].map((page) => `<iframe src="figures/page-${page}.html" width="500" height="380"></iframe>
+`);
+    const props = { activePath: "notes.md", onChangeMarkdown: () => true, onUndo: () => true, onRedo: () => true };
+    const view = render(<LatticeVisualMarkdownEditor text={pages.slice(1).join("
+")} {...props} />);
+    await screen.findAllByTitle("HTML preview");
+    const { editor } = surface();
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, editor.state.doc.child(0).nodeSize)));
+    });
+    view.rerender(<LatticeVisualMarkdownEditor text={pages.join("
+")} {...props} />);
+    await waitFor(() => expect(editor.state.doc.childCount).toBe(3));
+    expect((editor.state.selection as NodeSelection).node.textContent).toContain("page-3.html");
+  });
+
+  it.each([
+    ["in a read-only view", PAGE, { editable: false }],
+    ["beside other markup", '<iframe src="figures/cka-null.html"></iframe><p>Caption</p>
+', {}],
+    ["inside a box of its own", '<div align="center"><iframe src="figures/cka-null.html"></iframe></div>
+', {}],
+    ["whose style limits its size", '<iframe src="figures/cka-null.html" style="width:100%; max-width:640px"></iframe>
+', {}],
+  ])("offers no bars on a page %s", async (_name, text, props) => {
+    renderEditor(text, props);
+    await screen.findByTitle("HTML preview");
+    expect(document.querySelector(".lx-md-resize-handle")).toBeNull();
+  });
+});

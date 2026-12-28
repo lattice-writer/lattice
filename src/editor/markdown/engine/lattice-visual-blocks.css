@@ -45,31 +45,6 @@
 .lx-md-editor .lx-md-block-actions [data-slot="icon-button"] { color: var(--lx-md-chrome-text); }
 .lx-md-editor .lx-md-block-actions [data-slot="icon-button"]:hover:not(:disabled) { color: var(--text-primary); }
 
-/* A resize bar is the accent, ringed in the raised surface, so it stands out
-   over a light image, a dark one and the page alike. */
-.lx-md-editor .lx-md-resize-handle {
-  position: absolute;
-  top: 50%;
-  z-index: 1;
-  width: 6px;
-  height: min(64px, 50%);
-  min-height: 24px;
-  border-radius: var(--radius-pill);
-  background: var(--control-active);
-  box-shadow: 0 0 0 2px var(--surface-elevated), var(--elevation-raised-shadow);
-  opacity: 0;
-  cursor: ew-resize;
-  transform: translateY(-50%);
-  transition: opacity var(--motion-fast), width var(--motion-fast);
-  touch-action: none;
-}
-.lx-md-editor .lx-md-resize-handle:hover,
-.lx-md-editor [data-resizing] > .lx-md-resize-handle { width: 8px; }
-.lx-md-editor .lx-md-resize-handle[data-side="left"] { left: var(--space-2); }
-.lx-md-editor .lx-md-resize-handle[data-side="right"] { right: var(--space-2); }
-/* The bar is drawn thin; the press that grabs it may land a few pixels off. */
-.lx-md-editor .lx-md-resize-handle::before { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)); }
-
 /* --- Callouts ----------------------------------------------------------------- */
 
 .lx-md-editor .lx-md-callout {
@@ -291,7 +266,7 @@
   font-weight: var(--weight-medium);
   text-align: center;
 }
-.lx-md-editor .lx-md-code-preview:hover .lx-md-resize-handle { opacity: 1; }
+.lx-md-editor .lx-md-code-preview:is(:hover, [data-resizing]) .lx-md-resize-handle { opacity: 1; }
 
 /* The sandboxed frame of runnable HTML; the page inside draws its own background. */
 .lx-md-editor .lx-md-html-frame {
@@ -489,10 +464,6 @@
 .lx-md-image-zoom [data-rmiz-btn-unzoom] { padding: var(--space-5); cursor: pointer; transition: color var(--motion-fast); }
 .lx-md-image-zoom [data-rmiz-btn-unzoom]:hover { color: var(--text-primary); }
 .lx-md-image-zoom [data-rmiz-btn-unzoom] svg { display: block; width: 100%; height: 100%; }
-/* While an image's edge is dragged (image-view.tsx), the pointer keeps the resize cursor off the edge too. */
-.lx-md-editor[data-image-resize],
-.lx-md-editor[data-image-resize] * { cursor: ew-resize; }
-
 /* A paragraph holding only an image is a figure, aligned in the column. */
 .lx-md-editor .lx-md-surface p.lx-md-figure { margin-block: var(--space-3) var(--lx-md-flow); text-align: center; }
 .lx-md-editor .lx-md-surface p.lx-md-figure[data-align="left"] { text-align: start; }
@@ -723,6 +694,11 @@
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) { border-color: var(--lx-md-block-border); }
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) .lx-md-raw-header { opacity: 1; }
 .lx-md-editor .lx-md-html-preview { position: relative; overflow: auto; contain: layout paint; cursor: text; }
+/* An iframe on its own: a box of the size its source gives, no wider than the line, centered as an image is.
+   Clipped, since the bars' reach past its edges would give the preview scrollbars. */
+.lx-md-editor .lx-md-iframe { position: relative; max-width: 100%; margin-inline: auto; overflow: clip; }
+.lx-md-editor .lx-md-iframe:is(:hover, [data-resizing]) .lx-md-resize-handle { opacity: 1; }
+.lx-md-editor .lx-md-iframe:has([data-unreadable]) .lx-md-resize-handle { display: none; }
 .lx-md-editor .lx-md-html-preview[data-blank]::after { content: attr(data-empty-label); color: var(--lx-md-chrome-text); font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); }
 .lx-md-editor .lx-md-anchor { height: 0; margin: 0; overflow: hidden; scroll-margin-top: var(--space-16); }
 

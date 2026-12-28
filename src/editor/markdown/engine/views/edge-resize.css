@@ -1,0 +1,50 @@
+/*
+ * The bars a block is resized by (edge-resize.tsx). They come with the view,
+ * so every page that draws a resizable block has them.
+ * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
+ */
+
+/* A resize bar is the accent, ringed in the raised surface, so it stands out
+   over a light image, a dark one and the page alike. */
+.lx-md-editor .lx-md-resize-handle {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 6px;
+  height: min(64px, 50%);
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--control-active);
+  box-shadow: 0 0 0 2px var(--surface-elevated), var(--elevation-raised-shadow);
+  opacity: 0;
+  cursor: ew-resize;
+  transform: translateY(-50%);
+  transition: opacity var(--motion-fast), width var(--motion-fast);
+  touch-action: none;
+}
+.lx-md-editor .lx-md-resize-handle:hover,
+.lx-md-editor [data-resizing] > .lx-md-resize-handle { width: 8px; }
+.lx-md-editor .lx-md-resize-handle[data-side="left"] { left: var(--space-2); }
+.lx-md-editor .lx-md-resize-handle[data-side="right"] { right: var(--space-2); }
+/* The bar is drawn thin; the press that grabs it may land a few pixels off. */
+.lx-md-editor .lx-md-resize-handle::before { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)); }
+
+/* The bottom bar lies along its edge. */
+.lx-md-editor .lx-md-resize-handle[data-side="bottom"] {
+  inset: auto auto var(--space-2) 50%;
+  width: min(64px, 50%);
+  height: 6px;
+  min-height: 0;
+  cursor: ns-resize;
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fast), height var(--motion-fast);
+}
+.lx-md-editor .lx-md-resize-handle[data-side="bottom"]:hover,
+.lx-md-editor [data-resizing] > .lx-md-resize-handle[data-side="bottom"] { width: min(64px, 50%); height: 8px; }
+.lx-md-editor .lx-md-resize-handle[data-side="bottom"]::before { inset: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); }
+
+/* While an edge is dragged, the pointer keeps the resize cursor off the edge too, whatever it passes over (hence
+   !important) but a page in a frame, which would show its own cursor and is kept out of the way. */
+.lx-md-editor[data-edge-resize="width"] * { cursor: ew-resize !important; }
+.lx-md-editor[data-edge-resize="height"] * { cursor: ns-resize !important; }
+.lx-md-editor[data-edge-resize] iframe { pointer-events: none; }

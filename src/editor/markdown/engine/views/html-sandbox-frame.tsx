@@ -2,10 +2,11 @@
  * Runnable HTML inside a Markdown document: the same opaque-origin sandboxed
  * frame an .html file previews in (scripts allowed, no access to the app or
  * the project), with project images and project .html pages inlined, sized to
- * its content. Used by ```html code blocks and by HTML blocks that hold an
- * iframe or a script.
+ * its content, or to `size` when the source is one iframe (iframe-source.ts).
+ * Used by ```html code blocks and by HTML blocks that hold an iframe or a
+ * script.
  */
-import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { buildPreviewDocument, externalUrlFromFrameMessage, HTML_EMBED_HEIGHT, referencedProjectResources } from "../../../../canvas/html-sandbox-document";
@@ -40,7 +41,7 @@ async function pageDataUrl(url: string): Promise<string> {
   return `data:text/html;charset=utf-8,${encodeURIComponent(await response.text())}`;
 }
 
-export function HtmlSandboxFrame({ source }: { source: string }) {
+export function HtmlSandboxFrame({ source, size }: { source: string; size?: Pick<CSSProperties, "height" | "aspectRatio"> }) {
   const { t } = useLingui();
   const { activePath, loadAsset, revision } = useProjectAssetHost();
   const [resources, addResource] = useReducer(withResource, null, () => new Map<string, string | null>());
@@ -78,9 +79,13 @@ export function HtmlSandboxFrame({ source }: { source: string }) {
     return () => window.removeEventListener("message", handleMessage);
   }, []);
 
+  // The line saying a page could not be read is as tall as itself, not as the page would have been.
+  const unreadable = referenced.some((path) => isPage(path) && resources.get(path) === null);
+  const iframe = unreadable ? undefined : size;
+  const mode = iframe ? "iframe" : "embedded";
   const html = useMemo(
-    () => buildPreviewDocument(source, activePath, resources, t`Relative project links are unavailable in this preview`, "embedded", (path) => t`Could not read ${path}`),
-    [activePath, resources, source, t],
+    () => buildPreviewDocument(source, activePath, resources, t`Relative project links are unavailable in this preview`, mode, (path) => t`Could not read ${path}`),
+    [activePath, mode, resources, source, t],
   );
   // Export PDF waits for this (print-drawn.ts).
   const loading = Boolean(loadAsset && referenced.some((path) => !resources.has(path))) || loadedHtml !== html;
@@ -94,8 +99,9 @@ export function HtmlSandboxFrame({ source }: { source: string }) {
       referrerPolicy="no-referrer"
       srcDoc={html}
       data-loading={loading || undefined}
+      data-unreadable={unreadable || undefined}
       onLoad={() => setLoadedHtml(html)}
-      style={{ height }}
+      style={iframe ?? { height }}
     />
   );
 }

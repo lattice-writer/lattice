@@ -314,6 +314,18 @@ here, with the requirement it rests on.
   changes reconcile silently, as required. A dropped component such as Embed
   may show an unsafe URL as source text, but never gives it to the DOM as a
   link or source (R-BLK-18).
+- **An HTML block that is one `<iframe>` (R-BLK-3, R-BLK-16).** It is drawn at
+  the size its source gives it, no wider than its line, and resizes from its
+  edges as an image does, with a third bar at the bottom that changes the
+  height alone. When the drag ends, the iframe's own `width` and `height`,
+  attributes or declarations in its `style`, take the new size in pixels, or
+  `100%` for a box as wide as its line, and every other byte stays. The block
+  is one `<iframe>` and nothing else; a `min-` or `max-` size in its `style`
+  other than `100%` leaves it without bars.
+- **Undo after a resize (R-BLK-3, R-BLK-5, R-BLK-16).** A resize gives the
+  editor the focus when it was elsewhere, with the resized block selected, so
+  the next Mod-Z is the resize's. A selected block stays selected when
+  canonical text replaces it.
 - **Loading and IME (R-PUB-8, R-PUB-10, R-PUB-18).** A file switch or
   canonical text applies on a microtask, outside React's commit. A switch
   keeps the surface busy and read-only until the new file is shown. The Enter

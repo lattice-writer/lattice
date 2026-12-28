@@ -10,6 +10,10 @@
  * it lays out (a fixed position included) can leave the box. Colours are the
  * markup's own; a drawing is not recoloured for the dark theme.
  *
+ * A block that is one iframe is drawn at the size its source gives it and
+ * resized from its edges as an image is (R-BLK-3); the new size goes back into
+ * the source's own width and height.
+ *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { useLayoutEffect, useReducer, useRef } from "react";
@@ -18,9 +22,12 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
-import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { useProjectImageReader } from "../../project-image-host";
+import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
+import { ResizeHandles, useEdgeResize } from "./edge-resize";
+import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
+import { onLiveNode } from "./view-chrome";
 
 /**
  * Markup the drawing path would strip but that is meant to run: an iframe (a
@@ -60,10 +67,36 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
   return <div ref={host} className="lx-md-html-surface" data-lattice-html-preview="" />;
 }
 
+const MIN_IFRAME_WIDTH = 160;
+
+function ResizableIframe({ node, editor, getPos, size }: Pick<NodeViewProps, "node" | "editor" | "getPos"> & { size: IframeSize }) {
+  const source = node.textContent;
+  const box = useRef<HTMLDivElement>(null);
+  const { dragged, grab } = useEdgeResize({
+    editor,
+    getPos,
+    box,
+    minWidth: MIN_IFRAME_WIDTH,
+    centered: true,
+    onResize: ({ edge, width, height, fullLine }) => onLiveNode(editor, getPos, node, (position, transaction) => {
+      // A box dragged to the whole line keeps to it as the window changes, as `100%` says.
+      const resized = resizeIframe(source, edge === "bottom" ? { height } : { width: fullLine ? "100%" : width, height });
+      return transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(resized));
+    }),
+  });
+  return (
+    <div ref={box} className="lx-md-iframe" style={{ width: dragged?.width ?? size.width }} data-resizing={dragged ? "" : undefined}>
+      <HtmlSandboxFrame source={source} size={dragged ? { height: dragged.height } : { height: size.height, aspectRatio: size.aspectRatio }} />
+      {editor.isEditable && <ResizeHandles onGrab={grab} bottom />}
+    </div>
+  );
+}
+
 export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   const { t } = useLingui();
   const editable = editor.isEditable;
   const source = node.textContent;
+  const iframe = iframeSize(source);
   // A read-only view has no caret to follow, so its source is a plain toggle.
   const [readOnlySource, setReadOnlySource] = useReducer((_shown: boolean, next: boolean) => next, false);
   const caretInside = useEditorState({
@@ -129,9 +162,11 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
             editSource();
           }}
         >
-          {RUNNABLE_HTML.test(source)
-            ? <HtmlSandboxFrame source={source} />
-            : <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />}
+          {iframe
+            ? <ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe} />
+            : RUNNABLE_HTML.test(source)
+              ? <HtmlSandboxFrame source={source} />
+              : <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />}
         </div>
       )}
       <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" spellCheck={false} hidden={!sourceShown} />
