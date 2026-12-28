@@ -234,30 +234,24 @@ After.
   });
 
   it("stays the selected block when a page is added above it", async () => {
-    const pages = [1, 2, 3].map((page) => `<iframe src="figures/page-${page}.html" width="500" height="380"></iframe>
-`);
+    const pages = [1, 2, 3].map((page) => `<iframe src="figures/page-${page}.html" width="500" height="380"></iframe>\n`);
     const props = { activePath: "notes.md", onChangeMarkdown: () => true, onUndo: () => true, onRedo: () => true };
-    const view = render(<LatticeVisualMarkdownEditor text={pages.slice(1).join("
-")} {...props} />);
+    const view = render(<LatticeVisualMarkdownEditor text={pages.slice(1).join("\n")} {...props} />);
     await screen.findAllByTitle("HTML preview");
     const { editor } = surface();
     act(() => {
       editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, editor.state.doc.child(0).nodeSize)));
     });
-    view.rerender(<LatticeVisualMarkdownEditor text={pages.join("
-")} {...props} />);
+    view.rerender(<LatticeVisualMarkdownEditor text={pages.join("\n")} {...props} />);
     await waitFor(() => expect(editor.state.doc.childCount).toBe(3));
     expect((editor.state.selection as NodeSelection).node.textContent).toContain("page-3.html");
   });
 
   it.each([
     ["in a read-only view", PAGE, { editable: false }],
-    ["beside other markup", '<iframe src="figures/cka-null.html"></iframe><p>Caption</p>
-', {}],
-    ["inside a box of its own", '<div align="center"><iframe src="figures/cka-null.html"></iframe></div>
-', {}],
-    ["whose style limits its size", '<iframe src="figures/cka-null.html" style="width:100%; max-width:640px"></iframe>
-', {}],
+    ["beside other markup", '<iframe src="figures/cka-null.html"></iframe><p>Caption</p>\n', {}],
+    ["inside a box of its own", '<div align="center"><iframe src="figures/cka-null.html"></iframe></div>\n', {}],
+    ["whose style limits its size", '<iframe src="figures/cka-null.html" style="width:100%; max-width:640px"></iframe>\n', {}],
   ])("offers no bars on a page %s", async (_name, text, props) => {
     renderEditor(text, props);
     await screen.findByTitle("HTML preview");
