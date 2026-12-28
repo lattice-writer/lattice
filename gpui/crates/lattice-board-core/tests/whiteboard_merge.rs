@@ -122,3 +122,21 @@ fn an_element_restored_outside_after_a_saved_deletion_shows() {
         [("a", 0.)]
     );
 }
+
+#[test]
+fn words_rewritten_outside_are_what_the_text_editor_opens() {
+    let file = |words: &str| {
+        Board::from_file(&format!(
+            r#"{{"type":"excalidraw","elements":[{{"type":"text","id":"t","x":0,"y":0,"width":90,"height":25,"text":"{words}","originalText":"Old title"}}]}}"#
+        ))
+        .expect("a board")
+    };
+    let base = file("Old title");
+    let mut remote = file("New title");
+    let next = Board::reconcile(&base.elements, &base, &mut remote);
+    let text = next[0].text().expect("a text element");
+    assert_eq!(
+        (text.text.as_str(), text.original_text.as_str()),
+        ("New title", "New title")
+    );
+}

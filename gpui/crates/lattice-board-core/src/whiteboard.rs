@@ -28,6 +28,18 @@ fn same_but_for_version(a: &Element, b: &Element) -> bool {
     *a == b
 }
 
+/// A text element holds its words twice: `text` as drawn (wrapped) and
+/// `originalText`, which the text editor opens. A program that rewrote only
+/// `text` would lose its words at the next edit here.
+fn follow_rewritten_text(base: &Element, file: &mut Element) {
+    let (Some(was), Some(now)) = (base.text(), file.text_mut()) else {
+        return;
+    };
+    if now.text != was.text && now.original_text == was.original_text {
+        now.original_text = now.text.clone();
+    }
+}
+
 /// One scene: its non-deleted elements in z-order, its files, and what a
 /// file keeps of the app state (canvas color, grid).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -102,6 +114,9 @@ impl Board {
                 r.version_nonce = l.version_nonce;
                 out.push(l.clone());
             } else {
+                if let Some(b) = in_base.get(r.id.as_str()) {
+                    follow_rewritten_text(b, r);
+                }
                 // The paint caches and the undo store only see a change
                 // whose version rose.
                 if r.version <= l.version {
