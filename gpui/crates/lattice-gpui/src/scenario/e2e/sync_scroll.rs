@@ -565,7 +565,6 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/pdf/view/follow",
         "gpui/crates/lattice-gpui/src/shell/tab_policy",
         "src-tauri/lattice-core/src/latex/scroll_follow",
-        "src-tauri/lattice-core/src/latex/synctex",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.sync_scroll(cx, steps, &fixture.root)),
 };
