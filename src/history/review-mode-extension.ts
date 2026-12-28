@@ -171,16 +171,12 @@ function hunkIndexOf(view: EditorView, change: TrackedChange): number {
   return reviewOf(view)?.hunks[index]?.from === change.position ? index : -1;
 }
 
-/** What a hunk did, in words, for its hover card. */
-function describeHunk(base: string, text: string, hunk: ReviewHunk | undefined): string {
-  if (!hunk) return "";
-  const removed = base.slice(hunk.baseFrom, hunk.baseTo);
-  const added = text.slice(hunk.from, hunk.to);
-  if (!removed) return i18n._(msg`Inserted “${added}”`);
-  if (!added) return i18n._(msg`Deleted “${removed}”`);
-  return i18n._(msg`Replaced “${removed}” with “${added}”`);
+/** The words a hunk took out and put in, for its hover card. */
+function hunkWords(base: string, text: string, hunk: ReviewHunk | undefined) {
+  return hunk
+    ? { removed: base.slice(hunk.baseFrom, hunk.baseTo), added: text.slice(hunk.from, hunk.to) }
+    : { removed: "", added: "" };
 }
-
 /** Accept every change: the base becomes the text. One undo step. */
 export function acceptAll(view: EditorView): boolean {
   const value = reviewOf(view);
@@ -327,7 +323,7 @@ export function reviewModeExtension(path: string, store: ReviewModeStore = revie
         getCoords: hoverAnchor(view, pos),
         dom: buildTrackedChangeTooltipDom(cards, {
           authorName: () => i18n._(msg({ message: "You", context: "the writer, as the author of a tracked change" })),
-          describe: (change) => describeHunk(base, view.state.doc.toString(), value.hunks[Number(change.id.split(":")[1])]),
+          drawn: (change) => hunkWords(base, view.state.doc.toString(), value.hunks[Number(change.id.split(":")[1])]),
           canAct: () => true,
           onAccept: (change) => decideHunk(view, hunkIndexOf(view, change), true, false),
           onReject: (change) => decideHunk(view, hunkIndexOf(view, change), false, false),

@@ -23,8 +23,9 @@
   font-weight: 500;
   white-space: nowrap;
 }
-/* The writer's colour for their changes (REVIEW_HUE), set inline as the marks in the text are. */
+/* The writer's own changes are marked in the accent. */
 .review-bar-title > i {
+  background: var(--accent);
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);

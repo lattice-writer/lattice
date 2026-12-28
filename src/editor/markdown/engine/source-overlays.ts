@@ -15,9 +15,9 @@ import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { hueColor } from "../../../components/ui/collab-colors";
 import type { PresenceCursor } from "../../../overleaf/overleaf-editor-extensions";
 import { presenceCursorColor } from "../../../overleaf/overleaf-editor-extensions";
+import { changeWords } from "../../tracked-changes";
 import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
 import { annotationStatus, resolveCommentAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
@@ -65,8 +65,9 @@ export const SourceOverlays = Extension.create({
       decorations(state) {
         const overlay = sourceOverlaysKey.getState(state);
         if (!overlay) return null;
-        if (!overlay.draft) return overlay.decorations;
-        return overlay.decorations.add(state.doc, [
+        const decorations = withCurrentChanges(overlay.decorations, state.doc, state.selection.head);
+        if (!overlay.draft) return decorations;
+        return decorations.add(state.doc, [
           Decoration.inline(overlay.draft.from, overlay.draft.to, { class: "lx-md-comment-draft" }),
         ]);
       },
@@ -138,22 +139,33 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
+  const removedAt = new Set(inputs.changes.filter((change) => change.deletion).map((change) => change.position));
+  const insertedAt = new Set(inputs.changes.filter((change) => !change.deletion).map((change) => change.position));
   for (const change of inputs.changes) {
     if (change.deletion) {
       const at = map.offsetToPosition(change.position);
       if (at == null) continue;
-      decorations.push(Decoration.widget(at, () => changeWidget(change), { side: -1, key: `delete:${change.id}:${change.text}`, ignoreSelection: true }));
+      decorations.push(removedWords(at, change, { current: false, paired: insertedAt.has(change.position) }));
       continue;
     }
-    const from = map.offsetToPosition(change.position, "forward");
-    const to = map.offsetToPosition(change.position + change.text.length, "backward");
-    if (from == null || to == null || to <= from) continue;
-    decorations.push(Decoration.inline(from, to, {
-      class: "lx-md-change is-insert",
-      "data-lx-change": change.id,
-      tabindex: "0",
-      style: changeColors(change.hue),
-    }, { inclusiveStart: false, inclusiveEnd: false }));
+    const start = map.offsetToPosition(change.position, "forward");
+    const end = map.offsetToPosition(change.position + change.text.length, "backward");
+    if (start == null || end == null || end <= start) continue;
+    // Only the words are painted; the spaces at either end stay bare.
+    const text = doc.textBetween(start, end);
+    const { lead, trail } = changeWords(text.length === end - start ? text : "");
+    const from = start + lead.length;
+    const to = end - trail.length;
+    const spec = { change, inclusiveStart: false, inclusiveEnd: false };
+    decorations.push(
+      Decoration.inline(from, to, { class: "lx-md-change lx-change is-insert", "data-lx-change": change.id, tabindex: "0" }, spec),
+      // The two ends reach past the words (tracked-changes.css); a whole
+      // surrogate pair is one end.
+      Decoration.inline(from, Math.min(to, from + (doc.textBetween(from, Math.min(to, from + 2)).codePointAt(0)! > 0xffff ? 2 : 1)), {
+        class: removedAt.has(change.position) && !lead ? "lx-change-start is-replacement" : "lx-change-start",
+      }),
+      Decoration.inline(Math.max(from, to - (/[\udc00-\udfff]$/.test(doc.textBetween(from, to)) ? 2 : 1)), to, { class: "lx-change-end" }),
+    );
   }
   for (const [index, cursor] of inputs.cursors.entries()) {
     const at = map.rowColumnToPosition(cursor.row, cursor.column);
@@ -169,10 +181,6 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
   }
   return DecorationSet.create(doc, decorations);
 }
-
-/** A suggestion is drawn in its author's Overleaf color. */
-// eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS declaration
-const changeColors = (hue: number) => `--lx-md-change-color: ${hueColor(hue)}; --lx-md-change-tint: ${hueColor(hue, 0.16)}`;
 
 function peerCaret(name: string, color: string): HTMLElement {
   const caret = document.createElement("span");
@@ -210,12 +218,36 @@ function annotationPin(id: string, number: number, status: AnnotationStatus): HT
 }
 
 /** Text a suggestion would remove, shown at its place: it is not in the document. */
-function changeWidget(change: TrackedChange): HTMLElement {
-  const removed = document.createElement("span");
-  removed.className = "lx-md-change is-delete";
-  removed.dataset.lxChange = change.id;
-  removed.tabIndex = 0;
-  removed.setAttribute("style", changeColors(change.hue));
-  removed.textContent = change.text;
-  return removed;
+function removedWords(at: number, change: TrackedChange, drawn: { current: boolean; paired: boolean }): Decoration {
+  const toDOM = () => {
+    const removed = document.createElement("span");
+    removed.className = "lx-md-change is-delete";
+    removed.dataset.lxChange = change.id;
+    removed.tabIndex = 0;
+    const { lead, words, trail } = changeWords(change.text);
+    const painted = document.createElement("span");
+    painted.className = ["lx-change is-delete lx-change-start lx-change-end", drawn.current && "is-current", drawn.paired && !trail && "is-replaced"]
+      .filter(Boolean)
+      .join(" ");
+    painted.textContent = words;
+    removed.append(lead, painted, trail);
+    return removed;
+  };
+  return Decoration.widget(at, toDOM, {
+    side: -1,
+    ignoreSelection: true,
+    key: `delete:${change.id}:${change.text}:${drawn.current}:${drawn.paired}`,
+    change,
+    paired: drawn.paired,
+  });
+}
+
+/** `decorations` with the changes the caret is on drawn stronger. */
+function withCurrentChanges(decorations: DecorationSet, doc: PmNode, head: number): DecorationSet {
+  const hits = decorations.find(head, head, (spec) => Boolean(spec.change));
+  if (!hits.length) return decorations;
+  const removals = hits.filter((hit) => hit.from === hit.to);
+  return decorations.remove(removals).add(doc, hits.map((hit) => hit.from === hit.to
+    ? removedWords(hit.from, hit.spec.change as TrackedChange, { current: true, paired: Boolean(hit.spec.paired) })
+    : Decoration.inline(hit.from, hit.to, { class: "is-current" })));
 }

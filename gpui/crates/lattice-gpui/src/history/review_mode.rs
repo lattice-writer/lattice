@@ -21,7 +21,3 @@
 pub mod diff;
 pub mod marked_pdf;
 pub mod store;
-
-/// The writer's own colour for their tracked changes: Word's blue-violet
-/// (`REVIEW_HUE`).
-pub const REVIEW_HUE: f32 = 250.;

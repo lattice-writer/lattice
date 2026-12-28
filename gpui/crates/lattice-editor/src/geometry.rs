@@ -162,12 +162,25 @@ impl Frame {
         start: language::Point,
         end: language::Point,
     ) -> Vec<(editor::DisplayPoint, editor::DisplayPoint)> {
-        use editor::{DisplayPoint, display_map::DisplayRow};
         let display = &self.display.display_snapshot;
-        let (from, to) = (
+        self.rows_between(
             start.to_display_point(display),
             end.to_display_point(display),
-        );
+        )
+        .into_iter()
+        .filter(|(left, right)| right.column() > left.column())
+        .collect()
+    }
+
+    /// [`Self::range_rows`] between two display points, rows with nothing of
+    /// the range on them included.
+    pub fn rows_between(
+        &self,
+        from: editor::DisplayPoint,
+        to: editor::DisplayPoint,
+    ) -> Vec<(editor::DisplayPoint, editor::DisplayPoint)> {
+        use editor::{DisplayPoint, display_map::DisplayRow};
+        let display = &self.display.display_snapshot;
         (from.row().0..=to.row().0)
             .map(|row| {
                 // Zed's `soft_wrap_indent(row)` is the indent of the row
@@ -190,7 +203,6 @@ impl Frame {
                     DisplayPoint::new(DisplayRow(row), right),
                 )
             })
-            .filter(|(left, right)| right.column() > left.column())
             .collect()
     }
 

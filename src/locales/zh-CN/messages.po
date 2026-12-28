@@ -6057,10 +6057,6 @@ msgstr "已删除“{key}”"
 msgid "Deleted “{name}”"
 msgstr "已删除“{name}”"
 
-#: src/history/review-mode-extension.ts
-msgid "Deleted “{removed}”"
-msgstr "删除了“{removed}”"
-
 #: src/overleaf/overleaf-review.tsx
 msgid "Deleted here too"
 msgstr "本机也会删"
@@ -8771,10 +8767,6 @@ msgstr "下插一行"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Insert table"
 msgstr "插入表格"
-
-#: src/history/review-mode-extension.ts
-msgid "Inserted “{added}”"
-msgstr "插入了“{added}”"
 
 #: src/settings/mcp-host-section.tsx
 msgid "Inside WSL, use this path instead."
@@ -14564,10 +14556,6 @@ msgstr "替换为“{replacement}”"
 msgid "Replace with <0>{suggestion}</0>"
 msgstr "替换为 <0>{suggestion}</0>"
 
-#: src/history/review-mode-extension.ts
-msgid "Replaced “{removed}” with “{added}”"
-msgstr "将“{removed}”替换为“{added}”"
-
 #: src/app/use-project-search.ts
 msgid "Replaced {replacements} occurrence in {files} file."
 msgstr "已替换 {replacements} 处（{files} 个文件）"
@@ -16748,14 +16736,6 @@ msgstr "建议的指令"
 msgctxt "Overleaf tracked changes"
 msgid "Suggestions"
 msgstr "修订"
-
-#: src/overleaf/overleaf-editor-extensions.ts
-msgid "Suggests inserting \"{text}\""
-msgstr "建议插入“{text}”"
-
-#: src/overleaf/overleaf-editor-extensions.ts
-msgid "Suggests removing \"{text}\""
-msgstr "建议删除“{text}”"
 
 #: src/editor/latex/latex-command-completions.ts
 #: src/editor/latex/latex-vocabulary.ts

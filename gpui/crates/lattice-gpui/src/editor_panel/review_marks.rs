@@ -1,8 +1,7 @@
 //! Review mode in the source editor (`src/history/review-mode-extension.ts`):
 //! the writer's changes since the base drawn as Overleaf's suggestions are
-//! (an insertion underlined over a tint, a deletion struck through at the
-//! point it left), in the writer's own colour, with the same hover card to
-//! accept or reject one, and the commands the review bar runs.
+//! (`lattice_editor::tracked`), with the same hover card to accept or reject
+//! one, and the commands the review bar runs.
 //!
 //! The editor holds the file's base, so accepting a change is an undo step
 //! like rejecting one (which edits the text): ⌘Z takes back either, in the
@@ -24,34 +23,26 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use editor::{SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{
-    App, Context, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, WeakEntity, Window, div, px,
+    App, Context, Focusable as _, IntoElement, ParentElement as _, SharedString, WeakEntity, Window,
 };
 use language::{BufferSnapshot, TransactionId};
 use lattice_editor::{
-    decorations::{Mark, MarkStyle, Underline},
     hover::{HoverProvider, HoverTarget},
-    inline_texts::{InlineLook, InlineText},
-    remote_cursors::hue_color,
+    tracked,
 };
 use lattice_i18n::{t, tc};
-use lattice_ui::{
-    ActiveLattice as _, Elevation,
-    components::{Button, ButtonSize, ButtonVariant},
-};
+use lattice_ui::ActiveLattice as _;
 
-use super::EditorPanel;
+use super::{
+    EditorPanel,
+    change_card::{self, ChangeEntry},
+};
 use crate::history::review_mode::{
-    REVIEW_HUE,
-    diff::{self, Described, Hunk},
+    diff::{self, Hunk},
     store,
 };
 
 const LAYER: &str = "review-mode";
-/// The tint behind an insertion, and behind a deletion's struck text, as
-/// Overleaf's suggestions have them (`overleaf_review.rs`).
-const INSERT_TINT: f32 = 0.14;
-const DELETE_TINT: f32 = 0.10;
 
 /// An accept, as an undo step: the base before and after it, and the
 /// text's transaction on top of the undo history when it was made.
@@ -63,9 +54,9 @@ struct Step {
 }
 
 /// The hunks' hover cards: each one's range in the buffer as it was when they
-/// were drawn (a deletion covers the character after its point), its index
-/// and what it did.
-type Cards = Rc<RefCell<Vec<(Range<usize>, usize, Described)>>>;
+/// were drawn (a deletion covers the character after its point), its index,
+/// and the words it took out and put in.
+type Cards = Rc<RefCell<Vec<(Range<usize>, usize, (String, String))>>>;
 
 #[derive(Default)]
 pub(super) struct ReviewMarks {
@@ -74,6 +65,8 @@ pub(super) struct ReviewMarks {
     /// The text the hunks were worked out against.
     text: String,
     hunks: Vec<Hunk>,
+    /// The change the caret was on when they were last drawn.
+    current: Option<usize>,
     /// The review mode the base belongs to.
     session: Option<SharedString>,
     undo: Vec<Step>,
@@ -177,39 +170,9 @@ impl EditorPanel {
             Some(base) => diff::hunks(base, &text),
             None => Vec::new(),
         };
-        let hue = hue_color(REVIEW_HUE);
-        let mut marks = Vec::new();
-        let mut inline = Vec::new();
         let mut cards = Vec::new();
         if let Some(base) = &self.review_marks.base {
             for (index, hunk) in hunks.iter().enumerate() {
-                let described = diff::describe(base, &text, hunk);
-                let removed = hunk.removed(base);
-                if !removed.is_empty() {
-                    inline.push(InlineText {
-                        offset: hunk.from,
-                        text: one_line(removed).into(),
-                        look: InlineLook::Struck {
-                            color: hue,
-                            tint: hue.opacity(DELETE_TINT),
-                            drawn: 1.,
-                        },
-                    });
-                }
-                if hunk.to > hunk.from {
-                    marks.push(Mark {
-                        range: hunk.from..hunk.to,
-                        style: MarkStyle {
-                            underline: Some(Underline {
-                                color: hue,
-                                wavy: false,
-                                thickness: px(2.),
-                            }),
-                            background: Some(hue.opacity(INSERT_TINT)),
-                            ..MarkStyle::default()
-                        },
-                    });
-                }
                 // A deletion's card sits over the character its text stands
                 // before; an insertion's (or a replacement's) over its text.
                 let end = if hunk.to > hunk.from {
@@ -217,7 +180,11 @@ impl EditorPanel {
                 } else {
                     hunk.from + text[hunk.from..].chars().next().map_or(1, char::len_utf8)
                 };
-                cards.push((hunk.from..end, index, described));
+                let change = (
+                    hunk.removed(base).to_string(),
+                    hunk.added(&text).to_string(),
+                );
+                cards.push((hunk.from..end, index, change));
             }
         }
         *self.review_marks.cards.borrow_mut() = cards;
@@ -231,13 +198,44 @@ impl EditorPanel {
                 lattice.add_hover_provider(Rc::new(provider))
             });
         }
-        self.lattice.update(cx, |lattice, cx| {
-            lattice.set_marks(LAYER, marks, cx);
-            lattice.set_inline_texts(LAYER, inline, cx);
-        });
         self.review_marks.text = text;
         self.review_marks.hunks = hunks;
+        self.draw_review(cx);
         cx.notify();
+    }
+
+    /// Draw the changes, the one at the caret stronger.
+    fn draw_review(&mut self, cx: &mut Context<Self>) {
+        let current = diff::hunk_at(&self.review_marks.hunks, self.review_caret(cx), false);
+        self.review_marks.current = current;
+        let marks = &self.review_marks;
+        let changes = marks.base.iter().flat_map(|base| {
+            marks
+                .hunks
+                .iter()
+                .enumerate()
+                .map(move |(index, hunk)| tracked::Change {
+                    range: hunk.from..hunk.to,
+                    removed: hunk.removed(base),
+                    current: current == Some(index),
+                })
+        });
+        let (bands, inline) = tracked::changes(changes, cx.palette());
+        self.lattice.update(cx, |lattice, cx| {
+            lattice.set_bands(LAYER, bands, cx);
+            lattice.set_inline_texts(LAYER, inline, cx);
+        });
+    }
+
+    /// The caret moved: draw again when it is on another change.
+    pub(super) fn review_caret_moved(&mut self, cx: &mut Context<Self>) {
+        if self.review_marks.base.is_none() {
+            return;
+        }
+        let head = self.review_caret(cx);
+        if diff::hunk_at(&self.review_marks.hunks, head, false) != self.review_marks.current {
+            self.draw_review(cx);
+        }
     }
 
     /// The review bar's count and the change at the caret, while review mode
@@ -261,7 +259,7 @@ impl EditorPanel {
     }
 
     /// The newest selection's tail and head, as byte offsets.
-    fn selection_offsets(&self, cx: &App) -> (usize, usize) {
+    pub(super) fn selection_offsets(&self, cx: &App) -> (usize, usize) {
         let editor = self.editor.read(cx);
         let snapshot = editor.buffer().read(cx).snapshot(cx);
         let selection = editor.selections.newest_anchor();
@@ -271,27 +269,21 @@ impl EditorPanel {
         )
     }
 
-    /// Select `hunk` (its text, or the point a deletion left) and scroll it
-    /// to the middle.
-    fn select_hunk(&mut self, hunk: Hunk, window: &mut Window, cx: &mut Context<Self>) {
-        let (start, end) = {
-            let buffer = self.buffer.read(cx);
-            (
-                buffer.offset_to_point(hunk.from),
-                buffer.offset_to_point(hunk.to),
-            )
-        };
+    /// Put the caret at the start of `hunk` and scroll it to the middle,
+    /// selecting nothing, so the selection toolbar stays away.
+    fn goto_hunk(&mut self, hunk: Hunk, window: &mut Window, cx: &mut Context<Self>) {
+        let at = self.buffer.read(cx).offset_to_point(hunk.from);
         self.editor.update(cx, |editor, cx| {
             editor.change_selections(
                 SelectionEffects::scroll(Autoscroll::center()),
                 window,
                 cx,
-                |selections| selections.select_ranges([start..end]),
+                |selections| selections.select_ranges([at..at]),
             );
         });
     }
 
-    /// Select the next (or previous) change, wrapping round at the end.
+    /// Go to the next (or previous) change, wrapping round at the end.
     pub(super) fn review_step(
         &mut self,
         forward: bool,
@@ -299,16 +291,20 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) {
         let (tail, head) = self.selection_offsets(cx);
-        let (from, to) = (tail.min(head), tail.max(head));
-        let Some(index) = diff::step(&self.review_marks.hunks, from, to, forward) else {
+        let Some(index) = diff::step_from(
+            &self.review_marks.hunks,
+            tail.min(head)..tail.max(head),
+            head,
+            forward,
+        ) else {
             return;
         };
         let hunk = self.review_marks.hunks[index];
-        self.select_hunk(hunk, window, cx);
+        self.goto_hunk(hunk, window, cx);
         window.focus(&self.editor.focus_handle(cx), cx);
     }
 
-    /// Accept (or reject) the change at the caret, then select the next.
+    /// Accept (or reject) the change at the caret, then go to the next.
     pub(crate) fn review_decide_at_caret(
         &mut self,
         accept: bool,
@@ -322,7 +318,7 @@ impl EditorPanel {
     }
 
     /// Accept (or reject) a whole hunk, its deletion and insertion together,
-    /// then, given the window, select the next one, as Word's Accept and Move
+    /// then, given the window, go to the next one, as Word's Accept and Move
     /// to Next does.
     pub(super) fn review_decide(
         &mut self,
@@ -358,7 +354,7 @@ impl EditorPanel {
         let hunks = &self.review_marks.hunks;
         if !hunks.is_empty() {
             let next = hunks[diff::hunk_at(hunks, at, true).unwrap_or(0)];
-            self.select_hunk(next, window, cx);
+            self.goto_hunk(next, window, cx);
         }
     }
 
@@ -450,26 +446,6 @@ impl EditorPanel {
     }
 }
 
-/// A struck deletion reads on one line, as the Tauri app draws it: each
-/// line break becomes a space, so the inlay and its measured width agree.
-fn one_line(text: &str) -> String {
-    text.replace("\r\n", " ").replace(['\n', '\r'], " ")
-}
-
-/// What a hunk did, in words, for its hover card (`describeHunk`).
-fn describe(described: &Described) -> SharedString {
-    match described {
-        Described::Inserted(added) => t!("Inserted “{added}”", added = added).into(),
-        Described::Deleted(removed) => t!("Deleted “{removed}”", removed = removed).into(),
-        Described::Replaced(removed, added) => t!(
-            "Replaced “{removed}” with “{added}”",
-            removed = removed,
-            added = added
-        )
-        .into(),
-    }
-}
-
 /// The hover card over one of the writer's changes.
 struct ReviewCards {
     cards: Cards,
@@ -480,7 +456,7 @@ impl HoverProvider for ReviewCards {
     fn target(&self, _: &BufferSnapshot, offset: usize, _: &App) -> Option<HoverTarget> {
         let cards = self.cards.borrow();
         // One card per hunk: a replacement's two halves are accepted together.
-        let (range, index, described) = cards
+        let (range, index, change) = cards
             .iter()
             .find(|(range, _, _)| range.start <= offset && offset < range.end)?
             .clone();
@@ -489,71 +465,41 @@ impl HoverProvider for ReviewCards {
             range,
             id: "review-change",
             card: Rc::new(move |_, _, cx| {
-                review_card(index, &described, &panel, cx).into_any_element()
+                review_card(index, &change, &panel, cx).into_any_element()
             }),
         })
     }
 }
 
-/// Who and what, with Accept and Reject for that change alone
-/// (`buildTrackedChangeTooltipDom` with the writer as its author).
+/// The writer's change, with Accept and Reject for it alone.
 fn review_card(
     index: usize,
-    described: &Described,
+    (removed, added): &(String, String),
     panel: &WeakEntity<EditorPanel>,
     cx: &App,
 ) -> impl IntoElement {
-    let palette = cx.palette().clone();
-    let ui = cx.lattice().fonts.ui.clone();
-    let action = |label: SharedString, accept: bool, id: &'static str| {
+    let decide = |accept: bool| {
         let panel = panel.clone();
-        Button::new(id, label)
-            .variant(ButtonVariant::Ghost)
-            .size(ButtonSize::Compact)
-            .on_click(move |_, _, cx| {
-                panel
-                    .update(cx, |panel, cx| panel.review_decide(index, accept, None, cx))
-                    .ok();
-            })
+        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+            panel
+                .update(cx, |panel, cx| panel.review_decide(index, accept, None, cx))
+                .ok();
+        }
     };
-    div()
-        .id("review-change-card")
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .max_w(px(320.))
-        .p(px(10.))
-        .rounded(px(8.))
-        .bg(palette.raised)
-        .shadow(Elevation::Popover.shadows(&palette))
-        .text_color(palette.text)
-        .font_family(ui)
-        .text_size(px(13.))
-        .line_height(px(18.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .child(
-                    div()
-                        .size(px(8.))
-                        .rounded_full()
-                        .flex_none()
-                        .bg(hue_color(REVIEW_HUE)),
-                )
-                .child(
-                    div()
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child(tc!("the writer, as the author of a tracked change", "You")),
-                ),
-        )
-        .child(div().whitespace_normal().child(describe(described)))
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .child(action(t!("Accept").into(), true, "review-change-accept"))
-                .child(action(t!("Reject").into(), false, "review-change-reject")),
-        )
+    let (accept, reject) = change_card::actions("review-change-accept", "review-change-reject");
+    let change = ChangeEntry {
+        dot: cx.palette().accent,
+        author: tc!("the writer, as the author of a tracked change", "You").into(),
+        age: None,
+        removed: removed.clone(),
+        added: added.clone(),
+    };
+    change_card::card("review-change-card", cx).child(change_card::entry(
+        change,
+        (
+            accept.on_click(decide(true)),
+            reject.on_click(decide(false)),
+        ),
+        cx,
+    ))
 }

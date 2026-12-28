@@ -33,7 +33,7 @@ impl Run {
         let marked = self
             .wait_for(cx, Duration::from_secs(10), move |_, cx| {
                 let text = editor_wait.read(cx).overleaf_text(cx);
-                let ranges = watched.read(cx).mark_ranges(LAYER, cx);
+                let ranges = watched.read(cx).band_ranges(LAYER, cx);
                 wanted.iter().all(|want| {
                     ranges
                         .iter()
@@ -41,7 +41,7 @@ impl Run {
                 })
             })
             .await;
-        let ranges = cx.update(|cx| lattice.read(cx).mark_ranges(LAYER, cx));
+        let ranges = cx.update(|cx| lattice.read(cx).band_ranges(LAYER, cx));
         let _front = self.focused(cx, "overleaf review marks").await?;
         let (_, at) = self.text_point(cx, editor, &lattice, inserted, 2).await?;
         self.hover_at(cx, at.center()).await?;

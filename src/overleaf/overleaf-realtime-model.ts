@@ -39,6 +39,8 @@ export type TrackedChange = {
   timestamp: string | null;
   /** The author's colour in Overleaf's own palette. */
   hue: number;
+  /** The writer's own, tracked against a base on this computer: no co-author's colour. */
+  own?: boolean;
 };
 /** The exact document/version pair reserved for an out-of-band OT mutation. */
 export type ReservedOperation = { docId: string; version: number };

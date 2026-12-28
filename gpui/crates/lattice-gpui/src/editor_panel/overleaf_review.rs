@@ -1,8 +1,8 @@
 //! Overleaf's review in the source (`src/overleaf/overleaf-editor-extensions.ts`):
-//! a comment thread's passage marked in its author's colour, a suggested
-//! insertion underlined in its author's hue over a tint, a suggested
-//! deletion shown at its point as its removed text struck through, and, over
-//! a suggestion, a card saying who suggested what with Accept and Reject.
+//! a comment thread's passage marked as a saved note is, the suggestions
+//! drawn as the writer's own tracked changes are (`lattice_editor::tracked`),
+//! and, over a suggestion, a card saying who suggested what with Accept and
+//! Reject.
 //!
 //! Positions arrive in Overleaf's UTF-16 units of the text and are turned
 //! into the buffer's bytes here, against the buffer as it is when they are
@@ -12,32 +12,26 @@
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    App, Context, Entity, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, WeakEntity, div, prelude::FluentBuilder as _, px,
+    App, Context, Entity, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _,
+    WeakEntity, prelude::FluentBuilder as _, px,
 };
 use language::BufferSnapshot;
 use lattice_core::overleaf_rt::TrackedChange;
 use lattice_editor::{
-    decorations::{Mark, MarkStyle, Underline},
+    decorations::{Band, BandShape},
     hover::{HoverProvider, HoverTarget},
-    inline_texts::InlineText,
     remote_cursors::hue_color,
+    tracked,
 };
-use lattice_i18n::t;
-use lattice_ui::{
-    ActiveLattice as _, Elevation,
-    components::{Button, ButtonSize, ButtonVariant},
-};
+use lattice_ui::ActiveLattice as _;
 
-use super::{EditorPanel, EditorPanelEvent};
+use super::{
+    EditorPanel, EditorPanelEvent,
+    change_card::{self, ChangeEntry},
+};
 use crate::structured::StructuredDocument;
 
 const LAYER: &str = "overleaf-review";
-/// The tint behind a suggested insertion, and behind a deletion's text.
-const INSERT_TINT: f32 = 0.14;
-const DELETE_TINT: f32 = 0.10;
-/// A comment's tint, as strong as the palette's own light colours.
-const COMMENT_TINT: f32 = 0.28;
 
 /// A comment thread's passage, in UTF-16 units, with its messages for its
 /// margin card.
@@ -105,9 +99,20 @@ pub enum ReviewAction {
 type Cards = Rc<RefCell<Vec<(Range<usize>, ChangeMark)>>>;
 
 #[derive(Default)]
+struct Drawn {
+    comments: Vec<Range<usize>>,
+    /// Each suggestion's range (empty for a deletion) and removed text.
+    changes: Vec<(Range<usize>, String)>,
+}
+
+#[derive(Default)]
 pub(super) struct ReviewLayer {
     cards: Cards,
     provider: bool,
+    /// The comment passages and suggestions drawn, in the buffer's bytes as
+    /// they were when set, and the suggestion the caret was on.
+    drawn: Drawn,
+    current: Option<usize>,
     /// What was last shown, and the buffer's version it was shown against.
     shown: Option<(clock::Global, Vec<CommentMark>, Vec<ChangeMark>)>,
     /// A Markdown file's suggestions as its visual editor takes them, kept
@@ -133,12 +138,6 @@ fn bytes_at(text: &str, units: &[i64]) -> Vec<usize> {
         bytes[at] = characters.peek().map_or(text.len(), |&(byte, _)| byte);
     }
     bytes
-}
-
-/// A struck deletion reads on one line, as it does in the Tauri app: each
-/// line break becomes a space, so the inlay and its measured width agree.
-fn one_line(text: &str) -> String {
-    text.replace("\r\n", " ").replace(['\n', '\r'], " ")
 }
 
 impl EditorPanel {
@@ -168,17 +167,13 @@ impl EditorPanel {
             .collect();
         let bytes = bytes_at(&text, &units);
         let (comment_bytes, change_bytes) = bytes.split_at(comments.len() * 2);
-        let mut marks = Vec::new();
-        let mut inline = Vec::new();
+        let mut drawn = Drawn::default();
         let mut cards = Vec::new();
         let mut margin = Vec::new();
         for (comment, at) in comments.iter().zip(comment_bytes.chunks(2)) {
             let (from, to) = (at[0], at[1]);
             if from < to {
-                marks.push(Mark {
-                    range: from..to,
-                    style: underlined(comment.color, COMMENT_TINT),
-                });
+                drawn.comments.push(from..to);
             }
             margin.push(super::margin_review::MarginItem {
                 key: format!("comment:{}", comment.thread_id),
@@ -187,18 +182,12 @@ impl EditorPanel {
             });
         }
         for (mark, at) in changes.iter().cloned().zip(change_bytes.chunks(2)) {
-            let hue = hue_color(mark.change.hue as f32);
             let (from, to) = (at[0], at[1]);
             if mark.change.deletion {
                 if mark.change.text.is_empty() {
                     continue;
                 }
-                inline.push(InlineText::struck(
-                    from,
-                    one_line(&mark.change.text),
-                    hue,
-                    hue.opacity(DELETE_TINT),
-                ));
+                drawn.changes.push((from..from, mark.change.text.clone()));
                 let next = text[from..].chars().next().map_or(0, char::len_utf8);
                 margin.push(super::margin_review::MarginItem {
                     key: format!("change:{}", mark.change.id),
@@ -211,10 +200,7 @@ impl EditorPanel {
                 if from >= to || text.get(from..to) != Some(mark.change.text.as_str()) {
                     continue;
                 }
-                marks.push(Mark {
-                    range: from..to,
-                    style: underlined(hue, INSERT_TINT),
-                });
+                drawn.changes.push((from..to, String::new()));
                 margin.push(super::margin_review::MarginItem {
                     key: format!("change:{}", mark.change.id),
                     offset: from,
@@ -236,11 +222,57 @@ impl EditorPanel {
                 lattice.add_hover_provider(Rc::new(provider))
             });
         }
+        self.overleaf_review.drawn = drawn;
+        self.draw_overleaf_review(cx);
+        self.overleaf_review.shown = Some((version, comments, changes));
+    }
+
+    /// The suggestion at the caret, counting either end.
+    fn overleaf_current(&self, cx: &App) -> Option<usize> {
+        let head = self.selection_offsets(cx).1;
+        self.overleaf_review
+            .drawn
+            .changes
+            .iter()
+            .position(|(range, _)| range.start <= head && head <= range.end)
+    }
+
+    fn draw_overleaf_review(&mut self, cx: &mut Context<Self>) {
+        let current = self.overleaf_current(cx);
+        self.overleaf_review.current = current;
+        let drawn = &self.overleaf_review.drawn;
+        let palette = cx.palette().clone();
+        let changes = drawn
+            .changes
+            .iter()
+            .enumerate()
+            .map(|(index, (range, removed))| tracked::Change {
+                range: range.clone(),
+                removed,
+                current: current == Some(index),
+            });
+        let (mut bands, inline) = tracked::changes(changes, &palette);
+        // A comment reads as a saved note does; its author's colour stays on
+        // the margin card.
+        bands.extend(drawn.comments.iter().map(|range| Band {
+            range: range.clone(),
+            tint: palette.annotation_highlight,
+            shape: BandShape::Note,
+        }));
         self.lattice.update(cx, |lattice, cx| {
-            lattice.set_marks(LAYER, marks, cx);
+            lattice.set_bands(LAYER, bands, cx);
             lattice.set_inline_texts(LAYER, inline, cx);
         });
-        self.overleaf_review.shown = Some((version, comments, changes));
+    }
+
+    /// The caret moved: draw again when it is on another suggestion. The
+    /// ranges are those last set, which the next set from Overleaf renews.
+    pub(super) fn overleaf_caret_moved(&mut self, cx: &mut Context<Self>) {
+        if !self.overleaf_review.drawn.changes.is_empty()
+            && self.overleaf_current(cx) != self.overleaf_review.current
+        {
+            self.draw_overleaf_review(cx);
+        }
     }
 }
 
@@ -313,18 +345,6 @@ impl EditorPanel {
     }
 }
 
-fn underlined(color: Hsla, tint: f32) -> MarkStyle {
-    MarkStyle {
-        underline: Some(Underline {
-            color,
-            wavy: false,
-            thickness: px(2.),
-        }),
-        background: Some(color.opacity(tint)),
-        ..MarkStyle::default()
-    }
-}
-
 /// The hover card over a suggestion.
 struct ChangeCards {
     cards: Cards,
@@ -350,105 +370,66 @@ impl HoverProvider for ChangeCards {
     }
 }
 
-/// For each suggestion: who and what, and Accept and Reject for that one
-/// alone (`buildTrackedChangeTooltipDom`).
+/// For each suggestion: who, what, and Accept and Reject for that one alone.
 fn change_card(
     marks: &[ChangeMark],
     panel: &WeakEntity<EditorPanel>,
     cx: &App,
 ) -> impl IntoElement {
     let palette = cx.palette().clone();
-    let ui = cx.lattice().fonts.ui.clone();
-    let mut card = div()
-        .id("overleaf-suggestion-card")
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .max_w(px(320.))
-        .p(px(10.))
-        .rounded(px(8.))
-        .bg(palette.raised)
-        .shadow(Elevation::Popover.shadows(&palette))
-        .text_color(palette.text)
-        .font_family(ui)
-        .text_size(px(13.))
-        .line_height(px(18.));
+    let mut card = change_card::card("overleaf-suggestion-card", cx);
     for (index, mark) in marks.iter().enumerate() {
         let change = &mark.change;
-        let text = change.text.clone();
-        let body = if change.deletion {
-            t!("Suggests removing \"{text}\"", text = &text)
-        } else {
-            t!("Suggests inserting \"{text}\"", text = &text)
-        };
-        let action = |label: SharedString, act: ReviewAction, id: (&'static str, usize)| {
+        let decide = |act: ReviewAction| {
             let panel = panel.clone();
-            Button::new(id, label)
-                .variant(ButtonVariant::Ghost)
-                .size(ButtonSize::Compact)
-                .disabled(!mark.can_act)
-                .on_click(move |_, _, cx| {
-                    let act = act.clone();
-                    panel
-                        .update(cx, |_, cx| cx.emit(EditorPanelEvent::OverleafReview(act)))
-                        .ok();
-                })
+            move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+                let act = act.clone();
+                panel
+                    .update(cx, |_, cx| cx.emit(EditorPanelEvent::OverleafReview(act)))
+                    .ok();
+            }
         };
-        let head = div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(
-                div()
-                    .size(px(8.))
-                    .rounded_full()
-                    .flex_none()
-                    .bg(hue_color(change.hue as f32)),
-            )
-            .child(
-                div()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(mark.author.clone()),
-            )
-            .children(change.timestamp.as_deref().map(|at| {
-                div()
-                    .ml_auto()
-                    .text_size(px(11.))
-                    .text_color(palette.text_secondary)
-                    .child(crate::overleaf::picker::relative_time(at))
-            }));
-        let item = div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .when(index > 0, |this| {
-                this.pt(px(8.)).border_t_1().border_color(palette.line)
-            })
-            .child(head)
-            .child(div().whitespace_normal().child(body))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(6.))
-                    .child(action(
-                        t!("Accept").into(),
-                        ReviewAction::Accept(change.id.clone()),
-                        ("overleaf-suggestion-accept", index),
-                    ))
-                    .child(action(
-                        t!("Reject").into(),
-                        ReviewAction::Reject(change.id.clone()),
-                        ("overleaf-suggestion-reject", index),
-                    )),
-            );
-        card = card.child(item);
+        let (accept, reject) = change_card::actions(
+            ("overleaf-suggestion-accept", index),
+            ("overleaf-suggestion-reject", index),
+        );
+        let buttons = (
+            accept
+                .disabled(!mark.can_act)
+                .on_click(decide(ReviewAction::Accept(change.id.clone()))),
+            reject
+                .disabled(!mark.can_act)
+                .on_click(decide(ReviewAction::Reject(change.id.clone()))),
+        );
+        let (removed, added) = if change.deletion {
+            (change.text.clone(), String::new())
+        } else {
+            (String::new(), change.text.clone())
+        };
+        let entry = change_card::entry(
+            ChangeEntry {
+                dot: hue_color(change.hue as f32),
+                author: mark.author.clone(),
+                age: change
+                    .timestamp
+                    .as_deref()
+                    .map(|at| crate::overleaf::picker::relative_time(at).into()),
+                removed,
+                added,
+            },
+            buttons,
+            cx,
+        );
+        card = card.child(entry.when(index > 0, |this| {
+            this.pt(px(8.)).border_t_1().border_color(palette.line)
+        }));
     }
     card
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{bytes_at, one_line};
+    use super::bytes_at;
 
     #[test]
     fn utf16_positions_become_byte_offsets() {
@@ -457,12 +438,5 @@ mod tests {
         assert_eq!(bytes_at("é🔵ab", &[3, 1, 99, 0, -1]), vec![6, 2, 8, 0, 0]);
         // Inside the emoji: never splits it.
         assert_eq!(bytes_at("🔵a", &[1]), vec![4]);
-    }
-
-    #[test]
-    fn a_struck_deletion_across_lines_reads_on_one_line() {
-        assert_eq!(one_line("end.\n\nNext"), "end.  Next");
-        assert_eq!(one_line("a\r\nb\rc"), "a b c");
-        assert_eq!(one_line("same"), "same");
     }
 }

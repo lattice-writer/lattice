@@ -6,15 +6,73 @@ use std::{collections::HashMap, time::Instant};
 
 use gpui::{
     App, Bounds, Context, DispatchPhase, Hitbox, MouseMoveEvent, Pixels, Point, SharedString,
-    Window, px,
+    TextRun, Window, point, px, size,
 };
-use language::{ToOffset as _, ToPoint as _};
+use language::{BufferSnapshot, ToOffset as _, ToPoint as _};
 
 use super::LatticeEditor;
 use crate::{
     geometry::{self, Frame},
-    gutter, inline_texts, remote_cursors,
+    gutter, inline_texts, remote_cursors, tracked,
 };
+
+/// An inline text's room on one display row.
+pub(super) struct InlineRow {
+    pub top: Pixels,
+    pub left: Pixels,
+    pub right: Pixels,
+    /// The room starts on this row.
+    pub first: bool,
+    pub from: editor::DisplayPoint,
+    pub to: editor::DisplayPoint,
+}
+
+/// An inline text and where it stands this frame.
+pub(super) struct InlinePlace {
+    pub layer: &'static str,
+    pub offset: usize,
+    pub item: inline_texts::InlineText,
+    pub rows: Vec<InlineRow>,
+}
+
+/// Draw the words of an inline text's row again in `color`, over Zed's inlay.
+fn paint_again(
+    row: &InlineRow,
+    color: gpui::Hsla,
+    style: &gpui::TextStyle,
+    frame: &Frame,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let line = frame.display().display_snapshot.line(row.from.row());
+    let Some(words) = line.get(row.from.column() as usize..row.to.column() as usize) else {
+        return;
+    };
+    let run = TextRun {
+        len: words.len(),
+        font: style.font(),
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let shaped = window.text_system().shape_line(
+        SharedString::from(words.to_string()),
+        style.font_size.to_pixels(window.rem_size()),
+        &[run],
+        None,
+    );
+    shaped
+        .paint(
+            point(row.left, row.top),
+            frame.line_height,
+            gpui::TextAlign::Left,
+            None,
+            window,
+            cx,
+        )
+        .ok();
+}
 
 /// What the overlay painted last frame, for the pointer and for scripted
 /// checks.
@@ -172,59 +230,56 @@ impl LatticeEditor {
                 }
             }
             if !self.inline.is_empty() {
-                let details = self
-                    .editor
-                    .update(cx, |editor, cx| editor.text_layout_details(window, cx));
-                let display = &frame.display().display_snapshot;
                 let (_, font_size) = super::gutter_column::buffer_font(cx);
-                // Zed lays the inlays at one point out in splice order across
-                // every layer, and inlay ids grow with each splice.
-                let mut at_offset: HashMap<usize, Vec<(project::InlayId, usize)>> = HashMap::new();
-                for anchored in self.inline.values().flatten() {
-                    at_offset
-                        .entry(anchored.anchor.to_offset(&text))
-                        .or_default()
-                        .push((anchored.id, anchored.item.text.len()));
-                }
-                for (layer, items) in &self.inline {
-                    for anchored in items {
-                        let offset = anchored.anchor.to_offset(&text);
-                        let before: usize = at_offset[&offset]
-                            .iter()
-                            .filter(|(id, _)| *id < anchored.id)
-                            .map(|(_, len)| len)
-                            .sum();
-                        let Some(caret) =
-                            geometry::caret_rect(&self.editor, &text, offset, bounds, window, cx)
-                        else {
-                            continue;
-                        };
-                        let (base, rows) = frame.inline_rows(
-                            anchored.anchor.to_point(&text),
-                            before,
-                            anchored.item.text.len(),
-                        );
-                        let origin = caret.left() - display.x_for_display_point(base, &details);
-                        for (index, (from, to)) in rows.iter().enumerate() {
-                            let step = from.row().0 - base.row().0;
-                            let top = caret.top() + frame.line_height * step as f32;
-                            if !frame.shows_row(top) {
-                                continue;
+                let style = self
+                    .editor
+                    .update(cx, |editor, cx| editor.style(cx).text.clone());
+                for place in self.inline_places(&frame, &text, bounds, window, cx) {
+                    let shown: Vec<&InlineRow> = place
+                        .rows
+                        .iter()
+                        .filter(|row| frame.shows_row(row.top))
+                        .collect();
+                    if let inline_texts::InlineLook::Removed { strike, ink, .. } = place.item.look {
+                        if let Some(ink) = ink {
+                            for row in &shown {
+                                paint_again(row, ink, &style, &frame, window, cx);
                             }
-                            let left = origin + display.x_for_display_point(*from, &details);
-                            let right = origin + display.x_for_display_point(*to, &details);
-                            let drawn = inline_texts::paint(
-                                left,
-                                top,
-                                right - left,
-                                frame.line_height,
-                                font_size,
-                                index == 0,
-                                &anchored.item,
-                                window,
-                            );
-                            painted.inline.push((layer, offset, drawn));
                         }
+                        let rows = super::bands::word_rows(
+                            &place.rows,
+                            &place.item.text,
+                            &style,
+                            px(0.),
+                            px(0.),
+                            window,
+                            cx,
+                        );
+                        for row in rows.iter().filter(|row| frame.shows_row(row.top)) {
+                            window.paint_quad(gpui::fill(
+                                Bounds {
+                                    origin: point(
+                                        row.left,
+                                        row.top + (frame.line_height - tracked::STRIKE) / 2.,
+                                    ),
+                                    size: size(row.right - row.left, tracked::STRIKE),
+                                },
+                                strike,
+                            ));
+                        }
+                    }
+                    for row in shown {
+                        let drawn = inline_texts::paint(
+                            row.left,
+                            row.top,
+                            row.right - row.left,
+                            frame.line_height,
+                            font_size,
+                            row.first,
+                            &place.item,
+                            window,
+                        );
+                        painted.inline.push((place.layer, place.offset, drawn));
                     }
                 }
             }
@@ -279,6 +334,71 @@ impl LatticeEditor {
             }
         });
         *self.painted.borrow_mut() = painted;
+    }
+
+    /// Where each inline text stands this frame.
+    pub(super) fn inline_places(
+        &self,
+        frame: &Frame,
+        text: &BufferSnapshot,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<InlinePlace> {
+        let details = self
+            .editor
+            .update(cx, |editor, cx| editor.text_layout_details(window, cx));
+        let display = &frame.display().display_snapshot;
+        // Zed lays the inlays at one point out in splice order across every
+        // layer, and inlay ids grow with each splice.
+        let mut at_offset: HashMap<usize, Vec<(project::InlayId, usize)>> = HashMap::new();
+        for anchored in self.inline.values().flatten() {
+            at_offset
+                .entry(anchored.anchor.to_offset(text))
+                .or_default()
+                .push((anchored.id, anchored.item.text.len()));
+        }
+        let mut places = Vec::new();
+        for (layer, items) in &self.inline {
+            for anchored in items {
+                let offset = anchored.anchor.to_offset(text);
+                let before: usize = at_offset[&offset]
+                    .iter()
+                    .filter(|(id, _)| *id < anchored.id)
+                    .map(|(_, len)| len)
+                    .sum();
+                let Some(caret) =
+                    geometry::caret_rect(&self.editor, text, offset, bounds, window, cx)
+                else {
+                    continue;
+                };
+                let (base, rows) = frame.inline_rows(
+                    anchored.anchor.to_point(text),
+                    before,
+                    anchored.item.text.len(),
+                );
+                let origin = caret.left() - display.x_for_display_point(base, &details);
+                let rows = rows
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (from, to))| InlineRow {
+                        top: caret.top() + frame.line_height * (from.row().0 - base.row().0) as f32,
+                        left: origin + display.x_for_display_point(from, &details),
+                        right: origin + display.x_for_display_point(to, &details),
+                        first: index == 0,
+                        from,
+                        to,
+                    })
+                    .collect();
+                places.push(InlinePlace {
+                    layer,
+                    offset,
+                    item: anchored.item.clone(),
+                    rows,
+                });
+            }
+        }
+        places
     }
 
     fn update_hovered_cursor(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {

@@ -35,10 +35,7 @@
   gap: var(--space-4);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
-  background: var(--annotation-highlight);
-  box-shadow: inset 2px 0 0 var(--annotation-ink);
+  padding-inline: 2px;
 }
 .annotation-quote-text {
   min-width: 0;
@@ -47,8 +44,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  color: var(--text-primary);
-  font: italic var(--type-body-size)/var(--type-body-compact-line-height) var(--reading-font);
+  color: var(--text-secondary);
+  font: var(--type-body-compact-size)/var(--type-body-compact-line-height) var(--ui-font);
   overflow-wrap: anywhere;
 }
 .annotation-quote-location {

@@ -14,13 +14,11 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronUp, FileDiff, ListChecks, ListX, PenOff, X } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { Tip } from "../components/icon-tip";
-import { hueColor } from "../components/ui/collab-colors";
 import { IconButton } from "../components/ui/icon-button";
 import { formatCount } from "../i18n";
 import {
   acceptAll, decideAtCaret, moveToChange, rejectAll, reviewPanels, type ReviewPanel,
 } from "./review-mode-extension";
-import { REVIEW_HUE } from "./review-mode-diff";
 import { reviewMode } from "./review-mode-store";
 import "./review-mode.css";
 
@@ -40,7 +38,7 @@ function ReviewBar({ panel }: { panel: ReviewPanel }) {
   return (
     <div className="review-bar" role="toolbar" aria-label={t`Review`}>
       <span className="review-bar-title">
-        <i aria-hidden="true" style={{ background: hueColor(REVIEW_HUE) }} />
+        <i aria-hidden="true" />
         <span className="review-bar-label">{t`Tracking changes`}</span>
       </span>
       <span className="review-bar-count" aria-live="polite">

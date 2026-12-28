@@ -23,53 +23,44 @@
 }
 
 /* --- In the source -------------------------------------------------------- */
+/* The block a tracked change has (tracked-changes.css), in the note's tint,
+   reaching past its words without moving them. A co-author's thread reads the
+   same: their colour stays on the card, the caret and the margin mark. */
 .source-editor .cm-editor-comment {
-  border-radius: 2px;
+  margin-inline: -2.5px;
+  padding-inline: 2.5px;
+  border-radius: 4px;
   background: var(--comment-mark-tint);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   cursor: help;
 }
-.source-editor .cm-editor-comment:not(.cm-annotation) { border-bottom: 2px solid var(--comment-mark-ink); }
-/* The band reaches a tenth of an em above the type, so it does not hug the
-   letters, and below the descenders before its rule, so the rule never cuts
-   a g or a y: vertical padding on an inline mark paints without moving the
-   line. Square but for a hair, as on the PDF. */
-.source-editor .cm-annotation {
-  padding-block: 0.1em 0.16em;
-  border-radius: 1px;
-  box-shadow: inset 0 -1.5px 0 var(--comment-mark-rule);
-}
+.source-editor .cm-editor-comment:not(.cm-annotation) { background: var(--annotation-highlight); }
+/* A tenth of an em above and below the type, so it does not hug the letters:
+   vertical padding on an inline mark paints without moving the line. */
+.source-editor .cm-annotation { padding-block: 0.1em; }
 /* Resolved from its card: the mark fades with the card before it is taken away. */
 .source-editor .cm-editor-comment.cm-editor-comment-resolving {
   background-color: transparent;
-  border-bottom-color: transparent;
-  box-shadow: none;
-  transition: background-color var(--motion-moderate-exit), border-color var(--motion-moderate-exit), box-shadow var(--motion-moderate-exit);
+  transition: background-color var(--motion-moderate-exit);
 }
 
 /* --- In the visual Markdown editor ---------------------------------------- */
-/* As in the source: a local annotation is the band with room above the type
-   and its rule below the descenders, an Overleaf thread the tint over a 2px
-   rule. The ring of the thread open in the panel (.is-active) stands outside
-   either. */
+/* As in the source. The ring of the thread open in the panel (.is-active)
+   stands outside the block. */
 .lx-md-editor .lx-md-surface .lx-md-comment {
   --lx-md-comment-ring: 0 0 transparent;
-  border-radius: var(--gap-hairline);
+  margin-inline: -2.5px;
+  padding-inline: 2.5px;
+  border-radius: 4px;
   background: var(--comment-mark-tint);
+  box-shadow: var(--lx-md-comment-ring);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   cursor: help;
 }
-.lx-md-editor .lx-md-surface .lx-md-comment:not(.is-annotation) {
-  border-bottom: 2px solid var(--comment-mark-ink);
-  box-shadow: var(--lx-md-comment-ring);
-}
-.lx-md-editor .lx-md-surface .lx-md-comment.is-annotation {
-  padding-block: 0.1em 0.16em;
-  border-radius: 1px;
-  box-shadow: inset 0 -1.5px 0 var(--comment-mark-rule), var(--lx-md-comment-ring);
-}
+.lx-md-editor .lx-md-surface .lx-md-comment:not(.is-annotation) { background: var(--annotation-highlight); }
+.lx-md-editor .lx-md-surface .lx-md-comment.is-annotation { padding-block: 0.1em; }
 .lx-md-editor .lx-md-surface .lx-md-comment.is-active { --lx-md-comment-ring: 0 0 0 1px var(--highlight-match-current-border); }
 
 /* --- On the PDF ----------------------------------------------------------- */

@@ -50,6 +50,7 @@ pub(crate) mod attention;
 mod bib_view;
 mod buffer_counts;
 mod card_context;
+mod change_card;
 pub(crate) mod citation_card;
 mod citations;
 mod colour_swatches;

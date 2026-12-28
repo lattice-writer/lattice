@@ -24,9 +24,6 @@ export type ReviewHunk = { baseFrom: number; baseTo: number; from: number; to: n
 const LINE_LIMIT = 4_000;
 const WORD_LIMIT = 1_500;
 
-/** The writer's own colour for their tracked changes: Word's blue-violet. */
-export const REVIEW_HUE = 250;
-
 /**
  * Words, runs of spaces, and single marks. Han, kana and Hangul have no
  * spaces between words, so each character stands alone; a backslash is its
@@ -118,7 +115,7 @@ export function reviewChanges(base: string, current: string, hunks: readonly Rev
   // The id names the hunk, so a change found under the pointer leads back to it.
   return hunks.flatMap((hunk, index): TrackedChange[] => {
     const changes: TrackedChange[] = [];
-    const common = { userId: null, timestamp: null, hue: REVIEW_HUE };
+    const common = { userId: null, timestamp: null, hue: 0, own: true };
     if (hunk.baseTo > hunk.baseFrom) {
       changes.push({ ...common, id: `review:${index}:del`, position: hunk.from, text: base.slice(hunk.baseFrom, hunk.baseTo), deletion: true });
     }

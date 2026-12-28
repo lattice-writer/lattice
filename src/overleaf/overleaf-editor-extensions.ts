@@ -17,6 +17,7 @@ import { formatCommentTimestamp } from "../editor/comments/editor-comments";
 import { element } from "../editor/dom-utils";
 import { hoverAnchor } from "../editor/hover-anchor";
 import { overlayFrom } from "../editor/source-overlays";
+import { changeDot, changeWords, currentChanges } from "../editor/tracked-changes";
 import { i18n } from "../i18n";
 import type { TrackedChange } from "./use-overleaf-realtime";
 import { hueColor } from "../components/ui/collab-colors";
@@ -28,20 +29,28 @@ import { hueColor } from "../components/ui/collab-colors";
  * edit before one would otherwise leave it decorating the wrong text.
  */
 function listDecorationField<T>(
-  build: (doc: Text, items: T[]) => DecorationSet,
+  build: (doc: Text, items: T[], current: string) => DecorationSet,
   getItems?: () => T[],
   effect?: StateEffectType<T[]>,
+  /** What of `items` the caret is on; the decorations are built again when it changes. */
+  atCaret: (doc: Text, items: T[], head: number) => string = () => "",
 ) {
-  return StateField.define<{ items: T[]; decorations: DecorationSet }>({
+  return StateField.define<{ items: T[]; current: string; decorations: DecorationSet }>({
     create(state) {
       const items = getItems?.() ?? [];
-      return { items, decorations: build(state.doc, items) };
+      const current = atCaret(state.doc, items, state.selection.main.head);
+      return { items, current, decorations: build(state.doc, items, current) };
     },
     update(value, tr) {
       let items = value.items;
       for (const next of tr.effects) if (effect && next.is(effect)) items = next.value;
       if (getItems) items = getItems();
-      return items !== value.items || tr.docChanged ? { items, decorations: build(tr.state.doc, items) } : value;
+      const current = items !== value.items || tr.docChanged || tr.selection
+        ? atCaret(tr.state.doc, items, tr.state.selection.main.head)
+        : value.current;
+      return items !== value.items || tr.docChanged || current !== value.current
+        ? { items, current, decorations: build(tr.state.doc, items, current) }
+        : value;
     },
     provide: (field) => [EditorView.decorations.from(field, (state) => state.decorations), overlayFrom(field, (state) => state.decorations)],
   });
@@ -253,41 +262,60 @@ export function trackedChangeContext(source: string, change: TrackedChange, cont
   };
 }
 
-const deletionStyle = (hue: number) =>
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS declaration
-  `text-decoration-line: line-through; text-decoration-color: ${hueColor(hue)}; text-decoration-thickness: 2px; background-color: ${hueColor(hue, 0.1)}`;
+/** How a change's words are drawn: the caret is on it, or it is one half of a replacement. */
+type Drawn = { current: boolean; paired: boolean };
+
+const changeClass = (kind: "is-insert" | "is-delete", { current, paired }: Drawn) => [
+  "lx-change", kind, "lx-change-start", "lx-change-end",
+  ...(current ? ["is-current"] : []),
+  ...(paired ? [kind === "is-delete" ? "is-replaced" : "is-replacement"] : []),
+].join(" ");
 
 /** The removed text, struck through and drawn at the point it was removed from; never part of the document. */
 class DeletedTextWidget extends WidgetType {
-  constructor(readonly change: TrackedChange) {
+  constructor(readonly change: TrackedChange, readonly drawn: Drawn) {
     super();
   }
 
   eq(other: DeletedTextWidget) {
-    return other.change.id === this.change.id && other.change.text === this.change.text && other.change.hue === this.change.hue;
+    return other.change.id === this.change.id && other.change.text === this.change.text
+      && other.drawn.current === this.drawn.current && other.drawn.paired === this.drawn.paired;
   }
 
   toDOM() {
-    const removed = element("span", "cm-tracked-change-delete", this.change.text);
+    const removed = element("span", "cm-tracked-change-delete");
     removed.dataset.changeId = this.change.id;
-    removed.setAttribute("style", deletionStyle(this.change.hue));
+    const { lead, words, trail } = changeWords(this.change.text);
+    removed.append(lead, element("span", changeClass("is-delete", this.drawn), words), trail);
     return removed;
   }
 }
 
-export function buildTrackedChangeDecorations(doc: Text, changes: TrackedChange[]): DecorationSet {
+/** The changes drawn stronger with the caret at `head`: those it is on, joined for the caller to compare. */
+export function currentTrackedChanges(doc: Text, changes: TrackedChange[], head: number): string {
+  const spans = changes.flatMap((change) => {
+    const range = trackedChangeRange(doc, change);
+    return range ? [{ id: change.id, ...range }] : [];
+  });
+  return [...currentChanges(spans, head)].join("\n");
+}
+
+export function buildTrackedChangeDecorations(doc: Text, changes: TrackedChange[], current = ""): DecorationSet {
+  const ids = new Set(current.split("\n"));
+  const removedAt = new Set(changes.filter((change) => change.deletion).map((change) => change.position));
+  const insertedAt = new Set(changes.filter((change) => !change.deletion).map((change) => change.position));
   return Decoration.set(changes.flatMap((change) => {
     const range = trackedChangeRange(doc, change);
     if (!range) return [];
+    const paired = (change.deletion ? insertedAt : removedAt).has(change.position);
+    const drawn = { current: ids.has(change.id), paired };
     // Before the caret at that point, so typing there reads as a replacement.
-    if (change.deletion) return [Decoration.widget({ widget: new DeletedTextWidget(change), side: -1 }).range(range.from)];
+    if (change.deletion) return [Decoration.widget({ widget: new DeletedTextWidget(change, drawn), side: -1 }).range(range.from)];
+    const { lead, trail } = changeWords(doc.sliceString(range.from, range.to));
     return [Decoration.mark({
-      class: "cm-tracked-change-insert",
-      attributes: {
-        "data-change-id": change.id,
-        style: `border-bottom: 2px solid ${hueColor(change.hue)}; background-color: ${hueColor(change.hue, 0.14)}`,
-      },
-    }).range(range.from, range.to)];
+      class: `cm-tracked-change-insert ${changeClass("is-insert", drawn)}`,
+      attributes: { "data-change-id": change.id },
+    }).range(range.from + lead.length, range.to - trail.length)];
   }), true);
 }
 
@@ -312,8 +340,8 @@ export type TrackedChangeTooltipActions = {
    * though the extension is built once.
    */
   canAct: () => boolean;
-  /** What the change did, in words; Overleaf's own "Suggests inserting …" when absent. */
-  describe?: (change: TrackedChange) => string;
+  /** The words the card draws; the change's own text when absent. */
+  drawn?: (change: TrackedChange) => { removed: string; added: string };
   onAccept: (change: TrackedChange) => void;
   onReject: (change: TrackedChange) => void;
 };
@@ -324,15 +352,19 @@ export function buildTrackedChangeTooltipDom(changes: TrackedChange[], actions: 
   for (const change of changes) {
     const head = element("div", "cm-tracked-change-tooltip-head");
     const dot = element("span", "cm-tracked-change-tooltip-dot");
-    dot.style.backgroundColor = hueColor(change.hue);
+    dot.style.backgroundColor = changeDot(change);
     head.append(dot, element("span", "cm-tracked-change-tooltip-author", actions.authorName(change.userId)));
     if (change.timestamp) {
       head.append(element("span", "cm-tracked-change-tooltip-time", formatCommentTimestamp(change.timestamp, now)));
     }
-    const text = change.text;
-    const body = element("div", "cm-tracked-change-tooltip-body", actions.describe?.(change) ?? (change.deletion
-      ? i18n._(msg`Suggests removing "${text}"`)
-      : i18n._(msg`Suggests inserting "${text}"`)));
+    const { removed, added } = actions.drawn?.(change)
+      ?? (change.deletion ? { removed: change.text, added: "" } : { removed: "", added: change.text });
+    const body = element("div", "cm-tracked-change-tooltip-body lx-change-drawn");
+    const taken = changeWords(removed).words;
+    const put = changeWords(added).words;
+    if (taken) body.append(element("span", "lx-change is-delete", taken));
+    if (taken && put) body.append(" ");
+    if (put) body.append(element("span", "lx-change is-insert", put));
     const row = element("div", "cm-tracked-change-tooltip-actions");
     for (const [label, act] of [[i18n._(msg`Accept`), actions.onAccept], [i18n._(msg`Reject`), actions.onReject]] as const) {
       const button = element("button", "", label);
@@ -358,7 +390,6 @@ export function buildTrackedChangeTooltipDom(changes: TrackedChange[], actions: 
 }
 
 const trackedChangesTheme = EditorView.baseTheme({
-  ".cm-tracked-change-insert, .cm-tracked-change-delete": { borderRadius: "2px" },
   ".cm-tracked-change-tooltip": {
     display: "flex",
     flexDirection: "column",
@@ -393,7 +424,7 @@ const trackedChangesTheme = EditorView.baseTheme({
 /** Accept/reject go further and call the caller's `reload()`, since only the server knows the true new spans. */
 export function overleafTrackChangesExtension(options: TrackedChangeTooltipActions & { getChanges: () => TrackedChange[] }): Extension {
   const { getChanges, ...actions } = options;
-  const field = listDecorationField(buildTrackedChangeDecorations, getChanges);
+  const field = listDecorationField(buildTrackedChangeDecorations, getChanges, undefined, currentTrackedChanges);
   const changeHover = hoverTooltip((view, pos) => {
     const hits = trackedChangesAtPosition(view.state.doc, view.state.field(field).items, pos);
     if (!hits.length) return null;

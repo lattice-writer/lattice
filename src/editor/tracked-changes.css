@@ -1,0 +1,54 @@
+/* A tracked change's words, in every format that tracks changes: the app's
+   green under what was put in, its red under what was taken out, both twice
+   as strong on the change the caret is on. Added words keep their ink; taken
+   words read in the secondary one, except on the current change, where it is
+   too faint on the doubled red. */
+:root { --change-insert-share: 16%; --change-delete-share: 11%; }
+:root[data-theme="dark"], [data-theme-preview="dark"] { --change-insert-share: 20%; --change-delete-share: 14%; }
+
+.lx-change {
+  --change-strength: 1;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.lx-change.is-current { --change-strength: 2; }
+.lx-change.is-insert {
+  background-color: color-mix(in srgb, var(--success) calc(var(--change-insert-share) * var(--change-strength)), transparent);
+}
+.lx-change.is-delete {
+  background-color: color-mix(in srgb, var(--danger) calc(var(--change-delete-share) * var(--change-strength)), transparent);
+  color: var(--text-secondary);
+  text-decoration: line-through 1.5px color-mix(in srgb, var(--danger) 85%, transparent);
+}
+.lx-change.is-delete.is-current { color: var(--text-primary); }
+/* The block reaches 2.5px past its words without moving them. It is its two
+   ends that reach, since a decoration is split wherever the text's own marks
+   start: reaching from every piece would darken where two pieces overlap. */
+.lx-change-start {
+  margin-inline-start: -2.5px;
+  padding-inline-start: 2.5px;
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+}
+.lx-change-end {
+  margin-inline-end: -2.5px;
+  padding-inline-end: 2.5px;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+/* A replacement's old and new words stand 2px apart, and the new words'
+   green never lies under the old. */
+.lx-change-end.is-replaced { margin-inline-end: 2px; padding-inline-end: 0; }
+.lx-change-start.is-replacement { margin-inline-start: 0; padding-inline-start: 0; }
+
+/* The change as its hover card draws it: at most four lines. */
+.lx-change-drawn {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

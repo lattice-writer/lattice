@@ -17,7 +17,6 @@ use gpui::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::Selectable as _;
-use lattice_editor::remote_cursors::hue_color;
 use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
@@ -26,7 +25,7 @@ use lattice_ui::{
 };
 
 use super::EditorPanel;
-use crate::history::review_mode::{REVIEW_HUE, store};
+use crate::history::review_mode::store;
 
 /// The container widths the bar folds at (`@container editor-panels`).
 const ICONS_ONLY: f32 = 760.;
@@ -158,7 +157,7 @@ impl EditorPanel {
                             .size(px(8.))
                             .rounded_full()
                             .flex_none()
-                            .bg(hue_color(REVIEW_HUE)),
+                            .bg(palette.accent),
                     )
                     .when(!dot_only, |title| title.child(t!("Tracking changes"))),
             )

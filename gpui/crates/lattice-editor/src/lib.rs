@@ -51,6 +51,7 @@ pub mod remote_cursors;
 pub mod spelling;
 pub mod texlab;
 pub mod text_edit;
+pub mod tracked;
 pub mod typst;
 
 pub use adapter::{

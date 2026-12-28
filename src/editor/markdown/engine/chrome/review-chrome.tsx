@@ -34,7 +34,9 @@ import type { TrackedChange } from "../../../../overleaf/use-overleaf-realtime";
 import { BlockSelection } from "../block-selection";
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { Button } from "../../../../components/ui/button";
-import { hueColor } from "../../../../components/ui/collab-colors";
+import { Check, X } from "lucide-react";
+import { formatCommentTimestamp } from "../../../comments/editor-comments";
+import { changeDot, changeWords } from "../../../tracked-changes";
 import { Textarea } from "../../../../components/ui/textarea";
 import { CommentPreview } from "../../../comments/comment-card";
 import { AnnotationForm } from "../../../comments/annotation-form";
@@ -234,6 +236,13 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
 
   if (!open || !change || !actions) return null;
   const shown: TrackedChange = change;
+  // The writer's own replacement is decided whole, so its card draws both halves.
+  const other = change.own
+    ? host.props().overleafChanges?.find((candidate) => candidate.own && candidate.position === change.position && candidate.deletion !== change.deletion)
+    : undefined;
+  const words = (deletion: boolean) => changeWords([change, other].find((half) => half?.deletion === deletion)?.text ?? "").words;
+  const removed = words(true);
+  const added = words(false);
   const close = (restoreFocus: boolean) => {
     setOpen(null);
     if (restoreFocus) (editor.view.dom.querySelector<HTMLElement>(`[data-lx-change="${CSS.escape(open.id)}"]`) ?? open.mark).focus();
@@ -248,7 +257,7 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
       role="dialog"
       aria-label={t`Suggested change`}
       className={`lx-md-change-popover ${popupMotionClassName}`}
-      style={{ position: "fixed", left: 0, top: 0, "--lx-md-change-color": hueColor(change.hue) } as CSSProperties}
+      style={{ position: "fixed", left: 0, top: 0, "--lx-md-change-color": changeDot(change) } as CSSProperties}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -258,11 +267,17 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
       <span className="lx-md-change-author">
         <span className="lx-md-change-dot" aria-hidden="true" />
         {actions.authorName(change.userId)}
+        {change.timestamp && <span className="lx-md-change-time">{formatCommentTimestamp(change.timestamp, Date.now())}</span>}
+      </span>
+      <span className="lx-change-drawn">
+        {removed && <span className="lx-change is-delete">{removed}</span>}
+        {removed && added && " "}
+        {added && <span className="lx-change is-insert">{added}</span>}
       </span>
       {actions.canAct() && (
         <span className="lx-md-change-actions">
-          <Button variant="ghost" size="compact" onClick={() => act(actions.onAccept)}>{t`Accept`}</Button>
-          <Button variant="ghost" size="compact" onClick={() => act(actions.onReject)}>{t`Reject`}</Button>
+          <Button variant="tinted" size="compact" onClick={() => act(actions.onAccept)}><Check size={14} aria-hidden="true" />{t`Accept`}</Button>
+          <Button variant="ghost" size="compact" onClick={() => act(actions.onReject)}><X size={14} aria-hidden="true" />{t`Reject`}</Button>
         </span>
       )}
     </div>,

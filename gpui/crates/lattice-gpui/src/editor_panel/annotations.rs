@@ -33,7 +33,7 @@ use language::ToOffset as _;
 use language::{Anchor, Point as BufferPoint};
 use lattice_core::project::EditorComment;
 use lattice_editor::{
-    decorations::Band,
+    decorations::{Band, BandShape},
     gutter::{GutterMark, GutterShape},
     hover::{HoverProvider, HoverTarget},
 };
@@ -52,13 +52,6 @@ use crate::annotations::{
     model::{self, Intent, Status},
     store,
 };
-
-const MARKS: &str = "annotations";
-const DRAFT: &str = "annotation-draft";
-pub(crate) const PINS: &str = "annotation-pins";
-/// The rule under an annotation's mark, which also sets how far the mark's
-/// tint reaches below the type (`decorations::band_rects`).
-pub(super) const MARK_RULE: Pixels = px(1.5);
 /// How long after the last keystroke the notes are placed again.
 const SETTLE: Duration = Duration::from_millis(300);
 
@@ -208,8 +201,7 @@ impl EditorPanel {
                 Band {
                     range: range.clone(),
                     tint: mark.tint,
-                    rule: mark.rule,
-                    thickness: MARK_RULE,
+                    shape: BandShape::Note,
                 }
             })
             .collect();
@@ -265,8 +257,8 @@ impl EditorPanel {
         });
     }
 
-    /// The draft's passage, marked as the Tauri app's `.editor-comment-draft`:
-    /// the accent's soft wash over a 2px rule in the accent.
+    /// The draft's passage: it keeps looking selected while the note is
+    /// written, though the keyboard is in the note.
     fn draft_band(&self, cx: &App) -> Vec<Band> {
         let Some(draft) = &self.annotations.draft else {
             return Vec::new();
@@ -276,12 +268,10 @@ impl EditorPanel {
         if range.is_empty() {
             return Vec::new();
         }
-        let palette = cx.palette();
         vec![Band {
             range,
-            tint: palette.accent_soft,
-            rule: palette.accent,
-            thickness: px(2.),
+            tint: gpui::transparent_black(),
+            shape: BandShape::Selection,
         }]
     }
 

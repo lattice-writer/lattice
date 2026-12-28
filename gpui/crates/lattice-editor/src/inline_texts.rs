@@ -37,6 +37,14 @@ pub enum InlineLook {
     /// drawn across `drawn` of its width from the left, 0 to 1 (an accepted
     /// edit's strike comes in as a `scaleX`).
     Struck { color: Hsla, tint: Hsla, drawn: f32 },
+    /// Words a tracked change took out ([`crate::tracked`]): `tint` under
+    /// them, a strike over them, and the words drawn again in `ink` when
+    /// they are not to read in the inlay style.
+    Removed {
+        tint: Hsla,
+        strike: Hsla,
+        ink: Option<Hsla>,
+    },
     /// A highlight's colour swatch, standing at the room's start
     /// (`.cm-hl-swatch`: 0.72em square, 3px corners, an 18% ring of the
     /// paper's ink, and 0.35em before the text).
@@ -129,6 +137,9 @@ pub(crate) fn paint(
             }
             bounds
         }
+        // Painted by the adapter, which knows where the words are
+        // (`adapter/overlay.rs`).
+        InlineLook::Removed { .. } => bounds,
         InlineLook::Swatch(color) => {
             if !first {
                 return bounds;

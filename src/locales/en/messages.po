@@ -6057,10 +6057,6 @@ msgstr "Deleted “{key}”"
 msgid "Deleted “{name}”"
 msgstr "Deleted “{name}”"
 
-#: src/history/review-mode-extension.ts
-msgid "Deleted “{removed}”"
-msgstr "Deleted “{removed}”"
-
 #: src/overleaf/overleaf-review.tsx
 msgid "Deleted here too"
 msgstr "Deleted here too"
@@ -8771,10 +8767,6 @@ msgstr "Insert row below"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Insert table"
 msgstr "Insert table"
-
-#: src/history/review-mode-extension.ts
-msgid "Inserted “{added}”"
-msgstr "Inserted “{added}”"
 
 #: src/settings/mcp-host-section.tsx
 msgid "Inside WSL, use this path instead."
@@ -14564,10 +14556,6 @@ msgstr "Replace with “{replacement}”"
 msgid "Replace with <0>{suggestion}</0>"
 msgstr "Replace with <0>{suggestion}</0>"
 
-#: src/history/review-mode-extension.ts
-msgid "Replaced “{removed}” with “{added}”"
-msgstr "Replaced “{removed}” with “{added}”"
-
 #: src/app/use-project-search.ts
 msgid "Replaced {replacements} occurrence in {files} file."
 msgstr "Replaced {replacements} occurrence in {files} file."
@@ -16748,14 +16736,6 @@ msgstr "Suggested instructions"
 msgctxt "Overleaf tracked changes"
 msgid "Suggestions"
 msgstr "Suggestions"
-
-#: src/overleaf/overleaf-editor-extensions.ts
-msgid "Suggests inserting \"{text}\""
-msgstr "Suggests inserting \"{text}\""
-
-#: src/overleaf/overleaf-editor-extensions.ts
-msgid "Suggests removing \"{text}\""
-msgstr "Suggests removing \"{text}\""
 
 #: src/editor/latex/latex-command-completions.ts
 #: src/editor/latex/latex-vocabulary.ts

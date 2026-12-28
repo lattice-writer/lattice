@@ -139,33 +139,48 @@ describe("suggestion spans", () => {
 describe("buildTrackedChangeDecorations", () => {
   const doc = docOf("hello world, now");
 
-  it("marks an insertion and draws a deletion's removed text at its point, each in its author's hue, skipping one the text is too short for", () => {
-    const marks = new Map<string, { from: number; to: number; className: string; style: string }>();
+  // The ask: inserted and removed words take the app's two change looks,
+  // whoever made them, and the spaces at a change's ends stay bare.
+  it("marks an insertion's words and draws a deletion's at its point, skipping one the text is too short for", () => {
+    const marks = new Map<string, { from: number; to: number; className: string; style?: string }>();
     const widgets: { from: number; to: number; dom: HTMLElement }[] = [];
     buildTrackedChangeDecorations(doc, [
-      change({ id: "ins", position: 6, text: "world", hue: 120 }),
+      change({ id: "ins", position: 5, text: " world", hue: 120 }),
       change({ id: "del", position: 13, text: "goodbye ", deletion: true, hue: 0 }),
       change({ id: "stale", position: 999 }),
     ]).between(0, doc.length, (from, to, deco) => {
       const spec = deco.spec as { class?: string; attributes?: Record<string, string>; widget?: { toDOM: () => HTMLElement } };
       if (spec.widget) widgets.push({ from, to, dom: spec.widget.toDOM() });
-      else marks.set(spec.attributes!["data-change-id"]!, { from, to, className: spec.class!, style: spec.attributes!.style! });
+      else marks.set(spec.attributes!["data-change-id"]!, { from, to, className: spec.class!, style: spec.attributes!.style });
     });
     expect([...marks.keys()]).toEqual(["ins"]);
     const insertion = marks.get("ins")!;
-    expect(insertion).toMatchObject({ from: 6, to: 11, className: "cm-tracked-change-insert" });
-    expect(insertion.style).toContain("border-bottom");
-    expect(insertion.style).not.toContain("line-through");
-    expect(insertion.style).toContain("hsl(120");
+    // "world" alone: the leading space is not painted.
+    expect(insertion).toMatchObject({ from: 6, to: 11, style: undefined });
+    expect(insertion.className.split(" ")).toEqual(expect.arrayContaining(["lx-change", "is-insert"]));
     // The deletion covers none of the document's text ("now" stays plain).
     expect(widgets).toHaveLength(1);
     const [{ from, to, dom }] = widgets as [typeof widgets[number]];
     expect([from, to]).toEqual([13, 13]);
-    expect(dom.className).toBe("cm-tracked-change-delete");
     expect(dom.textContent).toBe("goodbye ");
     expect(dom.dataset.changeId).toBe("del");
-    expect(dom.getAttribute("style")).toContain("line-through");
-    expect(dom.getAttribute("style")).toContain("hsl(0");
+    expect(dom.querySelector(".lx-change.is-delete")?.textContent).toBe("goodbye");
+  });
+
+  // The ask: the change the caret is on is the one drawn stronger.
+  it("draws stronger only the change the caret is on", () => {
+    const view = mountView("hello world, now", overleafTrackChangesExtension({
+      ...actions(),
+      getChanges: () => [change({ id: "a", position: 0, text: "hello" }), change({ id: "b", position: 13, text: "now" })],
+    }));
+    const current = () => [...view.dom.querySelectorAll<HTMLElement>(".cm-tracked-change-insert.is-current")].map((mark) => mark.dataset.changeId);
+    view.dispatch({ selection: { anchor: 14 } });
+    expect(current()).toEqual(["b"]);
+    view.dispatch({ selection: { anchor: 2 } });
+    expect(current()).toEqual(["a"]);
+    view.dispatch({ selection: { anchor: 8 } });
+    expect(current()).toEqual([]);
+    view.destroy();
   });
 
   it("strikes through the removed words in the editor, not the words that follow them", () => {

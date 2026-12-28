@@ -27,6 +27,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { neighbourBox, textLineBoxes } from "../../../lib/selection-shape/measure";
 import { selectionPath, within, type Rect, type SelectedBox } from "../../../lib/selection-shape/shape";
 import { blockMarqueeKey, selectedBlocks } from "./block-selection";
+import { commentDraft } from "./source-overlays";
 
 /** A box on the page, in client pixels. */
 export type Box = Rect;
@@ -276,6 +277,17 @@ class DrawnSelectionView {
 
   /** The range the page shows inside the surface, when it is one this layer paints. */
   private shownRange(): Range | null {
+    // The passage a comment is being written on keeps the selection's own
+    // shape and colour, though the keyboard is in the comment.
+    const draft = commentDraft(this.view.state);
+    if (draft) {
+      const range = this.view.dom.ownerDocument.createRange();
+      const start = this.view.domAtPos(draft.from, 1);
+      const end = this.view.domAtPos(draft.to, -1);
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    }
     // Decided from the page's range: a drag extends it a frame before
     // ProseMirror's own selection follows.
     const { selection } = this.view.state;

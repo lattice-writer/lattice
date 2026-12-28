@@ -21,12 +21,11 @@ use std::{ops::Range, sync::Arc};
 
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement as _, Subscription, Window,
-    transparent_black,
 };
 use language::{Anchor, ToOffset as _};
 use lattice_editor::{
     blocks::{BlockSide, BlockWidget},
-    decorations::Band,
+    decorations::{Band, BandShape},
     latex::protected::ProtectedKind,
     proofread::{self, Review},
 };
@@ -160,8 +159,7 @@ impl EditorPanel {
         let wash = Band {
             range,
             tint: crate::annotations::colors::proposed(cx.palette()).opacity(0.12),
-            rule: transparent_black(),
-            thickness: super::annotations::MARK_RULE,
+            shape: BandShape::Note,
         };
         let lattice = self.lattice.clone();
         let block_card = card.clone();

@@ -15,7 +15,7 @@ use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _,
     components::{Button, ButtonSize, ButtonVariant, Textarea},
-    tokens::{RADIUS_CONTROL, SPACING_3, SPACING_4},
+    tokens::SPACING_4,
 };
 
 use super::{colors, model::Intent};
@@ -60,32 +60,29 @@ pub fn note_form<T: 'static>(
     let body = form.field.read(cx).value().to_string();
     let overleaf = form.overleaf;
     let saveable = form.ready && (!body.trim().is_empty() || (!overleaf && form.intent.is_some()));
-    let quote_text = form.quote.trim();
+    // The passage is marked where it stands, so its words stay quiet here:
+    // joined, so a line break does not spend one of the two lines.
+    let quote_text = form.quote.split_whitespace().collect::<Vec<_>>().join(" ");
     let quote = div()
         .flex()
         .items_start()
         .gap(SPACING_4)
         .min_w_0()
-        .py(SPACING_3)
-        .px(SPACING_4)
-        .rounded(RADIUS_CONTROL)
-        .bg(palette.annotation_highlight)
-        .border_l_2()
-        .border_color(palette.annotation)
+        .px(px(2.))
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .line_clamp(2)
-                .italic()
+                .text_ellipsis()
                 .font_family(cx.lattice().fonts.ui.clone())
                 .text_size(px(13.))
-                .line_height(px(16.))
-                .text_color(palette.text)
+                .line_height(px(18.))
+                .text_color(palette.text_secondary)
                 .child(if quote_text.is_empty() {
                     t!("(empty span)").to_string()
                 } else {
-                    quote_text.to_string()
+                    quote_text
                 }),
         )
         .child(
