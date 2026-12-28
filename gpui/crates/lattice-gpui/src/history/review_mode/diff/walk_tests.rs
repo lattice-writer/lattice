@@ -38,7 +38,13 @@ fn changes_never_touch_and_rejecting_them_all_gives_the_base_back() {
             "seed {SEED:#x} case {case}: changes touch, {base:?} -> {current:?}: {found:?}"
         );
         assert_eq!(
-            apply(&current, &reject_all_edits(&base, &found)),
+            apply(
+                &current,
+                &found
+                    .iter()
+                    .map(|hunk| reject_edit(&base, hunk))
+                    .collect::<Vec<_>>()
+            ),
             base,
             "seed {SEED:#x} case {case}: {current:?}"
         );
