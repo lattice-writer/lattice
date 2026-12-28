@@ -55,8 +55,8 @@ A project in a background tab is a name and a folder: its files, annotations and
 In the native Mac app, `open_project` opens a project by its name or its folder, so an agent can work on a project you have not opened, also over SSH and while Lattice is closed.
 
 - Lattice not running is started in the background: the app you are in stays in front, and the project opens without the last project or the welcome screen. No other call starts Lattice, and neither does connecting an agent or listing the tools.
-- A name is looked for among the open and recent projects, ignoring letter case and the difference between spaces, hyphens and underscores. A name that fits two folders opens neither and lists both. A name that fits none lists up to ten projects. A folder works for any project, also one Lattice has never opened.
-- A project that is already open is answered without changing the screen. Otherwise it opens in a new window behind the current one.
+- A name is looked for among the open and recent projects, ignoring letter case and the difference between spaces, hyphens and underscores. A name that fits two folders opens neither and lists both, also when one of them is missing, for example on a drive that is not connected. A name that fits none lists up to ten projects. A folder works for any project, also one Lattice has never opened.
+- A project that is already open is answered without changing the screen. Otherwise it opens in a new window behind the current one, as a plain window even if you last left Lattice in full screen.
 - The home folder, the folders above it, Desktop, Downloads, Documents, a drive's root and temporary folders are not opened this way, because opening a folder adds `.research` and `.gitignore` to it. Open one of those yourself if you want it.
 - With the MCP host off, nothing is started and the answer says to turn it on in **Settings › Agent › MCP**.
 - The Mac needs a user logged in to its desktop. Without one the answer says Lattice could not be started.

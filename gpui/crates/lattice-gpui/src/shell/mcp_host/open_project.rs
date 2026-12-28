@@ -10,7 +10,7 @@ use std::{
 
 use futures::FutureExt as _;
 use gpui::{App, AppContext as _, AsyncApp, Entity, Global};
-use lattice_mcp::open_project::{Known, resolve, same_folder, shared_folders};
+use lattice_mcp::open_project::{Known, may_open, resolve, same_folder, shared_folders};
 use serde_json::{Value, json};
 
 use super::runtime;
@@ -18,7 +18,7 @@ use crate::{
     mcp::tools::project::OpenCall,
     project::Project,
     recents::RecentProjects,
-    shell::{Shell, windows},
+    shell::{Shell, leave_behind, windows},
 };
 
 /// How long a project may take to load before the call is told it has not.
@@ -47,6 +47,9 @@ pub(super) async fn run(call: OpenCall, cx: &mut AsyncApp) -> Result<Value, Stri
     if let Some(answer) = cx.update(|cx| held(&folder, cx)) {
         return Ok(answer);
     }
+    // `resolve` passes a shared folder only while a window holds it, and that
+    // window can have closed since.
+    may_open(&folder, &shared_folders())?;
     cx.update(|cx| cx.default_global::<Opening>().0.push(folder.clone()));
     let opened = open(&folder, cx).await;
     cx.update(|cx| {
@@ -94,11 +97,12 @@ fn show_behind(project: Entity<Project>, cx: &mut App) -> Result<Value, String> 
     let before: Vec<_> = cx.windows();
     let (window, shell) = windows::open_window_behind(cx)
         .map_err(|error| format!("Lattice could not open a window: {error:#}"))?;
-    window
-        .update(cx, |_, window, cx| {
+    leave_behind(cx, |cx| {
+        window.update(cx, |_, window, cx| {
             shell.update(cx, |shell, cx| shell.set_project(project, window, cx))
         })
-        .map_err(|error| format!("Lattice could not open a window: {error:#}"))?;
+    })
+    .map_err(|error| format!("Lattice could not open a window: {error:#}"))?;
     // Not the window the writer used last, so calls that name no project
     // still go where they went.
     runtime::background(shell.entity_id(), cx);

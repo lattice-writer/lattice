@@ -151,7 +151,9 @@ mod mac {
         }
 
         fn app_running(&mut self) -> bool {
-            let Ok(list) = Command::new("/bin/ps").args(["-axo", "comm="]).output() else {
+            // `-x` without `-a`: this account's processes only, as another's
+            // Lattice writes no session here.
+            let Ok(list) = Command::new("/bin/ps").args(["-x", "-o", "comm="]).output() else {
                 return false;
             };
             String::from_utf8_lossy(&list.stdout)
@@ -166,8 +168,18 @@ mod mac {
                      desktop."
                 )
             };
-            // `-g` leaves the app in front where it is.
+            // `-g` leaves the app in front where it is. The app inherits
+            // `open`'s environment, and this one is an agent's: its keys and
+            // provider addresses must not become Lattice's.
             let mut open = Command::new("/usr/bin/open")
+                .env_clear()
+                .envs(
+                    ["HOME", "USER", "LOGNAME", "SHELL"]
+                        .iter()
+                        .filter_map(|name| Some((name, std::env::var_os(name)?))),
+                )
+                .envs(launch::user_temp().map(|temp| ("TMPDIR", temp)))
+                .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
                 .args(["-g", "-a"])
                 .arg(&self.app.bundle)
                 .args(["--args", "--quiet-launch"])

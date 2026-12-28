@@ -16,7 +16,27 @@ pub const SWITCH_OFF: &str = "Lattice's MCP host is off, so it was not started. 
 
 pub const NO_ANSWER: &str = "Lattice was started but its MCP host did not answer in time. Ask the user to open Lattice and check Settings › Agent › MCP, then call again.";
 
+pub const NOT_ANSWERING: &str = "Lattice is running but its MCP host did not answer in time. Ask the user to check that Lattice is responding and that Settings › Agent › MCP is on, then call again.";
+
 pub const QUIT: &str = "Lattice was started and quit before its MCP host answered. Ask the user to open Lattice and check that it starts, then call again.";
+
+/// This account's temporary folder under `/var/folders`, as the system gives
+/// it rather than as `TMPDIR` says.
+#[cfg(target_os = "macos")]
+pub fn user_temp() -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt as _;
+    let mut path = vec![0_u8; 1024];
+    // SAFETY: the buffer is as long as the length passed.
+    let length = unsafe {
+        libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, path.as_mut_ptr().cast(), path.len())
+    };
+    // The length counts the closing NUL.
+    if length == 0 || length > path.len() {
+        return None;
+    }
+    path.truncate(length - 1);
+    Some(std::ffi::OsString::from_vec(path).into())
+}
 
 /// What the system says and does for [`start`].
 pub trait System {
@@ -45,26 +65,34 @@ pub fn start(system: &mut impl System) -> Result<SessionFile, String> {
     }
     // `open` on a running app is a click on its Dock icon, which would bring
     // back the last project, so a running app is only waited for.
-    let launched = if system.app_running() {
-        None
-    } else {
+    let mut launched = None;
+    if !system.app_running() {
         system.launch()?;
-        Some(system.elapsed())
-    };
+        launched = Some(system.elapsed());
+    }
     let mut seen = false;
     loop {
         if let Some(session) = system.session() {
             return Ok(session);
         }
-        if let Some(launched) = launched {
-            let running = system.app_running();
-            seen |= running;
-            if !running && (seen || system.elapsed() >= launched + APPEARS) {
-                return Err(QUIT.to_string());
+        let running = system.app_running();
+        match launched {
+            // It was quitting when the call arrived.
+            None if !running => {
+                system.launch()?;
+                launched = Some(system.elapsed());
+            }
+            None => {}
+            Some(at) => {
+                seen |= running;
+                if !running && (seen || system.elapsed() >= at + APPEARS) {
+                    return Err(QUIT.to_string());
+                }
             }
         }
         if system.elapsed() >= DEADLINE {
-            return Err(NO_ANSWER.to_string());
+            let why = if launched.is_some() { NO_ANSWER } else { NOT_ANSWERING };
+            return Err(why.to_string());
         }
         system.pause();
     }
@@ -78,7 +106,7 @@ mod tests {
 
     /// A system whose app, once started or already running, shows its process
     /// from step `appears`, writes its session at step `ready` and exits at
-    /// step `exits`.
+    /// step `exits`. One already running that exits can be started again.
     #[derive(Clone, Copy, Debug)]
     struct Fake {
         on: bool,
@@ -93,10 +121,13 @@ mod tests {
 
     impl Fake {
         fn alive(&self) -> bool {
-            if self.exits.is_some_and(|exits| self.step >= exits) {
-                return false;
+            let exited = self.exits.is_some_and(|exits| self.step >= exits);
+            if self.already && !exited {
+                return true;
             }
-            self.already || (self.launches > 0 && self.appears.is_some_and(|at| self.step >= at))
+            self.launches > 0
+                && self.appears.is_some_and(|at| self.step >= at)
+                && (self.already || !exited)
         }
     }
 
@@ -131,8 +162,8 @@ mod tests {
     }
 
     /// The captain's and the plan's rules: with the switch off no call starts
-    /// Lattice, and every call gets exactly one answer in time, a failed or
-    /// hung start included. Every combination of these states.
+    /// Lattice, and starting it returns in time, a failed or hung start
+    /// included. Every combination of these states.
     #[test]
     fn every_state_answers_in_time_and_a_switch_that_is_off_starts_nothing() {
         let times = [None, Some(0), Some(1), Some(9), Some(12), Some(39), Some(40), Some(60)];
@@ -155,7 +186,7 @@ mod tests {
                                 let before = fake;
                                 let answer = start(&mut fake);
                                 assert!(fake.launches <= 1, "{before:?}");
-                                if !on {
+                                if !on || (already && exits.is_none()) {
                                     assert_eq!(fake.launches, 0, "{before:?}");
                                 }
                                 if answer.is_ok() {
@@ -190,5 +221,10 @@ mod tests {
         assert_eq!(start(&mut Fake { ready: None, ..cold() }), Err(NO_ANSWER.to_string()));
         assert_eq!(start(&mut Fake { exits: Some(2), ..cold() }), Err(QUIT.to_string()));
         assert_eq!(start(&mut Fake { appears: None, ..cold() }), Err(QUIT.to_string()));
+        let running = Fake { already: true, ..cold() };
+        assert_eq!(start(&mut Fake { ready: None, ..running }), Err(NOT_ANSWERING.to_string()));
+        let mut quitting = Fake { exits: Some(2), appears: Some(3), ..running };
+        assert!(start(&mut quitting).is_ok());
+        assert_eq!(quitting.launches, 1);
     }
 }

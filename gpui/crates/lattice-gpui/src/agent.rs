@@ -199,7 +199,7 @@ impl SynaraPanel {
                 self.window = Some(handle);
                 window::update(&root, |remembered| remembered.open = true);
                 self.sync_shown(cx);
-                if !focus {
+                if !focus && !crate::shell::leaving_behind(cx) {
                     self.home
                         .update(cx, |_, window, _| window.activate_window())
                         .ok();

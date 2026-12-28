@@ -61,6 +61,7 @@ pub(crate) mod menus;
 mod open_failure;
 pub(crate) mod open_target;
 mod open_window;
+pub(crate) use open_window::{leave_behind, leaving_behind};
 mod opening;
 mod overleaf_collab;
 pub(crate) mod overleaf_flow;

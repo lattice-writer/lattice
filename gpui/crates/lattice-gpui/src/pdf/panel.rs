@@ -586,7 +586,7 @@ impl PdfPanel {
                 if let Some(root) = project {
                     preferences::update(|preferences| preferences.window_mut(&root).open = true);
                 }
-                if !focus {
+                if !focus && !crate::shell::leaving_behind(cx) {
                     window.activate_window();
                 }
                 cx.emit(PdfEvent::Detached);

@@ -118,6 +118,8 @@ fn a_name_that_fits_two_folders_opens_neither() {
         account.home().join("Writing/My Paper"),
         account.home().join("Old/my-paper"),
         account.home().join("Writing"),
+        // A recent project whose folder is gone still counts.
+        account.home().join("Gone/my paper"),
     ];
     let names = ["My Paper", "my_paper", "Notes"];
     let projects: Vec<Known> =
@@ -138,8 +140,10 @@ fn a_name_that_fits_two_folders_opens_neither() {
         for asked in spellings {
             let answer = account.resolve(asked, &known);
             match matching.as_slice() {
-                [only] => assert_eq!(answer.as_ref(), Ok(*only), "{asked} of {known:?}"),
-                [] => assert!(answer.is_err(), "{asked} of {known:?}: {answer:?}"),
+                [only] if only.is_dir() => {
+                    assert_eq!(answer.as_ref(), Ok(*only), "{asked} of {known:?}")
+                }
+                [] | [_] => assert!(answer.is_err(), "{asked} of {known:?}: {answer:?}"),
                 several => {
                     let refusal = answer.expect_err("two folders match");
                     for folder in several {
@@ -176,4 +180,38 @@ fn a_name_that_fits_nothing_lists_ten_and_a_gone_folder_is_said_to_be_gone() {
     assert!(refusal.contains("is not there any more"), "{refusal}");
     let refusal = account.resolve("~/Writing/gone", &[]).unwrap_err();
     assert!(refusal.contains("is not there"), "{refusal}");
+}
+
+/// The captain's rule, at the moment a window holding a shared folder has
+/// closed: it is not opened again.
+#[test]
+fn a_shared_folder_may_not_be_opened_and_a_folder_inside_one_may() {
+    let account = account();
+    let documents = account.home().join("Documents");
+    assert!(may_open(&documents, &account.shared).is_err());
+    let inside = documents.join("Thesis");
+    std::fs::create_dir(&inside).unwrap();
+    assert_eq!(may_open(&inside, &account.shared), Ok(()));
+}
+
+/// The captain's rule, on a Mac: the account's temporary folder is one even
+/// when `TMPDIR` names another, and the data volume's root is a drive's root.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_systems_temporary_folder_and_the_data_volumes_root_are_shared() {
+    let said = std::process::Command::new("/usr/bin/getconf")
+        .arg("DARWIN_USER_TEMP_DIR")
+        .output()
+        .unwrap();
+    let temp = PathBuf::from(String::from_utf8(said.stdout).unwrap().trim());
+    let inside = temp.join(format!("lattice-mcp-test-{}", std::process::id()));
+    std::fs::create_dir(&inside).unwrap();
+    // Nothing known, as when `TMPDIR` points elsewhere.
+    let kind = shared_kind(&inside, &with_system_temp(KnownFolders::default()));
+    std::fs::remove_dir(&inside).unwrap();
+    assert_eq!(kind, Some(SharedFolderKind::Temp));
+    assert_eq!(
+        shared_kind(Path::new("/System/Volumes/Data"), &KnownFolders::default()),
+        Some(SharedFolderKind::DriveRoot)
+    );
 }

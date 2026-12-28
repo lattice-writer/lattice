@@ -25,10 +25,15 @@ pub struct Known {
     pub opened_at: Option<u64>,
 }
 
-/// The shared folders of this account. macOS's own temporary folder is under
-/// `/var/folders`, so `/tmp` and `/var/tmp` are named beside it.
+/// The shared folders of this account.
 pub fn shared_folders() -> KnownFolders {
-    let mut known = KnownFolders::detect();
+    with_system_temp(KnownFolders::detect())
+}
+
+/// `known` with the temporary folders its `TMPDIR` may not name.
+fn with_system_temp(mut known: KnownFolders) -> KnownFolders {
+    #[cfg(target_os = "macos")]
+    known.temp.extend(crate::launch::user_temp());
     if cfg!(unix) {
         known.temp.extend([PathBuf::from("/tmp"), PathBuf::from("/var/tmp")]);
     }
@@ -66,22 +71,19 @@ pub fn resolve(
         .iter()
         .filter(|entry| entry.names.iter().any(|name| normalized(name) == wanted))
         .collect();
-    let there: Vec<&Entry> =
-        matches.iter().copied().filter(|entry| entry.folder.is_dir()).collect();
-    match there.as_slice() {
-        [only] => allowed(only.folder.clone(), only.open, shared),
-        [] => match matches.first() {
-            Some(gone) => Err(format!(
-                "The folder of {asked} ({}) is not there any more: it was moved, renamed or \
-                 deleted, or its drive is not connected. Nothing was opened.",
-                shown(&gone.folder)
-            )),
-            None => Err(nothing_matches(asked, &wanted, &entries, now)),
-        },
+    // A folder that is gone still counts: the writer may mean that copy.
+    match matches.as_slice() {
+        [only] if only.folder.is_dir() => allowed(only.folder.clone(), only.open, shared),
+        [gone] => Err(format!(
+            "The folder of {asked} ({}) is not there any more: it was moved, renamed or deleted, \
+             or its drive is not connected. Nothing was opened.",
+            shown(&gone.folder)
+        )),
+        [] => Err(nothing_matches(asked, &wanted, &entries, now)),
         _ => Err(format!(
             "More than one folder matches {asked}, so nothing was opened. Call open_project again \
              with one of these folders:\n{}",
-            listing(&there, now)
+            listing(&matches, now)
         )),
     }
 }
@@ -166,6 +168,12 @@ pub fn same_folder(a: &Path, b: &Path) -> bool {
 
 /// Whether `folder` is where a volume is mounted.
 fn volume_root(folder: &Path) -> bool {
+    // The data volume's root shares its device with the folder above it, so
+    // the system is asked for the mount point.
+    #[cfg(target_os = "macos")]
+    if mount_point(folder).is_some_and(|mounted| same_folder(&mounted, folder)) {
+        return true;
+    }
     let Some(parent) = folder.parent() else {
         return true;
     };
@@ -178,6 +186,20 @@ fn volume_root(folder: &Path) -> bool {
     }
     let _ = parent;
     false
+}
+
+#[cfg(target_os = "macos")]
+fn mount_point(folder: &Path) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let path = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;
+    // SAFETY: a zeroed `statfs` is valid, and the path ends in NUL.
+    let mut stats: libc::statfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statfs(path.as_ptr(), &mut stats) } != 0 {
+        return None;
+    }
+    // SAFETY: the system ends the name in NUL.
+    let name = unsafe { std::ffi::CStr::from_ptr(stats.f_mntonname.as_ptr()) };
+    Some(std::ffi::OsStr::from_bytes(name.to_bytes()).into())
 }
 
 /// Which shared folder `folder` is, if it is one.
@@ -211,8 +233,17 @@ pub fn shared_kind(folder: &Path, shared: &KnownFolders) -> Option<SharedFolderK
 }
 
 fn allowed(folder: PathBuf, open: bool, shared: &KnownFolders) -> Result<PathBuf, String> {
-    let Some(kind) = shared_kind(&folder, shared).filter(|_| !open) else {
-        return Ok(folder);
+    if !open {
+        may_open(&folder, shared)?;
+    }
+    Ok(folder)
+}
+
+/// Whether a window may be opened on `folder` unasked; the error is what the
+/// agent is told.
+pub fn may_open(folder: &Path, shared: &KnownFolders) -> Result<(), String> {
+    let Some(kind) = shared_kind(folder, shared) else {
+        return Ok(());
     };
     let what = match kind {
         SharedFolderKind::Home => "the home folder",
@@ -227,7 +258,7 @@ fn allowed(folder: PathBuf, open: bool, shared: &KnownFolders) -> Result<PathBuf
         "{} is {what}, which open_project does not open, because opening it adds a .research \
          folder and .gitignore entries there. Nothing was opened. Name a project folder inside it, \
          or ask the user to open it in Lattice.",
-        shown(&folder)
+        shown(folder)
     ))
 }
 
@@ -263,7 +294,8 @@ fn listing(entries: &[&Entry], now: u64) -> String {
                     |at| format!("last opened {}", ago(now.saturating_sub(at))),
                 )
             };
-            format!("- {}: {} ({when})", entry.names[0], shown(&entry.folder))
+            let gone = if entry.folder.is_dir() { "" } else { ", the folder is not there" };
+            format!("- {}: {} ({when}{gone})", entry.names[0], shown(&entry.folder))
         })
         .collect::<Vec<_>>()
         .join("\n")

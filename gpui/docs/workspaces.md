@@ -31,6 +31,8 @@ The bridge starts a Lattice that is not running with `open -g -a <its own app> -
 It holds a lock while it starts and never runs `open` for a running app, because macOS turns that into a Dock click, which reopens the last project.
 A quiet launch starts the MCP host with no window, no activation, no reopened project and no welcome screen (`main.rs`); a later Dock click behaves as it does with every window closed.
 `lattice-mcp` `open_project.rs` decides the folder, and `shell/mcp_host/open_project.rs` loads the project first and then puts its window behind the front one, leaving it the least recently used window.
+The window is never full screen, and a detached PDF or Agent window the project restores stays behind with it (`shell::leave_behind`).
+The app is started with a bare environment, so the calling agent's keys and provider addresses do not become Lattice's.
 Unlike a `.tex` file opened from Finder, a shared folder is refused outright, since nobody may be there to answer a question.
 
 The release check is `node scripts/gpui-open-project-check.mjs "<path>/Lattice Beta.app"` on the Mac mini, with a bundle from `scripts/gpui-bundle.mjs`: it makes the calls over SSH and checks the front app, the windows and the switch.

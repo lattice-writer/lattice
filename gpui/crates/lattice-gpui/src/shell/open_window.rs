@@ -2,9 +2,31 @@
 
 use std::path::PathBuf;
 
-use gpui::{AnyWindowHandle, App, AppContext as _, Entity, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    AnyWindowHandle, App, AppContext as _, Entity, Global, WindowBounds, WindowOptions, px, size,
+};
 
 use super::{Shell, windows};
+
+/// Set while a window left behind the one in front takes its project.
+#[derive(Default)]
+struct Behind(bool);
+
+impl Global for Behind {}
+
+/// Whether what opens now stays behind: a window a project's layout restores
+/// then (its PDF's, its Agent's) must not activate the workspace, which would
+/// bring it in front of the window the writer is in.
+pub(crate) fn leaving_behind(cx: &App) -> bool {
+    cx.try_global::<Behind>().is_some_and(|behind| behind.0)
+}
+
+pub(crate) fn leave_behind<R>(cx: &mut App, take: impl FnOnce(&mut App) -> R) -> R {
+    cx.default_global::<Behind>().0 = true;
+    let taken = take(cx);
+    cx.default_global::<Behind>().0 = false;
+    taken
+}
 
 impl Shell {
     pub fn open_window(
@@ -36,6 +58,13 @@ impl Shell {
         let (bounds, display_id) = match place {
             Some(place) => (WindowBounds::Windowed(place.bounds), place.display),
             None => windows::launch_bounds(cx),
+        };
+        // GPUI puts a full-screen window into full screen whether or not it
+        // shows it, which can switch the screen to that space.
+        let bounds = if front {
+            bounds
+        } else {
+            WindowBounds::Windowed(bounds.get_bounds())
         };
         let options = WindowOptions {
             window_bounds: Some(bounds),
