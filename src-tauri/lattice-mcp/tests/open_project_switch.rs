@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 /// The captain's rule: with the MCP switch off no call starts Lattice, and
 /// the answer says where to turn it on. The switch on is asked too, so that
 /// reading the wrong file or key cannot pass as "off". The plan's rule with
-/// it: each request gets exactly one answer. And the calling agent's provider
-/// key is not handed to the app it starts.
+/// it: each request gets exactly one answer. Calls with the switch off leave
+/// it off, and the calling agent's provider key is not handed to the app.
 #[test]
 fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
     let scratch = tempfile::tempdir().unwrap();
@@ -88,10 +88,16 @@ fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
         assert!(off.contains("Settings › Agent › MCP"), "{off}");
     }
     assert!(!started.exists(), "the app was started with the switch off");
+    let left = std::fs::read_to_string(data.join("settings.json")).unwrap();
 
     for on in call(true) {
         assert!(on.contains("Lattice was started"), "{on}");
     }
     let environment = std::fs::read_to_string(&started).expect("the scratch app was started");
-    assert!(!environment.contains("ANTHROPIC_API_KEY"), "the app was given the caller's key");
+    // One assertion, so that a failure shows both.
+    assert_eq!(
+        (left.as_str(), environment.contains("ANTHROPIC_API_KEY")),
+        (r#"{"mcpHost":false}"#, false),
+        "the settings left by calls with the switch off; whether the app got the caller's key"
+    );
 }
