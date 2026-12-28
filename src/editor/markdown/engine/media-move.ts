@@ -17,7 +17,7 @@ import { evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, t
 
 /** A picture or page: one of a row's (`index`), or one standing alone (an image node or a raw block). */
 export type MediaPlace = { pos: number; index: number | null };
-export type Side = "left" | "right";
+type Side = "left" | "right";
 /** Into a row before item `index`, or beside one standing alone. */
 export type MediaTarget = { pos: number; index: number } | { pos: number; side: Side };
 export type Media = { tag: MediaTag; source: string };

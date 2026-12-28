@@ -24,7 +24,7 @@ export type RowItem = { tag: MediaTag; source: string; from: number; width: numb
 export type MediaRow = { items: RowItem[]; before: string; after: string; between: string[] };
 
 /** The share of the line the items of a row of `count` add up to. */
-export const rowShare = (count: number): number => 100 - GAP_SHARE * (count - 1);
+const rowShare = (count: number): number => 100 - GAP_SHARE * (count - 1);
 
 const WRAPPER = /^\s*<(p|div)(?:\s+align\s*=\s*(?:"[a-z]+"|'[a-z]+'|[a-z]+))?\s*>/i;
 
@@ -104,7 +104,7 @@ export function setAttribute(source: string, name: string, value: string | null)
 }
 
 /** An item's source at `width` percent of the line. */
-export function withWidth(tag: MediaTag, source: string, width: number): string {
+function withWidth(tag: MediaTag, source: string, width: number): string {
   return tag === "iframe" ? resizeIframe(source, { width: `${width}%` }) : setAttribute(source, "width", `${width}%`);
 }
 
