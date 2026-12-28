@@ -4,13 +4,22 @@ export type SelectionEdit = TextEdit & { cursorFrom: number; cursorTo: number };
 
 const WORD = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g;
 
+// lattice-core's `count_words` (`texcount.rs`) is the same rule: a number with
+// its separators, one Chinese character or kana, or a run of other letters and
+// digits. The lookaheads stand in for set subtraction, which needs the `v` flag
+// that older system web views reject.
+const CJK = String.raw`[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]`;
+const LETTER = String.raw`(?!${CJK})[\p{L}\p{N}]`;
+const RUN = String.raw`${LETTER}(?:(?!${CJK})[\p{L}\p{M}\p{N}])*`;
+const WORD_COUNT = new RegExp(String.raw`\p{N}+(?:[.,]\p{N}+)+|${CJK}|${RUN}(?:['’-]${RUN})*`, "gu");
+
 export function countWords(text: string): number {
   // Counts matches without collecting them: a long document has hundreds of
   // thousands of words, and `match` built a string for each (half the time in
   // JavaScriptCore).
   let count = 0;
-  WORD.lastIndex = 0;
-  while (WORD.test(text)) count += 1;
+  WORD_COUNT.lastIndex = 0;
+  while (WORD_COUNT.test(text)) count += 1;
   return count;
 }
 

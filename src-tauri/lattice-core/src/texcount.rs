@@ -287,6 +287,27 @@ fn labeled_count(line: &str, label: &str) -> Option<u32> {
         .and_then(|token| token.parse().ok())
 }
 
+/// One word: a number with its separators (`3.14`, `1,000`), one Chinese
+/// character or Japanese kana, or a run of other letters and digits joined by
+/// an apostrophe or a hyphen. TeXcount counts these alike, so a count without
+/// it stays close to one with it. The classic app's `WORD_COUNT`
+/// (`latex-edits.ts`) is the same rule.
+static WORD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\p{N}+(?:[.,]\p{N}+)+",
+        r"|[\p{Han}\p{Hiragana}\p{Katakana}]",
+        r"|[[\p{L}\p{N}]--[\p{Han}\p{Hiragana}\p{Katakana}]]",
+        r"[[\p{L}\p{M}\p{N}]--[\p{Han}\p{Hiragana}\p{Katakana}]]*",
+        r"(?:['’-][[\p{L}\p{N}]--[\p{Han}\p{Hiragana}\p{Katakana}]]",
+        r"[[\p{L}\p{M}\p{N}]--[\p{Han}\p{Hiragana}\p{Katakana}]]*)*",
+    ))
+    .expect("valid pattern")
+});
+
+pub fn count_words(text: &str) -> usize {
+    WORD.find_iter(text).count()
+}
+
 /// Rough body estimate when texcount is unavailable: strip common LaTeX noise.
 fn estimate_from_latex(source: &str) -> WordCount {
     let mut text = source
@@ -306,12 +327,7 @@ fn estimate_from_latex(source: &str) -> WordCount {
         text = regex.replace_all(&text, " ").into_owned();
     }
     text = text.replace(['{', '}', '$', '&', '#', '_', '~', '^'], " ");
-    let words = text
-        .split(|character: char| {
-            !character.is_alphanumeric() && character != '\'' && character != '-'
-        })
-        .filter(|token| !token.is_empty())
-        .count() as u32;
+    let words = count_words(&text) as u32;
     WordCount {
         text: words,
         headers: 0,
@@ -467,6 +483,19 @@ Number of headers: 6
         let count = parse_texcount_output(sample).unwrap();
         let summary = (count.text, count.headers, count.captions, count.total);
         assert_eq!((summary, count.source.as_str()), ((412, 18, 24, 454), "texcount"));
+    }
+
+    #[test]
+    fn a_chinese_character_and_an_english_word_or_number_each_count_once() {
+        assert_eq!(count_words("我们在桌面抓取任务上比较了三种方法。"), 17);
+        assert_eq!(count_words("我们用Transformer编码"), 6);
+        assert_eq!(count_words("第3章有12个GPT-4模型，准确率3.14"), 13);
+        assert_eq!(count_words("It's a well-known fact — 1,000 times."), 6);
+        assert_eq!(count_words("Gödel's naïve cafe\u{301}"), 3);
+        assert_eq!(count_words("これはペンです"), 7);
+        assert_eq!(count_words("，。！？ -- ❤\u{fe0f}"), 0);
+        let count = estimate_from_latex("\\begin{document}\n我们提出一种方法。\n\\end{document}\n");
+        assert_eq!(count.total, 8);
     }
 
     #[test]

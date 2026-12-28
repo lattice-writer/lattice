@@ -14,21 +14,15 @@
 //! popover adds the split under the total. lattice-core makes both with the
 //! same counter, so they add up to the total. The Tauri app has no split.
 
-use std::{path::PathBuf, sync::LazyLock, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use gpui::{App, AppContext as _, Context, Entity, Global, Task};
 use lattice_core::texcount::{self, WordCount};
 use lattice_i18n::{join_phrases, space_mixed_script, t};
-use regex::Regex;
 
-/// The Tauri app's word: letters and digits, joined by an apostrophe or a
-/// hyphen (`latex-edits.ts`'s `WORD`). Commands count too, as there.
-static WORD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*").expect("valid pattern"));
-
-pub fn count_words(text: &str) -> usize {
-    WORD.find_iter(text).count()
-}
+/// The file and selection counts read the source as it is, so commands count
+/// too, as in the Tauri app.
+pub use lattice_core::texcount::count_words;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextStats {
@@ -282,8 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn words_are_runs_of_letters_and_digits_joined_by_apostrophes_or_hyphens() {
-        assert_eq!(count_words("It's a well-known fact, 2 times."), 6);
+    fn the_file_and_selection_counts_include_commands() {
         assert_eq!(count_words("\\section{Intro} text"), 3);
         assert_eq!(count_words(""), 0);
     }

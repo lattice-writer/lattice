@@ -17,6 +17,16 @@ describe("LaTeX text edits", () => {
     expect(textStats("one two\nthree").words).toBe(3);
   });
 
+  it("counts a Chinese character and an English word or number once each", () => {
+    expect(countWords("我们在桌面抓取任务上比较了三种方法。")).toBe(17);
+    expect(countWords("我们用Transformer编码")).toBe(6);
+    expect(countWords("第3章有12个GPT-4模型，准确率3.14")).toBe(13);
+    expect(countWords("It's a well-known fact — 1,000 times.")).toBe(6);
+    expect(countWords("Gödel's naïve cafe\u0301")).toBe(3);
+    expect(countWords("これはペンです")).toBe(7);
+    expect(countWords("，。！？ -- ❤\ufe0f")).toBe(0);
+  });
+
   it("wraps a selection or empty cursor for bold and math", () => {
     expect(wrapRange("hello world", 0, 5, "\\textbf{", "}"))
       .toEqual({ from: 0, to: 5, insert: "\\textbf{hello}", cursorFrom: 8, cursorTo: 13 });
