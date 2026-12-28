@@ -68,6 +68,17 @@ function joinListsAt(transaction: Transaction, pos: number): void {
   if (canJoin(transaction.doc, pos)) transaction.join(pos);
 }
 
+/** Joins the lists a move left side by side at `seams`, and keeps the moved blocks' folds on them. */
+function joinSeams(transaction: Transaction, seams: readonly number[]): void {
+  const steps = transaction.steps.length;
+  // The later join first, so the earlier position still holds.
+  for (const seam of [...new Set(seams)].sort((a, b) => b - a)) joinListsAt(transaction, transaction.mapping.slice(steps).map(seam));
+  const { moved } = transaction.getMeta(listFoldsKey) as FoldMeta;
+  // Mapped from inside the first moved node: a join at its start takes that node's opening, never its items.
+  const insertAt = transaction.mapping.slice(steps).map(moved!.insertAt + 1) - 1;
+  transaction.setMeta(listFoldsKey, { moved: { ...moved!, insertAt } } satisfies FoldMeta);
+}
+
 /**
  * The move of `run` to `drop` as one transaction, or null where nothing would
  * change or the place cannot hold it.
@@ -90,7 +101,7 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
     // A list that left whole may have stood between two of one kind.
     if (moved.first === 0 && moved.last === source.childCount - 1) {
       const gone = emptiedRange(doc, moved.listPos, moved.listPos + source.nodeSize);
-      joinListsAt(transaction, transaction.mapping.map(gone.from));
+      joinSeams(transaction, [transaction.mapping.map(gone.from)]);
     }
     return transaction.setMeta(BLOCK_MOVE, list ? childrenOf(list, 0, list.childCount - 1) : nodes);
   }
@@ -117,9 +128,7 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
   const inside = items ? at + 1 : at;
   transaction.setMeta(listFoldsKey, { moved: { from: run.from, to: run.to, insertAt: inside } } satisfies FoldMeta);
   const steps = transaction.steps.length;
-  // The later join first, so the earlier position still holds.
-  const seams = [transaction.mapping.map(out.from), at + content.size, at];
-  for (const seam of [...new Set(seams)].sort((a, b) => b - a)) joinListsAt(transaction, transaction.mapping.slice(steps).map(seam));
+  joinSeams(transaction, [transaction.mapping.map(out.from), at + content.size, at]);
   const landed = transaction.mapping.slice(steps).map(inside);
   const end = landed + (items ? nodes.reduce((size, node) => size + node.nodeSize, 0) : content.size);
   const selection = nodes.length === 1 ? NodeSelection.create(transaction.doc, landed) : selectBlocks(transaction.doc, landed, end) ?? Selection.near(transaction.doc.resolve(landed));

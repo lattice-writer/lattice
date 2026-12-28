@@ -9,7 +9,9 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
-import { runAt } from "./block-move";
+import { moveRun, runAt, type Drop } from "./block-move";
+import { selectBlocks } from "./block-selection";
+import { keptFolds, listFoldsKey } from "./list-fold-model";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { zoomTo } from "./list-zoom";
 
@@ -382,5 +384,30 @@ describe("a press on a block's header", () => {
     renderEditor("<div>figure</div>\n\n```js\nx\n```");
     const header = await waitFor(() => surface().querySelector(".lx-md-code-header") ?? Promise.reject(new Error("not drawn")));
     expect(fireEvent.mouseDown(header)).toBe(false);
+  });
+});
+
+// LATT-967: a drag moves blocks; a folded item, moved or not, stays folded, also where lists join behind it.
+describe("folds where a move joins lists", () => {
+  const between = "- alpha\n\n1. one\n\n   - sub\n\n- bravo\n\ntail";
+  const cases: [string, string, (editor: Editor) => Drop, boolean][] = [
+    ["a numbered list leaves from between two bulleted ones", between, (editor) => ({ kind: "gap", pos: editor.state.doc.content.size }), false],
+    ["a numbered item lands in the bulleted list below", between, (editor) => ({ kind: "slot", listPos: nodePos(editor, "bravo") - 2, index: 1 }), false],
+    ["selected blocks that start with a list land after a list", "- alpha\n\nmid\n\n- one\n  - sub\n\ntail", (editor) => ({ kind: "gap", pos: editor.state.doc.child(0).nodeSize }), true],
+  ];
+
+  it.each(cases)("keeps the fold when %s", (_name, text, drop, together) => {
+    renderEditor(text, { folds: [], onChange: vi.fn(), onZoom: vi.fn() });
+    const editor = surface().editor;
+    const item = nodePos(editor, "one") - 1;
+    act(() => { editor.view.dispatch(editor.state.tr.setMeta(listFoldsKey, { folded: [item] })); });
+    if (together) {
+      const from = item - 1;
+      act(() => { editor.view.dispatch(editor.state.tr.setSelection(selectBlocks(editor.state.doc, from, editor.state.doc.content.size)!)); });
+    }
+    const transaction = moveRun(editor.state, runAt(editor.state, together ? item - 1 : item), drop(editor))!;
+    act(() => { editor.view.dispatch(transaction); });
+    const folded = keptFolds(editor.state).map((pos) => editor.state.doc.nodeAt(pos)?.firstChild?.textContent);
+    expect(folded).toEqual(["one"]);
   });
 });
