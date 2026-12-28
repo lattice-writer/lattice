@@ -13939,6 +13939,10 @@ msgstr "Raw build log"
 msgid "Reached the address"
 msgstr "Reached the address"
 
+#: src/papers/add-papers-sheet.tsx
+msgid "Read from the PDF when added"
+msgstr "Read from the PDF when added"
+
 #: src/plugins/plugin-text.ts
 msgid "Read the open file, selection and cursor"
 msgstr "Read the open file, selection and cursor"

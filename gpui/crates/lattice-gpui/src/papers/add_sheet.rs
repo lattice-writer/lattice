@@ -357,6 +357,21 @@ impl AddPapers {
                         t!("Looking up…").into(),
                     ),
                     Some(Lookup::Pdf(probe)) => self.pdf_row(reference, probe, library),
+                    // Citation services know few PDF addresses; the import
+                    // reads the paper from the file itself.
+                    Some(Lookup::Failed(_))
+                        if reference.kind == ReferenceKind::Url
+                            && model::names_pdf(&reference.input) =>
+                    {
+                        Row {
+                            import_input: Some(reference.input.clone()),
+                            ..row(
+                                RowState::New,
+                                reference.label.clone(),
+                                t!("Read from the PDF when added").into(),
+                            )
+                        }
+                    }
                     Some(Lookup::Failed(error)) => Row {
                         error: Some(error.clone()),
                         ..row(

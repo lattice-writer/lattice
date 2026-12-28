@@ -14,6 +14,9 @@ export type ReferenceKind = "arxiv" | "doi" | "url" | "bibtex" | "title" | "pdf"
 
 const DOI = /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i;
 
+/** A link whose address names a PDF file. */
+export const namesPdf = (address: string) => /\.pdf(?:$|[?#])/i.test(address.trim());
+
 /**
  * A PDF on this computer: `/…/x.pdf`, `~/…/x.pdf`, `file://…/x.pdf`,
  * `C:\…\x.pdf` or, on a network share, `\\server\share\…\x.pdf` (the

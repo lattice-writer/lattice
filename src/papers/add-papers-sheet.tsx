@@ -30,7 +30,7 @@ import { hostErrorMessage } from "../app-utils";
 import type { ResolvedCitationDraft } from "./bib-entry-dialog";
 import { CitationCandidates } from "./citation-candidates";
 import {
-  bylineOf, findInLibrary, identityOfInput, parsePastedReferences, recordOfResolved,
+  bylineOf, findInLibrary, identityOfInput, namesPdf, parsePastedReferences, recordOfResolved,
   type PastedReference, type ReferenceKind,
 } from "./paper-add";
 import { paperShortAuthors } from "./paper-identity";
@@ -142,6 +142,10 @@ export function AddPapersSheet(props: {
     if (known) return fromLibrary(known);
     const lookup = lookups[reference.id];
     if (!lookup) return { reference, state: "resolving", title: reference.label, byline: t`Looking up…` };
+    // Citation services know few PDF addresses; the import reads the paper from the file itself.
+    if (lookup.state === "failed" && reference.kind === "url" && namesPdf(reference.input)) {
+      return { reference, state: "new", title: reference.label, byline: t`Read from the PDF when added`, importInput: reference.input };
+    }
     if (lookup.state === "failed") return { reference, state: "failed", title: reference.label, byline: t`Couldn't find this one`, error: lookup.error };
     if (lookup.state === "pdf") {
       const card = pdfCardRow(lookup.card, props.papers, chosen[reference.id]);

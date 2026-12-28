@@ -79,6 +79,13 @@ describe("AddPapersSheet lookups", () => {
     expect(await screen.findByText("Couldn't find this one")).toBeInTheDocument();
     expect(stateOf("failed")?.getAttribute("title")).toContain("404 Not Found");
   });
+
+  it("still adds a link to a PDF that no citation service knows", async () => {
+    await paste("https://example.com/report.pdf", vi.fn().mockRejectedValue("No record found"));
+    expect(await screen.findByText("Read from the PDF when added")).toBeInTheDocument();
+    expect(stateOf("new")).toHaveTextContent("New");
+    expect(screen.getByRole("button", { name: /^Add/ })).toBeEnabled();
+  });
 });
 
 describe("AddPapersSheet batches", () => {

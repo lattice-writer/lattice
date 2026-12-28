@@ -13939,6 +13939,10 @@ msgstr "完整日志"
 msgid "Reached the address"
 msgstr "地址可访问"
 
+#: src/papers/add-papers-sheet.tsx
+msgid "Read from the PDF when added"
+msgstr "添加时从 PDF 读取信息"
+
 #: src/plugins/plugin-text.ts
 msgid "Read the open file, selection and cursor"
 msgstr "读取打开的文件、选区和光标位置"
