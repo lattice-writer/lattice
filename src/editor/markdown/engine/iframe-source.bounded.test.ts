@@ -67,6 +67,8 @@ function source(width: Spelling, height: Spelling, heightFirst: boolean, ending:
 /** The size a browser gives the side of the iframe in `html`, or null for its own. */
 function browserReads(html: string, side: Side): string | null {
   const frame = new DOMParser().parseFromString(html, "text/html").querySelector("iframe")!;
+  // jsdom drops a declaration whose name has capitals; a browser reads it as any other.
+  frame.setAttribute("style", frame.getAttribute("style")!.replace(/[a-z-]+(?=\s*:)/gi, (name) => name.toLowerCase()));
   if (frame.style[side]) return frame.style[side];
   const number = /^\d+%?/.exec(frame.getAttribute(side) ?? "")?.[0];
   return number ? number.replace(/^\d+$/, "$&px") : null;
