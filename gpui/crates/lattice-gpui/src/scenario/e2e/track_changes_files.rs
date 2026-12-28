@@ -9,6 +9,7 @@
 //! - a file written after its change was listed is left alone;
 //! - a rename by letter case keeps the original, and so does a co-author's
 //!   rename with edits, carried by a sync;
+//! - a version restored from history becomes the original;
 //! - with the setting on, a disk change waits while typing beside it or in
 //!   it does not change the original under it.
 
@@ -164,6 +165,23 @@ impl Run {
             "a co-author's rename carried by a sync keeps the original, moved by their edit",
             carried && back,
             json!({ "carried": carried, "back": back }),
+        );
+
+        // History brings back an older version while a change waits.
+        fs::write(&moved, "Elsewhere.\n")?;
+        let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        let older = "# Plan\n\nAn older draft.\n";
+        self.with_window(cx, |_, _, cx| {
+            fs::write(&moved, older).ok();
+            let files = vec![("moved.md".to_string(), Some(older.to_string()))];
+            store::store(cx).update(cx, |store, cx| store.restored(root, files, cx))
+        })?;
+        let settled =
+            self.waits(cx, root, &[]).await && self.tracked_base(cx, root, "moved.md", older).await;
+        steps.check(
+            "a version restored over a waiting change is the new original, with nothing left to review",
+            waiting && settled,
+            json!({ "waiting": waiting, "settled": settled }),
         );
 
         self.with_window(cx, |_, _, cx| {
