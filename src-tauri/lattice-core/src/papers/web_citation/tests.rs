@@ -353,7 +353,8 @@ const ATLAS_PAGE: &str = r#"<title>Atlas: Autoregressive View Synthesis from Rec
   year    = {2026}
 }</pre>"#;
 const ATLAS_URL: &str = "https://worldlabs.ai/blog/atlas-paper";
-const ATLAS_TITLE: &str = "Atlas: Autoregressive View Synthesis from Reconstruction to Generation";
+#[cfg(unix)]
+const ATLAS_TITLE: &str ="Atlas: Autoregressive View Synthesis from Reconstruction to Generation";
 
 /// Reported 2026-12: a page's own citation comes before one built from its
 /// metadata ("优先用页面自带的引用信息").
