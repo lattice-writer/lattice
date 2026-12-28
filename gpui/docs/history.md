@@ -24,7 +24,7 @@ The review bar stands over every view of the file, counts its changes and the pr
 Its file count lists the changed files (`editor_panel/review_files.rs`): new ones go to the Trash on rejection, deleted ones come back, and Reject all files asks first.
 A board, sheet or deck is accepted or rejected whole; a rejected board is replaced rather than merged, since the merge would keep the rejected elements' higher versions.
 An accept moves the base, written to disk 400 ms later, and is an undo step like a reject: ⌘Z takes it back while nothing was typed or undone since.
-With Settings › Editor & builds › Mark the Agent's changes on, tracking runs without the toggle and the writer's own typing moves the base (what is typed inside a waiting change stays with that change), so only other parties' changes wait.
+With Settings › Editor & builds › Mark the Agent's changes on, tracking runs without the toggle and the writer's own typing moves the base (what is typed inside a waiting change, or key by key against one of its words, stays with that change), so only other parties' changes wait.
 A Git switch of versions and a restore from History make what they bring the original.
 A Git merge or pull, and an Overleaf sync, move an original only by what they changed, so changes waiting there keep waiting; a Git merge is applied by the reading that finds HEAD moved (`history/review_mode/store/sync.rs`).
 A rename keeps its original.
