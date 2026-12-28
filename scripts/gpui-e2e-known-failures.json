@@ -542,7 +542,25 @@
         "macos"
       ],
       "tier": "flaky",
-      "reason": "macOS: on main b80814f97 it failed both tries in the pre-release gate on the Mac mini (imports still resolving when the 15 s wait ran out), passed in the same gate's whole-scenario run of the same commit, and passed in the gate on 7a657a176, which differs only in the release notes. The cause is not found. Owned by the pre-release batch.",
+      "reason": "macOS: on main b80814f97 it failed both tries in the pre-release gate on the Mac mini (imports still resolving when the 15 s wait ran out), passed in the same gate's whole-scenario run of the same commit, and passed in the gate on 7a657a176, which differs only in the release notes. Cause, found on b60eb36c6: each pasted BibTeX entry is checked against live public citation services before it is written, and the step waits 15 s per import; with only the waits raised the step passed, its imports taking 7 to 25 s (Crossref alone answered in 4 to 15 s). An environment cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "with Also save full text turned off, adding a paper adds its citation and writes no full text",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: on main b60eb36c6 on the Mac mini it was still resolving when its 20 s wait ran out, and passed with only the wait raised, taking 21 and 27 s. The import checks its BibTeX entry against live public citation services before writing it, and Crossref was slow. An environment cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "the project's bibliography and papers are put back as they were",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: on main b60eb36c6 on the Mac mini it failed when the import of the step \"with Also save full text turned off, adding a paper adds its citation and writes no full text\" outlasted that step's wait and landed after the bibliography was put back, and passed when that import was given time to finish. An environment cause, not a product bug. Owned by the pre-release batch.",
       "followup": "pre-release"
     },
     {
