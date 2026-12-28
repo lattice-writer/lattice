@@ -657,7 +657,9 @@ fn apply(buffer: &WeakEntity<Buffer>, edits: Vec<(Range<Anchor>, String)>, cx: &
     if edits.is_empty() {
         return;
     }
-    if let Some(buffer) = buffer.upgrade() {
+    if let Some(buffer) = buffer.upgrade()
+        && !crate::draft::locked(&buffer, cx)
+    {
         buffer.update(cx, |buffer, cx| buffer.edit(edits, None, cx));
     }
 }

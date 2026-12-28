@@ -47,6 +47,21 @@ Useful while writing:
 
 Lattice saves as you type. The status bar shows the line and column, whether the file is saved, and the word count.
 
+## Timed drafting
+
+In the Mac app you can lock a file so that you can only write forward for a while.
+Choose **Timed drafting…** from the editor's **⋯** menu, the command palette (**⌘K**) or the **Edit** menu, pick 5 to 90 minutes or **No time limit**, and press **Start**.
+Writing begins at the caret, in any text file (`.tex`, `.md`, `.typ`, `.txt` and the rest); a Visual view or preview switches to the source until the session ends.
+
+While it runs:
+
+- Typing, input methods, **Return** and pasting add text at the writing point. You can't delete, cut, undo, replace or change text already there. Reading, selecting, copying and finding work as usual.
+- Changes from Overleaf collaborators and the Agent still arrive. Project-wide replace skips the file, and tracked changes can be accepted but not rejected.
+- The status bar shows the time left (or the time written) and the words you have written. A Chinese character, an English word and a number each count as one; punctuation and LaTeX commands don't count.
+- The file is saved every 5 seconds without building, and builds as usual once you stop typing.
+
+**End** in the status bar finishes early, after you confirm. When the session ends you can edit again, and a card shows how much you wrote. Closing the file or quitting ends the session.
+
 ## Select text to work on it
 
 Selecting text in the editor shows a small toolbar: **Proofread** (`⌘⌥P`), **Polish**, **Rewrite with an instruction** and **Annotate**. The first three ask the Agent for an edit with a reason for each change, which you accept or reject in place; **Annotate** leaves a note for later. See [The Agent](agent.md#work-with-it).

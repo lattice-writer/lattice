@@ -250,6 +250,9 @@ pub struct Appearance {
     /// only): the visual Markdown editor keeps the caret's line in the middle
     /// of its pane. Off unless chosen.
     pub typewriter_mode: bool,
+    /// The length last chosen for Timed drafting, in minutes; 0 is no limit
+    /// (`draftMinutes`, GPUI only).
+    pub draft_minutes: u16,
     /// The most document tabs the window keeps open (`maxOpenTabs`), 0 for
     /// no limit. Past it the least recently used tab closes, never a pinned
     /// one or one with unsaved changes (`shell/tab_policy.rs`).
@@ -291,6 +294,7 @@ impl Default for Appearance {
             ruff_hints: true,
             smart_typography: false,
             typewriter_mode: false,
+            draft_minutes: 25,
             max_open_tabs: super::tab_limit::DEFAULT_OPEN_TAB_LIMIT,
             recent_projects_shown: super::recents_shown::DEFAULT_RECENT_PROJECTS_SHOWN,
             interface_sounds: true,
@@ -478,6 +482,10 @@ impl Appearance {
             ruff_hints: field("ruffHints") != Some(&Value::Bool(false)),
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
             typewriter_mode: field("typewriterMode") == Some(&Value::Bool(true)),
+            draft_minutes: field("draftMinutes")
+                .and_then(Value::as_u64)
+                .and_then(|minutes| u16::try_from(minutes).ok())
+                .unwrap_or(defaults.draft_minutes),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
             recent_projects_shown: super::recents_shown::read(field("recentProjectsShown")),
             interface_sounds: field("interfaceSounds") != Some(&Value::Bool(false)),

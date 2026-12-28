@@ -1,0 +1,83 @@
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "End"
+msgstr "结束"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "End now?"
+msgstr "现在结束？"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Ended. You can edit again"
+msgstr "已结束，可以修改了"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Keep writing"
+msgstr "接着写"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "No cutting while drafting"
+msgstr "起草中不能剪切"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "No deleting while drafting"
+msgstr "起草中不能删除"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "No time limit"
+msgstr "不限时"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "No undo while drafting"
+msgstr "起草中不能撤销"
+
+#: lattice-gpui/src/search/replace.rs
+msgid "Skipped while being drafted: {files}"
+msgstr "起草中，已跳过：{files}"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Start"
+msgstr "开始"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Starts at line {line}"
+msgstr "从第 {line} 行开始"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Time is up. You can edit again"
+msgstr "时间到，可以修改了"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Timed drafting"
+msgstr "限时起草"
+
+#: lattice-gpui/src/editor_panel/strip.rs
+msgid "Timed drafting…"
+msgstr "限时起草…"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Until time is up you can only write forward"
+msgstr "时间到之前只能往后写，不能删改"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Write another"
+msgstr "再写一段"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "Wrote for {minutes} min"
+msgstr "写了 {minutes} 分钟"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "words drafted"
+msgstr "字"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "{count} words drafted"
+msgstr "{count} 字"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "{minutes} min"
+msgstr "{minutes} 分钟"
+
+#: lattice-gpui/src/editor_panel/draft_session/cards.rs
+msgid "{time} written"
+msgstr "已写 {time}"

@@ -49,6 +49,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         match event {
+            EditorPanelEvent::Drafting => self.show_editable(cx),
             EditorPanelEvent::Saved => {
                 self.schedule_image_hold(cx);
                 self.agent_host_saved(editor, cx);

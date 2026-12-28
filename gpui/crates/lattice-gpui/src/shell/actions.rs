@@ -13,6 +13,7 @@ use super::overleaf_flow::{
 };
 use super::tools_flow::{ExportArxiv, OpenChecklist, OpenFloats, OpenTodos};
 use super::{Shell, commands::*, trellis_layout::Preset, windows, workspaces::Workspaces};
+use crate::editor_panel::draft_session::StartTimedDraft;
 
 impl Shell {
     /// One of the workspace's own commands, on the focused panel.
@@ -294,6 +295,11 @@ impl Shell {
             .on_action(
                 cx.listener(|this, _: &FindInProject, window, cx| this.toggle_find(window, cx)),
             )
+            .on_action(cx.listener(|this, _: &StartTimedDraft, window, cx| {
+                if let Some(editor) = this.active_editor() {
+                    editor.update(cx, |editor, cx| editor.open_draft_card(window, cx));
+                }
+            }))
             .on_action(
                 cx.listener(|this, _: &ReplaceInProject, window, cx| {
                     this.toggle_replace(window, cx)

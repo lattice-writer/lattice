@@ -334,6 +334,10 @@ impl EditorPanel {
             return;
         };
         let text = self.review_marks.text.clone();
+        // A reject rewrites written text, which a timed draft holds still.
+        if !accept && self.drafting(cx) {
+            return;
+        }
         if accept {
             self.accept_review_base(diff::accepted_base(&base, &text, &hunk), cx);
         } else {
@@ -369,6 +373,9 @@ impl EditorPanel {
 
     /// Reject every change: the text goes back to the base. One undo step.
     pub(crate) fn review_reject_all(&mut self, cx: &mut Context<Self>) {
+        if self.drafting(cx) {
+            return;
+        }
         let Some(base) = self.review_marks.base.clone() else {
             return;
         };
@@ -494,11 +501,14 @@ fn review_card(
         removed: removed.clone(),
         added: added.clone(),
     };
+    let drafting = panel
+        .upgrade()
+        .is_some_and(|panel| panel.read(cx).drafting(cx));
     change_card::card("review-change-card", cx).child(change_card::entry(
         change,
         (
             accept.on_click(decide(true)),
-            reject.on_click(decide(false)),
+            reject.disabled(drafting).on_click(decide(false)),
         ),
         cx,
     ))

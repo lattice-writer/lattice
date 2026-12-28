@@ -452,6 +452,11 @@ fn menus(front: Front, cx: &App) -> Vec<Menu> {
                 editor::actions::SelectAll,
                 OsAction::SelectAll,
             ),
+            MenuItem::separator(),
+            MenuItem::action(
+                tc!("macOS menu bar", "Timed Drafting…"),
+                crate::editor_panel::draft_session::StartTimedDraft,
+            ),
         ]),
         Menu::new(tc!("macOS menu bar", "View")).items(view),
         Menu::new(tc!("macOS menu bar", "Window")).items([

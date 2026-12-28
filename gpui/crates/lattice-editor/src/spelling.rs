@@ -275,6 +275,9 @@ impl Spelling {
 
     /// Put `correction` where `misspelling` is now.
     pub fn correct(&mut self, misspelling: &Misspelling, correction: &str, cx: &mut Context<Self>) {
+        if crate::draft::locked(&self.buffer, cx) {
+            return;
+        }
         self.buffer.update(cx, |buffer, cx| {
             let snapshot = buffer.snapshot();
             let range = misspelling.anchors.start.to_offset(&snapshot)

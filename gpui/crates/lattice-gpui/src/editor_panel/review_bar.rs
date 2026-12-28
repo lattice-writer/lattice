@@ -58,6 +58,8 @@ impl EditorPanel {
         let dot_only = width <= DOT_ONLY;
         let none = state.count == 0;
         let at_change = state.index.is_some();
+        // A reject rewrites written text, which a timed draft holds still.
+        let drafting = self.drafting(cx);
         let this = cx.entity().downgrade();
         let act =
             move |run: fn(&mut EditorPanel, &mut Window, &mut Context<EditorPanel>)| -> Click {
@@ -200,7 +202,7 @@ impl EditorPanel {
                     )
                     .child(
                         compact("review-reject", Icon::X, t!("Reject").into())
-                            .disabled(!at_change)
+                            .disabled(!at_change || drafting)
                             .on_click(act(|panel, window, cx| {
                                 panel.review_decide_at_caret(false, window, cx)
                             })),
@@ -219,7 +221,7 @@ impl EditorPanel {
                         "review-reject-all",
                         Icon::LIST_X,
                         t!("Reject all").into(),
-                        none,
+                        none || drafting,
                         act(|panel, _, cx| panel.review_reject_all(cx)),
                     )),
             )

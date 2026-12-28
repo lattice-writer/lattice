@@ -30,6 +30,15 @@ use lattice_ui::{
 
 use super::{field::search_field, sheet::SheetFrame};
 
+/// `files` under `root`, as lattice-core names them.
+fn within(root: &std::path::Path, files: &[PathBuf]) -> Vec<String> {
+    files
+        .iter()
+        .filter_map(|file| file.strip_prefix(root).ok())
+        .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+        .collect()
+}
+
 /// What the dialog asks the window for.
 pub enum ProjectReplaceEvent {
     Dismiss,
@@ -180,13 +189,15 @@ impl ProjectReplace {
             return;
         }
         let search = key.clone();
+        let drafted = lattice_editor::draft::locked_files(cx);
         self.run_step(
             move |root| {
-                lattice_core::project::preview_replace_in_project(
+                lattice_core::project::preview_replace_in_project_except(
                     &root,
                     &search.query,
                     search.match_case,
                     search.use_regex,
+                    &within(&root, &drafted),
                 )
             },
             move |this, result, _| match result {
@@ -203,14 +214,16 @@ impl ProjectReplace {
     fn run_replace(&mut self, cx: &mut Context<Self>) {
         let key = self.key(cx);
         let replacement = self.replacement.read(cx).value().to_string();
+        let drafted = lattice_editor::draft::locked_files(cx);
         self.run_step(
             move |root| {
-                lattice_core::project::replace_in_project(
+                lattice_core::project::replace_in_project_except(
                     &root,
                     &key.query,
                     &replacement,
                     key.match_case,
                     key.use_regex,
+                    &within(&root, &drafted),
                 )
             },
             |this, result, cx| match result {
@@ -378,6 +391,25 @@ impl Render for ProjectReplace {
                     .text_role(TextRole::Caption, cx)
                     .text_color(palette.danger)
                     .child(error.clone())
+                    .into_any_element(),
+            );
+        }
+        let drafted = lattice_editor::draft::locked_files(cx);
+        if !drafted.is_empty() {
+            let names = drafted
+                .iter()
+                .filter_map(|file| file.file_name())
+                .map(|name| name.to_string_lossy())
+                .collect::<Vec<_>>()
+                .join(", ");
+            body.push(
+                div()
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(palette.text_secondary)
+                    .child(t!(
+                        "Skipped while being drafted: {files}",
+                        files = names.clone()
+                    ))
                     .into_any_element(),
             );
         }

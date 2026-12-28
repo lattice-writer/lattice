@@ -342,6 +342,9 @@ impl EditorPanel {
     /// Apply `edit` as one undo step and select what it says, scrolled into
     /// view, giving the editor its keys back.
     fn apply_text_edit(&mut self, edit: TextEdit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.drafting(cx) {
+            return;
+        }
         let editor = self.editor.clone();
         editor.update(cx, |editor, cx| {
             editor.buffer().update(cx, |buffer, cx| {

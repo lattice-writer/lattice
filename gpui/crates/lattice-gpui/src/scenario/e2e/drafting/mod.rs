@@ -3,6 +3,9 @@
 //! text at the writing point, through the keys and the input method calls a
 //! person's typing makes.
 
+mod looks;
+mod rule;
+
 use std::path::Path;
 
 use anyhow::Result;
@@ -27,7 +30,7 @@ impl Run {
         let (head, tail) = original.split_at(at);
         self.select(cx, &editor, at, at)?;
         self.with_window(cx, |_, window, cx| {
-            editor.update(cx, |editor, cx| editor.start_draft(window, cx))
+            editor.update(cx, |editor, cx| editor.start_draft(25, window, cx))
         })?;
         self.flushed(cx).await;
         let front = self.foreground(cx, "drafting").await?;
@@ -88,6 +91,9 @@ impl Run {
                 && after.len() < head.len() + tail.len() + "abc你好".len(),
             json!({ "written": said, "after_undo": after.strip_prefix(head) }),
         );
+        self.drafting_rule(cx, steps, &editor).await?;
+        self.drafting_vim_and_drag(cx, steps, &editor).await?;
+        self.drafting_looks(cx, steps, &editor).await?;
         drop(front);
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
@@ -108,6 +114,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-editor/src/draft.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/draft_session.rs",
+        "gpui/crates/lattice-gpui/src/editor_panel/draft_session",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.drafting(cx, steps, &fixture.root)),
 };

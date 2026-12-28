@@ -58,7 +58,7 @@ mod conflict_choices;
 pub(crate) mod definition;
 mod definition_link;
 mod disk_sync;
-mod draft_session;
+pub(crate) mod draft_session;
 pub mod drops;
 mod editor_events;
 mod events;
@@ -254,6 +254,7 @@ pub struct EditorPanel {
     /// Which side of a Markdown file's Split moved last, and when: `true` for
     /// the source (`markdown_view.rs`).
     markdown_led: Option<(bool, std::time::Instant)>,
+    draft_session: draft_session::Session,
     scroll: scroll_sync::EditorSync,
     status: SaveStatus,
     /// When this editor last wrote its file, for the save slot's age;
@@ -524,6 +525,7 @@ impl EditorPanel {
             structured: None,
             page_flushed: None,
             markdown_led: None,
+            draft_session: Default::default(),
             scroll: scroll_sync::EditorSync::new(cx),
             status: SaveStatus::Saved,
             saved_at: None,
@@ -774,6 +776,7 @@ impl Render for EditorPanel {
             .child(div().flex_1().min_h_0().child(body))
             .child(crate::paint_probe::probe())
             .child(self.drop_marks(cx))
+            .children(self.draft_card(cx))
             .map(|root| self.wire_drops(root, cx))
             .into_any_element()
     }

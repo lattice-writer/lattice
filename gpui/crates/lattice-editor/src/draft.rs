@@ -1,21 +1,43 @@
 //! The one door local typing has into a file during timed drafting.
 //!
-//! The editor is read-only for the whole session, so every Zed and Vim command
-//! that would change text does nothing. Typing reaches the buffer only here:
+//! For the whole session the editor is read-only, which drops its editing
+//! keys and stops Vim's commands. Typing reaches the buffer only here:
 //! [`DraftGate`] takes the editor's place as the platform's text input handler,
 //! and for each write moves the caret to the writing point, unlocks, hands the
 //! text to the editor, locks again and checks that nothing but the new text
 //! changed, all within one synchronous call. Collaborators, the Agent and the
 //! disk write the buffer directly, which read-only does not stop.
 
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range, path::PathBuf};
 
 use editor::{Editor, SelectionEffects};
 use gpui::{
-    Bounds, Context, Entity, EntityInputHandler, Pixels, Point, TextInputConfiguration,
-    UTF16Selection, Window,
+    App, BorrowAppContext as _, Bounds, Context, DispatchPhase, ElementInputHandler, Entity,
+    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseDownEvent, Pixels, Point,
+    TextInputConfiguration, UTF16Selection, Window,
 };
 use language::{Buffer, BufferSnapshot};
+
+/// The buffers being drafted, with their files. Everything that writes a
+/// buffer of its own accord, not through the editor, asks [`locked`] first.
+#[derive(Default)]
+struct Drafting(HashMap<EntityId, PathBuf>);
+
+impl Global for Drafting {}
+
+/// Whether `buffer` is being drafted: only collaborators, the Agent and the
+/// disk may change what is written.
+pub fn locked(buffer: &Entity<Buffer>, cx: &App) -> bool {
+    cx.try_global::<Drafting>()
+        .is_some_and(|drafting| drafting.0.contains_key(&buffer.entity_id()))
+}
+
+/// The files being drafted, which a project-wide replace passes over.
+pub fn locked_files(cx: &App) -> Vec<PathBuf> {
+    cx.try_global::<Drafting>()
+        .map(|drafting| drafting.0.values().cloned().collect())
+        .unwrap_or_default()
+}
 
 pub struct DraftGate {
     editor: Entity<Editor>,
@@ -29,6 +51,8 @@ pub struct DraftGate {
     composing: String,
     /// Writes that were undone because they would have changed other text.
     reverted: usize,
+    /// The file may not be edited just now (a read-only role, a repair).
+    held: bool,
 }
 
 impl DraftGate {
@@ -36,6 +60,7 @@ impl DraftGate {
     pub fn new(
         editor: Entity<Editor>,
         buffer: Entity<Buffer>,
+        file: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -52,6 +77,13 @@ impl DraftGate {
             editor.set_show_completions_on_input(Some(false));
             editor.set_read_only(true);
         });
+        let id = buffer.entity_id();
+        cx.default_global::<Drafting>().0.insert(id, file);
+        // A tab closed mid-draft drops the gate without finishing.
+        cx.on_release(move |_, cx| {
+            cx.default_global::<Drafting>().0.remove(&id);
+        })
+        .detach();
         buffer.update(cx, |buffer, _| {
             buffer.finalize_last_transaction();
         });
@@ -64,6 +96,7 @@ impl DraftGate {
             written: String::new(),
             composing: String::new(),
             reverted: 0,
+            held: false,
         }
     }
 
@@ -71,8 +104,11 @@ impl DraftGate {
     /// step or steps, apart from what comes after.
     pub fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.unmark_text(window, cx);
+        let id = self.buffer.entity_id();
+        cx.update_default_global::<Drafting, _>(|drafting, _| drafting.0.remove(&id));
+        let held = self.held;
         self.editor.update(cx, |editor, _| {
-            editor.set_read_only(false);
+            editor.set_read_only(held);
             editor.set_use_autoclose(true);
             editor.set_autoindent(true);
             editor.set_show_completions_on_input(None);
@@ -82,6 +118,10 @@ impl DraftGate {
         });
     }
 
+    pub fn buffer(&self) -> &Entity<Buffer> {
+        &self.buffer
+    }
+
     /// The writer's own committed text, in the order it was written.
     pub fn written(&self) -> &str {
         &self.written
@@ -89,6 +129,10 @@ impl DraftGate {
 
     pub fn reverted(&self) -> usize {
         self.reverted
+    }
+
+    pub fn set_held(&mut self, held: bool) {
+        self.held = held;
     }
 
     /// The writing point, as a buffer offset.
@@ -133,7 +177,7 @@ impl DraftGate {
     }
 
     /// Whether the editor would take typing at all; Vim's normal mode does not.
-    fn takes_input(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub fn takes_input(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.editor.update(cx, |editor, cx| {
             editor.selected_text_range(false, window, cx).is_some()
         })
@@ -167,6 +211,9 @@ impl DraftGate {
         cx: &mut Context<Self>,
         edit: impl FnOnce(&mut Editor, &mut Window, &mut Context<Editor>),
     ) -> bool {
+        if self.held {
+            return false;
+        }
         let before = self.buffer.read(cx).snapshot();
         self.editor.update(cx, |editor, cx| {
             editor.set_read_only(false);
@@ -394,6 +441,35 @@ impl EntityInputHandler for DraftGate {
         self.editor
             .update(cx, |editor, cx| editor.text_input_configuration(window, cx))
     }
+}
+
+/// Painted after the editor, over the same bounds, so these are the handlers
+/// the frame keeps: the gate takes the platform's text input, and a press
+/// never starts a drag of selected text, which would move it past read-only.
+pub(crate) fn paint(
+    gate: Entity<DraftGate>,
+    focus: &FocusHandle,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let editor = gate.read(cx).editor.clone();
+    window.handle_input(focus, ElementInputHandler::new(bounds, gate), cx);
+    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+        // With nothing selected the press has nothing to pick up.
+        if phase == DispatchPhase::Capture
+            && event.button == MouseButton::Left
+            && !event.modifiers.shift
+            && bounds.contains(&event.position)
+        {
+            editor.update(cx, |editor, cx| {
+                let head = editor.selections.newest_anchor().head();
+                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
+                    selections.select_anchor_ranges([head..head])
+                });
+            });
+        }
+    });
 }
 
 fn caret_offset(editor: &Entity<Editor>, text: &BufferSnapshot, cx: &mut gpui::App) -> usize {

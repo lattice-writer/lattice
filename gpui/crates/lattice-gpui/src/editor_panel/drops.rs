@@ -122,7 +122,10 @@ impl EditorPanel {
         let hover = self.drop_hover.clone();
         let entry_hover = hover.clone();
         let paths_hover = hover.clone();
-        let inserts = self.inserts_figures();
+        // While drafting nothing is taken: a dropped file would go in away
+        // from the writing point, or take the keyboard to another file.
+        let drafting = self.drafting(cx);
+        let inserts = self.inserts_figures() && !drafting;
         // A paper from the Papers list (`papers.rs`), and a float from the
         // Floats panel (`crate::floats`).
         let element = self.wire_float_drops(self.wire_paper_drops(element, cx), cx);
@@ -149,7 +152,7 @@ impl EditorPanel {
                     let mut hover = paths_hover.borrow_mut();
                     hover.caret = None;
                     hover.lit = match editor_take(kind, inserts) {
-                        _ if !inside => None,
+                        _ if !inside || drafting => None,
                         EditorTake::Insert => Some(DropLit::Insert),
                         EditorTake::Open => Some(DropLit::Open),
                         EditorTake::Refuse => None,
@@ -162,6 +165,7 @@ impl EditorPanel {
                 *this.drop_hover.borrow_mut() = DropHover::default();
                 if let Some(path) = dragged.figure()
                     && this.inserts_figures()
+                    && !this.drafting(cx)
                 {
                     let at = this.offset_under(window.mouse_position(), window, cx);
                     cx.emit(EditorPanelEvent::InsertFigures(vec![path.to_string()], at));
@@ -170,6 +174,9 @@ impl EditorPanel {
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 cx.stop_propagation();
                 *this.drop_hover.borrow_mut() = DropHover::default();
+                if this.drafting(cx) {
+                    return;
+                }
                 let point = window.mouse_position();
                 let at = this.offset_under(point, window, cx);
                 let paths: Vec<PathBuf> = paths.paths().to_vec();

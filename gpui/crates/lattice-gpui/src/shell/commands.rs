@@ -655,6 +655,15 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
         out.push(
             Command::new("vim", t!("Vim mode"), Section::Edit, ToggleVimMode).keywords("vi modal"),
         );
+        out.push(
+            Command::new(
+                "timed-draft",
+                t!("Timed drafting…"),
+                Section::Edit,
+                crate::editor_panel::draft_session::StartTimedDraft,
+            )
+            .keywords("sprint write forward focus"),
+        );
         out.push(Command::new(
             "find",
             t!("Find in project"),

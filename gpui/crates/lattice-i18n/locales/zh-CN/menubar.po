@@ -205,6 +205,11 @@ msgstr "缩小"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"
+msgid "Timed Drafting…"
+msgstr "限时起草…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
 msgid "Undo"
 msgstr "撤销"
 

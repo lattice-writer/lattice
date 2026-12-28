@@ -79,7 +79,13 @@ pub fn choose_latex_view(view: LatexView, cx: &mut gpui::App) {
 impl EditorPanel {
     /// The view this `.tex` document is shown in; `None` for other files.
     pub fn latex_view(&self, cx: &gpui::App) -> Option<LatexView> {
-        is_latex_document(&self.path).then(|| chosen_latex_view(cx))
+        is_latex_document(&self.path).then(|| {
+            if self.draft_session.shows_source_only() {
+                LatexView::Source
+            } else {
+                chosen_latex_view(cx)
+            }
+        })
     }
 
     /// The document shows its Visual view, and the island is there to show.

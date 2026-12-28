@@ -112,7 +112,13 @@ pub fn status_bar(
 ) -> impl IntoElement {
     let palette = cx.palette();
     let measured = panel.status_width().clone();
-    let folds = StatusFolds::at(measured.get().map(f32::from));
+    let mut folds = StatusFolds::at(measured.get().map(f32::from));
+    let draft = panel.draft_pill(weak.clone(), cx);
+    // The pill needs the room sooner than anything it would push out.
+    if draft.is_some() && measured.get().is_some_and(|width| width <= px(700.)) {
+        folds.counters = true;
+        folds.words = true;
+    }
     let (line, column) = panel.cursor();
     // The caret's words and numbers, each its own run, as the app's
     // `.status-caret` spans are; folded, the numbers with a colon between.
@@ -214,6 +220,7 @@ pub fn status_bar(
         .when(!crate::interface::is_hidden("status.save", cx), |this| {
             this.child(save)
         })
+        .children(draft)
         .child(div().flex_1())
         .when(
             crate::python_help::is_python_path(panel.relative())

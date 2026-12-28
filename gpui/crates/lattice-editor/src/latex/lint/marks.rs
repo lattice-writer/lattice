@@ -199,6 +199,7 @@ fn run(
                 })
                 .ok();
         }
+        AnchoredAction::FixCase { .. } if crate::draft::locked(buffer, cx) => {}
         AnchoredAction::FixCase { range, insert } => buffer.update(cx, |buffer, cx| {
             let snapshot = buffer.snapshot();
             let range = range.start.to_offset(&snapshot)..range.end.to_offset(&snapshot);

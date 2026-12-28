@@ -238,6 +238,9 @@ impl Shell {
         let Some(editor) = self.open_path(path, Some(line), window, cx) else {
             return;
         };
+        if editor.read(cx).drafting(cx) {
+            return;
+        }
         let zed = editor.read(cx).editor().clone();
         let text = zed.read(cx).text(cx);
         if let Some(range) = diagnostics::replace_token_on_line(&text, line, token) {

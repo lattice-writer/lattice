@@ -13,6 +13,7 @@ use super::{
     file_name, panel_actions::ExportPdf,
 };
 use crate::{
+    editor_panel::draft_session::StartTimedDraft,
     editor_status,
     shell::{
         Build, BuildCurrentDocument, CleanRebuild, ForwardSync, StopBuild, ToggleVimMode,
@@ -136,6 +137,10 @@ impl EditorPanel {
                 .item(
                     command(t!("Vim mode"), Box::new(ToggleVimMode))
                         .checked(crate::app::vim_mode_enabled(cx)),
+                )
+                .item(
+                    command(t!("Timed drafting…"), Box::new(StartTimedDraft))
+                        .disabled(!self.can_draft(cx)),
                 );
         }
         // This file once as its own root, or why it has none.
@@ -182,6 +187,9 @@ impl EditorPanel {
         .item(
             command(t!("Vim mode"), Box::new(ToggleVimMode))
                 .checked(crate::app::vim_mode_enabled(cx)),
+        )
+        .item(
+            command(t!("Timed drafting…"), Box::new(StartTimedDraft)).disabled(!self.can_draft(cx)),
         )
     }
 }

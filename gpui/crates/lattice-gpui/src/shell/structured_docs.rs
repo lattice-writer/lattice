@@ -19,22 +19,31 @@ impl Shell {
         for editor in self.open_editors() {
             let panel = editor.read(cx);
             let editable = !repairing && self.overleaf.read(cx).may_edit(panel.relative());
+            // A drafted file stays locked; the gate learns whether it may
+            // still be written.
+            let drafting = panel.drafting(cx);
+            let gate = panel.lattice_editor().read(cx).draft().cloned();
             let zed = panel.editor().clone();
             let document = panel.structured().or(panel.markdown_document()).cloned();
             let changed = zed.update(cx, |zed, cx| {
-                let changed = zed.read_only(cx) == editable;
+                let changed = !drafting && zed.read_only(cx) == editable;
                 if changed {
                     zed.set_read_only(!editable);
                     cx.notify();
                 }
                 changed
             });
+            if let Some(gate) = gate {
+                gate.update(cx, |gate, _| gate.set_held(!editable));
+            }
             // Conflict choices show only where the file can be edited.
             if changed {
                 editor.update(cx, |panel, cx| panel.paint_conflicts(cx));
             }
             if let Some(document) = document {
-                document.update(cx, |document, cx| document.set_editable(editable, cx));
+                document.update(cx, |document, cx| {
+                    document.set_editable(editable && !drafting, cx)
+                });
             }
         }
     }

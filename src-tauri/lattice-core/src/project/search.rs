@@ -282,11 +282,19 @@ fn has_marker_word(text: &str, marker: &str) -> bool {
 pub fn preview_replace_in_project(
     root: &Path, query: &str, match_case: bool, use_regex: bool,
 ) -> Result<ReplacePreview, String> {
+    preview_replace_in_project_except(root, query, match_case, use_regex, &[])
+}
+
+/// [`preview_replace_in_project`] passing over the files in `skip`, named as
+/// relative paths with `/`: a file being drafted cannot be rewritten.
+pub fn preview_replace_in_project_except(
+    root: &Path, query: &str, match_case: bool, use_regex: bool, skip: &[String],
+) -> Result<ReplacePreview, String> {
     let matcher = ReplaceMatcher::new(query, match_case, use_regex)?;
     let mut matches = Vec::new();
     let mut files = 0u32;
     let mut replacements = 0u32;
-    for (relative, before) in replace_sources(root)? {
+    for (relative, before) in replace_sources(root, skip)? {
         // The preview walks the same whole-file matches the replace rewrites,
         // so a pattern that spans or anchors to lines counts what it replaces.
         let mut file_hits = 0u32;
@@ -318,11 +326,18 @@ pub fn preview_replace_in_project(
 pub fn replace_in_project(
     root: &Path, query: &str, replacement: &str, match_case: bool, use_regex: bool,
 ) -> Result<ReplaceResult, String> {
+    replace_in_project_except(root, query, replacement, match_case, use_regex, &[])
+}
+
+/// [`replace_in_project`] passing over the files in `skip`.
+pub fn replace_in_project_except(
+    root: &Path, query: &str, replacement: &str, match_case: bool, use_regex: bool, skip: &[String],
+) -> Result<ReplaceResult, String> {
     let matcher = ReplaceMatcher::new(query, match_case, use_regex)?;
     let mut edits = Vec::new();
     let mut replacements = 0u32;
     crate::bib_turn_guard::settle(root, None)?;
-    for (relative, before) in replace_sources(root)? {
+    for (relative, before) in replace_sources(root, skip)? {
         let (after, count) = matcher.replace_all(&before, replacement);
         if count > 0 {
             replacements += count;
@@ -339,11 +354,11 @@ pub fn replace_in_project(
 }
 
 /// `(relative path, contents)` of every replace target that is a file.
-fn replace_sources(root: &Path) -> Result<Vec<(String, String)>, String> {
+fn replace_sources(root: &Path, skip: &[String]) -> Result<Vec<(String, String)>, String> {
     let mut sources = Vec::new();
     for relative in replace_targets(root)? {
         let path = safe_path(root, &relative)?;
-        if path.is_file() {
+        if path.is_file() && !skip.contains(&relative.replace('\\', "/")) {
             let contents = fs::read_to_string(&path).map_err(err)?;
             sources.push((relative, contents));
         }

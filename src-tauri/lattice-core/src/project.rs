@@ -187,7 +187,8 @@ pub(crate) use search::{
     file_search_result, matches_search, search_terms, searchable_text_lines, searchable_text_path,
 };
 pub use search::{
-    list_todos, preview_replace_in_project, replace_in_project, search_files, todos_in_text,
+    list_todos, preview_replace_in_project, preview_replace_in_project_except, replace_in_project,
+    replace_in_project_except, search_files, todos_in_text,
 };
 pub use search::{ReplacePreview, ReplaceResult, TodoHit};
 pub(crate) use symbols::remove_citation_usages;

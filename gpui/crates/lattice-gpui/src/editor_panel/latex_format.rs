@@ -254,6 +254,10 @@ impl EditorPanel {
             cx.propagate();
             return;
         }
+        // While drafting these edit nothing, and must not move the selection.
+        if self.drafting(cx) {
+            return;
+        }
         let editor = self.editor().clone();
         let passed = editor.update(cx, |editor, cx| {
             let snapshot = editor.buffer().read(cx).snapshot(cx);

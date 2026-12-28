@@ -530,6 +530,9 @@ impl BibEditor {
     }
 
     fn splice(&mut self, change: &BibEdit, cx: &mut Context<Self>) {
+        if lattice_editor::draft::locked(&self.buffer, cx) {
+            return;
+        }
         let insert = change.insert.clone();
         let range = change.from..change.to;
         self.buffer
@@ -635,6 +638,9 @@ impl BibEditor {
 
     fn undo_delete(&mut self, id: u64, cx: &mut Context<Self>) {
         if self.deleted.as_ref().is_none_or(|deleted| deleted.id != id) {
+            return;
+        }
+        if lattice_editor::draft::locked(&self.buffer, cx) {
             return;
         }
         let Some(deleted) = self.deleted.take() else {
@@ -751,6 +757,9 @@ impl BibEditor {
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
         if (modifiers.platform || modifiers.control) && !modifiers.alt && keystroke.key == "z" {
+            if lattice_editor::draft::locked(&self.buffer, cx) {
+                return;
+            }
             self.buffer.update(cx, |buffer, cx| {
                 if modifiers.shift {
                     buffer.redo(cx);

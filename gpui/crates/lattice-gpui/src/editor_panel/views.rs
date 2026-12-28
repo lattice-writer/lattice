@@ -424,7 +424,9 @@ impl EditorPanel {
         let Some(views) = &mut self.views else {
             return;
         };
-        if views.view == view {
+        // A preview shows text that cannot be written into.
+        let previews = view == DocumentView::Preview && self.draft_session.shows_source_only();
+        if views.view == view || previews {
             return;
         }
         views.view = view;

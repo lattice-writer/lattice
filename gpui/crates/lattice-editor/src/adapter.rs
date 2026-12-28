@@ -23,6 +23,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, HashMap, HashSet},
     ops::Range,
+    path::PathBuf,
     rc::Rc,
     time::Instant,
 };
@@ -32,9 +33,9 @@ use editor::{
     display_map::{BlockPlacement, BlockProperties, BlockStyle, CustomBlockId},
 };
 use gpui::{
-    App, AppContext as _, Bounds, Context, ElementInputHandler, Entity, EventEmitter, FocusHandle,
-    Focusable, HitboxBehavior, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Render, SharedString, Styled as _, Subscription, TextRun, Window, canvas, div, point, px, size,
+    App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    HitboxBehavior, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
+    SharedString, Styled as _, Subscription, TextRun, Window, canvas, div, point, px, size,
 };
 use language::{Buffer, BufferEvent, BufferSnapshot};
 use lattice_ui::ActiveLattice as _;
@@ -248,10 +249,10 @@ impl LatticeEditor {
 
     /// Lock the editor and write forward from the caret until
     /// [`Self::finish_draft`].
-    pub fn start_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn start_draft(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.draft.is_none() {
             let (editor, buffer) = (self.editor.clone(), self.buffer.clone());
-            self.draft = Some(cx.new(|cx| DraftGate::new(editor, buffer, window, cx)));
+            self.draft = Some(cx.new(|cx| DraftGate::new(editor, buffer, file, window, cx)));
             cx.notify();
         }
     }
@@ -770,8 +771,7 @@ impl Render for LatticeEditor {
                             // one the frame keeps.
                             move |bounds, _, window, cx| {
                                 if let Some(gate) = gate {
-                                    let handler = ElementInputHandler::new(bounds, gate);
-                                    window.handle_input(&focus, handler, cx);
+                                    crate::draft::paint(gate, &focus, bounds, window, cx);
                                 }
                             },
                         )

@@ -194,6 +194,9 @@ impl Shell {
     ) {
         let path = editor.read(cx).relative().to_string();
         match action {
+            // A reject takes text out of the file, which a timed draft holds
+            // still.
+            ReviewAction::Reject(_) if editor.read(cx).drafting(cx) => {}
             ReviewAction::Accept(id) => self.overleaf.update(cx, |bridge, cx| {
                 bridge.accept_changes(&path, vec![id.clone()], cx)
             }),

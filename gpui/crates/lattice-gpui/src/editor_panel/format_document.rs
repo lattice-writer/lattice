@@ -63,6 +63,9 @@ impl EditorPanel {
         replacements: &[(Range<usize>, String)],
         cx: &mut Context<Self>,
     ) {
+        if self.drafting(cx) {
+            return;
+        }
         let editor = self.editor().clone();
         editor.update(cx, |editor, cx| {
             editor.buffer().update(cx, |buffer, cx| {

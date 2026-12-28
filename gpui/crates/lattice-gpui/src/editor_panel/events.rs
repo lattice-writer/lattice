@@ -2,6 +2,8 @@
 
 /// What the panel tells the shell.
 pub enum EditorPanelEvent {
+    /// Timed drafting started or ended: what else may be edited changed.
+    Drafting,
     /// For scrolling the source and the PDF together (`scroll_sync.rs`).
     Sync(lattice_core::latex::scroll_follow::Report),
     /// A save wrote the file: the PDF is older than the sources now.
