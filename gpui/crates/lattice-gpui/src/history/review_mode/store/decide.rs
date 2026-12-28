@@ -10,6 +10,7 @@ use gpui::{Context, Task};
 use lattice_core::project::{self, Authorship};
 
 use super::{Change, ReviewModes, Source, editor_text, report};
+use crate::editor_panel::EditorPanelEvent;
 
 /// How many decisions on one file are remembered for their undo.
 const REMEMBERED: usize = 32;
@@ -171,6 +172,9 @@ impl ReviewModes {
                     } else {
                         this.reconcile(&root, Some(vec![path.clone()]), cx);
                     }
+                    if decision.after.is_none() {
+                        this.close_trashed(&root, path, cx);
+                    }
                 }
                 let paths: Vec<String> =
                     done.iter().map(|decision| decision.path.clone()).collect();
@@ -179,6 +183,20 @@ impl ReviewModes {
             .ok();
             done
         })
+    }
+
+    /// Tell `path`'s editors the file went by the writer's own decision, or
+    /// they report it deleted outside Lattice. One with unsaved edits is left
+    /// to offer them back.
+    fn close_trashed(&self, root: &Path, path: &str, cx: &mut Context<Self>) {
+        for (open, editor) in self.editors_in(root, None, cx) {
+            if open == path && !editor.read(cx).is_dirty(cx) {
+                editor.update(cx, |editor, cx| {
+                    editor.file_deleted();
+                    cx.emit(EditorPanelEvent::Close);
+                });
+            }
+        }
     }
 
     fn wrote(&mut self, root: &Path, decision: &Decision, cx: &mut Context<Self>) {

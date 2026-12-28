@@ -108,6 +108,8 @@ impl Run {
         fs::write(&fresh, "Made outside.\n")?;
         let listed = self.waits(cx, root, &[("fresh.md", Change::New)]).await;
         let made = self.open(cx, &fresh, Some(1))?;
+        let notices = cx.update(crate::notices::install);
+        cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
         self.with_window(cx, |_, window, cx| {
             made.update(cx, |editor, cx| editor.review_reject_file(window, cx))
         })?;
@@ -121,6 +123,11 @@ impl Run {
                     .is_none_or(|editor| editor.read(cx).relative() != "fresh.md")
             })
             .await;
+        // The writer's own rejection is no outside deletion to report.
+        let quiet = cx.update(|cx| {
+            let titles = notices.read(cx).titles();
+            !titles.iter().any(|title| title.contains("fresh.md"))
+        });
         let editor = self.open(cx, &notes, Some(1))?;
         {
             let _front = self.focused(cx, "editor").await?;
@@ -131,9 +138,9 @@ impl Run {
         let again = self.waits(cx, root, &[("fresh.md", Change::New)]).await;
         steps.check(
             "a rejected new file goes and its tab closes, and ⌘Z brings it back",
-            listed && gone && closed && returned && again,
+            listed && gone && closed && quiet && returned && again,
             json!({
-                "listed": listed, "gone": gone, "closed": closed,
+                "listed": listed, "gone": gone, "closed": closed, "quiet": quiet,
                 "returned": returned, "again": again,
             }),
         );
