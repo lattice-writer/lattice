@@ -508,6 +508,7 @@ impl RenderOnce for Menu {
                         .when_some(action.icon, MenuItem::icon)
                         .when_some(shortcut, MenuItem::shortcut)
                         .check_gutter(gutter)
+                        .when_some(action.detail, MenuItem::detail)
                         .when_some(accessory, MenuItem::accessory)
                         .disabled(action.disabled)
                         .when_some(action.tooltip, MenuItem::tooltip)

@@ -18,8 +18,10 @@ use std::{
 };
 
 use super::{
-    ClientId, HANDSHAKE_TIMEOUT, Handler, Hello, MAX_CLIENTS, Observer, Presence, TOO_MANY,
-    judge_hello, line_of, parse_error, ready, refusal, session_dir,
+    Caller, ClientId, HANDSHAKE_TIMEOUT, Handler, Hello, MAX_CLIENTS, Observer, Presence, TOO_MANY,
+    judge_hello, line_of,
+    liveness::{self, Beat, Pulse},
+    parse_error, ready, refusal, session_dir,
 };
 
 /// How often the accept loop looks for the stop flag.
@@ -33,10 +35,22 @@ pub(super) const MAX_SOCKET_PATH: usize = 100;
 /// The streams of the connected clients, which a disconnect shuts.
 type Streams = Arc<Mutex<HashMap<ClientId, UnixStream>>>;
 
-/// Where each served client's lines are written. A connection's answers and a
-/// line the host sends on its own ([`Stopper::push`]) share one lock, so two
-/// lines are never written into each other.
-type Writers = Arc<Mutex<HashMap<ClientId, Arc<Mutex<UnixStream>>>>>;
+/// Each client being served. One lock over all of them, so that a sweep's
+/// decision to drop a connection and that connection taking up a request
+/// cannot both happen.
+type Clients = Arc<Mutex<HashMap<ClientId, Served>>>;
+
+struct Served {
+    /// Where the client's lines are written. A connection's answers and a
+    /// line the host sends on its own ([`Stopper::push`]) share this lock, so
+    /// two lines are never written into each other.
+    out: Arc<Mutex<UnixStream>>,
+    caller: Caller,
+    /// From `notifications/initialized` on, for a caller that relays pings.
+    pulse: Option<Pulse>,
+    pings: u64,
+    dropped: bool,
+}
 
 /// How long a write to a client may take. A program that stopped reading its
 /// stdin must not hold up the app thread that pushes to it.
@@ -68,7 +82,7 @@ pub struct SocketServer {
     token: String,
     stop: Arc<AtomicBool>,
     streams: Streams,
-    writers: Writers,
+    clients: Clients,
 }
 
 impl SocketServer {
@@ -109,7 +123,7 @@ impl SocketServer {
             token: token.to_string(),
             stop: Arc::new(AtomicBool::new(false)),
             streams: Streams::default(),
-            writers: Writers::default(),
+            clients: Clients::default(),
         })
     }
 
@@ -123,7 +137,7 @@ impl SocketServer {
         Stopper {
             stop: self.stop.clone(),
             streams: self.streams.clone(),
-            writers: self.writers.clone(),
+            clients: self.clients.clone(),
         }
     }
 
@@ -164,19 +178,19 @@ impl SocketServer {
                             break;
                         }
                     }
-                    let (handler, observer, token, streams, writers) = (
+                    let (handler, observer, token, streams, clients) = (
                         handler.clone(),
                         observer.clone(),
                         self.token.clone(),
                         self.streams.clone(),
-                        self.writers.clone(),
+                        self.clients.clone(),
                     );
                     thread::spawn(move || {
-                        if connection(stream, &token, id, &handler, &observer, &writers) {
+                        if connection(stream, &token, id, &handler, &observer, &clients) {
                             observer(Presence::Left(id));
                         }
-                        if let Ok(mut writers) = writers.lock() {
-                            writers.remove(&id);
+                        if let Ok(mut clients) = clients.lock() {
+                            clients.remove(&id);
                         }
                         if let Ok(mut streams) = streams.lock() {
                             streams.remove(&id);
@@ -199,7 +213,7 @@ impl SocketServer {
 pub struct Stopper {
     stop: Arc<AtomicBool>,
     streams: Streams,
-    writers: Writers,
+    clients: Clients,
 }
 
 impl Stopper {
@@ -218,7 +232,7 @@ impl Stopper {
     /// answers, without a request asking for it. Whether it was written: a
     /// client that is not served, or that stopped reading, is cut off.
     pub fn push(&self, id: ClientId, message: &serde_json::Value) -> bool {
-        let out = self.writers.lock().ok().and_then(|writers| writers.get(&id).cloned());
+        let out = self.clients.lock().ok().and_then(|clients| Some(clients.get(&id)?.out.clone()));
         let Some(out) = out else {
             return false;
         };
@@ -241,13 +255,50 @@ impl Stopper {
             let _ = stream.shutdown(std::net::Shutdown::Both);
         }
     }
+
+    /// What client `id` said of itself; `None` once it has gone.
+    pub fn caller(&self, id: ClientId) -> Option<Caller> {
+        Some(self.clients.lock().ok()?.get(&id)?.caller)
+    }
+
+    /// Ping every idle connection, and drop those that stopped answering,
+    /// which are returned. The app calls this every
+    /// [`liveness::PING_EVERY`].
+    pub fn sweep(&self) -> Vec<ClientId> {
+        let Ok(mut clients) = self.clients.lock() else {
+            return Vec::new();
+        };
+        let (mut pings, mut drops) = (Vec::new(), Vec::new());
+        for (id, served) in clients.iter_mut() {
+            match served.pulse.as_mut().map(Pulse::sweep) {
+                Some(Beat::Ping) => {
+                    served.pings += 1;
+                    pings.push((*id, served.pings));
+                }
+                Some(Beat::Drop) if !served.dropped => {
+                    served.dropped = true;
+                    drops.push(*id);
+                }
+                _ => {}
+            }
+        }
+        drop(clients);
+        for (id, number) in pings {
+            self.push(id, &liveness::ping(number));
+        }
+        for &id in &drops {
+            self.push(id, &liveness::dropped());
+            self.disconnect(id);
+        }
+        drops
+    }
 }
 
 /// One client: the token line, then one message per line in and out. True
 /// when the client joined, so that its leaving is announced.
 fn connection(
     stream: UnixStream, token: &str, id: ClientId, handler: &Handler, observer: &Observer,
-    writers: &Writers,
+    clients: &Clients,
 ) -> bool {
     let Ok(read) = stream.try_clone() else {
         return false;
@@ -267,17 +318,21 @@ fn connection(
     // The token line is all the connection has read so far; the messages
     // after it may take as long as the writer's prompts do.
     let _ = reader.get_ref().set_read_timeout(None);
-    if let Hello::Refuse(reason) = judge_hello(line.trim_end(), token) {
-        refuse_line(&mut out, reason);
-        return false;
-    }
+    let caller = match judge_hello(line.trim_end(), token) {
+        Hello::Welcome(caller) => caller,
+        Hello::Refuse(reason) => {
+            refuse_line(&mut out, reason);
+            return false;
+        }
+    };
     if write_line(&mut out, &ready()).is_err() {
         return false;
     }
     let _ = out.set_write_timeout(Some(WRITE_PATIENCE));
     let out = Arc::new(Mutex::new(out));
-    if let Ok(mut writers) = writers.lock() {
-        writers.insert(id, out.clone());
+    if let Ok(mut clients) = clients.lock() {
+        let served = Served { out: out.clone(), caller, pulse: None, pings: 0, dropped: false };
+        clients.insert(id, served);
     }
     observer(Presence::Joined(id));
     for line in reader.lines() {
@@ -288,14 +343,56 @@ fn connection(
             }
             continue;
         };
-        let Some(answer) = handler(id, &message) else {
-            continue;
-        };
-        if send(&out, &answer).is_err() {
+        let answered = liveness::answers_ping(&message);
+        // A dropped connection's request is left alone: its bridge sends it
+        // again on a new connection, and it must run once.
+        if !with(clients, id, |served| {
+            if let Some(pulse) = served.pulse.as_mut() {
+                pulse.heard(answered);
+                pulse.busy(true);
+            }
+            !served.dropped
+        }) {
+            return true;
+        }
+        let answer = if answered { None } else { handler(id, &message) };
+        let first = with(clients, id, |served| {
+            if let Some(pulse) = served.pulse.as_mut() {
+                pulse.busy(false);
+                return None;
+            }
+            if !served.caller.pings || message["method"] != "notifications/initialized" {
+                return None;
+            }
+            // Asked at once, while it is certainly there, so that a
+            // connection lost before the first sweep has still answered.
+            let mut pulse = Pulse::default();
+            let beat = pulse.sweep();
+            served.pulse = Some(pulse);
+            (beat == Beat::Ping).then(|| {
+                served.pings += 1;
+                served.pings
+            })
+        });
+        // Idle before the answer leaves, so that whoever reads it finds the
+        // connection free to be pinged.
+        if let Some(answer) = answer
+            && send(&out, &answer).is_err()
+        {
+            return true;
+        }
+        if let Some(number) = first
+            && send(&out, &liveness::ping(number)).is_err()
+        {
             return true;
         }
     }
     true
+}
+
+/// Run `change` on client `id`, if it is still served.
+fn with<T: Default>(clients: &Clients, id: ClientId, change: impl FnOnce(&mut Served) -> T) -> T {
+    clients.lock().ok().and_then(|mut clients| clients.get_mut(&id).map(change)).unwrap_or_default()
 }
 
 fn send(out: &Mutex<UnixStream>, value: &serde_json::Value) -> std::io::Result<()> {

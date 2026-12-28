@@ -22,6 +22,9 @@ use crate::mcp::{
     session::{self, SessionFile},
 };
 
+mod clients;
+pub use clients::{Client, Source};
+
 use crate::{agent_panels, interface, shell::Shell};
 use crate::{
     app_log::{self, Level, NewEntry},
@@ -59,25 +62,8 @@ struct Running {
     /// Where the session file was written, so only this run removes it.
     file: SessionFile,
     data: PathBuf,
-}
-
-/// A client connected now, as the title bar lists it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Client {
-    pub id: ClientId,
-    /// What it called itself in `initialize`; empty until it has.
-    pub name: String,
-}
-
-impl Client {
-    /// The name the title bar and the log use.
-    pub fn label(&self) -> String {
-        if self.name.is_empty() {
-            "MCP client".to_string()
-        } else {
-            self.name.clone()
-        }
-    }
+    /// Pings the clients while the listener runs.
+    _sweep: Task<()>,
 }
 
 /// One thing the socket threads hand the app.
@@ -407,12 +393,14 @@ fn start(cx: &mut App) {
         }
     });
     let socket_path = session.socket.display().to_string();
+    let sweep = clients::sweep_while_running(stopper.clone(), cx);
     let service = service_mut(cx);
     service.running = Some(Running {
         session,
         stopper,
         file,
         data,
+        _sweep: sweep,
     });
     service.inbox = Some(inbox);
     service._consumer = Some(consumer);
@@ -479,12 +467,14 @@ fn presence_changed(change: Presence, cx: &mut App) {
     }
     match change {
         Presence::Joined(id) => {
+            let caller = service(cx)
+                .running
+                .as_ref()
+                .and_then(|running| running.stopper.caller(id));
             let service = service_mut(cx);
             if !service.clients.iter().any(|client| client.id == id) {
-                service.clients.push(Client {
-                    id,
-                    name: String::new(),
-                });
+                service.clients.push(Client::joined(id, caller));
+                clients::name_machine(id, cx);
             }
         }
         Presence::Left(id) => {

@@ -11,6 +11,7 @@ use crate::Icon;
 /// One of a menu's items: its label, what it runs, and how it looks.
 pub struct MenuAction {
     pub(super) label: SharedString,
+    pub(super) detail: Option<SharedString>,
     pub(super) icon: Option<Icon>,
     pub(super) shortcut: Option<SharedString>,
     pub(super) command: Option<Box<dyn Action>>,
@@ -38,6 +39,7 @@ impl MenuAction {
     ) -> Self {
         Self {
             label: label.into(),
+            detail: None,
             icon: None,
             shortcut: None,
             command: None,
@@ -79,6 +81,13 @@ impl MenuAction {
         this.command = Some(command);
         this.command_focus = Some(focus);
         this
+    }
+
+    /// A second, quieter line under the label: what tells this row from one
+    /// with the same label.
+    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self
     }
 
     pub fn icon(mut self, icon: Icon) -> Self {

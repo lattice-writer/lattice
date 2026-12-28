@@ -115,6 +115,7 @@ impl RenderOnce for MenuSurface {
 pub struct MenuItem {
     id: ElementId,
     label: SharedString,
+    detail: Option<SharedString>,
     icon: Option<Icon>,
     shortcut: Option<SharedString>,
     disabled: bool,
@@ -144,6 +145,7 @@ impl MenuItem {
         Self {
             id: id.into(),
             label: label.into(),
+            detail: None,
             icon: None,
             shortcut: None,
             disabled: false,
@@ -176,6 +178,11 @@ impl MenuItem {
 
     /// The keys that run it without the menu, as the command table spells
     /// them (`⌘N`).
+    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
         self
@@ -321,7 +328,17 @@ impl RenderOnce for MenuItem {
             .when_some(self.icon, |this, icon| {
                 this.child(icon.element(ICON, icon_ink))
             })
-            .child(div().flex_1().min_w_0().child(self.label))
+            .child(div().flex_1().min_w_0().child(self.label).when_some(
+                self.detail,
+                |this, detail| {
+                    this.child(
+                        div()
+                            .text_role(TextRole::Caption, cx)
+                            .text_color(palette.text_secondary)
+                            .child(detail),
+                    )
+                },
+            ))
             .children(self.accessory)
             .when_some(self.shortcut, |this, keys| {
                 this.child(

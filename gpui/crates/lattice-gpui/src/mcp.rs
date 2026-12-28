@@ -13,7 +13,7 @@
 //! builds on every system and the host runs on all of them.
 
 pub use lattice_mcp::{
-    agents, annotations, discussion, protocol, resources, server, session, sheet, world,
+    agents, annotations, discussion, peer_name, protocol, resources, server, session, sheet, world,
 };
 
 pub mod tools;

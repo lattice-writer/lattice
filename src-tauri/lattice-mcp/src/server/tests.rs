@@ -23,7 +23,7 @@ use crate::{
     world::World,
 };
 
-fn echo(client: ClientId, message: &Value) -> Option<Value> {
+pub(super) fn echo(client: ClientId, message: &Value) -> Option<Value> {
     Some(json!({
         "jsonrpc": "2.0",
         "id": message["id"].clone(),
@@ -31,7 +31,7 @@ fn echo(client: ClientId, message: &Value) -> Option<Value> {
     }))
 }
 
-fn quiet() -> Observer {
+pub(super) fn quiet() -> Observer {
     Arc::new(|_| {})
 }
 
@@ -49,7 +49,7 @@ fn host_handler(calls: Arc<AtomicUsize>) -> Handler {
 }
 
 /// A client of the server, over the transport this system uses.
-struct Client {
+pub(super) struct Client {
     write: Box<dyn Write + Send>,
     read: BufReader<Box<dyn Read + Send>>,
 }
@@ -87,18 +87,18 @@ fn connect(path: &Path) -> Client {
 }
 
 impl Client {
-    fn send_line(&mut self, line: &str) {
+    pub(super) fn send_line(&mut self, line: &str) {
         // A refused client has been closed on already; writing to it fails.
         let _ = writeln!(self.write, "{line}");
         let _ = self.write.flush();
     }
 
-    fn send(&mut self, value: &Value) {
+    pub(super) fn send(&mut self, value: &Value) {
         self.send_line(&value.to_string());
     }
 
     /// The next line, or `None` at the end of the stream.
-    fn line(&mut self) -> Option<String> {
+    pub(super) fn line(&mut self) -> Option<String> {
         let mut line = String::new();
         match self.read.read_line(&mut line) {
             Ok(0) | Err(_) => None,
@@ -106,32 +106,32 @@ impl Client {
         }
     }
 
-    fn value(&mut self) -> Value {
+    pub(super) fn value(&mut self) -> Value {
         serde_json::from_str(&self.line().expect("the host answers")).unwrap()
     }
 
-    fn hello(&mut self, token: &str) -> Value {
+    pub(super) fn hello(&mut self, token: &str) -> Value {
         self.send(&json!({ "lattice": "hello", "token": token }));
         self.value()
     }
 
-    fn ping(&mut self, id: u64) -> Value {
+    pub(super) fn ping(&mut self, id: u64) -> Value {
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": "ping" }));
         self.value()
     }
 }
 
 /// A running server, and what a test needs to reach and end it.
-struct Running {
+pub(super) struct Running {
     path: std::path::PathBuf,
-    token: String,
-    stopper: Stopper,
+    pub(super) token: String,
+    pub(super) stopper: Stopper,
     served: Option<thread::JoinHandle<()>>,
     _dir: TempDir,
 }
 
 impl Running {
-    fn start(handler: Handler, observer: Observer) -> Self {
+    pub(super) fn start(handler: Handler, observer: Observer) -> Self {
         Self::start_with_token(new_token(), handler, observer)
     }
 
@@ -144,13 +144,13 @@ impl Running {
         Self { path, token, stopper, served: Some(served), _dir: dir }
     }
 
-    fn client(&self) -> Client {
+    pub(super) fn client(&self) -> Client {
         connect(&self.path)
     }
 
     /// Stop the server and wait for it to return, which it does even with a
     /// client still connected.
-    fn stop(mut self) {
+    pub(super) fn stop(mut self) {
         self.stopper.stop();
         within(Duration::from_secs(10), self.served.take().unwrap());
     }

@@ -163,6 +163,18 @@ impl Stopper {
         false
     }
 
+    /// A Windows bridge reads the pipe only after it writes, so it cannot
+    /// answer a ping while idle: none is sent and nothing is dropped.
+    pub fn sweep(&self) -> Vec<ClientId> {
+        Vec::new()
+    }
+
+    /// The pipe keeps nothing of what a client said of itself, which only the
+    /// native app asks for.
+    pub fn caller(&self, _id: ClientId) -> Option<super::Caller> {
+        None
+    }
+
     /// Cut one client off. It reads the end of its pipe and its connection
     /// ends; it may connect again, which is the writer's to allow or not.
     pub fn disconnect(&self, id: ClientId) {

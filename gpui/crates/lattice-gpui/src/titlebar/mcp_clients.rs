@@ -6,12 +6,43 @@
 
 use gpui::{AnyElement, Context};
 
-use crate::shell::Shell;
+use lattice_i18n::{Locale, t};
+
+use crate::{
+    history::time,
+    shell::{
+        Shell,
+        mcp_host::{Client, Source},
+    },
+};
+
+/// The line under a client's row: where it came from and since when, which
+/// tells two connections of one program apart.
+fn whence(client: &Client, locale: Locale) -> String {
+    let day = time::day_name(client.connected_at, locale);
+    let time = time::clock_time(client.connected_at, locale);
+    let source = match &client.source {
+        Source::Unknown => {
+            return t!("connected {day}, {time}", day = day, time = time).to_string();
+        }
+        Source::ThisComputer => t!("This computer").to_string(),
+        Source::Ssh(address, name) => {
+            let host = name.clone().unwrap_or_else(|| address.to_string());
+            t!("SSH from {host}", host = host).to_string()
+        }
+    };
+    t!(
+        "{source} · connected {day}, {time}",
+        source = source,
+        day = day,
+        time = time
+    )
+    .to_string()
+}
 
 /// The indicator, with a Disconnect item per client; `None` with no client.
 pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
     use gpui::{IntoElement as _, ParentElement as _, Styled as _, div, px};
-    use lattice_i18n::t;
     use lattice_ui::{
         Icon,
         components::{IconButton, MenuAction, MenuPopover, Surface},
@@ -39,12 +70,14 @@ pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
                         .label(t!("Programs connected to Lattice")),
                     |menu, client| {
                         let id = client.id;
+                        let detail = whence(client, lattice_i18n::locale());
                         menu.item(
                             MenuAction::new(
                                 t!("Disconnect {name}", name = client.label()),
                                 move |_, cx| crate::shell::mcp_host::disconnect(id, cx),
                             )
-                            .icon(Icon::PLUGS),
+                            .icon(Icon::PLUGS)
+                            .detail(detail),
                         )
                     },
                 )

@@ -10,6 +10,8 @@ use std::{
 
 use serde_json::{Value, json};
 
+use super::liveness;
+
 /// The host's end of the connection: a Unix socket, or on Windows the
 /// named pipe. The pipe is opened as a file, and a synchronous handle is
 /// right for it here: the bridge writes a request, then reads its answer,
@@ -34,9 +36,7 @@ fn open_pipe(socket: &Path) -> std::io::Result<std::fs::File> {
     let mut attempts = 0;
     loop {
         match std::fs::OpenOptions::new().read(true).write(true).open(socket) {
-            Err(error)
-                if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && attempts < 40 =>
-            {
+            Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && attempts < 40 => {
                 attempts += 1;
                 std::thread::sleep(std::time::Duration::from_millis(25));
             }
@@ -102,6 +102,10 @@ pub struct Link {
     /// while the client is idle.
     #[cfg(unix)]
     ended: Arc<std::sync::atomic::AtomicBool>,
+    /// Set when the host said it was dropping this connection for not
+    /// answering its pings.
+    #[cfg(unix)]
+    unanswered: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Link {
@@ -113,19 +117,15 @@ impl Link {
         socket: &Path, token: &str, host_pid: u32, relay: bool, lost: Option<mpsc::Sender<()>>,
     ) -> Result<Self, String> {
         let stream = open_stream(socket, host_pid).map_err(|error| {
-            format!(
-                "Lattice is not running with the MCP host on ({}): {error}",
-                socket.display()
-            )
+            format!("Lattice is not running with the MCP host on ({}): {error}", socket.display())
         })?;
         let answer = stream.try_clone().map_err(|error| error.to_string())?;
         let mut write = stream;
         let mut read = BufReader::new(answer).lines();
-        writeln!(write, "{}", json!({ "lattice": "hello", "token": token }))
+        writeln!(write, "{}", hello(token))
             .and_then(|()| write.flush())
             .map_err(|_| "Lattice closed the session.".to_string())?;
-        let ready =
-            read.next().transpose().map_err(|error| error.to_string())?.unwrap_or_default();
+        let ready = read.next().transpose().map_err(|error| error.to_string())?.unwrap_or_default();
         let ready: Option<Value> = serde_json::from_str(&ready).ok();
         if ready.as_ref().and_then(|ready| ready["lattice"].as_str()) != Some("ready") {
             return Err("Lattice refused the session.".to_string());
@@ -133,13 +133,18 @@ impl Link {
         #[cfg(unix)]
         let ended = Arc::new(std::sync::atomic::AtomicBool::new(false));
         #[cfg(unix)]
+        let unanswered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        #[cfg(unix)]
         let answers = {
             let (lines, answers) = mpsc::channel();
             let ended = ended.clone();
+            let unanswered = unanswered.clone();
             std::thread::spawn(move || {
                 for line in read.map_while(Result::ok) {
                     if unsolicited(&line) {
-                        if relay {
+                        if line.contains(liveness::DROPPED) {
+                            unanswered.store(true, std::sync::atomic::Ordering::SeqCst);
+                        } else if relay {
                             let _ = emit(&line);
                         }
                     } else if lines.send(line).is_err() {
@@ -168,6 +173,8 @@ impl Link {
             token: token.to_string(),
             #[cfg(unix)]
             ended,
+            #[cfg(unix)]
+            unanswered,
         })
     }
 
@@ -175,6 +182,19 @@ impl Link {
     #[cfg(unix)]
     pub fn ended(&self) -> bool {
         self.ended.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Whether the connection, now ending, was dropped for silence. Its
+    /// last lines are read first, as a write can fail before them.
+    #[cfg(unix)]
+    pub fn dropped_unanswered(&mut self) -> bool {
+        while self.answers.recv().is_ok() {}
+        self.unanswered.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[cfg(windows)]
+    pub fn dropped_unanswered(&mut self) -> bool {
+        false
     }
 
     pub fn send(&mut self, line: &str) -> Result<(), ()> {
@@ -213,4 +233,18 @@ impl Link {
             }
         }
     }
+}
+
+/// The first line on a connection. On Unix, where a thread reads the host's
+/// lines while the client is idle, it also says that pings will be relayed,
+/// and from where this bridge was started over SSH.
+fn hello(token: &str) -> Value {
+    let mut hello = json!({ "lattice": "hello", "token": token });
+    if cfg!(unix) {
+        hello["pings"] = json!(true);
+        if let Ok(ssh) = std::env::var("SSH_CONNECTION") {
+            hello["from"] = json!(ssh.split_whitespace().next());
+        }
+    }
+    hello
 }

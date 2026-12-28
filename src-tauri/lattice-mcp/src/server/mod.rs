@@ -16,17 +16,19 @@
 //! with every message, so the app can name them and cut one off
 //! ([`Stopper::disconnect`]); a stray connection that never presents the
 //! token is dropped after [`HANDSHAKE_TIMEOUT`], and [`MAX_CLIENTS`] bounds
-//! the rest.
+//! the rest. A client that stops answering pings is dropped too
+//! ([`liveness`], on the Unix socket only).
 //!
 //! Nothing here knows what a tool is: [`SocketServer::serve`] takes a handler
 //! that answers one message with one message (or none, for a notification),
 //! so the handshake, the token and the client rules are tested without a
 //! window.
 
-use std::{path::Path, path::PathBuf, sync::Arc, time::Duration};
+use std::{net::IpAddr, path::Path, path::PathBuf, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 
+pub mod liveness;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -37,6 +39,10 @@ pub use unix::{SocketServer, Stopper};
 #[cfg(windows)]
 pub use windows::{SocketServer, Stopper};
 
+#[cfg(test)]
+mod liveness_tests;
+#[cfg(all(test, unix))]
+mod sweep_tests;
 #[cfg(test)]
 mod tests;
 
@@ -83,26 +89,42 @@ pub fn new_token() -> String {
     uuid::Uuid::new_v4().simple().to_string()[..16].to_string()
 }
 
-/// The token a first line presents, from `{"lattice":"hello","token":"…"}`.
-fn token_of(line: &str) -> Option<String> {
+/// What a bridge says of itself beside the token. Older bridges, and clients
+/// that open the socket themselves, say neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Caller {
+    /// It relays the host's pings while its client is idle. One that cannot
+    /// would wait for an answer to the client's response, so it gets none.
+    pub pings: bool,
+    /// The address its SSH session came from; `None` for this computer.
+    pub from: Option<IpAddr>,
+}
+
+/// The token a first line presents, and what else it says, from
+/// `{"lattice":"hello","token":"…","pings":true,"from":"…"}`.
+fn hello_of(line: &str) -> Option<(String, Caller)> {
     let hello: Value = serde_json::from_str(line).ok()?;
     if hello.get("lattice")?.as_str()? != "hello" {
         return None;
     }
-    Some(hello.get("token")?.as_str()?.to_string())
+    let caller = Caller {
+        pings: hello["pings"].as_bool().unwrap_or(false),
+        from: hello["from"].as_str().and_then(|from| from.parse().ok()),
+    };
+    Some((hello.get("token")?.as_str()?.to_string(), caller))
 }
 
 /// What the handshake decides about a first line.
 #[derive(Debug, PartialEq, Eq)]
 enum Hello {
-    Welcome,
+    Welcome(Caller),
     /// The line to answer with, before the connection ends.
     Refuse(&'static str),
 }
 
 fn judge_hello(line: &str, token: &str) -> Hello {
-    match token_of(line) {
-        Some(presented) if presented == token => Hello::Welcome,
+    match hello_of(line) {
+        Some((presented, caller)) if presented == token => Hello::Welcome(caller),
         Some(_) => Hello::Refuse("Lattice's MCP host refused that token."),
         None => Hello::Refuse("Lattice's MCP host needs the session token first."),
     }

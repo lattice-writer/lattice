@@ -61,3 +61,19 @@ msgstr "{name} 已收到你的回答。"
 #: lattice-gpui/src/annotations/program_request.rs
 msgid "{name} received your note."
 msgstr "{name} 已收到你的批注。"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "This computer"
+msgstr "本机"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "SSH from {host}"
+msgstr "经 SSH 来自 {host}"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "connected {day}, {time}"
+msgstr "{day} {time} 连接"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "{source} · connected {day}, {time}"
+msgstr "{source} · {day} {time} 连接"

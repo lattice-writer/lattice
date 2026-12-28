@@ -22,7 +22,8 @@ mod open_project;
 mod runtime;
 mod survey;
 pub use runtime::{
-    clients, disconnect, last_window, notify_requested, serve, session, set_enabled, sync,
+    Client, Source, clients, disconnect, last_window, notify_requested, serve, session,
+    set_enabled, sync,
 };
 // Only the macOS e2e (`scenario/e2e/mcp_projects`) moves the window used
 // last by hand, so elsewhere nothing reads this name.

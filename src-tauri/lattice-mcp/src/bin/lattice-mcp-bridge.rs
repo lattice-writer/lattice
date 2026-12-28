@@ -44,6 +44,10 @@
 //! Lattice's session handshake, not an MCP message; the app refuses a
 //! connection whose token does not match.
 //!
+//! On Unix it relays the host's pings, and the client's responses to them
+//! (`server/liveness.rs`). A connection the host drops for not answering is
+//! joined again when the client next sends something, and not before.
+//!
 //! A program the writer disconnects from the title bar gets its socket closed
 //! and the same session still answers on a new one, so the bridge does not
 //! reconnect to a session it already held, on a call or by itself: only a
@@ -84,6 +88,11 @@ mod launch;
 
 #[path = "../bridge_link.rs"]
 mod link;
+
+// The wire the host's pings travel on.
+#[allow(dead_code)]
+#[path = "../server/liveness.rs"]
+mod liveness;
 
 use std::process::ExitCode;
 
@@ -131,6 +140,7 @@ mod cli {
     use super::{
         bridge_launch,
         link::{Link, emit},
+        liveness,
         offline::{catalog, local_reply},
         session::{self, SessionFile},
     };
@@ -178,6 +188,9 @@ mod cli {
         /// behind the writer's back: only a new session, a restart, replaces
         /// it.
         cut_off: Option<String>,
+        /// Dropped for not answering pings: nothing joins again until the
+        /// client sends something, as a client that is gone never will.
+        parked: bool,
         /// The client's `initialize`, which introduces it on a new connection.
         initialize: Option<String>,
         /// What the client subscribed to, so that a connection made later (a
@@ -214,12 +227,37 @@ mod cli {
             }
         }
 
+        /// Let go of a connection that ended, remembering why.
+        fn lose(&mut self) {
+            if let Some(mut lost) = self.link.take() {
+                if lost.dropped_unanswered() {
+                    self.parked = true;
+                } else {
+                    self.cut_off = Some(lost.token);
+                }
+            }
+        }
+
         /// The answer to the client's `line` (`None` for a notification):
         /// Lattice's, or the bridge's own while Lattice is away.
         fn answer(&mut self, line: &str, message: &Value) -> Result<Option<String>, String> {
             // A notification (no `id`) takes no answer; waiting for one would
             // read the next answer into the wrong place.
-            let expects_reply = message.get("id").is_some();
+            // Nor does the client's response to a ping, which is only for a
+            // connection that is there.
+            let pong = liveness::answers_ping(message);
+            let expects_reply = message.get("id").is_some() && !pong;
+            if pong {
+                if let Some(open) = self.link.as_mut() {
+                    let _ = open.send(line);
+                }
+                return Ok(None);
+            }
+            self.parked = false;
+            #[cfg(unix)]
+            if self.link.as_ref().is_some_and(Link::ended) {
+                self.lose();
+            }
             let mut why = None;
             // Twice: a connection that turns out to be gone is replaced by
             // the new session of a Lattice that restarted.
@@ -248,7 +286,7 @@ mod cli {
                 match open.exchange(line, expects_reply) {
                     Ok(reply) => return Ok(reply),
                     Err(()) if self.fixed => return Err("Lattice closed the session.".to_string()),
-                    Err(()) => self.cut_off = self.link.take().map(|lost| lost.token),
+                    Err(()) => self.lose(),
                 }
             }
             let why = why.unwrap_or_else(|| bridge_launch::explain(NOT_RUNNING));
@@ -260,9 +298,13 @@ mod cli {
         #[cfg(unix)]
         fn rejoin(&mut self) -> bool {
             if self.link.as_ref().is_some_and(Link::ended) {
-                self.cut_off = self.link.take().map(|lost| lost.token);
+                self.lose();
             }
-            if self.link.is_some() || self.subscribed.is_empty() || self.initialize.is_none() {
+            if self.parked
+                || self.link.is_some()
+                || self.subscribed.is_empty()
+                || self.initialize.is_none()
+            {
                 return false;
             }
             if let Ok(session) = running()
@@ -338,6 +380,7 @@ mod cli {
             link,
             fixed: fixed.is_some(),
             cut_off: None,
+            parked: false,
             initialize: None,
             subscribed: Vec::new(),
             lost: nudge.clone(),

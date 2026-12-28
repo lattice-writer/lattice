@@ -40,6 +40,7 @@ pub mod hostfile;
 pub mod launch;
 pub mod notes;
 pub mod open_project;
+pub mod peer_name;
 pub mod protocol;
 // The bridge includes this file by path as well, to answer for the resource
 // while Lattice is not running.
