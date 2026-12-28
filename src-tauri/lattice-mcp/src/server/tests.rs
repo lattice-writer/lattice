@@ -132,8 +132,11 @@ struct Running {
 
 impl Running {
     fn start(handler: Handler, observer: Observer) -> Self {
+        Self::start_with_token(new_token(), handler, observer)
+    }
+
+    fn start_with_token(token: String, handler: Handler, observer: Observer) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let token = new_token();
         let server = SocketServer::bind(dir.path(), &token).unwrap();
         let path = server.socket_path().to_path_buf();
         let stopper = server.stopper();
@@ -528,7 +531,10 @@ fn not_the_hello(random: &mut Random, token: &str, id: u64) -> String {
 #[test]
 fn a_connection_without_the_session_token_gets_no_answer_from_any_tool() {
     let calls = Arc::new(AtomicUsize::new(0));
-    let host = Running::start(host_handler(calls.clone()), quiet());
+    // The token needs a letter: a random one is sometimes all digits, and then
+    // its uppercased wrong hello is the right one.
+    let token = "9f3c1a7be25d4b08".to_string();
+    let host = Running::start_with_token(token, host_handler(calls.clone()), quiet());
     let mut random = Random(0x1a77_1ce5_ee0d_5eed);
     let mut refused_lines = 0;
     for case in 0..150u64 {
