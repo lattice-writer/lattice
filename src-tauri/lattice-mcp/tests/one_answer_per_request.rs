@@ -324,10 +324,22 @@ fn a_request_gets_one_answer_under_its_id_and_a_notification_none() {
     // The client heard the host's own lines as they were, whole. A Windows
     // pipe sends none (the native app that sends notes is macOS-only).
     if cfg!(unix) {
-        let notice = noticed
-            .recv_timeout(Duration::from_secs(5))
-            .expect("a notification reached the client");
-        assert_eq!(notice, resource_wire::updated());
+        // The ping is here already: the host sends it before it reads the
+        // messages whose answers followed. The notifications come from another
+        // thread, so they fall on either side of it.
+        let updated = resource_wire::updated();
+        let mut notices: Vec<Value> = noticed.try_iter().collect();
+        if !notices.contains(&updated) {
+            notices.push(
+                noticed
+                    .recv_timeout(Duration::from_secs(5))
+                    .expect("a notification reached the client"),
+            );
+        }
+        let (pings, others): (Vec<Value>, Vec<Value>) =
+            notices.into_iter().partition(|notice| notice["method"] == "ping");
+        assert_eq!(pings, [server::liveness::ping(1)], "the one ping reached the client");
+        assert!(!others.is_empty() && others.iter().all(|notice| *notice == updated), "{others:?}");
     }
     let _ = bridge.kill();
     bridge.wait().unwrap();
