@@ -213,6 +213,30 @@ fn typing_inside_a_waiting_change_leaves_the_original_alone() {
     );
 }
 
+/// Intent: in the source, a letter that lengthens the Agent's word stays with
+/// the change, and a word typed after it joins the original. The buffer tells
+/// such typing as an insertion at the change's end, not as a new word.
+#[test]
+fn a_letter_added_to_the_agents_word_stays_with_the_change() {
+    let base = "The cat sat.\n";
+    let typed = |text, insert: &str| {
+        let made = vec![Edit {
+            range: 7..7,
+            insert: insert.to_string(),
+        }];
+        let (base, inside, _) = base_beside(base, "The dog sat.\n", text, Some(made), None);
+        (base, inside)
+    };
+    assert_eq!(
+        typed("The dogs sat.\n", "s"),
+        ("The cat sat.\n".into(), true)
+    );
+    assert_eq!(
+        typed("The dog quickly sat.\n", " quickly"),
+        ("The cat quickly sat.\n".into(), false)
+    );
+}
+
 /// One edit with no run of typing before it.
 fn beside(base: &str, seen: &str, text: &str) -> (String, bool) {
     let (base, inside, _) = base_beside(base, seen, text, None, None);
