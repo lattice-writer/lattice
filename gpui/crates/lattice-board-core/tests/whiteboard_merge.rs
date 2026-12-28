@@ -40,9 +40,9 @@ fn ids(v: &[Element]) -> Vec<(&str, f64)> {
 fn the_later_version_of_each_element_wins() {
     let base = board(vec![rect("a", 0., 1, "a0"), rect("b", 0., 1, "a1")]);
     let local = vec![rect("a", 10., 2, "a0"), rect("b", 0., 1, "a1")];
-    let remote = board(vec![rect("a", 0., 1, "a0"), rect("b", 20., 2, "a1")]);
+    let mut remote = board(vec![rect("a", 0., 1, "a0"), rect("b", 20., 2, "a1")]);
     assert_eq!(
-        ids(&Board::reconcile(&local, &base, remote)),
+        ids(&Board::reconcile(&local, &base, &mut remote)),
         [("a", 10.), ("b", 20.)]
     );
 }
@@ -55,9 +55,9 @@ fn deletions_outside_apply_and_local_additions_stay() {
         rect("b", 0., 1, "a1"),
         rect("c", 5., 1, "a2"),
     ];
-    let remote = board(vec![rect("a", 0., 1, "a0"), rect("d", 7., 1, "a3")]);
+    let mut remote = board(vec![rect("a", 0., 1, "a0"), rect("d", 7., 1, "a3")]);
     assert_eq!(
-        ids(&Board::reconcile(&local, &base, remote)),
+        ids(&Board::reconcile(&local, &base, &mut remote)),
         [("a", 0.), ("c", 5.), ("d", 7.)]
     );
 }
@@ -67,7 +67,58 @@ fn an_element_changed_here_survives_its_deletion_outside() {
     let base = board(vec![rect("a", 0., 1, "a0")]);
     let local = vec![rect("a", 3., 2, "a0")];
     assert_eq!(
-        ids(&Board::reconcile(&local, &base, board(vec![]))),
+        ids(&Board::reconcile(&local, &base, &mut board(vec![]))),
         [("a", 3.)]
+    );
+}
+
+/// What a program that rewrites the JSON leaves: a new value under the
+/// same `version` and `versionNonce`.
+#[test]
+fn an_edit_outside_without_a_new_version_replaces_an_untouched_element() {
+    let base = board(vec![rect("a", 0., 1, "a0")]);
+    let local = base.elements.clone();
+    let mut remote = board(vec![rect("a", 20., 1, "a0")]);
+    let next = Board::reconcile(&local, &base, &mut remote);
+    assert_eq!(ids(&next), [("a", 20.)]);
+    assert!(next[0].version > 1, "caches and undo key on the version");
+
+    // the same program edits it again, still writing version 1
+    let base = remote;
+    let mut remote = board(vec![rect("a", 30., 1, "a0")]);
+    let again = Board::reconcile(&next, &base, &mut remote);
+    assert_eq!(ids(&again), [("a", 30.)]);
+    assert!(again[0].version > next[0].version);
+}
+
+#[test]
+fn an_older_version_outside_replaces_an_untouched_element() {
+    let base = board(vec![rect("a", 10., 5, "a0")]);
+    let mut remote = board(vec![rect("a", 0., 2, "a0")]);
+    let next = Board::reconcile(&base.elements, &base, &mut remote);
+    assert_eq!(ids(&next), [("a", 0.)]);
+    assert!(next[0].version > 5);
+}
+
+#[test]
+fn unsaved_and_outside_changes_to_different_elements_both_stay() {
+    let base = board(vec![rect("a", 0., 1, "a0"), rect("b", 0., 1, "a1")]);
+    let local = vec![rect("a", 10., 2, "a0"), rect("b", 0., 1, "a1")];
+    let mut remote = board(vec![rect("a", 0., 1, "a0"), rect("b", 20., 1, "a1")]);
+    assert_eq!(
+        ids(&Board::reconcile(&local, &base, &mut remote)),
+        [("a", 10.), ("b", 20.)]
+    );
+}
+
+#[test]
+fn an_element_restored_outside_after_a_saved_deletion_shows() {
+    let base = board(vec![]);
+    let mut deleted = rect("a", 0., 2, "a0");
+    deleted.is_deleted = true;
+    let mut remote = board(vec![rect("a", 0., 1, "a0")]);
+    assert_eq!(
+        ids(&Board::reconcile(&[deleted], &base, &mut remote)),
+        [("a", 0.)]
     );
 }

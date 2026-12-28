@@ -90,7 +90,7 @@ impl BoardView {
     /// with what is open (`Board::reconcile`), not an undo step, as
     /// Excalidraw applies a remote scene (`CaptureUpdateAction.NEVER`).
     pub fn merge_file(&mut self, text: &str, cx: &mut Context<Self>) {
-        let Ok(remote) = Board::from_file(text) else {
+        let Ok(mut remote) = Board::from_file(text) else {
             return;
         };
         if self.unreadable.take().is_some() {
@@ -108,7 +108,7 @@ impl BoardView {
         let next = Board::reconcile(
             self.scene.elements_including_deleted(),
             &self.base,
-            remote.clone(),
+            &mut remote,
         );
         self.files.extend(files);
         self.app.apply_exported(&app);

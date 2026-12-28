@@ -9,6 +9,7 @@
 //! export does.
 
 use crate::board::json::serialize_as_json;
+use crate::board::mutate::bump_version;
 use crate::board::restore::{ExportedAppState, RestoreOpts, load_file};
 use crate::board::types::{Element, FileData};
 use std::collections::BTreeMap;
@@ -16,6 +17,16 @@ use std::collections::BTreeMap;
 /// What the `.excalidraw` files Lattice writes say made them (`source`), as
 /// the Tauri app's Excalidraw writes them.
 pub const FILE_SOURCE: &str = "https://excalidraw.com";
+
+/// `updated` is left out too: an element written without one is stamped on
+/// every read.
+fn same_but_for_version(a: &Element, b: &Element) -> bool {
+    let mut b = b.clone();
+    b.version = a.version;
+    b.version_nonce = a.version_nonce;
+    b.updated = a.updated;
+    *a == b
+}
 
 /// One scene: its non-deleted elements in z-order, its files, and what a
 /// file keeps of the app state (canvas color, grid).
@@ -48,13 +59,17 @@ impl Board {
     /// The board as it is in a file that changed outside (disk, git,
     /// Overleaf), merged with what is open: `base` is the file as the open
     /// board last read or wrote it, `local` the open board's elements
-    /// (deleted ones included). Excalidraw's `reconcileElements` keeps the
-    /// later version of each element (the lower `versionNonce` on a tie);
-    /// a file leaves deleted elements out, so an element the outside change
-    /// dropped is deleted here when the open board hadn't changed it since
-    /// `base`, and one the open board added since `base` stays. The order
-    /// is by fractional index, as upstream orders a reconciled scene.
-    pub fn reconcile(local: &[Element], base: &Board, remote: Board) -> Vec<Element> {
+    /// (deleted ones included). An element the open board hasn't changed
+    /// since `base` is the file's: a program rewriting the JSON usually
+    /// leaves `version` as it was. For one changed here too, Excalidraw's
+    /// `reconcileElements` keeps the later version (the lower
+    /// `versionNonce` on a tie). `remote`'s versions are moved to match
+    /// what is kept, so it serves as the next `base`. A file leaves deleted
+    /// elements out, so an element the outside change dropped is deleted
+    /// here when the open board hadn't changed it since `base`, and one the
+    /// open board added since `base` stays. The order is by fractional
+    /// index, as upstream orders a reconciled scene.
+    pub fn reconcile(local: &[Element], base: &Board, remote: &mut Board) -> Vec<Element> {
         use rustc_hash::{FxHashMap, FxHashSet};
         let in_base: FxHashMap<&str, &Element> =
             base.elements.iter().map(|e| (e.id.as_str(), e)).collect();
@@ -62,26 +77,41 @@ impl Board {
         let local_by_id: FxHashMap<&str, &Element> =
             local.iter().map(|e| (e.id.as_str(), e)).collect();
         let mut out: Vec<Element> = Vec::with_capacity(remote.elements.len() + local.len());
-        for r in remote.elements {
+        // Deleted elements are in no file, so one deleted here and missing
+        // from `base` has nothing left to write.
+        let unsaved = |l: &Element| match in_base.get(l.id.as_str()) {
+            Some(b) => (b.version, b.version_nonce) != (l.version, l.version_nonce),
+            None => !l.is_deleted,
+        };
+        for r in &mut remote.elements {
             remote_ids.insert(r.id.clone());
-            match local_by_id.get(r.id.as_str()) {
-                Some(l)
-                    if l.version > r.version
-                        || (l.version == r.version && l.version_nonce <= r.version_nonce) =>
+            let Some(&l) = local_by_id.get(r.id.as_str()) else {
+                out.push(r.clone());
+                continue;
+            };
+            if unsaved(l) {
+                if l.version > r.version
+                    || (l.version == r.version && l.version_nonce <= r.version_nonce)
                 {
-                    out.push((*l).clone())
+                    out.push(l.clone());
+                } else {
+                    out.push(r.clone());
                 }
-                _ => out.push(r),
+            } else if same_but_for_version(l, r) {
+                r.version = l.version;
+                r.version_nonce = l.version_nonce;
+                out.push(l.clone());
+            } else {
+                // The paint caches and the undo store only see a change
+                // whose version rose.
+                if r.version <= l.version {
+                    bump_version(r, Some(l.version));
+                }
+                out.push(r.clone());
             }
         }
         for l in local {
-            if remote_ids.contains(&l.id) {
-                continue;
-            }
-            let unchanged_since_base = in_base
-                .get(l.id.as_str())
-                .is_some_and(|b| b.version == l.version && b.version_nonce == l.version_nonce);
-            if unchanged_since_base || l.is_deleted {
+            if remote_ids.contains(&l.id) || l.is_deleted || !unsaved(l) {
                 continue;
             }
             out.push(l.clone());
