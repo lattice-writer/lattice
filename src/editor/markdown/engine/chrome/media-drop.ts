@@ -71,10 +71,11 @@ export function ratioIn(view: EditorView): RatioOf {
  * no other place in it is meant, so letting go there changes nothing; null
  * where the drag means a place between blocks.
  */
-export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: number): SideSlot | "stay" | null {
+export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: number, copy: boolean): SideSlot | "stay" | null {
   const all = drawn(view);
   for (const { place, element } of all) {
-    if (place.pos === from.pos && place.index === from.index) continue;
+    // A copy may land beside what it was taken from.
+    if (!copy && place.pos === from.pos && place.index === from.index) continue;
     const box = element.getBoundingClientRect();
     if (!box.width || y < box.top || y > box.bottom || x < box.left - OUTSIDE || x > box.right + OUTSIDE) continue;
     const own = from.index !== null && place.pos === from.pos;
@@ -83,7 +84,7 @@ export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: num
     const side = x <= box.left + inside ? "left" : x >= box.right - inside ? "right" : null;
     if (!side) break;
     const to: MediaTarget = place.index === null ? { pos: place.pos, side } : { pos: place.pos, index: place.index + (side === "right" ? 1 : 0) };
-    if (!dropBeside(view.state, from, to, () => null)) break;
+    if (!dropBeside(view.state, from, to, () => null, copy)) break;
     return { to, x: side === "left" ? box.left - 2 : box.right + 2, top: box.top, height: box.height };
   }
   if (from.index === null) return null;
@@ -93,7 +94,7 @@ export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: num
   return over ? "stay" : null;
 }
 
-export function dropBesideSlot(view: EditorView, target: DragTarget, slot: SideSlot) {
+export function dropBesideSlot(view: EditorView, target: DragTarget, slot: SideSlot, copy: boolean) {
   const from = draggedMedia(view, target);
-  return from ? dropBeside(view.state, from, slot.to, ratioIn(view)) : null;
+  return from ? dropBeside(view.state, from, slot.to, ratioIn(view), copy) : null;
 }

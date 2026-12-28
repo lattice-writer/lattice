@@ -130,7 +130,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     const media = draggedMedia(view, target);
-    side = media ? besideSlot(view, media, pointer.x, pointer.y) : null;
+    side = media ? besideSlot(view, media, pointer.x, pointer.y, copying) : null;
     const beside = side === "stay" ? null : side;
     line.classList.toggle("is-side", beside !== null);
     line.style.height = beside ? `${beside.height}px` : "";
@@ -275,11 +275,11 @@ function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: Sid
     if (state.doc !== pressed) return null;
     const gap = slot?.drop.kind === "gap" ? slot.drop.pos : null;
     const transaction = side
-      ? dropBesideSlot(view, target, side)
+      ? dropBesideSlot(view, target, side, copy)
       : target.kind === "image"
         ? (gap === null ? null : moveInlineImage(state, target.position, gap, copy))
         : target.kind === "media"
-          ? (gap === null ? null : dropOutOfRow(state, { pos: target.position, index: target.index }, gap, ratioIn(view)))
+          ? (gap === null ? null : dropOutOfRow(state, { pos: target.position, index: target.index }, gap, ratioIn(view), copy))
           : moveRun(state, runAt(state, target.position), slot!.drop, copy);
     // What landed is selected as blocks, so the arrows go on from it.
     return transaction && chooseBlock(transaction);

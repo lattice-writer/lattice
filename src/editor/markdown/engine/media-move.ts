@@ -168,12 +168,14 @@ const select = (transaction: Transaction, pos: number): Transaction => {
 
 /**
  * The drop of `from` beside another picture or page, or into another place of
- * its own row; null where nothing would change or the row is full.
+ * its own row; with `copy` the source stays and a second one lands there. Null
+ * where nothing would change or the row is full.
  */
-export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget, ratioOf: RatioOf): Transaction | null {
+export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget, ratioOf: RatioOf, copy = false): Transaction | null {
   const moved = mediaAt(state, from);
   if (!moved) return null;
-  if (from.index !== null && "index" in to && from.pos === to.pos) {
+  // A copy adds to the row, so it takes the same path as joining another one.
+  if (!copy && from.index !== null && "index" in to && from.pos === to.pos) {
     const row = rowAt(state.doc.nodeAt(from.pos));
     if (!row || to.index === from.index || to.index === from.index + 1) return null;
     // Within its row an item takes its width along, and nothing else changes.
@@ -185,7 +187,7 @@ export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget
     const transaction = state.tr.replaceWith(from.pos + 1, from.pos + 1 + node.content.size, state.schema.text(source));
     return select(transaction, from.pos);
   }
-  if (from.index === null && from.pos === to.pos) return null;
+  if (!copy && from.index === null && from.pos === to.pos) return null;
   const target = targetItems(state, to, ratioOf);
   if (!target || target.items.length >= ROW_MAX) return null;
   const items = [...target.items];
@@ -193,21 +195,21 @@ export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget
   const source = writeRow(items.map((entry) => entry.media), evenWidths(items.map((entry) => entry.ratio)), target.row);
   const transaction = state.tr;
   if (!replaceBlock(transaction, target.block, rawRow(state, source))) return null;
-  if (!removeMedia(state, transaction, from, transaction.mapping.map(from.pos, 1), ratioOf)) return null;
+  if (!copy && !removeMedia(state, transaction, from, transaction.mapping.map(from.pos, 1), ratioOf)) return null;
   // The source's going moved the row only if it stood before it.
   const steps = transaction.mapping.maps.slice(1);
   return select(transaction, steps.reduce((pos, map) => map.map(pos, -1), target.block));
 }
 
 /** A row's item dropped between blocks: it becomes a block of its own there. */
-export function dropOutOfRow(state: EditorState, from: MediaPlace, gap: number, ratioOf: RatioOf): Transaction | null {
+export function dropOutOfRow(state: EditorState, from: MediaPlace, gap: number, ratioOf: RatioOf, copy = false): Transaction | null {
   const moved = mediaAt(state, from);
   if (!moved || from.index === null || (gap === 0 && isFrontmatter(state.doc.firstChild))) return null;
   const block = standalone(state, moved);
   const $gap = state.doc.resolve(gap);
   if (!$gap.parent.canReplaceWith($gap.index(), $gap.index(), block.type)) return null;
   const transaction = state.tr.insert(gap, block);
-  if (!removeMedia(state, transaction, from, transaction.mapping.map(from.pos, 1), ratioOf)) return null;
+  if (!copy && !removeMedia(state, transaction, from, transaction.mapping.map(from.pos, 1), ratioOf)) return null;
   const at = transaction.mapping.maps.slice(1).reduce((pos, map) => map.map(pos, 1), gap);
   return select(transaction, at);
 }

@@ -49,10 +49,10 @@ function picture(name: string): Element {
   return found;
 }
 
-function drag(from: Element, x: number, y: number) {
+function drag(from: Element, x: number, y: number, altKey = false) {
   fireEvent.pointerDown(from, { button: 0, clientX: 300, clientY: 0 });
-  fireEvent.pointerMove(window, { clientX: x, clientY: y, buttons: 1 });
-  fireEvent.pointerUp(window, { clientX: x, clientY: y });
+  fireEvent.pointerMove(window, { clientX: x, clientY: y, buttons: 1, altKey });
+  fireEvent.pointerUp(window, { clientX: x, clientY: y, altKey });
 }
 
 const written = async (onChange: ReturnType<typeof renderEditor>, times: number) => {
@@ -109,6 +109,36 @@ describe("pictures side by side", () => {
     await place(3);
     drag(picture("b"), 300, 500);
     expect(await written(onChange, 2)).toBe("![a](a.png)\n\nText\n\n![c](c.png)\n\n![b](b.png)");
+  });
+
+  // R-CHR-5: "With ⌥ (Alt) held when a drag is let go, the blocks stay and a copy lands at the drop line."
+  it("copies beside itself, within its row and out of it, up to four", async () => {
+    const onChange = renderEditor("![a](a.png)\n\nText");
+    await place(1);
+    drag(picture("a"), 495, 150, true);
+    expect(await written(onChange, 1)).toBe(`${rowOf(["a", 49], ["a", 49])}\n\nText`);
+    await place(2);
+    drag(screen.getAllByLabelText("Move this picture")[0]!, 495, 150, true);
+    expect(await written(onChange, 2)).toBe(`${rowOf(["a", 32], ["a", 32], ["a", 32])}\n\nText`);
+    await place(3);
+    drag(screen.getAllByLabelText("Move this picture")[0]!, 300, 300, true);
+    expect(await written(onChange, 3)).toBe(`${rowOf(["a", 32], ["a", 32], ["a", 32])}\n\nText\n\n![a](a.png)`);
+    // The lone copy joins by another copy, and the row is then full.
+    await place(4);
+    const lone = () => [...surface().querySelectorAll(".lx-md-image-frame")].at(-1)!;
+    drag(lone(), 495, 150, true);
+    const four = `${rowOf(["a", 24], ["a", 24], ["a", 23], ["a", 23])}\n\nText\n\n![a](a.png)`;
+    expect(await written(onChange, 4)).toBe(four);
+    await place(5);
+    fireEvent.pointerDown(lone(), { button: 0, clientX: 300, clientY: 0 });
+    fireEvent.pointerMove(window, { clientX: 495, clientY: 150, buttons: 1, altKey: true });
+    expect(document.querySelector(".lx-md-drop-line.is-side")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    // Nor does the full row take a copy of one of its own.
+    fireEvent.pointerDown(screen.getAllByLabelText("Move this picture")[0]!, { button: 0, clientX: 300, clientY: 0 });
+    fireEvent.pointerMove(window, { clientX: 495, clientY: 150, buttons: 1, altKey: true });
+    expect(document.querySelector(".lx-md-drop-line.is-side")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
   });
 
   // "拖动细条只改左右两个的宽度…双击回到一样高".

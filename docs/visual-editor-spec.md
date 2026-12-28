@@ -1453,6 +1453,7 @@ A row that opens with a picture and holds a tag written over several lines is wr
   In an item too narrow for both, the buttons stand under the grip.
 - A tag that no longer makes a row and has a percentage width is drawn at that share of the line, for a source a row may load.
 - A drag given up because the document changed under it moves nothing.
+- With ⌥ held at the release (R-CHR-5) the source stays and a copy joins a row, lands in another place of its own or stands alone; a row of four takes no copy.
 - Each drop, drag of a line and resize is one undo step.
 - Only `width` changes in an item's source when it is resized or moved.
 
