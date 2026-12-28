@@ -89,7 +89,8 @@ fn a_build_between_two_processes_counts_as_running() {
 /// A shell that leaves `sleep` holding its output from outside its process
 /// group (`set -m` gives a background job its own), as a child another thread
 /// started does when it inherits the pipe. Prints that holder's pid, then `rest`.
-#[cfg(unix)]
+/// macOS only: Ubuntu's `sh` turns job control off without a terminal.
+#[cfg(target_os = "macos")]
 fn with_a_foreign_holder(rest: &str) -> Command {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &format!("set -m; sleep 20 & echo $!; set +m; {rest}")]);
@@ -98,7 +99,7 @@ fn with_a_foreign_holder(rest: &str) -> Command {
 
 /// Ends the holder `output` names, and says whether it was still running: the
 /// run must have returned without waiting for it.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn end_holder(output: &std::process::Output) -> bool {
     let printed = String::from_utf8_lossy(&output.stdout);
     let pid: i32 = printed.lines().next().unwrap().parse().unwrap();
@@ -107,7 +108,7 @@ fn end_holder(output: &std::process::Output) -> bool {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn a_stop_does_not_wait_for_a_foreign_process_holding_the_output() {
     let active = ActiveBuild::default();
     let session = BuildSession::open(&active);
@@ -126,7 +127,7 @@ fn a_stop_does_not_wait_for_a_foreign_process_holding_the_output() {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn a_finished_run_keeps_its_output_while_a_foreign_process_holds_it() {
     let active = ActiveBuild::default();
     let command = with_a_foreign_holder("echo done; echo warned >&2");
