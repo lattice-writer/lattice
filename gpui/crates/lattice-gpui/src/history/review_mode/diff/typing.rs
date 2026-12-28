@@ -257,18 +257,14 @@ pub fn base_beside(
     }
     let met = run.filter(|run| edits.iter().any(|edit| run.meets(seen, edit.range.clone())));
     let typed = typed_span(met.as_ref().map(|run| run.range.clone()), seen, &edits);
-    let run = typed.map(|mut range| {
+    let mut run = typed.map(|mut range| {
         let mut took_over = false;
         if let Some(met) = &met {
             range.start = range.start.min(met.range.start);
             took_over = met.took_over;
         }
-        // It covers all of a change's new text, or took some of that text out.
-        let covers = |hunk: &Hunk| {
-            hunk.base_from < hunk.base_to && range.start <= hunk.from && hunk.to <= range.end
-        };
+        // It took some of a change's new text out.
         took_over = took_over
-            || hunks(&based, text).iter().any(covers)
             || edits.iter().any(|edit| {
                 let (head, tail) = kept_ends(seen, edit);
                 let cut = edit.range.start + head..edit.range.end - tail;
@@ -283,8 +279,8 @@ pub fn base_beside(
             took_over,
         }
     });
-    // A step of several edits leaves no run to take out, so the Agent's words
-    // are never taken for the writer's.
+    // A step of several edits spans the Agent's words between them, which must
+    // not be taken out of the text as the writer's.
     if edits.len() == 1
         && let Some(based) = run
             .as_ref()
@@ -292,7 +288,22 @@ pub fn base_beside(
     {
         return (based, false, None);
     }
-    (based, true, run)
+    // A run that covers all of a change's new text has taken it over. Asked
+    // only now: punctuation a typed sentence shares with the original splits
+    // the comparison, and for a moment it covers a change it merely precedes.
+    if let Some(run) = &mut run {
+        let covers = |hunk: &Hunk| {
+            hunk.base_from < hunk.base_to
+                && run.range.start <= hunk.from
+                && hunk.to <= run.range.end
+        };
+        run.took_over = run.took_over || hunks(&based, text).iter().any(covers);
+    }
+    (
+        based,
+        true,
+        run.filter(|run| run.took_over || edits.len() == 1),
+    )
 }
 
 /// The base with what the writer typed straight before a waiting change, such
