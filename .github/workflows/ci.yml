@@ -271,9 +271,10 @@ jobs:
   # rather than by each shard, so the macOS shards (the run's slowest jobs,
   # on runners capped at five per account) no longer spend about 40 s each on
   # it. The build is the same bytes on Linux and macOS: `--build-only` prints
-  # its hash and `--dist` repeats it in each shard's log. The shards wait for
-  # this job through .github/actions/bench-page instead of `needs:`, so they
-  # set up while it builds.
+  # its hash and `--dist` repeats it in each shard's log. The shards `needs:`
+  # this job and hold no runner until it has built: a shard that waited on a
+  # runner for it failed whenever this job queued behind other runs for longer
+  # than the wait, and took one of the account's job slots from it meanwhile.
   bench-page:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
@@ -311,8 +312,8 @@ jobs:
   # result.
   perf-bench-shard:
     name: perf-bench (${{ matrix.shard }}/2)
-    needs: changes
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
+    needs: [changes, bench-page]
+    if: ${{ !cancelled() && needs.bench-page.result == 'success' && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -364,8 +365,8 @@ jobs:
   # lanes; and each shard pays ~65 s of setup whatever its share.
   perf-bench-webkit-shard:
     name: perf-bench-webkit (${{ matrix.shard }}/2)
-    needs: changes
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
+    needs: [changes, bench-page]
+    if: ${{ !cancelled() && needs.bench-page.result == 'success' && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
