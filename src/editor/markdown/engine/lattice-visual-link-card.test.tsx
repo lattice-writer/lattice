@@ -45,3 +45,29 @@ describe("the link hover card opens the link it shows", () => {
     }
   });
 });
+
+// Asked for on LATT-961: hovering an `@` citation shows the paper, not its file path.
+describe("a citation's hover card shows the library paper", () => {
+  it("shows title, authors, venue and year after 150 ms, and the title opens the paper", async () => {
+    vi.useFakeTimers();
+    try {
+      const open = vi.fn();
+      const papers = [{
+        arxivId: "1706.03762", title: "Attention Is All You Need", authors: "Vaswani, Ashish and Shazeer, Noam",
+        venue: "Advances in Neural Information Processing Systems", year: "2017", citationKey: "vaswani2017attention",
+        hasFullText: true, hasBlog: false,
+      }];
+      render(<LatticeVisualMarkdownEditor text="[@vaswani2017attention](../.research/papers/1706.03762/paper.md)" activePath="notes/reading.md" papers={papers} onOpenProjectPath={open} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+      fireEvent.mouseOver(screen.getByRole("link", { name: "@vaswani2017attention" }));
+      await act(() => vi.advanceTimersByTimeAsync(150));
+      const card = screen.getByRole("group", { name: "Attention Is All You Need" });
+      expect(card).toHaveTextContent("Ashish Vaswani, Noam Shazeer");
+      expect(card).toHaveTextContent("Advances in Neural Information Processing Systems, 2017");
+      expect(card).not.toHaveTextContent(".research/papers");
+      fireEvent.click(within(card).getByRole("button", { name: "Attention Is All You Need" }));
+      expect(open).toHaveBeenCalledWith(".research/papers/1706.03762/paper.md");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

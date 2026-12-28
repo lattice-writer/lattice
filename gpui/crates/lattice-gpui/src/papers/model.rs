@@ -34,6 +34,7 @@ pub(crate) mod test_support {
             title: title.into(),
             authors: String::new(),
             year: None,
+            venue: None,
             citation_key: None,
             has_full_text: false,
             has_blog: false,

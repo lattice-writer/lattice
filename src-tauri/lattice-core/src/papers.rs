@@ -205,6 +205,9 @@ pub struct PaperSummary {
     /// The entry's `year` as written; absent when it records none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<String>,
+    /// The entry's journal or proceedings; absent when it names none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub venue: Option<String>,
     pub citation_key: Option<String>,
     /// False for works that are only cited — the reader has nothing to open.
     pub has_full_text: bool,

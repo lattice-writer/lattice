@@ -4,9 +4,11 @@
  * - The link editor edits a link's URL (and a citation's title as well).
  *   Done or a click outside commits, Escape cancels, Remove unlinks and keeps
  *   the text. A `javascript:` or similar URL is refused.
- * - The hover card opens after a 300 ms dwell on a link and closes 150 ms
- *   after the pointer leaves both. External links show their page's metadata;
- *   project links and citations offer Edit link and fetch nothing.
+ * - The hover card opens after a 300 ms dwell on a link (150 ms on a citation,
+ *   as the PDF's citation card) and closes 150 ms after the pointer leaves
+ *   both. External links show their page's metadata; project links offer Edit
+ *   link and fetch nothing. A citation of a library paper shows its title,
+ *   which opens it, authors, venue and year.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -21,7 +23,9 @@ import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
-import { openMarkdownLink, projectAssetMarkdownHref } from "../../markdown-link-routing";
+import { openMarkdownLink, projectAssetMarkdownHref, resolveProjectLink } from "../../markdown-link-routing";
+import { paperBylineAuthors, paperSourceLabel } from "../../../../papers/paper-identity";
+import { parsePaperLinkPath } from "../../../../papers/paper-link";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { PAPER_HREF } from "../inline-syntax";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
@@ -301,6 +305,7 @@ function CitationEditor({ editor, host, at }: { editor: Editor; host: ChromeHost
 }
 
 const DWELL_MS = 300;
+const CITATION_DWELL_MS = 150;
 const GRACE_MS = 150;
 
 type Hovered = { anchor: HTMLAnchorElement; href: string; citation: boolean };
@@ -322,9 +327,10 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
       if (!anchor || !surface.contains(anchor)) return;
       cancelClose();
       clearTimeout(pending.open);
+      const citation = anchor.hasAttribute("data-lattice-citation");
       pending.open = setTimeout(() => {
-        setHovered({ anchor, href: anchor.getAttribute("href") ?? "", citation: anchor.hasAttribute("data-lattice-citation") });
-      }, DWELL_MS);
+        setHovered({ anchor, href: anchor.getAttribute("href") ?? "", citation });
+      }, citation ? CITATION_DWELL_MS : DWELL_MS);
     };
     const onOut = (event: MouseEvent) => {
       const anchor = (event.target as Element | null)?.closest?.("a[href]");
@@ -377,16 +383,39 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, position)));
     requestLinkEditor(editor, host);
   };
+  const { activePath, papers } = host.props();
+  const paperId = hovered.citation ? parsePaperLinkPath(resolveProjectLink(activePath, hovered.href) ?? "")?.arxivId : undefined;
+  const paper = paperId ? papers?.find((candidate) => candidate.arxivId === paperId) : undefined;
+  const editButton = editor.isEditable && (
+    <button type="button" className="lx-md-link-card-edit" aria-label={t`Edit link`} title={t`Edit link`} onClick={edit}>
+      <Pencil aria-hidden="true" />
+    </button>
+  );
+  const cardProps = {
+    ref: setElement,
+    onMouseEnter: () => clearTimeout(timers.current.close),
+    onMouseLeave: () => {
+      timers.current.close = setTimeout(() => setHovered(null), GRACE_MS);
+    },
+  };
+  if (paper) {
+    const authors = paperBylineAuthors(paper);
+    const publication = [paper.venue || paperSourceLabel(paper), paper.year].filter(Boolean).join(", ");
+    return createPortal(
+      <div {...cardProps} className={`citation-hover-card pdf-citation-hover lx-md-paper-card ${popupMotionClassName}`} role="group" aria-label={paper.title} style={{ position: "fixed", left: 0, top: 0 }}>
+        <div className="lx-md-paper-card-head">
+          {paper.citationKey && <span className="citation-card-key">{paper.citationKey}</span>}
+          {editButton}
+        </div>
+        <button type="button" className="citation-card-title" onClick={open}>{paper.title}</button>
+        {authors && <span className="citation-card-authors">{authors}</span>}
+        {publication && <em className="citation-card-venue">{publication}</em>}
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
-    <div
-      ref={setElement}
-      className={`lx-md-link-card ${popupMotionClassName}`}
-      style={{ position: "fixed", left: 0, top: 0 }}
-      onMouseEnter={() => clearTimeout(timers.current.close)}
-      onMouseLeave={() => {
-        timers.current.close = setTimeout(() => setHovered(null), GRACE_MS);
-      }}
-    >
+    <div {...cardProps} className={`lx-md-link-card ${popupMotionClassName}`} style={{ position: "fixed", left: 0, top: 0 }}>
       {external && metadata && (
         <button type="button" className="lx-md-link-card-open" aria-label={t`Open link`} onClick={open}>
           <ExternalLinkPreview metadata={metadata} />
@@ -397,11 +426,7 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
           {external ? <ExternalLink className="lx-md-link-card-icon" aria-hidden="true" /> : null}
           <span className="lx-md-link-card-url">{hovered.href}</span>
         </button>
-        {editor.isEditable && (
-          <button type="button" className="lx-md-link-card-edit" aria-label={t`Edit link`} title={t`Edit link`} onClick={edit}>
-            <Pencil aria-hidden="true" />
-          </button>
-        )}
+        {editButton}
       </div>
     </div>,
     document.body,

@@ -62,8 +62,8 @@ pub(super) struct PaperLink {
     on_page: Option<DraggedPaper>,
 }
 
-/// The library as the visual editor's `@` menu and drop read it: the
-/// fields of `PaperSummary` it uses.
+/// The library as the visual editor's `@` menu, drop and citation hover card
+/// read it: the fields of `PaperSummary` it uses.
 fn page_papers(papers: &[PaperSummary]) -> Value {
     Value::Array(
         papers
@@ -72,6 +72,11 @@ fn page_papers(papers: &[PaperSummary]) -> Value {
                 json!({
                     "arxivId": paper.arxiv_id,
                     "title": paper.title,
+                    "authors": paper.authors,
+                    "year": paper.year,
+                    "venue": paper.venue,
+                    "doi": paper.doi,
+                    "url": paper.url,
                     "citationKey": paper.citation_key,
                     "hasFullText": paper.has_full_text,
                     "hasBlog": paper.has_blog,

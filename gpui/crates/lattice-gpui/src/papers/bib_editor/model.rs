@@ -242,6 +242,7 @@ pub fn entry_paper(
                 },
                 authors: summary.authors.clone(),
                 year: (!summary.year.is_empty()).then(|| summary.year.clone()),
+                venue: None,
                 citation_key: Some(key.to_string()),
                 has_full_text: false,
                 has_blog: false,

@@ -319,6 +319,8 @@ export type PaperSummary = {
   authors?: string;
   /** The bibliography entry's year as written. */
   year?: string;
+  /** The entry's journal or proceedings. */
+  venue?: string;
   citationKey?: string;
   /** False for works that are only cited — there is nothing to open. */
   hasFullText: boolean;

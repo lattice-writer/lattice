@@ -19,7 +19,7 @@ function decodeProjectLinkSegment(segment: string): string {
   return decoded === "." || decoded === ".." || /[/\\\0]/.test(decoded) ? segment : decoded;
 }
 
-function resolveProjectLink(activePath: string, href: string): string | null {
+export function resolveProjectLink(activePath: string, href: string): string | null {
   const rawPath = href.split(/[?#]/, 1)[0];
   if (!rawPath || rawPath.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(rawPath)) return null;
   const decoded = toSlashes(rawPath).split("/").map(decodeProjectLinkSegment).join("/");

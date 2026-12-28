@@ -111,6 +111,7 @@ mod tests {
             title: key.into(),
             authors: String::new(),
             year: None,
+            venue: None,
             citation_key: Some(key.into()),
             has_full_text: false,
             has_blog: false,
