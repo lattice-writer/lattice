@@ -57,8 +57,12 @@ impl TypingRun {
 /// the equal one that follows, where it would no longer meet the run, so an
 /// insertion goes back to `run_end` when it is exactly the text it would pass,
 /// and to the end of the keystroke's edit before it when it ends with it. A
-/// looser rule for the run would take in a clause put in past the comma.
-fn guessed_edits(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
+/// looser rule for the run would take in a clause put in past the comma. A
+/// character equal to the one a waiting change starts with is likewise placed
+/// inside the change, so what no run meets and reads the same at its start
+/// goes there.
+fn guessed_edits(run: Option<&TypingRun>, waiting: &[Hunk], seen: &str, text: &str) -> Vec<Edit> {
+    let run_end = run.map(|run| run.range.end);
     let mut edits: Vec<Edit> = Vec::new();
     for edit in edits_between(seen, text) {
         let at = edit.range.start;
@@ -88,6 +92,36 @@ fn guessed_edits(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
                 range: stop..stop,
                 insert,
             }),
+        }
+    }
+    for index in 0..edits.len() {
+        let edit = &edits[index];
+        // A word diff can give a typed letter as the whole word replaced.
+        let (head, tail) = kept_ends(seen, edit);
+        if head + tail < edit.range.len() {
+            continue;
+        }
+        let at = edit.range.start + head;
+        let added = &edit.insert[head..edit.insert.len() - tail];
+        if added.is_empty() || run.is_some_and(|run| run.meets(seen, at..at)) {
+            continue;
+        }
+        let front = waiting
+            .iter()
+            .filter(|hunk| hunk.from < hunk.to && hunk.from <= at && at <= hunk.to)
+            .find_map(|hunk| {
+                let gap = &seen[hunk.from..at];
+                let both = format!("{gap}{added}");
+                let free = index
+                    .checked_sub(1)
+                    .is_none_or(|before| edits[before].range.end < hunk.from);
+                (free && both.ends_with(gap)).then(|| Edit {
+                    range: hunk.from..hunk.from,
+                    insert: both[..added.len()].to_string(),
+                })
+            });
+        if let Some(front) = front {
+            edits[index] = front;
         }
     }
     edits
@@ -139,7 +173,7 @@ fn narrowed(
                 edit.range = cut;
             } else if seen[cut.clone()].contains('\n')
                 && held.iter().any(|r| cut.start < r.start || cut.end > r.end)
-                && 2 * guessed_edits(run.map(|run| run.range.end), seen, text)
+                && 2 * guessed_edits(run, waiting, seen, text)
                     .iter()
                     .map(|guess| guess.range.len())
                     .sum::<usize>()
@@ -211,7 +245,7 @@ pub fn base_beside(
     let edits = made
         .filter(|made| gives(seen, made, text))
         .and_then(|made| narrowed(made, seen, text, &waiting, run.as_ref()))
-        .unwrap_or_else(|| guessed_edits(run.as_ref().map(|run| run.range.end), seen, text));
+        .unwrap_or_else(|| guessed_edits(run.as_ref(), &waiting, seen, text));
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
     let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
