@@ -7,7 +7,8 @@
 //! Both answers are refused when unsure: an entry is kept only when it agrees
 //! with what the link prints (its number, label, or author and year), and a
 //! paper only when an identifier, or the title with the first author, names
-//! one and only one.
+//! one and only one. A paper the library lacks is added from what
+//! [`add_seed`] reads off its entry.
 
 use std::sync::LazyLock;
 
@@ -520,6 +521,124 @@ pub fn cited_paper(entry: &str, papers: &[PaperSummary]) -> Option<usize> {
     });
     let only = dated.next()?;
     dated.next().is_none().then_some(only)
+}
+
+// ---- What Add papers is filled with --------------------------------------
+
+/// What Add papers is opened with for `entry`: the arXiv id or DOI it writes,
+/// else its title, else, when the title cannot be told apart, the entry's own
+/// words for the writer to cut down. A wrong title would look up another
+/// work, so doubt keeps the whole entry.
+pub fn add_seed(entry: &str) -> String {
+    let (arxiv, dois) = identifiers(entry);
+    if let Some(id) = arxiv.first() {
+        return format!("arXiv:{id}");
+    }
+    if let Some(doi) = dois.into_iter().next().filter(|_| !broken_doi(entry)) {
+        return doi;
+    }
+    let words = without_label(entry);
+    title_of(words).unwrap_or_else(|| words.to_string())
+}
+
+/// A DOI cut in two where its line broke reads as a shorter one: it stops at
+/// a joint, with more of its digits after the space the lines were joined by.
+fn broken_doi(entry: &str) -> bool {
+    static BROKEN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"10\.\d{4,9}/[^\s]*(?:[/_\-] |\. (?:\d{1,3}\b|\d{4}\.\d|\d{5}))")
+            .expect("valid broken DOI regex")
+    });
+    BROKEN.is_match(entry)
+}
+
+/// The title of an entry without its label, in the styles that set it off: in
+/// quotes, or the sentence after the authors (and their year).
+fn title_of(entry: &str) -> Option<String> {
+    static QUOTED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"“([^“”]+)”|"([^"]+)""#).expect("valid quote regex"));
+    // "Dai, A. M. and Le, Q. V.": initials end the list, so no full stop
+    // parts it from the title.
+    static SURNAME_FIRST: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(?:(?:(?:van|von|de|der|den|da|di|du|le|la) )*\p{Lu}[\p{L}'’\-]+(?: \p{Lu}[\p{L}'’\-]+)?",
+            r", (?:\p{Lu}\.[ \-]?)+",
+            r"(?:,? *(?:and |& )?(?:(?:\.\.\.|…) *)?))+",
+            r"(?:et al\.,? *)?:? *",
+        ))
+        .expect("valid author list regex")
+    });
+    static YEAR: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\(?(?:19|20)\d\d[a-z]?\)?(?:[.,:] *|$)").expect("valid year regex")
+    });
+    if let Some(found) = QUOTED.captures(entry) {
+        let quoted = found.get(1).or_else(|| found.get(2))?.as_str();
+        return titled(quoted.trim_end_matches([',', '.']));
+    }
+    let after = match SURNAME_FIRST.find(entry) {
+        Some(authors) => &entry[authors.end()..],
+        None => {
+            let (authors, rest) = sentence(entry);
+            names(authors).then_some(rest)?
+        }
+    };
+    let after = YEAR.find(after).map_or(after, |year| &after[year.end()..]);
+    let (title, rest) = sentence(after);
+    // A venue never starts in lower case: the stop was inside the title.
+    if rest.starts_with(char::is_lowercase) {
+        return None;
+    }
+    titled(title)
+}
+
+/// `text` up to the first full stop, question or exclamation mark that ends a
+/// sentence (an initial's and a few abbreviations' do not), and what follows.
+/// A full stop is left off; the other marks belong to a title.
+fn sentence(text: &str) -> (&str, &str) {
+    for (at, mark) in text.match_indices(['.', '?', '!']) {
+        let rest = &text[at + 1..];
+        if !rest.is_empty() && !rest.starts_with(' ') {
+            continue;
+        }
+        let word = text[..at].rsplit([' ', '-', '.', '(']).next().unwrap_or_default();
+        let initial = word.chars().count() == 1 && word.starts_with(char::is_uppercase);
+        if mark == "." && (initial || ["vs", "Vs", "St", "Dr", "Jr", "Sr"].contains(&word)) {
+            continue;
+        }
+        let end = if mark == "." { at } else { at + 1 };
+        return (&text[..end], rest.trim_start());
+    }
+    (text, "")
+}
+
+/// Whether `text` reads as a list of authors: every word a name, an initial
+/// or what joins them.
+fn names(text: &str) -> bool {
+    const JOINS: [&str; 16] = [
+        "and", "et", "al", "others", "van", "von", "de", "der", "den", "da", "di", "du", "le",
+        "la", "del", "y",
+    ];
+    !text.is_empty()
+        && text.split([' ', ',', ';']).filter(|word| !word.is_empty() && *word != "&").all(|word| {
+            word.starts_with(char::is_uppercase) || JOINS.contains(&word.trim_end_matches('.'))
+        })
+}
+
+/// `text` when it can stand as a title: more than one word, and not where a
+/// paper was published or found.
+fn titled(text: &str) -> Option<String> {
+    static ELSEWHERE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)^(?:in[: ]|proc\b|proceedings\b|arxiv\b|corr\b|url\b)|https?:|www\.|\d\s*[(:]\s*\d|\(\d{4}\)",
+        )
+        .expect("valid venue regex")
+    });
+    // Web pages date the sentence their title stands in.
+    static DATED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r", (?:(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? )?(?:19|20)\d\d[a-z]?$")
+            .expect("valid date regex")
+    });
+    let text = DATED.find(text).map_or(text, |date| &text[..date.start()]).trim();
+    (text.split_whitespace().count() > 1 && !ELSEWHERE.is_match(text)).then(|| text.to_string())
 }
 
 #[cfg(test)]

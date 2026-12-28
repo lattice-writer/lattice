@@ -94,6 +94,9 @@ pub enum PaperReaderEvent {
     /// A citation card's title on the PDF: open the library's paper with
     /// this `paper_key`.
     OpenPaper(String),
+    /// A citation card's Add to Papers on the PDF
+    /// (`PdfViewEvent::AddCitation`).
+    AddCitation(String),
 }
 
 /// A text the reader holds, and whether its masthead was last reported

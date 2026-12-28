@@ -619,6 +619,12 @@ impl AddPapers {
             .collect()
     }
 
+    /// What the paste box holds, for a scenario.
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    pub fn pasted_text(&self, cx: &App) -> String {
+        self.text.read(cx).value().to_string()
+    }
+
     /// Close without adding, as Cancel does, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub fn cancel(&mut self, _: &mut Window, cx: &mut Context<Self>) {

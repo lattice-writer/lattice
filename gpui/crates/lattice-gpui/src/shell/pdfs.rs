@@ -81,6 +81,7 @@ impl Shell {
             PdfEvent::Outline { path, line } => self.jump_to_heading(path, *line, window, cx),
             PdfEvent::OpenCitation(key) => self.open_citation(key, window, cx),
             PdfEvent::OpenPaper(key) => self.open_cited_paper(key, window, cx),
+            PdfEvent::AddCitation(seed) => self.add_cited_paper(seed, window, cx),
             PdfEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
             PdfEvent::OverleafNote {
                 id,

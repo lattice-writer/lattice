@@ -31,6 +31,9 @@ pub enum PdfViewEvent {
     /// A citation card's title: open the library's paper with this
     /// `paper_key`, which the reference list's entry names.
     OpenPaper(String),
+    /// A citation card's Add to Papers: open Add papers filled with this,
+    /// read off the entry of a paper the library lacks.
+    AddCitation(String),
     /// A note made here goes to Overleaf as a comment: the text selected on
     /// the PDF, placed by SyncTeX on `line` of `path` where the file read
     /// `quote`, and the comment. The host answers with

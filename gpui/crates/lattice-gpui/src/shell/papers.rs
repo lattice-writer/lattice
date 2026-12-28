@@ -111,6 +111,9 @@ impl Shell {
                             this.give_reader_text(reader, *view, window, cx)
                         }
                         PaperReaderEvent::OpenPaper(key) => this.open_cited_paper(key, window, cx),
+                        PaperReaderEvent::AddCitation(seed) => {
+                            this.add_cited_paper(seed, window, cx)
+                        }
                         PaperReaderEvent::OpenPath(path) => {
                             if let Some(root) = this.root(cx) {
                                 this.open_path(root.join(path), None, window, cx);

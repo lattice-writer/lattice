@@ -210,3 +210,64 @@ fn the_year_only_chooses_between_several_and_never_rules_one_out() {
     assert_eq!(cited_paper(DAI, &[early.clone(), published]), Some(1));
     assert_eq!(cited_paper(DAI, &[early]), Some(0));
 }
+
+// "有 arXiv 编号或 DOI 就填编号，否则填题名，题名认不准就填整条原文让人改。"
+
+#[test]
+fn add_papers_is_filled_with_the_identifier_an_entry_writes() {
+    assert_eq!(add_seed(BAHDANAU), "arXiv:1409.0473");
+    let entry = "He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image \
+        recognition. In CVPR, 770–778. https://doi.org/10.1109/CVPR.2016.90";
+    assert_eq!(add_seed(entry), "10.1109/cvpr.2016.90");
+}
+
+#[test]
+fn an_entry_without_an_identifier_gives_its_title() {
+    for (entry, title) in [
+        (DAI, "Semi-supervised sequence learning"),
+        (
+            "[22] Y. LeCun, B. Boser, J. S. Denker, D. Henderson, R. E. Howard, W. Hubbard, and \
+             L. D. Jackel. Backpropagation applied to handwritten zip code recognition. Neural \
+             computation, 1989.",
+            "Backpropagation applied to handwritten zip code recognition",
+        ),
+        (
+            "Matthew Peters, Mark Neumann, Mohit Iyyer, Matt Gardner, Christopher Clark, Kenton \
+             Lee, and Luke Zettlemoyer. 2018a. Deep contextualized word representations. In NAACL.",
+            "Deep contextualized word representations",
+        ),
+        (
+            "He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image \
+             recognition. In CVPR, 770–778.",
+            "Deep residual learning for image recognition",
+        ),
+        (
+            "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Deep residual learning for image \
+             recognition,” in CVPR, 2016.",
+            "Deep residual learning for image recognition",
+        ),
+    ] {
+        assert_eq!(add_seed(entry), title, "{entry}");
+    }
+}
+
+#[test]
+fn an_entry_whose_title_cannot_be_told_apart_is_given_whole() {
+    // One word could be anything, and a web address is no venue to skip.
+    assert_eq!(
+        add_seed("[35] OpenAI. ChatGPT. https://openai.com/blog/chatgpt/, 2023. 1, 2"),
+        "OpenAI. ChatGPT. https://openai.com/blog/chatgpt/, 2023. 1, 2"
+    );
+    // Authors and title run on with commas alone, in a style that only fonts
+    // tell apart.
+    let entry = "[7] J. Devlin, M.-W. Chang, K. Lee, K. Toutanova, BERT: pre-training of deep \
+        bidirectional transformers for language understanding, in NAACL, 2019.";
+    assert_eq!(add_seed(entry), entry.trim_start_matches("[7] "));
+}
+
+#[test]
+fn a_doi_broken_over_a_line_is_not_filled_in_cut_short() {
+    let entry = "He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image \
+        recognition. In CVPR, 770–778. https://doi.org/10.1109/CVPR. 2016.90";
+    assert_eq!(add_seed(entry), "Deep residual learning for image recognition");
+}

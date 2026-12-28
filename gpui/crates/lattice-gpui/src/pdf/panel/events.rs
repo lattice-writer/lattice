@@ -26,6 +26,8 @@ pub enum PdfEvent {
     /// A citation card's title: open the library's paper with this
     /// `paper_key` (`PdfViewEvent::OpenPaper`).
     OpenPaper(String),
+    /// A citation card's Add to Papers (`PdfViewEvent::AddCitation`).
+    AddCitation(String),
     /// A note's card on the PDF asked something of it.
     Annotation(crate::annotations::AnnotationRequest),
     /// A note made on this panel's PDF goes to Overleaf

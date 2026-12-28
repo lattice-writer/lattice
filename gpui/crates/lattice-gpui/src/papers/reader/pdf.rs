@@ -137,6 +137,9 @@ impl PaperReader {
             PdfViewEvent::OpenPaper(key) => {
                 cx.emit(super::PaperReaderEvent::OpenPaper(key.clone()))
             }
+            PdfViewEvent::AddCitation(seed) => {
+                cx.emit(super::PaperReaderEvent::AddCitation(seed.clone()))
+            }
             _ => {}
         });
         // A page asked for before the pages had loaded is shown once they

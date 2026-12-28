@@ -92,6 +92,18 @@ impl Shell {
         });
     }
 
+    /// A citation card's Add to Papers: the sheet, in the window it belongs
+    /// to, which comes forward when the card was on a PDF in its own window.
+    pub(super) fn add_cited_paper(
+        &mut self,
+        seed: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.activate_window();
+        self.open_add_papers(seed.to_string(), window, cx);
+    }
+
     /// A build of `root_document` wrote the live PDF: its compounds, read
     /// off the main thread, go to it.
     pub(super) fn read_compounds(

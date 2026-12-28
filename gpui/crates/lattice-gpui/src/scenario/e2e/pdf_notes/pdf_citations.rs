@@ -3,7 +3,8 @@
 //! opens the paper's card after its delay, leaving the link closes it, and
 //! View in references goes to the list and back. A copy of the built PDF in
 //! the project folder is a PDF from elsewhere: its card finds the same paper
-//! by the reference list's own words.
+//! by the reference list's own words. Papers the library lacks are offered
+//! Add to Papers, which fills the sheet and writes nothing when cancelled.
 
 use std::{path::Path, time::Duration};
 
@@ -191,6 +192,8 @@ impl Run {
         );
         std::fs::remove_file(&copy).ok();
 
+        self.pdf_citation_add(cx, steps, root).await?;
+
         // main.tex built again takes the live PDF back.
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.flushed(cx).await;
@@ -205,10 +208,90 @@ impl Run {
         cx.update(|cx| {
             let workspace = self.shell.read(cx).workspace().clone();
             workspace.update(cx, |workspace, cx| {
-                workspace.close(&[crate::shell::views::root_pdf_id("cite-check.tex")], cx)
+                let tabs = ["cite-check.tex", "cite-add.tex"].map(crate::shell::views::root_pdf_id);
+                workspace.close(&tabs, cx)
             });
         });
         self.flushed(cx).await;
+        Ok(())
+    }
+
+    /// Add to Papers on the card of a paper the library lacks: an entry with
+    /// an arXiv id, one with only a title, and one whose title cannot be
+    /// told. Each fills Add papers, and Cancel leaves the bibliography as it
+    /// was.
+    async fn pdf_citation_add(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
+        let document = root.join("cite-add.tex");
+        std::fs::write(
+            &document,
+            "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nSee \\cite{resnet}, \\cite{lecun} and \\cite{chat}.\n\\newpage\n\\begin{thebibliography}{9}\n\\bibitem{resnet} K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning for image recognition. arXiv:1512.03385, 2015.\n\\bibitem{lecun} Y. LeCun, B. Boser, J. S. Denker, D. Henderson, R. E. Howard, W. Hubbard, and L. D. Jackel. Backpropagation applied to handwritten zip code recognition. Neural computation, 1989.\n\\bibitem{chat} OpenAI. ChatGPT, 2023.\n\\end{thebibliography}\n\\end{document}\n",
+        )?;
+        self.open(cx, &document, Some(4))?;
+        self.flushed(cx).await;
+        let (built, _) = self.build(cx).await?;
+        self.wait_for(cx, Duration::from_secs(60), |shell, cx| {
+            let shell = shell.read(cx);
+            shell.live_document() == Some("cite-add.tex") && shell.pdf().read(cx).page_count(cx) > 0
+        })
+        .await;
+        let view = cx.update(|cx| self.shell.read(cx).pdf().read(cx).live_view().clone());
+        let bibliography = std::fs::read(root.join("references.bib"))?;
+        let mut filled = Vec::new();
+        for link in ["cite.resnet", "cite.lecun", "cite.chat"] {
+            let mut at = None;
+            for _ in 0..50 {
+                at = cx.update(|cx| view.read(cx).named_link_center(link));
+                if at.is_some() {
+                    break;
+                }
+                self.real_time(cx, Duration::from_millis(200), "poll for link position")
+                    .await;
+            }
+            let Some(at) = at else {
+                break;
+            };
+            self.with_window(cx, move |_, window, cx| {
+                window.dispatch_event(
+                    gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+                        position: at,
+                        pressed_button: None,
+                        modifiers: gpui::Modifiers::default(),
+                    }),
+                    cx,
+                );
+            })?;
+            self.real_time(cx, Duration::from_millis(500), "hover delay opens card")
+                .await;
+            self.snapshot(cx, "pdf-citation-card-add").await;
+            cx.update(|cx| view.update(cx, |view, cx| view.add_cited_entry(cx)));
+            self.flushed(cx).await;
+            let Some(sheet) = cx.update(|cx| self.shell.read(cx).add_papers().cloned()) else {
+                break;
+            };
+            filled.push(cx.update(|cx| sheet.read(cx).pasted_text(cx)));
+            self.with_window(cx, move |_, window, cx| {
+                sheet.update(cx, |sheet, cx| sheet.cancel(window, cx));
+            })?;
+            self.flushed(cx).await;
+        }
+        let kept = std::fs::read(root.join("references.bib"))? == bibliography;
+        steps.check(
+            "PDF: Add to Papers on a citation card fills Add papers with the entry's arXiv id, its title, or its own words, and Cancel writes nothing",
+            built
+                && filled
+                    == [
+                        "arXiv:1512.03385",
+                        "Backpropagation applied to handwritten zip code recognition",
+                        "OpenAI. ChatGPT, 2023.",
+                    ]
+                && kept,
+            json!({ "built": built, "filled": filled, "bibliography_kept": kept }),
+        );
         Ok(())
     }
 }

@@ -5,6 +5,9 @@
 //! 180 ms after it leaves both, or at once on a click, a scroll or zoom, or
 //! Escape.
 //!
+//! An entry for a paper the library lacks offers Add to Papers, which asks
+//! the host to open Add papers filled in from it.
+//!
 //! What it shows: the paper, when the project's bibliography has the key or
 //! the library has what the reference list's entry names; else that entry's
 //! own words, cut from the page the link lands on
@@ -22,7 +25,7 @@ use gpui::{
     Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div, point,
     prelude::FluentBuilder as _, px,
 };
-use lattice_core::pdf_citation::{Glyph, Landing, PageGlyphs, Stop, cited_entry};
+use lattice_core::pdf_citation::{Glyph, Landing, PageGlyphs, Stop, add_seed, cited_entry};
 use lattice_editor::latex::cards::{byline_authors, card_surface, reading_font};
 use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, components::Button};
@@ -332,6 +335,17 @@ impl PdfView {
         }
     }
 
+    /// The card's Add to Papers: the host opens Add papers filled in from
+    /// the entry shown. Nothing is written until the writer adds there.
+    pub fn add_cited_entry(&mut self, cx: &mut Context<Self>) {
+        let Some(CitationContent::Entry(entry)) = self.citation_card() else {
+            return;
+        };
+        let seed = add_seed(entry);
+        self.dismiss_citation(cx);
+        cx.emit(PdfViewEvent::AddCitation(seed));
+    }
+
     /// What the card shown says, for a scenario.
     pub fn citation_card(&self) -> Option<&CitationContent> {
         self.citation.shown.as_ref().map(|shown| &shown.content)
@@ -403,6 +417,15 @@ impl PdfView {
             }
             _ => None,
         };
+        let add = matches!(content, CitationContent::Entry(_)).then(|| {
+            let view = view.clone();
+            Button::new("pdf-citation-add", t!("Add to Papers"))
+                .ghost()
+                .compact()
+                .on_click(move |_, _, cx| {
+                    view.update(cx, |this, cx| this.add_cited_entry(cx)).ok();
+                })
+        });
         let target = link.target.clone();
         let references = Button::new("pdf-citation-references", t!("View in references"))
             .ghost()
@@ -424,6 +447,7 @@ impl PdfView {
         let card = citation_card(
             &content,
             opened,
+            add,
             references,
             window.viewport_size().width,
             cx,
@@ -498,10 +522,11 @@ fn glyphs(text: &PageText) -> Vec<Glyph> {
 
 /// The card's face: a paper's key, title (opening it through `open` when
 /// given), authors, venue and year and whether its full text is here; or the
-/// reference list's entry; and the way to the list.
+/// reference list's entry, with `add`; and the way to the list.
 fn citation_card(
     content: &CitationContent,
     open: Option<impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static>,
+    add: Option<Button>,
     references: Button,
     window_width: Pixels,
     cx: &App,
@@ -638,7 +663,14 @@ fn citation_card(
                     .text_color(secondary)
                     .children(status),
             )
-            .child(references),
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .children(add)
+                    .child(references),
+            ),
     )
     .into_any_element()
 }
