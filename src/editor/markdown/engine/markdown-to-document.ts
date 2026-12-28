@@ -28,7 +28,7 @@ import { extendPhrasing, PAPER_HREF, type Phrasing } from "./inline-syntax";
 import { spanColor } from "./inline-color";
 import { alignTextSource } from "./text-source-alignment";
 import { itemWithEmptyItems } from "./list-empty-items";
-import { blankBetween, looseItem, spaced } from "./list-looseness";
+import { authoredBlank, blankBetween, looseItem, spaced } from "./list-looseness";
 import { end, sliceOf, start, Unmodelled, type Positioned } from "./source-slices";
 import { inferPaperSpans, looksLikeLayoutMarker, readLayoutMarker, spansFit, type Span } from "./table-spans";
 
@@ -316,7 +316,7 @@ function nestedBlocks(children: RootContent[], context: Context, previous?: Root
     const table = layoutTableRange(children, index, context);
     if (table) index += 1;
     const json = table ? table.json : block(first, context);
-    result.push(before ? spaced(json, blankBetween(before, first, context)) : json);
+    result.push(before ? spaced(json, authoredBlank(before, first, context)) : json);
     if (previous !== undefined) before = children[index]!;
   }
   return result;

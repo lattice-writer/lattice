@@ -2,7 +2,7 @@
  * The blank lines an authored list was written with: where CommonMark reads it loose, and what stood before each part.
  */
 import type { JSONContent } from "@tiptap/core";
-import type { List, ListItem } from "mdast";
+import type { List, ListItem, RootContent } from "mdast";
 import { sliceOf, start, type Positioned } from "./source-slices";
 
 /**
@@ -20,6 +20,15 @@ export function looseItem(item: ListItem, context: { source: string }): boolean 
 
 /** `json` recording whether a blank line stood before it, or null where the source does not say (engine-schema.ts). */
 export const spaced = (json: JSONContent, blankBefore: boolean | null): JSONContent => ({ ...json, attrs: { ...json.attrs, blankBefore } });
+
+/**
+ * The blank line to record before a block in a list item. None for one above a list that could not follow text tight:
+ * the file needs it only while the list is that shape, so it must go once the list can sit tight again.
+ */
+export function authoredBlank(before: RootContent, after: RootContent, context: { source: string }): boolean | null {
+  if (before.type === "paragraph" && after.type === "list" && standsBelowText(after, context)) return null;
+  return blankBetween(before, after, context);
+}
 
 /** Whether a line holding nothing but container prefixes (spaces, `>`) stands between two blocks. */
 export function blankBetween(before: Positioned, after: Positioned, context: { source: string }): boolean {
