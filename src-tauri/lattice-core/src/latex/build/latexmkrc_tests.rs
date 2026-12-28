@@ -62,8 +62,7 @@ fn a_users_rc_cannot_move_the_pdf_or_keep_the_build_running() {
             .args(["-interaction=nonstopmode", "-synctex=1", "-pdf", "main.tex"])
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        commands::in_new_process_group(&mut command);
-        let mut child = command.spawn().unwrap();
+        let mut child = commands::spawn_in_new_process_group(&mut command).unwrap();
         let deadline = Instant::now() + Duration::from_secs(60);
         let status = loop {
             if let Some(status) = child.try_wait().unwrap() {

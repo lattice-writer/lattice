@@ -1,7 +1,7 @@
 //! The JavaScript runtime and process lifetime shared by the Synara and Open
 //! Slide sidecars.
 
-use crate::commands::{in_new_process_group, signal_process_group};
+use crate::commands::{signal_process_group, spawn_in_new_process_group};
 use std::{
     path::{Path, PathBuf},
     process::{Child, Command},
@@ -21,10 +21,10 @@ impl NodeRuntime {
         Self { executable: node_script_path(&executable) }
     }
 
-    /// Run the entry point in a fresh process group, so
+    /// Start the entry point in a fresh process group, so
     /// [`terminate_process_group`] also reaches every descendant.
-    pub(crate) fn configure(&self, command: &mut Command) {
-        in_new_process_group(command);
+    pub(crate) fn spawn(&self, command: &mut Command) -> std::io::Result<Child> {
+        spawn_in_new_process_group(command)
     }
 }
 

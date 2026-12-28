@@ -350,7 +350,6 @@ impl PresentationRuntime {
     fn spawn(&self, shadow: &Path, control_token: &str) -> Result<(Child, ReadyLine), String> {
         let mut command = Command::new(&self.node.executable);
         crate::commands::host_environment(&mut command);
-        self.node.configure(&mut command);
         command
             .arg(&self.entry_path)
             .current_dir(node_script_path(shadow))
@@ -374,8 +373,10 @@ impl PresentationRuntime {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child =
-            command.spawn().map_err(|error| format!("Could not start Open Slide: {error}"))?;
+        let mut child = self
+            .node
+            .spawn(&mut command)
+            .map_err(|error| format!("Could not start Open Slide: {error}"))?;
         let ready = await_ready(&mut child, control_token)?;
         Ok((child, ready))
     }

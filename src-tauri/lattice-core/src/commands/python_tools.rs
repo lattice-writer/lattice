@@ -1,7 +1,7 @@
 //! The Python CLIs Lattice drives through uvx (the app-managed one, or an
 //! installed one as new), pinned exactly.
 
-use super::{in_new_process_group, uv_tool_status, with_child_path};
+use super::{spawn_in_new_process_group, uv_tool_status, with_child_path};
 use crate::literature_credentials::{crossref_contact, openalex_key, semanticscholar_key};
 use std::env;
 use std::fs;
@@ -269,9 +269,9 @@ pub(crate) fn bibcite_output_cancellable(
     command.stdout(Stdio::from(create(&stdout_path)?)).stderr(Stdio::from(create(&stderr_path)?));
     // uv launches the requested CLI as a descendant; its own process group
     // lets `terminate_bibcite` stop the whole tree.
-    in_new_process_group(command);
 
-    let mut child = command.spawn().map_err(|error| format!("could not start bibcite: {error}"))?;
+    let mut child = spawn_in_new_process_group(command)
+        .map_err(|error| format!("could not start bibcite: {error}"))?;
     let _process_group =
         super::track_process_group(&mut child).map_err(|error| error.to_string())?;
     let deadline = Instant::now() + timeout;

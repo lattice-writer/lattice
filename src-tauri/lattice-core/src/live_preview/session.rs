@@ -2,7 +2,7 @@
 
 use super::home;
 use super::install::installed_executable;
-use crate::commands::{in_new_process_group, with_child_path};
+use crate::commands::{spawn_in_new_process_group, with_child_path};
 use crate::host::{Sink, StreamBody};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -70,8 +70,7 @@ impl Session {
             .map_err(|error| format!("Could not create the live preview folder: {error}"))?;
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let mut command = serve_command(&executable, root, &main, &build_dir);
-        let mut child = in_new_process_group(&mut command)
-            .spawn()
+        let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start the live preview engine: {error}"))?;
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().ok_or("Could not read the live preview engine.")?;
@@ -325,7 +324,7 @@ mod tests {
         let executable = PathBuf::from(std::env::var("LATTICE_RTEX").expect("LATTICE_RTEX"));
         let build = crate::test_support::TempDir::new("live-preview-build");
         let mut command = serve_command(&executable, project, Path::new(main), &build);
-        let mut child = in_new_process_group(command.stderr(Stdio::null())).spawn().unwrap();
+        let mut child = spawn_in_new_process_group(command.stderr(Stdio::null())).unwrap();
         let mut stdin = child.stdin.take().unwrap();
         stdin.write_all(b"{\"cmd\":\"status\"}\n").unwrap();
         let stdout = child.stdout.take().unwrap();

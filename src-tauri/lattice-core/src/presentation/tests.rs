@@ -51,7 +51,6 @@ fn only_a_live_page_still_showing_the_project_keeps_its_lease() {
 fn runtime_held_by_main(parent: &crate::test_support::TempDir) -> (PresentationRuntime, PathBuf) {
     let talk = fs::canonicalize(parent.join("talk")).unwrap();
     let mut command = crate::test_support::sleep_command(60);
-    crate::commands::in_new_process_group(&mut command);
     let runtime = PresentationRuntime {
         node: NodeRuntime { executable: parent.join("missing/node") },
         entry_path: parent.join("missing/server.mjs"),
@@ -61,7 +60,7 @@ fn runtime_held_by_main(parent: &crate::test_support::TempDir) -> (PresentationR
         pages: Arc::default(),
     };
     let mut running = Running {
-        child: command.spawn().unwrap(),
+        child: crate::commands::spawn_in_new_process_group(&mut command).unwrap(),
         project_root: talk.clone(),
         shadow_root: parent.join("shadows/workspace"),
         origin: "http://127.0.0.1:9".into(),

@@ -462,9 +462,11 @@ mod tests {
         assert!(matches!(ran, Ran::Finished(output) if output.status.success()));
         assert_eq!(FORKS.get(), 0, "the export's child was started by forking");
 
-        // The count does see a fork: the group that resets signals needs one.
+        // The count does see a fork.
         let mut forked = Command::new("/usr/bin/true");
-        commands::in_new_process_group(&mut forked).status().unwrap();
+        // SAFETY: the callback does nothing.
+        unsafe { std::os::unix::process::CommandExt::pre_exec(&mut forked, || Ok(())) };
+        forked.status().unwrap();
         assert_eq!(FORKS.get(), 1);
     }
 
@@ -473,8 +475,8 @@ mod tests {
         let dir = TempDir::new("guard-footprint");
         let mut command =
             shell("/usr/bin/perl -e 'my $x = q(a) x (96 * 1024 * 1024); sleep 30' & wait");
-        commands::in_new_process_group(&mut command);
-        let mut child = command.stdout(Stdio::null()).spawn().unwrap();
+        command.stdout(Stdio::null());
+        let mut child = commands::spawn_in_new_process_group(&mut command).unwrap();
         let measured = (0..100).any(|_| {
             std::thread::sleep(Duration::from_millis(30));
             group_footprint(child.id()) > 96 * 1024 * 1024

@@ -7,7 +7,8 @@
 //! never reads a message's contents.
 
 use crate::commands::{
-    in_new_process_group, signal_process_group, track_process_group, ProcessGroup, ServerLaunch,
+    signal_process_group, spawn_in_new_process_group, track_process_group, ProcessGroup,
+    ServerLaunch,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -96,9 +97,7 @@ impl LspSessions {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        in_new_process_group(&mut command);
-        let mut child = command
-            .spawn()
+        let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start the language server: {error}"))?;
         let group = track_process_group(&mut child)
             .map_err(|error| format!("Could not start the language server: {error}"))?;

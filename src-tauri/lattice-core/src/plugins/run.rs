@@ -67,8 +67,8 @@ impl Session<'_> {
         &self, mut command: Command, init: InitializeParams, params: RunParams,
     ) -> Result<CommandResult, PluginError> {
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child =
-            command.spawn().map_err(|e| PluginError::Launch { message: e.to_string() })?;
+        let mut child = crate::commands::spawn_in_new_process_group(&mut command)
+            .map_err(|e| PluginError::Launch { message: e.to_string() })?;
         let stderr = capture_stderr(&mut child);
         let incoming = read_messages(&mut child);
         let mut stdin = child.stdin.take();

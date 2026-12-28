@@ -177,12 +177,8 @@ fn handoff_to_user(tree: &str) -> Option<Handoff<'_>> {
 
 /// `command`'s output, killing it (and whatever it started) at `deadline`.
 fn output_before(mut command: Command, deadline: Instant) -> Result<Output, String> {
-    commands::in_new_process_group(&mut command);
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = commands::spawn_in_new_process_group(&mut command)
         .map_err(|error| format!("Could not run tlmgr: {error}"))?;
     // Read both pipes while waiting: a full pipe would stall tlmgr.
     let drain = |pipe: Option<Box<dyn Read + Send>>| {

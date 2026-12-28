@@ -5,7 +5,7 @@ use super::protocol::{
     read_frame, write_frame, CLIENT_HELLO, COMPILE, DIAGNOSTIC, DONE, ERROR, HOST_HELLO, VERSION,
 };
 use super::{home, mirror};
-use crate::commands::{in_new_process_group, with_child_path};
+use crate::commands::{spawn_in_new_process_group, with_child_path};
 use crate::latex::aux_files::{in_layout, AuxFiles};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -182,8 +182,7 @@ impl Session {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = in_new_process_group(&mut command)
-            .spawn()
+        let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start FlashTeX: {error}"))?;
         let tail = Arc::new(Mutex::new(OutputTail::default()));
         for output in [

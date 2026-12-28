@@ -67,7 +67,6 @@ pub(crate) fn command(launch: &Launch<'_>) -> Result<Command, String> {
     for (key, value) in environment(launch, &data_dir) {
         command.env(key, value);
     }
-    crate::commands::in_new_process_group(&mut command);
     Ok(command)
 }
 

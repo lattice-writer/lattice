@@ -18,6 +18,7 @@ use std::process::{Command, Output};
 mod appimage;
 mod public_service;
 mod python_tools;
+mod spawn;
 
 #[cfg(target_os = "linux")]
 pub(crate) use appimage::{host_environment, outside_appimage};
@@ -36,6 +37,7 @@ pub(crate) use public_service::{
 #[cfg_attr(test, allow(unused_imports))]
 pub(crate) use python_tools::app_cache_dir;
 pub(crate) use python_tools::{bibcite_output_cancellable, redact_bibcite_output};
+pub(crate) use spawn::spawn_in_new_process_group;
 
 pub(crate) const KILL_SIGNAL: libc::c_int = 9;
 pub(crate) const TERM_SIGNAL: libc::c_int = 15;
@@ -56,39 +58,10 @@ pub(crate) fn with_child_path(mut command: Command) -> Command {
     command
 }
 
-/// Start the child as the leader of a new process group, so everything it
-/// launches can be signalled together with `signal_process_group`.
-pub(crate) fn in_new_process_group(command: &mut Command) -> &mut Command {
-    in_new_killable_process_group(command);
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt as _;
-        // The group is stopped with SIGTERM (`signal_process_group`), so it
-        // must start able to receive it. A child inherits the spawning
-        // thread's signal mask (std no longer clears it) and any signal its
-        // parent ignores, and both happen: the GPUI app spawns builds from
-        // libdispatch's worker threads, which block signals, and a Cocoa app
-        // can ignore SIGTERM to take it as a quit. The whole group then
-        // shrugged off the TERM that was to stop it, and a build that looped
-        // could not be stopped.
-        // SAFETY: `sigemptyset`, `pthread_sigmask` and `signal` are
-        // async-signal-safe, the only calls made between fork and exec.
-        unsafe {
-            command.pre_exec(|| {
-                let mut none = std::mem::MaybeUninit::<libc::sigset_t>::uninit();
-                libc::sigemptyset(none.as_mut_ptr());
-                libc::pthread_sigmask(libc::SIG_SETMASK, none.as_ptr(), std::ptr::null_mut());
-                libc::signal(libc::SIGTERM, libc::SIG_DFL);
-                Ok(())
-            });
-        }
-    }
-    command
-}
-
-/// `in_new_process_group` for a group only ever stopped with `KILL_SIGNAL`,
-/// which no signal mask or ignored disposition holds off, so it needs no
-/// `pre_exec`. That matters on macOS: with one, std forks and reports back
+/// `spawn_in_new_process_group` for a group only ever stopped with
+/// `KILL_SIGNAL`, which no signal mask or ignored disposition holds off, so
+/// it changes neither and leaves the spawn to the caller. It adds no
+/// `pre_exec`, which matters on macOS: with one, std forks and reports back
 /// through a pipe it cannot create close-on-exec atomically, and a child
 /// another thread starts in that moment keeps `spawn` waiting until it exits.
 /// Without one std uses `posix_spawn`, as long as a command whose PATH was set
@@ -129,7 +102,7 @@ pub(crate) fn track_process_group(
     }
 }
 
-/// Send `signal` to a group started by `in_new_process_group`. The negative
+/// Send `signal` to a group started by `spawn_in_new_process_group`. The negative
 /// pid names the group, which the child leads, so it cannot reach Lattice.
 pub(crate) fn signal_process_group(pid: u32, signal: libc::c_int) {
     #[cfg(windows)]
@@ -557,55 +530,6 @@ mod tests {
 
         let search = [older.parent().unwrap().to_path_buf(), machine.join("homebrew/bin")];
         assert_eq!(installed_uv_tool("uv", search), Some(homebrew));
-    }
-
-    /// A build's Stop is a SIGTERM to its process group. The GPUI app spawns
-    /// builds from libdispatch worker threads, which block signals, and a
-    /// Cocoa app may ignore SIGTERM; a child inherits both, so without the
-    /// reset at spawn the group shrugged off the TERM and a looping build
-    /// could not be stopped. Oracle: POSIX — a process with SIGTERM at its
-    /// default disposition and unblocked dies of it.
-    #[cfg(unix)]
-    #[test]
-    fn a_group_spawned_with_sigterm_blocked_and_ignored_still_stops_on_term() {
-        use std::os::unix::process::ExitStatusExt as _;
-        use std::time::{Duration, Instant};
-
-        let mut child = std::thread::spawn(|| unsafe {
-            let mut blocked = std::mem::MaybeUninit::<libc::sigset_t>::uninit();
-            libc::sigemptyset(blocked.as_mut_ptr());
-            libc::sigaddset(blocked.as_mut_ptr(), libc::SIGTERM);
-            libc::pthread_sigmask(libc::SIG_BLOCK, blocked.as_ptr(), std::ptr::null_mut());
-            let previous = libc::signal(libc::SIGTERM, libc::SIG_IGN);
-            let mut sleeper = Command::new("sleep");
-            sleeper.arg("30");
-            let spawned = in_new_process_group(&mut sleeper).spawn();
-            libc::signal(libc::SIGTERM, previous);
-            spawned.unwrap()
-        })
-        .join()
-        .unwrap();
-
-        signal_process_group(child.id(), TERM_SIGNAL);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let status = loop {
-            if let Some(status) = child.try_wait().unwrap() {
-                break Some(status);
-            }
-            if Instant::now() > deadline {
-                break None;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        };
-        if status.is_none() {
-            signal_process_group(child.id(), KILL_SIGNAL);
-            let _ = child.wait();
-        }
-        assert_eq!(
-            status.and_then(|status| status.signal()),
-            Some(libc::SIGTERM),
-            "the group must die of the TERM"
-        );
     }
 
     #[test]

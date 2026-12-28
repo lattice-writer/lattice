@@ -388,7 +388,6 @@ impl SynaraRuntime {
             .map_err(|error| format!("Could not locate the app executable: {error}"))?;
         let mut command =
             bibliography_guard::command(guard, &self.node.executable, &self.home_dir, &executable)?;
-        self.node.configure(&mut command);
         command.args(SIDECAR_V8_FLAGS).arg(&self.server_entry);
         // Web storage is scoped to the iframe origin, port included, so a
         // sidecar restarted within a session reuses its free port to keep the
@@ -435,8 +434,9 @@ impl SynaraRuntime {
         crate::model_endpoint::configure_sidecar(&mut command, &self.home_dir, &executable);
         #[cfg(target_os = "linux")]
         crate::literature_credentials::configure_sidecar(&mut command);
-        let child = command
-            .spawn()
+        let child = self
+            .node
+            .spawn(&mut command)
             .map_err(|error| format!("Could not start the built-in agent service: {error}"))?;
 
         Ok((child, auth_token, startup_logs))

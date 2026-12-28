@@ -62,9 +62,8 @@ pub(super) fn run_bibcite(args: &[&str], command: Option<Command>) -> Result<Out
         .current_dir(&capture.dir)
         .stdout(Stdio::from(fs::File::create(&stdout).map_err(|e| e.to_string())?))
         .stderr(Stdio::from(fs::File::create(&stderr).map_err(|e| e.to_string())?));
-    commands::in_new_process_group(&mut command);
-    let mut child =
-        command.spawn().map_err(|e| crate::papers::uv_tool_spawn_error("bibcite", &e))?;
+    let mut child = commands::spawn_in_new_process_group(&mut command)
+        .map_err(|e| crate::papers::uv_tool_spawn_error("bibcite", &e))?;
     let _process_group =
         commands::track_process_group(&mut child).map_err(|error| error.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(60);

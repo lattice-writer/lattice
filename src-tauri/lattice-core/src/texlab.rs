@@ -232,8 +232,7 @@ impl Session {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let mut child = commands::in_new_process_group(&mut command)
-            .spawn()
+        let mut child = commands::spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start TexLab: {error}"))?;
         let stdin = child.stdin.take().ok_or_else(|| "Could not open TexLab stdin.".to_string())?;
         let stdout =

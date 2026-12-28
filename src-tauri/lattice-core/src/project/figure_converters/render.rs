@@ -6,7 +6,8 @@
 //! is svg_links.rs.
 
 use crate::commands::{
-    host_environment, in_new_process_group, signal_process_group, track_process_group, KILL_SIGNAL,
+    host_environment, signal_process_group, spawn_in_new_process_group, track_process_group,
+    KILL_SIGNAL,
 };
 use crate::util::err;
 use std::ffi::OsString;
@@ -115,8 +116,7 @@ pub(super) fn run_tool(tool: Tool, source: &Path, pdf: &Path, page: u32) -> Resu
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
     // Its own group, so a timeout also stops what it started (draw.io's helpers).
-    in_new_process_group(&mut command);
-    let mut child = command.spawn().map_err(err)?;
+    let mut child = spawn_in_new_process_group(&mut command).map_err(err)?;
     let _group = track_process_group(&mut child).map_err(err)?;
     let stderr = child.stderr.take();
     let reader = std::thread::spawn(move || {

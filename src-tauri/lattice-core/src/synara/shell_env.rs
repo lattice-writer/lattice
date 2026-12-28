@@ -6,7 +6,7 @@
 //! and every value, stay out of logs.
 
 #[cfg(unix)]
-use crate::commands::{in_new_process_group, signal_process_group};
+use crate::commands::{signal_process_group, spawn_in_new_process_group};
 use std::collections::BTreeMap;
 #[cfg(unix)]
 use std::io::Read;
@@ -72,8 +72,7 @@ pub(crate) fn read(shell: &Path, timeout: Duration, keep: fn(&str) -> bool) -> S
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    in_new_process_group(&mut command);
-    let mut child = command.spawn().map_err(|_| ShellError::Failed)?;
+    let mut child = spawn_in_new_process_group(&mut command).map_err(|_| ShellError::Failed)?;
     let mut stdout = child.stdout.take().ok_or(ShellError::Failed)?;
     let output = Arc::new(Mutex::new(Vec::new()));
     let (done, drained) = mpsc::channel();
