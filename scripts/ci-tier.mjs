@@ -26,9 +26,9 @@
  *   literature-worker, open-slide-runtime, research-env, synara-pin
  *                       their own directories (and, for synara-pin, the pin)
  *
- * The `tokens` and `code-themes` outputs are apart from the jobs: each turns on
- * its gpui.yml check on a pull request (TOKEN_INPUTS; CODE_THEME_INPUTS and
- * gpui.yml itself).
+ * The `tokens`, `code-themes` and `gpui-compile` outputs are apart from the
+ * jobs, for pull requests (TOKEN_INPUTS; CODE_THEME_INPUTS and gpui.yml;
+ * ci-compile-inputs.mjs).
  *
  * Documentation alone (docs/, top-level and .github/ Markdown, gpui/docs/,
  * LICENSE) turns on nothing. A change to ci.yml turns on all of ci.yml's
@@ -89,7 +89,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gpuiIncludes } from "./ci-compile-inputs.mjs";
+import { compileIncludes, compileReads, gpuiIncludes } from "./ci-compile-inputs.mjs";
 import { coveredJobs, macosNeeds, parseTrailer, resolveCover } from "./ci-local-select.mjs";
 import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -108,7 +108,7 @@ const CI_JOBS = JOBS.filter((job) => job !== "gpui");
 // them (ci-tier.test.mjs checks the list); beside any other file, everything
 // (selectorOnly). A diff that edits these lists themselves runs everything
 // (github), so a change never widens the rule that judges it.
-export const CI_CONTROL_TESTS = ["scripts/ci-local-mode.test.mjs", "scripts/ci-local-select.test.mjs", "scripts/ci-local.test.mjs", "scripts/ci-tier.test.mjs", "scripts/gpui-actions-e2e.test.mjs", "scripts/gpui-e2e-light.test.mjs", "scripts/gpui-e2e-modules.test.mjs", "scripts/gpui-e2e-verdict.test.mjs", "scripts/gpui-main-baseline-agent.test.mjs", "scripts/gpui-main-baseline.test.mjs", "scripts/gpui-nightly.test.mjs", "scripts/linux-gpui-e2e-tier.test.mjs", "scripts/windows-e2e-tier.test.mjs"];
+export const CI_CONTROL_TESTS = ["scripts/ci-compile-inputs.test.mjs", "scripts/ci-local-mode.test.mjs", "scripts/ci-local-select.test.mjs", "scripts/ci-local.test.mjs", "scripts/ci-tier.test.mjs", "scripts/gpui-actions-e2e.test.mjs", "scripts/gpui-e2e-light.test.mjs", "scripts/gpui-e2e-modules.test.mjs", "scripts/gpui-e2e-verdict.test.mjs", "scripts/gpui-main-baseline-agent.test.mjs", "scripts/gpui-main-baseline.test.mjs", "scripts/gpui-nightly.test.mjs", "scripts/linux-gpui-e2e-tier.test.mjs", "scripts/windows-e2e-tier.test.mjs"];
 export const CI_CONTROL = new Set(["scripts/ci-tier.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-actions-e2e.mjs", "scripts/ci-local.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]);
 
 // What `pnpm build` reads besides the sources tsc already checked: a change
@@ -222,11 +222,12 @@ export function macosExcusesKept(before, after) {
 export function ciTier(files, { full = false, scan = null, selector = true, inertKnown = false } = {}) {
   const jobs = Object.fromEntries(JOBS.map((job) => [job, full]));
   const why = Object.fromEntries(JOBS.map((job) => [job, full ? ["full run"] : []]));
-  if (full) return { full, jobs, why, vitestFiles: [], gpuiFiles: [], macosInert: [], docsOnly: false };
-  const { testReads, rustTargets, gpuiTargets, harness } = scan ?? {
+  if (full) return { full, jobs, why, vitestFiles: [], gpuiFiles: [], macosInert: [], compile: true, docsOnly: false };
+  const { testReads, rustTargets, gpuiTargets, compileTargets = [], harness } = scan ?? {
     testReads: testReadPaths(),
     rustTargets: rustIncludes().map(({ target, prefix }) => ({ target, prefix })),
     gpuiTargets: gpuiIncludes(),
+    compileTargets: compileIncludes(),
     harness: harnessInputs(),
   };
   const harnessSet = new Set(harness);
@@ -261,7 +262,7 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
     for (const { read, test } of testReads) {
       if (files.some((file) => DOCS.test(file) && (file === read || file.startsWith(`${read}/`)))) vitestFiles.add(test);
     }
-    return { full, jobs, why, vitestFiles: [...new Set([...CI_CONTROL_TESTS, ...vitestFiles])].sort(), gpuiFiles, macosInert: [], docsOnly: false };
+    return { full, jobs, why, vitestFiles: [...new Set([...CI_CONTROL_TESTS, ...vitestFiles])].sort(), gpuiFiles, macosInert: [], compile: false, docsOnly: false };
   }
   for (const file of files) {
     if (CI_CONTROL.has(file) || file.startsWith(".github/actions/")) {
@@ -317,7 +318,9 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
     on("vitest", file);
     on("lint-build", file);
   }
-  return { full, jobs, why, vitestFiles: vitestAll ? [] : [...vitestFiles].sort(), gpuiFiles, macosInert, docsOnly: files.length > 0 && JOBS.every((job) => !jobs[job]) };
+  // As the jobs: the selector beside other files runs everything.
+  const compile = files.some((file) => CI_CONTROL.has(file) || file.startsWith(".github/actions/") || compileReads(file, compileTargets));
+  return { full, jobs, why, vitestFiles: vitestAll ? [] : [...vitestFiles].sort(), gpuiFiles, macosInert, compile, docsOnly: files.length > 0 && JOBS.every((job) => !jobs[job]) };
 }
 
 /** Whether a `CI-local: macos <tree> …` trailer in the commit message names `tree` (scripts/ci-local-select.mjs reads what it covers). */
@@ -471,6 +474,7 @@ function github() {
     "| --- | --- | --- |",
     ...(tier.vitestFiles.length ? [`Vitest runs only these tests (those that name a changed file, or the CI-selection scripts' own): ${tier.vitestFiles.join(", ")}.`, ""] : []),
     ...JOBS.map((job) => `| ${job} | ${tier.jobs[job] ? "yes" : "no"} | ${tier.why[job].map((file) => `\`${file}\``).join(", ")} |`),
+    ...(kind === "pull" ? ["", `GPUI compile checks: ${tier.compile ? "run" : "skipped, nothing the compiler reads changed"}.`] : []),
     ...(tier.jobs.gpui
       ? [
           "",
@@ -486,6 +490,7 @@ function github() {
     ...tier.jobs,
     tokens: tier.full || files.some((file) => TOKEN_INPUTS.test(file)),
     "code-themes": tier.full || files.some((file) => CODE_THEME_INPUTS.test(file) || file === ".github/workflows/gpui.yml"),
+    "gpui-compile": tier.compile,
     "vitest-files": tier.vitestFiles.join(" "),
     "macos-local-rust": Boolean(cover) && local.rust.covered,
     "macos-local-gpui": Boolean(cover) && local.gpui.covered,
@@ -513,6 +518,7 @@ function idle() {
     ...Object.fromEntries(JOBS.map((job) => [job, false])),
     tokens: false,
     "code-themes": false,
+    "gpui-compile": false,
     "vitest-files": "",
     "macos-local-rust": false,
     "macos-local-gpui": false,

@@ -241,8 +241,11 @@ describe("ci-tier", () => {
         expect(block, name).toContain("run: node design-system/code-themes.mjs --check");
       } else if (name === "check" || name === "check-macos") {
         expect(ifLine, name).toContain("github.event_name == 'pull_request'");
-        expect(ifLine, name).toContain("needs.changes.outputs.gpui != 'false'");
-        expect(block, name).toContain("cargo clippy --release --workspace --all-targets --locked -- -D warnings");
+        // Intent: a pull request that changes nothing the compiler reads
+        // skips both; macOS also compiles the code the e2e's feature adds.
+        expect(ifLine, name).toContain("needs.changes.outputs.gpui-compile != 'false'");
+        const features = name === "check-macos" ? " --features lattice-gpui/offscreen-shots" : "";
+        expect(block, name).toContain(`cargo clippy --release --workspace --all-targets --locked${features} -- -D warnings`);
         expect(block, name).not.toMatch(/cargo (test|build)|script\/e2e|scenario/);
         expect(block, name).toContain(name === "check" ? "runs-on: windows-latest" : "runs-on: macos-latest");
       } else expect(ifLine, name).toContain("github.event_name != 'pull_request'");
@@ -299,13 +302,13 @@ describe("ci-tier", () => {
     it("runs nothing for a draft pull request", () => {
       const draft = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: true, labels: [{ name: "ci:full" }] } });
       expect(JOBS.filter((job) => draft[job] !== "false")).toEqual([]);
-      expect(draft).toMatchObject({ tokens: "false", "code-themes": "false" });
+      expect(draft).toMatchObject({ tokens: "false", "code-themes": "false", "gpui-compile": "false" });
       expect(draft).toMatchObject({ e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false" });
     });
 
     it("keeps GPUI's Linux job off a pull request that changes no GPUI input", () => {
       const pull = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: false, labels: [] } }, { INPUT_BASE: "HEAD" });
-      expect(pull).toMatchObject({ "gpui-linux": "false", e2e: "true", full: "false", gpui: "false" });
+      expect(pull).toMatchObject({ "gpui-linux": "false", e2e: "true", full: "false", gpui: "false", "gpui-compile": "false" });
     });
 
     it("runs every job, the whole macOS scenario included, for a pull request labelled ci:full", () => {

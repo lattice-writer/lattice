@@ -10,8 +10,10 @@ name: GPUI
 # app's code themes or their export (the `code-themes` output). `tokens` runs
 # when the change touches the design tokens or their generator
 # (scripts/ci-tier.mjs, `tokens`): the generator's tests alone, in under a
-# minute. `check` and `check-macos` run when the change reaches GPUI (`gpui`):
-# the release clippy run of the Windows job below, on Windows and on macOS,
+# minute. `check` and `check-macos` run when the change reaches what the
+# compiler reads (`gpui-compile`: Rust, manifests, the toolchain, build.rs
+# inputs and included files), and are skipped otherwise. Each is the release
+# clippy run of the Windows job below, on Windows and on macOS,
 # which compiles every crate and test of the workspace for that platform, so a
 # missing import or an unexported item fails the pull request instead of main,
 # in macOS-only code too. No other
@@ -113,9 +115,10 @@ env:
 # A merged pull request's push to main saves what it compiled, even when a
 # test fails: the compiled crates are what the next run needs.
 jobs:
-  # Whether this change reaches the GPUI app (scripts/ci-tier.mjs), and whether
-  # a green local pass (`pnpm ci:local`, its CI-local trailer) already stands
-  # for the macOS job. Every job runs unless this says `false`.
+  # Whether this change reaches the GPUI app and its compile
+  # (scripts/ci-tier.mjs), and whether a green local pass (`pnpm ci:local`, its
+  # CI-local trailer) already stands for the macOS job. Every job runs unless
+  # this says `false`.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -127,6 +130,7 @@ jobs:
         working-directory: .
     outputs:
       gpui: ${{ steps.tier.outputs.gpui }}
+      gpui-compile: ${{ steps.tier.outputs.gpui-compile }}
       tokens: ${{ steps.tier.outputs.tokens }}
       code-themes: ${{ steps.tier.outputs.code-themes }}
       macos-local-gpui: ${{ steps.tier.outputs.macos-local-gpui }}
@@ -176,11 +180,11 @@ jobs:
   # and runner, so it reads the sccache entries main's Windows job saved
   # (read-only here: a pull request writes none) and a warm run takes about as
   # long as the classic app's Rust checks. It runs no test and no e2e.
-  # Features are the Windows job's too, none: only the macOS job passes
-  # `offscreen-shots`, which reads frames back from Metal.
+  # Features are the Windows job's too, none: `offscreen-shots`, which reads
+  # frames back from Metal, is macOS's alone.
   check:
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.gpui != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.gpui-compile != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -204,13 +208,16 @@ jobs:
         run: sccache --show-stats | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
 
   # `check`'s command on macOS: code behind `target_os = "macos"` compiles
-  # nowhere else before a merge. It runs for every change that reaches GPUI,
-  # not only for edits to such code, because a change to shared code can break
-  # a caller that only macOS compiles. No features, as users' builds have none:
-  # the `offscreen-shots` code the e2e adds is compiled by the macOS job below.
+  # nowhere else before a merge. It runs for every change to what the compiler
+  # reads, not only for edits to such code, because a change to shared code can
+  # break a caller that only macOS compiles. With `offscreen-shots`, as the
+  # macOS job below and the pre-release e2e build: the code behind it compiles
+  # in no other check, so an import it alone uses could be deleted unnoticed
+  # and leave main's test build broken. Users' builds have no features; main's
+  # Windows job and the release compile the code without it.
   check-macos:
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.gpui != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.gpui-compile != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 90
     env:
@@ -224,7 +231,7 @@ jobs:
         with:
           version: v0.20.1
       - run: script/fetch-pdfium
-      - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --release --workspace --all-targets --locked --features lattice-gpui/offscreen-shots -- -D warnings
       - name: sccache report
         if: ${{ !cancelled() }}
         run: sccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
