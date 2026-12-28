@@ -491,7 +491,7 @@ repository and found none, the line says what it found instead.
 - `strictdom@1.0.1` (npm) — declared `MIT` — upstream: https://github.com/wilsonpage/strictdom has no license file on the path to `/`, at the release or on its default branch
 - `unicount@1.1.0` (npm) — declared `ISC` — upstream: https://github.com/josephg/unicount has no license file on the path to `/`, at the release or on its default branch
 
-## License texts recovered from upstream — npm and crates (154)
+## License texts recovered from upstream — npm and crates (155)
 
 These packages declare a license but their published artifact omits the
 text — usually a crate in a workspace whose LICENSE sits at the repository
@@ -562,6 +562,7 @@ tag identifies the release or the release commit had no license file; the
 - `objc2-core-graphics@0.3.2` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md) at `7b1abfd750a2`
 - `objc2-core-image@0.3.2` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md) at `7b1abfd750a2`
 - `objc2-core-location@0.3.2` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md) at `7b1abfd750a2`
+- `objc2-core-services@0.3.2` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md) at `7b1abfd750a2`
 - `objc2-core-text@0.3.2` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md) at `7b1abfd750a2`
 - `objc2-encode@4.1.0` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md) at `8d214f547736`
 - `objc2-exception-helper@0.1.1` — [`LICENSE.md`](https://github.com/madsmtm/objc2/blob/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md) at `8d214f547736`
@@ -612,7 +613,7 @@ tag identifies the release or the release commit had no license file; the
 - `@excalidraw/excalidraw@0.18.1` — [`LICENSE`](https://github.com/excalidraw/excalidraw/blob/a2ec2889babf7d2295469c6d90ebe77fae57df84/LICENSE) at `a2ec2889babf`
 - `@napi-rs/wasm-runtime@1.2.2` — [`LICENSE`](https://github.com/napi-rs/napi-rs/blob/5b344c367eeed81d1917f7c4d8e65b1adc16de12/LICENSE) at `5b344c367eee`
 - `@panzoom/panzoom@4.6.2` — [`MIT-License.txt`](https://github.com/timmywil/panzoom/blob/cb243f464ba87de754febdde1987ae851087ec30/MIT-License.txt) at `cb243f464ba8`
-- `@pdfslick/core@4.0.2` — [`LICENSE`](https://github.com/pdfslick/pdfslick/blob/c9ca3d6e7806f6ff15d002e0042c39eeb7133851/LICENSE) at `c9ca3d6e7806`
+- `@pdfslick/core@4.0.4` — [`LICENSE`](https://github.com/pdfslick/pdfslick/blob/ad968824d31e5cf6d10806b4809d2009ed131373/LICENSE) at `ad968824d31e`
 - `@radix-ui/primitive@1.0.0` — [`LICENSE`](https://github.com/radix-ui/primitives/blob/eb3a2b7091293e27df8f9ba906632d8daa3d81a3/LICENSE) — *default branch*
 - `@radix-ui/primitive@1.1.1` — [`LICENSE`](https://github.com/radix-ui/primitives/blob/3c5e05fab070dfa68212230e85baf0879269c57d/LICENSE) at `3c5e05fab070`
 - `@radix-ui/react-arrow@1.1.2` — [`LICENSE`](https://github.com/radix-ui/primitives/blob/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE) at `e1bdb77ea244`
@@ -760,7 +761,7 @@ parent package listed beside it.
 
 <details><summary>Packages sharing this text</summary>
 
-`@antfu/install-pkg@2.1.0`, `@babel/runtime@7.29.7`, `@base-ui/react@1.10.0`, `@base-ui/utils@0.6.0`, `@braintree/sanitize-url@6.0.2`, `@braintree/sanitize-url@7.1.2`, `@codemirror/autocomplete@6.20.4`, `@codemirror/commands@6.11.2`, `@codemirror/lang-angular@0.1.4`, `@codemirror/lang-cpp@6.0.3`, `@codemirror/lang-css@6.3.1`, `@codemirror/lang-go@6.0.1`, `@codemirror/lang-html@6.4.12`, `@codemirror/lang-java@6.0.2`, `@codemirror/lang-javascript@6.2.5`, `@codemirror/lang-jinja@6.0.1`, `@codemirror/lang-json@6.0.2`, `@codemirror/lang-less@6.0.2`, `@codemirror/lang-liquid@6.3.2`, `@codemirror/lang-markdown@6.5.3`, `@codemirror/lang-php@6.0.2`, `@codemirror/lang-python@6.2.1`, `@codemirror/lang-rust@6.0.2`, `@codemirror/lang-sass@6.0.2`, `@codemirror/lang-sql@6.10.0`, `@codemirror/lang-vue@0.1.3`, `@codemirror/lang-wast@6.0.2`, `@codemirror/lang-xml@6.1.0`, `@codemirror/lang-yaml@6.1.3`, `@codemirror/language-data@6.5.2`, `@codemirror/language@6.13.1`, `@codemirror/legacy-modes@6.5.5`, `@codemirror/lint@6.9.8`, `@codemirror/lsp-client@6.3.2`, `@codemirror/search@6.7.3`, `@codemirror/state@6.7.6`, `@codemirror/streamparser@6.0.0`, `@codemirror/view@6.43.8`, `@emnapi/core@1.11.3`, `@emnapi/runtime@1.11.3`, `@emnapi/wasi-threads@1.2.3`, `@excalidraw/excalidraw@0.18.1`, `@excalidraw/laser-pointer@1.3.1`, `@excalidraw/mermaid-to-excalidraw@2.2.2`, `@excalidraw/random-username@1.1.0`, `@flatten-js/interval-tree@1.1.3`, `@iconify/types@2.0.0`, `@iconify/utils@3.1.7`, `@jest/schemas@29.6.3`, `@jest/types@29.6.3`, `@js-sdsl/ordered-map@4.4.2`, `@lezer/common@1.5.2`, `@lezer/cpp@1.1.6`, `@lezer/css@1.3.5`, `@lezer/generator@1.8.0`, `@lezer/go@1.0.1`, `@lezer/highlight@1.2.5`, `@lezer/html@1.3.13`, `@lezer/java@1.1.3`, `@lezer/javascript@1.5.4`, `@lezer/json@1.0.3`, `@lezer/lr@1.4.10`, `@lezer/markdown@1.7.2`, `@lezer/php@1.0.5`, `@lezer/python@1.1.19`, `@lezer/rust@1.0.2`, `@lezer/sass@1.1.0`, `@lezer/xml@1.0.6`, `@lezer/yaml@1.0.4`, `@marijn/find-cluster-break@1.0.3`, `@oxc-project/types@0.164.0`, `@pdfslick/core@4.0.2`, `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.0.0`, `@radix-ui/primitive@1.1.1`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-accessible-icon@1.1.13`, `@radix-ui/react-accordion@1.2.18`, `@radix-ui/react-alert-dialog@1.1.21`, `@radix-ui/react-arrow@1.1.13`, `@radix-ui/react-arrow@1.1.2`, `@radix-ui/react-aspect-ratio@1.1.13`, `@radix-ui/react-avatar@1.2.4`, `@radix-ui/react-checkbox@1.3.9`, `@radix-ui/react-collapsible@1.1.18`, `@radix-ui/react-collection@1.0.1`, `@radix-ui/react-collection@1.1.13`, `@radix-ui/react-compose-refs@1.0.0`, `@radix-ui/react-compose-refs@1.1.1`, `@radix-ui/react-compose-refs@1.1.4`, `@radix-ui/react-context-menu@2.3.5`, `@radix-ui/react-context@1.0.0`, `@radix-ui/react-context@1.1.1`, `@radix-ui/react-context@1.2.1`, `@radix-ui/react-dialog@1.1.21`, `@radix-ui/react-direction@1.0.0`, `@radix-ui/react-direction@1.1.3`, `@radix-ui/react-dismissable-layer@1.1.17`, `@radix-ui/react-dismissable-layer@1.1.5`, `@radix-ui/react-dropdown-menu@2.1.22`, `@radix-ui/react-focus-guards@1.1.1`, `@radix-ui/react-focus-guards@1.1.5`, `@radix-ui/react-focus-scope@1.1.14`, `@radix-ui/react-focus-scope@1.1.2`, `@radix-ui/react-form@0.1.14`, `@radix-ui/react-hover-card@1.1.21`, `@radix-ui/react-id@1.0.0`, `@radix-ui/react-id@1.1.0`, `@radix-ui/react-id@1.1.3`, `@radix-ui/react-label@2.1.13`, `@radix-ui/react-menu@2.1.22`, `@radix-ui/react-menubar@1.1.22`, `@radix-ui/react-navigation-menu@1.2.20`, `@radix-ui/react-one-time-password-field@0.1.14`, `@radix-ui/react-password-toggle-field@0.1.9`, `@radix-ui/react-popover@1.1.21`, `@radix-ui/react-popover@1.1.6`, `@radix-ui/react-popper@1.2.2`, `@radix-ui/react-popper@1.3.5`, `@radix-ui/react-portal@1.1.15`, `@radix-ui/react-portal@1.1.4`, `@radix-ui/react-presence@1.0.0`, `@radix-ui/react-presence@1.1.2`, `@radix-ui/react-presence@1.1.9`, `@radix-ui/react-primitive@1.0.1`, `@radix-ui/react-primitive@2.0.2`, `@radix-ui/react-primitive@2.1.8`, `@radix-ui/react-progress@1.1.14`, `@radix-ui/react-radio-group@1.4.5`, `@radix-ui/react-roving-focus@1.0.2`, `@radix-ui/react-roving-focus@1.1.17`, `@radix-ui/react-scroll-area@1.2.16`, `@radix-ui/react-select@2.3.5`, `@radix-ui/react-separator@1.1.13`, `@radix-ui/react-slider@1.4.5`, `@radix-ui/react-slot@1.0.1`, `@radix-ui/react-slot@1.1.2`, `@radix-ui/react-slot@1.3.1`, `@radix-ui/react-switch@1.3.5`, `@radix-ui/react-tabs@1.0.2`, `@radix-ui/react-tabs@1.1.19`, `@radix-ui/react-toast@1.2.21`, `@radix-ui/react-toggle-group@1.1.17`, `@radix-ui/react-toggle@1.1.16`, `@radix-ui/react-toolbar@1.1.17`, `@radix-ui/react-tooltip@1.2.14`, `@radix-ui/react-use-callback-ref@1.0.0`, `@radix-ui/react-use-callback-ref@1.1.0`, `@radix-ui/react-use-callback-ref@1.1.3`, `@radix-ui/react-use-controllable-state@1.0.0`, `@radix-ui/react-use-controllable-state@1.1.0`, `@radix-ui/react-use-controllable-state@1.2.5`, `@radix-ui/react-use-effect-event@0.0.4`, `@radix-ui/react-use-escape-keydown@1.1.0`, `@radix-ui/react-use-escape-keydown@1.1.4`, `@radix-ui/react-use-is-hydrated@0.1.2`, `@radix-ui/react-use-layout-effect@1.0.0`, `@radix-ui/react-use-layout-effect@1.1.0`, `@radix-ui/react-use-layout-effect@1.1.3`, `@radix-ui/react-use-previous@1.1.3`, `@radix-ui/react-use-rect@1.1.0`, `@radix-ui/react-use-rect@1.1.3`, `@radix-ui/react-use-size@1.1.0`, `@radix-ui/react-use-size@1.1.3`, `@radix-ui/react-visually-hidden@1.2.9`, `@radix-ui/rect@1.1.0`, `@radix-ui/rect@1.1.3`, `@replit/codemirror-emacs@6.1.0`, `@replit/codemirror-vim-core@0.1.0`, `@replit/codemirror-vim@6.4.0`, `@rolldown/pluginutils@1.0.1`, `@shikijs/core@4.7.0`, `@shikijs/engine-javascript@4.7.0`, `@shikijs/engine-oniguruma@4.7.0`, `@shikijs/langs@4.7.0`, `@shikijs/primitive@4.7.0`, `@shikijs/themes@4.7.0`, `@shikijs/transformers@4.7.0`, `@shikijs/types@4.7.0`, `@tailwindcss/node@4.3.5`, `@tailwindcss/oxide-wasm32-wasi@4.3.5`, `@tailwindcss/oxide@4.3.5`, `@tailwindcss/vite@4.3.5`, `@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@tiptap/core@3.35.3`, `@tiptap/extension-blockquote@3.35.3`, `@tiptap/extension-bold@3.35.3`, `@tiptap/extension-bubble-menu@3.35.3`, `@tiptap/extension-bullet-list@3.35.3`, `@tiptap/extension-code-block@3.35.3`, `@tiptap/extension-code@3.35.3`, `@tiptap/extension-document@3.35.3`, `@tiptap/extension-dropcursor@3.35.3`, `@tiptap/extension-floating-menu@3.35.3`, `@tiptap/extension-gapcursor@3.35.3`, `@tiptap/extension-hard-break@3.35.3`, `@tiptap/extension-heading@3.35.3`, `@tiptap/extension-highlight@3.35.3`, `@tiptap/extension-horizontal-rule@3.35.3`, `@tiptap/extension-image@3.35.3`, `@tiptap/extension-italic@3.35.3`, `@tiptap/extension-link@3.35.3`, `@tiptap/extension-list-item@3.35.3`, `@tiptap/extension-list-keymap@3.35.3`, `@tiptap/extension-list@3.35.3`, `@tiptap/extension-ordered-list@3.35.3`, `@tiptap/extension-paragraph@3.35.3`, `@tiptap/extension-strike@3.35.3`, `@tiptap/extension-table@3.35.3`, `@tiptap/extension-text@3.35.3`, `@tiptap/extension-underline@3.35.3`, `@tiptap/extensions@3.35.3`, `@tiptap/pm@3.35.3`, `@tiptap/react@3.35.3`, `@tiptap/starter-kit@3.35.3`, `@tiptap/suggestion@3.35.3`, `@tybys/wasm-util@0.10.3`, `@univerjs/icons@1.4.0`, `@upsetjs/venn.js@2.0.0`, `ansi-regex@5.0.1`, `ansi-styles@4.3.0`, `ansi-styles@5.2.0`, `aria-hidden@1.2.6`, `binary-extensions@2.3.0`, `brace-expansion@1.1.21`, `brace-expansion@2.1.7`, `camelcase@6.3.0`, `canvas-roundrect-polyfill@0.0.1`, `chalk@4.1.2`, `cjk-regex@3.4.0`, `clsx@1.1.1`, `clsx@2.1.1`, `cose-base@1.0.3`, `cose-base@2.2.0`, `cuelume@0.2.10`, `dayjs@1.11.21`, `detect-node-es@1.1.0`, `es-toolkit@1.53.2`, `escalade@3.2.0`, `escape-string-regexp@5.0.0`, `fast-equals@5.4.1`, `frimousse@0.3.0`, `get-east-asian-width@1.7.0`, `get-nonce@1.0.1`, `hachure-fill@0.5.2`, `has-flag@4.0.0`, `immutable@4.3.9`, `is-binary-path@2.1.0`, `is-fullwidth-code-point@3.0.0`, `is-plain-obj@4.1.0`, `isarray@1.0.0`, `jest-get-type@29.6.3`, `jest-validate@29.7.0`, `jiti@2.7.0`, `jotai@2.11.0`, `layout-base@1.0.2`, `layout-base@2.0.1`, `leven@3.1.0`, `lilconfig@3.1.3`, `oniguruma-parser@0.12.2`, `oniguruma-to-es@4.3.6`, `open-color@1.9.1`, `package-manager-detector@1.9.0`, `path-data-parser@0.1.0`, `path-key@3.1.1`, `perfect-freehand@1.2.0`, `points-on-curve@0.2.0`, `points-on-curve@1.0.1`, `points-on-path@0.2.1`, `pretty-format@29.7.0`, `prop-types@15.8.1`, `radix-ui@1.6.5`, `rbush@4.0.1`, `react-dom@19.2.7`, `react-is@16.13.1`, `react-is@18.3.1`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-style-singleton@2.2.3`, `react@19.2.7`, `readdirp@3.6.0`, `regex-recursion@6.0.2`, `regex-utilities@2.3.0`, `regex@6.1.0`, `regexp-util@2.0.3`, `roughjs@4.6.4`, `roughjs@4.6.6`, `safer-buffer@2.1.2`, `scheduler@0.27.0`, `shebang-command@2.0.0`, `shebang-regex@3.0.0`, `shiki@4.7.0`, `sonner@2.0.8`, `string-width@4.2.3`, `strip-ansi@6.0.1`, `stylis@4.4.0`, `supports-color@7.2.0`, `tailwind-merge@2.6.0`, `tailwind-merge@3.7.3`, `tailwindcss@4.3.5`, `tinyexec@1.3.1`, `tinyglobby@0.2.17`, `ts-dedent@2.3.0`, `tunnel-rat@0.1.2`, `undici-types@8.3.0`, `unicode-regex@4.2.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.6.0`, `use-sync-external-store@1.7.0`, `wrap-ansi@7.0.0`, `yargs@17.7.3`, `zustand@4.5.7`, `zustand@5.1.1`
+`@antfu/install-pkg@2.1.0`, `@babel/runtime@7.29.7`, `@base-ui/react@1.10.0`, `@base-ui/utils@0.6.0`, `@braintree/sanitize-url@6.0.2`, `@braintree/sanitize-url@7.1.2`, `@codemirror/autocomplete@6.20.4`, `@codemirror/commands@6.11.2`, `@codemirror/lang-angular@0.1.4`, `@codemirror/lang-cpp@6.0.3`, `@codemirror/lang-css@6.3.1`, `@codemirror/lang-go@6.0.1`, `@codemirror/lang-html@6.4.12`, `@codemirror/lang-java@6.0.2`, `@codemirror/lang-javascript@6.2.5`, `@codemirror/lang-jinja@6.0.1`, `@codemirror/lang-json@6.0.2`, `@codemirror/lang-less@6.0.2`, `@codemirror/lang-liquid@6.3.2`, `@codemirror/lang-markdown@6.5.3`, `@codemirror/lang-php@6.0.2`, `@codemirror/lang-python@6.2.1`, `@codemirror/lang-rust@6.0.2`, `@codemirror/lang-sass@6.0.2`, `@codemirror/lang-sql@6.10.0`, `@codemirror/lang-vue@0.1.3`, `@codemirror/lang-wast@6.0.2`, `@codemirror/lang-xml@6.1.0`, `@codemirror/lang-yaml@6.1.3`, `@codemirror/language-data@6.5.2`, `@codemirror/language@6.13.1`, `@codemirror/legacy-modes@6.5.5`, `@codemirror/lint@6.9.8`, `@codemirror/lsp-client@6.3.2`, `@codemirror/search@6.7.3`, `@codemirror/state@6.7.6`, `@codemirror/streamparser@6.0.0`, `@codemirror/view@6.43.8`, `@emnapi/core@1.11.3`, `@emnapi/runtime@1.11.3`, `@emnapi/wasi-threads@1.2.3`, `@excalidraw/excalidraw@0.18.1`, `@excalidraw/laser-pointer@1.3.1`, `@excalidraw/mermaid-to-excalidraw@2.2.2`, `@excalidraw/random-username@1.1.0`, `@flatten-js/interval-tree@1.1.3`, `@iconify/types@2.0.0`, `@iconify/utils@3.1.7`, `@jest/schemas@29.6.3`, `@jest/types@29.6.3`, `@js-sdsl/ordered-map@4.4.2`, `@lezer/common@1.5.2`, `@lezer/cpp@1.1.6`, `@lezer/css@1.3.5`, `@lezer/generator@1.8.0`, `@lezer/go@1.0.1`, `@lezer/highlight@1.2.5`, `@lezer/html@1.3.13`, `@lezer/java@1.1.3`, `@lezer/javascript@1.5.4`, `@lezer/json@1.0.3`, `@lezer/lr@1.4.10`, `@lezer/markdown@1.7.2`, `@lezer/php@1.0.5`, `@lezer/python@1.1.19`, `@lezer/rust@1.0.2`, `@lezer/sass@1.1.0`, `@lezer/xml@1.0.6`, `@lezer/yaml@1.0.4`, `@marijn/find-cluster-break@1.0.3`, `@oxc-project/types@0.164.0`, `@pdfslick/core@4.0.4`, `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.0.0`, `@radix-ui/primitive@1.1.1`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-accessible-icon@1.1.13`, `@radix-ui/react-accordion@1.2.18`, `@radix-ui/react-alert-dialog@1.1.21`, `@radix-ui/react-arrow@1.1.13`, `@radix-ui/react-arrow@1.1.2`, `@radix-ui/react-aspect-ratio@1.1.13`, `@radix-ui/react-avatar@1.2.4`, `@radix-ui/react-checkbox@1.3.9`, `@radix-ui/react-collapsible@1.1.18`, `@radix-ui/react-collection@1.0.1`, `@radix-ui/react-collection@1.1.13`, `@radix-ui/react-compose-refs@1.0.0`, `@radix-ui/react-compose-refs@1.1.1`, `@radix-ui/react-compose-refs@1.1.4`, `@radix-ui/react-context-menu@2.3.5`, `@radix-ui/react-context@1.0.0`, `@radix-ui/react-context@1.1.1`, `@radix-ui/react-context@1.2.1`, `@radix-ui/react-dialog@1.1.21`, `@radix-ui/react-direction@1.0.0`, `@radix-ui/react-direction@1.1.3`, `@radix-ui/react-dismissable-layer@1.1.17`, `@radix-ui/react-dismissable-layer@1.1.5`, `@radix-ui/react-dropdown-menu@2.1.22`, `@radix-ui/react-focus-guards@1.1.1`, `@radix-ui/react-focus-guards@1.1.5`, `@radix-ui/react-focus-scope@1.1.14`, `@radix-ui/react-focus-scope@1.1.2`, `@radix-ui/react-form@0.1.14`, `@radix-ui/react-hover-card@1.1.21`, `@radix-ui/react-id@1.0.0`, `@radix-ui/react-id@1.1.0`, `@radix-ui/react-id@1.1.3`, `@radix-ui/react-label@2.1.13`, `@radix-ui/react-menu@2.1.22`, `@radix-ui/react-menubar@1.1.22`, `@radix-ui/react-navigation-menu@1.2.20`, `@radix-ui/react-one-time-password-field@0.1.14`, `@radix-ui/react-password-toggle-field@0.1.9`, `@radix-ui/react-popover@1.1.21`, `@radix-ui/react-popover@1.1.6`, `@radix-ui/react-popper@1.2.2`, `@radix-ui/react-popper@1.3.5`, `@radix-ui/react-portal@1.1.15`, `@radix-ui/react-portal@1.1.4`, `@radix-ui/react-presence@1.0.0`, `@radix-ui/react-presence@1.1.2`, `@radix-ui/react-presence@1.1.9`, `@radix-ui/react-primitive@1.0.1`, `@radix-ui/react-primitive@2.0.2`, `@radix-ui/react-primitive@2.1.8`, `@radix-ui/react-progress@1.1.14`, `@radix-ui/react-radio-group@1.4.5`, `@radix-ui/react-roving-focus@1.0.2`, `@radix-ui/react-roving-focus@1.1.17`, `@radix-ui/react-scroll-area@1.2.16`, `@radix-ui/react-select@2.3.5`, `@radix-ui/react-separator@1.1.13`, `@radix-ui/react-slider@1.4.5`, `@radix-ui/react-slot@1.0.1`, `@radix-ui/react-slot@1.1.2`, `@radix-ui/react-slot@1.3.1`, `@radix-ui/react-switch@1.3.5`, `@radix-ui/react-tabs@1.0.2`, `@radix-ui/react-tabs@1.1.19`, `@radix-ui/react-toast@1.2.21`, `@radix-ui/react-toggle-group@1.1.17`, `@radix-ui/react-toggle@1.1.16`, `@radix-ui/react-toolbar@1.1.17`, `@radix-ui/react-tooltip@1.2.14`, `@radix-ui/react-use-callback-ref@1.0.0`, `@radix-ui/react-use-callback-ref@1.1.0`, `@radix-ui/react-use-callback-ref@1.1.3`, `@radix-ui/react-use-controllable-state@1.0.0`, `@radix-ui/react-use-controllable-state@1.1.0`, `@radix-ui/react-use-controllable-state@1.2.5`, `@radix-ui/react-use-effect-event@0.0.4`, `@radix-ui/react-use-escape-keydown@1.1.0`, `@radix-ui/react-use-escape-keydown@1.1.4`, `@radix-ui/react-use-is-hydrated@0.1.2`, `@radix-ui/react-use-layout-effect@1.0.0`, `@radix-ui/react-use-layout-effect@1.1.0`, `@radix-ui/react-use-layout-effect@1.1.3`, `@radix-ui/react-use-previous@1.1.3`, `@radix-ui/react-use-rect@1.1.0`, `@radix-ui/react-use-rect@1.1.3`, `@radix-ui/react-use-size@1.1.0`, `@radix-ui/react-use-size@1.1.3`, `@radix-ui/react-visually-hidden@1.2.9`, `@radix-ui/rect@1.1.0`, `@radix-ui/rect@1.1.3`, `@replit/codemirror-emacs@6.1.0`, `@replit/codemirror-vim-core@0.1.0`, `@replit/codemirror-vim@6.4.0`, `@rolldown/pluginutils@1.0.1`, `@shikijs/core@4.7.0`, `@shikijs/engine-javascript@4.7.0`, `@shikijs/engine-oniguruma@4.7.0`, `@shikijs/langs@4.7.0`, `@shikijs/primitive@4.7.0`, `@shikijs/themes@4.7.0`, `@shikijs/transformers@4.7.0`, `@shikijs/types@4.7.0`, `@tailwindcss/node@4.3.5`, `@tailwindcss/oxide-wasm32-wasi@4.3.5`, `@tailwindcss/oxide@4.3.5`, `@tailwindcss/vite@4.3.5`, `@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@tiptap/core@3.35.3`, `@tiptap/extension-blockquote@3.35.3`, `@tiptap/extension-bold@3.35.3`, `@tiptap/extension-bubble-menu@3.35.3`, `@tiptap/extension-bullet-list@3.35.3`, `@tiptap/extension-code-block@3.35.3`, `@tiptap/extension-code@3.35.3`, `@tiptap/extension-document@3.35.3`, `@tiptap/extension-dropcursor@3.35.3`, `@tiptap/extension-floating-menu@3.35.3`, `@tiptap/extension-gapcursor@3.35.3`, `@tiptap/extension-hard-break@3.35.3`, `@tiptap/extension-heading@3.35.3`, `@tiptap/extension-highlight@3.35.3`, `@tiptap/extension-horizontal-rule@3.35.3`, `@tiptap/extension-image@3.35.3`, `@tiptap/extension-italic@3.35.3`, `@tiptap/extension-link@3.35.3`, `@tiptap/extension-list-item@3.35.3`, `@tiptap/extension-list-keymap@3.35.3`, `@tiptap/extension-list@3.35.3`, `@tiptap/extension-ordered-list@3.35.3`, `@tiptap/extension-paragraph@3.35.3`, `@tiptap/extension-strike@3.35.3`, `@tiptap/extension-table@3.35.3`, `@tiptap/extension-text@3.35.3`, `@tiptap/extension-underline@3.35.3`, `@tiptap/extensions@3.35.3`, `@tiptap/pm@3.35.3`, `@tiptap/react@3.35.3`, `@tiptap/starter-kit@3.35.3`, `@tiptap/suggestion@3.35.3`, `@tybys/wasm-util@0.10.3`, `@univerjs/icons@1.4.0`, `@upsetjs/venn.js@2.0.0`, `ansi-regex@5.0.1`, `ansi-styles@4.3.0`, `ansi-styles@5.2.0`, `aria-hidden@1.2.6`, `binary-extensions@2.3.0`, `brace-expansion@1.1.21`, `brace-expansion@2.1.7`, `camelcase@6.3.0`, `canvas-roundrect-polyfill@0.0.1`, `chalk@4.1.2`, `cjk-regex@3.4.0`, `clsx@1.1.1`, `clsx@2.1.1`, `cose-base@1.0.3`, `cose-base@2.2.0`, `cuelume@0.2.10`, `dayjs@1.11.21`, `detect-node-es@1.1.0`, `es-toolkit@1.53.2`, `escalade@3.2.0`, `escape-string-regexp@5.0.0`, `fast-equals@5.4.1`, `frimousse@0.3.0`, `get-east-asian-width@1.7.0`, `get-nonce@1.0.1`, `hachure-fill@0.5.2`, `has-flag@4.0.0`, `immutable@4.3.9`, `is-binary-path@2.1.0`, `is-fullwidth-code-point@3.0.0`, `is-plain-obj@4.1.0`, `isarray@1.0.0`, `jest-get-type@29.6.3`, `jest-validate@29.7.0`, `jiti@2.7.0`, `jotai@2.11.0`, `layout-base@1.0.2`, `layout-base@2.0.1`, `leven@3.1.0`, `lilconfig@3.1.3`, `oniguruma-parser@0.12.2`, `oniguruma-to-es@4.3.6`, `open-color@1.9.1`, `package-manager-detector@1.9.0`, `path-data-parser@0.1.0`, `path-key@3.1.1`, `perfect-freehand@1.2.0`, `points-on-curve@0.2.0`, `points-on-curve@1.0.1`, `points-on-path@0.2.1`, `pretty-format@29.7.0`, `prop-types@15.8.1`, `radix-ui@1.6.5`, `rbush@4.0.1`, `react-dom@19.2.7`, `react-is@16.13.1`, `react-is@18.3.1`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-style-singleton@2.2.3`, `react@19.2.7`, `readdirp@3.6.0`, `regex-recursion@6.0.2`, `regex-utilities@2.3.0`, `regex@6.1.0`, `regexp-util@2.0.3`, `roughjs@4.6.4`, `roughjs@4.6.6`, `safer-buffer@2.1.2`, `scheduler@0.27.0`, `shebang-command@2.0.0`, `shebang-regex@3.0.0`, `shiki@4.7.0`, `sonner@2.0.8`, `string-width@4.2.3`, `strip-ansi@6.0.1`, `stylis@4.4.0`, `supports-color@7.2.0`, `tailwind-merge@2.6.0`, `tailwind-merge@3.7.3`, `tailwindcss@4.3.5`, `tinyexec@1.3.1`, `tinyglobby@0.2.17`, `ts-dedent@2.3.0`, `tunnel-rat@0.1.2`, `undici-types@8.3.0`, `unicode-regex@4.2.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.6.0`, `use-sync-external-store@1.7.0`, `wrap-ansi@7.0.0`, `yargs@17.7.3`, `zustand@4.5.7`, `zustand@5.1.1`
 
 </details>
 
@@ -934,7 +935,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`@excalidraw/markdown-to-text@0.1.2`, `@lingui/babel-plugin-lingui-macro@6.13.0`, `@lingui/conf@6.13.0`, `@lingui/core@6.13.0`, `@lingui/message-utils@6.13.0`, `@lingui/react@6.13.0`, `@mermaid-js/parser@0.6.3`, `@mermaid-js/parser@1.2.1`, `@shikijs/vscode-textmate@10.1.0`, `async-lock@1.4.1`, `base64-js@1.5.1`, `bluebird@3.7.2`, `braces@3.0.3`, `buffer@5.7.1`, `color-name@1.1.4`, `cross-env@7.0.3`, `cross-spawn@7.1.2`, `dequal@2.0.3`, `dom-helpers@5.2.1`, `end-of-stream@1.4.5`, `exceljs@4.4.0`, `extend@3.0.2`, `fill-range@7.1.1`, `framer-motion@12.43.0`, `fs-constants@1.0.0`, `glur@1.1.2`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `isomorphic.js@0.2.5`, `jotai-scope@0.7.2`, `js-tokens@4.0.0`, `katex@0.18.10`, `katex@0.19.1`, `khroma@2.1.0` (`(no license field)`), `lib0@0.2.117`, `loose-envify@1.4.0`, `mermaid@11.17.2`, `motion-dom@12.43.0`, `motion-utils@12.39.0`, `motion@12.42.2`, `ms@2.1.3`, `normalize-path@3.0.0`, `object-assign@4.1.1`, `path-is-absolute@1.0.1`, `picomatch@2.3.2`, `picomatch@4.0.7`, `png-chunk-text@1.0.0`, `png-chunks-encode@1.0.0`, `png-chunks-extract@1.0.0`, `preact-render-to-string@6.6.5`, `preact@11.0.0-beta.0`, `require-directory@2.1.1`, `reselect@5.4.0`, `safe-buffer@5.1.2`, `safe-buffer@5.2.1`, `tar-stream@2.2.0`, `tmp@0.2.7`, `to-regex-range@5.0.1`, `uuid@14.0.3`, `uuid@8.3.2`, `vscode-uri@3.0.8`
+`@excalidraw/markdown-to-text@0.1.2`, `@lingui/babel-plugin-lingui-macro@6.13.0`, `@lingui/conf@6.13.0`, `@lingui/core@6.13.0`, `@lingui/message-utils@6.13.0`, `@lingui/react@6.13.0`, `@mermaid-js/parser@0.6.3`, `@mermaid-js/parser@1.2.1`, `@shikijs/vscode-textmate@10.1.0`, `async-lock@1.4.1`, `base64-js@1.5.1`, `bluebird@3.7.2`, `braces@3.0.3`, `buffer@5.7.1`, `color-name@1.1.4`, `cross-env@7.0.3`, `cross-spawn@7.1.2`, `dequal@2.0.3`, `dom-helpers@5.2.1`, `end-of-stream@1.4.5`, `exceljs@4.4.0`, `extend@3.0.2`, `fill-range@7.1.1`, `framer-motion@12.43.0`, `fs-constants@1.0.0`, `glur@1.1.2`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `isomorphic.js@0.2.5`, `jotai-scope@0.7.2`, `js-tokens@4.0.0`, `katex@0.18.10`, `katex@0.19.4`, `khroma@2.1.0` (`(no license field)`), `lib0@0.2.117`, `loose-envify@1.4.0`, `mermaid@11.17.2`, `motion-dom@12.43.0`, `motion-utils@12.39.0`, `motion@12.42.2`, `ms@2.1.3`, `normalize-path@3.0.0`, `object-assign@4.1.1`, `path-is-absolute@1.0.1`, `picomatch@2.3.2`, `picomatch@4.0.7`, `png-chunk-text@1.0.0`, `png-chunks-encode@1.0.0`, `png-chunks-extract@1.0.0`, `preact-render-to-string@6.6.5`, `preact@11.0.0-beta.0`, `require-directory@2.1.1`, `reselect@5.4.0`, `safe-buffer@5.1.2`, `safe-buffer@5.2.1`, `tar-stream@2.2.0`, `tmp@0.2.7`, `to-regex-range@5.0.1`, `uuid@14.0.3`, `uuid@8.3.2`, `vscode-uri@3.0.8`
 
 </details>
 
@@ -10940,23 +10941,23 @@ the licensed code:
 
 The normal and build dependency closure of `src-tauri/Cargo.toml`, from `cargo metadata`. `dev-dependencies` are excluded — they compile for `cargo test` and are never linked into a shipped binary. Target platforms are *not* filtered, so this covers the macOS, Linux and Windows builds alike.
 
-**1014 packages.**
+**1017 packages.**
 
 | Declared license | Packages |
 | --- | --- |
-| `MIT OR Apache-2.0` | 471 |
-| `MIT` | 254 |
+| `MIT OR Apache-2.0` | 473 |
+| `MIT` | 253 |
 | `Apache-2.0 OR MIT` | 62 |
 | `MIT/Apache-2.0` | 45 |
 | `Apache-2.0` | 23 |
-| `Zlib OR Apache-2.0 OR MIT` | 19 |
+| `Zlib OR Apache-2.0 OR MIT` | 20 |
 | `Unicode-3.0` | 18 |
 | `Unlicense OR MIT` | 16 |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 12 |
 | `MPL-2.0` | 10 |
 | `Apache-2.0/MIT` | 8 |
+| `BSD-3-Clause` | 8 |
 | `ISC` | 8 |
-| `BSD-3-Clause` | 7 |
 | `MIT OR Apache-2.0 OR Zlib` | 6 |
 | `Unlicense/MIT` | 5 |
 | `Zlib` | 5 |
@@ -10991,17 +10992,17 @@ The normal and build dependency closure of `src-tauri/Cargo.toml`, from `cargo m
 | `MIT AND BSD-3-Clause` | 1 |
 | `zlib-acknowledgement OR MIT` | 1 |
 
-### License texts (127 distinct texts across 1014 packages)
+### License texts (128 distinct texts across 1017 packages)
 
-#### 1. MIT OR Apache-2.0 (+18 other declarations) — 517 package(s), from `third_party/upstream-licenses/crates/tracel-llvm-bundler@20.1.4-7/LICENSE-MIT`
+#### 1. MIT OR Apache-2.0 (+18 other declarations) — 518 package(s), from `third_party/upstream-licenses/crates/tracel-llvm-bundler@20.1.4-7/LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
-`adler2@2.0.1` (`0BSD OR MIT OR Apache-2.0`), `aes@0.8.4`, `ahash@0.8.12`, `allocator-api2@0.2.21`, `ambient-authority@0.0.2` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `ammonia@4.1.11`, `android_log-sys@0.3.2`, `android_logger@0.15.1`, `anstream@1.0.0`, `anstyle-parse@1.0.0`, `anstyle-query@1.1.5`, `anstyle-wincon@3.0.11`, `anstyle@1.0.14`, `anyhow@1.0.105`, `arc-swap@1.9.3`, `arrayvec@0.7.8`, `ash@0.38.0+1.3.281`, `async-channel@2.5.0` (`Apache-2.0 OR MIT`), `async-executor@1.14.0` (`Apache-2.0 OR MIT`), `async-io@2.6.0` (`Apache-2.0 OR MIT`), `async-lock@3.4.2` (`Apache-2.0 OR MIT`), `async-process@2.5.0` (`Apache-2.0 OR MIT`), `async-recursion@1.1.1`, `async-signal@0.2.14` (`Apache-2.0 OR MIT`), `async-task@4.7.1` (`Apache-2.0 OR MIT`), `async-trait@0.1.89`, `atk-sys@0.18.2` (`MIT`), `atk@0.18.2` (`MIT`), `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `atomic-waker@1.1.2` (`Apache-2.0 OR MIT`), `autocfg@1.5.1` (`Apache-2.0 OR MIT`), `axum@0.8.9` (`MIT`), `bit-set@0.8.0` (`Apache-2.0 OR MIT`), `bit-vec@0.8.0` (`Apache-2.0 OR MIT`), `bitflags@1.3.2` (`MIT/Apache-2.0`), `bitflags@2.13.1`, `bitpacking@0.9.3` (`MIT`), `block-buffer@0.10.4`, `block-padding@0.3.3`, `blocking@1.6.2` (`Apache-2.0 OR MIT`), `brotli@8.0.4` (`BSD-3-Clause AND MIT`), `bumpalo@3.20.3`, `bytecount@0.6.9` (`Apache-2.0/MIT`), `bytes@1.12.1` (`MIT`), `cairo-rs@0.18.5` (`MIT`), `cairo-sys-rs@0.18.2` (`MIT`), `camino@1.2.4`, `cap-primitives@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cap-std@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cargo_metadata@0.19.2` (`MIT`), `cargo-platform@0.1.9`, `cbc@0.1.2`, `cc@1.15.0`, `census@0.4.2` (`MIT`), `cexpr@0.6.0` (`Apache-2.0/MIT`), `cfg-expr@0.15.8`, `cfg-if@1.0.4`, `chacha20@0.10.1`, `cipher@0.4.4`, `clap_builder@4.6.6`, `clap_derive@4.6.4`, `clap_lex@1.1.0`, `clap@4.6.6`, `cmake@0.1.58`, `colorchoice@1.0.5`, `concurrent-queue@2.5.0` (`Apache-2.0 OR MIT`), `const-random-macro@0.1.16`, `const-random@0.1.18`, `constcat@0.6.1`, `cookie@0.18.3`, `core-foundation-sys@0.8.7`, `core-foundation@0.10.1`, `core-foundation@0.9.4`, `core-graphics-types@0.2.0`, `core-graphics@0.25.0`, `cpufeatures@0.2.17`, `cpufeatures@0.3.0`, `critical-section@1.2.0`, `crypto-common@0.1.7`, `ctor-proc-macro@0.0.7` (`Apache-2.0 OR MIT`), `ctor@0.8.0` (`Apache-2.0 OR MIT`), `cudarc@0.17.8`, `dary_heap@0.3.9`, `dbus-secret-service@4.1.0`, `dbus@0.9.12` (`Apache-2.0/MIT`), `defmt-macros@1.1.1`, `defmt-parser@1.0.0`, `defmt@1.1.1`, `deranged@0.5.8`, `diffy@0.5.2`, `digest@0.10.7`, `dirs-sys@0.5.0`, `dirs@6.0.0`, `displaydoc@0.2.6`, `document-features@0.2.12`, `downcast-rs@1.2.1` (`MIT/Apache-2.0`), `downcast-rs@2.0.2`, `dtoa@1.0.11`, `dtor-proc-macro@0.0.6` (`Apache-2.0 OR MIT`), `dtor@0.3.0` (`Apache-2.0 OR MIT`), `dyn-clone@1.0.20`, `either@1.17.0`, `embassy-futures@0.1.2`, `embassy-time-driver@0.2.2`, `embassy-time@0.4.0`, `embedded-hal-async@1.0.0`, `embedded-hal@0.2.7`, `embedded-hal@1.0.0`, `encoding_rs@0.8.35` (`(Apache-2.0 OR MIT) AND BSD-3-Clause`), `endi@1.1.1` (`MIT`), `enum-as-inner@0.6.1` (`MIT/Apache-2.0`), `enumflags2_derive@0.7.12`, `enumflags2@0.7.12`, `enumset_derive@0.15.0` (`MIT/Apache-2.0`), `enumset@1.1.14` (`MIT/Apache-2.0`), `env_filter@0.1.4`, `env_filter@2.0.0`, `env_logger@0.11.11`, `equivalent@1.0.2` (`Apache-2.0 OR MIT`), `erased-serde@0.4.10`, `errno@0.3.14`, `event-listener-strategy@0.5.4` (`Apache-2.0 OR MIT`), `event-listener@5.4.2` (`Apache-2.0 OR MIT`), `fallible-iterator@0.3.0` (`MIT/Apache-2.0`), `fallible-streaming-iterator@0.1.9` (`MIT/Apache-2.0`), `fastrand@2.4.1` (`Apache-2.0 OR MIT`), `fern@0.7.1` (`MIT`), `fid-rs@0.2.0`, `filetime@0.2.29` (`MIT/Apache-2.0`), `find-msvc-tools@0.1.18`, `fixedbitset@0.4.2` (`MIT/Apache-2.0`), `fixedbitset@0.5.7`, `flate2@1.1.11`, `float-ord@0.3.2` (`MIT / Apache-2.0`), `fnv@1.0.7` (`Apache-2.0 / MIT`), `foreign-types-macros@0.2.3` (`MIT/Apache-2.0`), `foreign-types-shared@0.3.1` (`MIT/Apache-2.0`), `foreign-types@0.5.0` (`MIT/Apache-2.0`), `form_urlencoded@1.2.3`, `fs-set-times@0.20.3` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `fs4@0.13.1`, `futures-channel@0.3.32`, `futures-core@0.3.34`, `futures-executor@0.3.32`, `futures-io@0.3.34`, `futures-lite@2.6.1` (`Apache-2.0 OR MIT`), `futures-macro@0.3.34`, `futures-sink@0.3.34`, `futures-task@0.3.34`, `futures-util@0.3.34`, `gdk-pixbuf-sys@0.18.0` (`MIT`), `gdk-pixbuf@0.18.5` (`MIT`), `gdk-sys@0.18.2` (`MIT`), `gdk@0.18.2` (`MIT`), `gdkwayland-sys@0.18.2` (`MIT`), `gdkx11-sys@0.18.2` (`MIT`), `gdkx11@0.18.2` (`MIT`), `getopts@0.2.24`, `getrandom@0.2.17`, `getrandom@0.3.4`, `getrandom@0.4.3`, `gio-sys@0.18.1` (`MIT`), `gio@0.18.4` (`MIT`), `glib-macros@0.18.5` (`MIT`), `glib-sys@0.18.1` (`MIT`), `glib@0.18.5` (`MIT`), `glob@0.3.3`, `glow@0.16.0` (`MIT OR Apache-2.0 OR Zlib`), `gobject-sys@0.18.0` (`MIT`), `gpu-allocator@0.27.0`, `gtk-sys@0.18.2` (`MIT`), `gtk@0.18.2` (`MIT`), `gtk3-macros@0.18.2` (`MIT`), `h2@0.4.15` (`MIT`), `hashbrown@0.12.3`, `hashbrown@0.13.2`, `hashbrown@0.15.5`, `hashbrown@0.16.1`, `hashbrown@0.17.1`, `heck@0.4.1`, `heck@0.5.0`, `hermit-abi@0.5.2`, `hex@0.4.3`, `hkdf@0.12.4`, `hmac@0.12.1`, `html5ever@0.38.0`, `html5ever@0.39.0`, `http-body-util@0.1.4` (`MIT`), `http-body@1.1.0` (`MIT`), `http@1.4.2`, `httparse@1.10.1`, `httpdate@1.0.3`, `hyper-rustls@0.27.9` (`Apache-2.0 OR ISC OR MIT`), `hyper-util@0.1.20` (`MIT`), `hyper@1.10.1` (`MIT`), `iana-time-zone-haiku@0.1.2`, `iana-time-zone@0.1.65`, `idna_adapter@1.2.2` (`Apache-2.0 OR MIT`), `idna@1.1.0`, `indexmap@1.9.3` (`Apache-2.0 OR MIT`), `indexmap@2.15.0` (`Apache-2.0 OR MIT`), `inout@0.1.4`, `inventory@0.3.25`, `io-extras@0.18.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `io-lifetimes@2.0.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `ipnet@2.12.0`, `is_terminal_polyfill@1.70.2`, `itertools@0.13.0`, `itertools@0.14.0`, `itoa@1.0.18`, `jni-sys-macros@0.4.1`, `jni-sys@0.3.1`, `jni-sys@0.4.1`, `jobserver@0.1.35`, `js-sys@0.3.103`, `keyboard-types@0.7.0`, `keyring@3.6.3`, `khronos-egl@6.0.0` (`MIT/Apache-2.0`), `kqueue-sys@1.1.2` (`MIT`), `kqueue@1.2.1` (`MIT`), `lazy_static@1.5.1`, `levenshtein_automata@0.2.1` (`MIT`), `libc@0.2.192`, `libdbus-sys@0.2.7` (`Apache-2.0/MIT`), `liblzma-sys@0.4.7`, `liblzma@0.4.7`, `libsqlite3-sys@0.38.2` (`MIT`), `linux-raw-sys@0.12.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `litrs@1.0.0`, `lock_api@0.4.14`, `log@0.4.35`, `louds-rs@0.7.0`, `lru-slab@0.1.2` (`MIT OR Apache-2.0 OR Zlib`), `maplit@1.0.2` (`MIT/Apache-2.0`), `markup5ever@0.38.0`, `markup5ever@0.39.0`, `maybe-owned@0.3.4`, `md-5@0.10.6`, `memmap2@0.9.11`, `memoffset@0.9.1` (`MIT`), `metal@0.32.0`, `mime@0.3.17`, `minimal-lexical@0.2.1` (`MIT/Apache-2.0`), `mio@1.2.6` (`MIT`), `murmurhash32@0.4.0` (`MIT`), `nb@0.1.3`, `nb@1.1.0`, `new_debug_unreachable@1.0.6` (`MIT`), `no_std_io2@0.9.4` (`Apache-2.0 OR MIT`), `nom@7.1.3` (`MIT`), `nom@8.0.0` (`MIT`), `notify-types@2.1.0`, `num_cpus@1.17.0`, `num_enum_derive@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_enum@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_threads@0.1.7`, `num-bigint@0.4.8`, `num-complex@0.4.6`, `num-conv@0.2.2`, `num-integer@0.1.46`, `num-iter@0.1.46`, `num-rational@0.4.2`, `num-traits@0.2.19`, `num@0.4.3`, `once_cell_polyfill@1.70.2`, `once_cell@1.21.4`, `oneshot@0.1.13`, `openssl-probe@0.2.1`, `ordered-float@4.6.0` (`MIT`), `ordered-float@5.3.0` (`MIT`), `ordered-stream@0.2.0`, `ownedbytes@0.9.0` (`MIT`), `page_size@0.6.0` (`MIT/Apache-2.0`), `pango-sys@0.18.0` (`MIT`), `pango@0.18.3` (`MIT`), `parking_lot_core@0.9.12`, `parking_lot@0.12.5`, `parking@2.2.1` (`Apache-2.0 OR MIT`), `paste@1.0.15`, `percent-encoding@2.3.2`, `petgraph@0.6.5`, `petgraph@0.8.3`, `pin-project-lite@0.2.17` (`Apache-2.0 OR MIT`), `piper@0.2.5`, `pkg-config@0.3.33`, `plist@1.10.0` (`MIT`), `png@0.17.16`, `png@0.18.1`, `polling@3.11.0` (`Apache-2.0 OR MIT`), `portable-atomic-util@0.2.7` (`Apache-2.0 OR MIT`), `portable-atomic@1.14.0` (`Apache-2.0 OR MIT`), `powerfmt@0.2.0`, `ppv-lite86@0.2.21`, `presser@0.3.1`, `prettyplease@0.2.37`, `prettyplease@0.3.0`, `proc-macro-crate@1.3.1`, `proc-macro-crate@2.0.2`, `proc-macro-crate@3.5.0`, `proc-macro2@1.0.106`, `quick-error@2.0.1` (`MIT/Apache-2.0`), `quinn-proto@0.11.16`, `quinn-udp@0.5.15`, `quinn@0.11.11`, `quote@1.0.46`, `rand_chacha@0.3.1`, `rand_chacha@0.9.0`, `rand_core@0.10.1`, `rand_core@0.6.4`, `rand_core@0.9.5`, `rand_distr@0.5.1`, `rand_pcg@0.10.2`, `rand@0.10.2`, `rand@0.8.7`, `rand@0.9.5`, `rangemap@1.7.1` (`MIT/Apache-2.0`), `rawpointer@0.2.1` (`MIT/Apache-2.0`), `rayon-core@1.13.0`, `rayon@1.12.0`, `ref-cast-impl@1.0.25`, `ref-cast@1.0.25`, `regex-automata@0.4.19`, `regex-syntax@0.8.12`, `regex@1.13.2`, `renderdoc-sys@1.1.0`, `reqwest@0.12.28`, `reqwest@0.13.5`, `rle-decode-fast@1.0.3`, `rs-conllu@0.3.0`, `rusqlite@0.40.2` (`MIT`), `rustc_version@0.4.1`, `rustc-hash@1.1.0` (`Apache-2.0/MIT`), `rustc-hash@2.1.5` (`Apache-2.0 OR MIT`), `rustix-linux-procfs@0.1.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustix@1.1.7` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustls-native-certs@0.8.4` (`Apache-2.0 OR ISC OR MIT`), `rustls-pki-types@1.15.0`, `rustls@0.23.49` (`Apache-2.0 OR ISC OR MIT`), `rustversion@1.0.23`, `schannel@0.1.29` (`MIT`), `scopeguard@1.2.0`, `secret-service@4.0.0`, `semver@1.0.28`, `seq-macro@0.3.6`, `serde_bytes@0.11.19`, `serde_core@1.0.230`, `serde_derive_internals@0.29.1`, `serde_derive_internals@0.30.0`, `serde_derive@1.0.230`, `serde_json@1.0.157`, `serde_path_to_error@0.1.20`, `serde_repr@0.1.20`, `serde_spanned@0.6.9`, `serde_spanned@1.1.1`, `serde_urlencoded@0.7.1` (`MIT/Apache-2.0`), `serde_with_macros@3.21.0`, `serde_with@3.21.0`, `serde-tuple-vec-map@1.0.1` (`MIT`), `serde-untagged@0.1.9`, `serde@1.0.230`, `servo_arc@0.4.3`, `sha1@0.10.7`, `sha2@0.10.9`, `sharded-slab@0.1.7` (`MIT`), `shared_library@0.1.9` (`Apache-2.0/MIT`), `shell-words@1.1.1` (`MIT/Apache-2.0`), `signal-hook-registry@1.4.8`, `simd_cesu8@1.2.0` (`Apache-2.0 OR MIT`), `slab@0.4.12` (`MIT`), `slug@0.1.6` (`MIT/Apache-2.0`), `smallvec@1.16.7`, `socket2@0.6.5`, `softbuffer@0.4.8`, `stable_deref_trait@1.2.1`, `stable-vec@0.4.2` (`MIT/Apache-2.0`), `string_cache_codegen@0.6.1`, `string_cache@0.9.0`, `stringprep@0.1.5` (`MIT/Apache-2.0`), `swift-rs@1.0.7`, `syn@1.0.109`, `syn@2.0.119`, `syn@3.0.10`, `synstructure@0.13.2` (`MIT`), `system-configuration-sys@0.6.0`, `system-configuration@0.7.0`, `system-deps@6.2.2`, `tantivy-bitpacker@0.27.0` (`MIT`), `tantivy-columnar@0.27.0` (`MIT`), `tantivy-common@0.27.0` (`MIT`), `tantivy-query-grammar@0.27.0` (`MIT`), `tantivy-sstable@0.27.0` (`MIT`), `tantivy-stacker@0.27.0` (`MIT`), `tantivy-tokenizer-api@0.7.0` (`MIT`), `tantivy@0.27.0` (`MIT`), `tar@0.4.47`, `tempfile@3.27.0`, `tendril@0.5.1`, `thiserror-impl@1.0.69`, `thiserror-impl@2.0.18`, `thiserror@1.0.69`, `thiserror@2.0.18`, `thread_local@1.1.10`, `time-core@0.1.9`, `time-macros@0.2.31`, `time@0.3.53`, `tinyvec@1.12.0` (`Zlib OR Apache-2.0 OR MIT`), `tokio-rustls@0.26.4`, `tokio-tungstenite@0.29.0` (`MIT`), `toml_datetime@0.6.3`, `toml_datetime@0.7.5+spec-1.1.0`, `toml_datetime@1.1.1+spec-1.1.0`, `toml_edit@0.19.15`, `toml_edit@0.20.2`, `toml_edit@0.25.13+spec-1.1.0`, `toml_parser@1.1.2+spec-1.1.0`, `toml_writer@1.1.2+spec-1.1.0`, `toml@0.8.2`, `toml@0.9.12+spec-1.1.0`, `toml@1.1.3+spec-1.1.0`, `tower-http@0.6.11` (`MIT`), `tower-layer@0.3.3` (`MIT`), `tower-service@0.3.3` (`MIT`), `tower@0.5.3` (`MIT`), `tracel-llvm-bundler@20.1.4-7`, `tracel-llvm@20.1.4-7`, `tracel-mlir-rs-macros@20.1.4-7` (`Apache-2.0`), `tracel-mlir-rs@20.1.4-7` (`Apache-2.0`), `tracel-mlir-sys@20.1.4-7` (`MIT`), `tracel-tblgen-rs@20.1.4-7`, `tracing-attributes@0.1.32` (`MIT`), `tracing-core@0.1.36` (`MIT`), `tracing-subscriber@0.3.24` (`MIT`), `tracing@0.1.45` (`MIT`), `trash@5.4.2` (`MIT`), `trie-rs@0.4.2`, `try-lock@0.2.5` (`MIT`), `ttf-parser@0.25.1`, `tungstenite@0.29.0`, `typed-path@0.12.3`, `typed-path@0.13.0`, `typeid@1.0.3`, `typetag-impl@0.2.23`, `typetag@0.2.23`, `unic-char-property@0.9.0` (`MIT/Apache-2.0`), `unic-char-range@0.9.0` (`MIT/Apache-2.0`), `unic-common@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-ident@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-version@0.9.0` (`MIT/Apache-2.0`), `unicase@2.9.0`, `unicode_categories@0.1.1`, `unicode-bidi@0.3.18`, `unicode-ident@1.0.24` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-normalization@0.1.26` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-properties@0.1.4` (`MIT/Apache-2.0`), `unicode-segmentation@1.14.0`, `unicode-width@0.2.2`, `unicode-xid@0.2.6`, `unindent@0.2.4`, `unwrap-infallible@1.0.0`, `url@2.5.9`, `urlencoding@2.1.3` (`MIT`), `utf8_iter@1.0.4` (`Apache-2.0 OR MIT`), `utf8parse@0.2.2` (`Apache-2.0 OR MIT`), `uuid@1.30.0` (`Apache-2.0 OR MIT`), `vcpkg@0.2.15` (`MIT/Apache-2.0`), `version-compare@0.2.1` (`MIT`), `void@1.0.2` (`MIT`), `want@0.3.1` (`MIT`), `wasi@0.11.1+wasi-snapshot-preview1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasip2@1.0.4+wasi-0.2.12` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasm-bindgen-futures@0.4.76`, `wasm-bindgen-macro-support@0.2.126`, `wasm-bindgen-macro@0.2.126`, `wasm-bindgen-shared@0.2.126`, `wasm-bindgen@0.2.126`, `wasm-streams@0.5.0`, `wayland-backend@0.3.15` (`MIT`), `wayland-client@0.31.14` (`MIT`), `wayland-protocols-wlr@0.3.12` (`MIT`), `wayland-protocols@0.32.13` (`MIT`), `wayland-scanner@0.31.10` (`MIT`), `wayland-sys@0.31.11` (`MIT`), `web_atoms@0.2.5`, `web-sys@0.3.103`, `winapi-i686-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi-x86_64-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi@0.3.9` (`MIT/Apache-2.0`), `winnow@0.5.40` (`MIT`), `winnow@0.7.15` (`MIT`), `winnow@1.0.4` (`MIT`), `winreg@0.10.1` (`MIT`), `winreg@0.56.0` (`MIT`), `wit-bindgen@0.57.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wl-clipboard-rs@0.9.3` (`MIT/Apache-2.0`), `x11-dl@2.21.0` (`MIT`), `x11@2.21.0` (`MIT`), `x11rb-protocol@0.13.2`, `x11rb@0.13.2`, `xattr@1.6.1`, `xdg-home@1.3.0` (`MIT`), `zbus_macros@4.4.0` (`MIT`), `zbus_macros@5.17.0` (`MIT`), `zbus_names@3.0.0` (`MIT`), `zbus_names@4.3.3` (`MIT`), `zbus@4.4.0` (`MIT`), `zbus@5.17.0` (`MIT`), `zerocopy-derive@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zerocopy@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zeroize_derive@1.5.0` (`Apache-2.0 OR MIT`), `zeroize@1.9.0` (`Apache-2.0 OR MIT`), `zmij@1.0.23` (`MIT`), `zvariant_derive@4.2.0` (`MIT`), `zvariant_derive@5.13.0` (`MIT`), `zvariant_utils@2.1.0` (`MIT`), `zvariant_utils@3.5.0` (`MIT`), `zvariant@4.2.0` (`MIT`), `zvariant@5.13.0` (`MIT`)
+`adler2@2.0.1` (`0BSD OR MIT OR Apache-2.0`), `aes@0.8.4`, `ahash@0.8.12`, `allocator-api2@0.2.21`, `ambient-authority@0.0.2` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `ammonia@4.1.11`, `android_log-sys@0.3.2`, `android_logger@0.15.1`, `anstream@1.0.0`, `anstyle-parse@1.0.0`, `anstyle-query@1.1.5`, `anstyle-wincon@3.0.11`, `anstyle@1.0.14`, `anyhow@1.0.105`, `arc-swap@1.9.3`, `arrayvec@0.7.8`, `ash@0.38.0+1.3.281`, `async-channel@2.5.0` (`Apache-2.0 OR MIT`), `async-executor@1.14.0` (`Apache-2.0 OR MIT`), `async-io@2.6.0` (`Apache-2.0 OR MIT`), `async-lock@3.4.2` (`Apache-2.0 OR MIT`), `async-process@2.5.0` (`Apache-2.0 OR MIT`), `async-recursion@1.1.1`, `async-signal@0.2.14` (`Apache-2.0 OR MIT`), `async-task@4.7.1` (`Apache-2.0 OR MIT`), `async-trait@0.1.89`, `atk-sys@0.18.2` (`MIT`), `atk@0.18.2` (`MIT`), `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `atomic-waker@1.1.2` (`Apache-2.0 OR MIT`), `autocfg@1.5.1` (`Apache-2.0 OR MIT`), `axum@0.8.9` (`MIT`), `bit-set@0.8.0` (`Apache-2.0 OR MIT`), `bit-vec@0.8.0` (`Apache-2.0 OR MIT`), `bitflags@1.3.2` (`MIT/Apache-2.0`), `bitflags@2.13.1`, `bitpacking@0.9.3` (`MIT`), `block-buffer@0.10.4`, `block-padding@0.3.3`, `blocking@1.6.2` (`Apache-2.0 OR MIT`), `brotli@8.0.4` (`BSD-3-Clause AND MIT`), `bumpalo@3.20.3`, `bytecount@0.6.9` (`Apache-2.0/MIT`), `bytes@1.12.1` (`MIT`), `cairo-rs@0.18.5` (`MIT`), `cairo-sys-rs@0.18.2` (`MIT`), `camino@1.2.4`, `cap-primitives@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cap-std@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cargo_metadata@0.19.2` (`MIT`), `cargo-platform@0.1.9`, `cbc@0.1.2`, `cc@1.16.0`, `census@0.4.2` (`MIT`), `cexpr@0.6.0` (`Apache-2.0/MIT`), `cfg-expr@0.15.8`, `cfg-if@1.0.4`, `chacha20@0.10.1`, `cipher@0.4.4`, `clap_builder@4.6.6`, `clap_derive@4.6.4`, `clap_lex@1.1.0`, `clap@4.6.6`, `cmake@0.1.58`, `colorchoice@1.0.5`, `concurrent-queue@2.5.0` (`Apache-2.0 OR MIT`), `const-random-macro@0.1.16`, `const-random@0.1.18`, `constcat@0.6.1`, `cookie@0.18.3`, `core-foundation-sys@0.8.7`, `core-foundation@0.10.1`, `core-foundation@0.9.4`, `core-graphics-types@0.2.0`, `core-graphics@0.25.0`, `cpufeatures@0.2.17`, `cpufeatures@0.3.0`, `critical-section@1.2.0`, `crypto-common@0.1.7`, `ctor-proc-macro@0.0.7` (`Apache-2.0 OR MIT`), `ctor@0.8.0` (`Apache-2.0 OR MIT`), `cudarc@0.17.8`, `dary_heap@0.3.9`, `dbus-secret-service@4.1.0`, `dbus@0.9.12` (`Apache-2.0/MIT`), `defmt-macros@1.1.1`, `defmt-parser@1.0.0`, `defmt@1.1.1`, `deranged@0.5.8`, `diffy@0.5.2`, `digest@0.10.7`, `dirs-sys@0.5.0`, `dirs@6.0.0`, `displaydoc@0.2.6`, `document-features@0.2.12`, `downcast-rs@1.2.1` (`MIT/Apache-2.0`), `downcast-rs@2.0.2`, `dtoa@1.0.11`, `dtor-proc-macro@0.0.6` (`Apache-2.0 OR MIT`), `dtor@0.3.0` (`Apache-2.0 OR MIT`), `dyn-clone@1.0.20`, `either@1.17.0`, `embassy-futures@0.1.2`, `embassy-time-driver@0.2.2`, `embassy-time@0.4.0`, `embedded-hal-async@1.0.0`, `embedded-hal@0.2.7`, `embedded-hal@1.0.0`, `encoding_rs@0.8.35` (`(Apache-2.0 OR MIT) AND BSD-3-Clause`), `endi@1.1.1` (`MIT`), `enum-as-inner@0.6.1` (`MIT/Apache-2.0`), `enumflags2_derive@0.7.12`, `enumflags2@0.7.12`, `enumset_derive@0.15.0` (`MIT/Apache-2.0`), `enumset@1.1.14` (`MIT/Apache-2.0`), `env_filter@0.1.4`, `env_filter@2.0.0`, `env_logger@0.11.11`, `equivalent@1.0.2` (`Apache-2.0 OR MIT`), `erased-serde@0.4.10`, `errno@0.3.14`, `event-listener-strategy@0.5.4` (`Apache-2.0 OR MIT`), `event-listener@5.4.2` (`Apache-2.0 OR MIT`), `fallible-iterator@0.3.0` (`MIT/Apache-2.0`), `fallible-streaming-iterator@0.1.9` (`MIT/Apache-2.0`), `fastrand@2.4.1` (`Apache-2.0 OR MIT`), `fern@0.7.1` (`MIT`), `fid-rs@0.2.0`, `filetime@0.2.29` (`MIT/Apache-2.0`), `find-msvc-tools@0.1.18`, `fixedbitset@0.4.2` (`MIT/Apache-2.0`), `fixedbitset@0.5.7`, `flate2@1.2.0`, `float-ord@0.3.2` (`MIT / Apache-2.0`), `fnv@1.0.7` (`Apache-2.0 / MIT`), `foreign-types-macros@0.2.3` (`MIT/Apache-2.0`), `foreign-types-shared@0.3.1` (`MIT/Apache-2.0`), `foreign-types@0.5.0` (`MIT/Apache-2.0`), `form_urlencoded@1.2.3`, `fs-set-times@0.20.3` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `fs4@0.13.1`, `futures-channel@0.3.32`, `futures-core@0.3.34`, `futures-executor@0.3.32`, `futures-io@0.3.34`, `futures-lite@2.6.1` (`Apache-2.0 OR MIT`), `futures-macro@0.3.34`, `futures-sink@0.3.34`, `futures-task@0.3.34`, `futures-util@0.3.34`, `gdk-pixbuf-sys@0.18.0` (`MIT`), `gdk-pixbuf@0.18.5` (`MIT`), `gdk-sys@0.18.2` (`MIT`), `gdk@0.18.2` (`MIT`), `gdkwayland-sys@0.18.2` (`MIT`), `gdkx11-sys@0.18.2` (`MIT`), `gdkx11@0.18.2` (`MIT`), `getopts@0.2.24`, `getrandom@0.2.17`, `getrandom@0.3.4`, `getrandom@0.4.3`, `gio-sys@0.18.1` (`MIT`), `gio@0.18.4` (`MIT`), `glib-macros@0.18.5` (`MIT`), `glib-sys@0.18.1` (`MIT`), `glib@0.18.5` (`MIT`), `glob@0.3.3`, `glow@0.16.0` (`MIT OR Apache-2.0 OR Zlib`), `gobject-sys@0.18.0` (`MIT`), `gpu-allocator@0.27.0`, `gtk-sys@0.18.2` (`MIT`), `gtk@0.18.2` (`MIT`), `gtk3-macros@0.18.2` (`MIT`), `h2@0.4.15` (`MIT`), `hashbrown@0.12.3`, `hashbrown@0.13.2`, `hashbrown@0.15.5`, `hashbrown@0.16.1`, `hashbrown@0.17.1`, `heck@0.4.1`, `heck@0.5.0`, `hermit-abi@0.5.2`, `hex@0.4.3`, `hkdf@0.12.4`, `hmac@0.12.1`, `html5ever@0.38.0`, `html5ever@0.39.0`, `http-body-util@0.1.4` (`MIT`), `http-body@1.1.0` (`MIT`), `http@1.4.2`, `httparse@1.10.1`, `httpdate@1.0.3`, `hyper-rustls@0.27.9` (`Apache-2.0 OR ISC OR MIT`), `hyper-util@0.1.20` (`MIT`), `hyper@1.10.1` (`MIT`), `iana-time-zone-haiku@0.1.2`, `iana-time-zone@0.1.65`, `idna_adapter@1.2.2` (`Apache-2.0 OR MIT`), `idna@1.1.0`, `indexmap@1.9.3` (`Apache-2.0 OR MIT`), `indexmap@2.15.0` (`Apache-2.0 OR MIT`), `inout@0.1.4`, `inventory@0.3.25`, `io-extras@0.18.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `io-lifetimes@2.0.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `ipnet@2.12.0`, `is_terminal_polyfill@1.70.2`, `itertools@0.13.0`, `itertools@0.14.0`, `itoa@1.0.18`, `jni-sys-macros@0.4.1`, `jni-sys@0.3.1`, `jni-sys@0.4.1`, `jobserver@0.1.35`, `js-sys@0.3.103`, `keyboard-types@0.7.0`, `keyring@3.6.3`, `khronos-egl@6.0.0` (`MIT/Apache-2.0`), `kqueue-sys@1.1.2` (`MIT`), `kqueue@1.2.1` (`MIT`), `lazy_static@1.5.1`, `levenshtein_automata@0.2.1` (`MIT`), `libc@0.2.192`, `libdbus-sys@0.2.7` (`Apache-2.0/MIT`), `liblzma-sys@0.4.7`, `liblzma@0.4.7`, `libsqlite3-sys@0.38.2` (`MIT`), `linux-raw-sys@0.12.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `litrs@1.0.0`, `lock_api@0.4.14`, `log@0.4.35`, `louds-rs@0.7.0`, `lru-slab@0.1.2` (`MIT OR Apache-2.0 OR Zlib`), `maplit@1.0.2` (`MIT/Apache-2.0`), `markup5ever@0.38.0`, `markup5ever@0.39.0`, `maybe-owned@0.3.4`, `md-5@0.10.6`, `memmap2@0.9.11`, `memoffset@0.9.1` (`MIT`), `metal@0.32.0`, `mime@0.3.17`, `minimal-lexical@0.2.1` (`MIT/Apache-2.0`), `mio@1.2.6` (`MIT`), `murmurhash32@0.4.0` (`MIT`), `nb@0.1.3`, `nb@1.1.0`, `new_debug_unreachable@1.0.6` (`MIT`), `no_std_io2@0.9.4` (`Apache-2.0 OR MIT`), `nom@7.1.3` (`MIT`), `nom@8.0.0` (`MIT`), `notify-types@2.1.0`, `num_cpus@1.17.0`, `num_enum_derive@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_enum@0.7.6` (`BSD-3-Clause OR MIT OR Apache-2.0`), `num_threads@0.1.7`, `num-bigint@0.4.8`, `num-complex@0.4.6`, `num-conv@0.2.2`, `num-integer@0.1.46`, `num-iter@0.1.46`, `num-rational@0.4.2`, `num-traits@0.2.19`, `num@0.4.3`, `once_cell_polyfill@1.70.2`, `once_cell@1.21.4`, `oneshot@0.1.13`, `openssl-probe@0.2.1`, `ordered-float@4.6.0` (`MIT`), `ordered-float@5.3.0` (`MIT`), `ordered-stream@0.2.0`, `ownedbytes@0.9.0` (`MIT`), `page_size@0.6.0` (`MIT/Apache-2.0`), `pango-sys@0.18.0` (`MIT`), `pango@0.18.3` (`MIT`), `parking_lot_core@0.9.12`, `parking_lot@0.12.5`, `parking@2.2.1` (`Apache-2.0 OR MIT`), `paste@1.0.15`, `percent-encoding@2.3.2`, `petgraph@0.6.5`, `petgraph@0.8.3`, `pin-project-lite@0.2.17` (`Apache-2.0 OR MIT`), `piper@0.2.5`, `pkg-config@0.3.33`, `plist@1.10.0` (`MIT`), `png@0.17.16`, `png@0.18.1`, `polling@3.11.0` (`Apache-2.0 OR MIT`), `portable-atomic-util@0.2.7` (`Apache-2.0 OR MIT`), `portable-atomic@1.14.0` (`Apache-2.0 OR MIT`), `powerfmt@0.2.0`, `ppv-lite86@0.2.21`, `presser@0.3.1`, `prettyplease@0.2.37`, `prettyplease@0.3.0`, `proc-macro-crate@1.3.1`, `proc-macro-crate@2.0.2`, `proc-macro-crate@3.5.0`, `proc-macro2@1.0.106`, `quick-error@2.0.1` (`MIT/Apache-2.0`), `quinn-proto@0.11.16`, `quinn-udp@0.5.15`, `quinn@0.11.11`, `quote@1.0.46`, `rand_chacha@0.3.1`, `rand_chacha@0.9.0`, `rand_core@0.10.1`, `rand_core@0.6.4`, `rand_core@0.9.5`, `rand_distr@0.5.1`, `rand_pcg@0.10.2`, `rand@0.10.2`, `rand@0.8.7`, `rand@0.9.5`, `rangemap@1.7.1` (`MIT/Apache-2.0`), `rawpointer@0.2.1` (`MIT/Apache-2.0`), `rayon-core@1.13.0`, `rayon@1.12.0`, `ref-cast-impl@1.0.25`, `ref-cast@1.0.25`, `regex-automata@0.4.19`, `regex-syntax@0.8.12`, `regex@1.13.2`, `renderdoc-sys@1.1.0`, `reqwest@0.12.28`, `reqwest@0.13.5`, `rle-decode-fast@1.0.3`, `rs-conllu@0.3.0`, `rusqlite@0.40.2` (`MIT`), `rustc_version@0.4.1`, `rustc-hash@1.1.0` (`Apache-2.0/MIT`), `rustc-hash@2.1.5` (`Apache-2.0 OR MIT`), `rustix-linux-procfs@0.1.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustix@1.1.7` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustls-native-certs@0.8.4` (`Apache-2.0 OR ISC OR MIT`), `rustls-pki-types@1.15.0`, `rustls@0.23.49` (`Apache-2.0 OR ISC OR MIT`), `rustversion@1.0.23`, `schannel@0.1.29` (`MIT`), `scopeguard@1.2.0`, `secret-service@4.0.0`, `semver@1.0.28`, `seq-macro@0.3.6`, `serde_bytes@0.11.19`, `serde_core@1.0.230`, `serde_derive_internals@0.29.1`, `serde_derive_internals@0.30.0`, `serde_derive@1.0.230`, `serde_json@1.0.157`, `serde_path_to_error@0.1.20`, `serde_repr@0.1.20`, `serde_spanned@0.6.9`, `serde_spanned@1.1.1`, `serde_urlencoded@0.7.1` (`MIT/Apache-2.0`), `serde_with_macros@3.21.0`, `serde_with@3.21.0`, `serde-tuple-vec-map@1.0.1` (`MIT`), `serde-untagged@0.1.9`, `serde@1.0.230`, `servo_arc@0.4.3`, `sha1@0.10.7`, `sha2@0.10.9`, `sharded-slab@0.1.7` (`MIT`), `shared_library@0.1.9` (`Apache-2.0/MIT`), `shell-words@1.1.1` (`MIT/Apache-2.0`), `signal-hook-registry@1.4.8`, `simd_cesu8@1.2.0` (`Apache-2.0 OR MIT`), `slab@0.4.12` (`MIT`), `slug@0.1.6` (`MIT/Apache-2.0`), `smallvec@1.16.7`, `socket2@0.6.5`, `softbuffer@0.4.8`, `stable_deref_trait@1.2.1`, `stable-vec@0.4.2` (`MIT/Apache-2.0`), `string_cache_codegen@0.6.1`, `string_cache@0.9.0`, `stringprep@0.1.5` (`MIT/Apache-2.0`), `swift-rs@1.0.7`, `syn@1.0.109`, `syn@2.0.119`, `syn@3.0.10`, `synstructure@0.13.2` (`MIT`), `system-configuration-sys@0.6.0`, `system-configuration@0.7.0`, `system-deps@6.2.2`, `tantivy-bitpacker@0.27.0` (`MIT`), `tantivy-columnar@0.27.0` (`MIT`), `tantivy-common@0.27.0` (`MIT`), `tantivy-query-grammar@0.27.0` (`MIT`), `tantivy-sstable@0.27.0` (`MIT`), `tantivy-stacker@0.27.0` (`MIT`), `tantivy-tokenizer-api@0.7.0` (`MIT`), `tantivy@0.27.0` (`MIT`), `tar@0.4.47`, `tempfile@3.27.0`, `tendril@0.5.1`, `thiserror-impl@1.0.69`, `thiserror-impl@2.0.18`, `thiserror@1.0.69`, `thiserror@2.0.18`, `thread_local@1.1.10`, `time-core@0.1.9`, `time-macros@0.2.31`, `time@0.3.53`, `tinyvec@1.12.0` (`Zlib OR Apache-2.0 OR MIT`), `tokio-rustls@0.26.4`, `tokio-tungstenite@0.29.0` (`MIT`), `toml_datetime@0.6.3`, `toml_datetime@0.7.5+spec-1.1.0`, `toml_datetime@1.1.1+spec-1.1.0`, `toml_edit@0.19.15`, `toml_edit@0.20.2`, `toml_edit@0.25.13+spec-1.1.0`, `toml_parser@1.1.2+spec-1.1.0`, `toml_writer@1.1.2+spec-1.1.0`, `toml@0.8.2`, `toml@0.9.12+spec-1.1.0`, `toml@1.1.3+spec-1.1.0`, `tower-http@0.6.11` (`MIT`), `tower-layer@0.3.3` (`MIT`), `tower-service@0.3.3` (`MIT`), `tower@0.5.3` (`MIT`), `tracel-llvm-bundler@20.1.4-7`, `tracel-llvm@20.1.4-7`, `tracel-mlir-rs-macros@20.1.4-7` (`Apache-2.0`), `tracel-mlir-rs@20.1.4-7` (`Apache-2.0`), `tracel-mlir-sys@20.1.4-7` (`MIT`), `tracel-tblgen-rs@20.1.4-7`, `tracing-attributes@0.1.32` (`MIT`), `tracing-core@0.1.36` (`MIT`), `tracing-subscriber@0.3.24` (`MIT`), `tracing@0.1.45` (`MIT`), `trash@5.4.2` (`MIT`), `trie-rs@0.4.2`, `try-lock@0.2.5` (`MIT`), `ttf-parser@0.25.1`, `tungstenite@0.29.0`, `typed-path@0.12.3`, `typed-path@0.13.0`, `typeid@1.0.3`, `typetag-impl@0.2.23`, `typetag@0.2.23`, `unic-char-property@0.9.0` (`MIT/Apache-2.0`), `unic-char-range@0.9.0` (`MIT/Apache-2.0`), `unic-common@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-ident@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-version@0.9.0` (`MIT/Apache-2.0`), `unicase@2.9.0`, `unicode_categories@0.1.1`, `unicode-bidi@0.3.18`, `unicode-ident@1.0.24` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-normalization@0.1.26` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-properties@0.1.4` (`MIT/Apache-2.0`), `unicode-segmentation@1.14.0`, `unicode-width@0.2.2`, `unicode-xid@0.2.6`, `unindent@0.2.4`, `unwrap-infallible@1.0.0`, `url@2.5.9`, `urlencoding@2.1.3` (`MIT`), `utf8_iter@1.0.4` (`Apache-2.0 OR MIT`), `utf8parse@0.2.2` (`Apache-2.0 OR MIT`), `uuid@1.30.0` (`Apache-2.0 OR MIT`), `vcpkg@0.2.15` (`MIT/Apache-2.0`), `version-compare@0.2.1` (`MIT`), `void@1.0.2` (`MIT`), `want@0.3.1` (`MIT`), `wasi@0.11.1+wasi-snapshot-preview1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasip2@1.0.4+wasi-0.2.12` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasm-bindgen-futures@0.4.76`, `wasm-bindgen-macro-support@0.2.126`, `wasm-bindgen-macro@0.2.126`, `wasm-bindgen-shared@0.2.126`, `wasm-bindgen@0.2.126`, `wasm-streams@0.5.0`, `wayland-backend@0.3.15` (`MIT`), `wayland-client@0.31.14` (`MIT`), `wayland-protocols-wlr@0.3.12` (`MIT`), `wayland-protocols@0.32.13` (`MIT`), `wayland-scanner@0.31.10` (`MIT`), `wayland-sys@0.31.11` (`MIT`), `web_atoms@0.2.5`, `web-sys@0.3.103`, `winapi-i686-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi-x86_64-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi@0.3.9` (`MIT/Apache-2.0`), `winnow@0.5.40` (`MIT`), `winnow@0.7.15` (`MIT`), `winnow@1.0.4` (`MIT`), `winreg@0.10.1` (`MIT`), `winreg@0.56.0` (`MIT`), `wit-bindgen@0.57.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wl-clipboard-rs@0.9.3` (`MIT/Apache-2.0`), `x11-dl@2.21.0` (`MIT`), `x11@2.21.0` (`MIT`), `x11rb-protocol@0.13.2`, `x11rb@0.13.2`, `xattr@1.6.1`, `xdg-home@1.3.0` (`MIT`), `zbus_macros@4.4.0` (`MIT`), `zbus_macros@5.19.1` (`MIT`), `zbus_names@3.0.0` (`MIT`), `zbus_names@4.3.5` (`MIT`), `zbus@4.4.0` (`MIT`), `zbus@5.19.1` (`MIT`), `zcheapstr@1.4.0` (`MIT`), `zerocopy-derive@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zerocopy@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zeroize_derive@1.5.0` (`Apache-2.0 OR MIT`), `zeroize@1.9.0` (`Apache-2.0 OR MIT`), `zmij@1.0.23` (`MIT`), `zvariant_derive@4.2.0` (`MIT`), `zvariant_derive@5.15.1` (`MIT`), `zvariant_utils@2.1.0` (`MIT`), `zvariant_utils@4.2.0` (`MIT`), `zvariant@4.2.0` (`MIT`), `zvariant@5.15.1` (`MIT`)
 
 </details>
 
-Copyright notices (185):
+Copyright notices (186):
 
 ```text
 (C) Copyright 2016 Jethro G. Beekman
@@ -11168,6 +11169,7 @@ Copyright (c) 2024 The lru-slab Developers
 Copyright (c) 2024 Thom Chiovoloni
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
 Copyright (c) 2024 by Quickwit Inc.
+Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
 Copyright (c) Embassy project contributors
 Copyright (c) Ferrous Systems
 Copyright (c) Individual contributors
@@ -11223,7 +11225,7 @@ DEALINGS IN THE SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`aes@0.8.4`, `ahash@0.8.12`, `ambient-authority@0.0.2` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `arc-swap@1.9.3`, `arrayvec@0.7.8`, `async-channel@2.5.0` (`Apache-2.0 OR MIT`), `async-executor@1.14.0` (`Apache-2.0 OR MIT`), `async-io@2.6.0` (`Apache-2.0 OR MIT`), `async-lock@3.4.2` (`Apache-2.0 OR MIT`), `async-process@2.5.0` (`Apache-2.0 OR MIT`), `async-recursion@1.1.1`, `async-signal@0.2.14` (`Apache-2.0 OR MIT`), `async-task@4.7.1` (`Apache-2.0 OR MIT`), `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `atomic-waker@1.1.2` (`Apache-2.0 OR MIT`), `autocfg@1.5.1` (`Apache-2.0 OR MIT`), `base64@0.21.7`, `base64@0.22.1`, `base64@0.23.1`, `bit-set@0.8.0` (`Apache-2.0 OR MIT`), `bit-vec@0.8.0` (`Apache-2.0 OR MIT`), `bitflags@1.3.2` (`MIT/Apache-2.0`), `bitflags@2.13.1`, `block-buffer@0.10.4`, `block-padding@0.3.3`, `blocking@1.6.2` (`Apache-2.0 OR MIT`), `bs58@0.5.1` (`MIT/Apache-2.0`), `bstr@1.12.1`, `bumpalo@3.20.3`, `burn-autodiff@0.19.1`, `burn-candle@0.19.1`, `burn-common@0.19.1`, `burn-core@0.19.1`, `burn-cubecl-fusion@0.19.1`, `burn-cubecl@0.19.1`, `burn-cuda@0.19.1`, `burn-derive@0.19.1`, `burn-fusion@0.19.1`, `burn-ir@0.19.1`, `burn-ndarray@0.19.1`, `burn-nn@0.19.1`, `burn-optim@0.19.1`, `burn-rocm@0.19.1`, `burn-router@0.19.1`, `burn-store@0.19.1`, `burn-tensor@0.19.1`, `burn-wgpu@0.19.1`, `burn@0.19.1`, `camino@1.2.4`, `candle-core@0.9.2`, `cap-primitives@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cap-std@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cbc@0.1.2`, `cc@1.15.0`, `cexpr@0.6.0` (`Apache-2.0/MIT`), `cfg-expr@0.15.8`, `cfg-if@1.0.4`, `chacha20@0.10.1`, `cipher@0.4.4`, `clang-sys@1.9.1` (`Apache-2.0`), `cmake@0.1.58`, `codespan-reporting@0.12.0` (`Apache-2.0`), `concurrent-queue@2.5.0` (`Apache-2.0 OR MIT`), `const-random-macro@0.1.16`, `const-random@0.1.18`, `constcat@0.6.1`, `cookie@0.18.3`, `core-foundation-sys@0.8.7`, `core-foundation@0.10.1`, `core-foundation@0.9.4`, `core-graphics-types@0.2.0`, `core-graphics@0.25.0`, `cpufeatures@0.2.17`, `cpufeatures@0.3.0`, `critical-section@1.2.0`, `crossbeam-channel@0.5.16`, `crossbeam-deque@0.8.7`, `crossbeam-epoch@0.9.20`, `crossbeam-utils@0.8.22`, `crypto-common@0.1.7`, `cubecl-common@0.8.1`, `cubecl-convolution@0.8.1`, `cubecl-core@0.8.1`, `cubecl-cpp@0.8.1`, `cubecl-cpu@0.8.1`, `cubecl-cuda@0.8.1`, `cubecl-hip-sys@7.14.6085000`, `cubecl-hip@0.8.1`, `cubecl-matmul@0.8.1`, `cubecl-opt@0.8.1`, `cubecl-quant@0.8.1`, `cubecl-random@0.8.1`, `cubecl-reduce@0.8.1`, `cubecl-runtime@0.8.1`, `cubecl-std@0.8.1`, `cubecl-wgpu@0.8.1`, `cubecl@0.8.1`, `dbus-secret-service@4.1.0`, `defmt-macros@1.1.1`, `defmt-parser@1.0.0`, `defmt@1.1.1`, `deranged@0.5.8`, `diffy@0.5.2`, `digest@0.10.7`, `displaydoc@0.2.6`, `downcast-rs@1.2.1` (`MIT/Apache-2.0`), `downcast-rs@2.0.2`, `either@1.17.0`, `embassy-futures@0.1.2`, `embassy-time-driver@0.2.2`, `embassy-time@0.4.0`, `embed_plist@1.2.2`, `embedded-hal-async@1.0.0`, `embedded-hal@0.2.7`, `embedded-hal@1.0.0`, `encoding_rs@0.8.35` (`(Apache-2.0 OR MIT) AND BSD-3-Clause`), `enumset_derive@0.15.0` (`MIT/Apache-2.0`), `enumset@1.1.14` (`MIT/Apache-2.0`), `equivalent@1.0.2` (`Apache-2.0 OR MIT`), `errno@0.3.14`, `event-listener-strategy@0.5.4` (`Apache-2.0 OR MIT`), `event-listener@5.4.2` (`Apache-2.0 OR MIT`), `fastrand@2.4.1` (`Apache-2.0 OR MIT`), `fid-rs@0.2.0`, `filetime@0.2.29` (`MIT/Apache-2.0`), `find-msvc-tools@0.1.18`, `fixedbitset@0.4.2` (`MIT/Apache-2.0`), `fixedbitset@0.5.7`, `flate2@1.1.11`, `fnv@1.0.7` (`Apache-2.0 / MIT`), `form_urlencoded@1.2.3`, `fs-set-times@0.20.3` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `fs4@0.13.1`, `futures-channel@0.3.32`, `futures-core@0.3.34`, `futures-executor@0.3.32`, `futures-io@0.3.34`, `futures-lite@2.6.1` (`Apache-2.0 OR MIT`), `futures-macro@0.3.34`, `futures-sink@0.3.34`, `futures-task@0.3.34`, `futures-util@0.3.34`, `gethostname@1.1.0` (`Apache-2.0`), `getopts@0.2.24`, `gl_generator@0.14.0` (`Apache-2.0`), `glob@0.3.3`, `glow@0.16.0` (`MIT OR Apache-2.0 OR Zlib`), `gpu-allocator@0.27.0`, `harper-brill@2.7.0` (`Apache-2.0`), `harper-core@2.7.0` (`Apache-2.0`), `harper-pos-utils@2.7.0` (`Apache-2.0`), `hashbrown@0.12.3`, `hashbrown@0.13.2`, `hashbrown@0.15.5`, `hashbrown@0.16.1`, `hashbrown@0.17.1`, `hashlink@0.10.0`, `hashlink@0.12.1`, `heck@0.4.1`, `heck@0.5.0`, `hermit-abi@0.5.2`, `hkdf@0.12.4`, `hmac@0.12.1`, `html5ever@0.38.0`, `html5ever@0.39.0`, `http@1.4.2`, `httparse@1.10.1`, `httpdate@1.0.3`, `hyper-rustls@0.27.9` (`Apache-2.0 OR ISC OR MIT`), `iana-time-zone-haiku@0.1.2`, `iana-time-zone@0.1.65`, `idna_adapter@1.2.2` (`Apache-2.0 OR MIT`), `idna@1.1.0`, `include-flate-codegen@0.3.4` (`Apache-2.0`), `include-flate-compress@0.3.4` (`Apache-2.0`), `include-flate@0.3.4` (`Apache-2.0`), `indexmap@1.9.3` (`Apache-2.0 OR MIT`), `indexmap@2.15.0` (`Apache-2.0 OR MIT`), `inout@0.1.4`, `io-extras@0.18.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `io-lifetimes@2.0.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `is-macro@0.3.7` (`Apache-2.0`), `itertools@0.13.0`, `itertools@0.14.0`, `jni-macros@0.22.4`, `jni@0.21.1` (`MIT/Apache-2.0`), `jni@0.22.4`, `jobserver@0.1.35`, `js-sys@0.3.103`, `jsonptr@0.6.3`, `keyboard-types@0.7.0`, `keyring@3.6.3`, `khronos_api@3.1.0` (`Apache-2.0`), `khronos-egl@6.0.0` (`MIT/Apache-2.0`), `lazy_static@1.5.1`, `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `liblzma-sys@0.4.7`, `liblzma@0.4.7`, `linux-raw-sys@0.12.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `lock_api@0.4.14`, `log@0.4.35`, `louds-rs@0.7.0`, `lru-slab@0.1.2` (`MIT OR Apache-2.0 OR Zlib`), `maplit@1.0.2` (`MIT/Apache-2.0`), `markup5ever@0.38.0`, `markup5ever@0.39.0`, `matrixmultiply@0.3.11` (`MIT/Apache-2.0`), `maybe-owned@0.3.4`, `md-5@0.10.6`, `memmap2@0.9.11`, `metal@0.32.0`, `mime@0.3.17`, `minimal-lexical@0.2.1` (`MIT/Apache-2.0`), `moxcms@0.8.1` (`BSD-3-Clause OR Apache-2.0`), `muda@0.19.3` (`Apache-2.0 OR MIT`), `nb@0.1.3`, `nb@1.1.0`, `ndarray@0.16.1`, `ndk-sys@0.6.0+11769913`, `ndk@0.9.0`, `notify-types@2.1.0`, `ntapi@0.4.3` (`Apache-2.0 OR MIT`), `num_cpus@1.17.0`, `num_threads@0.1.7`, `num-bigint@0.4.8`, `num-complex@0.4.6`, `num-integer@0.1.46`, `num-iter@0.1.46`, `num-rational@0.4.2`, `num-traits@0.2.19`, `num@0.4.3`, `once_cell@1.21.4`, `openssl-probe@0.2.1`, `ordered-stream@0.2.0`, `page_size@0.6.0` (`MIT/Apache-2.0`), `parking_lot_core@0.9.12`, `parking_lot@0.12.5`, `parking@2.2.1` (`Apache-2.0 OR MIT`), `percent-encoding@2.3.2`, `petgraph@0.6.5`, `petgraph@0.8.3`, `piper@0.2.5`, `pkg-config@0.3.33`, `png@0.17.16`, `png@0.18.1`, `polling@3.11.0` (`Apache-2.0 OR MIT`), `powerfmt@0.2.0`, `ppv-lite86@0.2.21`, `presser@0.3.1`, `proc-macro-error-attr@1.0.4`, `proc-macro-error-attr3@3.1.1`, `proc-macro-error@1.0.4`, `proc-macro-error3@3.1.1`, `profiling@1.0.18`, `pxfm@0.1.30` (`BSD-3-Clause OR Apache-2.0`), `quinn-proto@0.11.16`, `quinn-udp@0.5.15`, `quinn@0.11.11`, `rawpointer@0.2.1` (`MIT/Apache-2.0`), `rayon-core@1.13.0`, `rayon@1.12.0`, `regex-automata@0.4.19`, `regex-syntax@0.8.12`, `regex@1.13.2`, `renderdoc-sys@1.1.0`, `reqwest@0.12.28`, `reqwest@0.13.5`, `rs-conllu@0.3.0`, `rustc_version@0.4.1`, `rustc-hash@1.1.0` (`Apache-2.0/MIT`), `rustix-linux-procfs@0.1.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustix@1.1.7` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustls-native-certs@0.8.4` (`Apache-2.0 OR ISC OR MIT`), `rustls-pki-types@1.15.0`, `rustls-platform-verifier@0.7.1`, `rustls@0.23.49` (`Apache-2.0 OR ISC OR MIT`), `safetensors@0.6.2` (`Apache-2.0`), `safetensors@0.7.0` (`Apache-2.0`), `scopeguard@1.2.0`, `secret-service@4.0.0`, `security-framework-sys@2.17.0`, `security-framework@2.11.1`, `security-framework@3.7.0`, `serde_with_macros@3.21.0`, `serde_with@3.21.0`, `serialize-to-javascript-impl@0.1.2`, `serialize-to-javascript@0.1.2`, `servo_arc@0.4.3`, `sha1@0.10.7`, `sha2@0.10.9`, `shared_library@0.1.9` (`Apache-2.0/MIT`), `shell-words@1.1.1` (`MIT/Apache-2.0`), `signal-hook-registry@1.4.8`, `simd_cesu8@1.2.0` (`Apache-2.0 OR MIT`), `sketches-ddsketch@0.4.1` (`Apache-2.0`), `slug@0.1.6` (`MIT/Apache-2.0`), `smallvec@1.16.7`, `socket2@0.6.5`, `spirv@0.3.0+sdk-1.3.268.0` (`Apache-2.0`), `stable_deref_trait@1.2.1`, `static_assertions@1.1.0`, `string_cache_codegen@0.6.1`, `string_cache@0.9.0`, `syn@1.0.109`, `system-configuration-sys@0.6.0`, `system-configuration@0.7.0`, `system-deps@6.2.2`, `tar@0.4.47`, `tempfile@3.27.0`, `tendril@0.5.1`, `thread_local@1.1.10`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tinyvec@1.12.0` (`Zlib OR Apache-2.0 OR MIT`), `tokio-rustls@0.26.4`, `toml_datetime@0.6.3`, `tracel-llvm-bundler@20.1.4-7`, `tracel-llvm@20.1.4-7`, `tracel-mlir-rs-macros@20.1.4-7` (`Apache-2.0`), `tracel-mlir-rs@20.1.4-7` (`Apache-2.0`), `tracel-mlir-sys@20.1.4-7` (`MIT`), `tracel-tblgen-rs@20.1.4-7`, `tray-icon@0.24.1`, `trie-rs@0.4.2`, `ttf-parser@0.25.1`, `tungstenite@0.29.0`, `typenum@1.20.1`, `unic-char-property@0.9.0` (`MIT/Apache-2.0`), `unic-char-range@0.9.0` (`MIT/Apache-2.0`), `unic-common@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-ident@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-version@0.9.0` (`MIT/Apache-2.0`), `unicase@2.9.0`, `unicode-bidi@0.3.18`, `unicode-normalization@0.1.26` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-properties@0.1.4` (`MIT/Apache-2.0`), `unicode-script@0.5.8`, `unicode-segmentation@1.14.0`, `unicode-width@0.2.2`, `unicode-xid@0.2.6`, `unty@0.0.4`, `unwrap-infallible@1.0.0`, `url@2.5.9`, `utf8_iter@1.0.4` (`Apache-2.0 OR MIT`), `uuid@1.30.0` (`Apache-2.0 OR MIT`), `vcpkg@0.2.15` (`MIT/Apache-2.0`), `version_check@0.9.5` (`MIT/Apache-2.0`), `wasi@0.11.1+wasi-snapshot-preview1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasip2@1.0.4+wasi-0.2.12` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasm-bindgen-futures@0.4.76`, `wasm-bindgen-macro-support@0.2.126`, `wasm-bindgen-macro@0.2.126`, `wasm-bindgen-shared@0.2.126`, `wasm-bindgen@0.2.126`, `web_atoms@0.2.5`, `web-sys@0.3.103`, `web-time@1.1.0`, `weezl@0.1.12`, `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `windows_aarch64_gnullvm@0.42.2`, `windows_aarch64_gnullvm@0.52.6`, `windows_aarch64_gnullvm@0.53.1`, `windows_aarch64_msvc@0.42.2`, `windows_aarch64_msvc@0.52.6`, `windows_aarch64_msvc@0.53.1`, `windows_i686_gnu@0.42.2`, `windows_i686_gnu@0.52.6`, `windows_i686_gnu@0.53.1`, `windows_i686_gnullvm@0.52.6`, `windows_i686_gnullvm@0.53.1`, `windows_i686_msvc@0.42.2`, `windows_i686_msvc@0.52.6`, `windows_i686_msvc@0.53.1`, `windows_x86_64_gnu@0.42.2`, `windows_x86_64_gnu@0.52.6`, `windows_x86_64_gnu@0.53.1`, `windows_x86_64_gnullvm@0.42.2`, `windows_x86_64_gnullvm@0.52.6`, `windows_x86_64_gnullvm@0.53.1`, `windows_x86_64_msvc@0.42.2`, `windows_x86_64_msvc@0.52.6`, `windows_x86_64_msvc@0.53.1`, `windows-collections@0.2.0`, `windows-collections@0.3.2`, `windows-core@0.58.0`, `windows-core@0.61.2`, `windows-core@0.62.2`, `windows-future@0.2.1`, `windows-future@0.3.2`, `windows-implement@0.58.0`, `windows-implement@0.60.2`, `windows-interface@0.58.0`, `windows-interface@0.59.3`, `windows-link@0.1.3`, `windows-link@0.101.0`, `windows-link@0.2.1`, `windows-numerics@0.2.0`, `windows-numerics@0.3.1`, `windows-registry@0.6.1`, `windows-result@0.2.0`, `windows-result@0.3.4`, `windows-result@0.4.1`, `windows-strings@0.1.0`, `windows-strings@0.4.2`, `windows-strings@0.5.1`, `windows-sys@0.45.0`, `windows-sys@0.52.0`, `windows-sys@0.59.0`, `windows-sys@0.60.2`, `windows-sys@0.61.2`, `windows-targets@0.42.2`, `windows-targets@0.52.6`, `windows-targets@0.53.5`, `windows-threading@0.1.0`, `windows-threading@0.2.1`, `windows-version@0.1.7`, `windows@0.58.0`, `windows@0.61.3`, `windows@0.62.2`, `wit-bindgen@0.57.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wl-clipboard-rs@0.9.3` (`MIT/Apache-2.0`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `x11rb-protocol@0.13.2`, `x11rb@0.13.2`, `xattr@1.6.1`, `yansi@1.0.1`, `zerocopy-derive@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zerocopy@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zeroize_derive@1.5.0` (`Apache-2.0 OR MIT`), `zeroize@1.9.0` (`Apache-2.0 OR MIT`), `zopfli@0.8.3` (`Apache-2.0`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
+`aes@0.8.4`, `ahash@0.8.12`, `ambient-authority@0.0.2` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `arc-swap@1.9.3`, `arrayvec@0.7.8`, `async-channel@2.5.0` (`Apache-2.0 OR MIT`), `async-executor@1.14.0` (`Apache-2.0 OR MIT`), `async-io@2.6.0` (`Apache-2.0 OR MIT`), `async-lock@3.4.2` (`Apache-2.0 OR MIT`), `async-process@2.5.0` (`Apache-2.0 OR MIT`), `async-recursion@1.1.1`, `async-signal@0.2.14` (`Apache-2.0 OR MIT`), `async-task@4.7.1` (`Apache-2.0 OR MIT`), `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `atomic-waker@1.1.2` (`Apache-2.0 OR MIT`), `autocfg@1.5.1` (`Apache-2.0 OR MIT`), `base64@0.21.7`, `base64@0.22.1`, `base64@0.23.1`, `bit-set@0.8.0` (`Apache-2.0 OR MIT`), `bit-vec@0.8.0` (`Apache-2.0 OR MIT`), `bitflags@1.3.2` (`MIT/Apache-2.0`), `bitflags@2.13.1`, `block-buffer@0.10.4`, `block-padding@0.3.3`, `blocking@1.6.2` (`Apache-2.0 OR MIT`), `bs58@0.5.1` (`MIT/Apache-2.0`), `bstr@1.12.1`, `bumpalo@3.20.3`, `burn-autodiff@0.19.1`, `burn-candle@0.19.1`, `burn-common@0.19.1`, `burn-core@0.19.1`, `burn-cubecl-fusion@0.19.1`, `burn-cubecl@0.19.1`, `burn-cuda@0.19.1`, `burn-derive@0.19.1`, `burn-fusion@0.19.1`, `burn-ir@0.19.1`, `burn-ndarray@0.19.1`, `burn-nn@0.19.1`, `burn-optim@0.19.1`, `burn-rocm@0.19.1`, `burn-router@0.19.1`, `burn-store@0.19.1`, `burn-tensor@0.19.1`, `burn-wgpu@0.19.1`, `burn@0.19.1`, `camino@1.2.4`, `candle-core@0.9.2`, `cap-primitives@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cap-std@3.4.6` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `cbc@0.1.2`, `cc@1.16.0`, `cexpr@0.6.0` (`Apache-2.0/MIT`), `cfg-expr@0.15.8`, `cfg-if@1.0.4`, `chacha20@0.10.1`, `cipher@0.4.4`, `clang-sys@1.9.1` (`Apache-2.0`), `cmake@0.1.58`, `codespan-reporting@0.12.0` (`Apache-2.0`), `concurrent-queue@2.5.0` (`Apache-2.0 OR MIT`), `const-random-macro@0.1.16`, `const-random@0.1.18`, `constcat@0.6.1`, `cookie@0.18.3`, `core-foundation-sys@0.8.7`, `core-foundation@0.10.1`, `core-foundation@0.9.4`, `core-graphics-types@0.2.0`, `core-graphics@0.25.0`, `cpufeatures@0.2.17`, `cpufeatures@0.3.0`, `critical-section@1.2.0`, `crossbeam-channel@0.5.16`, `crossbeam-deque@0.8.7`, `crossbeam-epoch@0.9.20`, `crossbeam-utils@0.8.22`, `crypto-common@0.1.7`, `cubecl-common@0.8.1`, `cubecl-convolution@0.8.1`, `cubecl-core@0.8.1`, `cubecl-cpp@0.8.1`, `cubecl-cpu@0.8.1`, `cubecl-cuda@0.8.1`, `cubecl-hip-sys@7.14.6085000`, `cubecl-hip@0.8.1`, `cubecl-matmul@0.8.1`, `cubecl-opt@0.8.1`, `cubecl-quant@0.8.1`, `cubecl-random@0.8.1`, `cubecl-reduce@0.8.1`, `cubecl-runtime@0.8.1`, `cubecl-std@0.8.1`, `cubecl-wgpu@0.8.1`, `cubecl@0.8.1`, `dbus-secret-service@4.1.0`, `defmt-macros@1.1.1`, `defmt-parser@1.0.0`, `defmt@1.1.1`, `deranged@0.5.8`, `diffy@0.5.2`, `digest@0.10.7`, `displaydoc@0.2.6`, `downcast-rs@1.2.1` (`MIT/Apache-2.0`), `downcast-rs@2.0.2`, `either@1.17.0`, `embassy-futures@0.1.2`, `embassy-time-driver@0.2.2`, `embassy-time@0.4.0`, `embed_plist@1.2.2`, `embedded-hal-async@1.0.0`, `embedded-hal@0.2.7`, `embedded-hal@1.0.0`, `encoding_rs@0.8.35` (`(Apache-2.0 OR MIT) AND BSD-3-Clause`), `enumset_derive@0.15.0` (`MIT/Apache-2.0`), `enumset@1.1.14` (`MIT/Apache-2.0`), `equivalent@1.0.2` (`Apache-2.0 OR MIT`), `errno@0.3.14`, `event-listener-strategy@0.5.4` (`Apache-2.0 OR MIT`), `event-listener@5.4.2` (`Apache-2.0 OR MIT`), `fastrand@2.4.1` (`Apache-2.0 OR MIT`), `fid-rs@0.2.0`, `filetime@0.2.29` (`MIT/Apache-2.0`), `find-msvc-tools@0.1.18`, `fixedbitset@0.4.2` (`MIT/Apache-2.0`), `fixedbitset@0.5.7`, `flate2@1.2.0`, `fnv@1.0.7` (`Apache-2.0 / MIT`), `form_urlencoded@1.2.3`, `fs-set-times@0.20.3` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `fs4@0.13.1`, `futures-channel@0.3.32`, `futures-core@0.3.34`, `futures-executor@0.3.32`, `futures-io@0.3.34`, `futures-lite@2.6.1` (`Apache-2.0 OR MIT`), `futures-macro@0.3.34`, `futures-sink@0.3.34`, `futures-task@0.3.34`, `futures-util@0.3.34`, `gethostname@1.1.0` (`Apache-2.0`), `getopts@0.2.24`, `gl_generator@0.14.0` (`Apache-2.0`), `glob@0.3.3`, `glow@0.16.0` (`MIT OR Apache-2.0 OR Zlib`), `gpu-allocator@0.27.0`, `harper-brill@2.7.0` (`Apache-2.0`), `harper-core@2.7.0` (`Apache-2.0`), `harper-pos-utils@2.7.0` (`Apache-2.0`), `hashbrown@0.12.3`, `hashbrown@0.13.2`, `hashbrown@0.15.5`, `hashbrown@0.16.1`, `hashbrown@0.17.1`, `hashlink@0.10.0`, `hashlink@0.12.1`, `heck@0.4.1`, `heck@0.5.0`, `hermit-abi@0.5.2`, `hkdf@0.12.4`, `hmac@0.12.1`, `html5ever@0.38.0`, `html5ever@0.39.0`, `http@1.4.2`, `httparse@1.10.1`, `httpdate@1.0.3`, `hyper-rustls@0.27.9` (`Apache-2.0 OR ISC OR MIT`), `iana-time-zone-haiku@0.1.2`, `iana-time-zone@0.1.65`, `idna_adapter@1.2.2` (`Apache-2.0 OR MIT`), `idna@1.1.0`, `include-flate-codegen@0.3.4` (`Apache-2.0`), `include-flate-compress@0.3.4` (`Apache-2.0`), `include-flate@0.3.4` (`Apache-2.0`), `indexmap@1.9.3` (`Apache-2.0 OR MIT`), `indexmap@2.15.0` (`Apache-2.0 OR MIT`), `inout@0.1.4`, `io-extras@0.18.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `io-lifetimes@2.0.4` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `is-macro@0.3.7` (`Apache-2.0`), `itertools@0.13.0`, `itertools@0.14.0`, `jni-macros@0.22.4`, `jni@0.21.1` (`MIT/Apache-2.0`), `jni@0.22.4`, `jobserver@0.1.35`, `js-sys@0.3.103`, `jsonptr@0.6.3`, `keyboard-types@0.7.0`, `keyring@3.6.3`, `khronos_api@3.1.0` (`Apache-2.0`), `khronos-egl@6.0.0` (`MIT/Apache-2.0`), `lazy_static@1.5.1`, `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `liblzma-sys@0.4.7`, `liblzma@0.4.7`, `linux-raw-sys@0.12.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `lock_api@0.4.14`, `log@0.4.35`, `louds-rs@0.7.0`, `lru-slab@0.1.2` (`MIT OR Apache-2.0 OR Zlib`), `maplit@1.0.2` (`MIT/Apache-2.0`), `markup5ever@0.38.0`, `markup5ever@0.39.0`, `matrixmultiply@0.3.11` (`MIT/Apache-2.0`), `maybe-owned@0.3.4`, `md-5@0.10.6`, `memmap2@0.9.11`, `metal@0.32.0`, `mime@0.3.17`, `minimal-lexical@0.2.1` (`MIT/Apache-2.0`), `moxcms@0.8.1` (`BSD-3-Clause OR Apache-2.0`), `muda@0.19.3` (`Apache-2.0 OR MIT`), `nb@0.1.3`, `nb@1.1.0`, `ndarray@0.16.1`, `ndk-sys@0.6.0+11769913`, `ndk@0.9.0`, `notify-types@2.1.0`, `ntapi@0.4.3` (`Apache-2.0 OR MIT`), `num_cpus@1.17.0`, `num_threads@0.1.7`, `num-bigint@0.4.8`, `num-complex@0.4.6`, `num-integer@0.1.46`, `num-iter@0.1.46`, `num-rational@0.4.2`, `num-traits@0.2.19`, `num@0.4.3`, `once_cell@1.21.4`, `openssl-probe@0.2.1`, `ordered-stream@0.2.0`, `page_size@0.6.0` (`MIT/Apache-2.0`), `parking_lot_core@0.9.12`, `parking_lot@0.12.5`, `parking@2.2.1` (`Apache-2.0 OR MIT`), `percent-encoding@2.3.2`, `petgraph@0.6.5`, `petgraph@0.8.3`, `piper@0.2.5`, `pkg-config@0.3.33`, `png@0.17.16`, `png@0.18.1`, `polling@3.11.0` (`Apache-2.0 OR MIT`), `powerfmt@0.2.0`, `ppv-lite86@0.2.21`, `presser@0.3.1`, `proc-macro-error-attr@1.0.4`, `proc-macro-error-attr3@3.1.1`, `proc-macro-error@1.0.4`, `proc-macro-error3@3.1.1`, `profiling@1.0.18`, `pxfm@0.1.30` (`BSD-3-Clause OR Apache-2.0`), `quinn-proto@0.11.16`, `quinn-udp@0.5.15`, `quinn@0.11.11`, `rawpointer@0.2.1` (`MIT/Apache-2.0`), `rayon-core@1.13.0`, `rayon@1.12.0`, `regex-automata@0.4.19`, `regex-syntax@0.8.12`, `regex@1.13.2`, `renderdoc-sys@1.1.0`, `reqwest@0.12.28`, `reqwest@0.13.5`, `rs-conllu@0.3.0`, `rustc_version@0.4.1`, `rustc-hash@1.1.0` (`Apache-2.0/MIT`), `rustix-linux-procfs@0.1.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustix@1.1.7` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `rustls-native-certs@0.8.4` (`Apache-2.0 OR ISC OR MIT`), `rustls-pki-types@1.15.0`, `rustls-platform-verifier@0.7.1`, `rustls@0.23.49` (`Apache-2.0 OR ISC OR MIT`), `safetensors@0.6.2` (`Apache-2.0`), `safetensors@0.7.0` (`Apache-2.0`), `scopeguard@1.2.0`, `secret-service@4.0.0`, `security-framework-sys@2.17.0`, `security-framework@2.11.1`, `security-framework@3.7.0`, `serde_with_macros@3.21.0`, `serde_with@3.21.0`, `serialize-to-javascript-impl@0.1.2`, `serialize-to-javascript@0.1.2`, `servo_arc@0.4.3`, `sha1@0.10.7`, `sha2@0.10.9`, `shared_library@0.1.9` (`Apache-2.0/MIT`), `shell-words@1.1.1` (`MIT/Apache-2.0`), `signal-hook-registry@1.4.8`, `simd_cesu8@1.2.0` (`Apache-2.0 OR MIT`), `sketches-ddsketch@0.4.1` (`Apache-2.0`), `slug@0.1.6` (`MIT/Apache-2.0`), `smallvec@1.16.7`, `socket2@0.6.5`, `spirv@0.3.0+sdk-1.3.268.0` (`Apache-2.0`), `stable_deref_trait@1.2.1`, `static_assertions@1.1.0`, `string_cache_codegen@0.6.1`, `string_cache@0.9.0`, `syn@1.0.109`, `system-configuration-sys@0.6.0`, `system-configuration@0.7.0`, `system-deps@6.2.2`, `tar@0.4.47`, `tempfile@3.27.0`, `tendril@0.5.1`, `thread_local@1.1.10`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tinyvec@1.12.0` (`Zlib OR Apache-2.0 OR MIT`), `tokio-rustls@0.26.4`, `toml_datetime@0.6.3`, `tracel-llvm-bundler@20.1.4-7`, `tracel-llvm@20.1.4-7`, `tracel-mlir-rs-macros@20.1.4-7` (`Apache-2.0`), `tracel-mlir-rs@20.1.4-7` (`Apache-2.0`), `tracel-mlir-sys@20.1.4-7` (`MIT`), `tracel-tblgen-rs@20.1.4-7`, `tray-icon@0.24.1`, `trie-rs@0.4.2`, `ttf-parser@0.25.1`, `tungstenite@0.29.0`, `typenum@1.20.1`, `unic-char-property@0.9.0` (`MIT/Apache-2.0`), `unic-char-range@0.9.0` (`MIT/Apache-2.0`), `unic-common@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-ident@0.9.0` (`MIT/Apache-2.0`), `unic-ucd-version@0.9.0` (`MIT/Apache-2.0`), `unicase@2.9.0`, `unicode-bidi@0.3.18`, `unicode-normalization@0.1.26` (`(MIT OR Apache-2.0) AND Unicode-3.0`), `unicode-properties@0.1.4` (`MIT/Apache-2.0`), `unicode-script@0.5.8`, `unicode-segmentation@1.14.0`, `unicode-width@0.2.2`, `unicode-xid@0.2.6`, `unty@0.0.4`, `unwrap-infallible@1.0.0`, `url@2.5.9`, `utf8_iter@1.0.4` (`Apache-2.0 OR MIT`), `uuid@1.30.0` (`Apache-2.0 OR MIT`), `vcpkg@0.2.15` (`MIT/Apache-2.0`), `version_check@0.9.5` (`MIT/Apache-2.0`), `wasi@0.11.1+wasi-snapshot-preview1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasip2@1.0.4+wasi-0.2.12` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wasm-bindgen-futures@0.4.76`, `wasm-bindgen-macro-support@0.2.126`, `wasm-bindgen-macro@0.2.126`, `wasm-bindgen-shared@0.2.126`, `wasm-bindgen@0.2.126`, `web_atoms@0.2.5`, `web-sys@0.3.103`, `web-time@1.1.0`, `weezl@0.1.12`, `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `windows_aarch64_gnullvm@0.42.2`, `windows_aarch64_gnullvm@0.52.6`, `windows_aarch64_gnullvm@0.53.1`, `windows_aarch64_msvc@0.42.2`, `windows_aarch64_msvc@0.52.6`, `windows_aarch64_msvc@0.53.1`, `windows_i686_gnu@0.42.2`, `windows_i686_gnu@0.52.6`, `windows_i686_gnu@0.53.1`, `windows_i686_gnullvm@0.52.6`, `windows_i686_gnullvm@0.53.1`, `windows_i686_msvc@0.42.2`, `windows_i686_msvc@0.52.6`, `windows_i686_msvc@0.53.1`, `windows_x86_64_gnu@0.42.2`, `windows_x86_64_gnu@0.52.6`, `windows_x86_64_gnu@0.53.1`, `windows_x86_64_gnullvm@0.42.2`, `windows_x86_64_gnullvm@0.52.6`, `windows_x86_64_gnullvm@0.53.1`, `windows_x86_64_msvc@0.42.2`, `windows_x86_64_msvc@0.52.6`, `windows_x86_64_msvc@0.53.1`, `windows-collections@0.2.0`, `windows-collections@0.3.2`, `windows-core@0.58.0`, `windows-core@0.61.2`, `windows-core@0.62.2`, `windows-future@0.2.1`, `windows-future@0.3.2`, `windows-implement@0.58.0`, `windows-implement@0.60.2`, `windows-interface@0.58.0`, `windows-interface@0.59.3`, `windows-link@0.1.3`, `windows-link@0.101.0`, `windows-link@0.2.1`, `windows-numerics@0.2.0`, `windows-numerics@0.3.1`, `windows-registry@0.6.1`, `windows-result@0.2.0`, `windows-result@0.3.4`, `windows-result@0.4.1`, `windows-strings@0.1.0`, `windows-strings@0.4.2`, `windows-strings@0.5.1`, `windows-sys@0.45.0`, `windows-sys@0.52.0`, `windows-sys@0.59.0`, `windows-sys@0.60.2`, `windows-sys@0.61.2`, `windows-targets@0.42.2`, `windows-targets@0.52.6`, `windows-targets@0.53.5`, `windows-threading@0.1.0`, `windows-threading@0.2.1`, `windows-version@0.1.7`, `windows@0.58.0`, `windows@0.61.3`, `windows@0.62.2`, `wit-bindgen@0.57.1` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`), `wl-clipboard-rs@0.9.3` (`MIT/Apache-2.0`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `x11rb-protocol@0.13.2`, `x11rb@0.13.2`, `xattr@1.6.1`, `yansi@1.0.1`, `zerocopy-derive@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zerocopy@0.8.54` (`BSD-2-Clause OR Apache-2.0 OR MIT`), `zeroize_derive@1.5.0` (`Apache-2.0 OR MIT`), `zeroize@1.9.0` (`Apache-2.0 OR MIT`), `zopfli@0.8.3` (`Apache-2.0`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
 
 </details>
 
@@ -11480,15 +11482,15 @@ Apache License
    limitations under the License.
 ```
 
-#### 3. MIT (+6 other declarations) — 183 package(s), from `LICENSE`
+#### 3. MIT (+6 other declarations) — 184 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`arboard@3.6.1` (`MIT OR Apache-2.0`), `axum-core@0.5.6`, `blanket@0.4.0`, `bs58@0.5.1` (`MIT/Apache-2.0`), `burn-autodiff@0.19.1` (`MIT OR Apache-2.0`), `burn-candle@0.19.1` (`MIT OR Apache-2.0`), `burn-common@0.19.1` (`MIT OR Apache-2.0`), `burn-core@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl@0.19.1` (`MIT OR Apache-2.0`), `burn-cuda@0.19.1` (`MIT OR Apache-2.0`), `burn-derive@0.19.1` (`MIT OR Apache-2.0`), `burn-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-ir@0.19.1` (`MIT OR Apache-2.0`), `burn-ndarray@0.19.1` (`MIT OR Apache-2.0`), `burn-nn@0.19.1` (`MIT OR Apache-2.0`), `burn-optim@0.19.1` (`MIT OR Apache-2.0`), `burn-rocm@0.19.1` (`MIT OR Apache-2.0`), `burn-router@0.19.1` (`MIT OR Apache-2.0`), `burn-store@0.19.1` (`MIT OR Apache-2.0`), `burn-tensor@0.19.1` (`MIT OR Apache-2.0`), `burn-wgpu@0.19.1` (`MIT OR Apache-2.0`), `burn@0.19.1` (`MIT OR Apache-2.0`), `cached_proc_macro_types@0.1.1`, `cached_proc_macro@0.27.0`, `cached@0.59.0`, `caseless@0.2.2`, `cfb@0.7.3`, `cfg_aliases@0.1.1`, `cfg_aliases@0.2.1`, `convert_case@0.10.0`, `convert_case@0.8.0`, `crc32fast@1.5.0` (`MIT OR Apache-2.0`), `cubecl-common@0.8.1` (`MIT OR Apache-2.0`), `cubecl-convolution@0.8.1` (`MIT OR Apache-2.0`), `cubecl-core@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpp@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cuda@0.8.1` (`MIT OR Apache-2.0`), `cubecl-hip-sys@7.14.6085000` (`MIT OR Apache-2.0`), `cubecl-hip@0.8.1` (`MIT OR Apache-2.0`), `cubecl-matmul@0.8.1` (`MIT OR Apache-2.0`), `cubecl-opt@0.8.1` (`MIT OR Apache-2.0`), `cubecl-quant@0.8.1` (`MIT OR Apache-2.0`), `cubecl-random@0.8.1` (`MIT OR Apache-2.0`), `cubecl-reduce@0.8.1` (`MIT OR Apache-2.0`), `cubecl-runtime@0.8.1` (`MIT OR Apache-2.0`), `cubecl-std@0.8.1` (`MIT OR Apache-2.0`), `cubecl-wgpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl@0.8.1` (`MIT OR Apache-2.0`), `darling_core@0.20.11`, `darling_core@0.21.3`, `darling_core@0.23.0`, `darling_core@0.24.1`, `darling_macro@0.20.11`, `darling_macro@0.21.3`, `darling_macro@0.23.0`, `darling_macro@0.24.1`, `darling@0.20.11`, `darling@0.21.3`, `darling@0.23.0`, `darling@0.24.1`, `diff@0.1.13` (`MIT OR Apache-2.0`), `dlopen2_derive@0.4.3`, `dlopen2@0.8.2`, `dyn-stack-macros@0.1.3`, `dyn-stack@0.13.2`, `ecb@0.1.2`, `embed_plist@1.2.2` (`MIT OR Apache-2.0`), `fdeflate@0.3.7` (`MIT OR Apache-2.0`), `field-offset@0.3.6` (`MIT OR Apache-2.0`), `filedescriptor@0.8.3`, `float4@0.1.0`, `float8@0.4.2`, `float8@0.6.1`, `gemm-c32@0.19.0`, `gemm-c64@0.19.0`, `gemm-common@0.19.0`, `gemm-f16@0.19.0`, `gemm-f32@0.19.0`, `gemm-f64@0.19.0`, `gemm@0.19.0`, `half@2.7.1` (`MIT OR Apache-2.0`), `ico@0.5.0`, `ident_case@1.0.1` (`MIT/Apache-2.0`), `image@0.25.10` (`MIT OR Apache-2.0`), `include_dir_macros@0.7.4`, `include_dir@0.7.4`, `infer@0.19.0`, `is-docker@0.2.0`, `is-wsl@0.4.0`, `jieba-macros@0.11.0`, `jieba-rs@0.11.0`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `jsonptr@0.6.3` (`MIT OR Apache-2.0`), `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `libredox@0.1.18`, `lopdf@0.42.0`, `lru@0.18.2`, `macerator-macros@0.1.5` (`MIT OR Apache-2.0`), `macerator@0.2.10` (`MIT OR Apache-2.0`), `malloc_buf@0.0.6`, `matchit@0.8.4` (`MIT AND BSD-3-Clause`), `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `miniz_oxide@0.9.1` (`MIT OR Zlib OR Apache-2.0`), `moddef@0.3.0`, `muda@0.19.3` (`Apache-2.0 OR MIT`), `naga@26.0.0` (`MIT OR Apache-2.0`), `ndk-sys@0.6.0+11769913` (`MIT OR Apache-2.0`), `ndk@0.9.0` (`MIT OR Apache-2.0`), `objc@0.2.7`, `pdf-inspector@1.17.0`, `portable-pty@0.9.0`, `precomputed-hash@0.1.1`, `proc-macro-error-attr@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error-attr3@3.1.1` (`MIT OR Apache-2.0`), `proc-macro-error@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error3@3.1.1` (`MIT OR Apache-2.0`), `profiling@1.0.18` (`MIT OR Apache-2.0`), `pulp-wasm-simd-flag@0.1.1`, `pulp@0.22.3`, `range-alloc@0.1.5` (`MIT OR Apache-2.0`), `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `reborrow@0.5.5`, `redox_syscall@0.5.18`, `rfd@0.16.0`, `rmp-serde@1.3.1`, `rmp@0.8.15`, `rsqlite-vfs@0.1.1`, `rustls-platform-verifier@0.7.1` (`MIT OR Apache-2.0`), `schemars_derive@0.8.22`, `schemars_derive@1.2.3`, `schemars@0.8.22`, `schemars@0.9.0`, `schemars@1.2.3`, `serialize-to-javascript-impl@0.1.2` (`MIT OR Apache-2.0`), `serialize-to-javascript@0.1.2` (`MIT OR Apache-2.0`), `simd-adler32@0.3.10`, `simdutf8@0.1.5` (`MIT OR Apache-2.0`), `sqlite-wasm-rs@0.5.5`, `static_assertions@1.1.0` (`MIT OR Apache-2.0`), `strum_macros@0.28.0`, `strum@0.28.0`, `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-single-instance@2.4.5` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `text_placeholder@0.5.1`, `tiff@0.11.3`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tokio-macros@2.7.2`, `tokio-util@0.7.18`, `tokio@1.55.0`, `tray-icon@0.24.1` (`MIT OR Apache-2.0`), `tree_magic_mini@3.2.2`, `typed-arena@2.0.2`, `unicode-blocks@0.1.10`, `unicode-script@0.5.8` (`MIT OR Apache-2.0`), `unty@0.0.4` (`MIT OR Apache-2.0`), `urlpattern@0.3.0`, `variadics_please@1.1.0` (`MIT OR Apache-2.0`), `web-time@1.1.0` (`MIT OR Apache-2.0`), `webview2-com-macros@0.8.1`, `webview2-com-sys@0.38.2`, `webview2-com@0.38.2`, `wgpu-hal@26.0.6` (`MIT OR Apache-2.0`), `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
+`adler32furious@0.1.2` (`MIT OR Apache-2.0`), `arboard@3.6.1` (`MIT OR Apache-2.0`), `axum-core@0.5.6`, `blanket@0.4.0`, `bs58@0.5.1` (`MIT/Apache-2.0`), `burn-autodiff@0.19.1` (`MIT OR Apache-2.0`), `burn-candle@0.19.1` (`MIT OR Apache-2.0`), `burn-common@0.19.1` (`MIT OR Apache-2.0`), `burn-core@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-cubecl@0.19.1` (`MIT OR Apache-2.0`), `burn-cuda@0.19.1` (`MIT OR Apache-2.0`), `burn-derive@0.19.1` (`MIT OR Apache-2.0`), `burn-fusion@0.19.1` (`MIT OR Apache-2.0`), `burn-ir@0.19.1` (`MIT OR Apache-2.0`), `burn-ndarray@0.19.1` (`MIT OR Apache-2.0`), `burn-nn@0.19.1` (`MIT OR Apache-2.0`), `burn-optim@0.19.1` (`MIT OR Apache-2.0`), `burn-rocm@0.19.1` (`MIT OR Apache-2.0`), `burn-router@0.19.1` (`MIT OR Apache-2.0`), `burn-store@0.19.1` (`MIT OR Apache-2.0`), `burn-tensor@0.19.1` (`MIT OR Apache-2.0`), `burn-wgpu@0.19.1` (`MIT OR Apache-2.0`), `burn@0.19.1` (`MIT OR Apache-2.0`), `cached_proc_macro_types@0.1.1`, `cached_proc_macro@0.27.0`, `cached@0.59.0`, `caseless@0.2.2`, `cfb@0.7.3`, `cfg_aliases@0.1.1`, `cfg_aliases@0.2.1`, `convert_case@0.10.0`, `convert_case@0.8.0`, `crc32fast@1.5.6` (`MIT OR Apache-2.0`), `cubecl-common@0.8.1` (`MIT OR Apache-2.0`), `cubecl-convolution@0.8.1` (`MIT OR Apache-2.0`), `cubecl-core@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpp@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl-cuda@0.8.1` (`MIT OR Apache-2.0`), `cubecl-hip-sys@7.14.6085000` (`MIT OR Apache-2.0`), `cubecl-hip@0.8.1` (`MIT OR Apache-2.0`), `cubecl-matmul@0.8.1` (`MIT OR Apache-2.0`), `cubecl-opt@0.8.1` (`MIT OR Apache-2.0`), `cubecl-quant@0.8.1` (`MIT OR Apache-2.0`), `cubecl-random@0.8.1` (`MIT OR Apache-2.0`), `cubecl-reduce@0.8.1` (`MIT OR Apache-2.0`), `cubecl-runtime@0.8.1` (`MIT OR Apache-2.0`), `cubecl-std@0.8.1` (`MIT OR Apache-2.0`), `cubecl-wgpu@0.8.1` (`MIT OR Apache-2.0`), `cubecl@0.8.1` (`MIT OR Apache-2.0`), `darling_core@0.20.11`, `darling_core@0.21.3`, `darling_core@0.23.0`, `darling_core@0.24.1`, `darling_macro@0.20.11`, `darling_macro@0.21.3`, `darling_macro@0.23.0`, `darling_macro@0.24.1`, `darling@0.20.11`, `darling@0.21.3`, `darling@0.23.0`, `darling@0.24.1`, `diff@0.1.13` (`MIT OR Apache-2.0`), `dlopen2_derive@0.4.3`, `dlopen2@0.8.2`, `dyn-stack-macros@0.1.3`, `dyn-stack@0.13.2`, `ecb@0.1.2`, `embed_plist@1.2.2` (`MIT OR Apache-2.0`), `fdeflate@0.3.7` (`MIT OR Apache-2.0`), `field-offset@0.3.6` (`MIT OR Apache-2.0`), `filedescriptor@0.8.3`, `float4@0.1.0`, `float8@0.4.2`, `float8@0.6.1`, `gemm-c32@0.19.0`, `gemm-c64@0.19.0`, `gemm-common@0.19.0`, `gemm-f16@0.19.0`, `gemm-f32@0.19.0`, `gemm-f64@0.19.0`, `gemm@0.19.0`, `half@2.7.1` (`MIT OR Apache-2.0`), `ico@0.5.0`, `ident_case@1.0.1` (`MIT/Apache-2.0`), `image@0.25.10` (`MIT OR Apache-2.0`), `include_dir_macros@0.7.4`, `include_dir@0.7.4`, `infer@0.19.0`, `is-docker@0.2.0`, `is-wsl@0.4.0`, `jieba-macros@0.11.0`, `jieba-rs@0.11.0`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `jsonptr@0.6.3` (`MIT OR Apache-2.0`), `libappindicator-sys@0.9.0` (`Apache-2.0 OR MIT`), `libappindicator@0.9.0` (`Apache-2.0 OR MIT`), `libredox@0.1.18`, `lopdf@0.42.0`, `lru@0.18.2`, `macerator-macros@0.1.5` (`MIT OR Apache-2.0`), `macerator@0.2.10` (`MIT OR Apache-2.0`), `malloc_buf@0.0.6`, `matchit@0.8.4` (`MIT AND BSD-3-Clause`), `miniz_oxide@0.8.9` (`MIT OR Zlib OR Apache-2.0`), `miniz_oxide@0.9.1` (`MIT OR Zlib OR Apache-2.0`), `moddef@0.3.0`, `muda@0.19.3` (`Apache-2.0 OR MIT`), `naga@26.0.0` (`MIT OR Apache-2.0`), `ndk-sys@0.6.0+11769913` (`MIT OR Apache-2.0`), `ndk@0.9.0` (`MIT OR Apache-2.0`), `objc@0.2.7`, `pdf-inspector@1.17.0`, `portable-pty@0.9.0`, `precomputed-hash@0.1.1`, `proc-macro-error-attr@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error-attr3@3.1.1` (`MIT OR Apache-2.0`), `proc-macro-error@1.0.4` (`MIT OR Apache-2.0`), `proc-macro-error3@3.1.1` (`MIT OR Apache-2.0`), `profiling@1.0.18` (`MIT OR Apache-2.0`), `pulp-wasm-simd-flag@0.1.1`, `pulp@0.22.3`, `range-alloc@0.1.5` (`MIT OR Apache-2.0`), `raw-window-handle@0.6.2` (`MIT OR Apache-2.0 OR Zlib`), `reborrow@0.5.5`, `redox_syscall@0.5.18`, `rfd@0.16.1`, `rmp-serde@1.3.1`, `rmp@0.8.15`, `rsqlite-vfs@0.1.1`, `rustls-platform-verifier@0.7.1` (`MIT OR Apache-2.0`), `schemars_derive@0.8.22`, `schemars_derive@1.2.3`, `schemars@0.8.22`, `schemars@0.9.0`, `schemars@1.2.3`, `serialize-to-javascript-impl@0.1.2` (`MIT OR Apache-2.0`), `serialize-to-javascript@0.1.2` (`MIT OR Apache-2.0`), `simd-adler32@0.3.10`, `simdutf8@0.1.5` (`MIT OR Apache-2.0`), `sqlite-wasm-rs@0.5.5`, `static_assertions@1.1.0` (`MIT OR Apache-2.0`), `strum_macros@0.28.0`, `strum@0.28.0`, `tauri-build@2.6.3` (`Apache-2.0 OR MIT`), `tauri-codegen@2.6.3` (`Apache-2.0 OR MIT`), `tauri-macros@2.6.3` (`Apache-2.0 OR MIT`), `tauri-plugin-clipboard-manager@2.3.2` (`Apache-2.0 OR MIT`), `tauri-plugin-dialog@2.7.2` (`Apache-2.0 OR MIT`), `tauri-plugin-fs@2.5.1` (`Apache-2.0 OR MIT`), `tauri-plugin-log@2.9.0` (`Apache-2.0 OR MIT`), `tauri-plugin-opener@2.5.4` (`Apache-2.0 OR MIT`), `tauri-plugin-process@2.3.1` (`Apache-2.0 OR MIT`), `tauri-plugin-single-instance@2.4.5` (`Apache-2.0 OR MIT`), `tauri-plugin-window-state@2.4.1` (`Apache-2.0 OR MIT`), `tauri-plugin@2.6.3` (`Apache-2.0 OR MIT`), `tauri-runtime-wry@2.11.4` (`Apache-2.0 OR MIT`), `tauri-runtime@2.11.3` (`Apache-2.0 OR MIT`), `tauri-utils@2.9.3` (`Apache-2.0 OR MIT`), `tauri@2.11.5` (`Apache-2.0 OR MIT`), `text_placeholder@0.5.1`, `tiff@0.11.3`, `tinyvec_macros@0.1.1` (`MIT OR Apache-2.0 OR Zlib`), `tokio-macros@2.7.2`, `tokio-util@0.7.18`, `tokio@1.55.1`, `tray-icon@0.24.1` (`MIT OR Apache-2.0`), `tree_magic_mini@3.2.2`, `typed-arena@2.0.2`, `unicode-blocks@0.1.10`, `unicode-script@0.5.8` (`MIT OR Apache-2.0`), `unty@0.0.4` (`MIT OR Apache-2.0`), `urlpattern@0.3.0`, `variadics_please@1.1.0` (`MIT OR Apache-2.0`), `web-time@1.1.0` (`MIT OR Apache-2.0`), `webview2-com-macros@0.8.1`, `webview2-com-sys@0.38.2`, `webview2-com@0.38.2`, `wgpu-hal@26.0.6` (`MIT OR Apache-2.0`), `window-vibrancy@0.6.0` (`Apache-2.0 OR MIT`), `wry@0.55.1` (`Apache-2.0 OR MIT`), `zune-core@0.5.1` (`MIT OR Apache-2.0 OR Zlib`), `zune-jpeg@0.5.15` (`MIT OR Apache-2.0 OR Zlib`)
 
 </details>
 
-Copyright notices (84):
+Copyright notices (87):
 
 ```text
 Copyright (C) 2019 Ahmed Masud <ahmed.masud@saf.ai>
@@ -11575,6 +11577,9 @@ Copyright (c) magic-akari
 Copyright (c) zune-image developers
 Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
 Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+Copyright 2026 adler32furious contributors
 ```
 
 ```text
@@ -11799,15 +11804,15 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-#### 5. MIT (+4 other declarations) — 78 package(s), from `LICENSE`
+#### 5. MIT (+4 other declarations) — 76 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`aho-corasick@1.1.4` (`Unlicense OR MIT`), `arraydeque@0.5.1` (`MIT/Apache-2.0`), `async-broadcast@0.7.2` (`MIT OR Apache-2.0`), `base64@0.21.7` (`MIT OR Apache-2.0`), `base64@0.22.1` (`MIT OR Apache-2.0`), `base64@0.23.1` (`MIT OR Apache-2.0`), `bincode@2.0.1`, `bon-macros@3.10.3` (`MIT OR Apache-2.0`), `bon@3.10.3` (`MIT OR Apache-2.0`), `bstr@1.12.1` (`MIT OR Apache-2.0`), `byteorder-lite@0.1.0` (`Unlicense OR MIT`), `byteorder@1.5.0` (`Unlicense OR MIT`), `combine@4.6.7`, `crossbeam-channel@0.5.16` (`MIT OR Apache-2.0`), `crossbeam-deque@0.8.7` (`MIT OR Apache-2.0`), `crossbeam-epoch@0.9.20` (`MIT OR Apache-2.0`), `crossbeam-utils@0.8.22` (`MIT OR Apache-2.0`), `crunchy@0.2.4`, `data-encoding@2.11.0`, `derive_more-impl@1.0.0`, `derive_more-impl@2.1.1`, `derive_more@1.0.0`, `derive_more@2.1.1`, `derive-new@0.7.0`, `embed-resource@3.0.12`, `fsevent-sys@4.1.0`, `fst@0.4.7` (`Unlicense/MIT`), `generic-array@0.14.7`, `globset@0.4.22` (`Unlicense OR MIT`), `ignore@0.4.35` (`Unlicense OR MIT`), `javascriptcore-rs-sys@1.1.1`, `javascriptcore-rs@1.1.2`, `jiff-core@0.1.0` (`Unlicense OR MIT`), `jiff-core@1.1.1` (`Unlicense OR MIT`), `jiff-static@0.2.35` (`Unlicense OR MIT`), `jiff-static@1.1.1` (`Unlicense OR MIT`), `jiff-tzdb-platform@0.1.3` (`Unlicense OR MIT`), `jiff-tzdb@0.1.8` (`Unlicense OR MIT`), `jiff@0.2.35` (`Unlicense OR MIT`), `jiff@1.1.1` (`Unlicense OR MIT`), `jni-macros@0.22.4` (`MIT OR Apache-2.0`), `jni@0.21.1` (`MIT/Apache-2.0`), `jni@0.22.4` (`MIT OR Apache-2.0`), `memchr@2.8.3` (`Unlicense OR MIT`), `mime_guess@2.0.5`, `nix@0.28.0`, `nix@0.29.0`, `nix@0.31.3`, `os_pipe@1.2.3`, `pretty_assertions@1.4.1` (`MIT OR Apache-2.0`), `quick-xml@0.39.4`, `quick-xml@0.41.0`, `raw-cpuid@11.6.0`, `redox_users@0.5.2`, `same-file@1.0.6` (`Unlicense/MIT`), `shlex@1.3.0` (`MIT OR Apache-2.0`), `shlex@2.0.1` (`MIT OR Apache-2.0`), `soup3-sys@0.5.0`, `soup3@0.5.0`, `spin@0.10.1`, `strsim@0.11.1`, `sysctl@0.6.0`, `sysinfo@0.36.1`, `tantivy-fst@0.5.0` (`Unlicense/MIT`), `tauri-winres@0.3.6`, `termcolor@1.4.1` (`Unlicense OR MIT`), `typenum@1.20.1` (`MIT OR Apache-2.0`), `utf8-ranges@1.0.5` (`Unlicense/MIT`), `vswhom-sys@0.1.3`, `vswhom@0.1.0`, `walkdir@2.5.0` (`Unlicense/MIT`), `weezl@0.1.12` (`MIT OR Apache-2.0`), `winapi-util@0.1.11` (`Unlicense OR MIT`), `xml-rs@0.8.29`, `yaml-rust2@0.10.4` (`MIT OR Apache-2.0`), `zip@8.6.0`, `zip@9.10.1`, `zstd@0.13.3`
+`aho-corasick@1.1.4` (`Unlicense OR MIT`), `arraydeque@0.5.1` (`MIT/Apache-2.0`), `async-broadcast@0.7.2` (`MIT OR Apache-2.0`), `base64@0.21.7` (`MIT OR Apache-2.0`), `base64@0.22.1` (`MIT OR Apache-2.0`), `base64@0.23.1` (`MIT OR Apache-2.0`), `bincode@2.0.1`, `bon-macros@3.10.3` (`MIT OR Apache-2.0`), `bon@3.10.3` (`MIT OR Apache-2.0`), `bstr@1.12.1` (`MIT OR Apache-2.0`), `byteorder-lite@0.1.0` (`Unlicense OR MIT`), `byteorder@1.5.0` (`Unlicense OR MIT`), `combine@4.6.7`, `crossbeam-channel@0.5.16` (`MIT OR Apache-2.0`), `crossbeam-deque@0.8.7` (`MIT OR Apache-2.0`), `crossbeam-epoch@0.9.20` (`MIT OR Apache-2.0`), `crossbeam-utils@0.8.22` (`MIT OR Apache-2.0`), `crunchy@0.2.4`, `data-encoding@2.11.0`, `derive_more-impl@1.0.0`, `derive_more-impl@2.1.1`, `derive_more@1.0.0`, `derive_more@2.1.1`, `derive-new@0.7.0`, `embed-resource@3.0.12`, `fst@0.4.7` (`Unlicense/MIT`), `generic-array@0.14.7`, `globset@0.4.22` (`Unlicense OR MIT`), `ignore@0.4.35` (`Unlicense OR MIT`), `javascriptcore-rs-sys@1.1.1`, `javascriptcore-rs@1.1.2`, `jiff-core@0.1.0` (`Unlicense OR MIT`), `jiff-core@1.1.1` (`Unlicense OR MIT`), `jiff-static@0.2.35` (`Unlicense OR MIT`), `jiff-static@1.1.1` (`Unlicense OR MIT`), `jiff-tzdb-platform@0.1.3` (`Unlicense OR MIT`), `jiff-tzdb@0.1.8` (`Unlicense OR MIT`), `jiff@0.2.35` (`Unlicense OR MIT`), `jiff@1.1.1` (`Unlicense OR MIT`), `jni-macros@0.22.4` (`MIT OR Apache-2.0`), `jni@0.21.1` (`MIT/Apache-2.0`), `jni@0.22.4` (`MIT OR Apache-2.0`), `memchr@2.8.3` (`Unlicense OR MIT`), `mime_guess@2.0.5`, `nix@0.28.0`, `nix@0.29.0`, `nix@0.31.3`, `os_pipe@1.2.3`, `pretty_assertions@1.4.1` (`MIT OR Apache-2.0`), `quick-xml@0.39.4`, `quick-xml@0.41.0`, `raw-cpuid@11.6.0`, `redox_users@0.5.2`, `same-file@1.0.6` (`Unlicense/MIT`), `shlex@1.3.0` (`MIT OR Apache-2.0`), `shlex@2.0.1` (`MIT OR Apache-2.0`), `soup3-sys@0.5.0`, `soup3@0.5.0`, `spin@0.10.1`, `strsim@0.11.1`, `sysctl@0.6.0`, `sysinfo@0.36.1`, `tantivy-fst@0.5.0` (`Unlicense/MIT`), `tauri-winres@0.3.6`, `termcolor@1.4.1` (`Unlicense OR MIT`), `typenum@1.20.1` (`MIT OR Apache-2.0`), `utf8-ranges@1.0.5` (`Unlicense/MIT`), `vswhom-sys@0.1.3`, `vswhom@0.1.0`, `walkdir@2.5.1` (`Unlicense/MIT`), `weezl@0.1.12` (`MIT OR Apache-2.0`), `winapi-util@0.1.11` (`Unlicense OR MIT`), `xml-rs@0.8.29`, `yaml-rust2@0.10.4` (`MIT OR Apache-2.0`), `zip@8.6.0`, `zip@9.10.1`
 
 </details>
 
-Copyright notices (46):
+Copyright notices (44):
 
 ```text
 Copyright (c) 2013-2017, The Gtk-rs Project Developers.
@@ -11827,9 +11832,7 @@ Copyright (c) 2015 Gerd Zellweger
 Copyright (c) 2015 Guillaume Gomez
 Copyright (c) 2015 Markus Westerlind
 Copyright (c) 2015 Nicholas Allegra (comex).
-Copyright (c) 2015 Pierre Baillet
 Copyright (c) 2015-2020 Julien Cretin
-Copyright (c) 2016 Alexandre Bury
 Copyright (c) 2016 Jelte Fennema
 Copyright (c) 2016 Johann Tuffe
 Copyright (c) 2016 Max Resch
@@ -11883,11 +11886,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 6. MIT OR Apache-2.0 (+7 other declarations) — 67 package(s), from `LICENSE-APACHE`
+#### 6. MIT OR Apache-2.0 (+7 other declarations) — 69 package(s), from `LICENSE-APACHE`
 
 <details><summary>Packages sharing this text</summary>
 
-`ammonia@4.1.11`, `android_log-sys@0.3.2`, `android_logger@0.15.1`, `anstream@1.0.0`, `anstyle-parse@1.0.0`, `anstyle-query@1.1.5`, `anstyle-wincon@3.0.11`, `anstyle@1.0.14`, `bytecount@0.6.9` (`Apache-2.0/MIT`), `clap_builder@4.6.6`, `clap_derive@4.6.4`, `clap_lex@1.1.0`, `clap@4.6.6`, `colorchoice@1.0.5`, `crc32fast@1.5.0`, `ctor-proc-macro@0.0.7` (`Apache-2.0 OR MIT`), `ctor@0.8.0` (`Apache-2.0 OR MIT`), `dbus@0.9.12` (`Apache-2.0/MIT`), `diff@0.1.13`, `dpi@0.1.2` (`Apache-2.0 AND MIT`), `dtor-proc-macro@0.0.6` (`Apache-2.0 OR MIT`), `dtor@0.3.0` (`Apache-2.0 OR MIT`), `enum-as-inner@0.6.1` (`MIT/Apache-2.0`), `env_filter@0.1.4`, `env_filter@2.0.0`, `env_logger@0.11.11`, `fallible-iterator@0.3.0` (`MIT/Apache-2.0`), `fallible-streaming-iterator@0.1.9` (`MIT/Apache-2.0`), `float-ord@0.3.2` (`MIT / Apache-2.0`), `foreign-types-macros@0.2.3` (`MIT/Apache-2.0`), `foreign-types-shared@0.3.1` (`MIT/Apache-2.0`), `foreign-types@0.5.0` (`MIT/Apache-2.0`), `glutin_wgl_sys@0.6.1` (`Apache-2.0`), `hex@0.4.3`, `ipnet@2.12.0`, `is_terminal_polyfill@1.70.2`, `jni-sys-macros@0.4.1`, `jni-sys@0.3.1`, `jni-sys@0.4.1`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `libdbus-sys@0.2.7` (`Apache-2.0/MIT`), `no_std_io2@0.9.4` (`Apache-2.0 OR MIT`), `once_cell_polyfill@1.70.2`, `pretty_assertions@1.4.1`, `quick-error@2.0.1` (`MIT/Apache-2.0`), `serde_spanned@0.6.9`, `serde_spanned@1.1.1`, `softbuffer@0.4.8`, `stringprep@0.1.5` (`MIT/Apache-2.0`), `swift-rs@1.0.7`, `tao-macros@0.1.3`, `tao@0.35.3` (`Apache-2.0`), `toml_datetime@0.7.5+spec-1.1.0`, `toml_datetime@1.1.1+spec-1.1.0`, `toml_edit@0.19.15`, `toml_edit@0.20.2`, `toml_edit@0.25.13+spec-1.1.0`, `toml_parser@1.1.2+spec-1.1.0`, `toml_writer@1.1.2+spec-1.1.0`, `toml@0.8.2`, `toml@0.9.12+spec-1.1.0`, `toml@1.1.3+spec-1.1.0`, `unicode_categories@0.1.1`, `void@1.0.2` (`MIT`), `winapi-i686-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi-x86_64-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi@0.3.9` (`MIT/Apache-2.0`)
+`adler32furious@0.1.2`, `ammonia@4.1.11`, `android_log-sys@0.3.2`, `android_logger@0.15.1`, `anstream@1.0.0`, `anstyle-parse@1.0.0`, `anstyle-query@1.1.5`, `anstyle-wincon@3.0.11`, `anstyle@1.0.14`, `bytecount@0.6.9` (`Apache-2.0/MIT`), `clap_builder@4.6.6`, `clap_derive@4.6.4`, `clap_lex@1.1.0`, `clap@4.6.6`, `colorchoice@1.0.5`, `crc32fast@1.5.6`, `ctor-proc-macro@0.0.7` (`Apache-2.0 OR MIT`), `ctor@0.8.0` (`Apache-2.0 OR MIT`), `dbus@0.9.12` (`Apache-2.0/MIT`), `diff@0.1.13`, `dpi@0.1.2` (`Apache-2.0 AND MIT`), `dtor-proc-macro@0.0.6` (`Apache-2.0 OR MIT`), `dtor@0.3.0` (`Apache-2.0 OR MIT`), `enum-as-inner@0.6.1` (`MIT/Apache-2.0`), `env_filter@0.1.4`, `env_filter@2.0.0`, `env_logger@0.11.11`, `fallible-iterator@0.3.0` (`MIT/Apache-2.0`), `fallible-streaming-iterator@0.1.9` (`MIT/Apache-2.0`), `float-ord@0.3.2` (`MIT / Apache-2.0`), `foreign-types-macros@0.2.3` (`MIT/Apache-2.0`), `foreign-types-shared@0.3.1` (`MIT/Apache-2.0`), `foreign-types@0.5.0` (`MIT/Apache-2.0`), `glutin_wgl_sys@0.6.1` (`Apache-2.0`), `hex@0.4.3`, `ipnet@2.12.0`, `is_terminal_polyfill@1.70.2`, `jni-sys-macros@0.4.1`, `jni-sys@0.3.1`, `jni-sys@0.4.1`, `json-patch@3.0.1` (`MIT/Apache-2.0`), `libdbus-sys@0.2.7` (`Apache-2.0/MIT`), `no_std_io2@0.9.4` (`Apache-2.0 OR MIT`), `once_cell_polyfill@1.70.2`, `pretty_assertions@1.4.1`, `quick-error@2.0.1` (`MIT/Apache-2.0`), `serde_spanned@0.6.9`, `serde_spanned@1.1.1`, `sirocco@0.4.3`, `softbuffer@0.4.8`, `stringprep@0.1.5` (`MIT/Apache-2.0`), `swift-rs@1.0.7`, `tao-macros@0.1.3`, `tao@0.35.3` (`Apache-2.0`), `toml_datetime@0.7.5+spec-1.1.0`, `toml_datetime@1.1.1+spec-1.1.0`, `toml_edit@0.19.15`, `toml_edit@0.20.2`, `toml_edit@0.25.13+spec-1.1.0`, `toml_parser@1.1.2+spec-1.1.0`, `toml_writer@1.1.2+spec-1.1.0`, `toml@0.8.2`, `toml@0.9.12+spec-1.1.0`, `toml@1.1.3+spec-1.1.0`, `unicode_categories@0.1.1`, `void@1.0.2` (`MIT`), `winapi-i686-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi-x86_64-pc-windows-gnu@0.4.0` (`MIT/Apache-2.0`), `winapi@0.3.9` (`MIT/Apache-2.0`)
 
 </details>
 
@@ -12153,7 +12156,7 @@ MIT License
 
 <details><summary>Packages sharing this text</summary>
 
-`aho-corasick@1.1.4`, `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `byteorder-lite@0.1.0`, `byteorder@1.5.0`, `fst@0.4.7` (`Unlicense/MIT`), `globset@0.4.22`, `ignore@0.4.35`, `jiff-core@0.1.0`, `jiff-core@1.1.1`, `jiff-static@0.2.35`, `jiff-static@1.1.1`, `jiff-tzdb-platform@0.1.3`, `jiff-tzdb@0.1.8`, `jiff@0.2.35`, `jiff@1.1.1`, `memchr@2.8.3`, `same-file@1.0.6` (`Unlicense/MIT`), `tantivy-fst@0.5.0` (`Unlicense/MIT`), `termcolor@1.4.1`, `utf8-ranges@1.0.5` (`Unlicense/MIT`), `walkdir@2.5.0` (`Unlicense/MIT`), `winapi-util@0.1.11`
+`aho-corasick@1.1.4`, `atomic_float@1.1.0` (`Apache-2.0 OR MIT OR Unlicense`), `byteorder-lite@0.1.0`, `byteorder@1.5.0`, `fst@0.4.7` (`Unlicense/MIT`), `globset@0.4.22`, `ignore@0.4.35`, `jiff-core@0.1.0`, `jiff-core@1.1.1`, `jiff-static@0.2.35`, `jiff-static@1.1.1`, `jiff-tzdb-platform@0.1.3`, `jiff-tzdb@0.1.8`, `jiff@0.2.35`, `jiff@1.1.1`, `memchr@2.8.3`, `same-file@1.0.6` (`Unlicense/MIT`), `tantivy-fst@0.5.0` (`Unlicense/MIT`), `termcolor@1.4.1`, `utf8-ranges@1.0.5` (`Unlicense/MIT`), `walkdir@2.5.1` (`Unlicense/MIT`), `winapi-util@0.1.11`
 
 </details>
 
@@ -12184,11 +12187,11 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 ```
 
-#### 9. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 20 package(s), from `third_party/upstream-licenses/crates/objc2-foundation@0.3.2/LICENSE.md`
+#### 9. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 21 package(s), from `third_party/upstream-licenses/crates/objc2-foundation@0.3.2/LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
-`block2@0.6.2` (`MIT`), `dispatch2@0.3.1`, `objc2-app-kit@0.3.2`, `objc2-cloud-kit@0.3.2`, `objc2-core-data@0.3.2`, `objc2-core-foundation@0.3.2`, `objc2-core-graphics@0.3.2`, `objc2-core-image@0.3.2`, `objc2-core-location@0.3.2`, `objc2-core-text@0.3.2`, `objc2-encode@4.1.0` (`MIT`), `objc2-exception-helper@0.1.1`, `objc2-foundation@0.3.2` (`MIT`), `objc2-io-kit@0.3.2`, `objc2-io-surface@0.3.2`, `objc2-quartz-core@0.3.2`, `objc2-ui-kit@0.3.2`, `objc2-user-notifications@0.3.2`, `objc2-web-kit@0.3.2`, `objc2@0.6.5` (`MIT`)
+`block2@0.6.2` (`MIT`), `dispatch2@0.3.1`, `objc2-app-kit@0.3.2`, `objc2-cloud-kit@0.3.2`, `objc2-core-data@0.3.2`, `objc2-core-foundation@0.3.2`, `objc2-core-graphics@0.3.2`, `objc2-core-image@0.3.2`, `objc2-core-location@0.3.2`, `objc2-core-services@0.3.2`, `objc2-core-text@0.3.2`, `objc2-encode@4.1.0` (`MIT`), `objc2-exception-helper@0.1.1`, `objc2-foundation@0.3.2` (`MIT`), `objc2-io-kit@0.3.2`, `objc2-io-surface@0.3.2`, `objc2-quartz-core@0.3.2`, `objc2-ui-kit@0.3.2`, `objc2-user-notifications@0.3.2`, `objc2-web-kit@0.3.2`, `objc2@0.6.5` (`MIT`)
 
 </details>
 
@@ -12232,7 +12235,7 @@ Xcode you have already agreed to the Xcode license).
 
 <details><summary>Packages sharing this text</summary>
 
-`aho-corasick@1.1.4`, `byteorder@1.5.0`, `fst@0.4.7` (`Unlicense/MIT`), `globset@0.4.22`, `ignore@0.4.35`, `jiff-core@0.1.0`, `jiff-core@1.1.1`, `jiff-static@0.2.35`, `jiff-static@1.1.1`, `jiff-tzdb-platform@0.1.3`, `jiff-tzdb@0.1.8`, `jiff@0.2.35`, `jiff@1.1.1`, `memchr@2.8.3`, `same-file@1.0.6` (`Unlicense/MIT`), `tantivy-fst@0.5.0` (`Unlicense/MIT`), `termcolor@1.4.1`, `utf8-ranges@1.0.5` (`Unlicense/MIT`), `walkdir@2.5.0` (`Unlicense/MIT`), `winapi-util@0.1.11`
+`aho-corasick@1.1.4`, `byteorder@1.5.0`, `fst@0.4.7` (`Unlicense/MIT`), `globset@0.4.22`, `ignore@0.4.35`, `jiff-core@0.1.0`, `jiff-core@1.1.1`, `jiff-static@0.2.35`, `jiff-static@1.1.1`, `jiff-tzdb-platform@0.1.3`, `jiff-tzdb@0.1.8`, `jiff@0.2.35`, `jiff@1.1.1`, `memchr@2.8.3`, `same-file@1.0.6` (`Unlicense/MIT`), `tantivy-fst@0.5.0` (`Unlicense/MIT`), `termcolor@1.4.1`, `utf8-ranges@1.0.5` (`Unlicense/MIT`), `walkdir@2.5.1` (`Unlicense/MIT`), `winapi-util@0.1.11`
 
 </details>
 
@@ -14429,7 +14432,52 @@ DEALINGS IN THE SOFTWARE.
 ../../LICENSE-APACHE
 ```
 
-#### 37. MIT — 3 package(s), from `LICENSE`
+#### 37. BSD-3-Clause (+1 other declarations) — 3 package(s), from `LICENSE`
+
+<details><summary>Packages sharing this text</summary>
+
+`zstd-safe@7.4.2`, `zstd-sys@2.2.1+zstd.1.6.0` (`BSD-3-Clause AND BSD-2-Clause`), `zstd@0.13.6`
+
+</details>
+
+Copyright notices (1):
+
+```text
+Copyright (c) 2026, Alexandre Bury
+```
+
+```text
+BSD 3-Clause License
+
+Copyright (c) 2026, Alexandre Bury
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+#### 38. MIT — 3 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14470,7 +14518,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 38. MIT OR Apache-2.0 — 3 package(s), from `LICENSE-APACHE`
+#### 39. MIT OR Apache-2.0 — 3 package(s), from `LICENSE-APACHE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14556,7 +14604,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-#### 39. ISC (+1 other declarations) — 3 package(s), from `LICENSE`
+#### 40. ISC (+1 other declarations) — 3 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14592,7 +14640,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 40. CDLA-Permissive-2.0 — 3 package(s), from `LICENSE`
+#### 41. CDLA-Permissive-2.0 — 3 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14664,7 +14712,7 @@ of Data, including for example machine learning models and models'
 insights.
 ```
 
-#### 41. CC0-1.0 OR MIT-0 OR Apache-2.0 (+1 other declarations) — 3 package(s), from `LICENSE`
+#### 42. CC0-1.0 OR MIT-0 OR Apache-2.0 (+1 other declarations) — 3 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14796,7 +14844,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 ```
 
-#### 42. MIT OR Apache-2.0 OR Zlib — 3 package(s), from `LICENSE-ZLIB.md`
+#### 43. MIT OR Apache-2.0 OR Zlib — 3 package(s), from `LICENSE-ZLIB.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14833,7 +14881,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-#### 43. Apache-2.0 OR ISC OR MIT — 3 package(s), from `LICENSE-ISC`
+#### 44. Apache-2.0 OR ISC OR MIT — 3 package(s), from `LICENSE-ISC`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14865,7 +14913,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-#### 44. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/LICENSE-CC-BY-SA`
+#### 45. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/LICENSE-CC-BY-SA`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15301,7 +15349,7 @@ public licenses.
 Creative Commons may be contacted at creativecommons.org.
 ```
 
-#### 45. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/NOTICE.md`
+#### 46. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/NOTICE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15334,7 +15382,7 @@ https://www.apache.org/licenses/LICENSE-2.0, or the MIT license which is
 available at https://opensource.org/licenses/MIT
 ```
 
-#### 46. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 3 package(s), from `LICENSE-APACHE`
+#### 47. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 3 package(s), from `LICENSE-APACHE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15413,7 +15461,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-#### 47. MIT OR Apache-2.0 — 3 package(s), from `LICENSE-MIT`
+#### 48. MIT OR Apache-2.0 — 3 package(s), from `LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15425,7 +15473,7 @@ limitations under the License.
 ../../LICENSE-MIT
 ```
 
-#### 48. 0BSD OR MIT OR Apache-2.0 (+1 other declarations) — 2 package(s), from `LICENSE-0BSD`
+#### 49. 0BSD OR MIT OR Apache-2.0 (+1 other declarations) — 2 package(s), from `LICENSE-0BSD`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15452,51 +15500,6 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
 AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
-#### 49. BSD-3-Clause (+1 other declarations) — 2 package(s), from `LICENSE`
-
-<details><summary>Packages sharing this text</summary>
-
-`zstd-safe@7.4.2`, `zstd-sys@2.2.1+zstd.1.6.0` (`BSD-3-Clause AND BSD-2-Clause`)
-
-</details>
-
-Copyright notices (1):
-
-```text
-Copyright (c) 2026, Alexandre Bury
-```
-
-```text
-BSD 3-Clause License
-
-Copyright (c) 2026, Alexandre Bury
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 #### 50. MIT OR Apache-2.0 (+1 other declarations) — 2 package(s), from `LICENSE-APACHE`
@@ -19351,7 +19354,7 @@ at your option.
 
 <details><summary>Packages sharing this text</summary>
 
-`notify@8.2.0`
+`notify@8.2.2`
 
 </details>
 
@@ -20536,7 +20539,52 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 103. Apache-2.0 — 1 package(s), from `NOTICE`
+#### 103. MIT OR Apache-2.0 — 1 package(s), from `LICENSE-MIT`
+
+<details><summary>Packages sharing this text</summary>
+
+`sirocco@0.4.3`
+
+</details>
+
+Copyright notices (3):
+
+```text
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+Copyright 2026 sirocco contributors
+```
+
+```text
+MIT License
+
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+Copyright 2026 sirocco contributors
+(the first two from libdeflate, from which parts of this are derived)
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+#### 104. Apache-2.0 — 1 package(s), from `NOTICE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20558,7 +20606,7 @@ This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
 ```
 
-#### 104. MIT OR Apache-2.0 — 1 package(s), from `LICENSE-MIT`
+#### 105. MIT OR Apache-2.0 — 1 package(s), from `LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20602,7 +20650,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### 105. MIT/Apache-2.0 — 1 package(s), from `COPYING`
+#### 106. MIT/Apache-2.0 — 1 package(s), from `COPYING`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20627,7 +20675,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 ```
 
-#### 106. zlib-acknowledgement OR MIT — 1 package(s), from `LICENSE.txt`
+#### 107. zlib-acknowledgement OR MIT — 1 package(s), from `LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20649,7 +20697,7 @@ Source code in this directory is available under the
 - Zlib license with acknowledgment
 ```
 
-#### 107. ISC — 1 package(s), from `LICENSE.txt`
+#### 108. ISC — 1 package(s), from `LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20680,7 +20728,7 @@ copyright notice and this permission notice appear in all copies.
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 108. Apache-2.0 AND ISC — 1 package(s), from `LICENSE`
+#### 109. Apache-2.0 AND ISC — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20700,7 +20748,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 ```
 
-#### 109. Apache-2.0 OR MIT — 1 package(s), from `third_party/upstream-licenses/crates/tauri-plugin@2.6.3/LICENSE.spdx`
+#### 110. Apache-2.0 OR MIT — 1 package(s), from `third_party/upstream-licenses/crates/tauri-plugin@2.6.3/LICENSE.spdx`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20731,7 +20779,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-#### 110. Apache-2.0 — 1 package(s), from `LICENSE`
+#### 111. Apache-2.0 — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20963,7 +21011,7 @@ APPENDIX B: Additional licenses relevant to this product:
 (EMPTY)
 ```
 
-#### 111. MIT OR Apache-2.0 — 1 package(s), from `LICENSE`
+#### 112. MIT OR Apache-2.0 — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -20975,7 +21023,7 @@ APPENDIX B: Additional licenses relevant to this product:
 MIT OR Apache-2.0
 ```
 
-#### 112. MIT — 1 package(s), from `LICENSE.md`
+#### 113. MIT — 1 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21017,7 +21065,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 113. Apache-2.0 OR ISC OR MIT — 1 package(s), from `LICENSE`
+#### 114. Apache-2.0 OR ISC OR MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21037,7 +21085,7 @@ respectively.  You may use this software under the terms of any
 of these licenses, at your option.
 ```
 
-#### 114. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
+#### 115. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21076,7 +21124,7 @@ is licensed under:
 at your option.
 ```
 
-#### 115. Apache-2.0 OR MIT — 1 package(s), from `LICENSE.spdx`
+#### 116. Apache-2.0 OR MIT — 1 package(s), from `LICENSE.spdx`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21106,7 +21154,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-#### 116. MIT — 1 package(s), from `LICENSE`
+#### 117. MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21147,7 +21195,7 @@ Some files in the "tests/data" subdirectory of this repository are under other
 licences; see files named LICENSE.*.txt for details.
 ```
 
-#### 117. MIT OR Apache-2.0 — 1 package(s), from `COPYING`
+#### 118. MIT OR Apache-2.0 — 1 package(s), from `COPYING`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21166,7 +21214,7 @@ This project is licensed under either of
 at your option.
 ```
 
-#### 118. Apache-2.0 OR MIT — 1 package(s), from `LICENSE`
+#### 119. Apache-2.0 OR MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21388,7 +21436,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### 119. Apache-2.0 OR MIT — 1 package(s), from `LICENSE-THIRD-PARTY`
+#### 120. Apache-2.0 OR MIT — 1 package(s), from `LICENSE-THIRD-PARTY`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21414,7 +21462,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 ```
 
-#### 120. MIT OR Apache-2.0 — 1 package(s), from `LICENSE-THIRD-PARTY`
+#### 121. MIT OR Apache-2.0 — 1 package(s), from `LICENSE-THIRD-PARTY`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22030,7 +22078,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-#### 121. MIT OR Apache-2.0 — 1 package(s), from `LICENSE.txt`
+#### 122. MIT OR Apache-2.0 — 1 package(s), from `LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22288,7 +22336,7 @@ limitations under the License.
 ~~~~
 ```
 
-#### 122. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
+#### 123. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22327,7 +22375,7 @@ is licensed under:
 at your option.
 ```
 
-#### 123. MIT OR Apache-2.0 — 1 package(s), from `third_party/upstream-licenses/crates/rustls-platform-verifier-android@0.2.0/LICENSE-MIT`
+#### 124. MIT OR Apache-2.0 — 1 package(s), from `third_party/upstream-licenses/crates/rustls-platform-verifier-android@0.2.0/LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22339,7 +22387,7 @@ at your option.
 ../LICENSE-MIT
 ```
 
-#### 124. MIT OR Apache-2.0 — 1 package(s), from `COPYRIGHT`
+#### 125. MIT OR Apache-2.0 — 1 package(s), from `COPYRIGHT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22365,7 +22413,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 ```
 
-#### 125. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
+#### 126. Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT — 1 package(s), from `COPYRIGHT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22404,7 +22452,7 @@ is licensed under:
 at your option.
 ```
 
-#### 126. ISC — 1 package(s), from `LICENSE`
+#### 127. ISC — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22441,7 +22489,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 ```
 
-#### 127. MIT/Apache-2.0 — 1 package(s), from `LICENSE-MIT`
+#### 128. MIT/Apache-2.0 — 1 package(s), from `LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -24917,7 +24965,7 @@ points at.
 | `lightningcss-darwin-arm64@1.33.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
 | `lightningcss@1.33.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
 | `@fontsource-variable/geist@5.3.0` | presentation-runtime | `OFL-1.1` | reciprocal — SIL OFL (reserved-name and bundling terms) |
-| `@fontsource-variable/inter@5.3.0` | presentation-runtime | `OFL-1.1` | reciprocal — SIL OFL (reserved-name and bundling terms) |
+| `@fontsource-variable/inter@5.3.2` | presentation-runtime | `OFL-1.1` | reciprocal — SIL OFL (reserved-name and bundling terms) |
 
 ### Unresolved attribution — the Open Slide runtime
 
@@ -25012,7 +25060,7 @@ SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`@nodelib/fs.scandir@2.1.5`, `@nodelib/fs.stat@2.0.5`, `@nodelib/fs.walk@1.2.8`, `braces@3.0.3`, `fast-glob@3.3.3`, `fill-range@7.1.1`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `katex@0.19.1`, `merge2@1.4.1`, `micromatch@4.0.8`, `picomatch@2.3.2`, `picomatch@4.0.7`, `reselect@5.3.0`, `reusify@1.1.0`, `set-cookie-parser@2.7.2`, `to-regex-range@5.0.1`
+`@nodelib/fs.scandir@2.1.5`, `@nodelib/fs.stat@2.0.5`, `@nodelib/fs.walk@1.2.8`, `braces@3.0.3`, `fast-glob@3.3.3`, `fill-range@7.1.1`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `katex@0.19.4`, `merge2@1.4.1`, `micromatch@4.0.8`, `picomatch@2.3.2`, `picomatch@4.0.7`, `reselect@5.3.0`, `reusify@1.1.0`, `set-cookie-parser@2.7.2`, `to-regex-range@5.0.1`
 
 </details>
 
@@ -25178,7 +25226,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`@fontsource-variable/geist@5.3.0`, `@fontsource-variable/inter@5.3.0`
+`@fontsource-variable/geist@5.3.0`, `@fontsource-variable/inter@5.3.2`
 
 </details>
 
