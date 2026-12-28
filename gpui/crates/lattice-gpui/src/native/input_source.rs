@@ -213,3 +213,19 @@ pub fn current_input_source() -> Option<String> {
         id
     }
 }
+
+/// `insertText:replacementRange:` over a range of UTF-16 units, as a held
+/// key's accent menu or a text replacement calls it.
+pub fn insert_replacing(
+    native: super::Native,
+    text: &str,
+    location: usize,
+    length: usize,
+) -> Result<()> {
+    let text = NSString::from_str(text);
+    let range = super::NSRange { location, length };
+    unsafe {
+        let _: () = msg_send![native.view, insertText: &*text, replacementRange: range];
+    }
+    Ok(())
+}

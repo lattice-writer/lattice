@@ -19,7 +19,8 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 mod input_source;
 pub use input_source::{
-    current_input_source, restore_keyboard, select_input_method, use_ascii_keyboard,
+    current_input_source, insert_replacing, restore_keyboard, select_input_method,
+    use_ascii_keyboard,
 };
 mod pasteboard;
 pub use pasteboard::{clipboard_html, release_private_pasteboard, use_private_pasteboard};

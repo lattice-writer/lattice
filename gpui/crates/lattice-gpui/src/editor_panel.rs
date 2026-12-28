@@ -58,6 +58,7 @@ mod conflict_choices;
 pub(crate) mod definition;
 mod definition_link;
 mod disk_sync;
+mod draft_session;
 pub mod drops;
 mod editor_events;
 mod events;
@@ -739,7 +740,7 @@ impl Render for EditorPanel {
         let root = Self::note_card_copy(Self::citation_card_actions(root, cx), cx);
         let root = Self::vim_ex_actions(Self::format_actions(root, cx), cx);
         let root = Self::symbol_palette_actions(root, cx);
-        Self::panel_actions(root, cx)
+        Self::panel_actions(Self::draft_actions(root, cx), cx)
             .on_action(cx.listener(Self::deploy_search))
             // An accept is an undo step of the editor's (`review_marks.rs`).
             .capture_action(cx.listener(|this, _: &editor::actions::Undo, window, cx| {
