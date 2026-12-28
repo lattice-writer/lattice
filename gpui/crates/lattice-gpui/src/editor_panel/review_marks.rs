@@ -191,7 +191,10 @@ impl EditorPanel {
             // Typing empties the redo stack.
             Source::Undone
         } else {
-            Source::Typed
+            // The buffer's event arrives after the update that moved the caret.
+            Source::Typed {
+                caret: Some(self.review_caret(cx)),
+            }
         };
         self.review_seen(&self.review_text(cx), source, cx);
         if self.review_marks.base.is_some() {

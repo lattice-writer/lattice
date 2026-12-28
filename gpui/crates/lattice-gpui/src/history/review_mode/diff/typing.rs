@@ -27,12 +27,17 @@ impl TypingRun {
 
     /// The run after an edit from `seen` to `text` that is not part of it:
     /// one elsewhere moves it, one against it ends it.
-    pub fn follow(mut self, seen: &str, text: &str) -> Option<Self> {
+    pub fn follow(self, seen: &str, text: &str) -> Option<Self> {
+        self.after(seen, text, &edits_between(seen, text))
+    }
+
+    /// `follow`, by the edits already worked out from the two texts.
+    fn after(mut self, seen: &str, text: &str, edits: &[Edit]) -> Option<Self> {
         if self.seen != seen {
             return None;
         }
         let (mut added, mut gone) = (0, 0);
-        for edit in edits_beside(Some(self.range.end), seen, text) {
+        for edit in edits {
             if edit.range.start <= self.range.end && edit.range.end >= self.range.start {
                 return None;
             }
@@ -47,26 +52,32 @@ impl TypingRun {
     }
 }
 
-/// The edits from `seen` to `text`, with an insertion that reads the same at
-/// the end of the run, or of the edit before it, made there. A diff puts a
+/// The edits from `seen` to `text`, with an insertion that the diff ends past
+/// `caret`, and that reads the same ending there, made there. A diff puts a
 /// comma typed at the end of a run after the equal one that follows, where it
-/// would no longer meet the run.
-fn edits_beside(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
+/// would no longer meet the run; only the caret tells that from a clause put in
+/// past the comma.
+fn edits_at(caret: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
     let mut edits: Vec<Edit> = Vec::new();
+    let (mut added, mut gone) = (0, 0);
     for edit in edits_between(seen, text) {
         let at = edit.range.start;
-        let before = edits.last().map(|last| last.range.end);
-        let stop = [before, run_end].into_iter().flatten().find(|&stop| {
-            edit.range.is_empty()
-                && stop < at
-                && before.is_none_or(|end| end <= stop)
-                && edit.insert.ends_with(&seen[stop..at])
+        let end = at + added - gone + edit.insert.len();
+        added += edit.insert.len();
+        gone += edit.range.len();
+        let free = edits.last().map_or(0, |last| last.range.end);
+        let back = caret
+            .and_then(|caret| end.checked_sub(caret))
+            .filter(|&back| edit.range.is_empty() && back > 0 && back <= edit.insert.len());
+        let moved = back.and_then(|back| {
+            let stop = at.checked_sub(back).filter(|&stop| stop >= free)?;
+            let gap = seen.get(stop..at)?;
+            edit.insert.ends_with(gap).then_some((stop, gap))
         });
-        let Some(stop) = stop else {
+        let Some((stop, gap)) = moved else {
             edits.push(edit);
             continue;
         };
-        let gap = &seen[stop..at];
         let insert = format!("{gap}{}", &edit.insert[..edit.insert.len() - gap.len()]);
         match edits.last_mut() {
             Some(last) if last.range.end == stop => last.insert.push_str(&insert),
@@ -86,10 +97,12 @@ fn edits_beside(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
 /// change over. What they type where text was only removed joins the base, and
 /// when the removed text then stands beside itself again there, the removal is
 /// over. Also whether anything stayed inside a change, and the run now.
+/// `caret` is where the writer typing in `text` left it.
 pub fn base_beside(
     base: &str,
     seen: &str,
     text: &str,
+    caret: Option<usize>,
     run: Option<TypingRun>,
 ) -> (String, bool, Option<TypingRun>) {
     if text == base {
@@ -111,7 +124,7 @@ pub fn base_beside(
         (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
-    let edits = edits_beside(run.as_ref().map(|run| run.range.end), seen, text);
+    let edits = edits_at(caret, seen, text);
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
     let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
@@ -149,7 +162,7 @@ pub fn base_beside(
     }
     let based = without_undone_removal(apply(base, &mapped), &edits, text);
     if !inside {
-        let run = run.and_then(|run| run.follow(seen, text));
+        let run = run.and_then(|run| run.after(seen, text, &edits));
         return (based, false, run);
     }
     let met = run.filter(|run| edits.iter().any(|edit| run.meets(seen, edit.range.clone())));

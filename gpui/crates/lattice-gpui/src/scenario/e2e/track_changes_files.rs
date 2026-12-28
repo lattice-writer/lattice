@@ -387,6 +387,52 @@ impl Run {
                 "advanced": advanced, "inside": inside, "back": back,
             }),
         );
+
+        // A full stop typed beside the one after the change, a key at a time:
+        // only the caret keeps it, and the rest, with the change.
+        fs::write(notes, beside.replace("The cat sat", "A dog ran"))?;
+        let waits = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
+        let shown = self
+            .wait_for(cx, WAIT, |_, cx| {
+                editor.read(cx).text(cx).contains("A dog ran")
+            })
+            .await;
+        let words = "He left. Then sang";
+        let start = self.editor_text(cx, editor).find("A dog ran");
+        if let Some(start) = start {
+            for (at, key) in words.char_indices() {
+                let from = start + at;
+                let to = if at == 0 {
+                    start + "A dog ran".len()
+                } else {
+                    from
+                };
+                self.with_window(cx, |_, window, cx| {
+                    editor.update(cx, |editor, cx| {
+                        let caret = from + key.len_utf8();
+                        editor.replace_range(from, to, &key.to_string(), caret, window, cx);
+                    })
+                })?;
+            }
+        }
+        let typed = self.editor_text(cx, editor).contains(words);
+        let kept = self.tracked_base(cx, root, "notes.md", &beside).await;
+        let save = self.with_window(cx, |_, _, cx| {
+            editor.update(cx, |editor, cx| editor.save(cx))
+        })?;
+        save.await?;
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.review_reject_file(window, cx))
+        })?;
+        let back = self.on_disk(cx, notes, Some(&beside)).await;
+        steps.check(
+            "a sentence typed over a change, its full stops and all, stays with the change",
+            waits && shown && typed && kept && back,
+            json!({
+                "waits": waits, "shown": shown, "typed": typed,
+                "kept": kept, "back": back,
+            }),
+        );
         cx.update(|cx| crate::settings::update(cx, |settings| settings.mark_agent_changes = false));
         Ok(())
     }

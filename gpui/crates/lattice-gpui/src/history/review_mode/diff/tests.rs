@@ -210,7 +210,7 @@ fn typing_inside_a_waiting_change_leaves_the_original_alone() {
 
 /// One edit with no run of typing before it.
 fn beside(base: &str, seen: &str, text: &str) -> (String, bool) {
-    let (base, inside, _) = base_beside(base, seen, text, None);
+    let (base, inside, _) = base_beside(base, seen, text, None, None);
     (base, inside)
 }
 
@@ -230,30 +230,46 @@ impl Typing {
         }
     }
 
-    /// The original after every state of `texts`.
-    fn typed(&mut self, texts: impl IntoIterator<Item = String>) -> &str {
-        for text in texts {
-            let (base, _, run) = base_beside(&self.base, &self.seen, &text, self.run.take());
+    /// The original after every state of `keys`.
+    fn typed<K: Into<Key>>(&mut self, keys: impl IntoIterator<Item = K>) -> &str {
+        for key in keys {
+            let Key { text, caret } = key.into();
+            let (base, _, run) = base_beside(&self.base, &self.seen, &text, caret, self.run.take());
             (self.base, self.seen, self.run) = (base, text, run);
         }
         &self.base
     }
 }
 
-fn typed(base: &str, seen: &str, texts: impl IntoIterator<Item = String>) -> String {
-    Typing::new(base, seen).typed(texts).to_string()
+fn typed<K: Into<Key>>(base: &str, seen: &str, keys: impl IntoIterator<Item = K>) -> String {
+    Typing::new(base, seen).typed(keys).to_string()
+}
+
+/// The text after one edit, and where it left the caret.
+struct Key {
+    text: String,
+    caret: Option<usize>,
+}
+
+impl From<String> for Key {
+    fn from(text: String) -> Self {
+        Key { text, caret: None }
+    }
 }
 
 /// `words` typed a character at a time after `before` in `seen`, the first
 /// one replacing `over`.
-fn keys(seen: &str, before: &str, over: &str, words: &str) -> Vec<String> {
+fn keys(seen: &str, before: &str, over: &str, words: &str) -> Vec<Key> {
     let start = seen.find(before).expect("the place") + before.len();
     let rest = &seen[start + over.len()..];
     words
         .char_indices()
         .map(|(at, c)| {
             let typed = &words[..at + c.len_utf8()];
-            format!("{}{typed}{rest}", &seen[..start])
+            Key {
+                text: format!("{}{typed}{rest}", &seen[..start]),
+                caret: Some(start + typed.len()),
+            }
         })
         .collect()
 }
@@ -345,11 +361,32 @@ fn the_original_holds_through_a_run_of_typing() {
             "我们提出一种结构，并训练它",
         ),
         ("他慢慢走。\n", "他跑步走。\n", "跑步", "走着"),
+        (
+            "旧句。我们走。\n",
+            "新话。我们走。\n",
+            "新话。",
+            "我想了想。",
+        ),
     ] {
         let start = seen.find(over).expect("what goes");
         let got = typed(base, seen, keys(seen, &seen[..start], over, words));
         assert_eq!(got, base, "{words}");
     }
+
+    // A clause put in past the comma reads as if it ended the run; the caret
+    // says it did not.
+    let seen = "A dog ran, then left.\n";
+    let mut typing = Typing::new("The cat sat, then left.\n", seen);
+    typing.typed(keys(seen, "", "A dog ran", "The bird flew"));
+    let pasted = "The bird flew, slowly, then left.\n".to_string();
+    let caret = "The bird flew, slowly, ".len();
+    assert_eq!(
+        typing.typed([Key {
+            text: pasted,
+            caret: Some(caret),
+        }]),
+        "The cat sat, slowly, then left.\n"
+    );
 
     // An edit elsewhere in the middle of the sentence, the Agent's, only moves
     // the run of typing.

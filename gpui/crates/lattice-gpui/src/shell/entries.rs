@@ -134,7 +134,13 @@ impl Shell {
                     Ok((created, text)) if !folder => {
                         if let Some(text) = text {
                             this.review_modes(cx).update(cx, |modes, cx| {
-                                modes.observe(&root, &created, &text, Source::Typed, cx)
+                                modes.observe(
+                                    &root,
+                                    &created,
+                                    &text,
+                                    Source::Typed { caret: None },
+                                    cx,
+                                )
                             });
                         }
                         this.open_path(root.join(created), None, window, cx);
