@@ -16,7 +16,7 @@ use gpui::{AsyncApp, Entity};
 use lattice_settings::LatexView;
 use serde_json::{Value, json};
 
-use super::Steps;
+use super::{Steps, pdf_file::pdf_file};
 use crate::{editor_panel::choose_latex_view, scenario::Run};
 
 const CHAPTER: &str = "e2e-visual-figures.tex";
@@ -45,7 +45,7 @@ const IMAGES: &str = "JSON.stringify({ \
 /// A one-page PDF, 200 by 120 points, with a blue bar on it.
 fn figure_pdf() -> Vec<u8> {
     let content = "0.2 0.4 0.8 rg 20 20 160 80 re f";
-    let objects = [
+    pdf_file(&[
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 120] /Contents 4 0 R >>".to_string(),
@@ -53,24 +53,7 @@ fn figure_pdf() -> Vec<u8> {
             "<< /Length {} >>\nstream\n{content}\nendstream",
             content.len()
         ),
-    ];
-    let mut pdf = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
-    for (index, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.extend(format!("{} 0 obj\n{object}\nendobj\n", index + 1).as_bytes());
-    }
-    let xref = pdf.len();
-    let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    for offset in offsets {
-        tail.push_str(&format!("{offset:010} 00000 n \n"));
-    }
-    tail.push_str(&format!(
-        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-        objects.len() + 1
-    ));
-    pdf.extend(tail.as_bytes());
-    pdf
+    ])
 }
 
 impl Run {

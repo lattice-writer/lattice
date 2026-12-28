@@ -13,7 +13,7 @@ use gpui::{AsyncApp, Entity};
 use lattice_webview::Island;
 use serde_json::{Value, json};
 
-use super::super::Steps;
+use super::super::{Steps, pdf_file::pdf_file};
 use crate::{
     papers::{
         PapersPanel,
@@ -25,18 +25,24 @@ use crate::{
 
 const BLOG: &str = "# Attention, briefly\n\nA reading of the Transformer paper.\n";
 
-/// A small PDF PDFium opens (its cross-reference table is rebuilt on load):
-/// one Letter page holding the paper's title, the full text's first
-/// sentence, so a passage of either can be found on it, and a citation linked
-/// to its reference entry as hyperref links one, in Helvetica.
+/// A small PDF: one Letter page holding the paper's title, the full text's
+/// first sentence, so a passage of either can be found on it, and a citation
+/// linked to its reference entry as hyperref links one, in Helvetica.
 fn pdf() -> Vec<u8> {
     let content = "BT /F1 12 Tf 72 720 Td (Attention Is All You Need) Tj 0 -24 Td (The dominant sequence transduction models are based on recurrent networks.) Tj ET \
         BT /F1 12 Tf 72 672 Td (As in [1].) Tj 0 -32 Td ([1] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton. Layer normalization.) Tj 16 -14 Td (arXiv preprint arXiv:1607.06450, 2016.) Tj ET";
-    format!(
-        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R/Names<</Dests 6 0 R>>>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R/Annots[7 0 R]>>endobj\n4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n5 0 obj<</Length {}>>stream\n{content}\nendstream\nendobj\n6 0 obj<</Names[(cite.ba2016)[3 0 R/XYZ 72 652 null]]>>endobj\n7 0 obj<</Type/Annot/Subtype/Link/Rect[101 669 117 682]/Border[0 0 0]/A<</S/GoTo/D(cite.ba2016)>>>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
-        content.len()
-    )
-    .into_bytes()
+    pdf_file(&[
+        "<< /Type /Catalog /Pages 2 0 R /Names << /Dests 6 0 R >> >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [7 0 R] >>".to_string(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        ),
+        "<< /Names [(cite.ba2016) [3 0 R /XYZ 72 652 null]] >>".to_string(),
+        "<< /Type /Annot /Subtype /Link /Rect [101 669 117 682] /Border [0 0 0] /A << /S /GoTo /D (cite.ba2016) >> >>".to_string(),
+    ])
 }
 
 /// The entry that PDF's citation links to, as a card reads it.
