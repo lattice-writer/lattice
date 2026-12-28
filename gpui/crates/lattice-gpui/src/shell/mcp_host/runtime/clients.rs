@@ -4,7 +4,7 @@
 
 use std::{net::IpAddr, sync::Arc};
 
-use gpui::{App, Task};
+use gpui::{App, AppContext as _, Task};
 
 use crate::app_log::Level;
 use crate::mcp::{

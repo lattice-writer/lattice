@@ -2,14 +2,17 @@
 //! which includes this file by path): the handshake, a line each way, and on
 //! Unix the thread that reads what the host sends.
 
+#[cfg(unix)]
+use std::sync::Arc;
 use std::{
     io::{BufRead, BufReader, Write},
     path::Path,
-    sync::{Arc, mpsc},
+    sync::mpsc,
 };
 
 use serde_json::{Value, json};
 
+#[cfg(unix)]
 use super::liveness;
 
 /// The host's end of the connection: a Unix socket, or on Windows the
