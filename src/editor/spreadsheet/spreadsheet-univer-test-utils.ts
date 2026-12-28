@@ -11,8 +11,11 @@ type MockRange = ReturnType<typeof mockRange>;
 export type MockWorkbook = ReturnType<typeof makeWorkbook>;
 export type MockApi = ReturnType<typeof makeApi>;
 
-/** What a test reads back from the stand-in. */
-type UniverMockState = { api: MockApi | null; workbooks: MockWorkbook[]; menus: Array<{ item: MockMenuItem; path?: string }> };
+/**
+ * Where the stand-in records what a test reads back. It names no inferred type
+ * of this file, which would make those types refer to themselves.
+ */
+type UniverRecords = { workbooks: unknown[]; menus: Array<{ item: MockMenuItem; path?: string }> };
 
 export function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -45,7 +48,7 @@ function makeSheet(snapshot: SpreadsheetWorkbookData, sheetId: string) {
   };
 }
 
-function makeWorkbook(univerMock: UniverMockState, data: SpreadsheetWorkbookData) {
+function makeWorkbook(data: SpreadsheetWorkbookData) {
   const snapshot = clone(data);
   const sheets = new Map(snapshot.sheetOrder.map((sheetId) => [sheetId, makeSheet(snapshot, sheetId)]));
   const sheet = sheets.get(snapshot.sheetOrder[0])!;
@@ -60,11 +63,10 @@ function makeWorkbook(univerMock: UniverMockState, data: SpreadsheetWorkbookData
     getSheetBySheetId: (id: string) => sheets.get(id) ?? null,
     setActiveSheet: vi.fn((next: typeof sheet) => (activeSheet = next)),
   };
-  univerMock.workbooks.push(workbook);
   return workbook;
 }
 
-export function makeApi(univerMock: UniverMockState) {
+export function makeApi(records: UniverRecords) {
   let active: MockWorkbook | null = null;
   const api = {
     Event: Object.fromEntries(["SelectionChanged", "CellPointerMove", "SheetEditStarted", "SheetEditEnded", "ActiveSheetChanged"].map((name) => [name, name])),
@@ -74,7 +76,11 @@ export function makeApi(univerMock: UniverMockState) {
       api.beforeListener = listener;
       return { dispose: () => { if (api.beforeListener === listener) api.beforeListener = undefined; } };
     },
-    createWorkbook: (data: SpreadsheetWorkbookData) => (active = makeWorkbook(univerMock, data)),
+    createWorkbook: (data: SpreadsheetWorkbookData) => {
+      active = makeWorkbook(data);
+      records.workbooks.push(active);
+      return active;
+    },
     disposeUnit: vi.fn(() => { active = null; }),
     onCommandExecuted: (listener: (command: MockCommand, options?: Record<string, unknown>) => void) => {
       api.commandListener = listener;
@@ -96,10 +102,9 @@ export function makeApi(univerMock: UniverMockState) {
     getActiveWorkbook: () => active,
     createMenu: (item: MockMenuItem) => {
       const menu: { item: MockMenuItem; path?: string } = { item };
-      univerMock.menus.push(menu);
+      records.menus.push(menu);
       return { id: item.id, appendTo: (path: string) => { menu.path = path; } };
     },
   };
-  univerMock.api = api;
   return api;
 }

@@ -49,7 +49,7 @@ vi.mock("@univerjs/core", () => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauriMock.invoke }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: tauriMock.save }));
-vi.mock("@univerjs/core/facade", () => ({ FUniver: { newAPI: () => makeApi(univerMock) } }));
+vi.mock("@univerjs/core/facade", () => ({ FUniver: { newAPI: () => (univerMock.api = makeApi(univerMock)) } }));
 vi.mock("@univerjs/engine-render", () => ({
   IRenderManagerService: Symbol("IRenderManagerService"),
   SHEET_VIEWPORT_KEY: { VIEW_MAIN: "viewMain" },
