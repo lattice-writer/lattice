@@ -155,6 +155,11 @@ fn narrowed(
     Some(edits)
 }
 
+/// Whether `after` put next to `before` reads as one word.
+fn one_word(before: &str, after: &str) -> bool {
+    before.chars().next_back().is_some_and(is_word) && after.chars().next().is_some_and(is_word)
+}
+
 /// The base after the writer's own change from `seen` to `text`: what they did
 /// beside the waiting changes becomes part of it. What replaces text inside a
 /// waiting change leaves the base there as it was, so rejecting it still
@@ -187,11 +192,12 @@ pub fn base_beside(
             .as_ref()
             .is_some_and(|run| run.range.start <= hunk.from && hunk.to <= run.range.end);
         // The buffer tells a letter added to a changed word as an insertion
-        // after it, where two texts show the word replaced.
-        let lengthens = start == hunk.to
-            && end == start
-            && seen[..start].chars().next_back().is_some_and(is_word)
-            && edit.insert.chars().next().is_some_and(is_word);
+        // beside it, where two texts show the word replaced. In front counts
+        // too: a first letter taken into the base makes one word of the two,
+        // and what is typed next would leave that letter there.
+        let lengthens = end == start
+            && (start == hunk.to && one_word(&seen[..start], &edit.insert)
+                || start == hunk.from && one_word(&edit.insert, &seen[start..]));
         (hunk.from < hunk.to && (start < hunk.to && end > hunk.from || lengthens))
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
