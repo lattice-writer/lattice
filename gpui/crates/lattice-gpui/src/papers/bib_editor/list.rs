@@ -30,7 +30,7 @@ use super::{
     BibEditor, list_ratio,
     model::{self, BibFilter, BibSort, PaperState},
 };
-use crate::papers::{row::tooltip, toolbar::ListTool};
+use crate::papers::{model::worded_authors, row::tooltip, toolbar::ListTool};
 
 /// The list and the reference beside it never get narrower than these.
 pub(super) const LIST_MIN_WIDTH: f32 = 240.;
@@ -268,13 +268,13 @@ impl BibEditor {
             .when(narrow && !summary.year.is_empty(), |meta| {
                 meta.child(year(cx))
             })
-            .when(!summary.short_authors.is_empty(), |meta| {
+            .when_some(summary.short_authors.as_ref(), |meta, short| {
                 meta.child(
                     div()
                         .flex_none()
                         .max_w(relative_share(0.6))
                         .truncate()
-                        .child(summary.short_authors.clone()),
+                        .child(worded_authors(short)),
                 )
             })
             .when(!summary.venue.is_empty(), |meta| {

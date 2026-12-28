@@ -6,7 +6,9 @@
 use lattice_i18n::t;
 use std::{cmp::Ordering, collections::HashMap};
 
-use lattice_core::{citation_audit::short_venue, models::SymbolOccurrence, papers::PaperSummary};
+use lattice_core::{
+    bib_document, citation_audit::short_venue, models::SymbolOccurrence, papers::PaperSummary,
+};
 use lattice_editor::index::Citation;
 
 use crate::papers::bib_editor::model::{locale_compare, numeric_locale_compare};
@@ -14,7 +16,6 @@ use crate::papers::bib_editor::model::{locale_compare, numeric_locale_compare};
 use super::added::{added_group, added_group_name, compare_added, compare_added_groups};
 use super::identity::{
     ReadingState, TOKEN_ARXIV, base_arxiv_id, is_flagged, readable, reading_state, search_identity,
-    short_authors,
 };
 
 // What the manuscript and bibliography say of a paper.
@@ -233,7 +234,9 @@ pub fn compare(sort: Sort, facts: &Facts, a: &PaperSummary, b: &PaperSummary) ->
         match sort {
             Sort::Year => paper.year.as_deref().unwrap_or("").trim().to_string(),
             Sort::Venue => facts.venue(paper).to_string(),
-            Sort::Author => short_authors(paper).unwrap_or_default(),
+            Sort::Author => bib_document::short_authors(&paper.authors)
+                .map(|short| short.sort_key())
+                .unwrap_or_default(),
             Sort::Title | Sort::Added | Sort::Cited => String::new(),
         }
     };

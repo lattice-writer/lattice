@@ -250,8 +250,7 @@ pub struct BibSummary {
     pub title: String,
     /// "Ashish Vaswani, Noam Shazeer": people as they are read.
     pub authors: String,
-    /// "Vaswani et al."
-    pub short_authors: String,
+    pub short_authors: Option<names::ShortAuthors>,
     pub year: String,
     pub venue: String,
     pub doi: String,
@@ -302,7 +301,7 @@ pub fn summarize_entry(
     let raw_authors =
         values.get("author").or_else(|| values.get("editor")).cloned().unwrap_or_default();
     let authors = names::author_names(&raw_authors).join(", ");
-    let short_authors = names::short_authors(&raw_authors).unwrap_or_default();
+    let short_authors = names::short_authors(&raw_authors);
     let year = match plain("year") {
         year if !year.is_empty() => year,
         _ => get("date").chars().take(4).collect(),
@@ -472,7 +471,7 @@ mod tests {
         let summary = summarize_entry(source, &document.entries[0], &document.macros);
         assert_eq!(summary.title, "Attention Is All You Need");
         assert_eq!(summary.authors, "Ashish Vaswani, Noam Shazeer, Niki Parmar");
-        assert_eq!(summary.short_authors, "Vaswani et al.");
+        assert_eq!(summary.short_authors, Some(names::ShortAuthors::Several("Vaswani".into())));
         assert_eq!(summary.year, "2017");
         assert_eq!(summary.venue, "NeurIPS");
         assert_eq!(summary.arxiv_id, "1706.03762");

@@ -13,7 +13,7 @@ use lattice_core::{
 };
 use regex::Regex;
 
-use super::identity::{BIBTEX, DOI, WEB_URL, base_arxiv_id, explicit_arxiv_id};
+use super::identity::{BIBTEX, DOI, WEB_URL, base_arxiv_id, explicit_arxiv_id, worded_authors};
 
 // What the box would add.
 
@@ -288,7 +288,12 @@ pub fn parse_pasted_references(text: &str) -> Vec<PastedReference> {
                             summary.title.clone()
                         },
                         byline: byline_of([
-                            summary.short_authors.as_str(),
+                            summary
+                                .short_authors
+                                .as_ref()
+                                .map(worded_authors)
+                                .unwrap_or_default()
+                                .as_str(),
                             summary.year.as_str(),
                             summary.venue.as_str(),
                         ]),
@@ -385,7 +390,7 @@ pub fn record_of_resolved(resolved: &ResolvedCitation) -> ReferenceRecord {
     let doi = normal_doi(&resolved.doi);
     let title = bib_document::bib_text_to_plain(&resolved.title);
     let short = bib_document::short_authors(&resolved.author)
-        .map(|authors| bib_document::bib_text_to_plain(&authors))
+        .map(|short| bib_document::bib_text_to_plain(&worded_authors(&short)))
         .unwrap_or_default();
     ReferenceRecord {
         byline: byline_of([short.as_str(), resolved.year.as_str(), venue.as_str()]),

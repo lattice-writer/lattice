@@ -37,7 +37,7 @@ pub fn found_by(probe: &LocalPdfProbe) -> String {
 /// was found, and what is missing or could not be checked.
 fn byline(probe: &LocalPdfProbe) -> String {
     let who = lattice_core::bib_document::short_authors(&probe.authors)
-        .map(|authors| lattice_core::bib_document::bib_text_to_plain(&authors))
+        .map(|short| lattice_core::bib_document::bib_text_to_plain(&model::worded_authors(&short)))
         .unwrap_or_default();
     let missing = probe.local_only() && (who.is_empty() || probe.year.is_empty());
     model::byline_of([

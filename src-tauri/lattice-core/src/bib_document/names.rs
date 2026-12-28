@@ -94,17 +94,39 @@ pub(crate) fn first_surname(authors: &str) -> Option<String> {
     parse_authors(authors).0.into_iter().next().map(|author| author.surname)
 }
 
-/// "Vaswani", "Vaswani and Shazeer" or "Vaswani et al."; `None` without
-/// authors.
-pub fn short_authors(authors: &str) -> Option<String> {
-    let (people, others) = parse_authors(authors);
-    let first = people.first()?;
-    if people.len() > 2 || others {
-        return Some(format!("{} et al.", first.surname));
+/// The surnames a list is shortened to. This crate has no interface
+/// language, so whoever shows it words the "and" and the "et al.".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShortAuthors {
+    One(String),
+    Two(String, String),
+    /// Three or more, or a list ending "and others": the first stands for all.
+    Several(String),
+}
+
+impl ShortAuthors {
+    /// What a sort by author compares, the same in every interface language:
+    /// "Vaswani", "Vaswani and Shazeer" or "Vaswani et al.".
+    pub fn sort_key(&self) -> String {
+        match self {
+            Self::One(name) => name.clone(),
+            Self::Two(first, second) => format!("{first} and {second}"),
+            Self::Several(first) => format!("{first} et al."),
+        }
     }
-    Some(match people.get(1) {
-        Some(second) => format!("{} and {}", first.surname, second.surname),
-        None => first.surname.clone(),
+}
+
+/// `None` without authors.
+pub fn short_authors(authors: &str) -> Option<ShortAuthors> {
+    let (people, others) = parse_authors(authors);
+    let mut surnames = people.iter().map(|author| author.surname.clone());
+    let first = surnames.next()?;
+    if people.len() > 2 || others {
+        return Some(ShortAuthors::Several(first));
+    }
+    Some(match surnames.next() {
+        Some(second) => ShortAuthors::Two(first, second),
+        None => ShortAuthors::One(first),
     })
 }
 
@@ -112,21 +134,25 @@ pub fn short_authors(authors: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    fn sort_key(authors: &str) -> Option<String> {
+        short_authors(authors).map(|short| short.sort_key())
+    }
+
     #[test]
     fn authors_read_as_people() {
         let list = "Vaswani, Ashish and Shazeer, Noam and Parmar, Niki";
-        assert_eq!(short_authors(list).as_deref(), Some("Vaswani et al."));
+        assert_eq!(sort_key(list).as_deref(), Some("Vaswani et al."));
         assert_eq!(author_names(list)[0], "Ashish Vaswani");
         assert_eq!(
-            short_authors("Ashish Vaswani and Noam Shazeer").as_deref(),
+            sort_key("Ashish Vaswani and Noam Shazeer").as_deref(),
             Some("Vaswani and Shazeer")
         );
         assert_eq!(
-            short_authors("{Research and Development Institute}").as_deref(),
+            sort_key("{Research and Development Institute}").as_deref(),
             Some("Research and Development Institute")
         );
-        assert_eq!(short_authors("Doe, Jane and others").as_deref(), Some("Doe et al."));
-        assert_eq!(short_authors(""), None);
+        assert_eq!(sort_key("Doe, Jane and others").as_deref(), Some("Doe et al."));
+        assert_eq!(sort_key(""), None);
     }
 
     /// A braced letter or accent command is read as its letter, never
@@ -136,9 +162,9 @@ mod tests {
         assert_eq!(author_names(r"{\L}ukasz Kaiser"), ["Łukasz Kaiser"]);
         assert_eq!(author_names(r"Erd{\H{o}}s, Paul"), ["Paul Erdős"]);
         assert_eq!(author_names(r"Fran{\c{c}}ois Chollet"), ["François Chollet"]);
-        assert_eq!(short_authors(r"{\O}rsted, Hans").as_deref(), Some("Ørsted"));
+        assert_eq!(sort_key(r"{\O}rsted, Hans").as_deref(), Some("Ørsted"));
         assert_eq!(
-            short_authors(r"{\L}ukasz Kaiser and Erd{\H{o}}s, Paul").as_deref(),
+            sort_key(r"{\L}ukasz Kaiser and Erd{\H{o}}s, Paul").as_deref(),
             Some("Kaiser and Erdős")
         );
     }

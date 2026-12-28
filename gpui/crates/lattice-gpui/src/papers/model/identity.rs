@@ -7,7 +7,9 @@
 use lattice_i18n::t;
 use std::sync::LazyLock;
 
-use lattice_core::{citation_health::CitationHealth, papers::PaperSummary};
+use lattice_core::{
+    bib_document::ShortAuthors, citation_health::CitationHealth, papers::PaperSummary,
+};
 use regex::Regex;
 
 /// The library's own key for a paper: its arXiv id (or bundle key), else
@@ -304,10 +306,21 @@ pub fn source_label(paper: &PaperSummary) -> Option<String> {
 
 // Authors, read by lattice-core as the .bib editor reads them.
 
-/// "Vaswani", "Vaswani and Shazeer" or "Vaswani et al."; `None` without
-/// authors.
+/// Short authors in the interface language, worded as the Tauri app's
+/// `paperShortAuthors` words them.
+pub fn worded_authors(authors: &ShortAuthors) -> String {
+    match authors {
+        ShortAuthors::One(name) => name.clone(),
+        ShortAuthors::Two(first, second) => {
+            t!("{first} and {second}", first = first, second = second)
+        }
+        ShortAuthors::Several(first) => t!("{first} et al.", first = first),
+    }
+}
+
+/// A paper's [`worded_authors`]; `None` without authors.
 pub fn short_authors(paper: &PaperSummary) -> Option<String> {
-    lattice_core::bib_document::short_authors(&paper.authors)
+    lattice_core::bib_document::short_authors(&paper.authors).map(|short| worded_authors(&short))
 }
 
 /// Every author's name in reading order.

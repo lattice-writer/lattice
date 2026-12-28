@@ -30,7 +30,7 @@ pub use edits::{
     rename_key_edit, replace_value_edit, BibEdit,
 };
 pub(crate) use names::first_surname;
-pub use names::{author_names, short_authors};
+pub use names::{author_names, short_authors, ShortAuthors};
 pub use values::{
     balanced_braces, bib_text_to_plain, editable_value, encode_value, entry_values, expand_value,
     self_contained_value, summarize_entry, valid_citation_key, BibSummary, BibValueStyle,
