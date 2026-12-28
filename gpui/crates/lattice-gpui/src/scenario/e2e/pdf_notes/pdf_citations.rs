@@ -154,7 +154,22 @@ impl Run {
 
         let copy = root.join("cite-copy.pdf");
         std::fs::copy(root.join("cite-check.pdf"), &copy)?;
-        self.open(cx, &copy, None)?;
+        // The watcher's event for the new file reads an open tab's PDF again,
+        // which drops a card about to open: let it pass before opening.
+        let listed = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                shell.read(cx).project().is_some_and(|project| {
+                    let files = project.read(cx).files();
+                    files.iter().any(|node| node.path == "cite-copy.pdf")
+                })
+            })
+            .await;
+        anyhow::ensure!(listed, "the project does not list the PDF's copy");
+        // Not `open`: it wants an editor back, and a PDF opens in none.
+        let path = copy.clone();
+        self.with_window(cx, move |shell, window, cx| {
+            shell.update(cx, |shell, cx| shell.open_path(path, None, window, cx));
+        })?;
         let mut found = None;
         for _ in 0..50 {
             found = cx.update(|cx| {
