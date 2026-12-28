@@ -13,9 +13,6 @@ const HTML_PREVIEW_SCROLLBAR_STYLES = `
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }`;
 
-/** The authored iframe over the whole frame, wherever its own style would put it. */
-const HTML_IFRAME_STYLES = "iframe{position:fixed!important;inset:0!important;width:100%;height:100%;margin:0!important;box-sizing:border-box!important}";
-
 function htmlPreviewProjectPath(target: string, documentPath: string): string | null {
   const rawPath = target.trim().split(/[?#]/, 1)[0];
   if (!rawPath || rawPath.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(rawPath)) return null;
@@ -119,12 +116,11 @@ export function buildPreviewDocument(
   document.head.prepend(isolatedBase);
   if (mode === "page") inject(document.head, "style", "scrollbar", HTML_PREVIEW_SCROLLBAR_STYLES);
   if (mode === "iframe") {
-    const frame = document.querySelector("iframe");
-    for (const side of ["width", "height"]) {
-      frame?.removeAttribute(side);
-      frame?.style.removeProperty(side);
-    }
-    inject(document.head, "style", "iframe", HTML_IFRAME_STYLES);
+    const frame = document.querySelector("iframe")!;
+    frame.removeAttribute("width");
+    frame.removeAttribute("height");
+    // Written over its own style, which would beat a stylesheet and could place it anywhere.
+    Object.assign(frame.style, { position: "fixed", inset: "0", width: "100%", height: "100%", margin: "0", boxSizing: "border-box" });
   }
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const href = link.getAttribute("href")?.trim() ?? "";

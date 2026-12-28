@@ -43,8 +43,9 @@
 .lx-md-editor [data-resizing] > .lx-md-resize-handle[data-side="bottom"] { width: min(64px, 50%); height: 8px; }
 .lx-md-editor .lx-md-resize-handle[data-side="bottom"]::before { inset: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); }
 
-/* While an edge is dragged, the pointer keeps the resize cursor off the edge too, whatever it passes over (hence
-   !important) but a page in a frame, which would show its own cursor and is kept out of the way. */
-.lx-md-editor[data-edge-resize="width"] * { cursor: ew-resize !important; }
-.lx-md-editor[data-edge-resize="height"] * { cursor: ns-resize !important; }
+/* While an edge is dragged, the pointer keeps the resize cursor off the edge too, whatever it passes over: the attribute
+   named twice and the link in :is() outweigh every other cursor rule of the page. A page in a frame would show its own
+   cursor, and is kept out of the way. */
+.lx-md-editor[data-edge-resize][data-edge-resize="width"] :is(*, .lx-md-surface a[href] *) { cursor: ew-resize; }
+.lx-md-editor[data-edge-resize][data-edge-resize="height"] :is(*, .lx-md-surface a[href] *) { cursor: ns-resize; }
 .lx-md-editor[data-edge-resize] iframe { pointer-events: none; }
