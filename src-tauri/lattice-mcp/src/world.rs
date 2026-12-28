@@ -18,6 +18,12 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+/// How a call that found no project open is refused.
+pub const NONE_OPEN: &str = "No project is open in Lattice.";
+
+/// How a refusal for a project that is not open starts.
+pub const NOT_OPEN: &str = "Lattice has no open project ";
+
 /// Every window of the app, the one used last at the end.
 #[derive(Clone, Debug, Default)]
 pub struct World {
@@ -182,7 +188,7 @@ impl World {
             projects().filter(|target| target.project.name == asked).collect();
         match named.as_slice() {
             [only] => Ok(*only),
-            [] => Err(format!("Lattice has no open project {asked}. {}", self.open_projects())),
+            [] => Err(format!("{NOT_OPEN}{asked}. {}", self.open_projects())),
             _ => Err(format!(
                 "More than one open project is named {asked}; name its folder instead. {}",
                 self.open_projects()
@@ -199,7 +205,7 @@ impl World {
                 let project = window.projects.get(window.shown?)?;
                 Some(Target { window, project })
             })
-            .ok_or_else(|| "No project is open in Lattice.".to_string())
+            .ok_or_else(|| NONE_OPEN.to_string())
     }
 
     /// What the project in `target` shows of itself: its window's survey,

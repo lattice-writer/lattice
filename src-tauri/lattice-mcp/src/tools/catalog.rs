@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::{Answer, TOOLS, Tool, World};
+use crate::world::{NONE_OPEN, NOT_OPEN};
 
 /// The tools a host serves: the shared ones, and what it adds.
 ///
@@ -78,6 +79,17 @@ impl Catalog {
         self.tool(name)
             .ok_or_else(|| format!("Lattice has no tool named {name}."))?
             .call(world, arguments)
+            .map_err(|refusal| self.pointing_to_open(refusal))
+    }
+
+    /// `refusal`, with the way to open a project where this host has one.
+    fn pointing_to_open(&self, refusal: String) -> String {
+        let closed = refusal == NONE_OPEN || refusal.starts_with(NOT_OPEN);
+        if closed && self.tool("open_project").is_some() {
+            format!("{refusal} Call open_project with a project's name or folder to open it.")
+        } else {
+            refusal
+        }
     }
 
     /// What `initialize` tells an agent about how to use Lattice.

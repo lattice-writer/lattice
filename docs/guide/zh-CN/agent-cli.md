@@ -38,7 +38,7 @@ lattice-mcp-bridge setup
 不同系统的 agent 列表不同: Claude Desktop 只有 macOS 和 Windows 版。Windows 上找命令时, 会读注册表里用户和系统的 `PATH`, 再加上 `%APPDATA%\npm`、`%USERPROFILE%\.local\bin`、scoop 的 `shims` 和 `.bun\bin`, 依次尝试 `.exe` 和 `.cmd`。「连接」只登记 Windows 本机的 agent; WSL 里的 agent 用 `/mnt/c/…` 路径运行同一个桥接程序, **其他 Agent** 一行会把这个路径和 Windows 路径一起列出。
 桥接程序只负责转发消息: 它通过宿主写在该目录里的会话文件(权限 `0600`)找到正在运行的 Lattice, Lattice 退出再启动后, 它会自动连上新的会话。
 
-Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; 调用会返回「Lattice 没有运行」, 打开 Lattice 后再调用即可。由 Lattice 自己的助手面板启动的 agent 不会从桥接程序得到工具, 因为面板已经有了。
+Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; 调用会返回「Lattice 没有运行」, 打开 Lattice 后再调用即可。在 Mac 上 `open_project` 是例外: 它会自己启动 Lattice(见[打开项目](#打开项目))。由 Lattice 自己的助手面板启动的 agent 不会从桥接程序得到工具, 因为面板已经有了。
 
 不在列表里的 agent, 在它注册 MCP 服务器的地方把桥接程序路径作为命令填入, 不带参数。只有终端、没有 MCP 的程序可以运行 `lattice-mcp-bridge tools` 列出工具, 用 `lattice-mcp-bridge call <工具> '{"path": "main.tex"}'` 运行一个; 答复会打印出来, 调用被拒绝时退出状态为 1。
 
@@ -46,9 +46,22 @@ Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; �
 
 ## 多个项目
 
-每个窗口、每个窗口里的每个项目标签页都能访问。`list_open` 列出窗口、它们的项目标签页、哪个窗口和标签页在最前面、每个项目的文件夹, 以及其中打开的各类文档。其他工具都可以带一个可选的 `project`(文件夹或项目名); 不带时, 调用会去你最近使用的窗口和那里最前面的项目。没有打开的项目会被拒绝, 答复里会列出已打开的项目。
+每个窗口、每个窗口里的每个项目标签页都能访问。`list_open` 列出窗口、它们的项目标签页、哪个窗口和标签页在最前面、每个项目的文件夹, 以及其中打开的各类文档。其他工具都可以带一个可选的 `project`(文件夹或项目名); 不带时, 调用会去你最近使用的窗口和那里最前面的项目。没有打开的项目会被拒绝, 答复里会列出已打开的项目; 在 Mac 上还会提示调用 `open_project`。
 
 后台标签页里的项目只有名字和文件夹: 它的文件、批注和引用可以读写, 但没有光标和选区可读, 因为它没有显示在屏幕上。`read_selection` 和 `read_document` 会如实说明, 而不是猜。
+
+## 打开项目
+
+原生 Mac 版里, `open_project` 用项目名或文件夹打开项目, 所以 agent 可以处理你还没打开的项目, 通过 SSH、Lattice 没开时也行。
+
+- Lattice 没在运行时会在后台启动: 你正在用的应用仍在最前面, 直接打开那个项目, 不恢复上次的项目, 也不显示欢迎页。其他调用都不会启动 Lattice, 连接 agent 和列出工具也不会。
+- 项目名在已打开和最近打开的项目里查找, 不区分大小写, 也不区分空格、连字符和下划线。一个名字对上两个文件夹时哪个都不打开, 只把两个列出来; 一个都对不上时最多列出十个项目。直接给文件夹则任何项目都可以, 包括 Lattice 从没打开过的。
+- 已经打开的项目直接回答, 屏幕不变; 否则在新窗口打开, 排在当前窗口后面。
+- 主目录、它的上级目录、桌面、下载、文稿、磁盘根目录和临时目录不会这样打开, 因为打开一个文件夹会往里写 `.research` 和 `.gitignore`。需要的话请你自己打开。
+- MCP 宿主关闭时什么都不启动, 回答会说明到 **设置 › AI 助手 › MCP** 打开。
+- Mac 上需要有用户登录着桌面。没有的话, 回答会说 Lattice 启动不了。
+
+在命令行里, `lattice-mcp-bridge call open_project '{"project": "My Paper"}'` 效果一样。
 
 ## 它能做什么
 
@@ -87,7 +100,7 @@ Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; �
 
 这四个工具也是 AI 助手面板自己的, 所以你也可以直接对面板说("把 Git 和历史按钮隐藏", "去掉工作区")。每次改动都列在**设置 › 外观 › 改动**里, 署名是助手面板或做出改动的程序, 并带**撤回**。这些工具只在 Mac 原生版里有。
 
-其他都碰不到。项目外的路径会被拒绝, 想用 `..` 离开项目也一样。参考文献的 `.bib` 文件不可写: 条目只能通过 `cite` 和 `upgrade_bibliography` 加入, 这两个会解析并核实。图片、幻灯片和 Overleaf 都没有工具, 也打不开尚未打开的项目。写入不需要确认, 也不会离开项目或改动 `.bib` 文件。没有工具会写 `.research` 下的文件; 批注类工具只改批注列表, 它由 Lattice 自己保管在那里。
+其他都碰不到。项目外的路径会被拒绝, 想用 `..` 离开项目也一样。参考文献的 `.bib` 文件不可写: 条目只能通过 `cite` 和 `upgrade_bibliography` 加入, 这两个会解析并核实。图片、幻灯片和 Overleaf 都没有工具, 也没有工具能关闭或新建项目、退出 Lattice。写入不需要确认, 也不会离开项目或改动 `.bib` 文件。没有工具会写 `.research` 下的文件; 批注类工具只改批注列表, 它由 Lattice 自己保管在那里。
 
 可以同时连接多个程序, 最多 16 个。标题栏里的插头按钮按各自报上的名字列出它们, 每个都有 **断开**; 断开的程序要重新启动才会再连上。日志里会记下每次调用是哪个程序发起的。
 
@@ -100,7 +113,7 @@ macOS 运行原生版, Windows 和 Linux 运行经典版。两者通过同一个
 | 宿主监听 | 支持目录里的 Unix 套接字 | 只有你的账户能打开的命名管道 | 数据目录里的 Unix 套接字, 权限 `0600` |
 | 桥程序的位置 | `~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge`(指向应用的链接) | `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe`(副本) | `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge`(副本) |
 | 宿主开关 | 一项设置 | 数据目录里的文件 `mcp/host.json` | 数据目录里的文件 `mcp/host.json` |
-| 工具 | 全部 19 个, 外加原生版的窗口和面板工具 | 14 个: 19 个去掉 `comment`、`reply`、`ask`、`propose`、`wait_for_activity` | 同样 14 个 |
+| 工具 | 全部 19 个, 原生版的窗口和面板工具, 外加 `open_project` | 14 个: 19 个去掉 `comment`、`reply`、`ask`、`propose`、`wait_for_activity` | 同样 14 个 |
 | 终端里刚启动的 agent 的连接提示 | 有 | 没有 | 有 |
 
 经典版把宿主开关存在文件里, 而不是设置存储里: `lattice-mcp-bridge setup` 要在 Lattice 之外把宿主打开, 而网页的存储它够不到。文件内容是 `{"enabled": true}` 或 `false`; 连接 agent 或你自己打开之前是**关闭**的, 正在运行的 Lattice 一秒内就会发现改动, 这个选择在重启和更新之后保留。点连接按钮和运行 `lattice-mcp-bridge setup` 都会写这个文件。

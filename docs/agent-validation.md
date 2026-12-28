@@ -11,6 +11,7 @@ only the fast jobs of `ci.yml` on it: lint, typecheck, knip, the Vitest unit
 tests, and the Rust format check, clippy and compile on macOS, Linux and
 Windows. Everything runs once on main before a release (see below), and the
 pre-release run on the Mac mini is the last windowed check.
+That run includes `scripts/gpui-open-project-check.mjs` with a bundled Lattice Beta (`gpui/docs/workspaces.md`).
 
 The local commands below belong to that pre-release run, or to a run the captain
 asks for by name. `pnpm gate:changed` is the quick local gate (2–5 min;

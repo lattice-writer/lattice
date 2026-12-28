@@ -45,7 +45,7 @@ impl SynaraSurface {
                     return;
                 }
                 Some(Native::Interface(call)) => crate::interface::agent::run(call, ACTOR, cx),
-                None => Err(format!("{tool} is not an interface tool.")),
+                _ => Err(format!("{tool} is not an interface tool.")),
             },
             Ok(_) => Err(format!("{tool} is not an interface tool.")),
             Err(reason) => Err(reason),

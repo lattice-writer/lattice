@@ -1,5 +1,5 @@
 //! The tools this app serves: the shared registry (`lattice_mcp::tools`) and
-//! the seven that only its windows can perform.
+//! the eight that only its windows can perform.
 //!
 //! The interface tools change the app's own window and the panel tools write
 //! a panel into it, so they answer [`Answer::Host`] and the host performs them
@@ -14,6 +14,7 @@ pub use lattice_mcp::tools::*;
 
 pub mod interface;
 pub mod panel;
+pub mod project;
 
 /// What an agent is told, after the shared instructions, of the interface
 /// tools.
@@ -22,13 +23,17 @@ const INTERFACE_PARAGRAPH: &str = "To change Lattice's own window as the user as
 /// What an agent is told of the panel tools.
 const PANEL_PARAGRAPH: &str = "To add something of the user's own to Lattice, such as a panel on the left or a title bar button, call panel_create; its reply carries a picture and the page's console errors, and panel_update fixes what they show.";
 
-/// The catalog this app serves: 19 shared tools and 7 of its own.
+/// What an agent is told of opening a project.
+const PROJECT_PARAGRAPH: &str = "To work on a project that is not open in Lattice, call open_project with its name or folder, then pass the folder it answers as `project` in later calls.";
+
+/// The catalog this app serves: 19 shared tools and 8 of its own.
 pub fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
         Catalog::shared()
             .with(interface::TOOLS, INTERFACE_PARAGRAPH)
             .with(panel::TOOLS, PANEL_PARAGRAPH)
+            .with(project::TOOLS, PROJECT_PARAGRAPH)
     })
 }
 
@@ -47,6 +52,7 @@ pub fn call(world: &World, name: &str, arguments: &Value) -> Result<Answer, Stri
 pub enum Native {
     Interface(interface::InterfaceCall),
     Panel(panel::PanelCall),
+    OpenProject(project::OpenCall),
 }
 
 impl Native {
@@ -54,6 +60,7 @@ impl Native {
         match call.kind {
             interface::KIND => call.payload().cloned().map(Self::Interface),
             panel::KIND => call.payload().cloned().map(Self::Panel),
+            project::KIND => call.payload().cloned().map(Self::OpenProject),
             _ => None,
         }
     }
@@ -70,13 +77,14 @@ mod tests {
             .collect()
     }
 
-    /// LATT-288: the native app serves the shared 19 and its 7 window and
-    /// panel tools; an app without windows is told of the 19 alone.
+    /// LATT-288 and LATT-939: the native app serves the shared 19, its 7 window
+    /// and panel tools and open_project; an app without windows is told of the
+    /// 19 alone.
     #[test]
-    fn the_native_catalog_adds_seven_window_tools_to_the_shared_nineteen() {
+    fn the_native_catalog_adds_eight_window_tools_to_the_shared_nineteen() {
         let shared = names(Catalog::shared().listed());
         let native = names(listed());
-        assert_eq!((shared.len(), native.len()), (19, 26));
+        assert_eq!((shared.len(), native.len()), (19, 27));
         assert!(shared.iter().all(|name| native.contains(name)));
         let added: Vec<_> = native
             .iter()
@@ -91,7 +99,8 @@ mod tests {
                 "interface_reset",
                 "panel_create",
                 "panel_update",
-                "panel_remove"
+                "panel_remove",
+                "open_project"
             ]
         );
     }

@@ -37,7 +37,9 @@ pub mod discussion;
 // The bridge includes this file by path as well; only the classic app reads it.
 #[allow(dead_code)]
 pub mod hostfile;
+pub mod launch;
 pub mod notes;
+pub mod open_project;
 pub mod protocol;
 // The bridge includes this file by path as well, to answer for the resource
 // while Lattice is not running.

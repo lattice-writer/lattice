@@ -13,8 +13,10 @@
 //!   session (Lattice starting, restarting or updating) and joins it,
 //!   introducing the client and subscribing it again, so a note the writer
 //!   sends to the program still wakes it.
-//! - Lattice not running is not a wait: the bridge answers `initialize` and
-//!   `tools/list` at once from the catalog Lattice saved at its last launch
+//! - On a Mac, `open_project` alone starts a Lattice that is not running, in
+//!   the background (`bridge_launch.rs`), and is then sent on as usual.
+//! - Otherwise Lattice not running is not a wait: the bridge answers
+//!   `initialize` and `tools/list` at once from the catalog Lattice saved at its last launch
 //!   (`session.rs` `catalog_path_in`), answers each call with a plain
 //!   "open Lattice" error, and connects the moment a call finds Lattice
 //!   running. An agent such as Codex starts every server it has registered at
@@ -73,6 +75,13 @@ mod resource_wire;
 #[path = "../bridge_setup.rs"]
 mod setup;
 
+#[path = "../bridge_launch.rs"]
+mod bridge_launch;
+
+#[path = "../launch.rs"]
+#[allow(dead_code)]
+mod launch;
+
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -117,6 +126,7 @@ mod cli {
     use serde_json::{Value, json};
 
     use super::{
+        bridge_launch,
         offline::{catalog, local_reply},
         session::{self, SessionFile},
     };
@@ -411,19 +421,26 @@ mod cli {
             // A notification (no `id`) takes no answer; waiting for one would
             // read the next answer into the wrong place.
             let expects_reply = message.get("id").is_some();
-            let mut why = NOT_RUNNING;
+            let mut why = None;
             // Twice: a connection that turns out to be gone is replaced by
             // the new session of a Lattice that restarted.
             for _ in 0..2 {
                 if self.link.is_none() && !self.fixed {
                     match running() {
                         Ok(session) if Some(&session.token) == self.cut_off.as_ref() => {
-                            why = CUT_OFF;
+                            why = Some(CUT_OFF.to_string());
                             break;
                         }
                         // An `initialize` is the client introducing itself.
                         Ok(session) => self.join(&session, message["method"] != "initialize"),
-                        Err(_) => break,
+                        Err(_) => match launched(message) {
+                            Some(Ok(session)) => self.join(&session, true),
+                            Some(Err(refused)) => {
+                                why = Some(refused);
+                                break;
+                            }
+                            None => break,
+                        },
                     }
                 }
                 let Some(open) = self.link.as_mut() else {
@@ -435,7 +452,8 @@ mod cli {
                     Err(()) => self.cut_off = self.link.take().map(|lost| lost.token),
                 }
             }
-            Ok(local_reply(message, why, false))
+            let why = why.unwrap_or_else(|| bridge_launch::explain(NOT_RUNNING));
+            Ok(local_reply(message, &why, false))
         }
 
         /// Join Lattice's new session when the client is subscribed and its
@@ -455,6 +473,12 @@ mod cli {
             }
             self.link.is_none()
         }
+    }
+
+    /// The session of a Lattice started for `message`, when it is the call
+    /// that starts one.
+    fn launched(message: &Value) -> Option<Result<SessionFile, String>> {
+        bridge_launch::starts(message).then(bridge_launch::start).flatten()
     }
 
     /// The bridge, even after a panic on the other thread that held it: the
@@ -607,7 +631,12 @@ mod cli {
 
     /// A session of one request: initialize as this program, then ask.
     fn once(method: &str, params: Value) -> Result<Value, String> {
-        let mut link = connect(&running()?, false, None)?;
+        let asked = json!({ "id": 2, "method": method, "params": params });
+        let session = match running() {
+            Ok(session) => session,
+            Err(why) => launched(&asked).unwrap_or_else(|| Err(bridge_launch::explain(&why)))?,
+        };
+        let mut link = connect(&session, false, None)?;
         let lost = |()| "Lattice closed the session.".to_string();
         let hello = json!({
             "jsonrpc": "2.0", "id": 1, "method": "initialize",

@@ -91,6 +91,9 @@ mod window_place;
 
 use futures::StreamExt as _;
 
+/// The argument that starts Lattice in the background.
+const QUIET_LAUNCH: &str = "--quiet-launch";
+
 fn main() {
     // The Agent's sidecar runs this binary as its helpers, as it runs the
     // Tauri app's (`src-tauri/src/lib.rs`): Lattice's own `ps` inside the
@@ -201,6 +204,13 @@ fn main() {
         while let Ok(urls) = inbox.try_recv() {
             queued.extend(open_request::paths_from_urls(&urls));
         }
+        // `open_project` starts Lattice this way (`lattice-mcp`
+        // `bridge_launch.rs`): the MCP host alone, no window and no
+        // activation, unless the launch was also asked for a file.
+        let quiet = cfg!(target_os = "macos")
+            && std::env::args().any(|arg| arg == QUIET_LAUNCH)
+            && root.is_none()
+            && queued.is_empty();
         let start = open_request::plan_start(root, queued, activate);
         let launch = start.reopen;
         cx.spawn(async move |cx| {
@@ -214,6 +224,10 @@ fn main() {
             }
         })
         .detach();
+        if quiet {
+            shell::mcp_host::serve(cx);
+            return;
+        }
         match shell::Shell::open_window(start.root, cx) {
             Ok((_window, _shell)) => {
                 // Without a project named, reopen the one used last.

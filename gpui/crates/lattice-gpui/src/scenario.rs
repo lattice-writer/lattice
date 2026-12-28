@@ -74,6 +74,8 @@ pub fn parse_args() -> (Option<PathBuf>, Option<ScenarioArgs>) {
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            // A launch option (`main.rs`), not a folder to open.
+            Some("--quiet-launch") => {}
             Some("--scenario") => name = args.next().and_then(|v| v.into_string().ok()),
             Some("--out") => out = args.next().map(PathBuf::from),
             Some("--only") => only = args.next().and_then(|v| v.into_string().ok()),

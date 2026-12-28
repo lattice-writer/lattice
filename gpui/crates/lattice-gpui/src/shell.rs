@@ -60,6 +60,7 @@ pub(crate) mod mcp_host;
 pub(crate) mod menus;
 mod open_failure;
 pub(crate) mod open_target;
+mod open_window;
 mod opening;
 mod overleaf_collab;
 pub(crate) mod overleaf_flow;
@@ -115,10 +116,9 @@ use std::path::PathBuf;
 
 use futures::channel::oneshot;
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Context, Entity, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Task, WeakEntity, Window, WindowBounds, WindowOptions,
-    prelude::FluentBuilder as _, px, size,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, SharedString, Styled as _, Subscription, Task,
+    WeakEntity, Window, prelude::FluentBuilder as _,
 };
 use gpui_kit::component::v_flex;
 use lattice_i18n::t;
@@ -333,62 +333,6 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn open_window(
-        root: Option<PathBuf>,
-        cx: &mut App,
-    ) -> anyhow::Result<(AnyWindowHandle, Entity<Shell>)> {
-        Self::open_window_with(root, None, cx)
-    }
-
-    /// A window at `place`, else where the last one was left (1440×900 by
-    /// default) when it is the launch's first (`windows::launch_bounds`).
-    pub fn open_window_with(
-        root: Option<PathBuf>,
-        place: Option<windows::Place>,
-        cx: &mut App,
-    ) -> anyhow::Result<(AnyWindowHandle, Entity<Shell>)> {
-        let (bounds, display_id) = match place {
-            Some(place) => (WindowBounds::Windowed(place.bounds), place.display),
-            None => windows::launch_bounds(cx),
-        };
-        let options = WindowOptions {
-            window_bounds: Some(bounds),
-            display_id,
-            window_min_size: Some(size(px(windows::MIN_WIDTH), px(windows::MIN_HEIGHT))),
-            titlebar: windows::titlebar_options(),
-            ..Default::default()
-        };
-        let (window, shell) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Shell::new(window, cx))
-        })?;
-        window.update(cx, |_, window, cx| {
-            let closing = shell.downgrade();
-            window.on_window_should_close(cx, move |window, cx| {
-                closing
-                    .update(cx, |shell, cx| shell.should_close(window, cx))
-                    .unwrap_or(true)
-            });
-        })?;
-        shell.update(cx, |_, cx| {
-            cx.on_app_quit(|shell, cx| {
-                for editor in shell.open_editors() {
-                    editor.update(cx, |editor, cx| editor.write_before_quit(cx));
-                }
-                shell.settle_images_at_quit(cx);
-                async {}
-            })
-            .detach();
-        });
-        windows::register(window, &shell, cx);
-        window.update(cx, |_, window, cx| {
-            shell.update(cx, |shell, cx| match root {
-                Some(root) => shell.open_project(root, window, cx),
-                None => shell.show_welcome(None, window, cx),
-            });
-        })?;
-        Ok((window, shell))
-    }
-
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         crate::panels::present_tabs(cx);
         let views = views::Registry::default();

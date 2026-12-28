@@ -413,17 +413,7 @@ pub(crate) fn open_new_window(
         cx.active_window()
             .and_then(|window| window.update(cx, |_, window, cx| place_of(window, cx)).ok())
     });
-    let place = from.map(|from| Place {
-        bounds: Bounds {
-            origin: point(
-                from.bounds.origin.x + px(CASCADE),
-                from.bounds.origin.y + px(CASCADE),
-            ),
-            size: from.bounds.size,
-        },
-        display: from.display,
-    });
-    match Shell::open_window_with(root, place, cx) {
+    match Shell::open_window_with(root, from.map(cascaded), cx) {
         Ok(opened) => {
             cx.activate(true);
             Some(opened)
@@ -433,6 +423,28 @@ pub(crate) fn open_new_window(
             None
         }
     }
+}
+
+/// A step down and right from the window at `from`.
+fn cascaded(from: Place) -> Place {
+    Place {
+        bounds: Bounds {
+            origin: point(
+                from.bounds.origin.x + px(CASCADE),
+                from.bounds.origin.y + px(CASCADE),
+            ),
+            size: from.bounds.size,
+        },
+        display: from.display,
+    }
+}
+
+/// A window with no project that is left off screen and unfocused, for the
+/// caller to order (`mcp_host/open_project.rs`).
+pub(super) fn open_window_behind(cx: &mut App) -> anyhow::Result<(AnyWindowHandle, Entity<Shell>)> {
+    let from = super::mcp_host::last_window(cx)
+        .and_then(|(_, window)| window.update(cx, |_, window, cx| place_of(window, cx)).ok());
+    Shell::open_window_as(None, from.map(cascaded), false, cx)
 }
 
 /// The Dock icon clicked with no window open: a window again, reopening

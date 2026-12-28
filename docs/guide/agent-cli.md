@@ -38,7 +38,7 @@ Every registration names one fixed program, the bridge link in Lattice's support
 On Windows and Linux the fixed program is a copy, not a link: a link on Windows needs developer mode, and a Linux AppImage is mounted somewhere new on every start and disappears when it quits. Windows keeps it at `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe`, Linux at `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge`. An agent keeps the bridge running while it is open, and Windows will not overwrite a running program, so an update renames the old file out of the way, puts the new one in its place and deletes the renamed file at the next start.
 The agent list differs by system: Claude Desktop exists on macOS and Windows only. On Windows commands are found through the user's and the system's `PATH` in the registry, plus `%APPDATA%\npm`, `%USERPROFILE%\.local\bin`, scoop's `shims` and `.bun\bin`, trying `.exe` and `.cmd`. Connect registers only agents on Windows itself; an agent inside WSL runs the same bridge by its `/mnt/c/…` path, which **Another agent** shows beside the Windows one.
 
-When Lattice is not running, the bridge answers an agent's start-up at once and lists the tools; a call returns "Lattice isn't running", and the next call after you open Lattice works. An agent that Lattice's own Agent panel starts gets no tools from the bridge, because the panel has them already.
+When Lattice is not running, the bridge answers an agent's start-up at once and lists the tools; a call returns "Lattice isn't running", and the next call after you open Lattice works. On a Mac, `open_project` is the exception: it starts Lattice itself (see [Opening a project](#opening-a-project)). An agent that Lattice's own Agent panel starts gets no tools from the bridge, because the panel has them already.
 
 An agent that is not in the list takes the bridge path as its MCP server command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run `lattice-mcp-bridge tools` to list the tools and `lattice-mcp-bridge call <tool> '{"path": "main.tex"}'` to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.
 
@@ -46,9 +46,22 @@ To check it: start `claude` in Lattice's terminal (`⌃\``) and ask it to read a
 
 ## Several projects
 
-Every window, and every project tab in a window, can be reached. `list_open` lists the windows, their project tabs, which window and tab is in front, each project's folder and the documents open in it, of every kind. Every other tool takes an optional `project` (a folder, or the project's name); without it, a call goes to the window you used last and the project in front there. A project that is not open is refused, and the answer names the ones that are.
+Every window, and every project tab in a window, can be reached. `list_open` lists the windows, their project tabs, which window and tab is in front, each project's folder and the documents open in it, of every kind. Every other tool takes an optional `project` (a folder, or the project's name); without it, a call goes to the window you used last and the project in front there. A project that is not open is refused, and the answer names the ones that are; on a Mac it also says to call `open_project`.
 
 A project in a background tab is a name and a folder: its files, annotations and citations can be read and written, but there is no caret or selection to read, because nothing of it is on screen. `read_selection` and `read_document` say so rather than guess.
+
+## Opening a project
+
+In the native Mac app, `open_project` opens a project by its name or its folder, so an agent can work on a project you have not opened, also over SSH and while Lattice is closed.
+
+- Lattice not running is started in the background: the app you are in stays in front, and the project opens without the last project or the welcome screen. No other call starts Lattice, and neither does connecting an agent or listing the tools.
+- A name is looked for among the open and recent projects, ignoring letter case and the difference between spaces, hyphens and underscores. A name that fits two folders opens neither and lists both. A name that fits none lists up to ten projects. A folder works for any project, also one Lattice has never opened.
+- A project that is already open is answered without changing the screen. Otherwise it opens in a new window behind the current one.
+- The home folder, the folders above it, Desktop, Downloads, Documents, a drive's root and temporary folders are not opened this way, because opening a folder adds `.research` and `.gitignore` to it. Open one of those yourself if you want it.
+- With the MCP host off, nothing is started and the answer says to turn it on in **Settings › Agent › MCP**.
+- The Mac needs a user logged in to its desktop. Without one the answer says Lattice could not be started.
+
+From a shell, `lattice-mcp-bridge call open_project '{"project": "My Paper"}'` does the same.
 
 ## What it can do
 
@@ -89,7 +102,7 @@ Changing Lattice's own window:
 
 The same four tools are the Agent's own, so you can also ask the panel in plain words ("hide the Git and history buttons", "去掉工作区"). Each change is listed in **Settings › Appearance › Changes** under the name of the Agent or of the program that made it, with a **Take back**. These tools exist in the native Mac app only, as do the annotation notes below them: the classic app on Windows and Linux offers the other 14 tools (see [The three systems](#the-three-systems)).
 
-Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
+Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and none closes or creates a project or quits Lattice. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
 
 Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a **Disconnect** for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.
 
@@ -102,7 +115,7 @@ macOS runs the native app; Windows and Linux run the classic app. Both host the 
 | The host listens on | a Unix socket in the support folder | a named pipe only your account can open | a Unix socket in the data folder, mode `0600` |
 | The bridge sits at | `~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge` (a link into the app) | `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe` (a copy) | `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge` (a copy) |
 | The host switch is | a setting | the file `mcp/host.json` in the data folder | the file `mcp/host.json` in the data folder |
-| Tools | all 19, and the window and panel tools of the native app | 14: the 19 without `comment`, `reply`, `ask`, `propose` and `wait_for_activity` | 14, the same |
+| Tools | all 19, the window and panel tools of the native app, and `open_project` | 14: the 19 without `comment`, `reply`, `ask`, `propose` and `wait_for_activity` | 14, the same |
 | The terminal offer to connect a just-started agent | yes | no | yes |
 
 The classic app keeps its host switch in a file, not in its Settings storage, because `lattice-mcp-bridge setup` has to turn the host on from outside Lattice and a web page's storage is out of its reach. The file holds `{"enabled": true}` or `false`; it is **off** until an agent is connected or you turn it on, a running Lattice notices a change within a second, and the choice stays across restarts and updates. Both the Connect button and `lattice-mcp-bridge setup` write it.

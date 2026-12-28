@@ -22,6 +22,37 @@ pub fn order_front(native: Native) {
     }
 }
 
+/// The window number of this app's front-most window on screen.
+pub fn front_window_number() -> Option<isize> {
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, orderedWindows];
+        let count: usize = msg_send![windows, count];
+        (0..count).find_map(|index| {
+            let window: *mut AnyObject = msg_send![windows, objectAtIndex: index];
+            let visible: Bool = msg_send![window, isVisible];
+            let level: isize = msg_send![window, level];
+            (visible.as_bool() && level == 0).then(|| msg_send![window, windowNumber])
+        })
+    }
+}
+
+/// Show the window under the window numbered `front`, or, with none, at the
+/// front of this app's own, which leaves it behind the active app's.
+pub fn order_behind(native: Native, front: Option<isize>) {
+    const BELOW: isize = -1;
+    unsafe {
+        match front {
+            Some(front) => {
+                let _: () = msg_send![native.window, orderWindow: BELOW, relativeTo: front];
+            }
+            None => {
+                let _: () = msg_send![native.window, orderFront: std::ptr::null::<AnyObject>()];
+            }
+        }
+    }
+}
+
 /// Put the window in front of everything and make it key, so macOS neither
 /// occludes it (which stops its display link) nor GPUI throttles it as an
 /// inactive window while a scenario measures it. Lattice's lab does the same

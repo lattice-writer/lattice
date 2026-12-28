@@ -16,7 +16,7 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use super::discussion as discussion_tools;
+use super::{discussion as discussion_tools, open_project};
 use crate::mcp::{
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
@@ -126,16 +126,7 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Su
         shell: cx.entity().downgrade(),
         window: window.window_handle(),
     };
-    if !cx.has_global::<Service>() {
-        cx.set_global(Service {
-            shells: Vec::new(),
-            running: None,
-            inbox: None,
-            _consumer: None,
-            clients: Vec::new(),
-        });
-    }
-    prepare_for_agents();
+    install(cx);
     let service = service_mut(cx);
     service.shells.retain(|kept| kept.shell.upgrade().is_some());
     let id = shell.shell.entity_id();
@@ -152,6 +143,34 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Su
             used(id, cx);
         }
     })
+}
+
+fn install(cx: &mut App) {
+    if !cx.has_global::<Service>() {
+        cx.set_global(Service {
+            shells: Vec::new(),
+            running: None,
+            inbox: None,
+            _consumer: None,
+            clients: Vec::new(),
+        });
+    }
+    prepare_for_agents();
+}
+
+/// Run the host with no window, as a launch in the background does.
+pub fn serve(cx: &mut App) {
+    install(cx);
+    sync(cx);
+}
+
+/// Count this window as the one used longest ago.
+pub(super) fn background(id: EntityId, cx: &mut App) {
+    let shells = &mut service_mut(cx).shells;
+    if let Some(at) = shells.iter().position(|kept| kept.shell.entity_id() == id) {
+        let entry = shells.remove(at);
+        shells.insert(0, entry);
+    }
 }
 
 /// What an agent needs in place whether or not the host is on, once per
@@ -677,6 +696,17 @@ fn answer(
                         }
                         (Ok(result), _, _) => protocol::tool_result(result),
                         (Err(reason), _, _) => protocol::tool_error(reason),
+                    };
+                    log_call(cx, &who, &tool, None, &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
+            Some(Native::OpenProject(call)) => {
+                cx.spawn(async move |cx| {
+                    let value = match open_project::run(call, cx).await {
+                        Ok(result) => protocol::tool_result(&result),
+                        Err(reason) => protocol::tool_error(&reason),
                     };
                     log_call(cx, &who, &tool, None, &value);
                     let _ = reply.send(Some(protocol::response(id, value)));
