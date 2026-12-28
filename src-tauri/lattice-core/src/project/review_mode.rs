@@ -7,8 +7,8 @@
 //! Track Changes on; the bases are copies under `base/`, mirroring the
 //! project's paths. Turning review mode on copies every `.tex` and `.bib` in;
 //! accepting a change rewrites one copy; turning it off deletes the folder,
-//! all but any text held in `held/` (`project::tracking`), and touches
-//! nothing else. `review.json` says review mode is on, when it
+//! all but any text held in `held/` (`project::tracking`) and a `build/`
+//! still in use, and touches nothing else. `review.json` says review mode is on, when it
 //! was turned on, and which files it left out: a base written after it was
 //! turned off (a save still on its way) is refused rather than turning it back
 //! on.
@@ -73,6 +73,13 @@ pub fn review_base_directory(root: &Path) -> PathBuf {
     root.join(BASE_DIRECTORY)
 }
 
+/// Review mode on with no base folder at all, as a deletion cut short can
+/// leave it, reads as off: every file would otherwise be one made since, and
+/// Reject all would take them to the Trash.
+pub(super) fn has_bases(root: &Path) -> bool {
+    review_base_directory(root).is_dir()
+}
+
 pub(super) fn read_state(root: &Path) -> Result<Option<ReviewState>, String> {
     match fs::read_to_string(root.join(STATE_PATH)) {
         Ok(raw) => serde_json::from_str(&raw).map(Some).map_err(err),
@@ -123,6 +130,9 @@ pub(super) fn reviewable_files(
 /// The project's review mode, or `None` while it is off.
 pub fn load_review(root: &Path) -> Result<Option<ReviewBases>, String> {
     let Some(state) = read_state(root)? else { return Ok(None) };
+    if !has_bases(root) {
+        return Ok(None);
+    }
     let (bases, _) = reviewable_files(&review_base_directory(root), false)?;
     Ok(Some(ReviewBases { started_at: state.started_at, bases, excluded: state.excluded }))
 }
@@ -143,6 +153,7 @@ pub fn start_review(root: &Path) -> Result<ReviewBases, String> {
     stop_review(root)?;
     let (bases, excluded) = reviewable_files(root, true)?;
     let directory = review_base_directory(root);
+    fs::create_dir_all(&directory).map_err(err)?;
     for (path, text) in &bases {
         write_file(&directory.join(path), text)?;
     }
@@ -176,16 +187,28 @@ pub fn stop_review(root: &Path) -> Result<(), String> {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(err(error)),
         _ => Ok(()),
     };
+    // A linked folder is removed as a link, never emptied through it.
+    if fs::symlink_metadata(&directory).is_ok_and(|found| found.file_type().is_symlink()) {
+        return gone(fs::remove_dir_all(&directory));
+    }
+    // First, so that whatever fails after it leaves review mode off, never on
+    // with its bases half gone.
+    gone(fs::remove_file(root.join(STATE_PATH)))?;
     // A file a rejection could not put back waits in `held/`, and is its only
     // copy. An empty `held/` goes with the rest.
     let held = directory.join("held");
     let _ = fs::remove_dir(&held);
-    if !held.exists() {
-        return gone(fs::remove_dir_all(&directory));
-    }
-    for entry in fs::read_dir(&directory).map_err(err)? {
+    // latexdiff, cancelled a moment ago, can still stand in `build/`, which
+    // Windows then refuses to delete. The next build writes over it.
+    let build = directory.join("build");
+    let _ = fs::remove_dir_all(&build);
+    let entries = match fs::read_dir(&directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        entries => entries.map_err(err)?,
+    };
+    for entry in entries {
         let entry = entry.map_err(err)?;
-        if entry.path() == held {
+        if entry.path() == held || entry.path() == build {
             continue;
         }
         if entry.file_type().map_err(err)?.is_dir() {
@@ -194,6 +217,8 @@ pub fn stop_review(root: &Path) -> Result<(), String> {
             gone(fs::remove_file(entry.path()))?;
         }
     }
+    // Stays while it holds a held copy or a busy build.
+    let _ = fs::remove_dir(&directory);
     Ok(())
 }
 

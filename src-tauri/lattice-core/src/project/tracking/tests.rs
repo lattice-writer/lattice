@@ -290,3 +290,56 @@ fn a_held_copy_outlives_tracking() {
     start_tracking(&root, false).unwrap();
     assert_eq!(fs::read_to_string(&held).unwrap(), "Theirs.\n");
 }
+
+/// What a latexdiff that has not exited yet does to `build/`: nothing in it
+/// can be deleted until this is dropped.
+#[cfg(unix)]
+fn busy(build: &std::path::Path) -> impl Drop {
+    use std::os::unix::fs::PermissionsExt;
+    struct Release(std::path::PathBuf);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+    fs::set_permissions(build, fs::Permissions::from_mode(0o555)).unwrap();
+    Release(build.to_path_buf())
+}
+
+#[cfg(windows)]
+fn busy(build: &std::path::Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    fs::OpenOptions::new().read(true).share_mode(0).open(build.join("main.log")).unwrap()
+}
+
+/// Intent: tracking turned off is off, even while the marked PDF's build
+/// folder cannot be deleted, so no later open reads every file as new.
+#[test]
+fn stopping_turns_tracking_off_while_the_build_folder_cannot_go() {
+    let root = project("tracking-busy-build");
+    start_tracking(&root, false).unwrap();
+    root.write(".research/review/build/newer/main.log", "busy\n");
+    let _held = busy(&root.join(".research/review/build/newer"));
+
+    stop_tracking(&root).unwrap();
+    assert!(load_tracking(&root).unwrap().is_none());
+    assert!(!root.join(".research/review/base").exists());
+    // And it can be turned on again meanwhile.
+    assert_eq!(paths(&start_tracking(&root, false).unwrap()).len(), 3);
+}
+
+/// Intent: tracking left on with no original at all never offers every file
+/// as new, for Reject all to take to the Trash.
+#[test]
+fn tracking_with_no_originals_left_reads_as_off() {
+    let root = project("tracking-no-bases");
+    start_tracking(&root, false).unwrap();
+    fs::remove_dir_all(root.join(".research/review/base")).unwrap();
+    assert!(load_tracking(&root).unwrap().is_none());
+    assert!(crate::project::review_mode::load_review(&root).unwrap().is_none());
+
+    // A project that had nothing to track when it was turned on stays on.
+    let empty = TempDir::new("tracking-empty");
+    start_tracking(&empty, false).unwrap();
+    assert!(load_tracking(&empty).unwrap().is_some());
+}

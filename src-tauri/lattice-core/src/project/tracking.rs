@@ -18,8 +18,8 @@ use serde::Serialize;
 
 use super::paths::{relative_to, safe_path, validate_transaction_path};
 use super::review_mode::{
-    is_reviewable_path, read_state, review_base_directory, review_excluded, reviewable_files,
-    stop_review, write_state, ReviewState, REVIEW_DIRECTORY,
+    has_bases, is_reviewable_path, read_state, review_base_directory, review_excluded,
+    reviewable_files, stop_review, write_state, ReviewState, REVIEW_DIRECTORY,
 };
 use super::tree::{
     classify_file_bytes, project_tree_path_visible, scan_tree, tree_files, ContentKind, TreeView,
@@ -360,6 +360,7 @@ pub fn start_tracking(root: &Path, automatic: bool) -> Result<Tracking, String> 
     // this list as made since, and offers to remove it.
     let (classic, mut excluded) = reviewable_files(root, true)?;
     excluded.extend(classic.into_keys().filter(|path| !texts.contains_key(path)));
+    fs::create_dir_all(review_base_directory(root)).map_err(err)?;
     for (path, text) in &texts {
         write_private(root, BASE_DIRECTORY, path, text)?;
     }
@@ -398,6 +399,9 @@ pub fn load_tracking(root: &Path) -> Result<Option<Tracking>, String> {
     let Some(state) = read_state(root)? else {
         return Ok(None);
     };
+    if !has_bases(root) {
+        return Ok(None);
+    }
     if !state.tracks_text {
         complete(root, state.automatic)?;
     }
