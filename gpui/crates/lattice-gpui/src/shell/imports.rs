@@ -15,7 +15,9 @@ use lattice_ui::components::{ToastLevel, ToastProgress};
 use lattice_i18n::t;
 
 use super::Shell;
+use crate::editor_panel::draft_session::waits_for_draft;
 use crate::notices::{self, Notice};
+use std::path::Path;
 
 /// The clipboard image's bytes as the project keeps them: PNG, JPEG and
 /// WebP as they are, anything else the clipboard holds (a TIFF from
@@ -198,6 +200,17 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        if conflict == Some(NameConflict::Replace) {
+            let folder = root.join(&target);
+            let writes = |file: &Path| {
+                sources.iter().map(Path::new).any(|source| {
+                    (copy_existing || !source.starts_with(&root)) && replaces(source, &folder, file)
+                })
+            };
+            if waits_for_draft(writes, cx) {
+                return;
+            }
+        }
         // How far the copy is, as lattice-core counts it.
         let progress = std::sync::Arc::new(std::sync::Mutex::new(0f32));
         let imported = cx.background_spawn({
@@ -325,6 +338,22 @@ impl Shell {
             cx,
         );
     }
+}
+
+/// Whether importing `source` into `folder` with Replace overwrites `file`:
+/// the file of its name, or one inside a folder merged onto that name.
+fn replaces(source: &Path, folder: &Path, file: &Path) -> bool {
+    let Some(name) = source.file_name() else {
+        return false;
+    };
+    file.strip_prefix(folder.join(name)).is_ok_and(|rest| {
+        // Joining an empty path appends a separator, which no file passes.
+        if rest.as_os_str().is_empty() {
+            source.is_file()
+        } else {
+            source.join(rest).is_file()
+        }
+    })
 }
 
 /// The notice a long import reports its progress in, which its outcome

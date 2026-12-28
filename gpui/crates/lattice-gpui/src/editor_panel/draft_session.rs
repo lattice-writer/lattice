@@ -130,9 +130,10 @@ impl EditorPanel {
         cx.notify();
     }
 
-    fn close_draft_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_draft_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.draft_session.state, State::Choosing { .. }) {
-            window.focus(&self.editor.focus_handle(cx), cx);
+            // A visual view hides the source editor: back to what shows.
+            window.focus(&gpui::Focusable::focus_handle(self, cx), cx);
         }
         self.draft_session.state = State::Off;
         cx.notify();
@@ -230,6 +231,16 @@ impl EditorPanel {
         });
         cx.emit(EditorPanelEvent::Drafting);
         cx.notify();
+    }
+
+    /// The 1-based line a draft started now would write on.
+    pub(crate) fn draft_start_line(&self, cx: &App) -> u32 {
+        let at = self.page_caret(cx).unwrap_or_else(|| {
+            let editor = self.editor.read(cx);
+            let text = editor.buffer().read(cx).snapshot(cx);
+            editor.selections.newest_anchor().head().to_point(&text)
+        });
+        at.row + 1
     }
 
     /// Where the writer is in a visual view, as a place in the source; `None`

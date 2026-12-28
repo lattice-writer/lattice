@@ -70,10 +70,19 @@ impl PapersPanel {
                 Err(error) => notices::error(t!("Could not remove the paper"), error, cx),
                 Ok(preview) => {
                     let question = t!("Remove “{title}” from the bibliography?", title = title);
+                    // Removing the citations rewrites every file that has one.
+                    let cited: Vec<_> = preview
+                        .blockers
+                        .iter()
+                        .map(|blocker| root.join(&blocker.path))
+                        .collect();
                     let run = move |mode: CitationRemovalMode, cx: &mut App| {
-                        if !current(cx)
-                            || waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx)
-                        {
+                        let writes = |file: &std::path::Path| {
+                            of_kind(file, &root, &["bib"])
+                                || (mode == CitationRemovalMode::Remove
+                                    && cited.iter().any(|path| path == file))
+                        };
+                        if !current(cx) || waits_for_draft(writes, cx) {
                             return;
                         }
                         let (root, key) = (root.clone(), key.clone());

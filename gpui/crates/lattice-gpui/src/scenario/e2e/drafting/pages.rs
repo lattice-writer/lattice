@@ -83,12 +83,34 @@ impl Run {
         self.type_text(cx, "a").await?;
         self.real_time(cx, Duration::from_millis(1500), "the page loads the edit")
             .await;
+        let line = cx.update(|cx| panel.read(cx).draft_start_line(cx));
+        steps.check(
+            "drafting: the start card names the source caret's line",
+            line == 3,
+            json!({ "line": line }),
+        );
         self.draft_one(cx, &panel, "b").await?;
         let split = self.editor_text(cx, &panel);
         steps.check(
             "drafting: a start from the split's source stays at its caret",
             split == "First lineX\n\nSecond lineab\n",
             json!({ "text": split }),
+        );
+        self.show_view(cx, &panel, DocumentView::Preview)?;
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| {
+                panel.open_draft_card(window, cx);
+                panel.close_draft_card(window, cx)
+            })
+        })?;
+        self.flushed(cx).await;
+        let focused = self.with_window(cx, |_, window, cx| {
+            gpui::Focusable::focus_handle(panel.read(cx), cx).is_focused(window)
+        })?;
+        steps.check(
+            "drafting: cancelling the start card returns the keyboard to the preview",
+            focused,
+            json!({ "focused": focused }),
         );
         if let Some(view) = before {
             self.show_view(cx, &panel, view)?;

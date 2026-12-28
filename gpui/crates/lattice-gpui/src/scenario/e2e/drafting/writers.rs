@@ -6,15 +6,20 @@ use std::{path::Path, time::Duration};
 
 use anyhow::{Context as _, Result, anyhow};
 use gpui::{AsyncApp, Entity};
+use lattice_core::project::NameConflict;
 use serde_json::json;
 
 use super::super::Steps;
 use crate::{
-    editor_panel::EditorPanel, history::review_mode::store, native, scenario::Run,
-    shell::commands::ReplaceInProject,
+    editor_panel::EditorPanel,
+    history::review_mode::store,
+    native,
+    scenario::Run,
+    shell::{commands::ReplaceInProject, import_conflict},
 };
 
 const TEX: &str = "\\documentclass{article}\n\\begin{document}\nSome token here.\nBottomm line.\n\\end{document}\n";
+const IMPORTED: &str = "imported over the draft";
 const PAIRS: &str = "{$[(\"\\begin{x}";
 
 impl Run {
@@ -171,10 +176,19 @@ impl Run {
         })?;
         self.flushed(cx).await;
         unchanged(cx, "rejecting the tracked change");
+        self.drafting_import_replace(cx, file).await?;
+        unchanged(cx, "importing over the file");
         steps.check(
             "drafting: the writers beside the keyboard change nothing",
             changed.is_empty(),
             json!({ "changed": changed }),
+        );
+
+        let disk = std::fs::read_to_string(file)?;
+        steps.check(
+            "drafting: an import set to Replace leaves the drafted file on disk",
+            !disk.contains(IMPORTED),
+            json!({ "disk": disk }),
         );
 
         let previewed = self.drafting_project_replace(cx, "token", "woven").await?;
@@ -279,6 +293,35 @@ impl Run {
             })
         })?;
         self.flushed(cx).await;
+        Ok(())
+    }
+
+    /// Import a file of the drafted file's name onto it and answer Replace.
+    async fn drafting_import_replace(&self, cx: &mut AsyncApp, file: &Path) -> Result<()> {
+        let outside =
+            std::env::temp_dir().join(format!("lattice-e2e-draft-{}", std::process::id()));
+        std::fs::create_dir_all(&outside)?;
+        let source = outside.join(file.file_name().context("a file name")?);
+        std::fs::write(&source, IMPORTED)?;
+        let sources = vec![source.to_string_lossy().into_owned()];
+        let host = cx.update(import_conflict::install);
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.import_for_scenario(sources, "chapters".into(), window, cx)
+            })
+        })?;
+        self.wait_for(cx, Duration::from_secs(5), |_, cx| {
+            host.read(cx).asking().is_some()
+        })
+        .await;
+        self.with_window(cx, |_, window, cx| {
+            host.update(cx, |host, cx| {
+                host.choose(NameConflict::Replace, window, cx)
+            })
+        })?;
+        self.real_time(cx, Duration::from_secs(2), "the import runs")
+            .await;
+        std::fs::remove_dir_all(&outside).ok();
         Ok(())
     }
 

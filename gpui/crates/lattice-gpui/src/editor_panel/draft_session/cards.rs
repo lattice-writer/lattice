@@ -84,11 +84,10 @@ impl EditorPanel {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(
-                        div()
-                            .text_color(palette.text_secondary)
-                            .child(t!("Starts at line {line}", line = self.cursor.0)),
-                    )
+                    .child(div().text_color(palette.text_secondary).child(t!(
+                        "Starts at line {line}",
+                        line = self.draft_start_line(cx)
+                    )))
                     .child(Button::new("draft-start", t!("Start")).primary().on_click(
                         cx.listener(|this, _, window, cx| this.begin_chosen_draft(window, cx)),
                     )),
@@ -128,11 +127,18 @@ impl EditorPanel {
                 div()
                     .mt(px(4.))
                     .flex()
-                    .items_baseline()
+                    // Line boxes this tight put the two baselines level.
+                    .items_end()
                     .gap(px(8.))
-                    .child(div().text_size(px(32.)).child(words.to_string()))
                     .child(
                         div()
+                            .text_size(px(32.))
+                            .line_height(px(32.))
+                            .child(words.to_string()),
+                    )
+                    .child(
+                        div()
+                            .line_height(px(16.))
                             .text_color(palette.text_secondary)
                             .child(t!("words drafted")),
                     ),

@@ -581,7 +581,8 @@ impl AddPapers {
                         .update(cx, |papers, cx| papers.run_batch(requests, cx))
                     {
                         this.zotero = None;
-                    } else {
+                    } else if this.papers.read(cx).batch_busy() {
+                        // A draft's refusal has already said why.
                         crate::notices::info(
                             t!("Add papers"),
                             t!("Another import is running. Your selection is kept; add it once that finishes."),
