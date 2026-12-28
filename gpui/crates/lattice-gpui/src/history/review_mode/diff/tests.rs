@@ -20,6 +20,11 @@ fn changes(base: &str, current: &str) -> Vec<(bool, String)> {
         .collect()
 }
 
+/// Every hunk's reject at once: what Reject all leaves.
+fn reject_all_edits(base: &str, hunks: &[Hunk]) -> Vec<Edit> {
+    hunks.iter().map(|hunk| reject_edit(base, hunk)).collect()
+}
+
 #[test]
 fn nothing_when_the_text_is_the_base() {
     assert!(hunks("Same text.\n", "Same text.\n").is_empty());

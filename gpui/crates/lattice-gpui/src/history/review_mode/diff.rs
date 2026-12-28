@@ -301,11 +301,6 @@ pub fn reject_edit(base: &str, hunk: &Hunk) -> Edit {
     }
 }
 
-/// The edits that put every hunk back as the base has it: Reject all.
-pub fn reject_all_edits(base: &str, hunks: &[Hunk]) -> Vec<Edit> {
-    hunks.iter().map(|hunk| reject_edit(base, hunk)).collect()
-}
-
 /// `text` with `edits` (in its offsets, in order, not overlapping) made.
 pub fn apply(text: &str, edits: &[Edit]) -> String {
     let mut out = String::with_capacity(text.len());
