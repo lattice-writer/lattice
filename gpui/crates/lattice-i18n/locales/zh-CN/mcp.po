@@ -22,6 +22,10 @@ msgstr "正在连接 {name}…"
 msgid "Don’t show again"
 msgstr "不再提示"
 
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "SSH from {host}"
+msgstr "经 SSH 来自 {host}"
+
 #: lattice-gpui/src/annotations/program_request.rs
 msgid "Send to the Agent instead"
 msgstr "改为交给 Agent"
@@ -46,6 +50,10 @@ msgstr "已发送。{name} 目前未连接，下次连接并查看时会收到�
 msgid "Your answer"
 msgstr "你的回答"
 
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "connected {day}, {time}"
+msgstr "{day} {time} 连接"
+
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "{name} asks"
 msgstr "{name} 问"
@@ -61,18 +69,6 @@ msgstr "{name} 已收到你的回答。"
 #: lattice-gpui/src/annotations/program_request.rs
 msgid "{name} received your note."
 msgstr "{name} 已收到你的批注。"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "This computer"
-msgstr "本机"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "SSH from {host}"
-msgstr "经 SSH 来自 {host}"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "connected {day}, {time}"
-msgstr "{day} {time} 连接"
 
 #: lattice-gpui/src/titlebar/mcp_clients.rs
 msgid "{source} · connected {day}, {time}"
