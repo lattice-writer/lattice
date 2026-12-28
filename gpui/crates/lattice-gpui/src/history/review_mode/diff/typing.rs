@@ -1,0 +1,224 @@
+//! The writer's own typing while only others' changes wait for review: what
+//! of it joins the base, and what stays inside a waiting change.
+
+use super::{Edit, Hunk, apply, edits_between, hunks, is_space};
+use std::ops::Range;
+
+/// The writer's latest run of typing inside a waiting change, in the text last
+/// seen.
+#[derive(Clone, Debug)]
+pub struct TypingRun {
+    range: Range<usize>,
+    /// The run has taken the change over, so whatever is typed against it
+    /// stays with it, wherever a later diff places the change.
+    took_over: bool,
+}
+
+impl TypingRun {
+    /// Only spaces, if anything, between the run and `other`.
+    fn meets(&self, seen: &str, other: Range<usize>) -> bool {
+        let spaces = |from: usize, to: usize| from >= to || seen[from..to].chars().all(is_space);
+        spaces(self.range.end, other.start) && spaces(other.end, self.range.start)
+    }
+
+    /// The run after an edit from `seen` to `text` that is not part of it:
+    /// one elsewhere moves it, one against it ends it.
+    pub fn follow(mut self, seen: &str, text: &str) -> Option<Self> {
+        let (mut added, mut gone) = (0, 0);
+        for edit in edits_between(seen, text) {
+            if edit.range.start <= self.range.end && edit.range.end >= self.range.start {
+                return None;
+            }
+            if edit.range.end < self.range.start {
+                added += edit.insert.len();
+                gone += edit.range.len();
+            }
+        }
+        self.range = self.range.start + added - gone..self.range.end + added - gone;
+        Some(self)
+    }
+}
+
+/// The base after the writer's own change from `seen` to `text`: what they did
+/// beside the waiting changes becomes part of it. What replaces text inside a
+/// waiting change leaves the base there as it was, so rejecting it still
+/// writes the original; so does the rest of a `run` of typing that took the
+/// change over. What they type where text was only removed joins the base, and
+/// when the removed text then stands beside itself again there, the removal is
+/// over. Also whether anything stayed inside a change, and the run now.
+pub fn base_beside(
+    base: &str,
+    seen: &str,
+    text: &str,
+    run: Option<TypingRun>,
+) -> (String, bool, Option<TypingRun>) {
+    if text == base {
+        return (base.to_string(), true, None);
+    }
+    let waiting = hunks(base, seen);
+    // A run no change stands against any more is over.
+    let run = run.filter(|run| {
+        waiting
+            .iter()
+            .any(|hunk| run.meets(seen, hunk.from..hunk.to))
+    });
+    let within = |edit: &Edit, hunk: &Hunk| {
+        let Range { start, end } = edit.range;
+        let theirs = run
+            .as_ref()
+            .is_some_and(|run| run.range.start <= hunk.from && hunk.to <= run.range.end);
+        (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
+            || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
+    };
+    let edits = edits_between(seen, text);
+    // Unlike a co-author's, text typed where a change starts stays before
+    // what the base has there.
+    let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
+        waiting
+            .iter()
+            .take_while(|hunk| passed(hunk.to))
+            .last()
+            .map_or(at, |hunk| hunk.base_to + at - hunk.to)
+    };
+    let mut inside = false;
+    let mut mapped = Vec::new();
+    for edit in &edits {
+        let continued = run
+            .as_ref()
+            .is_some_and(|run| run.took_over && run.meets(seen, edit.range.clone()));
+        if continued || waiting.iter().any(|hunk| within(edit, hunk)) {
+            inside = true;
+            continue;
+        }
+        let Range { start, end } = edit.range;
+        let removed_here = end == start
+            && waiting
+                .iter()
+                .any(|hunk| hunk.from == start && hunk.to == start);
+        let from = to_base(start, &|to| to < start || to == start && !removed_here);
+        let to = if end == start {
+            from
+        } else {
+            to_base(end, &|to| to < end).max(from)
+        };
+        mapped.push(Edit {
+            range: from..to,
+            insert: edit.insert.clone(),
+        });
+    }
+    let based = without_undone_removal(apply(base, &mapped), &edits, text);
+    if !inside {
+        let run = run.and_then(|run| run.follow(seen, text));
+        return (based, false, run);
+    }
+    let met = run.filter(|run| edits.iter().any(|edit| run.meets(seen, edit.range.clone())));
+    let typed = typed_span(met.as_ref().map(|run| run.range.clone()), seen, text);
+    let run = typed.map(|mut range| {
+        let mut took_over = false;
+        if let Some(met) = &met {
+            range.start = range.start.min(met.range.start);
+            took_over = met.took_over;
+        }
+        // It covers all of a change's new text, or took some of that text out.
+        let covers = |hunk: &Hunk| {
+            hunk.base_from < hunk.base_to && range.start <= hunk.from && hunk.to <= range.end
+        };
+        took_over = took_over
+            || hunks(&based, text).iter().any(covers)
+            || edits.iter().any(|edit| {
+                let (head, tail) = kept_ends(seen, edit);
+                let cut = edit.range.start + head..edit.range.end - tail;
+                head + tail < edit.range.len()
+                    && waiting.iter().any(|hunk| {
+                        hunk.base_from < hunk.base_to && cut.start < hunk.to && cut.end > hunk.from
+                    })
+            });
+        TypingRun { range, took_over }
+    });
+    (based, true, run)
+}
+
+/// The bytes at the start and, past those, at the end of what `edit` replaces
+/// in `seen` that its new text keeps.
+fn kept_ends(seen: &str, edit: &Edit) -> (usize, usize) {
+    fn shared(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> usize {
+        a.zip(b)
+            .take_while(|(a, b)| a == b)
+            .map(|(a, _)| a.len_utf8())
+            .sum()
+    }
+    let gone = &seen[edit.range.clone()];
+    let head = shared(gone.chars(), edit.insert.chars());
+    let rest = gone[head..].chars().rev();
+    (head, shared(rest, edit.insert[head..].chars().rev()))
+}
+
+/// Where in `text` the writer's typing stands after it went from `seen` to
+/// `text`; `typed` is where it stood in `seen`. Text that only grew a word
+/// counts from what was added, so the rest of the word stays whoever's it was.
+fn typed_span(typed: Option<Range<usize>>, seen: &str, text: &str) -> Option<Range<usize>> {
+    let edits: Vec<Edit> = edits_between(seen, text)
+        .into_iter()
+        .map(|mut edit| {
+            let (head, tail) = kept_ends(seen, &edit);
+            if head + tail == edit.range.len() {
+                let at = edit.range.start + head;
+                edit.range = at..at;
+                edit.insert = edit.insert[head..edit.insert.len() - tail].to_string();
+            }
+            edit
+        })
+        .collect();
+    let (Some(first), Some(last)) = (edits.first(), edits.last()) else {
+        return typed;
+    };
+    let (mut from, mut to) = (first.range.start, last.range.end);
+    let joins = |typed: &Range<usize>| {
+        edits
+            .iter()
+            .any(|edit| edit.range.start <= typed.end && edit.range.end >= typed.start)
+    };
+    if let Some(typed) = typed.filter(joins) {
+        (from, to) = (from.min(typed.start), to.max(typed.end));
+    }
+    let added: usize = edits.iter().map(|edit| edit.insert.len()).sum();
+    let gone: usize = edits.iter().map(|edit| edit.range.len()).sum();
+    Some(from..to + added - gone)
+}
+
+/// `base` without a removal that `edits`, which gave `text`, put back: what it
+/// still has as removed stands beside itself again where one of them was.
+fn without_undone_removal(base: String, edits: &[Edit], text: &str) -> String {
+    let mut typed = Vec::with_capacity(edits.len());
+    let (mut added, mut gone) = (0, 0);
+    for edit in edits {
+        let from = edit.range.start + added - gone;
+        typed.push(from..from + edit.insert.len());
+        added += edit.insert.len();
+        gone += edit.range.len();
+    }
+    let over = hunks(&base, text).into_iter().find(|hunk| {
+        if hunk.from != hunk.to {
+            return false;
+        }
+        let removed = hunk.removed(&base);
+        let (at, length) = (hunk.from, removed.len());
+        let meets = |from: usize, to: usize| {
+            typed
+                .iter()
+                .any(|range| range.start < to && range.end > from)
+        };
+        base[..hunk.base_from].ends_with(removed) && meets(at.saturating_sub(length), at)
+            || base[hunk.base_to..].starts_with(removed) && meets(at, at + length)
+    });
+    match over {
+        Some(hunk) => apply(
+            &base,
+            &[Edit {
+                range: hunk.base_from..hunk.base_to,
+                insert: String::new(),
+            }],
+        ),
+        None => base,
+    }
+}

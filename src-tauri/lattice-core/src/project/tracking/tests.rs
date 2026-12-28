@@ -203,10 +203,13 @@ fn a_file_of_four_mebibytes_is_tracked_and_one_byte_more_is_not() {
     let started = start_tracking(&root, false).unwrap();
     assert!(started.bases.contains_key("edge.txt"));
     assert!(started.excluded.contains("over.txt"));
-    assert_eq!(find_tracked(&root, "edge.txt"), Found::Text("x".repeat(4_194_304)));
+    // Not `assert_eq`: a failure would print the whole file as one line.
+    let whole = Found::Text("x".repeat(4_194_304));
+    assert!(find_tracked(&root, "edge.txt") == whole, "a file of exactly 4 MiB is tracked");
     // Grown past it after its base was taken: not deletable as if gone.
     root.write("edge.txt", "x".repeat(4_194_305));
-    assert_eq!(find_tracked(&root, "edge.txt"), Found::Untracked(Untracked::TooLarge));
+    let grown = find_tracked(&root, "edge.txt") == Found::Untracked(Untracked::TooLarge);
+    assert!(grown, "one byte more is not");
     assert!(replace_tracked(&root, "edge.txt", None, None).is_err());
     assert!(root.join("edge.txt").is_file());
 }

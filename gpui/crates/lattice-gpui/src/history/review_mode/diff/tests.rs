@@ -1,5 +1,9 @@
 use super::*;
 
+thread_local! {
+    pub static COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn changes(base: &str, current: &str) -> Vec<(bool, String)> {
     hunks(base, current)
         .iter()
@@ -185,7 +189,7 @@ fn a_coauthors_deletion_up_to_the_writers_deletion_keeps_its_base_text() {
 fn typing_inside_a_waiting_change_leaves_the_original_alone() {
     let base = "The cat sat.\n";
     let seen = "The dog sat.\n";
-    let typed = |text| base_beside(base, seen, text, None);
+    let typed = |text| beside(base, seen, text);
     assert_eq!(typed("The dogs sat.\n"), ("The cat sat.\n".into(), true));
     assert_eq!(typed("The cat sat.\n"), ("The cat sat.\n".into(), true));
     assert_eq!(
@@ -199,21 +203,45 @@ fn typing_inside_a_waiting_change_leaves_the_original_alone() {
     assert_eq!(typed("A dog sat.\n"), ("A cat sat.\n".into(), false));
     // Beside what was taken out, which stays in the original.
     assert_eq!(
-        base_beside("One two three.\n", "One three.\n", "1 three.\n", None),
+        beside("One two three.\n", "One three.\n", "1 three.\n"),
         ("1 two three.\n".into(), false)
     );
 }
 
-/// What the observer does with each keystroke: the original after every
-/// state of `texts`.
-fn typed(base: &str, seen: &str, texts: impl IntoIterator<Item = String>) -> String {
-    let (mut base, mut seen, mut own) = (base.to_string(), seen.to_string(), None);
-    for text in texts {
-        let (next, inside) = base_beside(&base, &seen, &text, own.as_ref());
-        own = inside.then(|| typed_span(own, &seen, &text)).flatten();
-        (base, seen) = (next, text);
+/// One edit with no run of typing before it.
+fn beside(base: &str, seen: &str, text: &str) -> (String, bool) {
+    let (base, inside, _) = base_beside(base, seen, text, None);
+    (base, inside)
+}
+
+/// What the observer keeps between keystrokes.
+struct Typing {
+    base: String,
+    seen: String,
+    run: Option<TypingRun>,
+}
+
+impl Typing {
+    fn new(base: &str, seen: &str) -> Self {
+        Typing {
+            base: base.to_string(),
+            seen: seen.to_string(),
+            run: None,
+        }
     }
-    base
+
+    /// The original after every state of `texts`.
+    fn typed(&mut self, texts: impl IntoIterator<Item = String>) -> &str {
+        for text in texts {
+            let (base, _, run) = base_beside(&self.base, &self.seen, &text, self.run.take());
+            (self.base, self.seen, self.run) = (base, text, run);
+        }
+        &self.base
+    }
+}
+
+fn typed(base: &str, seen: &str, texts: impl IntoIterator<Item = String>) -> String {
+    Typing::new(base, seen).typed(texts).to_string()
 }
 
 /// `words` typed a character at a time after `before` in `seen`, the first
@@ -262,6 +290,78 @@ fn the_original_holds_through_a_run_of_typing() {
         assert_eq!(got, base, "{words}");
     }
 
+    // A sentence typed over the Agent's: starting as the original does, as the
+    // Agent's does, or only at its end, in words and in Chinese.
+    for (base, seen, over, words) in [
+        (
+            "Intro. The cat sat. End.\n",
+            "Intro. A dog ran. End.\n",
+            "A dog ran.",
+            "The bird flew away.",
+        ),
+        (
+            "Intro. The cat sat. End.\n",
+            "Intro. A dog ran. End.\n",
+            "A dog ran.",
+            "A bird flew away.",
+        ),
+        (
+            "Intro. The cat sat. End.\n",
+            "Intro. A dog ran. End.\n",
+            "ran",
+            "slept badly",
+        ),
+        (
+            "今天很慢。结束。\n",
+            "我们等了很久。结束。\n",
+            "我们等了很久。",
+            "我们走了两天。",
+        ),
+        (
+            "今天很慢。结束。\n",
+            "这花了很久。结束。\n",
+            "这花了很久。",
+            "今年我们等了两天。",
+        ),
+    ] {
+        let before = &seen[..seen.find(over).expect("what goes")];
+        let got = typed(base, seen, keys(seen, before, over, words));
+        assert_eq!(got, base, "{words}");
+    }
+
+    // An edit elsewhere in the middle of the sentence, the Agent's, only moves
+    // the run of typing.
+    let original = "Title.\n\nIt was slow today. End.\n";
+    let mut typing = Typing::new(original, "Title.\n\nThis took ages. End.\n");
+    typing.typed(keys(
+        &typing.seen.clone(),
+        "\n\n",
+        "This took ages.",
+        "We waited",
+    ));
+    let agent = typing.seen.replace("Title.", "A new title.");
+    typing.run = typing
+        .run
+        .take()
+        .and_then(|run| run.follow(&typing.seen, &agent));
+    typing.seen = agent;
+    typing.typed(keys(&typing.seen.clone(), "We waited", "", " two days."));
+    assert_eq!(typing.base, original);
+
+    // Accepted before the typing goes on: the rest joins the original.
+    let mut typing = Typing::new("The cat sat.\n", "The dog sat.\n");
+    typing.typed(keys("The dog sat.\n", "The ", "dog", "big"));
+    typing.base = typing.seen.clone();
+    let texts = keys(&typing.seen.clone(), "big", "", " bird");
+    assert_eq!(typing.typed(texts), "The big bird sat.\n");
+
+    // Typed after a word the writer only made longer.
+    let states = ["The dogs sat.\n", "The dogs quickly sat.\n"];
+    assert_eq!(
+        typed("The cat sat.\n", "The dog sat.\n", states.map(String::from)),
+        "The cat quickly sat.\n"
+    );
+
     // A new sentence where one was only removed joins the original beside it.
     let seen = "We ran it. We stopped.\n";
     let texts = keys(seen, "We ran it. ", "", "It took days. ");
@@ -299,7 +399,7 @@ fn the_original_holds_through_a_run_of_typing() {
             "A dog.\n$$\nx\n$$\n$$\ny\n$$\nEnd.\n",
         ),
     ] {
-        assert_eq!(base_beside(base, seen, text, None).0, base);
+        assert_eq!(beside(base, seen, text).0, base);
     }
     let seen = "One three.\n";
     assert_eq!(
@@ -338,6 +438,34 @@ fn an_edit_the_base_already_has_is_not_made_again() {
     let dog = |text: &str| text.replace("cat", "dog");
     assert_eq!(base_after(both, &dog(one), &dog(both)).0, both);
     assert_eq!(base_after(one, &dog(one), &dog(both)).0, both);
+}
+
+/// Intent: a co-author's edit of text the writer changed is told of, also
+/// when the original takes nothing from it.
+#[test]
+fn a_coauthor_deleting_the_writers_word_is_noticed() {
+    assert_eq!(
+        base_after(
+            "Results.\n",
+            "Results are very strong.\n",
+            "Results are strong.\n"
+        ),
+        ("Results.\n".to_string(), true)
+    );
+}
+
+/// Intent: a sync never reads the whole file once for each of its edits.
+#[test]
+fn a_sync_compares_only_beside_what_waits() {
+    let lines = |word: &str| -> String { (0..40).map(|n| format!("Line {n} {word}.\n")).collect() };
+    COMPARISONS.set(0);
+    let (base, _) = base_after(
+        &format!("A cat.\n{}", lines("old")),
+        &format!("A dog.\n{}", lines("old")),
+        &format!("A dog.\n{}", lines("new")),
+    );
+    assert_eq!(base, format!("A cat.\n{}", lines("new")));
+    assert!(COMPARISONS.get() <= 3, "{}", COMPARISONS.get());
 }
 
 #[test]
