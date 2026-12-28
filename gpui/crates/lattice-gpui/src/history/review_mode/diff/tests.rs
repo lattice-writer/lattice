@@ -329,6 +329,28 @@ fn the_original_holds_through_a_run_of_typing() {
         assert_eq!(got, base, "{words}");
     }
 
+    // Punctuation typed equals the mark after the change: a diff can place it
+    // past that mark, and the first character typed too.
+    for (base, seen, over, words) in [
+        (
+            "The cat sat, then left.\n",
+            "A dog ran, then left.\n",
+            "A dog ran",
+            "The bird sang, danced",
+        ),
+        (
+            "我们用旧方法训练模型，结果很好。\n",
+            "本文采用新方法训练网络，结果很好。\n",
+            "本文采用新方法训练网络",
+            "我们提出一种结构，并训练它",
+        ),
+        ("他慢慢走。\n", "他跑步走。\n", "跑步", "走着"),
+    ] {
+        let start = seen.find(over).expect("what goes");
+        let got = typed(base, seen, keys(seen, &seen[..start], over, words));
+        assert_eq!(got, base, "{words}");
+    }
+
     // An edit elsewhere in the middle of the sentence, the Agent's, only moves
     // the run of typing.
     let original = "Title.\n\nIt was slow today. End.\n";
@@ -408,6 +430,35 @@ fn the_original_holds_through_a_run_of_typing() {
     );
 }
 
+/// Intent: after another version of a file comes in, typing goes on as usual.
+#[test]
+fn a_run_of_typing_from_another_text_is_dropped() {
+    // Left from a longer text.
+    let filler = "More words here. ".repeat(6);
+    let base = format!("Intro.\n\n{filler}The cat sat. End.\n");
+    let seen = format!("Intro.\n\n{filler}A dog ran. End.\n");
+    let mut typing = Typing::new(&base, &seen);
+    typing.typed(keys(&seen, &filler, "A dog ran.", "The bird flew."));
+    typing.base = "Intro. The cat sat.\n".into();
+    typing.seen = "Intro. A dog sat.\n".into();
+    assert_eq!(
+        typing.typed(["Intro. A dog sat.x\n".to_string()]),
+        "Intro. The cat sat.x\n"
+    );
+
+    // One whose offsets now fall inside a character.
+    let mut typing = Typing::new("引言。今天很慢。结束。\n", "引言。这花了很久。结束。\n");
+    let texts = keys(&typing.seen, "引言。", "这花了很久。", "我们等了两天。");
+    typing.typed(texts);
+    typing.base = "A 引言。今天很慢。后面还有一段话，说明结果。\n".into();
+    typing.seen = "A 引言。今天很慢。后面还有一段话，给出结果。\n".into();
+    let text = "A 引言。今天很慢。后面还有一段话，给出结果。x\n".to_string();
+    assert_eq!(
+        typing.typed([text]),
+        "A 引言。今天很慢。后面还有一段话，说明结果。x\n"
+    );
+}
+
 /// Intent: one edit moves an original once, however often it is heard of.
 #[test]
 fn an_edit_the_base_already_has_is_not_made_again() {
@@ -438,6 +489,23 @@ fn an_edit_the_base_already_has_is_not_made_again() {
     let dog = |text: &str| text.replace("cat", "dog");
     assert_eq!(base_after(both, &dog(one), &dog(both)).0, both);
     assert_eq!(base_after(one, &dog(one), &dog(both)).0, both);
+
+    // A repeated line put in, or taken out, that the two diffs place apart
+    // by more than its own length.
+    for (base, before, after) in [
+        (
+            "A cat.\nx\nx\nEnd.\n",
+            "A dog.\nx\nEnd.\n",
+            "A dog.\nx\nx\nEnd.\n",
+        ),
+        (
+            "A cat.\nx\nx\nx\nEnd.\n",
+            "A dog.\nx\nx\nx\nx\nEnd.\n",
+            "A dog.\nx\nx\nx\nEnd.\n",
+        ),
+    ] {
+        assert_eq!(base_after(base, before, after).0, base);
+    }
 }
 
 /// Intent: a co-author's edit of text the writer changed is told of, also

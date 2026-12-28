@@ -764,6 +764,9 @@ impl ReviewModes {
             if let Some(identity) = review.identities.remove(&path) {
                 review.identities.insert(moved.clone(), identity);
             }
+            if let Some(run) = review.typed.remove(&path) {
+                review.typed.insert(moved.clone(), run);
+            }
             if let Some(mut authors) = review.authors.remove(&path) {
                 authors.deleted = None;
                 review.authors.insert(moved.clone(), authors);

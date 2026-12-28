@@ -1,13 +1,17 @@
 //! The writer's own typing while only others' changes wait for review: what
 //! of it joins the base, and what stays inside a waiting change.
 
-use super::{Edit, Hunk, apply, edits_between, hunks, is_space};
+use super::{Edit, Hunk, apply, edits_between, hunks, is_space, shared};
 use std::ops::Range;
 
 /// The writer's latest run of typing inside a waiting change, in the text last
 /// seen.
 #[derive(Clone, Debug)]
 pub struct TypingRun {
+    /// The text `range` is measured in. A version restored or switched to
+    /// leaves the run of another text, whose offsets mean nothing and can fall
+    /// inside a character.
+    seen: String,
     range: Range<usize>,
     /// The run has taken the change over, so whatever is typed against it
     /// stays with it, wherever a later diff places the change.
@@ -24,8 +28,11 @@ impl TypingRun {
     /// The run after an edit from `seen` to `text` that is not part of it:
     /// one elsewhere moves it, one against it ends it.
     pub fn follow(mut self, seen: &str, text: &str) -> Option<Self> {
+        if self.seen != seen {
+            return None;
+        }
         let (mut added, mut gone) = (0, 0);
-        for edit in edits_between(seen, text) {
+        for edit in edits_beside(Some(self.range.end), seen, text) {
             if edit.range.start <= self.range.end && edit.range.end >= self.range.start {
                 return None;
             }
@@ -35,8 +42,41 @@ impl TypingRun {
             }
         }
         self.range = self.range.start + added - gone..self.range.end + added - gone;
+        self.seen = text.to_string();
         Some(self)
     }
+}
+
+/// The edits from `seen` to `text`, with an insertion that reads the same at
+/// the end of the run, or of the edit before it, made there. A diff puts a
+/// comma typed at the end of a run after the equal one that follows, where it
+/// would no longer meet the run.
+fn edits_beside(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
+    let mut edits: Vec<Edit> = Vec::new();
+    for edit in edits_between(seen, text) {
+        let at = edit.range.start;
+        let before = edits.last().map(|last| last.range.end);
+        let stop = [before, run_end].into_iter().flatten().find(|&stop| {
+            edit.range.is_empty()
+                && stop < at
+                && before.is_none_or(|end| end <= stop)
+                && edit.insert.ends_with(&seen[stop..at])
+        });
+        let Some(stop) = stop else {
+            edits.push(edit);
+            continue;
+        };
+        let gap = &seen[stop..at];
+        let insert = format!("{gap}{}", &edit.insert[..edit.insert.len() - gap.len()]);
+        match edits.last_mut() {
+            Some(last) if last.range.end == stop => last.insert.push_str(&insert),
+            _ => edits.push(Edit {
+                range: stop..stop,
+                insert,
+            }),
+        }
+    }
+    edits
 }
 
 /// The base after the writer's own change from `seen` to `text`: what they did
@@ -58,9 +98,10 @@ pub fn base_beside(
     let waiting = hunks(base, seen);
     // A run no change stands against any more is over.
     let run = run.filter(|run| {
-        waiting
-            .iter()
-            .any(|hunk| run.meets(seen, hunk.from..hunk.to))
+        run.seen == seen
+            && waiting
+                .iter()
+                .any(|hunk| run.meets(seen, hunk.from..hunk.to))
     });
     let within = |edit: &Edit, hunk: &Hunk| {
         let Range { start, end } = edit.range;
@@ -70,7 +111,7 @@ pub fn base_beside(
         (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
-    let edits = edits_between(seen, text);
+    let edits = edits_beside(run.as_ref().map(|run| run.range.end), seen, text);
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
     let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
@@ -112,7 +153,7 @@ pub fn base_beside(
         return (based, false, run);
     }
     let met = run.filter(|run| edits.iter().any(|edit| run.meets(seen, edit.range.clone())));
-    let typed = typed_span(met.as_ref().map(|run| run.range.clone()), seen, text);
+    let typed = typed_span(met.as_ref().map(|run| run.range.clone()), seen, &edits);
     let run = typed.map(|mut range| {
         let mut took_over = false;
         if let Some(met) = &met {
@@ -133,7 +174,11 @@ pub fn base_beside(
                         hunk.base_from < hunk.base_to && cut.start < hunk.to && cut.end > hunk.from
                     })
             });
-        TypingRun { range, took_over }
+        TypingRun {
+            seen: text.to_string(),
+            range,
+            took_over,
+        }
     });
     (based, true, run)
 }
@@ -141,24 +186,18 @@ pub fn base_beside(
 /// The bytes at the start and, past those, at the end of what `edit` replaces
 /// in `seen` that its new text keeps.
 fn kept_ends(seen: &str, edit: &Edit) -> (usize, usize) {
-    fn shared(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> usize {
-        a.zip(b)
-            .take_while(|(a, b)| a == b)
-            .map(|(a, _)| a.len_utf8())
-            .sum()
-    }
     let gone = &seen[edit.range.clone()];
     let head = shared(gone.chars(), edit.insert.chars());
     let rest = gone[head..].chars().rev();
     (head, shared(rest, edit.insert[head..].chars().rev()))
 }
 
-/// Where in `text` the writer's typing stands after it went from `seen` to
-/// `text`; `typed` is where it stood in `seen`. Text that only grew a word
-/// counts from what was added, so the rest of the word stays whoever's it was.
-fn typed_span(typed: Option<Range<usize>>, seen: &str, text: &str) -> Option<Range<usize>> {
-    let edits: Vec<Edit> = edits_between(seen, text)
-        .into_iter()
+/// Where the writer's typing stands after `made` changed `seen`; `typed` is
+/// where it stood in `seen`. Text that only grew a word counts from what was added, so the rest of the word stays whoever's it was.
+fn typed_span(typed: Option<Range<usize>>, seen: &str, made: &[Edit]) -> Option<Range<usize>> {
+    let edits: Vec<Edit> = made
+        .iter()
+        .cloned()
         .map(|mut edit| {
             let (head, tail) = kept_ends(seen, &edit);
             if head + tail == edit.range.len() {

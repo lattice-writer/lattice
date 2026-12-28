@@ -390,6 +390,29 @@ fn touches(hunks: &[Hunk], edits: &[Edit]) -> bool {
     })
 }
 
+/// The bytes the two have in common from their start.
+fn shared(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> usize {
+    a.zip(b)
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum()
+}
+
+/// The stretch of `before` that `edit` could stand in: an insertion or a
+/// removal in text that repeats reads the same further up or down.
+fn reach(before: &str, edit: &Edit) -> Range<usize> {
+    let Range { start, end } = edit.range;
+    let gone = &before[start..end];
+    let moved = match (gone.is_empty(), edit.insert.is_empty()) {
+        (true, _) => edit.insert.as_str(),
+        (_, true) => gone,
+        _ => return start..end,
+    };
+    let up = shared(before[..start].chars().rev(), moved.chars().rev().cycle());
+    let down = shared(before[end..].chars(), moved.chars().cycle());
+    start - up..end + down
+}
+
 /// The base after a file went from `before` to `after` through someone
 /// else (an Overleaf sync pulled a co-author's edits into it), and whether
 /// that touched the writer's changes (`baseAfterSync`).
@@ -424,11 +447,12 @@ pub fn base_after(base: &str, before: &str, after: &str) -> (String, bool) {
                 && !hunk.removed(base).contains(&edit.insert)
         });
         // Each comparison reads the whole file. The base can only have an edit
-        // already where it differs from `before`, and the two diffs place one
-        // change no further apart than its own length.
+        // already where it differs from `before`, and the diff against it may
+        // place the same change anywhere it reads the same.
+        let stretch = reach(before, &edit);
         let near = waiting.iter().any(|hunk| {
-            let after_it = edit.range.start.saturating_sub(hunk.to);
-            let before_it = hunk.from.saturating_sub(edit.range.end);
+            let after_it = stretch.start.saturating_sub(hunk.to);
+            let before_it = hunk.from.saturating_sub(stretch.end);
             after_it.max(before_it) <= edit.range.len() + edit.insert.len()
         });
         if theirs || !near {
