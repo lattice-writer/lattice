@@ -237,6 +237,28 @@ fn a_letter_added_to_the_agents_word_stays_with_the_change() {
     );
 }
 
+/// Intent: a word typed a letter at a time against the front of the Agent's
+/// word leaves no part of itself in the original.
+#[test]
+fn a_word_typed_against_the_agents_word_leaves_the_original_whole() {
+    let base = "The cat sat.\n";
+    let (mut based, mut seen, mut run) = (base.to_string(), "The dog sat.\n", None);
+    for (at, key, text) in [
+        (4, "b", "The bdog sat.\n"),
+        (5, "i", "The bidog sat.\n"),
+        (6, "g", "The bigdog sat.\n"),
+        (7, " ", "The big dog sat.\n"),
+    ] {
+        let made = vec![Edit {
+            range: at..at,
+            insert: key.to_string(),
+        }];
+        (based, _, run) = base_beside(&based, seen, text, Some(made), run);
+        seen = text;
+    }
+    assert_eq!(based, base);
+}
+
 /// One edit with no run of typing before it.
 fn beside(base: &str, seen: &str, text: &str) -> (String, bool) {
     let (base, inside, _) = base_beside(base, seen, text, None, None);
