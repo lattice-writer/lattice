@@ -114,7 +114,7 @@ fn words(text: &str) -> Vec<&str> {
     found
 }
 
-fn closes_at_end(text: &str) -> bool {
+pub(crate) fn closes_at_end(text: &str) -> bool {
     let mut depth = 0i32;
     for (index, character) in text.char_indices() {
         match character {

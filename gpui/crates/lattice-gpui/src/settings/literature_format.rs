@@ -24,9 +24,9 @@ pub fn group(
     let hint: SharedString = match format.preset {
         FieldPreset::Full => t!("Keeps every field the source gives."),
         FieldPreset::Common => {
-            t!("Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields.")
+            t!("Keeps volume, issue, pages and DOI. Drops arXiv fields, and the URL unless it is the only way to find the work.")
         }
-        FieldPreset::Minimal => t!("Keeps authors, title, year and venue only."),
+        FieldPreset::Minimal => t!("Keeps authors, title, year and venue, plus the URL when it is the only way to find the work."),
         FieldPreset::Custom => t!("Keeps the fields you tick."),
     }
     .into();

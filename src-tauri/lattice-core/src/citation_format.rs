@@ -9,11 +9,13 @@
 mod names;
 mod tidy;
 
+pub(crate) use names::closes_at_end;
 pub use names::{reorder as reorder_names, NameOrder};
 pub use tidy::TidyUnavailable;
 
 use crate::project;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// What a writer can keep on an entry, besides the fields it cannot be cited
@@ -39,7 +41,8 @@ const ARXIV_FIELDS: [&str; 3] = ["eprint", "archiveprefix", "primaryclass"];
 pub enum FieldPreset {
     /// Every field the source gave.
     Full,
-    /// Volume, number, pages and DOI; no URL and no arXiv fields.
+    /// Volume, number, pages and DOI; no arXiv fields, and no URL unless
+    /// nothing else says where the work is.
     #[default]
     Common,
     /// Only what a citation needs: authors, title, year and venue.
@@ -89,15 +92,36 @@ impl CitationFormat {
             .collect()
     }
 
-    /// A preprint's entry always keeps its arXiv id: it is the only thing that
-    /// says which paper it is until it has a DOI.
-    fn omitted_for(&self, preprint: bool) -> Vec<String> {
+    /// The fields removed from `entry`. A preprint keeps its arXiv id, the
+    /// only thing that says which paper it is until it has a DOI; a web page
+    /// with neither keeps its url the same way. A custom list is the writer's
+    /// own answer about url and is followed.
+    fn omitted_for(&self, entry: &str) -> Vec<String> {
+        let fields = crate::citation_audit::entry_fields(entry);
         let mut omitted = self.omitted_fields();
-        if preprint {
+        if crate::papers::is_preprint(&fields) {
             omitted.retain(|field| !ARXIV_FIELDS.contains(&field.as_str()));
+        }
+        if self.preset != FieldPreset::Custom && only_url_finds(entry, &fields) {
+            omitted.retain(|field| field != "url");
         }
         omitted
     }
+}
+
+/// No DOI, no arXiv id, and not a book or a paper in proceedings, which a
+/// reader finds by its venue.
+fn only_url_finds(entry: &str, fields: &BTreeMap<String, String>) -> bool {
+    let kind = entry.trim_start().trim_start_matches('@').split(['{', '(']).next();
+    let published = matches!(
+        kind.unwrap_or_default().trim().to_ascii_lowercase().as_str(),
+        "book" | "inbook" | "incollection" | "inproceedings" | "conference" | "proceedings"
+    );
+    !published
+        && !fields.contains_key("booktitle")
+        && !fields.contains_key("doi")
+        && fields.get("url").and_then(|url| project::normalize_doi(url)).is_none()
+        && project::bibliography_arxiv_id(fields).is_none()
 }
 
 fn settings_path() -> Option<PathBuf> {
@@ -148,19 +172,22 @@ fn same_key(a: &str, b: &str) -> bool {
     key(a).is_some() && key(a) == key(b)
 }
 
-/// Run every entry through bibtex-tidy together, preprints apart from the rest
-/// since they keep their arXiv fields. `None` when the tool is unavailable or
-/// does not return the entries it was given.
+/// Run every entry through bibtex-tidy, together with the others that lose the
+/// same fields. `None` when the tool is unavailable or does not return the
+/// entries it was given.
 fn tidy_entries(entries: &[String], format: &CitationFormat) -> Option<Vec<String>> {
+    let mut groups: BTreeMap<Vec<String>, Vec<usize>> = BTreeMap::new();
+    for (at, entry) in entries.iter().enumerate() {
+        groups.entry(format.omitted_for(entry)).or_default().push(at);
+    }
     let mut out = vec![String::new(); entries.len()];
-    for preprint in [false, true] {
-        let members: Vec<usize> =
-            (0..entries.len()).filter(|at| is_preprint_entry(&entries[*at]) == preprint).collect();
-        if members.is_empty() {
-            continue;
-        }
-        let text = members.iter().map(|at| entries[*at].trim()).collect::<Vec<_>>().join("\n\n");
-        let tidied = match tidy::tidy(&text, &format.omitted_for(preprint)) {
+    for (omitted, members) in groups {
+        let text = members
+            .iter()
+            .map(|at| without_extra_braces(entries[*at].trim()))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let tidied = match tidy::tidy(&text, &omitted) {
             Ok(tidied) => tidied,
             Err(TidyUnavailable(reason)) => {
                 log::warn!(target: "lattice::citations", "bibtex-tidy unavailable: {reason}");
@@ -178,15 +205,26 @@ fn tidy_entries(entries: &[String], format: &CitationFormat) -> Option<Vec<Strin
     Some(out)
 }
 
-fn is_preprint_entry(entry: &str) -> bool {
-    crate::papers::is_preprint(&crate::citation_audit::entry_fields(entry))
+/// `{{Title}}` becomes `{Title}`. bibtex-tidy's own flag for this also takes
+/// the braces off `{{World Labs}}`, which BibTeX then reads as World Labs, a
+/// person, so names are left alone here.
+fn without_extra_braces(entry: &str) -> String {
+    edit_values(entry, |name, value| {
+        if matches!(name, "author" | "editor") {
+            return None;
+        }
+        let mut inner = value.strip_prefix('{')?.strip_suffix('}')?;
+        let before = inner.len();
+        while inner.starts_with('{') && closes_at_end(inner) {
+            inner = &inner[1..inner.len() - 1];
+        }
+        (inner.len() < before).then(|| format!("{{{inner}}}"))
+    })
 }
 
-/// `author` and `editor` in the writer's name order; nothing else changes.
-fn apply_names(entry: &str, order: NameOrder) -> String {
-    if order == NameOrder::AsWritten {
-        return entry.to_string();
-    }
+/// `entry` with each field value `edit` returns something for replaced, and
+/// nothing else changed.
+fn edit_values(entry: &str, edit: impl Fn(&str, &str) -> Option<String>) -> String {
     let Some(comma) = entry.find(',') else {
         return entry.to_string();
     };
@@ -194,19 +232,31 @@ fn apply_names(entry: &str, order: NameOrder) -> String {
     let mut edits: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     for field in project::bibliography_field_spans(body) {
         let name = body[field.name.clone()].to_ascii_lowercase();
-        let value = &body[field.value.clone()];
-        let delimited = value.starts_with('{') || value.starts_with('"');
-        if !matches!(name.as_str(), "author" | "editor") || !delimited {
-            continue;
+        if let Some(value) = edit(&name, &body[field.value.clone()]) {
+            edits.push((field.value, value));
         }
-        let inner = field.value.start + 1..field.value.end - 1;
-        edits.push((inner.clone(), reorder_names(&body[inner], order)));
     }
     let mut body = body.to_string();
-    for (range, text) in edits.into_iter().rev() {
-        body.replace_range(range, &text);
+    for (range, value) in edits.into_iter().rev() {
+        body.replace_range(range, &value);
     }
     format!("{head}{body}")
+}
+
+/// `author` and `editor` in the writer's name order; nothing else changes.
+fn apply_names(entry: &str, order: NameOrder) -> String {
+    if order == NameOrder::AsWritten {
+        return entry.to_string();
+    }
+    edit_values(entry, |name, value| {
+        let delimited = value.starts_with('{') || value.starts_with('"');
+        if !matches!(name, "author" | "editor") || !delimited {
+            return None;
+        }
+        let (open, rest) = value.split_at(1);
+        let (inner, close) = rest.split_at(rest.len() - 1);
+        Some(format!("{open}{}{close}", reorder_names(inner, order)))
+    })
 }
 
 /// A new entry's key says the year the entry carries (`raffel2020exploring`
@@ -238,6 +288,12 @@ fn current() -> Option<CitationFormat> {
     return tests::TEST_FORMAT.with(|format| format.borrow().clone());
     #[cfg(not(test))]
     Some(load())
+}
+
+/// `entry` with its names in the writer's order, for a write that changes an
+/// entry without laying it out.
+pub(crate) fn in_writers_order(entry: &str) -> String {
+    current().map_or_else(|| entry.to_string(), |format| apply_names(entry, format.name_order))
 }
 
 /// `text` with the entries named by `keys` (the last of each key, the one a

@@ -166,6 +166,105 @@ fn json_ld_authors(value: &Value) -> Vec<String> {
         .collect()
 }
 
+const SITE_SEPARATORS: [&str; 6] = [" | ", " · ", " \\ ", " — ", " – ", " - "];
+
+fn letters(value: &str) -> String {
+    value.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// `title` without a last part that names the site: its declared name, the
+/// meta author, or what the address is called. Returns that name too.
+fn without_site_name<'a>(
+    title: &'a str, url: &str, declared: &[Option<String>],
+) -> (&'a str, Option<&'a str>) {
+    let cut = SITE_SEPARATORS
+        .iter()
+        .filter_map(|separator| title.rsplit_once(separator))
+        .min_by_key(|(_, site)| site.len());
+    let Some((rest, site)) = cut else {
+        return (title, None);
+    };
+    let name = letters(site);
+    let host = reqwest::Url::parse(url).ok().and_then(|url| url.host_str().map(str::to_string));
+    let host = host.unwrap_or_default();
+    let label = letters(host.trim_start_matches("www.").split('.').next().unwrap_or_default());
+    let is_site = declared.iter().flatten().any(|known| letters(known) == name)
+        || (name.len() >= 4 && letters(&host).contains(&name))
+        || (label.len() >= 4 && name.starts_with(&label));
+    match is_site && !rest.trim().is_empty() {
+        true => (rest.trim(), Some(site.trim())),
+        false => (title, None),
+    }
+}
+
+/// BibTeX splits an unbraced name into a person's parts; one that ends in an
+/// organisation's word is braced to stay whole.
+pub(crate) fn whole_organisation(name: String) -> String {
+    const WORDS: [&str; 10] = [
+        "AI",
+        "Lab",
+        "Labs",
+        "Team",
+        "Research",
+        "Inc",
+        "Inc.",
+        "Group",
+        "Institute",
+        "University",
+    ];
+    let words: Vec<&str> = name.split_whitespace().collect();
+    match !name.starts_with('{')
+        && words.len() > 1
+        && words.last().is_some_and(|word| WORDS.contains(word))
+        && !name.contains(',')
+    {
+        true => format!("{{{name}}}"),
+        false => name,
+    }
+}
+
+/// Names set out under the headline: an authors list, or a paragraph that is
+/// nothing but two or more linked people's names.
+fn header_authors(heading: ElementRef) -> Vec<String> {
+    let header = heading.parent().and_then(ElementRef::wrap);
+    let listed = Selector::parse(".author-list li, [aria-label='Authors'] li").unwrap();
+    let linked = Selector::parse("a:not([href^='mailto:'])").unwrap();
+    let names: Vec<String> = header
+        .iter()
+        .flat_map(|header| header.select(&listed))
+        .filter_map(|item| {
+            let own = || item.children().find_map(|node| Some(text(node.value().as_text()?)));
+            item.select(&linked).next().map(element_text).or_else(own)
+        })
+        .filter(|name| !name.is_empty())
+        .collect();
+    if !names.is_empty() {
+        return names;
+    }
+    let Some(line) = heading.next_siblings().find_map(ElementRef::wrap) else {
+        return Vec::new();
+    };
+    let names: Vec<String> = line.select(&linked).map(element_text).collect();
+    let person = |name: &String| {
+        let words: Vec<&str> = name.split_whitespace().collect();
+        (2..=5).contains(&words.len())
+            && words.iter().all(|word| {
+                word.chars().next().is_some_and(char::is_uppercase)
+                    || ["de", "del", "van", "von", "da", "la"].contains(word)
+            })
+    };
+    let mut between = element_text(line);
+    for name in &names {
+        between = between.replacen(name.as_str(), "", 1);
+    }
+    let only_names =
+        between.split(|c: char| !c.is_alphabetic()).all(|word| word.is_empty() || word == "and");
+    match line.value().name() == "p" && names.len() >= 2 && names.iter().all(person) && only_names {
+        true => names,
+        false => Vec::new(),
+    }
+}
+
 /// None means that a scholarly resolver owns the page (DOI), or that there
 /// is no usable title and the caller must try browser-rendered extraction.
 pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
@@ -198,6 +297,10 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
             title = text(headline);
         }
     }
+    let declared = [first(&["og:site_name"]), first(&["author"])];
+    let (stripped, suffix) = without_site_name(&title, url, &declared);
+    let (stripped, suffix) = (stripped.to_string(), suffix.map(str::to_string));
+    let title = stripped;
 
     // A rendered article may expose only a visual byline, not meta tags.
     // Keep it within the matching headline's container to avoid related posts.
@@ -216,34 +319,40 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
         article.as_ref().and_then(|article| article.get("author")).map(json_ld_authors)
     };
     let non_empty = |names: &Vec<String>| !names.is_empty();
+    let publisher = || {
+        first(&["og:site_name"])
+            .or_else(|| {
+                let name = article.as_ref()?.pointer("/publisher/name")?.as_str()?;
+                Some(text(name))
+            })
+            .or_else(|| {
+                // A site suffix is publisher evidence only when the rest of the
+                // HTML title exactly matches the independently extracted headline.
+                let browser_title = first_text(&document, "title")?;
+                let suffix = browser_title.strip_prefix(&title)?;
+                SITE_SEPARATORS
+                    .iter()
+                    .find_map(|separator| suffix.strip_prefix(separator))
+                    .map(text)
+                    .filter(|name| !name.is_empty() && name.len() <= 80)
+            })
+            .or_else(|| suffix.clone())
+    };
     let authors = listed
         .filter(non_empty)
         .or_else(|| Some(vec![bib_text(&first(&["author"])?)]))
+        .or_else(|| {
+            let names = header_authors(headline(&document, &title)?);
+            Some(names.iter().map(|name| bib_text(name)).collect()).filter(non_empty)
+        })
         .or_else(|| {
             let names = Selector::parse("b, strong, [rel='author']").unwrap();
             let names = byline?.select(&names).map(element_text).filter(|name| !name.is_empty());
             Some(names.map(|name| bib_text(&name)).collect()).filter(non_empty)
         })
-        .or_else(|| {
-            let publisher = first(&["og:site_name"])
-                .or_else(|| {
-                    let name = article.as_ref()?.pointer("/publisher/name")?.as_str()?;
-                    Some(text(name))
-                })
-                .or_else(|| {
-                    // A site suffix is publisher evidence only when the rest of the
-                    // HTML title exactly matches the independently extracted headline.
-                    let browser_title = first_text(&document, "title")?;
-                    let suffix = browser_title.strip_prefix(&title)?;
-                    [" | ", " \\ ", " — ", " – ", " - "]
-                        .iter()
-                        .find_map(|separator| suffix.strip_prefix(separator))
-                        .map(text)
-                        .filter(|name| !name.is_empty() && name.len() <= 80)
-                })?;
-            Some(vec![format!("{{{}}}", bib_text(&publisher))])
-        })
+        .or_else(|| Some(vec![format!("{{{}}}", bib_text(&publisher()?))]))
         .unwrap_or_default();
+    let authors: Vec<String> = authors.into_iter().map(whole_organisation).collect();
     let published = [
         "citation_publication_date",
         "article:published_time",
@@ -290,7 +399,11 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
         // rather than scanning arbitrary body text or copyright notices.
         let heading = headline(&document, &title)?;
         let label = element_text(heading.prev_siblings().find_map(ElementRef::wrap)?);
-        year(label.split('·').next()?.trim())
+        year(label.split('·').next()?.trim()).or_else(|| {
+            let block = heading.prev_siblings().find_map(ElementRef::wrap)?;
+            let inner = Selector::parse("p, span, time").unwrap();
+            block.select(&inner).find_map(|element| year(&element_text(element)))
+        })
     });
     let key: String = title
         .chars()
@@ -422,5 +535,78 @@ mod tests {
         assert!(bib.contains("year = {2026}"));
         let other = citation("<title>Different title | Wrong company</title><meta property='og:title' content='Introducing a model'>", "https://example.org/model").unwrap();
         assert!(!other.contains("author ="));
+    }
+
+    #[test]
+    fn a_meta_author_that_names_an_organisation_is_one_name() {
+        // Reported 2026-12: an organisation as author is written braced.
+        let html = "<title>Atlas</title><meta property='og:site_name' content='World Labs'><meta name='author' content='World Labs'>";
+        let bib = citation(html, "https://worldlabs.ai/blog/atlas").unwrap();
+        assert!(bib.contains("author = {{World Labs}}"), "{bib}");
+    }
+
+    /// Seen adding real sources, 2026-12: pages whose authors stand in the article header
+    /// were added as "anonymous". Cut from the two pages as served that day.
+    #[test]
+    fn authors_listed_under_the_headline_are_read() {
+        let fit = r#"<header class="front-matter"><h1 id="essay-title">How to Fit End-to-End Scaling Laws</h1> <ul class="author-list" aria-label="Authors"> <li> <a href="https://jackcai.me">Ziyang Jack Cai</a><sup>*</sup> <a class="author-email" href="mailto:zc5794@princeton.edu">zc5794@princeton.edu</a> </li> <li> <a href="https://nick11roberts.science">Nicholas Roberts</a><sup>*</sup> </li> <li> Sadhika Malladi </li> </ul> <p class="essay-meta"> <time datetime="2026-12-16">16 December 2026</time> </p> </header>"#;
+        let bib = citation(fit, "https://sadhikamalladi.github.io/blog/end-to-end/").unwrap();
+        assert!(
+            bib.contains("author = {Ziyang Jack Cai and Nicholas Roberts and Sadhika Malladi}"),
+            "{bib}"
+        );
+        let plato = r#"<title>Plato’s Key · Hazy Research</title><meta property="og:title" content="Plato’s Key"/><div><p class="Post_date__B7bMG">Nov 25, 2026<!-- --> · <!-- -->8 min read</p><h1 class="Post_title__H6bPg">Plato’s Key</h1><p><a href="https://x.com/viviencheng__">Vivien Cheng</a>, <a href="https://jerrywliu.github.io/">Jerry Liu</a>, <a href="https://cs.stanford.edu/~chrismre/">Chris Ré</a></p></div>"#;
+        let bib = citation(plato, "https://hazyresearch.stanford.edu/blog/platos-key").unwrap();
+        assert!(bib.contains("author = {Vivien Cheng and Jerry Liu and Chris Ré}"), "{bib}");
+        // A row of links under a headline that are not people is not a byline.
+        let links = plato
+            .replace("Vivien Cheng", "Paper")
+            .replace("Jerry Liu", "Code")
+            .replace("Chris Ré", "Join our Discord");
+        let bib = citation(&links, "https://hazyresearch.stanford.edu/blog/platos-key").unwrap();
+        assert!(bib.contains("author = {{Hazy Research}}"), "{bib}");
+    }
+
+    /// Seen adding real sources, 2026-12: titles carried the site's name, and the site as
+    /// author was split into a person.
+    #[test]
+    fn the_sites_name_leaves_the_title_and_stays_whole_as_author() {
+        for (html, url, title, author) in [
+            (
+                r#"<meta property="og:title" content="Ripple-65B Preview, a Frontier Open-Weight Model | Ricursive Intelligence">"#,
+                "https://www.ricursive.com/ripple",
+                "Ripple-65B Preview, a Frontier Open-Weight Model",
+                "{{Ricursive Intelligence}}",
+            ),
+            (
+                r#"<meta name="author" content="Keyu Wang"><meta property="og:title" content="Notes on Learning Open Frontier Pre-training · Keyu Wang">"#,
+                "https://keyu-wang-2002.github.io/blog/open-frontier-pretrain/",
+                "Notes on Learning Open Frontier Pre-training",
+                "{Keyu Wang}",
+            ),
+            (
+                r#"<title> Evaluate with Cross-Entropy? No, Compute Efficiency! | Goomba Lab </title><meta name="author" content="Goomba AI Lab">"#,
+                "https://goombalab.github.io/blog/2026/compute-efficiency/",
+                "Evaluate with Cross-Entropy? No, Compute Efficiency!",
+                "{{Goomba AI Lab}}",
+            ),
+        ] {
+            let bib = citation(html, url).unwrap();
+            assert!(bib.contains(&format!("title = {{{title}}},")), "{bib}");
+            assert!(bib.contains(&format!("author = {author},")), "{bib}");
+        }
+        // A title's own second half is not a site.
+        let bib =
+            citation("<title>Attention - Is It Enough</title>", "https://example.org/a").unwrap();
+        assert!(bib.contains("title = {Attention - Is It Enough},"), "{bib}");
+    }
+
+    /// Seen adding real sources, 2026-12: the year was lost when the date sat one level
+    /// inside the block before the headline.
+    #[test]
+    fn a_date_in_the_block_before_the_headline_gives_the_year() {
+        let html = r#"<div><div class="max-w-2xl"><p><span class="shrink-0">October 16, 2025</span><span>A research preview of RTFM.</span></p></div><h1>RTFM: A Real-Time Frame Model</h1></div>"#;
+        let bib = citation(html, "https://worldlabs.ai/blog/rtfm").unwrap();
+        assert!(bib.contains("year = {2025}"), "{bib}");
     }
 }

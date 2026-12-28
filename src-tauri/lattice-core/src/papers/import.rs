@@ -244,7 +244,8 @@ pub fn import_reference(
     // fetched (no HTML rendering, network trouble) is still a full citation,
     // and failing the import after bibcite already resolved the entry threw
     // the user's citation away over a download problem.
-    let merged = commit_merged(root, &bibliography, history, &|before| resolution.merge(before))?;
+    let merged =
+        commit_merged(root, &bibliography, history, &|before| resolution.merge(root, before))?;
     let citation_key = merged.key;
     let citation_output = resolution.report(&citation_key, merged.existed);
     // Whether the work was already cited, asked of the bibliography rather
@@ -458,9 +459,9 @@ enum Resolved {
 
 impl Resolved {
     /// The merged bibliography, the entry's key, and whether it already existed.
-    fn merge(&self, before: &str) -> Result<MergedText, String> {
+    fn merge(&self, root: &Path, before: &str) -> Result<MergedText, String> {
         match self {
-            Self::Supplied(bibtex) => merge_supplied_bibtex(before, bibtex),
+            Self::Supplied(bibtex) => merge_supplied_bibtex(root, before, bibtex),
             Self::Entry { raw, key, .. } => merge_resolved_citation(before, raw, key),
         }
     }
@@ -574,7 +575,7 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
 fn add_citation(path: &Path, query: &str, cancel: &AtomicBool) -> Result<String, String> {
     let resolved = resolve_citation(query, cancel)?;
     let before = fs::read_to_string(path).map_err(err)?;
-    let (merged, key, exists) = resolved.merge(&before)?;
+    let (merged, key, exists) = resolved.merge(Path::new(""), &before)?;
     fs::write(path, merged).map_err(err)?;
     Ok(resolved.report(&key, exists))
 }

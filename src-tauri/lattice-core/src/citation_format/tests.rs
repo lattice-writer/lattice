@@ -70,6 +70,8 @@ done
 echo "$@" > "$(dirname "$out")/args"
 cp "$in" "$out"
 for f in $(echo "$omit" | tr ',' ' '); do sed -i.bak "/^ *$f *=/d" "$out"; done
+case " $* " in *" --strip-enclosing-braces "*)
+  sed -i.bak -E 's/= \{\{([^{}]*)\}\}/= {\1}/' "$out";; esac
 "#;
 
 #[test]
@@ -234,4 +236,67 @@ fn the_real_bibtex_tidy_lays_out_an_entry_and_keeps_string_references() {
         kept.contains("eprint") && kept.contains("archiveprefix"),
         "a preprint keeps its arXiv id: {kept}"
     );
+}
+
+/// Reported 2026-12: a web page's entry with no DOI and no arXiv id keeps its
+/// url, "没有 DOI、没有 arXiv 编号的网页条目一律保留 url". Bounded: every preset
+/// that is not the writer's own list, against every way an entry is identified.
+#[cfg(unix)]
+#[test]
+fn an_entry_only_its_url_can_find_keeps_it() {
+    let _tool = FakeTidy::new(OMIT_SCRIPT);
+    let url = "url = {https://neocognition.io/blog/apprentice-bench}";
+    let identified = [
+        ("misc", "howpublished = {NeoCognition blog}", true),
+        ("article", "journal = {World Labs Blog}", true),
+        ("online", "note = {Blog post}", true),
+        ("article", "doi = {10.5555/x}", false),
+        ("article", "journal = {arXiv preprint arXiv:2612.12474}", false),
+        ("misc", "eprint = {2612.12474}", false),
+        ("inproceedings", "booktitle = {Advances in Neural Information Processing Systems}", false),
+    ];
+    for preset in [FieldPreset::Full, FieldPreset::Common, FieldPreset::Minimal] {
+        for (kind, field, web) in identified {
+            let entry = format!(
+                "@{kind}{{a2026b,\n  title = {{T}},\n  year = {{2026}},\n  {field},\n  {url},\n}}"
+            );
+            let written = format_entry(&entry, &format_with(preset), true);
+            let kept = web || preset == FieldPreset::Full;
+            assert_eq!(written.contains(url), kept, "{preset:?} {field}: {written}");
+        }
+    }
+    // A writer who unticked url in their own list is obeyed.
+    let own = CitationFormat {
+        preset: FieldPreset::Custom,
+        custom_fields: vec!["doi".into()],
+        ..CitationFormat::default()
+    };
+    let entry = format!("@misc{{a2026b,\n  title = {{T}},\n  {url},\n}}");
+    assert!(!format_entry(&entry, &own, true).contains("url"));
+}
+
+/// Reported 2026-12: the title may lose its outer braces, an organisation as
+/// author or editor may not ("作者和编者的不能去"). Bounded: every name order,
+/// both fields, one- and two-word names.
+#[cfg(unix)]
+#[test]
+fn an_organisation_keeps_the_braces_that_make_it_one_name() {
+    let _tool = FakeTidy::new(OMIT_SCRIPT);
+    for name_order in [NameOrder::LastFirst, NameOrder::FirstLast, NameOrder::AsWritten] {
+        for field in ["author", "editor"] {
+            for name in ["NeoCognition", "World Labs"] {
+                let format =
+                    CitationFormat { preset: FieldPreset::Full, name_order, ..Default::default() };
+                let entry = format!(
+                    "@misc{{a2026b,\n  title = {{{{ApprenticeBench}}}},\n  {field} = {{{{{name}}}}},\n}}"
+                );
+                let written = format_entry(&entry, &format, true);
+                assert!(
+                    written.contains(&format!("{field} = {{{{{name}}}}}")),
+                    "{name_order:?}: {written}"
+                );
+                assert!(written.contains("title = {ApprenticeBench}"), "{written}");
+            }
+        }
+    }
 }

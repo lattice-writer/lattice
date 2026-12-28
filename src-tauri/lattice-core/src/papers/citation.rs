@@ -49,11 +49,17 @@ fn arxiv_citation_from_html(id: &str, html: &str) -> Result<String, String> {
         .get("citation_author")
         .filter(|authors| !authors.is_empty())
         .ok_or("arXiv returned no authors.")?;
+    // Some lists punctuate a team from its members with a ":" of its own.
+    let authors: Vec<String> = authors
+        .iter()
+        .filter(|name| name.chars().any(char::is_alphanumeric))
+        .map(|name| bib_text(name))
+        .collect();
     let base = arxiv_base_id(id);
     let raw = format!(
         "@misc{{arxiv,\n  title = {{{}}},\n  author = {{{}}},\n  year = {{{year}}},\n  url = {{https://arxiv.org/abs/{id}}},\n  eprint = {{{base}}},\n  archiveprefix = {{arXiv}},\n  howpublished = {{arXiv preprint arXiv:{base}}}\n}}\n",
         bib_text(title),
-        authors.iter().map(|author| bib_text(author)).collect::<Vec<_>>().join(" and "),
+        authors.join(" and "),
     );
     let key = supplied_citation_key(&raw);
     Ok(raw.replacen("@misc{arxiv,", &format!("@misc{{{key},"), 1))
@@ -189,7 +195,9 @@ pub(crate) fn verify_title_citation(query: &str, raw: &str) -> Result<(), String
     Ok(())
 }
 
-/// Same key policy as bibcite-cli 0.6.11's normalize.make_key / _finalize.
+/// Same key policy as bibcite-cli 0.6.11's normalize.make_key / _finalize,
+/// except that a braced organisation is one name: bibcite would key
+/// `{World Labs}` as `labs`.
 /// Supplied BibTeX bypasses that policy upstream, so apply it here without
 /// round-tripping publisher fields through bibcite's lossy normalization.
 pub(super) fn supplied_citation_key(raw: &str) -> String {
@@ -208,11 +216,14 @@ pub(super) fn supplied_citation_key(raw: &str) -> String {
     let field = |name: &str| fields.get(name).map(String::as_str).filter(|value| !value.is_empty());
     let separator = Regex::new(r"(?i)\s+and\s+").unwrap();
     let author = field("author").unwrap_or("anonymous");
-    let first = separator.split(author.trim()).next().unwrap().trim().trim_matches(['{', '}']);
-    let surname = first
-        .split_once(',')
-        .map(|(last, _)| last)
-        .unwrap_or_else(|| first.split_whitespace().last().unwrap_or("anon"));
+    let first = separator.split(author.trim()).next().unwrap().trim();
+    let whole = first.starts_with('{') && crate::citation_format::closes_at_end(first);
+    let first = first.trim_matches(['{', '}']);
+    let surname = match first.split_once(',') {
+        _ if whole => first,
+        Some((last, _)) => last,
+        None => first.split_whitespace().last().unwrap_or("anon"),
+    };
     let surname = hash(surname);
     let year = field("year").unwrap_or("XXXX");
     let words: Vec<String> = fields
@@ -259,6 +270,23 @@ mod tests {
         ] {
             assert!(arxiv_citation_from_html("2510.14979", &broken).is_err());
         }
+    }
+
+    /// Seen adding real sources, 2026-12: arXiv's own author list for INTELLECT-4 holds a
+    /// ":" after the team's name, which became an author.
+    #[test]
+    fn a_punctuation_mark_in_arxivs_author_list_is_not_an_author() {
+        let html = concat!(
+            "<meta name='citation_arxiv_id' content='2612.38896'>",
+            "<meta name='citation_title' content='INTELLECT-4: Technical Report'>",
+            "<meta name='citation_author' content='Intellect, Prime'>",
+            "<meta name='citation_author' content=':'>",
+            "<meta name='citation_author' content='Dunas, Konstantin'>",
+            "<meta name='citation_date' content='2026/12/01'>",
+        );
+        let raw = arxiv_citation_from_html("2612.38896", html).unwrap();
+        let entry = project::parse_bibliography(&raw).remove(0);
+        assert_eq!(entry.authors, "Intellect, Prime and Dunas, Konstantin");
     }
 
     #[test]

@@ -9305,8 +9305,8 @@ msgid "Keeping this computer's"
 msgstr "用本机的"
 
 #: src/settings/citation-format-settings.tsx
-msgid "Keeps authors, title, year and venue only."
-msgstr "只保留作者、标题、年份和出处。"
+msgid "Keeps authors, title, year and venue, plus the URL when it is the only way to find the work."
+msgstr "保留作者、标题、年份和发表处；URL 只在它是找到这项工作的唯一途径时保留。"
 
 #: src/settings/citation-format-settings.tsx
 msgid "Keeps every field the source gives."
@@ -9317,8 +9317,8 @@ msgid "Keeps the fields you tick."
 msgstr "保留你勾选的字段。"
 
 #: src/settings/citation-format-settings.tsx
-msgid "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
-msgstr "保留卷、期、页码和 DOI，去掉 URL 和 arXiv 字段。"
+msgid "Keeps volume, issue, pages and DOI. Drops arXiv fields, and the URL unless it is the only way to find the work."
+msgstr "保留卷、期、页码和 DOI，去掉 arXiv 字段；URL 只在它是找到这项工作的唯一途径时保留。"
 
 #: src/papers/audit-messages.ts
 msgid "Kept as a preprint because pubstate is explicitly preprint."

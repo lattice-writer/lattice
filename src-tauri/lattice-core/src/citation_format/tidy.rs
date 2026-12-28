@@ -18,8 +18,9 @@ pub struct TidyUnavailable(pub String);
 
 /// `text` through `bibtex-tidy` with the fixed flags and the `omit` fields
 /// removed. The flags: braces round every value, a comma after the last
-/// field, no empty fields, no braces round a whole `{Title}`, and the tool's
-/// default field order. Never `--generate-keys`: Lattice owns the key.
+/// field, no empty fields, and the tool's default field order. Never
+/// `--generate-keys`: Lattice owns the key. Never `--strip-enclosing-braces`:
+/// it reaches `author` and `editor`.
 pub fn tidy(text: &str, omit: &[String]) -> Result<String, TidyUnavailable> {
     let unavailable = |reason: String| TidyUnavailable(reason);
     let scratch = std::env::temp_dir().join(format!("lattice-tidy-{}", uuid::Uuid::new_v4()));
@@ -36,7 +37,6 @@ pub fn tidy(text: &str, omit: &[String]) -> Result<String, TidyUnavailable> {
             "--curly",
             "--trailing-commas",
             "--remove-empty-fields",
-            "--strip-enclosing-braces",
             "--sort-fields",
             "--no-backup",
             "--quiet",

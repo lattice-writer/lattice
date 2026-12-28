@@ -7,6 +7,7 @@ use super::bibliography::{commit_merged, HistoryMode};
 use super::bundle::{fetch_pdf_bundle, record_citation, PaperMetadata};
 use super::import::{cancelled, import_report};
 use super::local_pdf::pdf_info;
+use super::sources::Source;
 use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
@@ -57,10 +58,16 @@ pub(super) fn import_pdf_citation(
     // The download can take a minute, and the bibliography is the writer's
     // meanwhile: merge into the file as it is now, never as it was when the
     // import began (`commit_merged`).
-    let merged =
-        commit_merged(root, bibliography, history, &|base| merge_supplied_bibtex(base, &raw))?;
+    let merged = commit_merged(root, bibliography, history, &|base| {
+        merge_supplied_bibtex(root, base, &raw)
+    })?;
     let (key, already_imported) = (merged.key, merged.existed);
     record_citation(root, &captured.arxiv_id, &key);
+    let written = project::parse_bibliography(&merged.after);
+    if let Some(entry) = written.into_iter().find(|entry| entry.key == key) {
+        let source = Source { title: entry.title, arxiv_id: entry.arxiv_id, url: Some(url) };
+        super::sources::remember(root, vec![(key.clone(), source)]);
+    }
     Ok(ImportResult {
         citation_output: import_report(
             &key,
@@ -121,6 +128,12 @@ mod tests {
         let entries = project::parse_bibliography(&bibliography);
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[1].url.as_deref(), Some(url.as_str()));
+        // Seen adding real sources, 2026-12: a web PDF's link is recorded like a web page's,
+        // so it outlives a citation format that drops it.
+        let mut stripped = entries.clone();
+        stripped[1].url = None;
+        crate::papers::sources::restore(&project.root, &mut stripped);
+        assert_eq!(stripped[1].url.as_deref(), Some(url.as_str()));
         let listed = list_papers(&project.root).unwrap();
         assert!(listed.iter().any(|paper| paper.arxiv_id == imported.arxiv_id
             && paper.has_full_text

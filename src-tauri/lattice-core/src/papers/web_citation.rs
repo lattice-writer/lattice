@@ -4,17 +4,22 @@
 //! publisher's field values and bypass bibcite's resolution.
 
 use super::bibliography::{run_bibcite_input, ScratchBibliography};
+use super::bundle::{web_reference_id, PaperMetadata};
 use super::citation::{
     normalized_paper_title, paper_titles_match, supplied_citation_key, unused_key,
 };
+use super::ids::same_arxiv_work;
 use super::{http_client, is_web_url, read_capped};
 use crate::citation_audit::entry_fields;
+use crate::citation_format::{closes_at_end, reorder_names, NameOrder};
 use crate::firecrawl::ScrapedPage;
+use crate::models::CitationInfo;
 use crate::project;
-use crate::util::err;
+use crate::util::{collapse_whitespace, err};
 use crate::web_metadata::{self, bib_text, bib_url};
 use regex::Regex;
 use scraper::{Html, Selector};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 pub(super) struct WebCitation {
@@ -122,11 +127,13 @@ fn matching_supplied_bibtex(text: &str, url: &str, title: &str) -> Option<String
                         && normalized_paper_title(&entry.title) == normalized_paper_title(title)
                 }
             };
-        if matches && !candidates.iter().any(|candidate| candidate == raw) {
-            candidates.push(raw.to_string());
+        // A page may print one record twice, wrapped differently.
+        let same = |(candidate, _): &(String, String)| *candidate == collapse_whitespace(raw);
+        if matches && !candidates.iter().any(same) {
+            candidates.push((collapse_whitespace(raw), raw.to_string()));
         }
     }
-    (candidates.len() == 1).then(|| candidates.remove(0))
+    (candidates.len() == 1).then(|| candidates.remove(0).1)
 }
 
 fn supplied_web_bibtex(html: &str, url: &str) -> Option<String> {
@@ -159,12 +166,13 @@ fn supplied_web_bibtex(html: &str, url: &str) -> Option<String> {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    // CVF Open Access titles every page with its repository's name; the
-    // paper's own title is its citation_title.
-    let paper = Selector::parse(r#"meta[name="citation_title"]"#).unwrap();
-    let paper = document.select(&paper).find_map(|meta| meta.value().attr("content"));
-    matching_supplied_bibtex(&text, url, &title)
-        .or_else(|| matching_supplied_bibtex(&text, url, paper?))
+    // The browser title often ends in the site's name, and CVF Open Access
+    // titles every page with its repository's: the metadata has the work's own.
+    let meta = web_metadata::meta_values(&document, &["name", "property"]);
+    let own_titles = ["citation_title", "og:title", "twitter:title"];
+    std::iter::once(&title)
+        .chain(own_titles.iter().filter_map(|name| meta.get(*name)?.first()))
+        .find_map(|title| matching_supplied_bibtex(&text, url, title))
 }
 
 fn fetch_supplied_web_bibtex(url: &str) -> Option<String> {
@@ -228,7 +236,8 @@ pub(super) fn pdf_citation_bibtex(
     let author = author
         .map(|author| {
             let people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
-            format!("  author = {{{}}},\n", bib_text(&people.collect::<Vec<_>>().join(" and ")))
+            let people = people.map(|name| web_metadata::whole_organisation(bib_text(name)));
+            format!("  author = {{{}}},\n", people.collect::<Vec<_>>().join(" and "))
         })
         .unwrap_or_default();
     format!("@misc{{{key}pdf,\n  title = {{{}}},\n{author}  url = {{{url}}}\n}}\n", bib_text(title))
@@ -264,12 +273,97 @@ pub(crate) fn alphaxiv_bibtex(paper: &crate::alphaxiv::Paper) -> Result<String, 
     Ok(format!("{head},\n{}\n}}\n", fields.collect::<Vec<_>>().join("\n")))
 }
 
+/// The two name one arXiv work or DOI and carry one title.
+fn same_identified_work(entry: &CitationInfo, record: &CitationInfo) -> bool {
+    let arxiv = entry.arxiv_id.as_deref().zip(record.arxiv_id.as_deref());
+    let doi = entry.doi.as_deref().zip(record.doi.as_deref());
+    (arxiv.is_some_and(|(a, b)| same_arxiv_work(a, b))
+        || doi.is_some_and(|(a, b)| a.eq_ignore_ascii_case(b)))
+        && paper_titles_match(&entry.title, &record.title)
+}
+
+/// Give the entry that the text saved from the record's address was added for
+/// that address back: a web PDF's entry may name it nowhere else.
+fn link_from_saved_text(root: &Path, record: &CitationInfo, entries: &mut [CitationInfo]) {
+    let Some(url) = record.url.as_deref() else { return };
+    let folder = format!(".research/papers/{}", web_reference_id(url));
+    let Ok(folder) = project::safe_path(root, &folder) else { return };
+    let Some(saved) = PaperMetadata::read(&folder) else { return };
+    let cited = entries.iter_mut().find(|entry| {
+        entry.url.is_none()
+            && entry.key == saved.citation_key
+            && (paper_titles_match(&entry.title, &saved.title)
+                || paper_titles_match(&entry.title, &record.title))
+    });
+    if let Some(entry) = cited {
+        entry.url = Some(url.to_string());
+    }
+}
+
+/// An entry for this page that lost its url and was not recorded: nothing else
+/// identifies it, it has the record's title and year, and its author is the
+/// record's or the organisation or person the page's address names.
+fn left_without_a_link(entry: &CitationInfo, record: &CitationInfo, before: &str) -> bool {
+    let year = |year: &str| year.trim().to_string();
+    if entry.url.is_some()
+        || entry.doi.is_some()
+        || entry.arxiv_id.is_some()
+        || !paper_titles_match(&entry.title, &record.title)
+        || !(year(&entry.year).is_empty() || year(&entry.year) == year(&record.year))
+        || project::bibliography_entry_spans(before)
+            .into_iter()
+            .find(|(key, _, _)| *key == entry.key)
+            .is_none_or(|(_, start, end)| {
+                entry_fields(&before[start..end]).contains_key("booktitle")
+            })
+    {
+        return false;
+    }
+    let letters = |value: &str| -> String {
+        value.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    };
+    let name = letters(&reorder_names(&entry.authors, NameOrder::FirstLast));
+    let host = record
+        .url
+        .as_deref()
+        .and_then(|url| reqwest::Url::parse(url).ok())
+        .and_then(|url| url.host_str().map(letters));
+    !name.is_empty()
+        && (host.is_some_and(|host| host.contains(&name))
+            || name == letters(&reorder_names(&record.authors, NameOrder::FirstLast)))
+}
+
+/// Whether two values of the field `name` say the same thing. Braces round a
+/// whole name make it an organisation, so for names they count.
+fn same_value(name: &str, old: &str, new: &str) -> bool {
+    let bare = |value: &str| {
+        let value = value.trim();
+        let inner = value
+            .strip_prefix('{')
+            .and_then(|value| value.strip_suffix('}'))
+            .or_else(|| value.strip_prefix('"').and_then(|value| value.strip_suffix('"')))
+            .unwrap_or(value);
+        collapse_whitespace(inner)
+    };
+    let (mut old, mut new) = (bare(old), bare(new));
+    if matches!(name, "author" | "editor") {
+        return reorder_names(&old, NameOrder::LastFirst)
+            == reorder_names(&new, NameOrder::LastFirst);
+    }
+    for value in [&mut old, &mut new] {
+        if value.starts_with('{') && closes_at_end(value) {
+            *value = value[1..value.len() - 1].to_string();
+        }
+    }
+    old == new
+}
+
 /// Let bibcite validate/normalize the supplied record without tidying the
 /// user's bibliography. Merge by URL here: bibcite's title-only dedupe would
 /// otherwise collapse a report and its identically titled blog into one entry.
 /// Returns the new bibliography, the entry's key, and whether it already existed.
 pub(super) fn merge_supplied_bibtex(
-    before: &str, raw: &str,
+    root: &Path, before: &str, raw: &str,
 ) -> Result<(String, String, bool), String> {
     let scratch = ScratchBibliography::new("lattice-supplied-cite", None)?;
     run_bibcite_input(&scratch.path, raw, true, &AtomicBool::new(false))?;
@@ -280,13 +374,33 @@ pub(super) fn merge_supplied_bibtex(
     // Even --no-tidy drops fields such as month during bibcite's internal
     // record conversion. Use it to validate the entry and key, but keep
     // the publisher's original field values rather than that lossy output.
-    let entries = project::parse_bibliography(before);
-    let existing = entries.iter().find(|item| {
+    let mut entries = project::parse_bibliography(before);
+    // An entry whose url the citation format dropped still names it here.
+    super::sources::restore(root, &mut entries);
+    let record = project::parse_bibliography(raw).into_iter().next();
+    if let Some(record) = &record {
+        link_from_saved_text(root, record, &mut entries);
+    }
+    let same_url = entries.iter().find(|item| {
         validated
             .url
             .as_deref()
             .zip(item.url.as_deref())
             .is_some_and(|(a, b)| same_citation_url(a, b))
+    });
+    if same_url.is_none() {
+        // The same identifier and title is the work already cited, perhaps
+        // from a better source than this page: leave it as it is.
+        let cited = record
+            .as_ref()
+            .and_then(|record| entries.iter().find(|item| same_identified_work(item, record)));
+        if let Some(item) = cited {
+            return Ok((before.to_string(), item.key.clone(), true));
+        }
+    }
+    let existing = same_url.or_else(|| {
+        let record = record.as_ref()?;
+        entries.iter().find(|item| left_without_a_link(item, record, before))
     });
     let key = match existing {
         Some(item) => item.key.clone(),
@@ -321,8 +435,18 @@ pub(super) fn merge_supplied_bibtex(
     }) {
         fields.remove("note");
     }
+    // A published version the writer upgraded to is not undone by the page's
+    // preprint record.
+    if crate::papers::upgrade::publishes(supplied, &before[start..end]) {
+        return Ok((before.to_string(), key, true));
+    }
     let unchanged = fields.clone();
-    fields.extend(project::parse_bibliography_fields_syntax(entry_body(supplied).unwrap()));
+    let ordered = crate::citation_format::in_writers_order(supplied);
+    for (name, value) in project::parse_bibliography_fields_syntax(entry_body(&ordered).unwrap()) {
+        if !fields.get(&name).is_some_and(|old| same_value(&name, old, &value)) {
+            fields.insert(name, value);
+        }
+    }
     if fields == unchanged {
         // Nothing to enrich: keep the entry exactly as it is written.
         return Ok((before.to_string(), key, true));

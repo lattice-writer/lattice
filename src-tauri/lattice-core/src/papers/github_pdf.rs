@@ -162,7 +162,7 @@ pub(super) fn commit_by_title(
         });
         match existing {
             Some(entry) => Ok((base.to_string(), entry.key, true)),
-            None => merge_supplied_bibtex(base, raw),
+            None => merge_supplied_bibtex(root, base, raw),
         }
     })
 }

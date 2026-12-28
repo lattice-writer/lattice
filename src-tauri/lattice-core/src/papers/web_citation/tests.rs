@@ -6,6 +6,7 @@ use crate::papers::test_support::{fake_raw_bibcite, tool_lock, ToolOverride};
 use crate::papers::test_support::{serve_once, TestProject};
 #[cfg(unix)]
 use crate::test_support::TempDir;
+use std::path::Path;
 
 const SUPPLIED_BLOG: &str = "@misc{mirros2026sspace,\n title={S-Space: Exploring Spatial Workspace in Multimodal Models},\n author={{MirroS Team}},\n year={2026},\n month={September},\n url={https://mirros.ai/blog/s-space},\n note={Blog post}\n}";
 
@@ -42,7 +43,14 @@ fn supplied_keys_follow_bibcite_arxiv_policy() {
             "The Éléphant in the Room",
             "garcia2025elephant",
         ),
-        ("{Thinking Machines Lab}", "2026", "Introducing Inkling-Small", "lab2026introducing"),
+        (
+            "{Thinking Machines Lab}",
+            "2026",
+            "Introducing Inkling-Small",
+            "thinkingmachineslab2026introducing",
+        ),
+        // Reported 2026-12: World Labs is one name, not Labs, World.
+        ("{World Labs}", "2026", "Atlas", "worldlabs2026atlas"),
         ("", "2026", "GLM-5.3: Frontier Coding", "anonymous2026glm53"),
         ("", "", "The and a", "anonymousXXXXthe"),
         ("李", "2024", "研究", "anon2024paper"),
@@ -116,28 +124,30 @@ fn supplied_citations_keep_existing_keys_and_do_not_merge_report_with_blog() {
     let _lock = tool_lock();
     let tools = TempDir::new("papers");
     let _bibcite = ToolOverride::set(&crate::commands::BIBCITE, &fake_raw_bibcite(&tools));
-    let (fresh, key, _) = merge_supplied_bibtex("", SUPPLIED_BLOG).unwrap();
-    assert_eq!(key, "team2026sspace");
-    assert_eq!(fresh.trim(), SUPPLIED_BLOG.replacen("mirros2026sspace", "team2026sspace", 1));
-    let (unchanged, key, exists) = merge_supplied_bibtex(SUPPLIED_BLOG, SUPPLIED_BLOG).unwrap();
+    let (fresh, key, _) = merge_supplied_bibtex(Path::new(""), "", SUPPLIED_BLOG).unwrap();
+    assert_eq!(key, "mirrosteam2026sspace");
+    assert_eq!(fresh.trim(), SUPPLIED_BLOG.replacen("mirros2026sspace", "mirrosteam2026sspace", 1));
+    let (unchanged, key, exists) =
+        merge_supplied_bibtex(Path::new(""), SUPPLIED_BLOG, SUPPLIED_BLOG).unwrap();
     assert!(exists);
     assert_eq!(key, "mirros2026sspace");
     // A re-import with nothing new leaves the entry exactly as written.
     assert_eq!(unchanged, SUPPLIED_BLOG);
-    let before = "@misc{team2026sspace,title={S-Space: Exploring Spatial Workspace in Multimodal Models},url={https://mirros.ai/report/s-space.pdf}}\n";
-    let (added, key, existing) = merge_supplied_bibtex(before, SUPPLIED_BLOG).unwrap();
+    let before = "@misc{mirrosteam2026sspace,title={S-Space: Exploring Spatial Workspace in Multimodal Models},url={https://mirros.ai/report/s-space.pdf}}\n";
+    let (added, key, existing) =
+        merge_supplied_bibtex(Path::new(""), before, SUPPLIED_BLOG).unwrap();
     assert!(!existing);
-    assert_eq!(key, "team2026sspace-2");
+    assert_eq!(key, "mirrosteam2026sspace-2");
     assert!(added.starts_with(before));
     assert_eq!(project::parse_bibliography(&added).len(), 2);
     assert!(added.contains("author={{MirroS Team}}"));
     assert!(added.contains("note={Blog post}"));
-    let (_, key, existing) = merge_supplied_bibtex(&added, SUPPLIED_BLOG).unwrap();
+    let (_, key, existing) = merge_supplied_bibtex(Path::new(""), &added, SUPPLIED_BLOG).unwrap();
     assert!(existing);
-    assert_eq!(key, "team2026sspace-2");
+    assert_eq!(key, "mirrosteam2026sspace-2");
     let old = "@misc{keepMyKey,title={Old},author={{User Team}},year={2024},url={https://example.org/a.pdf},note={Imported from PDF; bibliographic metadata needs review},keywords={keep this}}";
     let raw = "@misc{newKey,title={New},url={https://example.org/a.pdf}}";
-    let (repaired, key, existing) = merge_supplied_bibtex(old, raw).unwrap();
+    let (repaired, key, existing) = merge_supplied_bibtex(Path::new(""), old, raw).unwrap();
     assert!(existing);
     assert_eq!(key, "keepMyKey");
     for kept in ["author = {{User Team}}", "year = {2024}", "keywords = {keep this}"] {
@@ -146,7 +156,7 @@ fn supplied_citations_keep_existing_keys_and_do_not_merge_report_with_blog() {
     assert!(!repaired.contains("needs review"));
     let old = "@misc{keep,title={Study},url={https://example.org/macro},month=jul,journal=publisher,howpublished=\"Blog\"}";
     let update = "@misc{new,title={Study},url={https://example.org/macro},year={2026}}";
-    let (merged, key, _) = merge_supplied_bibtex(old, update).unwrap();
+    let (merged, key, _) = merge_supplied_bibtex(Path::new(""), old, update).unwrap();
     assert_eq!(key, "keep");
     for kept in
         ["month = jul,", "journal = publisher,", "howpublished = \"Blog\",", "year = {2026}"]
@@ -257,9 +267,9 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
 #[ignore = "requires network access and bibcite"]
 fn supplied_blog_live_s_space() {
     let raw = fetch_supplied_web_bibtex("https://mirros.ai/blog/s-space").unwrap();
-    let (bib, key, _) = merge_supplied_bibtex("", &raw).unwrap();
+    let (bib, key, _) = merge_supplied_bibtex(Path::new(""), "", &raw).unwrap();
     let entry = project::parse_bibliography(&bib).remove(0);
-    assert_eq!(key, "team2026sspace");
+    assert_eq!(key, "mirrosteam2026sspace");
     assert_eq!(entry.authors, "MirroS Team");
     assert_eq!(entry.year, "2026");
     assert!(bib.contains("September"));
@@ -280,13 +290,13 @@ fn supplied_web_citations_live_workspace_and_atlas() {
         ),
         (
             "https://www.worldlabs.ai/blog/atlas",
-            "team2026atlas",
+            "worldlabsteam2026atlas",
             "World Labs Blog",
             "World Labs Team",
         ),
     ] {
         let raw = fetch_supplied_web_bibtex(url).expect(url);
-        let (bib, actual_key, _) = merge_supplied_bibtex("", &raw).expect(url);
+        let (bib, actual_key, _) = merge_supplied_bibtex(Path::new(""), "", &raw).expect(url);
         let entry = project::parse_bibliography(&bib).remove(0);
         assert_eq!(actual_key, key);
         assert!(bib.starts_with("\n@article{"), "{bib}");
@@ -303,7 +313,7 @@ fn supplied_web_citations_live_workspace_and_atlas() {
 fn webpage_citation_live_requested_url() {
     let url = std::env::var("LATTICE_TEST_CITATION_URL").unwrap();
     let result = resolve_web_citation(&url).unwrap().unwrap();
-    let (bib, _, _) = merge_supplied_bibtex("", &result.bibtex).unwrap();
+    let (bib, _, _) = merge_supplied_bibtex(Path::new(""), "", &result.bibtex).unwrap();
     eprintln!("{bib}");
     if std::env::var_os("LATTICE_TEST_FULL_WEB_IMPORT").is_some() {
         let project = TestProject::new("");
@@ -323,4 +333,145 @@ fn webpage_citation_live_requested_url() {
         eprintln!("Captured {} bytes of Markdown; repeat import reused cache.", markdown.len());
     }
     assert_eq!(project::parse_bibliography(&bib).remove(0).url.as_deref(), Some(url.as_str()));
+}
+
+/// The citation parts of https://worldlabs.ai/blog/atlas-paper as served on
+/// 2026-12-28: a `<title>` with the site's name, only `og:title`, and the same
+/// record twice in two layouts. The author list is cut short.
+const ATLAS_PAGE: &str = r#"<title>Atlas: Autoregressive View Synthesis from Reconstruction to Generation | World Labs</title>
+<meta property="og:title" content="Atlas: Autoregressive View Synthesis from Reconstruction to Generation"/>
+<pre><code>@article{atlasteam2026atlas,
+  title   = {Atlas: Autoregressive View Synthesis from Reconstruction to Generation},
+  author  = {{Atlas Team} and Keunhong Park and Justin Johnson and Ben Mildenhall and
+             Li Fei-Fei},
+  journal = {arXiv preprint arXiv:2612.12474},
+  year    = {2026}
+}</code></pre><pre class="sr-only">@article{atlasteam2026atlas,
+  title   = {Atlas: Autoregressive View Synthesis from Reconstruction to Generation},
+  author  = {{Atlas Team} and Keunhong Park and Justin Johnson and Ben Mildenhall and Li Fei-Fei},
+  journal = {arXiv preprint arXiv:2612.12474},
+  year    = {2026}
+}</pre>"#;
+const ATLAS_URL: &str = "https://worldlabs.ai/blog/atlas-paper";
+const ATLAS_TITLE: &str = "Atlas: Autoregressive View Synthesis from Reconstruction to Generation";
+
+/// Reported 2026-12: a page's own citation comes before one built from its
+/// metadata ("优先用页面自带的引用信息").
+#[test]
+fn a_page_title_with_the_site_name_still_finds_its_own_record() {
+    let raw = webpage_bibtex(ATLAS_PAGE, ATLAS_URL).unwrap();
+    assert!(raw.starts_with("@article{atlasteam2026atlas,"), "{raw}");
+    assert!(raw.contains("Li Fei-Fei") && raw.contains("arXiv:2612.12474"), "{raw}");
+    assert!(raw.contains(&format!("url = {{{ATLAS_URL}}}")), "{raw}");
+}
+
+/// Reported 2026-12: citing a page again completes the entry it already has,
+/// without a second entry and without changing the key in use ("对已有的错误
+/// 条目再加一次会补全它，不多出重复的一条"). Bounded: each name order, each way
+/// Lattice 0.40.1 or a writer left an entry, with and without the project's
+/// record of where it came from.
+#[cfg(unix)]
+#[test]
+fn citing_a_page_again_completes_its_entry_and_never_adds_a_second() {
+    use crate::citation_format::{tests::with_format, CitationFormat, NameOrder};
+    let _lock = tool_lock();
+    let tools = TempDir::new("papers");
+    let _bibcite = ToolOverride::set(&crate::commands::BIBCITE, &fake_raw_bibcite(&tools));
+    let atlas = webpage_bibtex(ATLAS_PAGE, ATLAS_URL).unwrap();
+    let neo_url = "https://neocognition.io/blog/apprentice-bench";
+    let neo = format!("@misc{{neocognition2026apprenticebench,\n  author = {{{{NeoCognition}}}},\n  title = {{{{ApprenticeBench}}}},\n  year = {{2026}},\n  month = sep,\n  howpublished = {{NeoCognition blog}},\n  url = {{{neo_url}}}\n}}");
+    // (entry in the file, key it must keep, page record, url, title, author after)
+    let cases = [
+        (
+            format!("@misc{{labs2026atlas,\n  author = {{World Labs}},\n  title = {{{ATLAS_TITLE}}},\n  year = {{2026}},\n}}"),
+            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "{Atlas Team}",
+        ),
+        (
+            format!("@misc{{labs2026atlas,\n  author = {{Labs, World}},\n  title = {{{ATLAS_TITLE}}},\n  year = {{2026}},\n}}"),
+            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "{Atlas Team}",
+        ),
+        (
+            // As added now: an arXiv work, so the Common setting drops its url.
+            format!("@article{{atlasteam2026atlas,\n  author = {{{{Atlas Team}} and Park, Keunhong and Johnson, Justin and Mildenhall, Ben and Fei-Fei, Li}},\n  journal = {{arXiv preprint arXiv:2612.12474}},\n  title = {{{ATLAS_TITLE}}},\n  year = {{2026}},\n}}"),
+            "atlasteam2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "{Atlas Team}",
+        ),
+        (
+            "@misc{neocognition2026apprenticebench,\n  author = {NeoCognition},\n  howpublished = {NeoCognition blog},\n  month = sep,\n  title = {ApprenticeBench},\n  year = {2026},\n}".to_string(),
+            "neocognition2026apprenticebench", &neo, neo_url, "ApprenticeBench", "{{NeoCognition}}",
+        ),
+    ];
+    for name_order in [NameOrder::LastFirst, NameOrder::FirstLast, NameOrder::AsWritten] {
+        for (old, key, page, url, title, author) in &cases {
+            for remembered in [false, true] {
+                let project = TestProject::new("");
+                if remembered {
+                    let source = crate::papers::sources::Source {
+                        title: title.to_string(),
+                        arxiv_id: None,
+                        url: Some(url.to_string()),
+                    };
+                    crate::papers::sources::remember(
+                        &project.root,
+                        vec![(key.to_string(), source)],
+                    );
+                }
+                let format = CitationFormat { name_order, ..Default::default() };
+                with_format(format, || {
+                    let case = format!("{name_order:?} remembered={remembered}: {old}");
+                    let (once, used, existed) =
+                        merge_supplied_bibtex(&project.root, old, page).unwrap();
+                    assert!(existed && used == *key, "{case}\n{once}");
+                    assert_eq!(project::parse_bibliography(&once).len(), 1, "{case}\n{once}");
+                    // Found by its arXiv number with no record of the url, it
+                    // is already whole and stays as written.
+                    if !remembered && old.contains("arXiv:") {
+                        assert_eq!(&once, old, "{case}");
+                    } else {
+                        assert!(once.contains(*url) && once.contains(*author), "{case}\n{once}");
+                    }
+                    let (twice, used, existed) =
+                        merge_supplied_bibtex(&project.root, &once, page).unwrap();
+                    assert!(existed && used == *key, "{case}\n{twice}");
+                    assert_eq!(twice, once, "{case}");
+                });
+            }
+        }
+    }
+    // The same title from another publisher or year is another work.
+    let other = "@misc{elsewhere,\n  author = {Other Lab},\n  title = {ApprenticeBench},\n  year = {2026},\n}\n";
+    for before in
+        [other.to_string(), other.replace("Other Lab", "NeoCognition").replace("2026", "2025")]
+    {
+        let (added, _, existed) = merge_supplied_bibtex(Path::new(""), &before, &neo).unwrap();
+        assert!(!existed, "{added}");
+        assert!(added.starts_with(&before));
+    }
+}
+
+/// Required by users whose notes cite these keys: completing an entry keeps the key
+/// the notes already use, "XXXX" and all. A web PDF added by 0.40.1 has no url
+/// and no recorded source; only the folder of its text says where it came from.
+#[cfg(unix)]
+#[test]
+fn a_pdf_entry_without_a_link_is_completed_from_its_saved_text() {
+    let _lock = tool_lock();
+    let tools = TempDir::new("papers");
+    let _bibcite = ToolOverride::set(&crate::commands::BIBCITE, &fake_raw_bibcite(&tools));
+    let url = "https://www.sophielwang.com/prh-debates.pdf";
+    let title = "Debates of the Platonic Representation Hypothesis";
+    let project = TestProject::new("");
+    let dir = format!(".research/papers/{}", crate::papers::bundle::web_reference_id(url));
+    project.write(
+        &format!("{dir}/metadata.json"),
+        &format!(
+            r#"{{"arxivId":"web","requestedArxivId":"web","title":"{title}","schemaVersion":8,"complete":true,"sourceUrl":"{url}","citationKey":"anonymousXXXXdebates"}}"#
+        ),
+    );
+    let before = format!("@misc{{anonymousXXXXdebates,\n  title = {{{title}}},\n}}\n");
+    let again = pdf_citation_bibtex("# Debates", title, None, url);
+    let (after, key, existed) = merge_supplied_bibtex(&project.root, &before, &again).unwrap();
+    assert!(existed && key == "anonymousXXXXdebates", "{after}");
+    let entries = project::parse_bibliography(&after);
+    assert_eq!(entries.len(), 1, "{after}");
+    assert_eq!((entries[0].key.as_str(), entries[0].url.as_deref()), (key.as_str(), Some(url)));
 }

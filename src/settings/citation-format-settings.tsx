@@ -50,8 +50,8 @@ export function CitationFormatSettings() {
   };
   const presets: { value: FieldPreset; label: string; hint: string }[] = [
     { value: "full", label: t`Everything`, hint: t`Keeps every field the source gives.` },
-    { value: "common", label: t`Common`, hint: t`Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields.` },
-    { value: "minimal", label: t`Minimal`, hint: t`Keeps authors, title, year and venue only.` },
+    { value: "common", label: t`Common`, hint: t`Keeps volume, issue, pages and DOI. Drops arXiv fields, and the URL unless it is the only way to find the work.` },
+    { value: "minimal", label: t`Minimal`, hint: t`Keeps authors, title, year and venue, plus the URL when it is the only way to find the work.` },
     { value: "custom", label: t`Custom`, hint: t`Keeps the fields you tick.` },
   ];
   const hint = presets.find((preset) => preset.value === format.preset)?.hint;

@@ -540,7 +540,7 @@ pub fn add_local_pdf(
         LocalPdfFound::OwnInfo => {
             // Two files can share a name; only the same file is the same paper.
             let merged = commit_merged(root, &bibliography, history, &|base| {
-                merge_supplied_bibtex(base, &probe.bibtex)
+                merge_supplied_bibtex(root, base, &probe.bibtex)
             })?;
             (merged.key, merged.existed, probe.title.clone())
         }

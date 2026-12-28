@@ -9305,8 +9305,8 @@ msgid "Keeping this computer's"
 msgstr "Keeping this computer's"
 
 #: src/settings/citation-format-settings.tsx
-msgid "Keeps authors, title, year and venue only."
-msgstr "Keeps authors, title, year and venue only."
+msgid "Keeps authors, title, year and venue, plus the URL when it is the only way to find the work."
+msgstr "Keeps authors, title, year and venue, plus the URL when it is the only way to find the work."
 
 #: src/settings/citation-format-settings.tsx
 msgid "Keeps every field the source gives."
@@ -9317,8 +9317,8 @@ msgid "Keeps the fields you tick."
 msgstr "Keeps the fields you tick."
 
 #: src/settings/citation-format-settings.tsx
-msgid "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
-msgstr "Keeps volume, issue, pages and DOI. Drops the URL and arXiv fields."
+msgid "Keeps volume, issue, pages and DOI. Drops arXiv fields, and the URL unless it is the only way to find the work."
+msgstr "Keeps volume, issue, pages and DOI. Drops arXiv fields, and the URL unless it is the only way to find the work."
 
 #: src/papers/audit-messages.ts
 msgid "Kept as a preprint because pubstate is explicitly preprint."
