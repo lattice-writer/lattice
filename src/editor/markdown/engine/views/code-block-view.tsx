@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { NodeViewContent, NodeViewWrapper, type Editor, type NodeViewProps } from "@tiptap/react";
 import { Check, ChevronDown, Copy, Eye, EyeOff, Settings2, Trash2 } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
@@ -102,7 +102,6 @@ export function CodeBlockView(props: NodeViewProps) {
       {preview && (
         <PreviewSurface
           editor={editor}
-          getPos={getPos}
           title={title}
           width={metaWidth(meta)}
           onResize={(width) => setMeta(withMetaWidth(meta, width))}
@@ -256,7 +255,8 @@ function CodeSettings({ title, onCommit }: { title: string; onCommit: (title: st
  * A rendered preview with its title attached, `w=<n>px` wide, resizable from
  * its left and right edges only; the new width is written when the drag ends.
  */
-function PreviewSurface({ editor, getPos, title, width, onResize, children }: Pick<NodeViewProps, "editor" | "getPos"> & {
+function PreviewSurface({ editor, title, width, onResize, children }: {
+  editor: Editor;
   title: string;
   width: number | null;
   onResize: (width: number) => void;
@@ -265,7 +265,6 @@ function PreviewSurface({ editor, getPos, title, width, onResize, children }: Pi
   const surface = useRef<HTMLDivElement>(null);
   const { dragged, grab } = useEdgeResize({
     editor,
-    getPos,
     box: surface,
     minWidth: MIN_PREVIEW_WIDTH,
     centered: true,

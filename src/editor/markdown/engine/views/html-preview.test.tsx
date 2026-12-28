@@ -196,10 +196,14 @@ After.
     expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"').replace("200px", "300px"));
   });
 
-  it("goes back with one undo, straight after the drag, and keeps showing the page", async () => {
+  it.each([
+    ["in a file that starts with text", PAGE],
+    // The caret of a file just opened rests in its first block, here the page's own source.
+    ["in a file that starts with the page", PAGE.replace("Results\n\n", "")],
+  ])("goes back with one undo straight after the drag, still drawn, %s", async (_name, text) => {
     const onUndo = vi.fn(() => true);
     const props = { activePath: "notes.md", onChangeMarkdown: vi.fn<Props["onChangeMarkdown"]>(() => true), onUndo, onRedo: () => true };
-    const view = render(<LatticeVisualMarkdownEditor text={PAGE} {...props} />);
+    const view = render(<LatticeVisualMarkdownEditor text={text} {...props} />);
     await screen.findByTitle("HTML preview");
     expect(surface()).not.toHaveFocus();
     drag("right", -50, 0);
@@ -209,8 +213,23 @@ After.
 
     fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
     expect(onUndo).toHaveBeenCalledTimes(1);
+    view.rerender(<LatticeVisualMarkdownEditor text={text} {...props} />);
+    await waitFor(() => expect(box()?.style.width).toBe("500px"));
+    expect(block()).toHaveAttribute("data-preview", "true");
+  });
+
+  it("stays drawn and selected when an undo changes its size", async () => {
+    const props = { activePath: "notes.md", onChangeMarkdown: () => true, onUndo: () => true, onRedo: () => true };
+    const view = render(<LatticeVisualMarkdownEditor text={PAGE.replace("500", "400")} {...props} />);
+    await screen.findByTitle("HTML preview");
+    const { editor } = surface();
+    act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, editor.state.doc.child(0).nodeSize)));
+    });
     view.rerender(<LatticeVisualMarkdownEditor text={PAGE} {...props} />);
     await waitFor(() => expect(box()?.style.width).toBe("500px"));
+    expect((editor.state.selection as NodeSelection).node.textContent).toContain('width="500"');
     expect(block()).toHaveAttribute("data-preview", "true");
   });
 

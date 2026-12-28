@@ -74,7 +74,6 @@ function ResizableIframe({ node, editor, getPos, size }: Pick<NodeViewProps, "no
   const box = useRef<HTMLDivElement>(null);
   const { dragged, grab } = useEdgeResize({
     editor,
-    getPos,
     box,
     minWidth: MIN_IFRAME_WIDTH,
     centered: true,

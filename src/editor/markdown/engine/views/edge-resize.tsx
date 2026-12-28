@@ -7,8 +7,9 @@
  */
 /* eslint-disable react-refresh/only-export-components -- the drag and the bars that start it belong together */
 import { useReducer, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { NodeSelection } from "@tiptap/pm/state";
-import type { Editor, NodeViewProps } from "@tiptap/react";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import type { Editor } from "@tiptap/react";
 import "./edge-resize.css";
 
 type ResizeEdge = "left" | "right" | "bottom";
@@ -33,14 +34,31 @@ function lineWidth(box: HTMLElement): number {
   return Number.POSITIVE_INFINITY;
 }
 
+/** Where the document's first text outside source and code begins, or null. */
+function firstText(doc: PmNode): number | null {
+  let start: number | null = null;
+  doc.descendants((node, position) => {
+    if (start === null && node.isTextblock && !node.type.spec.code) start = position + 1;
+    return start === null;
+  });
+  return start;
+}
+
 /**
  * ⌘Z right after a drag is the resize's, so the text takes the focus when it
- * was elsewhere (the page in a frame, a toolbar). The resized block is selected
- * then: a caret left in another block's source would open that block.
+ * was elsewhere (the page in a frame, a toolbar). A caret resting in an HTML
+ * block's source, as in a file that opens with one, would open that block; it
+ * moves to the first ordinary text, or selects the block where there is none.
  */
-function takeFocus(editor: Editor, position: number | undefined) {
-  if (editor.view.hasFocus() || typeof position !== "number") return;
-  editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, position)));
+function takeFocus(editor: Editor) {
+  if (editor.view.hasFocus()) return;
+  const { doc, selection, tr } = editor.state;
+  if (selection instanceof TextSelection && selection.$from.parent.type.name === "latticeRawBlock") {
+    const text = firstText(doc);
+    editor.view.dispatch(tr.setSelection(text === null
+      ? NodeSelection.create(doc, selection.$from.before())
+      : TextSelection.create(doc, text)));
+  }
   editor.view.focus();
 }
 
@@ -49,7 +67,8 @@ function takeFocus(editor: Editor, position: number | undefined) {
  * starts a drag. A side edge scales the height with the width; the bottom edge
  * changes the height alone.
  */
-export function useEdgeResize({ editor, getPos, box, minWidth, centered, onResize }: Pick<NodeViewProps, "editor" | "getPos"> & {
+export function useEdgeResize({ editor, box, minWidth, centered, onResize }: {
+  editor: Editor;
   box: RefObject<HTMLElement | null>;
   minWidth: number;
   /** A centered box grows at both sides at once, so the edge stays under the pointer. */
@@ -89,7 +108,7 @@ export function useEdgeResize({ editor, getPos, box, minWidth, centered, onResiz
       const changed = edge === "bottom" ? latest.height !== Math.round(start.height) : latest.width !== Math.round(start.width);
       if (!changed) return;
       onResize(latest);
-      takeFocus(editor, getPos());
+      takeFocus(editor);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);

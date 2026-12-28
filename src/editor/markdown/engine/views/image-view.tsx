@@ -80,7 +80,6 @@ export function ImageView(props: NodeViewProps) {
   const align = (node.attrs.align as Align | null) ?? "center";
   const { dragged, grab } = useEdgeResize({
     editor,
-    getPos,
     box: frame,
     minWidth: MIN_WIDTH,
     centered: align === "center",

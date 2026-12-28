@@ -323,9 +323,10 @@ here, with the requirement it rests on.
   is one `<iframe>` and nothing else; a `min-` or `max-` size in its `style`
   other than `100%` leaves it without bars.
 - **Undo after a resize (R-BLK-3, R-BLK-5, R-BLK-16).** A resize gives the
-  editor the focus when it was elsewhere, with the resized block selected, so
-  the next Mod-Z is the resize's. A selected block stays selected when
-  canonical text replaces it.
+  editor the focus when it was elsewhere, so the next Mod-Z is the resize's. A
+  caret resting in an HTML block's source moves to the first ordinary text
+  then, since a focused caret there would open the source. A selected block
+  stays selected when canonical text replaces it.
 - **Loading and IME (R-PUB-8, R-PUB-10, R-PUB-18).** A file switch or
   canonical text applies on a microtask, outside React's commit. A switch
   keeps the surface busy and read-only until the new file is shown. The Enter
