@@ -10,24 +10,22 @@
 //!   open row hides on both sides.
 //! - The fill under the pointer is the list's fluid hover; the open (or, in
 //!   a wide panel, selected) row keeps the tree's selected fill instead.
-//! - Hovered or open, the row's citation key (a button that copies it) and
-//!   its actions join the byline's line at its end, fading in on the fast
-//!   tier; the line stays one line tall, so the rows below never move. A
-//!   narrow row (under 300px) shows them in the byline's place; under 200px
-//!   the key keeps only its copy icon.
+//! - Hovered or open, the row's actions join the byline's line at its end,
+//!   fading in on the fast tier; the line stays one line tall, so the rows
+//!   below never move. They keep their own width and the byline gives way to
+//!   them; a narrow row puts some or all behind ⋯ (`row/fit.rs`).
 //! - A wide panel lays the rows out as a table (Title, Authors, Year,
-//!   Venue, Cited), one line each, the actions over the end of the title's
-//!   line.
+//!   Venue, Cited), one line each, the actions at the end of the title's
+//!   column.
 
 use lattice_i18n::t;
 use std::{ops::Range, sync::Arc};
 
 use gpui::AnimationExt as _;
 use gpui::{
-    AnyElement, AnyView, App, ClickEvent, Context, Div, ElementId, HighlightStyle, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledText, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, AnyView, App, Context, Div, ElementId, HighlightStyle, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, StyledText, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use lattice_core::papers::PaperSummary;
@@ -42,6 +40,9 @@ use lattice_ui::{
 
 use super::{FetchState, PapersEvent, PapersPanel, model};
 
+mod actions;
+mod byline;
+pub(super) mod fit;
 mod hits;
 mod marks;
 use marks::open_tip;
@@ -61,10 +62,15 @@ pub const TABLE_VENUE: f32 = 170.;
 pub const TABLE_CITED: f32 = 52.;
 /// The table's gap between columns, and its rows' inset.
 pub const TABLE_GAP: f32 = 12.;
+/// The narrowest list the table's columns still leave the title room in.
+pub const TABLE_FROM: f32 = 840.;
+/// Between the byline and the actions.
+const META_GAP: f32 = 6.;
 
 /// What one row draws, gathered by the list.
 pub struct RowFacts {
-    pub venue: String,
+    /// The venue as the list names it, and as the entry writes it.
+    pub venue: Option<(String, String)>,
     pub uses: Option<usize>,
     pub fetch: Option<FetchState>,
     /// The open paper's row.
@@ -162,167 +168,19 @@ fn inside_row(element: gpui::Stateful<Div>) -> gpui::Stateful<Div> {
     })
 }
 
-/// A row's small action: 24px square on the compact corner, the secondary
-/// ink, lit in the accent wash (the danger wash for Remove) on the fast tier.
-fn action(
-    id: ElementId,
-    icon: Icon,
-    label: &'static str,
-    danger: bool,
-    window: &mut Window,
-    cx: &mut App,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> AnyElement {
-    let palette = cx.palette().clone();
-    let (interaction, pointer) = use_interaction(id.clone(), window, cx);
-    let (wash, ink) = if danger {
-        (palette.danger_soft, palette.danger)
-    } else {
-        (palette.accent_soft, palette.accent)
-    };
-    inside_row(track_pointer(div().id(id), pointer))
-        .flex_none()
-        .size(px(24.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(4.))
-        .bg(mix(Hsla::transparent_black(), wash, interaction.hover))
-        .cursor_pointer()
-        .tooltip(tooltip(label))
-        .on_click(move |event, window, cx| {
-            cx.stop_propagation();
-            on_click(event, window, cx);
-        })
-        .child(icon.element(ICON, mix(palette.text_secondary, ink, interaction.hover)))
-        .into_any_element()
-}
-
 fn child_id(id: &ElementId, name: &'static str) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
 }
 
-impl PapersPanel {
-    /// The row's key (a button that copies it) and its actions.
-    fn row_actions(
-        &self,
-        paper: &PaperSummary,
-        row_id: &ElementId,
-        facts: &RowFacts,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let palette = cx.palette().clone();
-        let view = cx.entity().downgrade();
-        let tiny = facts.width < 200.;
-        let mut actions: Vec<AnyElement> = Vec::new();
-        if let Some(key_text) = paper.citation_key.clone() {
-            let copy_view = view.clone();
-            let copied = key_text.clone();
-            let flash_key = key_text.clone();
-            let id = child_id(row_id, "key");
-            let (interaction, pointer) = use_interaction(id.clone(), window, cx);
-            let editor_font = cx.lattice().fonts.editor.clone();
-            let rest = if facts.current || facts.selected {
-                palette.text_secondary
-            } else {
-                palette.line_number
-            };
-            let ink = mix(rest, palette.text, interaction.hover);
-            actions.push(
-                inside_row(track_pointer(div().id(id), pointer))
-                    .flex()
-                    .min_w_0()
-                    .items_center()
-                    .gap(px(4.))
-                    .h(px(24.))
-                    .mr_auto()
-                    .when(!tiny, |key| key.px(px(4.)))
-                    .when(tiny, |key| key.flex_none().w(px(24.)).justify_center())
-                    .rounded(px(4.))
-                    .bg(mix(
-                        Hsla::transparent_black(),
-                        palette.hover,
-                        interaction.hover,
-                    ))
-                    .cursor_pointer()
-                    .tooltip(tooltip(t!("Copy citation key")))
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        copy_view
-                            .update(cx, |this, cx| this.copy(copied.clone(), cx))
-                            .ok();
-                    })
-                    .when(!tiny, |key| {
-                        key.child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .font_family(editor_font)
-                                .text_size(px(11.))
-                                .line_height(px(16.))
-                                .text_color(ink)
-                                .child(key_text),
-                        )
-                    })
-                    .child(div().flex_none().child(lattice_ui::copy_flash::mark_icon(
-                        &flash_key,
-                        px(11.),
-                        ink,
-                        cx,
-                    )))
-                    .into_any_element(),
-            );
-        }
-        if let Some(link) = model::link_url(paper) {
-            actions.push(action(
-                child_id(row_id, "link"),
-                Icon::EXTERNAL_LINK,
-                t!("Open link in browser"),
-                false,
-                window,
-                cx,
-                move |_, _, cx| model::open_link(&link, cx),
-            ));
-        }
-        // Only an entry with a key can be edited, or removed from the
-        // bibliography.
-        if paper.citation_key.is_some() {
-            let (edit_view, edited) = (view.clone(), paper.clone());
-            actions.push(action(
-                child_id(row_id, "edit"),
-                Icon::PENCIL,
-                t!("Edit bibliography entry"),
-                false,
-                window,
-                cx,
-                move |_, _, cx| {
-                    edit_view
-                        .update(cx, |_, cx| {
-                            cx.emit(PapersEvent::EditEntry(Box::new(edited.clone())))
-                        })
-                        .ok();
-                },
-            ));
-            let remove_view = view;
-            let removed = paper.clone();
-            actions.push(action(
-                child_id(row_id, "remove"),
-                Icon::TRASH,
-                t!("Remove from the bibliography"),
-                true,
-                window,
-                cx,
-                move |_, _, cx| {
-                    remove_view
-                        .update(cx, |this, cx| this.remove(&removed, cx))
-                        .ok();
-                },
-            ));
-        }
-        actions
-    }
+/// Where a scenario reads what a row draws: a child recording its parent's
+/// bounds, which must be `relative`.
+fn probe(paper_key: &str, part: &'static str) -> Option<AnyElement> {
+    lattice_ui::parity::enabled()
+        .then(|| lattice_ui::parity::probe(format!("papers/row/{paper_key}/{part}")))
+        .flatten()
+}
 
+impl PapersPanel {
     pub(super) fn render_row(
         &mut self,
         paper: &PaperSummary,
@@ -332,13 +190,33 @@ impl PapersPanel {
     ) -> AnyElement {
         let palette = cx.palette().clone();
         let key = model::paper_key(paper);
+        // What the row's probes are named by.
+        let cited = paper.citation_key.clone().unwrap_or_else(|| key.clone());
         let row_id = ElementId::Name(SharedString::from(format!("paper-row:{key}")));
         let (interaction, pointer) = use_interaction(row_id.clone(), window, cx);
         // The key and actions show under the pointer, on the open row and on
         // a row just added; the selected row of a wide panel leaves them to
         // its inspector.
-        let reveal =
-            interaction.pointer.hovered || (!facts.selected && (facts.current || facts.recent));
+        // The row's content, less the glyph's gutter.
+        let line = facts.width - 22.;
+        let drawn = fit::actions(
+            if facts.table { fit::ALL_FROM } else { line },
+            paper.citation_key.is_some(),
+            model::link_url(paper).is_some(),
+        );
+        if drawn.menu.is_empty() && self.row_menu.as_deref() == Some(key.as_str()) {
+            self.row_menu = None;
+        }
+        // Copied from ⋯, the row stays lit while ⋯ shows the check.
+        let flashing = drawn.menu.contains(&fit::Act::Copy)
+            && paper
+                .citation_key
+                .as_deref()
+                .is_some_and(|key| lattice_ui::copy_flash::active(key, cx));
+        let reveal = interaction.pointer.hovered
+            || self.row_menu.as_deref() == Some(key.as_str())
+            || flashing
+            || (!facts.selected && (facts.current || facts.recent));
         let shown = fade(
             child_id(&row_id, "actions"),
             reveal,
@@ -383,10 +261,10 @@ impl PapersPanel {
         } else {
             None
         };
-        let narrow = facts.width < 300.;
         let (pad_x, pad_y) = if facts.table { (12., 8.) } else { (8., 10.) };
 
         let title = div()
+            .relative()
             .flex_1()
             .min_w_0()
             .text_role(TextRole::Body, cx)
@@ -400,13 +278,16 @@ impl PapersPanel {
                     title.line_clamp(2)
                 }
             })
-            .child(paper.title.clone());
+            .child(paper.title.clone())
+            .children(probe(&cited, "title"));
         let uses = facts.uses.map(|uses| {
             div()
+                .relative()
                 .flex_none()
                 .h(px(18.))
                 .flex()
                 .items_center()
+                .children(probe(&cited, "uses"))
                 .when(facts.table, |cell| cell.w(px(TABLE_CITED)).justify_end())
                 .text_role(TextRole::Caption, cx)
                 .text_color(palette.text_secondary)
@@ -417,14 +298,26 @@ impl PapersPanel {
                 })
         });
 
-        let actions = (shown > 0.).then(|| {
+        // The named key is Copy's own; a table's title column keeps icons.
+        let drawn = if facts.table {
+            fit::Actions {
+                named: false,
+                ..drawn
+            }
+        } else {
+            drawn
+        };
+        let strong = facts.current || facts.selected;
+        let actions =
+            (shown > 0.).then(|| self.row_actions(paper, &row_id, drawn, strong, window, cx));
+        let actions_width = actions.as_ref().map_or(0., |actions| actions.width);
+        let actions = actions.map(|actions| {
             div()
                 .flex()
-                .min_w_0()
+                .flex_none()
                 .items_center()
-                .justify_end()
                 .opacity(shown)
-                .children(self.row_actions(paper, &row_id, &facts, window, cx))
+                .children(actions.elements)
         });
 
         // The pointer coming to a readable paper says it is likely to be
@@ -524,96 +417,93 @@ impl PapersPanel {
             });
         }
 
-        let mut first_line = div()
-            .flex()
-            .items_start()
-            .gap(px(6.))
-            .min_w_0()
-            .child(glyph(paper, facts.fetch, &palette, cx))
-            .child(title);
+        let glyph = glyph(paper, facts.fetch, &palette, cx);
         if facts.table {
-            let cell = |text: Option<String>, width: f32| {
+            let cell = |name: &'static str, text: Option<String>, width: f32| {
                 div()
+                    .relative()
                     .flex_none()
                     .w(px(width))
                     .min_w_0()
-                    .truncate()
                     .text_role(TextRole::Caption, cx)
                     .line_height(px(18.))
                     .text_color(palette.text_secondary)
-                    .children(text)
+                    .child(div().truncate().children(text))
+                    .children(probe(&cited, name))
             };
-            first_line = first_line
-                .gap(px(TABLE_GAP))
-                .child(cell(authors.clone().or(source.clone()), TABLE_AUTHORS))
-                .child(cell(year.clone(), TABLE_YEAR))
-                .child(cell(Some(facts.venue.clone()), TABLE_VENUE))
-                .child(div().flex_none().w(px(TABLE_CITED)).children(uses));
-            row = row.child(first_line);
-            // The actions surface over the end of the title's line, on a
-            // backing as opaque as the row.
-            if let Some(actions) = actions {
-                let backing = if facts.current || facts.selected {
-                    palette.row_selected
-                } else {
-                    Hsla::transparent_black()
-                };
-                row = row.child(
-                    div()
-                        .absolute()
-                        .top(px(pad_y - 3.))
-                        .right(px(8.))
-                        .h(px(24.))
-                        .pl(px(16.))
-                        .rounded(px(4.))
-                        .bg(palette.papers())
-                        .child(div().absolute().inset_0().rounded(px(4.)).bg(backing))
-                        .child(actions),
-                );
-            }
-        } else {
-            row = row.child(first_line.children(uses));
-            let byline: Vec<(String, bool)> = [
-                authors.clone().map(|text| (text, false)),
-                year.clone().map(|text| (text, true)),
-                (!facts.venue.is_empty() && facts.width >= 260.)
-                    .then(|| (facts.venue.clone(), false)),
-                source.clone().map(|text| (text, false)),
-            ]
-            .into_iter()
-            .flatten()
-            .collect();
-            // Lit, a narrow row shows its key and actions in the byline's
-            // place; a wider one adds them at its end, where the venue and
-            // the key give way first. The year never gives way.
-            let show_byline = !byline.is_empty() && !(narrow && shown >= 1.);
-            let byline = div()
+            let (venue, full) = facts.venue.unwrap_or_default();
+            let venue = cell("venue", Some(venue), TABLE_VENUE)
+                .id(child_id(&row_id, "venue"))
+                .when(!full.is_empty(), |venue| venue.tooltip(tooltip(full)));
+            // The actions end the title's column, which gives them its room.
+            let title_cell = div()
                 .flex()
+                .flex_1()
                 .min_w_0()
-                .overflow_hidden()
-                .text_role(TextRole::Caption, cx)
-                .text_color(palette.text_secondary)
-                .children(byline.into_iter().enumerate().map(|(ix, (text, fixed))| {
-                    div()
-                        .flex()
-                        .min_w_0()
-                        .when(fixed || ix == 0, |part| part.flex_none())
-                        .when(ix > 0, |part| part.child(div().flex_none().w(px(12.))))
-                        .child(div().min_w_0().truncate().child(text))
-                }));
-            let meta = div()
-                .flex()
+                .h(px(18.))
                 .items_center()
                 .gap(px(6.))
-                .h(px(16.))
-                .min_w_0()
-                .mt(px(4.))
-                .pl(px(22.))
-                .when(show_byline, |meta| meta.child(byline))
-                .when_some(actions, |meta, actions| {
-                    meta.child(actions.flex_1().when(!narrow, |actions| actions.ml_auto()))
+                .child(title)
+                .children(actions)
+                .relative()
+                .children(probe(&cited, "table"));
+            row = row.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(TABLE_GAP))
+                    .min_w_0()
+                    .child(glyph)
+                    .child(title_cell)
+                    .child(cell(
+                        "authors",
+                        authors.clone().or(source.clone()),
+                        TABLE_AUTHORS,
+                    ))
+                    .child(cell("year", year.clone(), TABLE_YEAR))
+                    .child(venue)
+                    .child(div().flex_none().w(px(TABLE_CITED)).children(uses)),
+            );
+        } else {
+            row = row.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(6.))
+                    .min_w_0()
+                    .child(glyph)
+                    .child(title)
+                    .children(uses),
+            );
+            let byline = byline::Byline {
+                authors,
+                year,
+                venue: facts.venue,
+                source,
+            };
+            // A lit line too narrow for both shows the actions alone.
+            let byline = (!byline.is_empty() && !(actions.is_some() && line < fit::BYLINE_FROM))
+                .then(|| {
+                    let taken = if actions.is_some() {
+                        actions_width + META_GAP
+                    } else {
+                        0.
+                    };
+                    byline.render(&cited, &row_id, line - taken, window, cx)
                 });
-            row = row.child(meta);
+            row = row.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(META_GAP))
+                    .h(px(16.))
+                    .min_w_0()
+                    .mt(px(4.))
+                    .pl(px(22.))
+                    .children(byline)
+                    .children(actions),
+            );
         }
         if let Some((hits, expanded)) = facts.hits.filter(|(hits, _)| !hits.is_empty()) {
             row = row.child(self.render_hits(&key, paper, hits, expanded, facts.table, window, cx));

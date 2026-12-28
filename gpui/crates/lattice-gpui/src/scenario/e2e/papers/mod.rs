@@ -5,7 +5,7 @@
 //! back under the paper; the Cited filter keeps what the manuscript cites;
 //! a click opens the paper in its reader and marks its row as the open one. The
 //! bibliography is put back afterwards, so the steps after this one see the
-//! project as it was. With `LATTICE_E2E_SHOTS=DIR` (macOS) it saves the
+//! project as it was. The rows at every panel width are `rows.rs`. With `LATTICE_E2E_SHOTS=DIR` (macOS) it saves the
 //! panel listing, searching and filtered, for a look review.
 
 use std::{path::Path, time::Duration};
@@ -28,6 +28,8 @@ mod prewarm;
 #[cfg(target_os = "macos")]
 mod reader;
 #[cfg(target_os = "macos")]
+mod rows;
+#[cfg(target_os = "macos")]
 mod selection_actions;
 
 const BUNDLE: &str = ".research/papers/1706.03762";
@@ -45,6 +47,10 @@ impl Run {
         let original = std::fs::read_to_string(&bibliography)
             .context("the e2e project needs references.bib")?;
         let papers = cx.update(|cx| self.shell.read(cx).papers().clone());
+        // Ahead of every import below: one still running adds and drops lines
+        // above the list, moving the rows between a measure and its click.
+        #[cfg(target_os = "macos")]
+        self.paper_rows(cx, steps, root).await?;
         std::fs::write(&bibliography, "")?;
         let first = self.first_paper(cx, steps, &papers).await;
         std::fs::create_dir_all(root.join(BUNDLE))?;

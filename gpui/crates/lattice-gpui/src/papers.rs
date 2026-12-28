@@ -310,6 +310,8 @@ pub struct PapersPanel {
     first_sync: FirstSync,
     /// The panel's own width, learned while it is laid out.
     pub(crate) width: f32,
+    /// The paper whose row's ⋯ is open.
+    row_menu: Option<String>,
     /// The rows' fluid hover, as last drawn, for a scenario's check.
     hover: Option<lattice_ui::fluid_hover::FluidHover>,
     pub(crate) scroll: ScrollHandle,
@@ -359,6 +361,7 @@ impl PapersPanel {
             usage_revision: 0,
             list_revision: 0,
             hover: None,
+            row_menu: None,
             input,
             text_query: String::new(),
             text_hits: HashMap::new(),
@@ -423,6 +426,7 @@ impl PapersPanel {
         self.list_revision += 1;
         self.load = Load::Loading;
         self.facts = Facts::default();
+        self.row_menu = None;
         self.text_hits.clear();
         self.text_query.clear();
         self.text_search = TextSearch::Idle;
@@ -517,11 +521,7 @@ impl PapersPanel {
             return;
         };
         let index = project.read(cx).index().read(cx);
-        self.facts.venues = index
-            .citations()
-            .iter()
-            .map(|citation| (citation.key.clone(), citation.venue.trim().to_string()))
-            .collect();
+        self.facts.read_venues(index.citations());
         cx.notify();
     }
 

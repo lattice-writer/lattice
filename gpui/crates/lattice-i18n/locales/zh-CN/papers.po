@@ -36,6 +36,10 @@ msgstr "没能恢复“{key}”"
 msgid "Line {line}"
 msgstr "第 {line} 行"
 
+#: lattice-gpui/src/papers/row/actions.rs
+msgid "More actions"
+msgstr "更多操作"
+
 #: lattice-gpui/src/papers/view.rs
 msgid "Open a project to see its papers"
 msgstr "打开项目后可查看它的论文"

@@ -59,6 +59,7 @@ pub(crate) fn prepare_supplied(raw: &str) -> String {
         .unwrap_or_else(|| raw.trim().to_string())
 }
 pub use scan::scan;
+pub use venue::short_venue;
 // The stages share these through `use super::*`.
 use apply::registered_entry;
 use bibcite::*;

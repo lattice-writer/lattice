@@ -212,6 +212,52 @@ pub(super) fn canonical_venue(venue: &str, year: Option<u32>) -> Option<&'static
     }
 }
 
+/// Spellings the vocabulary has no name for, or names without the acronym a
+/// list has room for, and that acronym.
+const SHORT_ALIASES: [(&str, &str); 9] = [
+    (
+        "Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies",
+        "NAACL",
+    ),
+    ("Conference of the North American Chapter of the Association for Computational Linguistics", "NAACL"),
+    (
+        "Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies",
+        "NAACL",
+    ),
+    ("NAACL-HLT", "NAACL"),
+    ("AAAI Conference on Artificial Intelligence", "AAAI"),
+    ("Conference on Robot Learning", "CoRL"),
+    ("CoRL", "CoRL"),
+    ("Transactions of the Association for Computational Linguistics", "TACL"),
+    ("TACL", "TACL"),
+];
+
+/// The few characters a list calls `venue` by in `year` ("NeurIPS", "Findings
+/// of ACL", "arXiv"), or None when it names no venue with a short name.
+pub fn short_venue(venue: &str, year: Option<u32>) -> Option<String> {
+    let preprint_server = venue
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| matches!(word, "arxiv" | "corr"));
+    if preprint_server {
+        return Some("arXiv".into());
+    }
+    // An anthology names the volume after the conference.
+    let conference = venue.find(", Volume ").map_or(venue, |volume| &venue[..volume]);
+    let spelled = key(conference, false);
+    if let Some((_, short)) = SHORT_ALIASES.iter().find(|(alias, _)| key(alias, false) == spelled) {
+        return Some(short.to_string());
+    }
+    let name = canonical_venue(conference, year)?;
+    let acronym =
+        PARENTHETICAL.find_iter(name).last().map(|m| &name[m.start() + 1..m.end() - 1])?;
+    let acronym = acronym.strip_prefix("Proceedings of ACM ").unwrap_or(acronym);
+    let short = !acronym.contains(' ')
+        || acronym.starts_with("Findings of ")
+        || acronym.starts_with("SIGGRAPH");
+    short.then(|| acronym.replace('\\', ""))
+}
+
 /// Whether `remote` names the venue `local` cites: the same canonical venue,
 /// or a shared spelling that could be it ("ACM Transactions on Graphics" for
 /// "ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH)").
@@ -314,6 +360,43 @@ mod tests {
         // A string that only contains a venue's acronym is not that venue.
         assert_eq!(canonical_venue("Workshop at EMNLP 2026", Some(2026)), None);
         assert_eq!(canonical_venue("arXiv preprint arXiv:2401.12345", Some(2024)), None);
+    }
+
+    /// The user's report: a long conference name covered a paper's actions.
+    /// A list writes the venue's short name, and leaves one it does not know
+    /// as written.
+    #[test]
+    fn a_list_names_a_venue_by_its_short_name() {
+        for (venue, year, short) in [
+            (
+                "Proceedings of the 2019 Conference of the North {A}merican Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers)",
+                2019,
+                Some("NAACL"),
+            ),
+            ("Proceedings of the AAAI Conference on Artificial Intelligence", 2023, Some("AAAI")),
+            ("7th Annual Conference on Robot Learning", 2023, Some("CoRL")),
+            ("Transactions of the Association for Computational Linguistics", 2020, Some("TACL")),
+            ("International Conference on Learning Representations", 2021, Some("ICLR")),
+            ("Advances in Neural Information Processing Systems 30", 2017, Some("NIPS")),
+            (
+                "Findings of the Association for Computational Linguistics: ACL 2023",
+                2023,
+                Some("Findings of ACL"),
+            ),
+            (
+                "ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH Asia)",
+                2022,
+                Some("SIGGRAPH Asia"),
+            ),
+            ("arXiv preprint arXiv:1907.11692", 2019, Some("arXiv")),
+            ("CoRR", 2016, Some("arXiv")),
+            ("智能系统学报", 2016, None),
+            ("Nature", 2021, None),
+            ("Addison-Wesley", 1984, None),
+            ("", 2019, None),
+        ] {
+            assert_eq!(short_venue(venue, Some(year)).as_deref(), short, "{venue}");
+        }
     }
 
     #[test]

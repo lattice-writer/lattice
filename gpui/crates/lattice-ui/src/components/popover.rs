@@ -31,6 +31,7 @@ use crate::{
 /// Builds a popover's content each time it draws.
 type BuildContent = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type BuildMenu = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
+type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A trigger that opens a [`Menu`] below it.
 ///
@@ -44,6 +45,7 @@ pub struct MenuPopover<T: Selectable + IntoElement + 'static> {
     trigger: T,
     anchor: Anchor,
     menu: BuildMenu,
+    on_open_change: Option<OpenChange>,
 }
 
 impl<T: Selectable + IntoElement + 'static> MenuPopover<T> {
@@ -57,6 +59,7 @@ impl<T: Selectable + IntoElement + 'static> MenuPopover<T> {
             trigger,
             anchor: Anchor::TopLeft,
             menu: Rc::new(menu),
+            on_open_change: None,
         }
     }
 
@@ -65,6 +68,16 @@ impl<T: Selectable + IntoElement + 'static> MenuPopover<T> {
     /// panel's ⋯), so the menu opens inward.
     pub fn anchor(mut self, anchor: Anchor) -> Self {
         self.anchor = anchor;
+        self
+    }
+
+    /// Run `changed` as the menu opens (true) and closes, for an owner that
+    /// draws itself differently meanwhile.
+    pub fn on_open_change(
+        mut self,
+        changed: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(changed));
         self
     }
 }
@@ -92,10 +105,16 @@ impl<T: Selectable + IntoElement + 'static> RenderOnce for MenuPopover<T> {
         let build = self.menu;
         // A press outside the menu closes it, as Kit's popover would, but
         // one in an open submenu, beside the menu, is inside it.
+        let on_open_change = self.on_open_change;
         BasePopover::new(self.id)
             .anchor(self.anchor)
             .offset(MENU_OFFSET)
             .trigger(self.trigger)
+            .on_open_change(move |open, window, cx| {
+                if let Some(changed) = &on_open_change {
+                    changed(*open, window, cx);
+                }
+            })
             .track_focus(&focus)
             .overlay_closable(false)
             .exit(popup_exit())

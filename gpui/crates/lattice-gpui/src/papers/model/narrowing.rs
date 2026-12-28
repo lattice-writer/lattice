@@ -6,7 +6,8 @@
 use lattice_i18n::t;
 use std::{cmp::Ordering, collections::HashMap};
 
-use lattice_core::{models::SymbolOccurrence, papers::PaperSummary};
+use lattice_core::{citation_audit::short_venue, models::SymbolOccurrence, papers::PaperSummary};
+use lattice_editor::index::Citation;
 
 use crate::papers::bib_editor::model::{locale_compare, numeric_locale_compare};
 
@@ -25,6 +26,8 @@ use super::identity::{
 #[derive(Clone, Default)]
 pub struct Facts {
     pub venues: HashMap<String, String>,
+    /// The venues with a short name, by citation key.
+    short_venues: HashMap<String, String>,
     pub uses: Option<HashMap<String, Vec<SymbolOccurrence>>>,
 }
 
@@ -41,6 +44,33 @@ impl Facts {
                 .push(usage);
         }
         uses
+    }
+
+    pub fn read_venues(&mut self, citations: &[Citation]) {
+        self.venues = citations
+            .iter()
+            .map(|citation| (citation.key.clone(), citation.venue.trim().to_string()))
+            .collect();
+        self.short_venues = citations
+            .iter()
+            .filter_map(|citation| {
+                let year = citation.year.trim().parse().ok();
+                Some((citation.key.clone(), short_venue(&citation.venue, year)?))
+            })
+            .collect();
+    }
+
+    /// The venue as a list names it, and as the entry writes it.
+    pub fn listed_venue(&self, paper: &PaperSummary) -> Option<(String, String)> {
+        let full = self.venue(paper);
+        let short = paper
+            .citation_key
+            .as_deref()
+            .and_then(|key| self.short_venues.get(key));
+        (!full.is_empty()).then(|| {
+            let full = full.replace(['{', '}'], "");
+            (short.cloned().unwrap_or_else(|| full.clone()), full)
+        })
     }
 
     pub fn venue(&self, paper: &PaperSummary) -> &str {

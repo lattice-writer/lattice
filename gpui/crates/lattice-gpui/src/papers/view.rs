@@ -27,7 +27,7 @@ use lattice_ui::{
 use super::{
     Load, PapersPanel, TextSearch,
     model::{self, Group},
-    row::{RowFacts, TABLE_AUTHORS, TABLE_CITED, TABLE_GAP, TABLE_VENUE, TABLE_YEAR},
+    row::{RowFacts, TABLE_AUTHORS, TABLE_CITED, TABLE_FROM, TABLE_GAP, TABLE_VENUE, TABLE_YEAR},
 };
 
 /// The inspector's width, and its margins (`.paper-inspector`).
@@ -213,7 +213,13 @@ impl PapersPanel {
                         .on_click(move |_, _, cx| {
                             view.update(cx, |this, cx| this.set_sort(value, cx)).ok();
                         })
-                        .child(div().min_w_0().truncate().child(label))
+                        .child(
+                            div()
+                                .relative()
+                                .min_w_0()
+                                .child(div().truncate().child(label))
+                                .children(lattice_ui::parity::probe(id)),
+                        )
                         .when(on, |cell| {
                             cell.child(Icon::ARROW_DOWN.element(ICON_SMALL, palette.text))
                         }),
@@ -228,7 +234,8 @@ impl PapersPanel {
             .py(px(4.))
             .border_b_1()
             .border_color(palette.line)
-            .child(div().flex_none().w(px(16. + TABLE_GAP - 6.)))
+            // The rows' glyph, so the header stands over the titles.
+            .child(div().flex_none().w(px(16.)))
             .child(header(
                 "papers-head-title",
                 t!("Title"),
@@ -275,13 +282,16 @@ impl PapersPanel {
     fn render_list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette().clone();
         let shown: Vec<_> = self.shown(cx).into_iter().cloned().collect();
-        let table = self.wide();
-        let list_width = if table && self.selected.is_some() {
+        let wide = self.wide();
+        let list_width = if wide && self.selected.is_some() {
             self.width - 10. - INSPECTOR_WIDTH - 14.
         } else {
             self.width - 10.
         };
         let row_width = (list_width - 12. - 16.).max(0.);
+        // Beside the inspector a list too narrow for the columns keeps the
+        // sidebar's two-line rows.
+        let table = wide && list_width >= TABLE_FROM;
         let hits = self.current_hits(cx).cloned().unwrap_or_default();
         let sections = model::group(shown.iter().collect(), self.group, &self.facts);
         let hover = FluidHover::new("papers-hover", window, cx)
@@ -330,13 +340,13 @@ impl PapersPanel {
             for paper in &section.papers {
                 let key = model::paper_key(paper);
                 let current = self.active.as_deref() == Some(key.as_str());
-                let selected = table && self.selected.as_deref() == Some(key.as_str());
+                let selected = wide && self.selected.as_deref() == Some(key.as_str());
                 let lit = hover.is_lit(index, cx);
                 let match_hits = hits
                     .get(&model::search_identity(paper))
                     .map(|found| (found.hits.clone(), self.expanded_hits.contains(&key)));
                 let facts = RowFacts {
-                    venue: self.facts.venue(paper).to_string(),
+                    venue: self.facts.listed_venue(paper),
                     uses: self.facts.uses(paper),
                     fetch: self.fetching.states.get(&key).copied(),
                     current,
