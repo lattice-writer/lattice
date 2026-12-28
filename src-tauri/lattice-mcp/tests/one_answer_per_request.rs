@@ -6,8 +6,9 @@
 //! place of the next request's, and one that dropped an answer would leave its
 //! agent waiting on a line that never comes. The same holds when the host
 //! sends lines of its own between the answers (a subscribed program's
-//! `notifications/resources/updated`): they reach the client as they are, and
-//! never stand in for an answer. The check is bounded and
+//! `notifications/resources/updated`, and the `ping` it sends a bridge once
+//! its client is initialized, LATT-959): they reach the client as they are,
+//! and never stand in for an answer. The check is bounded and
 //! exhaustive: every sequence of up to [`DEPTH`] messages over the kinds
 //! below is fed to one bridge process through its stdin, each message under an
 //! id of its own, and the lines it prints are compared with the ids that
@@ -415,5 +416,10 @@ fn a_request_gets_one_answer_under_its_id_across_restarts() {
     assert!(stray.is_err(), "an answer no request asked for: {stray:?}");
     let notices: Vec<Value> = client.notices.try_iter().collect();
     assert!(!notices.is_empty(), "the host's own lines reached the client");
-    assert!(notices.iter().all(|notice| *notice == resource_wire::updated()), "{notices:?}");
+    assert!(
+        notices
+            .iter()
+            .all(|notice| *notice == resource_wire::updated() || notice["method"] == "ping"),
+        "{notices:?}"
+    );
 }
