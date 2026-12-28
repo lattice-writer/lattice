@@ -99,6 +99,13 @@ impl EditorPanel {
             && !self.editor.read(cx).read_only(cx)
     }
 
+    /// For scenarios: as if the running session's time had passed.
+    pub(crate) fn expire_draft(&mut self) {
+        if let State::Running(running) = &mut self.draft_session.state {
+            running.started -= Duration::from_secs(u64::from(running.minutes) * 60);
+        }
+    }
+
     pub(crate) fn open_draft_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.can_draft(cx) {
             return;

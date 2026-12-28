@@ -5,6 +5,7 @@
 
 mod looks;
 mod rule;
+mod writers;
 
 use std::path::Path;
 
@@ -94,6 +95,8 @@ impl Run {
         self.drafting_rule(cx, steps, &editor).await?;
         self.drafting_vim_and_drag(cx, steps, &editor).await?;
         self.drafting_looks(cx, steps, &editor).await?;
+        self.drafting_time_up(cx, steps, &editor).await?;
+        self.drafting_writers(cx, steps, root).await?;
         drop(front);
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
