@@ -94,6 +94,10 @@ describe("pictures side by side", () => {
     expect(surface().querySelectorAll(".lx-md-row-item")).toHaveLength(3);
     drag(screen.getAllByLabelText("Move this picture")[2]!, 110, 150);
     expect(await written(onChange, 1)).toBe(rowOf(["c", 16], ["a", 50], ["b", 30]));
+    // Rightwards, where taking the item out first shifts the place it is put.
+    await place(3);
+    drag(screen.getAllByLabelText("Move this picture")[0]!, 380, 150);
+    expect(await written(onChange, 2)).toBe(rowOf(["a", 50], ["c", 16], ["b", 30]));
   });
 
   // "把最右边那个拖到别处，剩下两个仍并排"; "拖出一排的图恢复原来大小".
