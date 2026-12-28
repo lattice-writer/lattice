@@ -36,7 +36,7 @@ import {
   spreadsheetDocContent,
   spreadsheetSnapshotFromDoc,
 } from "./spreadsheet-yjs";
-import { jsonEqual } from "../../lib/equality";
+import { jsonEqual, sameJsonData } from "../../lib/equality";
 
 const SERIALIZE_DEBOUNCE_MS = 300;
 const SERIALIZE_IDLE_TIMEOUT_MS = 1_000;
@@ -135,11 +135,23 @@ function changedCells(previous: SpreadsheetWorkbookData, next: SpreadsheetWorkbo
       const beforeRow = before[row] ?? {};
       const afterRow = after[row] ?? {};
       for (const column of unionKeys(beforeRow, afterRow).map(Number)) {
-        if (!jsonEqual(beforeRow[column], afterRow[column])) changed.push({ sheetId, row, column, value: afterRow[column] ? clone(afterRow[column]) : null });
+        // By data, not text: Univer and the document order a cell's fields
+        // differently, and drawing that "change" recalculates it, forever.
+        if (!sameJsonData(beforeRow[column], afterRow[column])) changed.push({ sheetId, row, column, value: afterRow[column] ? clone(afterRow[column]) : null });
       }
     }
   }
   return changed;
+}
+
+/** The cells to write into the open workbook so it shows `next`, by sheet, row and column. */
+function cellPatches(previous: SpreadsheetWorkbookData, next: SpreadsheetWorkbookData) {
+  const patches: Record<string, Record<number, Record<number, Record<string, unknown> | null>>> = {};
+  for (const { sheetId, row, column, value } of changedCells(previous, next)) {
+    // Explicit nulls clear fields the remote cell no longer has.
+    ((patches[sheetId] ??= {})[row] ??= {})[column] = value && { v: null, f: null, p: null, si: null, custom: null, ref: null, xf: null, s: null, ...value };
+  }
+  return patches;
 }
 
 /** A plain value edit Univer reported cell by cell; null when it needs a full workbook save instead. */
@@ -368,16 +380,12 @@ function SpreadsheetEditorSurface({
       const next = withPlainCellText(spreadsheetSnapshotFromDoc(doc));
       if (jsonEqual(next, renderedSnapshot)) return;
       // A patched cell can only name a style the open workbook already holds.
-      const restyled = Object.entries(next.styles).some(([id, style]) => !jsonEqual(style, renderedSnapshot.styles[id]));
+      const restyled = Object.entries(next.styles).some(([id, style]) => !sameJsonData(style, renderedSnapshot.styles[id]));
       if (restyled || structureFingerprint(next) !== structureFingerprint(renderedSnapshot)) {
         replaceWorkbook(next);
         return;
       }
-      const patches: Record<string, Record<number, Record<number, Record<string, unknown> | null>>> = {};
-      for (const { sheetId, row, column, value } of changedCells(renderedSnapshot, next)) {
-        // Explicit nulls clear fields the remote cell no longer has.
-        ((patches[sheetId] ??= {})[row] ??= {})[column] = value && { v: null, f: null, p: null, si: null, custom: null, ref: null, xf: null, s: null, ...value };
-      }
+      const patches = cellPatches(renderedSnapshot, next);
       asRemote(() => {
         for (const [subUnitId, cellValue] of Object.entries(patches)) {
           if (!workbook.getSheetBySheetId(subUnitId)) continue;

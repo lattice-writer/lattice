@@ -29,7 +29,7 @@ export const SPREADSHEET_AGENT_ORIGIN = "spreadsheet-agent";
  */
 export const SPREADSHEET_DERIVED_ORIGIN = "spreadsheet-derived";
 /** The file changed outside this editor: the open workbook has yet to draw it. */
-export const SPREADSHEET_SOURCE_ORIGIN = "spreadsheet-source";
+const SPREADSHEET_SOURCE_ORIGIN = "spreadsheet-source";
 const SPREADSHEET_SEED_ORIGIN = "spreadsheet-seed";
 const CONTENT_KEY = "content";
 const STYLES_KEY = "spreadsheetStyles";

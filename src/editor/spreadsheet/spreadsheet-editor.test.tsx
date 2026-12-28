@@ -544,4 +544,38 @@ describe("SpreadsheetEditor", () => {
     expect(sheet.cellData[0]).toMatchObject({ 0: { v: "Baseline B" }, 1: { f: "=1+1", v: 2 } });
     expect(firstSheet(await savedWorkbook(onChange)).cellData[0]).toMatchObject({ 0: { v: "Baseline B" }, 1: { f: "=1+1", v: 2 } });
   });
+
+  // Univer lists a cell's fields in its own order. Drawing that as a change
+  // recalculated the formula, which reordered it again: the page hung.
+  it("does not redraw a cell whose fields only changed order", async () => {
+    const { doc, workbook } = renderSeeded();
+    const sheet = firstSheet(workbook.data);
+    await settled(() => applySpreadsheetBatch(doc, { operations: [{ type: "set_values", range: "A1", values: [[1]] }] }));
+    const cell = sheet.cellData[0][0];
+    sheet.cellData[0][0] = Object.fromEntries(Object.entries(cell).reverse());
+    await dispatchMutation(workbook, { 0: { 0: sheet.cellData[0][0] } });
+    univerMock.api!.syncExecuteCommand.mockClear();
+
+    await settled(() => applySpreadsheetBatch(doc, { operations: [{ type: "set_values", range: "B1", values: [["b"]] }] }));
+
+    expect(univerMock.api!.syncExecuteCommand).toHaveBeenCalledTimes(1);
+    expect(Object.keys(univerMock.api!.syncExecuteCommand.mock.calls[0][1].cellValue[0])).toEqual(["1"]);
+  });
+
+  // Univer lists a cell's fields in its own order. Drawing that as a change
+  // recalculated the formula, which reordered it again: the page hung.
+  it("does not redraw a cell whose fields only changed order", async () => {
+    const { doc, workbook } = renderSeeded();
+    const sheet = firstSheet(workbook.data);
+    await settled(() => applySpreadsheetBatch(doc, { operations: [{ type: "set_values", range: "A1", values: [[1]] }] }));
+    const cell = sheet.cellData[0][0];
+    sheet.cellData[0][0] = Object.fromEntries(Object.entries(cell).reverse());
+    await dispatchMutation(workbook, { 0: { 0: sheet.cellData[0][0] } });
+    univerMock.api!.syncExecuteCommand.mockClear();
+
+    await settled(() => applySpreadsheetBatch(doc, { operations: [{ type: "set_values", range: "B1", values: [["b"]] }] }));
+
+    expect(univerMock.api!.syncExecuteCommand).toHaveBeenCalledTimes(1);
+    expect(Object.keys(univerMock.api!.syncExecuteCommand.mock.calls[0][1].cellValue[0])).toEqual(["1"]);
+  });
 });
