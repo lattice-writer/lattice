@@ -4,6 +4,7 @@
 use super::codec::*;
 use super::events::*;
 use super::handshake::handshake_blocking;
+use super::proxy;
 use super::tree::{parse_project, NodeKind, ProjectTree, Tree};
 use super::{NOT_CONNECTED, USER_AGENT};
 use crate::runtime as rt;
@@ -13,6 +14,7 @@ use futures_util::sink::{Sink, SinkExt};
 use futures_util::stream::{Stream, StreamExt};
 pub(super) use heartbeat::awake_or_asleep;
 use heartbeat::watch_heartbeat;
+use hyper_util::client::proxy::matcher::Matcher;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -378,7 +380,7 @@ impl std::fmt::Debug for RealtimeClient {
 /// system's verifier, as reqwest's are (`http.rs`). tokio-tungstenite's own
 /// default trusts only the bundled webpki roots, which rejects a network whose
 /// root CA is installed in the system store (a corporate or school proxy).
-fn system_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
+pub(super) fn system_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
     use rustls_platform_verifier::ConfigVerifierExt;
     // The verifier builds its config on the process-default crypto provider.
     crate::http::install_tls_provider();
@@ -393,14 +395,24 @@ impl RealtimeClient {
     pub async fn connect(
         config: RealtimeConfig, on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
     ) -> Result<Self, String> {
+        Self::connect_with(config, Matcher::from_system(), on_event).await
+    }
+
+    /// [`Self::connect`] with the websocket's proxy rules handed in, read
+    /// anew for every connect so a proxy switched on or off is picked up.
+    pub(super) async fn connect_with(
+        config: RealtimeConfig, proxies: Matcher,
+        on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
+    ) -> Result<Self, String> {
         let project_id = config.project_id.trim().to_string();
-        let result = Self::connect_inner(config, on_event).await;
+        let result = Self::connect_inner(config, proxies, on_event).await;
         failures::record(project_id, result.as_ref().err());
         result
     }
 
     async fn connect_inner(
-        config: RealtimeConfig, on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
+        config: RealtimeConfig, proxies: Matcher,
+        on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
     ) -> Result<Self, String> {
         let origin = normalize_origin(&config.host)?;
         let cookie = config.cookie.trim().to_string();
@@ -444,14 +456,20 @@ impl RealtimeClient {
             .insert("Origin", header(&origin, "The Overleaf host is not a valid Origin header.")?);
         headers.insert("User-Agent", HeaderValue::from_static(USER_AGENT));
 
-        let (stream, _response) = tokio_tungstenite::connect_async_tls_with_config(
+        let open_failed =
+            |e: String| format!("Could not open the Overleaf realtime connection: {e}");
+        let tls = system_tls_config()?;
+        let transport = proxy::dial(&origin, &proxies, &tls)
+            .await
+            .map_err(|e| open_failed(tokio_tungstenite::tungstenite::Error::Io(e).to_string()))?;
+        let (stream, _response) = tokio_tungstenite::client_async_tls_with_config(
             request,
+            transport,
             None,
-            false,
-            Some(tokio_tungstenite::Connector::Rustls(system_tls_config()?)),
+            Some(tokio_tungstenite::Connector::Rustls(tls)),
         )
         .await
-        .map_err(|e| format!("Could not open the Overleaf realtime connection: {e}"))?;
+        .map_err(|e| open_failed(e.to_string()))?;
         let (sink, source) = stream.split();
 
         let (out_tx, out_rx) = rt::channel::<Outgoing>(OUT_QUEUE);

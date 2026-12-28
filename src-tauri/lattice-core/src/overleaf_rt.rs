@@ -59,6 +59,7 @@ mod mock_ot;
 #[cfg(test)]
 pub(crate) mod mock_server;
 pub mod ot;
+mod proxy;
 #[cfg(test)]
 mod suggestion_tests;
 #[cfg(test)]

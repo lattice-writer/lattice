@@ -28,6 +28,8 @@ Set in **Settings › Overleaf**:
 - **When you delete a file here**: **Ask before deleting** (the default), **Delete on Overleaf too**, or **Keep it on Overleaf**. Overleaf's history keeps a copy either way.
 - **Pause syncing** stops syncing until you choose **Resume syncing**; the page also shows when it **Last synced**.
 
+Behind a proxy, live sync goes through the same one as the rest of the Overleaf sync: `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, or the HTTPS proxy set in your computer's network settings. A proxy configured only by a PAC file is not read.
+
 To pause a project's sync, open the menu on the title bar's Overleaf button (the arrow beside the cloud) and choose **Pause sync**. While it is paused, the button shows a crossed-out cloud, its menu says **Sync paused** and offers **Resume sync** instead, and a click on the cloud itself resumes too.
 
 The status bar says whether a file has reached Overleaf: **Saved and synced**, or **Saved, syncing…** while it is on its way. Click it to **Pause syncing**, or, while it reads **Saved, sync paused**, to **Resume syncing**. The project menu and the command palette (`⌘K`) have **Pause Overleaf sync** and **Resume Overleaf sync** too. A pause holds for that project until you resume, across restarts. Resuming syncs at once (in **Manual** mode it opens **Review changes**), and what changed on both sides while paused is merged as below.
