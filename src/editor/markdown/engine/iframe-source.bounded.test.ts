@@ -7,7 +7,7 @@ import { iframeSize, resizeIframe } from "./iframe-source";
 //
 // Bounded check: every pair of the width and height spellings below, both orders, with the other attributes before,
 // between and after them, every ending, and every kind of new size. The expected source is put together from the same
-// typed parts with the new values in them, never read from the code; a browser's reading is the DOM parser's.
+// typed parts with the new values in them, never read from the code; a browser's reading is the one jsdom's parser gives.
 
 type Side = "width" | "height";
 type Spelling = {
@@ -64,14 +64,20 @@ function source(width: Spelling, height: Spelling, heightFirst: boolean, ending:
     + `${added("width", width, set.width)}${added("height", height, set.height)}${ending}`;
 }
 
-/** The size a browser gives the side of the iframe in `html`, or null for its own. */
-function browserReads(html: string, side: Side): string | null {
-  const frame = new DOMParser().parseFromString(html, "text/html").querySelector("iframe")!;
+const template = document.createElement("template");
+
+/** The width and height a browser gives the iframe in `html`, null for its own. */
+function browserReads(html: string): (string | null)[] {
+  // A template reads the tag as a page does; a document for each of these sources takes longer than a test may.
+  template.innerHTML = html;
+  const frame = template.content.querySelector("iframe")!;
   // jsdom drops a declaration whose name has capitals; a browser reads it as any other.
   frame.setAttribute("style", frame.getAttribute("style")!.replace(/[a-z-]+(?=\s*:)/gi, (name) => name.toLowerCase()));
-  if (frame.style[side]) return frame.style[side];
-  const number = /^\d+%?/.exec(frame.getAttribute(side) ?? "")?.[0];
-  return number ? number.replace(/^\d+$/, "$&px") : null;
+  return (["width", "height"] as const).map((side) => {
+    if (frame.style[side]) return frame.style[side];
+    const number = /^\d+%?/.exec(frame.getAttribute(side) ?? "")?.[0];
+    return number ? number.replace(/^\d+$/, "$&px") : null;
+  });
 }
 
 describe("the size in an iframe's source", () => {
@@ -85,14 +91,14 @@ describe("the size in an iframe's source", () => {
         height: reads.height?.endsWith("%") ? "auto" : reads.height ?? "auto",
         aspectRatio: undefined,
       });
-      expect([browserReads(before, "width"), browserReads(before, "height")], before).toEqual([width.reads, height.reads]);
+      expect(browserReads(before), before).toEqual([width.reads, height.reads]);
       expect(iframeSize(before), before).toEqual(drawn({ width: width.reads, height: height.reads }));
       for (const size of NEW_SIZES) {
         const set = { width: "width" in size ? (size.width === "100%" ? "100%" : `${size.width}px`) : undefined, height: `${size.height}px` };
         const after = resizeIframe(before, size);
         expect(after, before).toBe(source(width, height, heightFirst, ending, set));
         expect(iframeSize(after), after).toEqual(drawn({ width: set.width ?? width.reads, height: set.height }));
-        expect([browserReads(after, "width"), browserReads(after, "height")], after).toEqual([set.width ?? width.reads, set.height]);
+        expect(browserReads(after), after).toEqual([set.width ?? width.reads, set.height]);
         checked += 1;
       }
     }
