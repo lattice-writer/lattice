@@ -7,6 +7,8 @@
   To use another command for one citation, press Tab in the search (Shift+Tab goes back) or click a command under the list; the next citation starts on your chosen command again.
 - `⌘⇧L` **Insert reference**: search the labels in your project (`eq:`, `fig:`, `tab:` and so on) and insert `\ref{…}`.
 - Hover a `\cite` key to see the reference it points to, or press `⌘⌥K` with the cursor on it.
+- In the Mac app, rest the pointer on a citation in a PDF (the compiled one, a PDF in your project or a library paper's) to see the paper it cites.
+  **View in references** jumps to its entry in the reference list, and if your library doesn't have the paper yet, **Add to Papers** opens Add papers filled in from that entry.
 
 ![The Insert citation search, filtered to papers about attention](images/en-cite.webp)
 

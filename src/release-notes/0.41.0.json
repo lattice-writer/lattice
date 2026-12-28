@@ -1,0 +1,98 @@
+{
+  "version": "0.41.0",
+  "date": "2026-12-28",
+  "highlights": [
+    {
+      "title": {
+        "en": "Scroll the source and the PDF together on the Mac",
+        "zh": "Mac 上源码和 PDF 能一起滚动了"
+      },
+      "body": {
+        "en": "Turn on Sync scrolling with the link button in the PDF toolbar, and whichever side you scroll leads while the other follows. It works for LaTeX and Typst, and when the PDF moves into another source file, the source changes to that file. It is off until you turn it on. Typst users get a new Typst support download at their next build. (#2033, #2034, #2037)",
+        "zh": "点 PDF 工具栏里的链接按钮打开同步滚动，滚哪一边，哪一边带路，另一边跟着走。LaTeX 和 Typst 都可以；PDF 滚进另一个源文件时，源码也换到那个文件。默认关闭。用 Typst 的话，下次编译时会重新下载一次 Typst 支持。(#2033, #2034, #2037)"
+      }
+    },
+    {
+      "title": {
+        "en": "See the cited paper from any PDF on the Mac",
+        "zh": "Mac 上任意 PDF 里都能看到被引论文"
+      },
+      "body": {
+        "en": "Rest the pointer on a citation in the compiled PDF, a PDF in your project or a library paper to see the paper it cites. If your library doesn't have it yet, you can add it from that card. (#2039, #2041)",
+        "zh": "把指针停在编译出的 PDF、项目里的 PDF 或论文库论文的引用上，就能看到它引的是哪篇。论文库里还没有的话，可以直接从这张卡片添加。(#2039, #2041)"
+      }
+    },
+    {
+      "title": {
+        "en": "Citations in Markdown are easier to write and check",
+        "zh": "Markdown 里引用论文更好写、也更好查"
+      },
+      "body": {
+        "en": "Picking a paper from the @ menu now writes a short @key, and on the Mac hovering a citation shows the paper with its title, authors and venue. (#2053, #2062)",
+        "zh": "从 @ 菜单选论文，现在写入简短的 @key；在 Mac 上，把指针停在引用上会显示这篇论文的标题、作者和发表处。(#2053, #2062)"
+      }
+    },
+    {
+      "title": {
+        "en": "Embedded web pages in Markdown",
+        "zh": "Markdown 里嵌入的网页"
+      },
+      "body": {
+        "en": "On the Mac, HTML pages from your project now show and respond to clicks inside Preview and in the exported PDF. You can also resize an embedded page the way you resize an image. (#2048, #2054)",
+        "zh": "在 Mac 上，项目里的 HTML 页面现在能在预览和导出的 PDF 里显示出来，在预览里还能点击。嵌入的页面也能像图片一样拖动调整大小。(#2048, #2054)"
+      }
+    },
+    {
+      "title": {
+        "en": "Selected text looks the same in more places",
+        "zh": "更多地方的选中效果一致了"
+      },
+      "body": {
+        "en": "Markdown and the Agent panel now draw a selection as the rounded blue block you already see in the PDF. (#2040, #2042)",
+        "zh": "Markdown 和 Agent 面板里选中文字，现在和 PDF 里一样是圆角的蓝色色块。(#2040, #2042)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Outside edits to an open board. A change made to a board by another program or the Agent now shows on the open board and stays there when you keep drawing. (#2057)",
+      "zh": "打开着的画板遇到外部改动：其他程序或 Agent 对画板的修改现在会显示出来，继续画也不会丢掉。(#2057)"
+    },
+    {
+      "en": "Buttons under a leading HTML block. In a Markdown file that opens with an HTML block, the first click on a block button or a task checkbox now works. (#2066)",
+      "zh": "开头是 HTML 块的 Markdown 文件：块上的按钮和任务复选框现在第一次点击就有效。(#2066)"
+    },
+    {
+      "en": "Image widths on GitHub. A resized or aligned image in Markdown now keeps its size on GitHub. (#2061)",
+      "zh": "GitHub 上的图片宽度：在 Markdown 里调整过大小或对齐方式的图片，在 GitHub 上现在也保持这个宽度。(#2061)"
+    },
+    {
+      "en": "Resized images with & in them. An image whose address or text holds & or a quote no longer turns into raw markup after resizing. (#2050)",
+      "zh": "地址或文字里带 & 的图片：图片地址或说明文字里有 & 或引号时，调整大小后不会再变成一段原始标记。(#2050)"
+    },
+    {
+      "en": "Editing Markdown lists. Your blank lines between list items stay as you wrote them. (#2047)",
+      "zh": "编辑 Markdown 列表：列表项之间的空行保持你原来的写法。(#2047)"
+    },
+    {
+      "en": "Adding a web page to Papers. It now keeps the link, organisation authors and your existing citation key. (#2067)",
+      "zh": "把网页添加到论文库：现在会保留链接、机构作者和原有的引用名。(#2067)"
+    },
+    {
+      "en": "Agent panel buttons are green. In the light theme, Send, Stop and Resume use your accent color. (#2056)",
+      "zh": "Agent 面板的按钮是绿色的：浅色主题下，发送、停止和继续按钮用主题色。(#2056)"
+    },
+    {
+      "en": "Closing the Agent panel on the Mac. Its content now disappears together with the panel. (#2044)",
+      "zh": "Mac 上关闭 Agent 面板：里面的内容现在和面板一起消失。(#2044)"
+    },
+    {
+      "en": "Cancelling a changes export. Cancel now takes effect even while another program is starting. (#2051)",
+      "zh": "取消导出修改对比：即使这时有别的程序正在启动，取消也会立即生效。(#2051)"
+    },
+    {
+      "en": "The update notice. Each highlight reads as its own sentence. (#2031)",
+      "zh": "更新提示：每条重点现在单独成句。(#2031)"
+    }
+  ]
+}

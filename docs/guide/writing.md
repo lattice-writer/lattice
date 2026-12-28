@@ -37,6 +37,10 @@ Useful while writing:
   Choosing **Bullet List** or **Ordered List** in an item takes its box away and keeps it at its level, and choosing a heading, **Quote** or **Code Block** in the toolbar turns the item's text into that block without moving the item; **Text** turns it back.
   Click a box to tick it: the item's line is struck through, and the item with everything under it (its notes, nested items, images and code) turns grey, as in Dynalist.
   The file keeps standard Markdown, `- [ ]` and `- [x]`.
+- **Citing papers in a Markdown note**: type `@` in the visual editor and pick a paper from your library, or drag one in from the Papers panel; Lattice writes `@key`.
+  In the Mac app, hover the citation to see its title, authors and venue, with **Open paper** and **Copy key**.
+- **Web pages embedded in a Markdown note**: an `<iframe>` naming an HTML page in your project runs inside Preview.
+  Hover over an HTML block that is just one iframe and drag the bar on its left, right or bottom edge to resize it.
 - **Pasting and resizing images in a Markdown note**: in the visual editor, paste a screenshot or a copied image with `⌘V`, or drag an image file onto the page, and Lattice saves it in the project's `figures` folder and puts it where the cursor is, on a line of its own.
   In a list item it goes under the item's text, indented with the item; an empty line or an empty list item takes it as its own line; in a table cell it sits in the cell.
   An image you haven't resized is shown small enough to fit on screen whole, however tall the picture is.
