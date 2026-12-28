@@ -176,13 +176,13 @@ impl MenuItem {
         self
     }
 
-    /// The keys that run it without the menu, as the command table spells
-    /// them (`⌘N`).
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
+    /// The keys that run it without the menu, as the command table spells
+    /// them (`⌘N`).
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
         self
