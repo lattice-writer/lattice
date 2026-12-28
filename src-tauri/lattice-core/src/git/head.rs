@@ -20,8 +20,9 @@ pub struct HeadMove {
 }
 
 /// HEAD's newest reflog entry, to hand back as `seen` next time, and the
-/// moves after `seen`, oldest first (a commit writes no file). Without `seen`
-/// there is nothing to tell them from.
+/// moves after `seen`, oldest first (a commit writes no file, and a move that
+/// ends where it began, like a stash's reset, brings no other version).
+/// Without `seen` there is nothing to tell them from.
 pub fn head_moves(root: &Path, seen: Option<&str>) -> Option<(String, Vec<HeadMove>)> {
     let log =
         git_output(root, &["reflog", "show", MOVES, "--date=unix", "--format=%H %gd %gs", "HEAD"])
@@ -38,10 +39,14 @@ pub fn head_moves(root: &Path, seen: Option<&str>) -> Option<(String, Vec<HeadMo
         .filter_map(|pair| {
             let action = pair[0].splitn(3, ' ').nth(2)?;
             let starts = |verbs: &[&str]| verbs.iter().any(|verb| action.starts_with(verb));
-            // A pull that rebases switches like any rebase.
-            let merged = starts(&["merge", "pull", "commit (merge)"]) && !action.contains("rebase");
+            // A pull that rebases switches like any rebase. Told to by the
+            // config, its steps say only "pull (start)", "(pick)", "(finish)".
+            let verb = action.split(':').next().unwrap_or_default();
+            let rebasing = starts(&["pull"]) && verb.contains('(');
+            let merged = starts(&["merge", "pull", "commit (merge)"]) && !rebasing;
             let switched = starts(&["checkout", "reset", "rebase", "revert", "pull"]);
-            (merged || switched).then(|| HeadMove {
+            let elsewhere = commit(pair[1]) != commit(pair[0]);
+            ((merged || switched) && elsewhere).then(|| HeadMove {
                 from: commit(pair[1]),
                 to: commit(pair[0]),
                 merged,

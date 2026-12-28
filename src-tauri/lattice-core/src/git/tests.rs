@@ -623,6 +623,28 @@ fn a_switch_moves_head_and_leaves_the_files_it_wrote_committed() {
     );
 }
 
+/// Intent: a pull that rebases brings another version, not a merge to apply a
+/// step at a time, and a stash brings none.
+#[test]
+fn a_pull_that_rebases_is_a_switch_and_a_stash_moves_nothing() {
+    let Some(root) = repo("head-rebase") else { return };
+    commit(&root, &[("notes.md", "one\n")], "one");
+    git(&root, &["checkout", "-b", "theirs"]);
+    commit(&root, &[("theirs.md", "theirs\n")], "theirs");
+    git(&root, &["checkout", "-"]);
+    commit(&root, &[("mine.md", "mine\n")], "mine");
+    git(&root, &["config", "pull.rebase", "true"]);
+    let (seen, _) = head_moves(&root, None).unwrap();
+
+    root.write("mine.md", "more\n");
+    git(&root, &["stash"]);
+    assert!(head_moves(&root, Some(&seen)).unwrap().1.is_empty());
+
+    git(&root, &["pull", "--quiet", ".", "theirs"]);
+    let (_, moves) = head_moves(&root, Some(&seen)).unwrap();
+    assert!(!moves.is_empty() && moves.iter().all(|one| !one.merged));
+}
+
 /// Intent: tracked originals follow every merge since the last look, and a
 /// commit between two of them moves nothing.
 #[test]
@@ -651,4 +673,15 @@ fn every_merge_since_the_last_look_is_told_with_its_renames_and_no_commit() {
         renamed_between(&root, &moves[0].from, &moves[0].to),
         [("notes.md".to_string(), "plan.md".to_string())]
     );
+
+    // A merge finished by committing its resolution is one too.
+    let (seen, _) = head_moves(&root, None).unwrap();
+    git(&root, &["checkout", "-b", "both"]);
+    commit(&root, &[("mine.md", "both\n")], "both");
+    git(&root, &["checkout", "-"]);
+    commit(&root, &[("extra.md", "apart\n")], "apart");
+    git(&root, &["merge", "--no-commit", "both"]);
+    git(&root, &["commit", "--quiet", "--no-edit"]);
+    let (_, moves) = head_moves(&root, Some(&seen)).unwrap();
+    assert!(moves.last().is_some_and(|one| one.merged));
 }

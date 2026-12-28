@@ -274,22 +274,20 @@ impl Run {
             git(root, &["checkout", "--quiet", "-"])?;
         }
 
-        // A change that waits, so that HEAD has been read since the branches.
-        let mine = |text: &str| text.replace("Alpha.", "Alpha, by the agent.");
-        fs::write(path, mine(START))?;
-        let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
-        self.decide_files(cx, root, &["moved.md"]).await;
-        let clean = self.waits(cx, root, &[]).await;
+        // Heard of with nothing changed, after the repository was made.
+        fs::write(path, START)?;
+        cx.background_executor().timer(Duration::from_secs(1)).await;
         git(root, &["merge", "--quiet", "--no-edit", "first"])?;
         let first = "# Plan\n\nAlpha.\n\none\n\nBeta.\n\ntwo\n\nGamma, theirs.\n";
         let alone =
             self.tracked_base(cx, root, "moved.md", first).await && self.waits(cx, root, &[]).await;
         steps.check(
-            "a Git merge with nothing waiting leaves nothing to review",
-            waiting && clean && alone,
-            json!({ "waiting": waiting, "clean": clean, "alone": alone }),
+            "a Git merge in a repository made since tracking started leaves nothing to review",
+            alone,
+            json!({ "alone": alone }),
         );
 
+        let mine = |text: &str| text.replace("Alpha.", "Alpha, by the agent.");
         fs::write(path, mine(first))?;
         let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
         git(root, &["commit", "--quiet", "-am", "by the agent"])?;

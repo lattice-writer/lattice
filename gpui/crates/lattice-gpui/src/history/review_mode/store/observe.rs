@@ -482,14 +482,16 @@ impl ReviewModes {
                         Found::Text(text) => seen.get(&read.path) != Some(&editor_text(text)),
                         _ => seen.contains_key(&read.path),
                     });
-                let (newest, moved) = if differs {
+                // Unknown until first read: without it the next move would
+                // start from nothing.
+                let (newest, moved) = if differs || head.is_none() {
                     let texts: Vec<(String, Option<&str>)> = (reads.iter())
                         .map(|read| match &read.found {
                             Found::Text(text) => (read.path.clone(), Some(text.as_str())),
                             _ => (read.path.clone(), None),
                         })
                         .collect();
-                    sync::read_moves(&read_root, head.as_deref(), &texts)
+                    sync::read_moves(&read_root, head.as_deref(), &texts, all)
                 } else {
                     (None, Moved::default())
                 };
@@ -502,23 +504,21 @@ impl ReviewModes {
                 if this.on(&root).map(|review| review.generation) != Some(generation) {
                     return;
                 }
-                // A move of HEAD rewrites files this batch may not name: all
-                // are read against it before HEAD is taken as seen.
-                let switched = !moved.brought.is_empty() || !moved.removed.is_empty();
                 // A merge is applied once: not by a second reading of the same
                 // move.
-                let stale = !moved.merges.is_empty()
-                    && this.on(&root).map(|review| &review.head) != Some(&since);
-                if stale || (!all && (switched || !moved.merges.is_empty())) {
+                let merged = !moved.merges.is_empty();
+                let stale = merged && this.on(&root).map(|review| &review.head) != Some(&since);
+                if moved.reread || stale {
                     this.reconcile(&root, None, cx);
                     return;
                 }
+                // Recorded whenever its merges are applied below.
                 if let Some(review) = this.projects.get_mut(&root)
                     && head.is_some()
-                    && issued > review.head_at
+                    && (merged || issued > review.head_at)
                 {
                     review.head = head;
-                    review.head_at = issued;
+                    review.head_at = review.head_at.max(issued);
                 }
                 if !moved.merges.is_empty() {
                     for merge in &moved.merges {

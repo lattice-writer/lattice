@@ -15,6 +15,8 @@ use super::{Change, ReviewModes, Source, diff, editor_text, renames, try_store};
 /// What Git did to the files being read since they were last looked at.
 #[derive(Default)]
 pub(super) struct Moved {
+    /// HEAD moved under a reading of only some files: all are to be read.
+    pub reread: bool,
     /// A switch: the files now as the version switched to has them.
     pub brought: Vec<String>,
     /// A switch: the files not in it.
@@ -32,11 +34,13 @@ pub(super) struct Merge {
 }
 
 /// HEAD's newest entry, and what its moves since `seen` did to `paths`, each
-/// with the text just read of it.
+/// with the text just read of it. A move may have written any file, so only a
+/// reading of them `all` says what it did.
 pub(super) fn read_moves(
     root: &Path,
     seen: Option<&str>,
     paths: &[(String, Option<&str>)],
+    all: bool,
 ) -> (Option<String>, Moved) {
     let mut moved = Moved::default();
     let Some((newest, moves)) = git::head_moves(root, seen) else {
@@ -45,6 +49,10 @@ pub(super) fn read_moves(
     let (Some(first), Some(last)) = (moves.first(), moves.last()) else {
         return (Some(newest), moved);
     };
+    if !all {
+        moved.reread = true;
+        return (None, moved);
+    }
     let names: Vec<String> = paths.iter().map(|(path, _)| path.clone()).collect();
     if moves.iter().any(|one| !one.merged) {
         let changed = git::paths_changed(root, &first.from, &last.to, false, &names);

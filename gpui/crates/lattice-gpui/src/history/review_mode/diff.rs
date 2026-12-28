@@ -386,8 +386,47 @@ pub fn edits_between(before: &str, after: &str) -> Vec<Edit> {
 /// The base after a file went from `before` to `after` through someone
 /// else (an Overleaf sync pulled a co-author's edits into it), and whether
 /// that touched the writer's changes (`baseAfterSync`).
+///
+/// An edit the base already has at that place is not made again: it may have
+/// been accepted as it was read, or typed there before a merge committed it.
 pub fn base_after(base: &str, before: &str, after: &str) -> (String, bool) {
-    advanced_base(base, &hunks(base, before), &edits_between(before, after))
+    let waiting = hunks(base, before);
+    let mut edits = edits_between(before, after);
+    edits.retain(|edit| !already_has(base, before, &waiting, edit));
+    advanced_base(base, &waiting, &edits)
+}
+
+/// Whether where `edit` changes `before`, the base already reads as the edit
+/// leaves it.
+fn already_has(base: &str, before: &str, waiting: &[Hunk], edit: &Edit) -> bool {
+    // The two diffs may match one change up either side of the spaces and
+    // lines around it.
+    let apart =
+        |from: usize, to: usize| from >= to || before[from..to].chars().all(char::is_whitespace);
+    let Range { mut start, mut end } = edit.range.clone();
+    let mut near = Vec::new();
+    for hunk in waiting {
+        if apart(end, hunk.from) && apart(hunk.to, start) {
+            near.push(hunk);
+            (start, end) = (start.min(hunk.from), end.max(hunk.to));
+        }
+    }
+    if near.is_empty() {
+        return false;
+    }
+    let mut there = String::new();
+    let mut at = start;
+    for hunk in near {
+        there.push_str(&before[at..hunk.from]);
+        there.push_str(hunk.removed(base));
+        at = hunk.to;
+    }
+    there.push_str(&before[at..end]);
+    let kept = [
+        &before[start..edit.range.start],
+        &before[edit.range.end..end],
+    ];
+    there == [kept[0], &edit.insert, kept[1]].concat()
 }
 
 /// The base after the writer's own change from `seen` to `text`, where only
@@ -409,7 +448,7 @@ pub fn base_beside(base: &str, seen: &str, text: &str) -> (String, bool) {
         // Words and the spaces between them can be matched up either way, so
         // only spaces apart is the same place.
         let apart = &seen[start.min(hunk.from)..start.max(hunk.from)];
-        apart.chars().all(is_space) || (start < hunk.from && end > hunk.from)
+        apart.chars().all(char::is_whitespace) || (start < hunk.from && end > hunk.from)
     };
     let (inside, beside): (Vec<Edit>, Vec<Edit>) = edits_between(seen, text)
         .into_iter()
@@ -712,6 +751,17 @@ mod tests {
             assert_eq!(base, expected, "after {text:?}");
         }
 
+        // A paragraph it removed, pasted back below another change.
+        assert_eq!(
+            base_beside(
+                "A cat.\n\nX.\n\nB.\n\nC.\n",
+                "A dog.\n\nX.\n\nC.\n",
+                "A dog.\n\nX.\n\nB.\n\nC.\n"
+            )
+            .0,
+            "A cat.\n\nX.\n\nB.\n\nC.\n"
+        );
+
         // Words the Agent only removed, typed back: whole, with another change
         // still waiting, then a letter at a time.
         assert_eq!(
@@ -735,6 +785,26 @@ mod tests {
             seen = text.to_string();
             assert_eq!(base, "One two three.\n", "after {text:?}");
         }
+    }
+
+    /// Intent: one edit moves an original once, however often it is heard of.
+    #[test]
+    fn an_edit_the_base_already_has_is_not_made_again() {
+        // Accepted as it was read, then named by the sync or merge.
+        assert_eq!(
+            base_after("The dog sat.\n", "The cat sat.\n", "The dog sat.\n").0,
+            "The dog sat.\n"
+        );
+        // Typed while a merge was open, then committed with it.
+        assert_eq!(
+            base_after(
+                "A typed.\n\nB.\n\nC cat.\n",
+                "A.\n\nB.\n\nC dog.\n",
+                "A typed.\n\nB, theirs.\n\nC dog.\n"
+            )
+            .0,
+            "A typed.\n\nB, theirs.\n\nC cat.\n"
+        );
     }
 
     #[test]
