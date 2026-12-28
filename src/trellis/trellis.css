@@ -341,6 +341,9 @@
   width: calc(var(--control-height-compact) - var(--space-2));
   height: calc(var(--control-height-compact) - var(--space-2));
   border-radius: var(--radius-icon);
+  /* The app skips Tailwind's preflight, so a button that names no background
+     gets the browser's light fill, even in the dark theme. */
+  background: transparent;
   color: var(--text-secondary);
 }
 .trellis-engine-button:hover,
