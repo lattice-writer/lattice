@@ -268,6 +268,8 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-block-control {
   position: relative;
   display: grid;
+  /* The grip's icon is wider than its button: place-content centres the track too, so mirrored text measures the same. */
+  place-content: center;
   place-items: center;
   flex: none;
   /* The two icons and the focus icon stand one distance apart, measured at the drawn strokes, so the buttons are
@@ -554,9 +556,9 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
    on every row with 3 px between. The offsets are those of the icon above, in the body's font size; the list starts
    1.45em before its items (lattice-visual-editor.css), a task list 0.2em. */
 .lx-md-editor .lx-md-block-controls[data-clear] { font-size: var(--lx-md-font-size); }
-.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 21px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 18px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 20px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 17px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 0.16em - 17px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-1.45em + var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 21px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 18px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-1.45em + var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 20px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 17px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task"] { transform: translateX(calc(0.16em + 17px)); }
