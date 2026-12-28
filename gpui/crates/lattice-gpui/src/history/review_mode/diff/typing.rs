@@ -1,7 +1,7 @@
 //! The writer's own typing while only others' changes wait for review: what
 //! of it joins the base, and what stays inside a waiting change.
 
-use super::{Edit, Hunk, apply, edits_between, hunks, is_space, shared};
+use super::{Edit, Hunk, apply, edits_between, hunks, is_space, is_word, shared};
 use std::ops::Range;
 
 /// The writer's latest run of typing inside a waiting change, in the text last
@@ -186,7 +186,13 @@ pub fn base_beside(
         let theirs = run
             .as_ref()
             .is_some_and(|run| run.range.start <= hunk.from && hunk.to <= run.range.end);
-        (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
+        // The buffer tells a letter added to a changed word as an insertion
+        // after it, where two texts show the word replaced.
+        let lengthens = start == hunk.to
+            && end == start
+            && seen[..start].chars().next_back().is_some_and(is_word)
+            && edit.insert.chars().next().is_some_and(is_word);
+        (hunk.from < hunk.to && (start < hunk.to && end > hunk.from || lengthens))
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
     // The buffer's own edits say what two texts can only guess: which of the
