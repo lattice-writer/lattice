@@ -382,7 +382,12 @@ impl RealtimeClient {
     pub async fn connect(
         config: RealtimeConfig, on_event: impl Fn(RealtimeEvent) + Send + Sync + 'static,
     ) -> Result<Self, String> {
-        Self::connect_with(config, Matcher::from_system(), on_event).await
+        // An invalid host gets no rules here and is refused by the connect.
+        let origin = normalize_origin(&config.host).unwrap_or_default();
+        let proxies = rt::spawn_blocking(move || crate::http::proxies_for(&origin))
+            .await
+            .unwrap_or_else(|_| Matcher::builder().build());
+        Self::connect_with(config, proxies, on_event).await
     }
 
     /// [`Self::connect`] with the websocket's proxy rules handed in, read

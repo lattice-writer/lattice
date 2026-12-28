@@ -3,10 +3,9 @@
 //!
 //! tokio-tungstenite dials the server itself and knows no proxy, so on a
 //! network that only lets traffic out through one, sync worked while the live
-//! channel timed out. The choice is left to hyper-util's [`Matcher`], which is
-//! what reqwest asks (HTTPS_PROXY, ALL_PROXY, NO_PROXY, then the macOS or
-//! Windows system proxy), so the handshake and the websocket cannot disagree
-//! about it. Like reqwest it evaluates no PAC file.
+//! channel timed out. The choice comes from `crate::http::proxies_for`, the
+//! rules every reqwest client follows, so the handshake and the websocket
+//! cannot disagree about it.
 
 use super::USER_AGENT;
 use hyper_util::client::proxy::matcher::{Intercept, Matcher};
