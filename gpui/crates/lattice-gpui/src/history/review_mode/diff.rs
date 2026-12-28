@@ -627,6 +627,51 @@ mod tests {
         assert_eq!(hunk_at(&found, 1, true), Some(0));
     }
 
+    /// The ask keeps accept and reject as they are: each change is its own
+    /// stretch of the two texts, so putting them all back gives the base.
+    #[test]
+    fn changes_never_touch_and_rejecting_them_all_gives_the_base_back() {
+        const SEED: u64 = 0x1a77_ba5e;
+        const WORDS: [&str; 8] = ["the ", "cat", " ", "\n", "新", "法。", "\\emph{x} ", "."];
+        // SplitMix64, so a failing case comes back from its seed alone.
+        let mut state = SEED;
+        let mut below = move |bound: usize| {
+            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) % bound as u64) as usize
+        };
+        for case in 0..20_000 {
+            let base: Vec<&str> = (0..below(60)).map(|_| WORDS[below(8)]).collect();
+            let mut current = String::new();
+            for word in &base {
+                match below(8) {
+                    0 => {}
+                    1 => current.push_str(WORDS[below(8)]),
+                    2 => {
+                        current.push_str(word);
+                        current.push_str(WORDS[below(8)]);
+                    }
+                    _ => current.push_str(word),
+                }
+            }
+            let base = base.concat();
+            let found = hunks(&base, &current);
+            assert!(
+                found
+                    .windows(2)
+                    .all(|pair| pair[0].to < pair[1].from && pair[0].base_to < pair[1].base_from),
+                "seed {SEED:#x} case {case}: changes touch, {base:?} -> {current:?}: {found:?}"
+            );
+            assert_eq!(
+                apply(&current, &reject_all_edits(&base, &found)),
+                base,
+                "seed {SEED:#x} case {case}: {current:?}"
+            );
+        }
+    }
+
     /// The ask: with five changes, five presses of next go through them in
     /// turn and the sixth is back at the first, the caret resting at the
     /// start of each with nothing selected.
