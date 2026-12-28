@@ -6,6 +6,16 @@ use super::{Arg, Entry, Helper, Text};
 
 pub(super) static ENTRIES: &[Entry] = &[
     Entry {
+        file: "latex.rs",
+        literal: "A Typst document has no LaTeX engine.",
+        text: Text::Message("A Typst document has no LaTeX engine.", &[]),
+    },
+    Entry {
+        file: "latex.rs",
+        literal: "This document's engine changed since its PDF was made. Build the document again.",
+        text: Text::Message("This document's engine changed since its PDF was made. Build the document again.", &[]),
+    },
+    Entry {
         file: "project/paths.rs",
         literal: "The requested path is outside the project.",
         text: Text::Message("The requested path is outside the project.", &[]),
@@ -2026,12 +2036,12 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The source gzip is unreadable: {error}", &[("error", Arg::Param(0))]),
     },
     Entry {
-        file: "papers/convert.rs",
+        file: "papers/pdf_text.rs",
         literal: "PDF conversion failed: {error}",
         text: Text::Message("PDF conversion failed: {error}", &[("error", Arg::Param(0))]),
     },
     Entry {
-        file: "papers/convert.rs",
+        file: "papers/pdf_text.rs",
         literal: "The PDF has almost no text layer; a scanned paper needs OCR, which is not available.",
         text: Text::Message("The PDF has almost no text layer; a scanned paper needs OCR, which is not available.", &[]),
     },
@@ -2311,37 +2321,37 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Choose whether to keep or remove manuscript citations.", &[]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "The cached paper was produced by an unsupported converter.",
         text: Text::Message("The cached paper was produced by an unsupported converter.", &[]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "The cached paper markdown does not match its metadata.",
         text: Text::Message("The cached paper markdown does not match its metadata.", &[]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "Unsupported paper asset manifest version.",
         text: Text::Message("Unsupported paper asset manifest version.", &[]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "Unsafe paper asset path: {}",
         text: Text::Message("Unsafe paper asset path: {path}", &[("path", Arg::Param(0))]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "Unsupported paper asset type: {}",
         text: Text::Message("Unsupported paper asset type: {type}", &[("type", Arg::Param(0))]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "Paper asset is missing: {}",
         text: Text::Message("Paper asset is missing: {path}", &[("path", Arg::Param(0))]),
     },
     Entry {
-        file: "papers/bundle.rs",
+        file: "papers/bundle_assets.rs",
         literal: "Paper asset failed integrity validation: {}",
         text: Text::Message("Paper asset failed integrity validation: {path}", &[("path", Arg::Param(0))]),
     },

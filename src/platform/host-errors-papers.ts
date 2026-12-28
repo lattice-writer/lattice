@@ -12,7 +12,7 @@ import type { HostErrorEntry } from "./host-error-text";
 // An apostrophe beside a placeholder starts an ICU quote, so the messages
 // that quote a key with them double each one.
 export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
-  // Finding and downloading a paper (papers/import.rs, papers/bundle.rs, papers/convert.rs)
+  // Finding and downloading a paper (papers/import.rs, papers/bundle.rs, papers/convert.rs, papers/pdf_text.rs)
   ["papers/import.rs", "Enter an arXiv id, a DOI, a URL, or a paper title.", () => t`Enter an arXiv id, a DOI, a URL, or a paper title.`],
   ["papers/bundle.rs", "Enter a valid arXiv id or URL.", () => t`Enter a valid arXiv id or URL.`],
   ["papers/bundle.rs", "Enter an http(s) URL.", () => t`Enter an http(s) URL.`],
@@ -25,8 +25,8 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["papers/convert.rs", "Source download failed: {error}", ([error]) => t`Source download failed: ${error}`],
   ["papers/convert.rs", "The source archive is larger than the 100 MB conversion limit.", () => t`The source archive is larger than the 100 MB conversion limit.`],
   ["papers/convert.rs", "The source gzip is unreadable: {error}", ([error]) => t`The source gzip is unreadable: ${error}`],
-  ["papers/convert.rs", "PDF conversion failed: {error}", ([error]) => t`PDF conversion failed: ${error}`],
-  ["papers/convert.rs", "The PDF has almost no text layer; a scanned paper needs OCR, which is not available.", () => t`The PDF has almost no text layer; a scanned paper needs OCR, which is not available.`],
+  ["papers/pdf_text.rs", "PDF conversion failed: {error}", ([error]) => t`PDF conversion failed: ${error}`],
+  ["papers/pdf_text.rs", "The PDF has almost no text layer; a scanned paper needs OCR, which is not available.", () => t`The PDF has almost no text layer; a scanned paper needs OCR, which is not available.`],
   ["papers/convert.rs", "Enter an http(s) PDF URL.", () => t`Enter an http(s) PDF URL.`],
   ["papers/convert.rs", "The server returned HTTP {status} for the PDF.", ([status]) => t`The server returned HTTP ${status} for the PDF.`],
   ["papers/convert.rs", "PDF download failed: {error}", ([error]) => t`PDF download failed: ${error}`],
@@ -96,14 +96,14 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["papers/upgrade.rs", "The upgrade changes the identity of '{key}'. No changes were saved.", ([key]) => t`The upgrade changes the identity of ''${key}''. No changes were saved.`],
   ["ipc/bibliography.rs", "Choose whether to keep or remove manuscript citations.", () => t`Choose whether to keep or remove manuscript citations.`],
 
-  // A cached paper that no longer checks out (papers/bundle.rs, alphaxiv.rs)
-  ["papers/bundle.rs", "The cached paper was produced by an unsupported converter.", () => t`The cached paper was produced by an unsupported converter.`],
-  ["papers/bundle.rs", "The cached paper markdown does not match its metadata.", () => t`The cached paper markdown does not match its metadata.`],
-  ["papers/bundle.rs", "Unsupported paper asset manifest version.", () => t`Unsupported paper asset manifest version.`],
-  ["papers/bundle.rs", "Unsafe paper asset path: {}", ([path]) => t`Unsafe paper asset path: ${path}`],
-  ["papers/bundle.rs", "Unsupported paper asset type: {}", ([type]) => t`Unsupported paper asset type: ${type}`],
-  ["papers/bundle.rs", "Paper asset is missing: {}", ([path]) => t`Paper asset is missing: ${path}`],
-  ["papers/bundle.rs", "Paper asset failed integrity validation: {}", ([path]) => t`Paper asset failed integrity validation: ${path}`],
+  // A cached paper that no longer checks out (papers/bundle.rs, papers/bundle_assets.rs, alphaxiv.rs)
+  ["papers/bundle_assets.rs", "The cached paper was produced by an unsupported converter.", () => t`The cached paper was produced by an unsupported converter.`],
+  ["papers/bundle_assets.rs", "The cached paper markdown does not match its metadata.", () => t`The cached paper markdown does not match its metadata.`],
+  ["papers/bundle_assets.rs", "Unsupported paper asset manifest version.", () => t`Unsupported paper asset manifest version.`],
+  ["papers/bundle_assets.rs", "Unsafe paper asset path: {}", ([path]) => t`Unsafe paper asset path: ${path}`],
+  ["papers/bundle_assets.rs", "Unsupported paper asset type: {}", ([type]) => t`Unsupported paper asset type: ${type}`],
+  ["papers/bundle_assets.rs", "Paper asset is missing: {}", ([path]) => t`Paper asset is missing: ${path}`],
+  ["papers/bundle_assets.rs", "Paper asset failed integrity validation: {}", ([path]) => t`Paper asset failed integrity validation: ${path}`],
   ["alphaxiv.rs", "Invalid alphaXiv paper id.", () => t`Invalid alphaXiv paper id.`],
   ["alphaxiv.rs", "Invalid alphaXiv response identity.", () => t`Invalid alphaXiv response identity.`],
   ["alphaxiv.rs", "Unsupported alphaXiv overview component syntax.", () => t`Unsupported alphaXiv overview component syntax.`],
