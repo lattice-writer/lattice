@@ -82,7 +82,9 @@
  *   --base REF   compare against REF instead of origin/main (its merge base)
  *   --full       every stage (the WebKit benchmark only when the diff
  *                changes it) and the whole e2e, whatever changed, and no
- *                quick re-gate
+ *                quick re-gate. A full run that opens windows holds the display
+ *                on until it ends, and stops before any stage when the screen
+ *                stays locked (scripts/lib/display.mjs)
  *   --plan       print the plan only
  *   --headless   skip the stages that open windows (the GPUI e2e, its main
  *                baseline and the WebKit benchmark), for a Mac someone is
@@ -120,6 +122,7 @@ export { CHUNKED_BUILD, buildStage, holderRunsE2e, holdingInappLock };
 import { outputPaths } from "./lib/build-root.mjs";
 import { MAC_MINI_STEP, WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
 import { noWindows } from "./lib/no-windows.mjs";
+import { keepDisplayOn, screenLocked } from "./lib/display.mjs";
 import { fileDigest, readRecord, windowedAllowed, writeRecord } from "./lib/ci-local-headless.mjs";
 import { fromStages, leaveHandover, takeHandover } from "./ci-local-from.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -384,6 +387,16 @@ async function main() {
   if (options.plan) {
     for (const stage of stages) console.log(`  ${stage.name.padEnd(12)} ${stage.skip ? `skip (${stage.skip})` : stage.why}`);
     return;
+  }
+  // Before the builds: a screen that stays locked would fail the windowed
+  // stages only after them.
+  if (tier.full && windowedLeft(stages)) {
+    keepDisplayOn();
+    if (screenLocked()) {
+      console.log("ci:local: the screen is locked and waking the display did not unlock it, so no window can get the front; unlock this Mac and run again");
+      process.exitCode = 1;
+      return;
+    }
   }
   const failed = await runStages(stages);
   const minutes = ((Date.now() - started) / 60_000).toFixed(1);

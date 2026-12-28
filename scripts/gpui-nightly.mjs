@@ -39,13 +39,14 @@
  * Options:
  *   report --dry-run   print what it would do to the issue, and do nothing
  */
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { judge, knownFailures, rerun, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
 import { CHUNKS, baselineDir } from "./gpui-main-baseline.mjs";
+import { keepDisplayOn } from "./lib/display.mjs";
 import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
 import { fakeTypstRelease } from "./typst-helper-fake-release.mjs";
@@ -207,21 +208,6 @@ function runVitest() {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}
-
-/**
- * Wakes the display and holds it on until this process ends. A Mac that idles
- * its display off locks the screen, and loginwindow then keeps the front from
- * the app: the selection toolbar, the idle guard's caret and the typing guard
- * fail as if the product had. `-u` dismisses a lock that asks for no
- * password, `-d` keeps the display from sleeping into one again; a lock that
- * asks for a password stays, and the run says loginwindow has the front.
- */
-function keepDisplayOn() {
-  if (process.platform !== "darwin") return;
-  // The hold first: the display goes off again the moment -u expires, if nothing holds it by then.
-  spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
-  spawnSync("caffeinate", ["-u", "-t", "5"], { stdio: "inherit" });
 }
 
 /** The nightly record `report` reads for this run, or a failure that says why there is none. */

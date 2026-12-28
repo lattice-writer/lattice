@@ -405,6 +405,7 @@ pushed: `release.yml` and `gpui-package.yml` take no trailer at all, and the
 release's dispatch of `ci.yml` on main runs every job and ignores any trailer
 (docs/release-process.md).
 `pnpm ci:local --full` runs every stage and the whole e2e, except the WebKit benchmark unless the diff changes it.
+When it has windowed stages to run (a release-path diff too), it wakes the display and holds it on until it exits, and stops before any stage if the screen stays locked because the lock asks for a password; unlock the Mac and run it again.
 
 **Docs-only commits on a gated branch.** When everything since the newest
 commit on HEAD's first-parent line whose trailer names its own tree and
