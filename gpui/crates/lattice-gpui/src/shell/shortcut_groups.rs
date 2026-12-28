@@ -238,6 +238,18 @@ const MARKDOWN_ROWS: &[(&str, &[&str])] = &[
         n!("Move the block up or down"),
         &["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"],
     ),
+    (n!("Duplicate the selected block"), &["Mod-d"]),
+    (n!("Select the block"), &["Escape"]),
+    (
+        n!("Select the block above or below"),
+        &["ArrowUp", "ArrowDown"],
+    ),
+    (
+        n!("Extend the block selection"),
+        &["Shift-ArrowUp", "Shift-ArrowDown"],
+    ),
+    (n!("Hold while dragging a block to copy it"), &["Alt"]),
+    (n!("Hold while clicking + to add above"), &["Alt"]),
     (n!("Fold or unfold the list item"), &["Mod-."]),
     (n!("Fold or unfold every list item"), &["Mod-Shift-."]),
     (n!("Zoom into the list item"), &["Mod-]"]),
@@ -452,8 +464,19 @@ pub(super) fn shortcut_groups(commands: &[Command], cx: &App) -> Vec<Group> {
         .map(|(label, names)| {
             let combos = names
                 .iter()
-                .filter_map(|name| commands::tauri_keystroke(name))
-                .map(|keystroke| commands::keystrokes_label(&[keystroke]).into())
+                .filter_map(|name| match *name {
+                    // A modifier held for the pointer is no keystroke.
+                    "Alt" => Some(
+                        if cfg!(target_os = "macos") {
+                            "⌥"
+                        } else {
+                            "Alt"
+                        }
+                        .into(),
+                    ),
+                    name => commands::tauri_keystroke(name)
+                        .map(|keystroke| commands::keystrokes_label(&[keystroke]).into()),
+                })
                 .collect();
             (lattice_i18n::tr(label).into(), combos)
         })

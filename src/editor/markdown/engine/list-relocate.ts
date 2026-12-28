@@ -137,13 +137,15 @@ export function dropOptions(rows: readonly Row[], moved: { from: number; to: num
  * Move the items to `destination` in one transaction, or null where that is where they already are. A list left
  * without items goes with them; the lists that took or lost items take the type their items give them. Moved items
  * stay selected when `selectMoved`, else the selection goes with the text it was in.
+ * Given `copies` of the items, they land at `destination` and the items stay.
  */
-export function relocateItems(state: EditorState, moved: MovedItems, destination: Destination, selectMoved: boolean): Transaction | null {
+export function relocateItems(state: EditorState, moved: MovedItems, destination: Destination, selectMoved: boolean, copies?: Fragment): Transaction | null {
   const { doc } = state;
   const list = doc.nodeAt(moved.listPos)!;
-  const items = itemsBetween(list, moved.first, moved.last + 1);
+  const original = itemsBetween(list, moved.first, moved.last + 1);
+  const items = copies ?? original;
   const from = childStart(moved.listPos, list, moved.first);
-  const to = from + items.size;
+  const to = from + original.size;
   let slot: { listPos: number; index: number } | null = null;
   let wrapAt = -1;
   if (destination.kind === "slot") {
@@ -155,15 +157,15 @@ export function relocateItems(state: EditorState, moved: MovedItems, destination
     if (tail && isList(tail)) slot = { listPos: hostEnd - tail.nodeSize, index: destination.end ? tail.childCount : 0 };
     else wrapAt = hostEnd;
   }
-  if (slot && slot.listPos === moved.listPos && slot.index >= moved.first && slot.index <= moved.last + 1) return null;
-  if ((slot ? slot.listPos : wrapAt) >= from && (slot ? slot.listPos : wrapAt) < to) return null;
+  if (!copies && slot && slot.listPos === moved.listPos && slot.index >= moved.first && slot.index <= moved.last + 1) return null;
+  if (!copies && (slot ? slot.listPos : wrapAt) >= from && (slot ? slot.listPos : wrapAt) < to) return null;
   const whole = moved.first === 0 && moved.last === list.childCount - 1;
   const insertAt = slot ? childStart(slot.listPos, doc.nodeAt(slot.listPos)!, slot.index) : wrapAt;
   const transaction = state.tr;
   // A quote or callout holding only this list goes with it.
-  const out = whole ? emptiedRange(doc, moved.listPos, moved.listPos + list.nodeSize) : null;
+  const out = whole && !copies ? emptiedRange(doc, moved.listPos, moved.listPos + list.nodeSize) : null;
   if (out) transaction.delete(out.from, out.to);
-  else transaction.delete(from, to);
+  else if (!copies) transaction.delete(from, to);
   const at = transaction.mapping.map(insertAt, 1);
   let target: number;
   if (slot) {
@@ -175,8 +177,12 @@ export function relocateItems(state: EditorState, moved: MovedItems, destination
     transaction.insert(at, fittingType(list, items).create(null, items));
   }
   fit(transaction, target);
-  if (!whole) fit(transaction, transaction.mapping.map(moved.listPos, 1));
+  if (!whole && !copies) fit(transaction, transaction.mapping.map(moved.listPos, 1));
   const start = at + (slot ? 0 : 1);
+  if (copies) {
+    const selection = copies.childCount === 1 ? NodeSelection.create(transaction.doc, start) : selectBlocks(transaction.doc, start, start + copies.size);
+    return transaction.setSelection(selection ?? Selection.near(transaction.doc.resolve(start))).scrollIntoView();
+  }
   transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt: start } } satisfies FoldMeta);
   const { selection } = state;
   if (selectMoved && moved.first === moved.last) {

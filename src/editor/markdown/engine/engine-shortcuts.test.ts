@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getExtensionField, resolveExtensions, type AnyExtension } from "@tiptap/core";
+import { BlockEscapeKey, BlockKeys } from "./block-keys";
 import { BlockMoveKeymap } from "./chrome/block-controls";
 import { EngineKeymap } from "./engine-keymap";
 import { engineSchemaExtensions } from "./engine-schema";
@@ -21,9 +22,10 @@ function boundKeys(extensions: AnyExtension[]): Set<string> {
 
 describe("the visual Markdown editor's listed keys", () => {
   it("are the keys its extensions bind", () => {
-    const bound = boundKeys([...engineSchemaExtensions(), EngineKeymap, BlockMoveKeymap, ListFoldsExtension, ListZoomExtension]);
-    // Links take their key from the table in the chrome; find is the chrome's own key handler.
-    const chromeOwned = new Set(["link", "find", "replace"]);
+    const bound = boundKeys([...engineSchemaExtensions(), EngineKeymap, BlockMoveKeymap, BlockKeys, BlockEscapeKey, ListFoldsExtension, ListZoomExtension]);
+    // Links take their key from the table in the chrome; find is the chrome's own key handler; a key held
+    // during a drag or a click is read from the pointer's event.
+    const chromeOwned = new Set(["link", "find", "replace", "dragCopy", "addAbove"]);
     for (const [id, { keys }] of Object.entries(ENGINE_SHORTCUTS)) {
       if (chromeOwned.has(id)) continue;
       for (const key of keys) expect(bound, `${id}: ${key}`).toContain(key);

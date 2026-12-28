@@ -5,7 +5,9 @@
  * the place they land in (an item's indent, a quote's `>`), and ordered
  * markers follow their new order. The serializer (markdown-document.ts) reads
  * each candidate back and keeps the first that means what the editor shows;
- * where none does, it writes the changed blocks itself.
+ * where none does, it writes the changed blocks itself. A copy (block-copy.ts)
+ * repeats the lines of what it copies the same way, so a table or an HTML
+ * block is copied exactly as it was written.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -116,14 +118,12 @@ function rewritten(lines: readonly Line[], placed: Map<PmNode, Placed>, moved: r
         result.push({ text: prefix + next + body, item });
         continue;
       }
-      if (BLANK.test(text)) {
-        result.push({ text: prefix.trimEnd() });
-        continue;
-      }
       const inner = outer + " ".repeat(marker?.[0].length ?? 0);
       const strip = text.startsWith(inner) ? inner.length : text.startsWith(outer) ? outer.length : Math.min(/^[\s>]*/.exec(text)![0].length, outer.length);
       const widen = text.startsWith(inner) ? " ".repeat(next.length) : "";
-      result.push({ text: prefix + widen + text.slice(strip), item });
+      const rest = text.slice(strip);
+      // A blank line keeps the quote markers that are its own, or a quote would come apart into two.
+      result.push({ text: rest ? prefix + widen + rest : prefix.trimEnd(), item });
     }
   }
   return result;
@@ -143,6 +143,31 @@ function renumber(lines: Line[], before: PmNode, after: PmNode): void {
     const number = line.item && numbers.get(line.item);
     if (number !== undefined) line.text = line.text.replace(/^([\s>]*)\d+/, `$1${number}`);
   }
+}
+
+/** `rest` with `block` put in before line `where`, parted from its neighbours by a blank line as `before` and `after` ask. */
+function* put(rest: readonly Line[], where: number, block: readonly Line[], gap: Line, before: boolean, after: boolean): Generator<Line[]> {
+  const insert = [...block];
+  const above = rest[where - 1];
+  const below = rest[where];
+  if (before && above && !BLANK.test(above.text)) insert.unshift({ ...gap });
+  if (after && below && !BLANK.test(below.text)) insert.push({ ...gap });
+  // A list ends without a blank line under it where the file ends.
+  if (where === rest.length && above?.text === "") yield [...rest.slice(0, -1), ...insert, above];
+  yield [...rest.slice(0, where), ...insert, ...rest.slice(where)];
+}
+
+/** The body with the copied lines put in before line `at`, one spacing of blank lines at a time. */
+function* inserted(lines: readonly Line[], at: number, block: readonly Line[], prefix: string, loose: boolean): Generator<Line[]> {
+  for (const before of [loose, !loose]) {
+    for (const after of [loose, !loose]) yield* put(lines, at, block, { text: prefix.trimEnd() }, before, after);
+  }
+}
+
+/** Each item of the originals to its copy, so a copied line is numbered as the copy it belongs to. */
+function pairItems(pairs: Map<PmNode, PmNode>, original: PmNode, copy: PmNode): void {
+  if (isItem(original)) pairs.set(original, copy);
+  original.forEach((child, _offset, index) => pairItems(pairs, child, copy.child(index)));
 }
 
 /** The body with the moved lines taken out and put back, one spacing of blank lines at a time. */
@@ -167,36 +192,29 @@ function* spliced(lines: readonly Line[], from: number, to: number, at: number, 
         } else if (drop && isBlank(lines[low - 1]) && !lines.slice(high).some((line) => line.text !== "")) low -= 1;
         const rest = [...lines.slice(0, low), ...lines.slice(high)];
         const where = at >= high ? at - (high - low) : Math.min(at, low);
-        const insert = [...block];
-        const above = rest[where - 1];
-        const below = rest[where];
-        if (before && above && !isBlank(above)) insert.unshift({ ...gap });
-        if (after && below && !isBlank(below)) insert.push({ ...gap });
-        // A list ends without a blank line under it where the file ends.
-        if (where === rest.length && above?.text === "") yield [...rest.slice(0, -1), ...insert, above];
-        yield [...rest.slice(0, where), ...insert, ...rest.slice(where)];
+        yield* put(rest, where, block, gap, before, after);
       }
     }
   }
 }
 
-type Move = { before: PmNode; moved: readonly PmNode[] };
+type Move = { before: PmNode; moved: readonly PmNode[]; copies?: readonly PmNode[] };
 
 const moves = new WeakMap<PmNode, Move>();
 
-/** Note that `after` is `before` with the nodes of `moved` moved, for the next time `after` is written. */
-export function rememberMove(after: PmNode, before: PmNode, moved: readonly PmNode[]): void {
-  moves.set(after, { before, moved });
+/** Note that `after` is `before` with the nodes of `moved` moved, or copied as `copies`, for the next time `after` is written. */
+export function rememberMove(after: PmNode, before: PmNode, moved: readonly PmNode[], copies?: readonly PmNode[]): void {
+  moves.set(after, { before, moved, copies });
 }
 
-/** The bodies `after` may be written as by moving lines alone, the likeliest first; none where it is not a remembered move. */
+/** The bodies `after` may be written as by moving or repeating lines alone, the likeliest first; none where it is not a remembered move or copy. */
 export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generator<string> {
   const move = moves.get(after);
   if (!move) return;
-  const { before, moved } = move;
+  const { before, moved, copies } = move;
   // A move among the page's own blocks is left to the serializer, which keeps each block's bytes without a second read.
   const kept = new Set(before.children);
-  if (after.children.every((block) => kept.has(block))) return;
+  if (!copies && after.children.every((block) => kept.has(block))) return;
   const body = baseline.entries.map((entry) => entry.gapBefore + entry.source).join("") + baseline.trailing;
   const lines: Line[] = body.split("\n").map((text) => ({ text }));
   const placed = new Map<PmNode, Placed>();
@@ -209,7 +227,7 @@ export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generat
   }
   for (const [node, own] of placed) if (isItem(node)) lines[own.first]!.item = node;
   if (!moved.length || !moved.every((node) => placed.has(node))) return;
-  const to = landing(after, placed, moved);
+  const to = landing(after, placed, copies ?? moved);
   if (!to) return;
   const beside = placed.get(to.sibling)!;
   const prefix = childPrefix(placed, lines, to.container, to.sibling);
@@ -220,7 +238,12 @@ export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generat
   const at = to.after ? beside.last + 1 : beside.first;
   const container = to.container && placed.get(to.container);
   const loose = !container || lines.slice(container.first, container.last + 1).some((row) => BLANK.test(row.text));
-  for (const candidate of spliced(lines, from, end, at, block, prefix, loose)) {
+  const pairs = new Map<PmNode, PmNode>();
+  if (copies) moved.forEach((node, index) => pairItems(pairs, node, copies[index]!));
+  const candidates = copies
+    ? inserted(lines, at, block.map((row) => ({ ...row, item: row.item && pairs.get(row.item) })), prefix, loose)
+    : spliced(lines, from, end, at, block, prefix, loose);
+  for (const candidate of candidates) {
     const output = candidate.map((row) => ({ ...row }));
     renumber(output, before, after);
     yield output.map((row) => row.text).join("\n");

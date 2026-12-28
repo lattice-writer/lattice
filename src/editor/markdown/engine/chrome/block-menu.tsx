@@ -8,10 +8,11 @@
 import { useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
-import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../components/ui/dropdown-menu";
-import { isFrontmatter } from "../block-move";
+import { dispatchBlocks, duplicateRun } from "../block-copy";
+import { isFrontmatter, runAt } from "../block-move";
 import { emptiedRange, isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { TOOLBAR_BLOCK_TYPES } from "./selection-toolbar-items";
@@ -19,19 +20,6 @@ import { turnBlockInto } from "./selection-toolbar";
 
 /** The list of types replaces the focused item, and nothing else in a non-modal menu takes the focus. */
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
-
-/** A copy of the node at `position` right after it; a list takes copies of its items at its end, since two lists side by side are one. */
-function duplicateAt(editor: Editor, position: number): void {
-  const node = editor.state.doc.nodeAt(position);
-  if (!node) return;
-  const at = isList(node) ? position + node.nodeSize - 1 : position + node.nodeSize;
-  // Fresh nodes: a drag and its source move tell blocks apart by object.
-  const copy = editor.schema.nodeFromJSON(node.toJSON());
-  const content = isList(node) ? copy.content : Fragment.from(copy);
-  const transaction = editor.state.tr.insert(at, content);
-  transaction.setSelection(NodeSelection.create(transaction.doc, at));
-  editor.view.dispatch(transaction.scrollIntoView());
-}
 
 /** Delete the node at `position`, and with it any list or container it leaves empty. */
 function deleteAt(editor: Editor, position: number): void {
@@ -106,7 +94,7 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
           ))
           : (
             <>
-              {!isFrontmatter(node) && <DropdownMenuItem onSelect={() => duplicateAt(editor, position)}>{t`Duplicate`}</DropdownMenuItem>}
+              {!isFrontmatter(node) && <DropdownMenuItem onSelect={() => dispatchBlocks(editor, (state) => duplicateRun(state, runAt(state, position)))}>{t`Duplicate`}</DropdownMenuItem>}
               {changesType(node) && (
                 <DropdownMenuItem
                   onSelect={(event) => {

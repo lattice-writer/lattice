@@ -64,6 +64,8 @@ export function comboKeys(combo: KeyCombo): string[] {
   // A letter is drawn in capitals, as on the keycap; a named key (F8) too.
   const key = KEY_GLYPHS[combo.key.toLowerCase()] ?? (combo.key.length === 1 || /^f\d+$/i.test(combo.key) ? combo.key.toUpperCase() : combo.key);
   const labels = KEY_LABELS[keyboardPlatform()];
+  // A modifier held for the pointer stands alone.
+  if (combo.key === "Alt") return [labels.alt];
   return [
     ...(combo.ctrl ? [labels.ctrl] : []),
     ...(combo.mod ? [labels.mod] : []),
@@ -75,6 +77,9 @@ export function comboKeys(combo: KeyCombo): string[] {
 
 /** Shift as this keyboard writes it, for a sentence about a click it changes ("⇧-click"). */
 export const shiftKeyLabel = () => KEY_LABELS[keyboardPlatform()].shift;
+
+/** ⌥ as this keyboard writes it, for a sentence about a click or drag it changes. */
+export const altKeyLabel = () => KEY_LABELS[keyboardPlatform()].alt;
 
 /** `combo` written as one string, as the palette and menus show it: "⌘⇧J", or "Ctrl+Shift+J". */
 export const comboText = (combo: KeyCombo) => comboKeys(combo).join(KEY_LABELS[keyboardPlatform()].join);

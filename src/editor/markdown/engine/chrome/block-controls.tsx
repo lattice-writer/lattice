@@ -4,7 +4,8 @@
  * below" and a grip for it, one set at a time, in the gutter left of the
  * outermost block (block-targets.ts). The grip moves its block by pointer drag
  * (item-drag.ts), and a click selects it and opens its menu (block-menu.tsx).
- * Add below inserts a line holding `/`, so the slash menu opens there.
+ * Add below inserts a line holding `/`, so the slash menu opens there; with ⌥
+ * held it goes above.
  * Mod-Shift-↑/↓ move the block around the caret.
  *
  * The pointer drag is ProseMirror transactions, not native drag and drop, so
@@ -18,9 +19,12 @@ import { useLingui } from "@lingui/react/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { Focus, GripVertical, Plus } from "lucide-react";
+import { altKeyLabel } from "../../../../app/key-combos";
+import { chooseBlock } from "../block-keys";
+import { isFrontmatter } from "../block-move";
 import { moveBlockDown, moveBlockUp } from "../block-moves";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
-import { isItem } from "../list-fold-model";
+import { isItem, isList } from "../list-fold-model";
 import { listFoldsActive } from "../list-folds";
 import { zoomTo, zoomedPos } from "../list-zoom";
 import type { ChromeHost } from "./chrome-host";
@@ -41,26 +45,33 @@ export const BlockMoveKeymap = Extension.create({
 type ViewportLock = (anchor: HTMLElement | null, anchorTop: number | null, reveal: HTMLElement | null) => void;
 
 /**
- * Insert a line holding `/` after the block at `position`, caret after the
- * slash: a paragraph beside a block, a sibling item (unticked) after an item
- * and all it holds. The block acted on stays where it is on screen and the new
+ * Insert a line holding `/` after the block at `position`, or before it when
+ * `above`, caret after the slash: a paragraph beside a block, a sibling item
+ * (unticked) beside an item and all it holds, and above a list an item at its
+ * head. The block acted on stays where it is on screen and the new
  * line is brought into view: by the host when it can hold its view (`lock`),
  * else here.
  */
-function addBlockBelow(editor: Editor, position: number, lock?: ViewportLock) {
-  const node = editor.state.doc.nodeAt(position);
+function addBlock(editor: Editor, position: number, above: boolean, lock?: ViewportLock) {
+  let node = editor.state.doc.nodeAt(position);
   if (!node) return;
+  // Nothing goes above the front matter.
+  const before = above && !isFrontmatter(node);
+  if (before && isList(node)) {
+    position += 1;
+    node = node.firstChild!;
+  }
   const anchor = editor.view.nodeDOM(position) as HTMLElement | null;
   const anchorTop = anchor?.getBoundingClientRect().top ?? null;
-  const after = position + node.nodeSize;
+  const at = before ? position : position + node.nodeSize;
   const paragraph = editor.schema.nodes.paragraph!.create(null, editor.schema.text("/"));
   const line = isItem(node) ? node.type.create(node.type.name === "taskItem" ? { ...node.attrs, checked: false } : null, paragraph) : paragraph;
-  const caret = after + (isItem(node) ? 3 : 2);
-  const transaction = editor.state.tr.insert(after, line);
+  const caret = at + (isItem(node) ? 3 : 2);
+  const transaction = editor.state.tr.insert(at, line);
   transaction.setSelection(TextSelection.create(transaction.doc, caret));
   editor.view.dispatch(transaction);
   editor.view.focus();
-  if (lock) lock(anchor, anchorTop, editor.view.nodeDOM(after) as HTMLElement | null);
+  if (lock) lock(anchor, anchorTop, editor.view.nodeDOM(at) as HTMLElement | null);
   else revealBelow(editor, caret);
 }
 
@@ -216,6 +227,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   const first = target.column.matches("ul, ol") ? (target.column.firstElementChild as HTMLElement | null) : null;
   const clear = first && zoomable ? rowKind(first) : undefined;
 
+  const altKey = altKeyLabel();
   const gripLabel = target.kind === "item" ? t`Select list item`
     : target.kind === "list" ? (target.listKind === "orderedList" ? t`Select numbered list` : target.listKind === "taskList" ? t`Select task list` : t`Select bulleted list`)
       : t`Select block`;
@@ -226,7 +238,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
     const grip = event.currentTarget.getBoundingClientRect();
     beginItemDrag(editor.view, target, event, (dragged) => {
       if (dragged || editor.isDestroyed) return;
-      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, target.position)));
+      editor.view.dispatch(chooseBlock(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, target.position))));
       editor.view.focus();
       setMenu({ position: target.position, anchor: { left: grip.left - origin.left, top: grip.bottom - layer.getBoundingClientRect().top } });
     });
@@ -254,7 +266,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
       </button>
     )}
     <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} style={place} contentEditable={false}>
-      <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
+      <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below (${altKey}-click: above)`} onMouseDown={(event) => event.preventDefault()} onClick={(event) => addBlock(editor, target.position, event.altKey, host.props().onRequestViewportLock)}>
         <Plus aria-hidden="true" />
       </button>
       <button type="button" className="lx-md-block-control is-grip" aria-label={gripLabel} title={gripLabel} onPointerDown={startDrag} onClick={(event) => event.preventDefault()}>

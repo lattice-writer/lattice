@@ -11,16 +11,16 @@
  * height picks the gap, its sideways move from where the block was picks the
  * level, and the line starts at that level's edge. Near the pane's top or
  * bottom the page scrolls. Escape, a lost window or a cancelled pointer moves
- * nothing.
+ * nothing. With ⌥ held at the release the blocks stay and a copy lands there.
  */
 import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
-import { BLOCK_MOVE, moveInlineImage, moveRun, runAt } from "../block-move";
+import { dispatchBlocks } from "../block-copy";
+import { chooseBlock } from "../block-keys";
+import { moveInlineImage, moveRun, runAt } from "../block-move";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
-import { flushPendingEdit } from "../host-history";
 import { isItem, isList } from "../list-fold-model";
-import { rememberMove } from "../source-move";
 import { scrollerOf } from "../viewport-anchor";
 import { gapSlots, isRightToLeft, itemSlots, pickSlot, startEdge, type Slot } from "./drop-slots";
 
@@ -99,6 +99,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   let pointer = { x: start.clientX, y: start.clientY };
   let scrolling: number | null = null;
   let captured: number | null = null;
+  let copying = false;
   const startAt = startEdge((target.kind === "image" ? target.element.parentElement ?? target.element : target.element).getBoundingClientRect(), isRightToLeft(view));
   dragging.add(view);
   // An iframe's page takes the pointer's moves and its release from this one, from the press on.
@@ -110,9 +111,10 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     const node = view.state.doc.nodeAt(run.from);
     const parent = view.state.doc.resolve(run.from).parent;
     const list = target.kind === "image" ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
-    const moved = target.kind === "image" ? { ...run, from: target.position, to: target.position } : run;
+    // A copy takes nothing out, so no place is ruled out for holding what is carried.
+    const moved = target.kind === "image" ? { ...run, from: target.position, to: target.position } : copying ? { ...run, to: run.from } : run;
     const slots = gapSlots(view, moved, list);
-    if (list) slots.push(...itemSlots(view, run));
+    if (list) slots.push(...itemSlots(view, moved));
     slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
     line.hidden = !slot;
     if (!slot) return;
@@ -130,6 +132,17 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     aim();
     scrolling = requestAnimationFrame(scrollFrame);
   };
+  const setCopying = (copy: boolean) => {
+    copying = copy;
+    frame?.toggleAttribute("data-lx-item-copy", copy);
+    ghost?.toggleAttribute("data-copy", copy);
+  };
+  // ⌥ pressed or let go over a pointer held still changes where the blocks may land.
+  const option = (event: KeyboardEvent) => {
+    if (event.key !== "Alt" || !ghost) return;
+    setCopying(event.type === "keydown");
+    aim();
+  };
   const move = (event: PointerEvent) => {
     // The release was taken by something else (a system menu, another window).
     if (event.buttons === 0) {
@@ -146,6 +159,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       captured = event.pointerId;
     }
     ghost.style.transform = `translate(${event.clientX + 12}px, ${event.clientY - 8}px)`;
+    setCopying(event.altKey);
     aim();
     if (scrolling === null && edgeScrollStep(scroller, pointer.y)) scrolling = requestAnimationFrame(scrollFrame);
   };
@@ -159,12 +173,15 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     window.removeEventListener("pointercancel", cancel);
     window.removeEventListener("blur", cancel);
     window.removeEventListener("keydown", escape, true);
+    window.removeEventListener("keydown", option, true);
+    window.removeEventListener("keyup", option, true);
     scroller?.removeEventListener("scroll", aim);
     if (scrolling !== null) cancelAnimationFrame(scrolling);
     if (captured !== null) view.dom.releasePointerCapture?.(captured);
     dragging.delete(view);
     frame?.removeAttribute("data-lx-item-dragging");
     frame?.removeAttribute("data-lx-item-pressed");
+    frame?.removeAttribute("data-lx-item-copy");
     line.remove();
     ghost?.remove();
   };
@@ -173,7 +190,11 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     if (ghost && event.type !== "pointercancel") swallowHeldRelease();
     stop();
   };
-  const release = () => {
+  const release = (event: PointerEvent) => {
+    if (ghost && event.altKey !== copying) {
+      setCopying(event.altKey);
+      aim();
+    }
     stop();
     if (view.isDestroyed) return;
     if (!ghost) {
@@ -181,7 +202,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     swallowClick();
-    if (slot) drop(view, target, slot);
+    if (slot) drop(view, target, slot, copying);
     view.focus();
     finish(true);
   };
@@ -198,20 +219,20 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", escape, true);
+  window.addEventListener("keydown", option, true);
+  window.addEventListener("keyup", option, true);
   scroller?.addEventListener("scroll", aim, { passive: true });
 }
 
-function drop(view: EditorView, target: DragTarget, slot: Slot): void {
-  // The move is written from the file as it now is (source-move.ts).
-  flushPendingEdit((view.dom as HTMLElement & { editor?: Editor }).editor);
-  const before = view.state.doc;
-  const transaction = target.kind === "image"
-    ? (slot.drop.kind === "gap" ? moveInlineImage(view.state, target.position, slot.drop.pos) : null)
-    : moveRun(view.state, runAt(view.state, target.position), slot.drop);
-  if (!transaction) return;
-  view.dispatch(transaction);
-  const moved = transaction.getMeta(BLOCK_MOVE) as Parameters<typeof rememberMove>[2] | undefined;
-  if (moved) rememberMove(view.state.doc, before, moved);
+function drop(view: EditorView, target: DragTarget, slot: Slot, copy: boolean): void {
+  const editor = (view.dom as HTMLElement & { editor?: Editor }).editor!;
+  dispatchBlocks(editor, (state) => {
+    const transaction = target.kind === "image"
+      ? (slot.drop.kind === "gap" ? moveInlineImage(state, target.position, slot.drop.pos, copy) : null)
+      : moveRun(state, runAt(state, target.position), slot.drop, copy);
+    // What landed is selected as blocks, so the arrows go on from it.
+    return transaction && chooseBlock(transaction);
+  });
 }
 
 /**

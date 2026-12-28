@@ -1993,6 +1993,10 @@ msgstr "Add bibliography entry"
 msgid "Add block below"
 msgstr "Add block below"
 
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Add block below ({altKey}-click: above)"
+msgstr "Add block below ({altKey}-click: above)"
+
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 msgid "Add comment"
 msgstr "Add comment"
@@ -6518,6 +6522,10 @@ msgstr "Duplicate labels:"
 msgid "Duplicate the line"
 msgstr "Duplicate the line"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Duplicate the selected block"
+msgstr "Duplicate the selected block"
+
 #: src/papers/audit-messages.ts
 msgid "Duplicate title across bibliography files."
 msgstr "Duplicate title across bibliography files."
@@ -7138,6 +7146,10 @@ msgstr "Exporting…"
 #: src/project/citation-health.ts
 msgid "Expression of concern"
 msgstr "Expression of concern"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Extend the block selection"
+msgstr "Extend the block selection"
 
 #: src/project/manuscript-checklist.tsx
 #: src/trellis/trellis-header-tools.tsx
@@ -8225,6 +8237,14 @@ msgstr "history lines"
 #: src/platform/host-errors-project.ts
 msgid "History records cannot edit themselves."
 msgstr "History records cannot edit themselves."
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Hold while clicking + to add above"
+msgstr "Hold while clicking + to add above"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Hold while dragging a block to copy it"
+msgstr "Hold while dragging a block to copy it"
 
 #: src/settings/terminal-settings-pane.tsx
 msgid "Home folder"
@@ -15820,6 +15840,14 @@ msgstr "Select numbered list"
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Select task list"
 msgstr "Select task list"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Select the block"
+msgstr "Select the block"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Select the block above or below"
+msgstr "Select the block above or below"
 
 #: src/project/local-templates.tsx
 msgid "Select the compile root in the file list to continue."

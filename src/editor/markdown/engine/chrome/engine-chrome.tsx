@@ -9,6 +9,7 @@ import { Extension, type AnyExtension, type Editor } from "@tiptap/core";
 import type { PaperSummary } from "../../../../app-types";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
+import { BlockEscapeKey, BlockKeys } from "../block-keys";
 import { BlockSelectionKeymap } from "../block-selection";
 import { BlockControls, BlockMoveKeymap } from "./block-controls";
 import { BlockMarquee } from "./block-marquee";
@@ -58,6 +59,8 @@ export function chromeExtensions(chrome: Chrome): AnyExtension[] {
     findShortcuts(chrome.host),
     BlockMoveKeymap,
     BlockSelectionKeymap,
+    BlockKeys,
+    BlockEscapeKey,
     BlockMarquee,
     DrawnCaret,
     DrawnSelection,

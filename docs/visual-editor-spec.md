@@ -1824,6 +1824,20 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
   callout or fold the moved container may be rewritten by the serializer, as may the line of text
   an image is dragged out of.
 - Delete removes a node-selected block.
+- With ⌥ (Alt) held when a drag is let go, the blocks stay and a copy lands at the drop line.
+  ⌥-click on add-below adds the line above instead; above a list's first row it is a new first item.
+
+**R-CHR-5a: Blocks by the keyboard.**
+- Escape with a caret or text selection selects its block: the list item for the item's own line,
+  the quote or callout for its first line, a table for a cell. A menu, popup or drag that Escape
+  closes takes the key first, as does an input method composing. Escape again leaves for a caret.
+- While blocks are selected this way (or by a grip, a box or a drop), Up and Down select the block
+  above or below in the order drawn, Shift with them extends over siblings, and Enter puts the
+  caret at the end. A block the arrows walked onto from text is not yet selected as a block.
+- Mod-D copies the selected blocks or image under themselves; so does the grip menu's Duplicate.
+- A copy repeats the lines of what it copies: a table's padding and an HTML block's source are
+  written as they were, under the prefixes and markers of the place. Each copy is one undo step.
+  Inside a callout or fold written as a component, the serializer writes the copy.
 
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`; `src/editor/markdown/engine/block-controls-placement.test.tsx`; `src/editor/markdown/engine/block-drag.test.tsx`; `src/editor/markdown/engine/block-move.bounded.test.ts`.
 

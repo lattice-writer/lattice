@@ -320,6 +320,22 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   pointer-events: none;
 }
 .lx-md-drag-scope .lx-md-surface { padding: 0; }
+/* ⌥ held: the drop copies, said by the pointer and a + on the carried block. */
+.lx-md-editor[data-lx-item-copy][data-lx-item-dragging] .lx-md-surface,
+.lx-md-editor[data-lx-item-copy][data-lx-item-dragging] .lx-md-surface :is(p, span, li > div) { cursor: copy; }
+.lx-md-drag-scope[data-copy]::after {
+  content: "+";
+  position: absolute;
+  top: calc(0px - var(--space-2));
+  inset-inline-end: calc(0px - var(--space-2));
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--editor-selection-tint);
+  color: var(--surface-elevated);
+}
 .lx-md-drag-ghost {
   margin: 0;
   padding: var(--space-2) var(--space-4);

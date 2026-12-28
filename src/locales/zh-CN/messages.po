@@ -1993,6 +1993,10 @@ msgstr "添加文献"
 msgid "Add block below"
 msgstr "加一段"
 
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Add block below ({altKey}-click: above)"
+msgstr "加一段（按住 {altKey} 点击：加在上面）"
+
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 msgid "Add comment"
 msgstr "添加评论"
@@ -6518,6 +6522,10 @@ msgstr "重复标签："
 msgid "Duplicate the line"
 msgstr "复制本行"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Duplicate the selected block"
+msgstr "复制一份选中的块"
+
 #: src/papers/audit-messages.ts
 msgid "Duplicate title across bibliography files."
 msgstr "多个文献文件里有重复的标题"
@@ -7138,6 +7146,10 @@ msgstr "正在导出…"
 #: src/project/citation-health.ts
 msgid "Expression of concern"
 msgstr "关注声明"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Extend the block selection"
+msgstr "加选相邻的块"
 
 #: src/project/manuscript-checklist.tsx
 #: src/trellis/trellis-header-tools.tsx
@@ -8225,6 +8237,14 @@ msgstr "历史 行数 回滚 history lines"
 #: src/platform/host-errors-project.ts
 msgid "History records cannot edit themselves."
 msgstr "历史记录不能修改自身"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Hold while clicking + to add above"
+msgstr "按住再点 +：加在上面"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Hold while dragging a block to copy it"
+msgstr "按住拖动块：复制一份"
 
 #: src/settings/terminal-settings-pane.tsx
 msgid "Home folder"
@@ -15820,6 +15840,14 @@ msgstr "选中列表"
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Select task list"
 msgstr "选中清单"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Select the block"
+msgstr "选中当前块"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Select the block above or below"
+msgstr "选中上一个或下一个块"
 
 #: src/project/local-templates.tsx
 msgid "Select the compile root in the file list to continue."
