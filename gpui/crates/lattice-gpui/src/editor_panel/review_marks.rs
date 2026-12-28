@@ -298,6 +298,10 @@ impl EditorPanel {
                 } else {
                     hunk.from + text[hunk.from..].chars().next().map_or(1, char::len_utf8)
                 };
+                let change = (
+                    hunk.removed(base).to_string(),
+                    hunk.added(&text).to_string(),
+                );
                 cards.push((
                     hunk.from..end,
                     index,
