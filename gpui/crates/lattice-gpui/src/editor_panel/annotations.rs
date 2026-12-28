@@ -52,6 +52,10 @@ use crate::annotations::{
     model::{self, Intent, Status},
     store,
 };
+
+const MARKS: &str = "annotations";
+const DRAFT: &str = "annotation-draft";
+pub(crate) const PINS: &str = "annotation-pins";
 /// How long after the last keystroke the notes are placed again.
 const SETTLE: Duration = Duration::from_millis(300);
 

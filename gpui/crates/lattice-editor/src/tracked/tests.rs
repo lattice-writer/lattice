@@ -142,11 +142,14 @@ fn row(left: f32, right: f32, top: f32) -> Row {
 }
 
 fn extent(shape: &[Step]) -> (f32, f32) {
-    polygon(shape)
+    let (top, bottom) = polygon(shape)
         .iter()
         .fold((f32::MAX, f32::MIN), |(top, bottom), &(_, y)| {
             (top.min(y), bottom.max(y))
-        })
+        });
+    // The curves' arithmetic leaves a few millionths of a pixel.
+    let hundredth = |value: f32| (value * 100.).round() / 100.;
+    (hundredth(top), hundredth(bottom))
 }
 
 /// The ask (LATT-521): a saved note's mark leaves room around its text, 1.2
