@@ -19,8 +19,26 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `6e845551c`, the merge commit of fork PR [119](https://github.com/leo1oel/synara/pull/119) on `amp/lattice-v1.6.8-sync`.
-PR 119 is the only change over the previous pin `332c2eb13`.
+The current pin is `e4c02fe0d`, the merge commit of fork PR [121](https://github.com/leo1oel/synara/pull/121) on `amp/lattice-v1.6.8-sync`.
+It brings fork PRs [120](https://github.com/leo1oel/synara/pull/120) and 121 over the previous pin `6e845551c`.
+
+- **Composer buttons (PR 121):** in the light embed, Send, Stop and Resume are filled with Lattice's accent color (ink green by default, following the writer's choice) instead of near black.
+  Submitting an answer to the agent's question, ending a voice recording and sending a selection to a new chat look the same.
+  The dark embed and standalone Synara are unchanged.
+- **Test wait (PR 120):** the fork's streaming-follow browser test waits five seconds for its 140 paragraphs; nothing that ships changes.
+- **Range:** web app only; no `package.json`, lockfile, server, migration or protocol contract changed.
+- **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
+  The embed browser and server regressions pass at this pin, the streaming-follow tests among them.
+- **Staged size:** `pnpm size:report` passes, and the staged Synara runtime is 178.8 MB (178,823,491 bytes; 334 bytes more than at `6e845551c`).
+- **Packaged app:** in a notarized macOS package of this pin, with a Claude sign-in and a temporary project, Send, Stop and Resume are ink green in light and Send is unchanged in dark.
+  Stop ends the running turn and the chat takes a new message, the send button is not clipped with the panel narrowed or widened, and the service starts while another process holds port 3773.
+- **Carried over from `6e845551c`:** the rest of the [pin-change checklist](release-process.md#after-a-synara-pin-change) (the edited-files card, Restart agent, a queued message, holding the view while a reply grows) and the Windows installer and Linux AppImage builds were not repeated, since this pin changes only the button colors and a test.
+- **Not run:** the Agent panel in the classic Windows and Linux app was not looked at.
+
+**Fork size.** `git diff --shortstat 724cc93e4 e4c02fe0d` in the fork (upstream `v2.7.0`): 1146 files, +117,075 / −14,708 lines.
+
+Under it, `6e845551c` is the merge commit of fork PR [119](https://github.com/leo1oel/synara/pull/119).
+PR 119 is the only change over the pin before it, `332c2eb13`.
 
 - **Selected text (PR 119):** in the embed, selected text in replies, your own messages and the composer draws as the PDF and the visual Markdown editor draw it, a rounded blue block (`#3d7af2` at 35%, light and dark) that joins across paragraphs.
   The browser's own selection stays underneath, so copying and editing are unchanged, and text an input method is still composing is left to it.
@@ -38,8 +56,6 @@ PR 119 is the only change over the previous pin `332c2eb13`.
   Selected text in a reply and in the composer draws as rounded blue blocks in light and dark.
 - **Other platforms:** the Windows installer check and the Linux AppImage build passed.
 - **Not run:** the Agent panel in the classic Windows and Linux app was not looked at.
-
-**Fork size.** `git diff --shortstat 724cc93e4 6e845551c` in the fork (upstream `v2.7.0`): 1142 files, +116,987 / −14,702 lines.
 
 Under it, `332c2eb13` is the squash commit of fork PR [118](https://github.com/leo1oel/synara/pull/118) on `amp/lattice-v1.6.8-sync`.
 It brings fork PRs [117](https://github.com/leo1oel/synara/pull/117) and 118 over the previous pin `38ce33538`.
