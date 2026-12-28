@@ -310,7 +310,12 @@ impl Run {
 
         // Heard of with nothing changed, after the repository was made.
         fs::write(path, START)?;
-        cx.background_executor().timer(Duration::from_secs(1)).await;
+        self.real_time(
+            cx,
+            Duration::from_secs(1),
+            "the watcher sees the repository",
+        )
+        .await;
         git(root, &["merge", "--quiet", "--no-edit", "first"])?;
         let first = "# Plan\n\nAlpha.\n\none\n\nBeta.\n\ntwo\n\nGamma, theirs.\n";
         let alone =
@@ -337,7 +342,8 @@ impl Run {
         let both = "# Plan\n\nAlpha.\n\none\n\nBeta, theirs.\n\ntwo\n\nGamma, theirs.\n";
         let merged = self.tracked_base(cx, root, "moved.md", both).await;
         // Time for the watcher to hear of it too, and not to move it again.
-        cx.background_executor().timer(Duration::from_secs(1)).await;
+        self.real_time(cx, Duration::from_secs(1), "nothing may move it again")
+            .await;
         let once = self.tracked_base(cx, root, "moved.md", both).await
             && self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
         steps.check(
