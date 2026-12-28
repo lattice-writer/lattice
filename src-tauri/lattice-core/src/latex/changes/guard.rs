@@ -108,7 +108,9 @@ impl ChangesExports {
             .stdin(Stdio::null())
             .stdout(fs::File::create(&out)?)
             .stderr(fs::File::create(&err)?);
-        commands::in_new_process_group(&mut command);
+        // Every stop here is a kill, and the child must be under the limits and
+        // `cancel` as soon as it exists, so `spawn` may not wait on others.
+        commands::in_new_killable_process_group(&mut command);
         // Paths and options only, never a file's contents: where the writer
         // looks to see what ran (docs/logging.md).
         log::info!(target: "lattice::changes_pdf", "{name} starting: {}", shown(&command));
@@ -434,6 +436,36 @@ mod tests {
         let limits = Limits { time: Duration::from_secs(120), memory: 512 * 1024 * 1024 };
         let ran = exports.run(export, command, limits, &dir, "latexdiff").unwrap();
         assert!(matches!(ran, Ran::Stopped(Stop::OutOfMemory(_))));
+    }
+
+    /// Another child started at the same moment can hold a forking `spawn`
+    /// open for as long as it lives, out of reach of the limits and `cancel`.
+    /// `posix_spawn` runs no `atfork` handler, so the count shows which ran.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_export_s_child_is_started_without_forking() {
+        thread_local! {
+            static FORKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        }
+        extern "C" fn count() {
+            FORKS.set(FORKS.get() + 1);
+        }
+        // SAFETY: the handler only bumps the forking thread's own counter.
+        assert_eq!(unsafe { libc::pthread_atfork(Some(count), None, None) }, 0);
+        let dir = TempDir::new("guard-spawn");
+        let exports = ChangesExports::default();
+        let export = exports.begin();
+        // With a search path and a folder set, as latexdiff and latexmk are.
+        let mut command = commands::with_child_path(Command::new("/bin/sh"));
+        command.current_dir(&*dir).args(["-c", "true"]);
+        let ran = exports.run(export, command, ROOMY, &dir, "t").unwrap();
+        assert!(matches!(ran, Ran::Finished(output) if output.status.success()));
+        assert_eq!(FORKS.get(), 0, "the export's child was started by forking");
+
+        // The count does see a fork: the group that resets signals needs one.
+        let mut forked = Command::new("/usr/bin/true");
+        commands::in_new_process_group(&mut forked).status().unwrap();
+        assert_eq!(FORKS.get(), 1);
     }
 
     #[test]

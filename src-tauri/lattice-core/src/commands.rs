@@ -59,10 +59,10 @@ pub(crate) fn with_child_path(mut command: Command) -> Command {
 /// Start the child as the leader of a new process group, so everything it
 /// launches can be signalled together with `signal_process_group`.
 pub(crate) fn in_new_process_group(command: &mut Command) -> &mut Command {
+    in_new_killable_process_group(command);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt as _;
-        command.process_group(0);
         // The group is stopped with SIGTERM (`signal_process_group`), so it
         // must start able to receive it. A child inherits the spawning
         // thread's signal mask (std no longer clears it) and any signal its
@@ -82,6 +82,22 @@ pub(crate) fn in_new_process_group(command: &mut Command) -> &mut Command {
                 Ok(())
             });
         }
+    }
+    command
+}
+
+/// `in_new_process_group` for a group only ever stopped with `KILL_SIGNAL`,
+/// which no signal mask or ignored disposition holds off, so it needs no
+/// `pre_exec`. That matters on macOS: with one, std forks and reports back
+/// through a pipe it cannot create close-on-exec atomically, and a child
+/// another thread starts in that moment keeps `spawn` waiting until it exits.
+/// Without one std uses `posix_spawn`, as long as a command whose PATH was set
+/// names its program by path (`resolve`).
+pub(crate) fn in_new_killable_process_group(command: &mut Command) -> &mut Command {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
     }
     #[cfg(windows)]
     crate::platform_windows::configure(command);
