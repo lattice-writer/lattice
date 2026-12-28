@@ -477,6 +477,54 @@ fn a_paste_over_a_change_stays_with_it_by_the_buffers_edit() {
     );
 }
 
+/// Intent: only the Agent's changes wait, so what one wide edit of the writer's
+/// only carries along joins the original.
+#[test]
+fn a_wide_edit_over_a_change_keeps_the_writers_part() {
+    // Format document: one edit from the first indent to the last.
+    let base = "\\begin{itemize}\n\\item The cat sat.\n\\item It left.\n\\item Night fell.\n\\end{itemize}\n";
+    let seen = "\\begin{itemize}\n\\item The dog sat.\n\\item It left.\n\\item Night fell.\n\\end{itemize}\n";
+    let formatted = "\\begin{itemize}\n  \\item The dog sat.\n  \\item It left.\n  \\item Night fell.\n\\end{itemize}\n";
+    let from = seen.find("\\item").expect("the first item");
+    let to = seen.find("\\item Night").expect("the last item");
+    let format = Edit {
+        range: from..to,
+        insert: "  \\item The dog sat.\n  \\item It left.\n  ".into(),
+    };
+    let (based, _, run) = base_beside(base, seen, formatted, Some(vec![format]), None);
+    assert_eq!(
+        based,
+        "\\begin{itemize}\n  \\item The cat sat.\n  \\item It left.\n  \\item Night fell.\n\\end{itemize}\n"
+    );
+    // Typing on another line afterwards is the writer's too.
+    let mut typing = Typing::new(&based, formatted);
+    typing.run = run;
+    let texts = keys(formatted, "It left.", "", " It came back.");
+    assert_eq!(
+        typing.typed(texts),
+        "\\begin{itemize}\n  \\item The cat sat.\n  \\item It left. It came back.\n  \\item Night fell.\n\\end{itemize}\n"
+    );
+
+    // A line pasted again with another of its words changed.
+    let seen = "The dog sat. It was cold. Snow fell.\n";
+    let text = "The dog sat. It was cold. Rain fell.\n";
+    let pasted = Edit {
+        range: 0..seen.len() - 1,
+        insert: "The dog sat. It was cold. Rain fell.".into(),
+    };
+    assert_eq!(
+        base_beside(
+            "The cat sat. It was cold. Snow fell.\n",
+            seen,
+            text,
+            Some(vec![pasted]),
+            None
+        )
+        .0,
+        "The cat sat. It was cold. Rain fell.\n"
+    );
+}
+
 /// Intent: after another version of a file comes in, typing goes on as usual.
 #[test]
 fn a_run_of_typing_from_another_text_is_dropped() {

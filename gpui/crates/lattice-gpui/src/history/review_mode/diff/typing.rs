@@ -109,6 +109,44 @@ fn gives(seen: &str, made: &[Edit], text: &str) -> bool {
     seen.get(at..) == Some(rest)
 }
 
+/// The buffer's edits, none of them counted as inside a change or a run it only
+/// carries along: Format document, its undo and a paragraph pasted again are
+/// each one edit from the first difference to the last. `None` where such an
+/// edit also rewrites lines beyond them, which only the two texts tell apart.
+fn narrowed(
+    made: Vec<Edit>,
+    seen: &str,
+    waiting: &[Hunk],
+    run: Option<&TypingRun>,
+) -> Option<Vec<Edit>> {
+    let mut edits = Vec::with_capacity(made.len());
+    for mut edit in made {
+        let held: Vec<Range<usize>> = waiting
+            .iter()
+            .map(|hunk| hunk.from..hunk.to)
+            .filter(|range| !range.is_empty())
+            .chain(run.map(|run| run.range.clone()))
+            .filter(|range| edit.range.start < range.end && edit.range.end > range.start)
+            .collect();
+        if !held.is_empty() {
+            let (head, tail) = kept_ends(seen, &edit);
+            let cut = edit.range.start + head..edit.range.end - tail;
+            if held.iter().all(|r| cut.end < r.start || cut.start > r.end) {
+                edit.insert = edit.insert[head..edit.insert.len() - tail].to_string();
+                edit.range = cut;
+            } else if seen[cut.clone()].contains('\n')
+                && held.iter().any(|r| cut.start < r.start || cut.end > r.end)
+            {
+                return None;
+            }
+        }
+        if !edit.range.is_empty() || !edit.insert.is_empty() {
+            edits.push(edit);
+        }
+    }
+    Some(edits)
+}
+
 /// The base after the writer's own change from `seen` to `text`: what they did
 /// beside the waiting changes becomes part of it. What replaces text inside a
 /// waiting change leaves the base there as it was, so rejecting it still
@@ -147,6 +185,7 @@ pub fn base_beside(
     // punctuation a paste shares with its neighbours it replaced.
     let edits = made
         .filter(|made| gives(seen, made, text))
+        .and_then(|made| narrowed(made, seen, &waiting, run.as_ref()))
         .unwrap_or_else(|| guessed_edits(run.as_ref().map(|run| run.range.end), seen, text));
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
