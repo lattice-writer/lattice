@@ -1,7 +1,6 @@
 use super::*;
 use crate::papers::bundle::fetch_web_bundle;
 use crate::papers::library::read_paper;
-use crate::papers::pdf_byline::Byline;
 #[cfg(unix)]
 use crate::papers::test_support::{fake_raw_bibcite, tool_lock, ToolOverride};
 use crate::papers::test_support::{serve_once, TestProject};
