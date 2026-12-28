@@ -151,7 +151,13 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
 
   useEffect(() => {
     if (!layer) return;
+    let pointer = "";
     const onMove = (event: MouseEvent) => {
+      // A browser also sends mouseover when content is redrawn under a pointer at rest, as typing does; that one
+      // must not bring back the controls the edit put away.
+      const at = `${event.clientX},${event.clientY}`;
+      if (event.type === "mouseover" && at === pointer) return;
+      pointer = at;
       // An open menu keeps the controls it hangs from where they are.
       if (menuOpen.current || isItemDragging(editor.view) || !editor.isEditable) return;
       // A box being dragged over the blocks (block-marquee.ts) would have their controls flicker past it.

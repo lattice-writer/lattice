@@ -5,7 +5,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -185,5 +185,26 @@ describe("block controls placement (R-CHR-5)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Select block" }).parentElement!.style.top).toBe("100px"));
     pressGrip(screen.getByRole("button", { name: "Select block" }));
     expect((editor.state.selection as NodeSelection).node.type.name).toBe("blockquote");
+  });
+});
+
+// A bug: with the pointer resting on the page, typing redraws the blocks under it, the browser sends
+// mouseover where the pointer already is, and the controls came back after every keystroke.
+describe("block controls while typing with the pointer at rest", () => {
+  it("stay away until the pointer reaches another place, an HTML block's page included", async () => {
+    const { editor } = renderEditor('Notes on the demo\n\n<iframe src="https://example.com/demo" width="600" height="300"></iframe>');
+    const [paragraph, html] = [...surface().children] as HTMLElement[];
+    setRect(paragraph!, new DOMRect(100, 100, 600, 28));
+    setRect(html!, new DOMRect(100, 200, 600, 300));
+    fireEvent.mouseMove(paragraph!, { clientX: 150, clientY: 110 });
+    await screen.findByRole("button", { name: "Select block" });
+
+    act(() => editor.view.dispatch(editor.state.tr.insertText("s", 1)));
+    fireEvent.mouseOver(surface().children[0]!, { clientX: 150, clientY: 110 });
+    expect(screen.queryByRole("button", { name: "Select block" })).toBeNull();
+
+    // The page's own moves never reach the document: entering it is all the editor hears.
+    fireEvent.mouseOver(html!.querySelector("iframe")!, { clientX: 150, clientY: 260 });
+    expect((await screen.findByRole("button", { name: "Select block" })).parentElement!.style.top).toBe("200px");
   });
 });
