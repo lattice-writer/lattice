@@ -13,16 +13,19 @@
 //! this writes it to disk, a moment later so an Accept all or a run of
 //! accepts is one write. Files that are not open keep theirs only here.
 //!
-//! [`observe`] is told of every text a file is seen to hold, and by whom;
-//! [`decide`] accepts and rejects whole files; [`renames`] tells a rename from
-//! a deletion and a new file.
+//! [`observe`] is told of every text a file is seen to hold, and by whom
+//! ([`expect`] knows an MCP client's writes);
+//! [`decide`] accepts and rejects whole files; [`undo`] keeps rejections to
+//! take back; [`renames`] tells a rename from a deletion and a new file.
 //!
 //! One store per app, holding each project by its root, so every window and
 //! every editor on a project sees one tracking.
 
 mod decide;
+mod expect;
 mod observe;
 mod renames;
+mod undo;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -35,11 +38,15 @@ use futures::{FutureExt as _, channel::oneshot, future::Shared};
 use gpui::{
     App, AppContext as _, Context, Entity, EntityId, Global, SharedString, Task, WeakEntity,
 };
-use lattice_core::project::{self, Authorship, Tracking, Untracked};
+use lattice_core::{
+    git::bridge::Written,
+    project::{self, Authorship, Tracking, Untracked},
+};
 use lattice_i18n::t;
 
 pub use decide::Decision;
 pub use observe::{Change, Source, same_content};
+pub use undo::{Rejected, Rejection, take_back, undo_orphan};
 
 use super::diff;
 use crate::editor_panel::EditorPanel;
@@ -79,6 +86,13 @@ struct ProjectReview {
     /// When each file was last heard of: a read of the disk begun earlier
     /// than that is out of date.
     seen_at: HashMap<String, u64>,
+    /// When each file's text, base or state last changed: a decision is made
+    /// on the version its button showed.
+    versions: HashMap<String, u64>,
+    /// The rejections that can be taken back, oldest first.
+    rejections: Vec<Rejection>,
+    /// When anything was last typed or edited.
+    typed_at: u64,
     /// Which file on disk each path last was, to follow a rename.
     identities: HashMap<String, (u64, u64)>,
     /// Every file has been read since tracking was loaded, so no changes
@@ -104,7 +118,7 @@ struct ProjectReview {
 #[derive(Default)]
 pub struct ReviewModes {
     projects: HashMap<PathBuf, ProjectReview>,
-    expected: Vec<observe::Expected>,
+    expected: Vec<expect::Expected>,
     /// When the Agent panel's last turn ended in a project: a write it made
     /// is seen a moment later.
     turn_ended: HashMap<PathBuf, Instant>,
@@ -322,6 +336,7 @@ impl ReviewModes {
         review.decided.clear();
         review.seen_at.clear();
         review.identities.clear();
+        review.rejections.clear();
         review.scanned = false;
         review.head = None;
         review.head_at = 0;
@@ -556,8 +571,23 @@ impl ReviewModes {
             return;
         }
         review.bases.insert(path.to_string(), base);
+        self.bump(root, path);
         self.save_soon(root, path, true, cx);
         self.refresh(root, path, None, cx);
+    }
+
+    pub fn version(&self, root: &Path, path: &str) -> u64 {
+        self.project(root)
+            .and_then(|review| review.versions.get(path))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    fn bump(&mut self, root: &Path, path: &str) {
+        self.sequence += 1;
+        if let Some(review) = self.projects.get_mut(root) {
+            review.versions.insert(path.to_string(), self.sequence);
+        }
     }
 
     fn stamp(&mut self, root: &Path, path: &str) {
@@ -676,6 +706,8 @@ impl ReviewModes {
             self.rekey(root, from, to);
             self.stamp(root, from);
             self.stamp(root, to);
+            self.bump(root, from);
+            self.bump(root, to);
             let (move_root, from, to) = (root.to_path_buf(), from.clone(), to.clone());
             self.queued_write(
                 root,
@@ -741,9 +773,8 @@ impl ReviewModes {
         }
     }
 
-    /// A sync wrote a co-author's edits into `path`, which went from `before`
-    /// to `after` on disk, while no editor has it open: its base moves with
-    /// them. An open file's editor carries its own base forward.
+    /// A co-author's edits took `path` from `before` to `after` on disk: its
+    /// base moves with them. What the disk holds since is read as anyone's.
     pub fn advance(
         &mut self,
         root: &Path,
@@ -755,50 +786,37 @@ impl ReviewModes {
         let Some(base) = self.base_for(root, path) else {
             return;
         };
+        let (before, after) = (editor_text(before), editor_text(after));
         if before == after {
             return;
         }
-        let (base, _) = diff::base_after(&base, &editor_text(before), &editor_text(after));
-        self.observe(root, path, after, Source::Coauthor, cx);
+        let (base, _) = diff::base_after(&base, &before, &after);
+        if self.holds(root, path).as_deref() == Some(before.as_str()) {
+            self.observe(root, path, &after, Source::Coauthor, cx);
+        }
         self.set_base(root, path, base, cx);
+        self.reconcile(root, Some(vec![path.to_string()]), cx);
     }
 }
 
-/// Whether an Overleaf sync of `root` should read its files first, for
-/// [`after_sync`]: changes are tracked there.
-pub fn reviewing(root: &Path, cx: &App) -> bool {
-    try_store(cx).is_some_and(|store| store.read(cx).active(root))
-}
-
-/// Before an Overleaf sync, off the main thread: every tracked file's text
-/// on disk, for [`after_sync`] to tell what the sync brought.
-pub fn before_sync(root: &Path, reviewing: bool) -> Option<BTreeMap<String, String>> {
-    reviewing
-        .then(|| project::tracked_files(root).ok())
-        .flatten()
-        .map(|(texts, _)| texts)
-}
-
-/// After it: move the base of every file the sync pulled, merged or deleted
-/// with what came from Overleaf (`afterSync`), which is not the writer's to
+/// After an Overleaf sync: move the base of every file it pulled, merged or
+/// deleted by what it `written` (`afterSync`), which is not the writer's to
 /// review. A file that was not there before is the co-author's whole: it
 /// comes in as its base.
-pub fn after_sync(
-    root: &Path,
-    before: Option<BTreeMap<String, String>>,
-    paths: &[String],
-    cx: &mut App,
-) {
-    let (Some(before), Some(store)) = (before, try_store(cx)) else {
+pub fn after_sync(root: &Path, written: &Written, cx: &mut App) {
+    let Some(store) = try_store(cx) else {
         return;
     };
     store.update(cx, |store, cx| {
-        for path in paths {
-            match (before.get(path), project::tracked_text(root, path)) {
-                (Some(was), Some(now)) => store.advance(root, path, was, &now, cx),
-                (None, Some(now)) => store.set_base(root, path, editor_text(&now), cx),
+        for (path, (before, after)) in written {
+            match (before, after) {
+                (Some(before), Some(after)) => store.advance(root, path, before, after, cx),
+                (None, Some(after)) => {
+                    store.set_base(root, path, editor_text(after), cx);
+                    store.reconcile(root, Some(vec![path.clone()]), cx);
+                }
                 (_, None) if !root.join(path).exists() => store.forget(root, path, cx),
-                _ => {}
+                (_, None) => {}
             }
         }
     });

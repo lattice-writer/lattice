@@ -1,7 +1,8 @@
 //! Deciding on whole files, and taking a decision back. An open file that is
 //! being edited is decided in its editor (`editor_panel/review_marks/decide.rs`);
 //! the rest is written here, and only while each file still holds what was
-//! reviewed.
+//! reviewed. What was reviewed is what tracking last saw: deciding reads no
+//! file again.
 
 use std::path::Path;
 
@@ -43,26 +44,24 @@ impl ReviewModes {
     /// Accept all that waits in `paths`: the files stay as they are.
     pub fn accept(&mut self, root: &Path, paths: &[String], cx: &mut Context<Self>) {
         for path in paths {
-            if self.change(root, path) == Some(Change::Deleted) {
-                if !root.join(path).exists() {
-                    self.forget(root, path, cx);
-                }
+            if self.blocked(root, path).is_some() {
                 continue;
             }
-            let seen = self
+            if self.change(root, path) == Some(Change::Deleted) {
+                self.forget(root, path, cx);
+                continue;
+            }
+            let Some(text) = self
                 .authorship(root, path)
-                .map(|authorship| authorship.seen.clone());
-            let Some(text) = seen.or_else(|| project::tracked_text(root, path)) else {
+                .map(|authorship| authorship.seen.clone())
+            else {
                 continue;
             };
-            let text = editor_text(&text);
             self.stamp(root, path);
+            self.bump(root, path);
             let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
                 return;
             };
-            if review.blocked.contains_key(path) || review.excluded.contains(path) {
-                continue;
-            }
             review.authors.remove(path);
             review.bases.insert(path.clone(), text.clone());
             self.save_soon(root, path, true, cx);
@@ -76,14 +75,12 @@ impl ReviewModes {
             .iter()
             .filter_map(|path| {
                 let change = self.change(root, path)?;
-                let before = (change != Change::Deleted)
-                    .then(|| {
-                        let seen = self
-                            .authorship(root, path)
-                            .map(|authorship| authorship.seen.clone());
-                        seen.or_else(|| project::tracked_text(root, path))
-                    })
-                    .flatten();
+                let before = self.holds(root, path);
+                if self.blocked(root, path).is_some()
+                    || before.is_none() && change != Change::Deleted
+                {
+                    return None;
+                }
                 Some(Decision {
                     path: path.clone(),
                     before,
@@ -115,6 +112,16 @@ impl ReviewModes {
         decisions: Vec<Decision>,
         cx: &mut Context<Self>,
     ) -> Task<Vec<Decision>> {
+        // A write made after this one was asked for is newer than it.
+        let versions: Vec<(String, u64)> = decisions
+            .iter()
+            .map(|decision| (decision.path.clone(), self.version(root, &decision.path)))
+            .collect();
+        for decision in &decisions {
+            if let (Some(before), Some(after)) = (&decision.before, &decision.after) {
+                self.decided(root, &decision.path, before, after);
+            }
+        }
         let write_root = root.to_path_buf();
         let written = self.queued(
             root,
@@ -148,7 +155,16 @@ impl ReviewModes {
                     this.reconcile(&root, Some(paths), cx);
                 }
                 for decision in &done {
-                    this.wrote(&root, decision, cx);
+                    let path = &decision.path;
+                    let unchanged = versions
+                        .iter()
+                        .any(|(at, version)| at == path && *version == this.version(&root, path));
+                    let after = decision.after.as_deref().map(editor_text);
+                    if unchanged || this.holds(&root, path) == after {
+                        this.wrote(&root, decision, cx);
+                    } else {
+                        this.reconcile(&root, Some(vec![path.clone()]), cx);
+                    }
                 }
                 let paths: Vec<String> =
                     done.iter().map(|decision| decision.path.clone()).collect();
@@ -173,6 +189,7 @@ impl ReviewModes {
             // nothing behind.
             None if self.base_for(root, path).is_some() => {
                 self.set_authorship(root, path, decision.authors.clone(), cx);
+                self.bump(root, path);
                 if let Some(review) = self.projects.get_mut(root) {
                     review.changes.insert(path.clone(), Change::Deleted);
                 }

@@ -20,6 +20,9 @@ msgstr "已修改"
 msgid "Every changed file goes back to how it was, and new files move to the Trash."
 msgstr "每个改过的文件恢复原样，新文件移到废纸篓。"
 
+msgid "Files changed since they were listed. Check them again."
+msgstr "列出之后文件又有改动，请重新核对。"
+
 #: lattice-gpui/src/history/conflict_resolver.rs
 msgid "Incoming text"
 msgstr "传入的文字"
@@ -84,6 +87,9 @@ msgstr "{0} 个文件有改动"
 #: lattice-gpui/src/history/conflict_resolver.rs
 msgid "{name} removed this part."
 msgstr "{name} 删掉了这部分。"
+
+msgid "{path} changed since, so its rejection was not undone."
+msgstr "{path} 之后又有改动，没有撤销对它的拒绝。"
 
 #: lattice-gpui/src/host_errors/catalog.rs
 msgid "{path} is not a file whose changes are tracked."

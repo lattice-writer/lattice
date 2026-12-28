@@ -14,13 +14,17 @@
 //! hold the project's lease.
 
 use super::{
-    ensure_internal_ignored, git_command, git_output, git_run, has_head, identity_fallback,
-    is_repository, nul_separated, require_git, rev_parse, run_git,
+    committed_text, ensure_internal_ignored, git_command, git_output, git_run, has_head,
+    identity_fallback, is_repository, nul_separated, require_git, rev_parse, run_git,
 };
 use crate::commands;
 use base64::Engine;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
+
+/// Files a sync wrote, each with its text before and after (`None`: no file).
+pub type Written = BTreeMap<String, (Option<String>, Option<String>)>;
 
 /// The remote this sync owns. Named for what it is, so it cannot collide with
 /// a remote the writer set up themselves (`origin`, or `overleaf`).
@@ -29,6 +33,8 @@ const REMOTE: &str = "overleaf-git";
 /// What one sync moved.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
+    /// Each of `pulled` with its text before and after.
+    pub written: Written,
     /// Files the merge brought in, or changed.
     pub pulled: Vec<String>,
     /// Files in the commits that went up.
@@ -54,6 +60,17 @@ pub fn merge_open(root: &Path) -> bool {
 /// Files the open merge has not settled.
 pub fn unmerged(root: &Path) -> Result<Vec<String>, String> {
     names(root, &["diff", "-z", "--name-only", "--diff-filter=U"])
+}
+
+/// What `names` held at `from` (`None`: nothing yet) and hold at HEAD.
+fn written(root: &Path, from: Option<&str>, names: &[String]) -> Written {
+    names
+        .iter()
+        .map(|path| {
+            let before = from.and_then(|from| committed_text(root, from, path));
+            (path.clone(), (before, committed_text(root, "HEAD", path)))
+        })
+        .collect()
 }
 
 fn tracking_ref(branch: &str) -> String {
@@ -247,6 +264,7 @@ pub fn sync(root: &Path, url: &str, token: &str) -> Result<Outcome, String> {
             .unwrap_or_else(|_| branch.clone());
         git_run(root, &["checkout", "--quiet", "-B", &local, &remote])?;
         outcome.pulled = names(root, &["ls-tree", "-r", "-z", "--name-only", &remote])?;
+        outcome.written = written(root, None, &outcome.pulled);
         return Ok(outcome);
     }
 
@@ -263,6 +281,7 @@ pub fn sync(root: &Path, url: &str, token: &str) -> Result<Outcome, String> {
             return Ok(outcome);
         }
         outcome.pulled = names(root, &["diff", "-z", "--name-only", &before, "HEAD"])?;
+        outcome.written = written(root, Some(&before), &outcome.pulled);
     }
 
     let (ahead, _) = divergence(root, "HEAD", &remote)?;
@@ -306,7 +325,9 @@ pub fn finish_merge(root: &Path, url: &str, token: &str) -> Result<Outcome, Stri
         return Err(commands::stderr_or(&output, "git commit failed."));
     }
     let brought_in = names(root, &["diff", "-z", "--name-only", "HEAD^1", "HEAD"])?;
+    let resolved = written(root, Some("HEAD^1"), &brought_in);
     let mut outcome = sync(root, url, token)?;
+    outcome.written.extend(resolved);
     outcome.pulled.extend(brought_in);
     outcome.pulled.sort();
     outcome.pulled.dedup();

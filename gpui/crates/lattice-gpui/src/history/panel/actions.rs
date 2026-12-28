@@ -23,22 +23,6 @@ use super::HistoryPanel;
 /// Files a restore put back, each with its text now; none for one it removed.
 type Restored = Vec<(String, Option<String>)>;
 
-/// What `record` put back that still holds, so a write made since is not
-/// taken for it.
-fn reverted(root: &Path, record: lattice_core::project::TransactionRecord) -> Restored {
-    record
-        .changes
-        .into_iter()
-        .filter_map(|change| match &change.after {
-            Some(after) => {
-                let text = lattice_core::project::tracked_text(root, &change.path)?;
-                (text == *after).then_some((change.path, Some(text)))
-            }
-            None => (!root.join(&change.path).exists()).then_some((change.path, None)),
-        })
-        .collect()
-}
-
 impl HistoryPanel {
     /// Ask `question`, and on OK run `then` on the panel.
     pub(in crate::history) fn ask(
@@ -235,6 +219,12 @@ impl HistoryPanel {
                 let mut paths = this.reviewed_paths(cx);
                 this.run_restoring(
                     move |root| {
+                        // One already missing was not removed by this restore.
+                        let existed: Vec<String> = paths
+                            .iter()
+                            .filter(|path| root.join(path).exists())
+                            .cloned()
+                            .collect();
                         lattice_core::git::restore_project(root, &hash)?;
                         // What the restore brought back is followed too.
                         if let Ok((files, _)) = lattice_core::project::tracked_files(root) {
@@ -242,7 +232,8 @@ impl HistoryPanel {
                         }
                         paths.sort();
                         paths.dedup();
-                        let restored = lattice_core::git::restored_files(root, &hash, &paths);
+                        let mut restored = lattice_core::git::restored_files(root, &hash, &paths);
+                        restored.retain(|(path, text)| text.is_some() || existed.contains(path));
                         Ok((t!("Project restored.").into(), true, restored))
                     },
                     cx,
@@ -282,8 +273,14 @@ impl HistoryPanel {
                 let (id, only) = (id.clone(), only.clone());
                 let work_root = root.clone();
                 let run = cx.background_executor().spawn(async move {
-                    lattice_core::project::revert(&work_root, &id, only.as_deref())
-                        .map(|record| reverted(&work_root, record))
+                    // What the revert wrote, not the disk as it is by now.
+                    lattice_core::project::revert(&work_root, &id, only.as_deref()).map(|record| {
+                        record
+                            .changes
+                            .into_iter()
+                            .map(|change| (change.path, change.after))
+                            .collect::<Restored>()
+                    })
                 });
                 cx.spawn(async move |this, cx| {
                     let outcome = run.await;

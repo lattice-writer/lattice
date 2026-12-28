@@ -612,15 +612,13 @@ fn a_switch_moves_head_and_leaves_the_files_it_wrote_committed() {
     let (moved, switched) = head_move(&root).unwrap();
     assert!(switched && moved != committed);
     root.write("draft.md", "new\n");
-    let paths = ["notes.md", "draft.md"].map(String::from);
-    assert_eq!(paths_as_in(&root, "HEAD", &paths), ["notes.md"]);
-    // A restore of the first version brought the file back to it; a write
-    // over that afterwards is not the restore's.
+    let paths = ["notes.md", "draft.md", "paper.tex"].map(String::from);
+    // A restore brought the files to this version, whatever is written over
+    // them afterwards; one it lacks is reported only once it is gone.
+    root.write("notes.md", "edited\n");
+    assert_eq!(committed_text(&root, "HEAD", "notes.md").as_deref(), Some("one\n"));
     assert_eq!(
         restored_files(&root, "HEAD", &paths),
-        [("notes.md".to_string(), Some(fs::read_to_string(root.join("notes.md")).unwrap()))]
+        [("notes.md".to_string(), Some("one\n".to_string())), ("paper.tex".to_string(), None),]
     );
-    root.write("notes.md", "edited\n");
-    assert_eq!(paths_as_in(&root, "HEAD", &paths), Vec::<String>::new());
-    assert_eq!(restored_files(&root, "HEAD", &paths), []);
 }

@@ -2,11 +2,29 @@
 //! the tree lists as text up to 4 MB is tracked, the files on disk only ever
 //! hold the edited text, and nothing is left once tracking stops.
 
+use std::cell::RefCell;
 use std::fs;
 
 use super::*;
-use crate::project::review_mode::REVIEW_DIRECTORY;
+use crate::project::review_mode::{start_review, REVIEW_DIRECTORY};
 use crate::test_support::{symlink, TempDir};
+
+thread_local! {
+    static BETWEEN: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
+}
+
+/// Another program's write, landing between a decision's read and its change.
+pub(super) fn interleave() {
+    if let Some(write) = BETWEEN.with(|between| between.borrow_mut().take()) {
+        write();
+    }
+}
+
+fn then_writes(path: std::path::PathBuf, text: &'static str) {
+    BETWEEN.with(|between| {
+        *between.borrow_mut() = Some(Box::new(move || fs::write(path, text).unwrap()));
+    });
+}
 
 fn project(label: &str) -> TempDir {
     let root = TempDir::new(label);
@@ -82,7 +100,7 @@ fn a_renamed_folder_takes_its_bases_and_authors_along() {
     let root = project("tracking-rename");
     start_tracking(&root, false).unwrap();
     let mut authorship = Authorship::new("print(1)\n");
-    authorship.record(&[(6..7, "2".into())], Some(&Author::Agent));
+    authorship.record(&[(6..7, "2".into())], Some(&Author::Agent), false);
     save_authorship(&root, "scripts/plot.py", Some(&authorship)).unwrap();
 
     fs::rename(root.join("scripts"), root.join("code")).unwrap();
@@ -131,6 +149,27 @@ fn a_decision_leaves_a_file_written_since_the_review_as_it_is() {
     assert_eq!(read("main.tex"), "Made again.\n");
 }
 
+/// Intent: a write that lands while a decision is being made is kept, whether
+/// the decision would rewrite, make or trash the file.
+#[test]
+fn a_write_between_the_read_and_the_change_is_kept() {
+    let root = project("tracking-interleaved");
+    start_tracking(&root, false).unwrap();
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+
+    then_writes(root.join("notes.md"), "Later.\n");
+    assert!(replace_tracked(&root, "notes.md", Some("# Notes\n"), Some("# Old\n")).is_err());
+    assert_eq!(read("notes.md"), "Later.\n");
+
+    then_writes(root.join("made.md"), "Theirs.\n");
+    assert!(replace_tracked(&root, "made.md", None, Some("Ours.\n")).is_err());
+    assert_eq!(read("made.md"), "Theirs.\n");
+
+    then_writes(root.join("main.tex"), "Kept.\n");
+    assert!(replace_tracked(&root, "main.tex", Some("Hello.\n"), None).is_err());
+    assert_eq!(read("main.tex"), "Kept.\n");
+}
+
 #[test]
 fn a_deletion_is_put_back_and_its_base_and_new_files_are_forgotten_on_accept() {
     let root = project("tracking-new-deleted");
@@ -139,12 +178,21 @@ fn a_deletion_is_put_back_and_its_base_and_new_files_are_forgotten_on_accept() {
     replace_tracked(&root, "notes.md", None, Some("# Notes\n")).unwrap();
     assert_eq!(fs::read_to_string(root.join("notes.md")).unwrap(), "# Notes\n");
 
+    let mut authorship = Authorship::new("# Notes\n");
+    authorship.deleted = Some(Author::Agent);
+    save_authorship(&root, "notes.md", Some(&authorship)).unwrap();
+    assert_eq!(
+        load_tracking(&root).unwrap().unwrap().authors["notes.md"].everyone(),
+        [Author::Agent]
+    );
+
     fs::remove_file(root.join("notes.md")).unwrap();
     remove_tracked_base(&root, "notes.md").unwrap();
     root.write("new.md", "New.\n");
     save_tracked_base(&root, "new.md", "New.\n").unwrap();
     let loaded = load_tracking(&root).unwrap().unwrap();
     assert_eq!(paths(&loaded), ["main.tex", "new.md", "scripts/plot.py"]);
+    assert!(loaded.authors.is_empty());
 }
 
 #[test]
@@ -155,6 +203,7 @@ fn a_file_of_four_mebibytes_is_tracked_and_one_byte_more_is_not() {
     let started = start_tracking(&root, false).unwrap();
     assert!(started.bases.contains_key("edge.txt"));
     assert!(started.excluded.contains("over.txt"));
+    assert_eq!(find_tracked(&root, "edge.txt"), Found::Text("x".repeat(4_194_304)));
     // Grown past it after its base was taken: not deletable as if gone.
     root.write("edge.txt", "x".repeat(4_194_305));
     assert_eq!(find_tracked(&root, "edge.txt"), Found::Untracked(Untracked::TooLarge));
@@ -171,6 +220,11 @@ fn private_copies_stay_to_tracked_files_inside_the_project() {
     root.write("target/a.bib", "@misc{a}\n");
     let started = start_tracking(&root, false).unwrap();
     assert_eq!(paths(&started), ["main.tex", "notes.md", "scripts/plot.py"]);
+    // Not even copied, and not read by the classic app as made since.
+    assert!(!root.join(".research/review/base/.hidden").exists());
+    assert!(!root.join(".research/review/base/target").exists());
+    assert!(started.excluded.contains(".hidden/a.tex"));
+    assert!(started.excluded.contains("target/a.bib"));
 
     let outside = TempDir::new("tracking-outside-target");
     let base = root.join(".research/review/base/scripts");
@@ -178,4 +232,14 @@ fn private_copies_stay_to_tracked_files_inside_the_project() {
     symlink(&*outside, &base).unwrap();
     assert!(save_tracked_base(&root, "scripts/plot.py", "x").is_err());
     assert!(!outside.join("plot.py").exists());
+
+    // Nor is a linked review folder switched or removed through.
+    let kept = TempDir::new("tracking-outside-review");
+    let state = fs::read_to_string(root.join(".research/review/review.json")).unwrap();
+    kept.write("review/review.json", &state);
+    fs::remove_dir_all(root.join(".research")).unwrap();
+    symlink(&*kept, root.join(".research")).unwrap();
+    assert!(set_tracking_automatic(&root, true).is_err());
+    assert!(stop_tracking(&root).is_err());
+    assert_eq!(fs::read_to_string(kept.join("review/review.json")).unwrap(), state);
 }

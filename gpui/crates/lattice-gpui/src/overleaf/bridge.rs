@@ -741,19 +741,15 @@ impl OverleafBridge {
         self.whole_files.sync_started(&run_live);
         let observed = options.observed_remote_version;
         let finish = options.finish_merge;
-        let reviewing = crate::history::review_mode::store::reviewing(&root, cx);
         let run = cx.background_spawn(async move {
-            // Track changes reads the files the sync may change, first.
-            let reviewed = crate::history::review_mode::store::before_sync(&run_root, reviewing);
-            let result = if finish {
+            if finish {
                 sync::finish_merge(&run_root)
             } else {
                 sync::sync(&run_root, &run_live, observed, entities)
-            };
-            (result, reviewed)
+            }
         });
         self.sync_task = Some(cx.spawn(async move |this, cx| {
-            let ((result, expired), reviewed) = run.await;
+            let (result, expired) = run.await;
             this.update(cx, |this, cx| {
                 this.syncing = false;
                 this.after_sync_documents(result.is_ok(), cx);
@@ -771,15 +767,7 @@ impl OverleafBridge {
                 match result {
                     Ok(result) => {
                         this.version_read = Some(Instant::now());
-                        let brought = [
-                            result.pulled.clone(),
-                            result.merged.clone(),
-                            result.deleted_local.clone(),
-                        ]
-                        .concat();
-                        crate::history::review_mode::store::after_sync(
-                            &root, reviewed, &brought, cx,
-                        );
+                        crate::history::review_mode::store::after_sync(&root, &result.written, cx);
                         this.synced(root, result, options, cx)
                     }
                     Err(error) => this.failed(error, options, cx),

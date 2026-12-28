@@ -120,12 +120,18 @@ impl EditorPanel {
                 self.page_draft_refused("undo", cx)
             }
             MarkdownEvent::Draft(event) => self.on_page_draft(event, window, cx),
-            MarkdownEvent::Undo => self
-                .editor
-                .update(cx, |editor, cx| editor.undo(&Undo, window, cx)),
-            MarkdownEvent::Redo => self
-                .editor
-                .update(cx, |editor, cx| editor.redo(&Redo, window, cx)),
+            MarkdownEvent::Undo => {
+                if !self.review_undo(cx) {
+                    self.editor
+                        .update(cx, |editor, cx| editor.undo(&Undo, window, cx));
+                }
+            }
+            MarkdownEvent::Redo => {
+                if !self.review_redo(cx) {
+                    self.editor
+                        .update(cx, |editor, cx| editor.redo(&Redo, window, cx));
+                }
+            }
             MarkdownEvent::ViewInSource(offset) => self.view_in_source(*offset, window, cx),
             MarkdownEvent::OpenPath(path) => {
                 cx.emit(EditorPanelEvent::OpenFile { path: path.clone() })

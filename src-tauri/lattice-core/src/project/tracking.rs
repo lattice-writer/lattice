@@ -10,14 +10,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write as _};
 use std::path::{Component, Path};
 
+use chrono::Utc;
 use serde::Serialize;
 
 use super::paths::{relative_to, safe_path, validate_transaction_path};
 use super::review_mode::{
-    is_reviewable_path, read_state, review_base_directory, review_excluded, start_review,
+    is_reviewable_path, read_state, review_base_directory, review_excluded, reviewable_files,
     stop_review, write_state, ReviewState, REVIEW_DIRECTORY,
 };
 use super::tree::{
@@ -35,6 +36,8 @@ pub const LARGEST_TRACKED_FILE: u64 = 4 * 1024 * 1024;
 
 const BASE_DIRECTORY: &str = ".research/review/base";
 const AUTHORS_DIRECTORY: &str = ".research/review/authors";
+/// Where a file on its way to the Trash is looked at once more.
+const HELD_DIRECTORY: &str = ".research/review/held";
 const REVIEW_OFF: &str = "Review mode is off in this project.";
 
 /// Why a file has no tracked changes.
@@ -168,21 +171,80 @@ pub fn replace_tracked(
         }
     };
     if current.as_deref().map(breaks_normalized) != expected.map(breaks_normalized) {
-        return Err(format!("{path} changed after it was reviewed, so it was left as it is."));
+        return Err(changed_since(path));
     }
-    let Some(next) = next else {
-        return match current {
-            Some(_) => super::editor_images::to_trash(&safe_path(root, path)?),
-            None => Ok(()),
+    // What was read may be written over at any moment from here: each change
+    // below looks again at the point where it takes effect.
+    #[cfg(test)]
+    tests::interleave();
+    match (current, next) {
+        (None, None) => Ok(()),
+        (Some(current), None) => trash_reviewed(root, path, &current),
+        (None, Some(next)) => {
+            create_new(&safe_path(root, path)?, next.as_bytes()).map_err(|error| {
+                if error.kind() == ErrorKind::AlreadyExists {
+                    changed_since(path)
+                } else {
+                    err(error)
+                }
+            })?;
+            crate::bib_turn_guard::note_write(root, path);
+            Ok(())
+        }
+        (Some(current), Some(next)) => {
+            let crlf = current.contains("\r\n")
+                && current.matches('\n').count() == current.matches("\r\n").count();
+            let next = breaks_normalized(next);
+            let next = if crlf { next.replace('\n', "\r\n") } else { next };
+            let path = path.to_string();
+            super::history::apply_editor_transaction(root, path, next, None, Some(current))?;
+            Ok(())
+        }
+    }
+}
+
+fn changed_since(path: &str) -> String {
+    format!("{path} changed after it was reviewed, so it was left as it is.")
+}
+
+/// Write a file only where there is none.
+fn create_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::OpenOptions::new().write(true).create_new(true).open(path)?.write_all(bytes)
+}
+
+/// Move `path` to the Trash if it still holds `reviewed`. It is moved aside
+/// first, so what goes is what was compared and a later write to `path` makes
+/// a new file rather than following the old one into the Trash.
+fn trash_reviewed(root: &Path, path: &str, reviewed: &str) -> Result<(), String> {
+    contained(root)?;
+    let source = safe_path(root, path)?;
+    let folder = root.join(HELD_DIRECTORY).join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&folder).map_err(err)?;
+    let held = folder.join(source.file_name().unwrap_or_default());
+    fs::rename(&source, &held).map_err(err)?;
+    let found = fs::read(&held).map_err(err)?;
+    let result =
+        if breaks_normalized(&String::from_utf8_lossy(&found)) == breaks_normalized(reviewed) {
+            super::editor_images::to_trash(&held)
+                .map(|()| crate::bib_turn_guard::note_write(root, path))
+        } else {
+            Err(changed_since(path))
         };
-    };
-    let crlf = current.as_deref().is_some_and(|text| {
-        text.contains("\r\n") && text.matches('\n').count() == text.matches("\r\n").count()
-    });
-    let next = breaks_normalized(next);
-    let next = if crlf { next.replace('\n', "\r\n") } else { next };
-    super::history::apply_editor_transaction(root, path.to_string(), next, None, current)?;
-    Ok(())
+    if held.exists() {
+        // Put back, unless a newer file has taken the name.
+        let held_bytes = fs::read(&held).map_err(err)?;
+        match create_new(&source, &held_bytes) {
+            Ok(()) => fs::remove_file(&held).map_err(err)?,
+            Err(_) => {
+                return Err(format!("{path} changed; its earlier text is in {}.", held.display()))
+            }
+        }
+    }
+    let _ = fs::remove_dir(&folder);
+    result
 }
 
 /// Every trackable file's text, and the other files the tree lists.
@@ -206,9 +268,17 @@ pub fn tracked_files(root: &Path) -> Result<(BTreeMap<String, String>, BTreeSet<
     Ok((texts, others))
 }
 
+/// Every file the tree lists, unread; which of them are tracked is
+/// [`find_tracked`]'s to say.
+pub fn listed_files(root: &Path) -> Result<Vec<String>, String> {
+    let nodes = scan_tree(root, TreeView::Project)?;
+    Ok(tree_files(&nodes).into_iter().map(|node| node.path.clone()).collect())
+}
+
 /// Refuse a private folder that a link would take outside the project.
 fn contained(root: &Path) -> Result<(), String> {
-    for folder in [".research", REVIEW_DIRECTORY, BASE_DIRECTORY, AUTHORS_DIRECTORY] {
+    for folder in [".research", REVIEW_DIRECTORY, BASE_DIRECTORY, AUTHORS_DIRECTORY, HELD_DIRECTORY]
+    {
         if fs::symlink_metadata(root.join(folder)).is_ok_and(|found| found.file_type().is_symlink())
         {
             return Err("Symbolic links cannot be used for project file operations.".to_string());
@@ -223,11 +293,22 @@ fn write_private(root: &Path, folder: &str, path: &str, text: &str) -> Result<()
 
 /// Turn tracking on: every trackable file as it is on disk becomes its base.
 pub fn start_tracking(root: &Path, automatic: bool) -> Result<Tracking, String> {
-    // The paper's files first, through the classic rule, which also writes
-    // the state the classic app reads.
     contained(root)?;
-    start_review(root)?;
-    complete(root, automatic)?;
+    stop_review(root)?;
+    let (texts, others) = tracked_files(root)?;
+    // The classic app reads a paper file with neither a base nor a place on
+    // this list as made since, and offers to remove it.
+    let (classic, mut excluded) = reviewable_files(root, true)?;
+    excluded.extend(classic.into_keys().filter(|path| !texts.contains_key(path)));
+    for (path, text) in &texts {
+        write_private(root, BASE_DIRECTORY, path, text)?;
+    }
+    let skipped = others.into_iter().filter(|path| !excluded.contains(path)).collect();
+    let started_at = Utc::now().to_rfc3339();
+    write_state(
+        root,
+        &ReviewState { started_at, excluded, tracks_text: true, automatic, skipped },
+    )?;
     load_tracking(root)?.ok_or_else(|| REVIEW_OFF.to_string())
 }
 
@@ -316,6 +397,7 @@ pub fn set_tracking_automatic(root: &Path, automatic: bool) -> Result<(), String
         return Err(REVIEW_OFF.to_string());
     };
     state.automatic = automatic;
+    contained(root)?;
     write_state(root, &state)
 }
 
@@ -393,6 +475,7 @@ pub fn save_authorship(
 /// Turn tracking off: bases, authors and the marked PDF are deleted and the
 /// project's files stay as they are.
 pub fn stop_tracking(root: &Path) -> Result<(), String> {
+    contained(root)?;
     stop_review(root)
 }
 

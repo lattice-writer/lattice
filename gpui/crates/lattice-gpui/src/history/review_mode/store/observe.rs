@@ -2,7 +2,7 @@
 //! editor types, what a page edits, and what turns up on disk.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -17,11 +17,6 @@ use crate::history::review_mode::diff;
 /// How long after the Agent's turn ends a disk write is still its own: the
 /// watcher reports it a moment later.
 const TURN_TAIL: Duration = Duration::from_secs(2);
-/// How long a write an MCP client announced is waited for.
-const EXPECTED_FOR: Duration = Duration::from_secs(10);
-/// How long after a page tool answered its edit is still on its way.
-const PAGE_TAIL: Duration = Duration::from_secs(1);
-
 /// What waits for review in a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -35,6 +30,8 @@ pub enum Change {
 pub enum Source {
     /// Typed or edited in the source.
     Typed,
+    /// Put there by the source editor's undo history.
+    Undone,
     /// A board's, sheet's or deck's own page, which holds the writer's edits
     /// and the Agent's tools' alike.
     Page,
@@ -61,45 +58,6 @@ struct Switch {
     brought: Vec<String>,
     /// Not in it.
     removed: Vec<String>,
-}
-
-/// What an edit took out and put in, wherever in the text it was.
-type Delta = Vec<(String, String)>;
-
-fn delta(before: &str, after: &str) -> Delta {
-    diff::edits_between(before, after)
-        .into_iter()
-        .map(|edit| (before[edit.range].to_string(), edit.insert))
-        .collect()
-}
-
-/// A write an MCP client is about to make.
-pub(super) struct Expected {
-    token: u64,
-    root: PathBuf,
-    path: String,
-    /// None when the client edits a page, whose text is not known ahead.
-    text: Option<(String, Delta)>,
-    by: String,
-    until: Instant,
-}
-
-impl Expected {
-    pub(super) fn is_in(&self, root: &Path) -> bool {
-        self.root == root
-    }
-
-    /// Whether what `source` saw, `seen` made `text`, is this write. What the
-    /// writer typed is never anyone else's.
-    fn covers(&self, seen: &str, text: &str, source: Source) -> bool {
-        match (&self.text, source) {
-            (None, Source::Page | Source::Disk) => true,
-            // Merged with unsaved typing, the text differs but the edit does
-            // not.
-            (Some((after, edit)), Source::Disk) => after == text || *edit == delta(seen, text),
-            _ => false,
-        }
-    }
 }
 
 /// A board's elements carry counters that a resave changes without the
@@ -174,53 +132,9 @@ impl ReviewModes {
             None => review.authors.remove(path),
         };
         self.stamp(root, path);
+        self.bump(root, path);
         self.save_soon(root, path, false, cx);
         cx.notify();
-    }
-
-    /// An MCP client named `by` is about to write `path`, as `text` if it
-    /// says. The number names the announcement, for [`Self::expect_ended`].
-    pub fn expect(&mut self, root: &Path, path: &str, text: Option<&str>, by: &str) -> u64 {
-        let now = Instant::now();
-        self.expected.retain(|expected| expected.until > now);
-        self.sequence += 1;
-        let seen = self
-            .on(root)
-            .and_then(|review| {
-                let known = review.authors.get(path).map(|authors| &authors.seen);
-                known.or_else(|| review.bases.get(path))
-            })
-            .map_or("", String::as_str);
-        let text = text.map(|text| {
-            let text = editor_text(text);
-            let edit = delta(seen, &text);
-            (text, edit)
-        });
-        // A write that changes nothing is nobody's.
-        if text.as_ref().is_none_or(|(_, edit)| !edit.is_empty()) {
-            self.expected.push(Expected {
-                token: self.sequence,
-                root: root.to_path_buf(),
-                path: path.to_string(),
-                text,
-                by: by.to_string(),
-                until: now + EXPECTED_FOR,
-            });
-        }
-        self.sequence
-    }
-
-    /// The call announced as `token` answered: a failed one wrote nothing.
-    pub fn expect_ended(&mut self, token: u64, wrote: bool) {
-        if !wrote {
-            self.expected.retain(|expected| expected.token != token);
-        } else if let Some(expected) = self
-            .expected
-            .iter_mut()
-            .find(|expected| expected.token == token && expected.text.is_none())
-        {
-            expected.until = expected.until.min(Instant::now() + PAGE_TAIL);
-        }
     }
 
     /// History restored these files: each is now that version's, or gone
@@ -249,6 +163,7 @@ impl ReviewModes {
         review.excluded.remove(path);
         review.blocked.remove(path);
         review.bases.insert(path.to_string(), text.to_string());
+        self.bump(root, path);
         self.save_soon(root, path, true, cx);
         self.refresh(root, path, Some(text), cx);
     }
@@ -256,23 +171,6 @@ impl ReviewModes {
     /// The Agent panel's turn in `root` ended.
     pub fn turn_ended(&mut self, root: &Path) {
         self.turn_ended.insert(root.to_path_buf(), Instant::now());
-    }
-
-    fn announced(
-        &mut self,
-        root: &Path,
-        path: &str,
-        seen: &str,
-        text: &str,
-        source: Source,
-    ) -> Option<Author> {
-        let at = self.expected.iter().position(|expected| {
-            expected.until > Instant::now()
-                && expected.root == root
-                && expected.path == path
-                && expected.covers(seen, text, source)
-        })?;
-        Some(Author::Client(self.expected.remove(at).by))
     }
 
     fn agent_writing(&self, root: &Path, cx: &App) -> bool {
@@ -301,7 +199,7 @@ impl ReviewModes {
         }
         let based = review.bases.contains_key(path);
         if text.len() as u64 > project::LARGEST_TRACKED_FILE {
-            if based {
+            if based || review.changes.contains_key(path) {
                 self.block(root, path, Untracked::TooLarge, cx);
             }
             return;
@@ -317,6 +215,10 @@ impl ReviewModes {
             self.refresh(root, path, Some(&text), cx);
             return;
         }
+        let edited = matches!(source, Source::Typed | Source::Page | Source::Undone)
+            && seen
+                .as_ref()
+                .is_none_or(|seen| !same_content(path, seen, &text));
         let new = seen.is_none();
         let seen = seen.unwrap_or_default();
         let author = match source {
@@ -325,7 +227,7 @@ impl ReviewModes {
             _ => Some(
                 self.announced(root, path, &seen, &text, source)
                     .unwrap_or_else(|| match source {
-                        Source::Typed => Author::You,
+                        Source::Typed | Source::Undone => Author::You,
                         Source::Page if !self.agent_writing(root, cx) => Author::You,
                         Source::Disk if !self.agent_writing(root, cx) => Author::Outside,
                         _ => Author::Agent,
@@ -340,9 +242,21 @@ impl ReviewModes {
         if new && edits.is_empty() {
             edits.push((0..0, String::new()));
         }
+        // With the setting off, tracking it started takes on nothing new and
+        // only holds what already waits.
+        let off = !self.marking && author.is_some();
+        let calling = self.page_call(root, path);
+        if edited {
+            self.sequence += 1;
+        }
+        self.bump(root, path);
+        let sequence = self.sequence;
         let Some(review) = self.projects.get_mut(root) else {
             return;
         };
+        if edited {
+            review.typed_at = sequence;
+        }
         let deciding = source == Source::Decision
             || review.decided.get(path).is_some_and(|decided| {
                 decided.iter().any(|(before, after)| {
@@ -351,7 +265,8 @@ impl ReviewModes {
             });
         // For the Agent's changes alone, what the writer types is part of
         // what they are reviewed against.
-        let accepted = review.automatic && author == Some(Author::You) && !deciding;
+        let accepted =
+            review.automatic && !deciding && !calling && (author == Some(Author::You) || off);
         if accepted {
             let base = match review.bases.get(path) {
                 Some(base) => diff::base_after(base, &seen, &text).0,
@@ -364,16 +279,21 @@ impl ReviewModes {
             .entry(path.to_string())
             .or_insert_with(|| Authorship::new(seen));
         authorship.deleted = None;
-        authorship.record(&edits, author.as_ref().filter(|_| !accepted));
+        authorship.record(
+            &edits,
+            author.as_ref().filter(|_| !accepted),
+            source == Source::Undone,
+        );
         self.save_soon(root, path, accepted, cx);
         self.refresh(root, path, Some(&text), cx);
     }
 
+    /// What waits in `path` stays listed, but cannot be shown or decided.
     fn block(&mut self, root: &Path, path: &str, reason: Untracked, cx: &mut Context<Self>) {
         if let Some(review) = self.projects.get_mut(root)
             && review.blocked.insert(path.to_string(), reason) != Some(reason)
         {
-            review.changes.remove(path);
+            self.bump(root, path);
             cx.notify();
         }
     }
@@ -422,7 +342,6 @@ impl ReviewModes {
             }
         }
         cx.notify();
-        self.settle_off(root, cx);
     }
 
     /// Drop all that is known of `path`: its deletion stands, or a new file
@@ -441,6 +360,7 @@ impl ReviewModes {
         if !known {
             return;
         }
+        self.bump(root, path);
         cx.notify();
         let (gone_root, gone) = (root.to_path_buf(), path.to_string());
         self.queued_write(
@@ -448,7 +368,6 @@ impl ReviewModes {
             move || project::remove_tracked_base(&gone_root, &gone),
             cx,
         );
-        self.settle_off(root, cx);
     }
 
     /// The writer deleted `paths` (files or folders) in Lattice. For the
@@ -482,18 +401,12 @@ impl ReviewModes {
             return;
         };
         let generation = review.generation;
-        let known: Vec<String> = review
-            .bases
-            .keys()
-            .chain(review.changes.keys())
-            .cloned()
-            .collect();
-        let head = review.head.clone();
-        let read_root = root.to_path_buf();
-        let read = cx.background_executor().spawn(async move {
-            let all = paths.is_none();
-            let mut candidates: BTreeSet<String> = match &paths {
-                Some(paths) => paths
+        let all = paths.is_none();
+        let known = review.bases.keys().chain(review.changes.keys()).cloned();
+        let mut candidates: BTreeSet<String> = match &paths {
+            Some(paths) => {
+                let known: Vec<String> = known.collect();
+                paths
                     .iter()
                     .flat_map(|changed| {
                         let folder = format!("{changed}/");
@@ -503,9 +416,22 @@ impl ReviewModes {
                             .cloned()
                             .chain([changed.clone()])
                     })
-                    .collect(),
-                None => known.iter().cloned().collect(),
-            };
+                    .collect()
+            }
+            None => known.collect(),
+        };
+        // What the batch is compared with, to ask Git only when a file differs.
+        let seen: HashMap<String, String> = if all {
+            HashMap::new()
+        } else {
+            candidates
+                .iter()
+                .filter_map(|path| Some((path.clone(), self.holds(root, path)?)))
+                .collect()
+        };
+        let head = review.head.clone();
+        let read_root = root.to_path_buf();
+        let read = cx.background_executor().spawn(async move {
             // A folder that appeared may be all the watcher names.
             let folders: Vec<String> = candidates
                 .iter()
@@ -513,24 +439,30 @@ impl ReviewModes {
                 .map(|path| format!("{path}/"))
                 .collect();
             if (all || !folders.is_empty())
-                && let Ok((texts, _)) = project::tracked_files(&read_root)
+                && let Ok(files) = project::listed_files(&read_root)
             {
                 candidates.extend(
-                    texts.into_keys().filter(|path| {
+                    files.into_iter().filter(|path| {
                         all || folders.iter().any(|folder| path.starts_with(folder))
                     }),
                 );
             }
             let reads: Vec<Read> = candidates
                 .into_iter()
-                .filter(|path| !read_root.join(path).is_dir())
                 .map(|path| Read {
                     found: project::find_tracked(&read_root, &path),
                     identity: project::file_identity(&read_root, &path),
                     path,
                 })
                 .collect();
-            let moved = lattice_core::git::head_move(&read_root);
+            let differs = all
+                || reads.iter().any(|read| match &read.found {
+                    Found::Text(text) => seen.get(&read.path) != Some(&editor_text(text)),
+                    _ => seen.contains_key(&read.path),
+                });
+            let moved = differs
+                .then(|| lattice_core::git::head_move(&read_root))
+                .flatten();
             let commit = |entry: &str| entry.split(' ').next().unwrap_or_default().to_string();
             let switch = match (&head, &moved) {
                 (Some(old), Some((new, true))) if old != new => {
@@ -538,14 +470,28 @@ impl ReviewModes {
                     let (old, new) = (commit(old), commit(new));
                     let changed =
                         lattice_core::git::paths_changed(&read_root, &old, &new, false, &paths);
-                    Switch {
-                        brought: lattice_core::git::paths_as_in(&read_root, &new, &changed),
+                    // Against what was read, not the disk as it is by now.
+                    let brought = reads
+                        .iter()
+                        .filter(|read| changed.contains(&read.path))
+                        .filter_map(|read| {
+                            let Found::Text(text) = &read.found else {
+                                return None;
+                            };
+                            let committed =
+                                lattice_core::git::committed_text(&read_root, &new, &read.path)?;
+                            (editor_text(&committed) == editor_text(text))
+                                .then(|| read.path.clone())
+                        })
+                        .collect();
+                    Some(Switch {
+                        brought,
                         removed: lattice_core::git::paths_changed(
                             &read_root, &old, &new, true, &paths,
                         ),
-                    }
+                    })
                 }
-                _ => Switch::default(),
+                _ => None,
             };
             (reads, moved.map(|(entry, _)| entry), switch)
         });
@@ -556,17 +502,27 @@ impl ReviewModes {
                 if this.on(&root).map(|review| review.generation) != Some(generation) {
                     return;
                 }
+                // A switch rewrites files this batch may not name: all are
+                // read against it before HEAD is taken as seen.
+                if switch.is_some() && !all {
+                    this.reconcile(&root, None, cx);
+                    return;
+                }
                 if let Some(review) = this.projects.get_mut(&root)
+                    && head.is_some()
                     && issued > review.head_at
                 {
                     review.head = head;
                     review.head_at = issued;
                 }
-                this.take(&root, reads, &switch, issued, cx);
-                if all && let Some(review) = this.projects.get_mut(&root) {
-                    review.scanned = true;
+                this.take(&root, reads, &switch.unwrap_or_default(), issued, cx);
+                // The first full read says whether anything waits at all.
+                if all
+                    && let Some(review) = this.projects.get_mut(&root)
+                    && !std::mem::replace(&mut review.scanned, true)
+                {
+                    this.settle_off(&root, cx);
                 }
-                this.settle_off(&root, cx);
             })
             .ok();
         })
@@ -618,10 +574,9 @@ impl ReviewModes {
                         self.observe(root, &path, &text, Source::Disk, cx);
                     }
                 }
-                Found::Untracked(reason) if based => self.block(root, &path, reason, cx),
-                Found::Untracked(_) => {
-                    if review.changes.contains_key(&path) {
-                        self.forget(root, &path, cx);
+                Found::Untracked(reason) => {
+                    if based || review.changes.contains_key(&path) {
+                        self.block(root, &path, reason, cx);
                     }
                 }
                 Found::Absent if based && !switch.removed.contains(&path) => {
@@ -648,6 +603,11 @@ impl ReviewModes {
         let by = self
             .announced(root, path, "", "", Source::Disk)
             .unwrap_or(by);
+        if !self.marking && self.automatic(root) {
+            self.forget(root, path, cx);
+            return;
+        }
+        self.bump(root, path);
         let Some(review) = self.projects.get_mut(root) else {
             return;
         };
@@ -684,7 +644,11 @@ impl ReviewModes {
         };
         let gone: Vec<renames::File> = reads
             .iter()
-            .filter(|read| read.found == Found::Absent && review.bases.contains_key(&read.path))
+            .filter(|read| {
+                read.found == Found::Absent
+                    && (review.bases.contains_key(&read.path)
+                        || review.changes.get(&read.path) == Some(&Change::New))
+            })
             .map(|read| read.path.as_str())
             .chain(waiting(Change::Deleted))
             .map(|path| renames::File {

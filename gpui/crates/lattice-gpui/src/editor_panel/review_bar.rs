@@ -85,7 +85,8 @@ impl EditorPanel {
         let icons_only = width <= ICONS_ONLY;
         let dot_only = width <= DOT_ONLY;
         // A new file is decided whole, though no change in it is marked.
-        let none = state.count == 0 && !state.new;
+        let unavailable = self.review_unavailable(cx);
+        let none = unavailable.is_some() || state.count == 0 && !state.new;
         let nowhere = state.count == 0 && state.files == 0;
         let at_change = state.index.is_some();
         // A reject rewrites written text, which a timed draft holds still.
@@ -128,13 +129,8 @@ impl EditorPanel {
                     .into_any_element()
             }
         };
-        let count = if let Some(reason) = self.review_unavailable(cx) {
-            SharedString::from(match reason {
-                Untracked::TooLarge => t!("Not tracked: over 4 MB"),
-                Untracked::NotText => t!("Not tracked: not a text file"),
-                Untracked::Hidden => t!("Not tracked: a build or hidden file"),
-                Untracked::Link => t!("Not tracked: a link"),
-            })
+        let count = if let Some(reason) = unavailable {
+            untracked_label(reason)
         } else if state.new {
             SharedString::from(tc!("a file with tracked changes", "New file"))
         } else if state.count == 0 {
@@ -337,6 +333,17 @@ impl EditorPanel {
             }));
         Some(bar.into_any_element())
     }
+}
+
+/// Why a file's changes cannot be shown or decided.
+pub(super) fn untracked_label(reason: Untracked) -> SharedString {
+    match reason {
+        Untracked::TooLarge => t!("Not tracked: over 4 MB"),
+        Untracked::NotText => t!("Not tracked: not a text file"),
+        Untracked::Hidden => t!("Not tracked: a build or hidden file"),
+        Untracked::Link => t!("Not tracked: a link"),
+    }
+    .into()
 }
 
 /// A button's click handler.

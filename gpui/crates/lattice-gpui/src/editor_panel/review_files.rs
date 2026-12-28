@@ -8,7 +8,7 @@ use gpui::{
 use lattice_i18n::{t, tc};
 use lattice_ui::{ActiveLattice as _, Icon, components::Button};
 
-use super::{EditorPanel, EditorPanelEvent, review_marks::names};
+use super::{EditorPanel, EditorPanelEvent, review_bar::untracked_label, review_marks::names};
 use crate::history::review_mode::store::{self, Change};
 
 /// The list scrolls past this height.
@@ -20,20 +20,31 @@ impl EditorPanel {
         let files =
             store::try_store(cx).map_or_else(Vec::new, |store| store.read(cx).changes(&root));
         let palette = cx.palette().clone();
-        let all: Vec<String> = files.iter().map(|(path, _)| path.clone()).collect();
+        // Each button acts on the version it was drawn from.
+        let version = |path: &str| {
+            store::try_store(cx).map_or(0, |store| store.read(cx).version(&root, path))
+        };
+        let all: Vec<(String, u64)> = files
+            .iter()
+            .map(|(path, _)| (path.clone(), version(path)))
+            .collect();
         let rows = files
             .into_iter()
             .enumerate()
             .map(|(index, (path, change))| {
-                let kind: SharedString = match change {
-                    Change::Edited => tc!("a file with tracked changes", "Edited").into(),
-                    Change::New => tc!("a file with tracked changes", "New file").into(),
-                    Change::Deleted => tc!("a file with tracked changes", "Deleted").into(),
+                let blocked =
+                    store::try_store(cx).and_then(|store| store.read(cx).blocked(&root, &path));
+                let kind: SharedString = match (blocked, change) {
+                    (Some(reason), _) => untracked_label(reason),
+                    (None, Change::Edited) => tc!("a file with tracked changes", "Edited").into(),
+                    (None, Change::New) => tc!("a file with tracked changes", "New file").into(),
+                    (None, Change::Deleted) => tc!("a file with tracked changes", "Deleted").into(),
                 };
                 let authors = store::try_store(cx)
                     .map_or_else(Vec::new, |store| store.read(cx).file_authors(&root, &path));
                 let open = path.clone();
-                let (accepted, rejected) = (path.clone(), path.clone());
+                let accepted = all[index].clone();
+                let rejected = accepted.clone();
                 div()
                     .flex()
                     .items_center()
@@ -61,6 +72,7 @@ impl EditorPanel {
                         Button::new(("review-file-accept", index), t!("Accept"))
                             .ghost()
                             .compact()
+                            .disabled(blocked.is_some())
                             .on_click(cx.listener(move |panel, _, window, cx| {
                                 panel.review_files(vec![accepted.clone()], true, window, cx)
                             })),
@@ -69,6 +81,7 @@ impl EditorPanel {
                         Button::new(("review-file-reject", index), t!("Reject"))
                             .ghost()
                             .compact()
+                            .disabled(blocked.is_some())
                             .on_click(cx.listener(move |panel, _, window, cx| {
                                 panel.review_files(vec![rejected.clone()], false, window, cx)
                             })),
@@ -112,7 +125,7 @@ impl EditorPanel {
                             .compact()
                             .icon(Icon::LIST_X)
                             .on_click(move |_, _, cx| {
-                                let (this, paths) = (this.clone(), all.clone());
+                                let (this, shown) = (this.clone(), all.clone());
                                 crate::confirm::ask(
                                     crate::confirm::Confirm::new(t!(
                                         "Reject all changes in the project?"
@@ -124,7 +137,7 @@ impl EditorPanel {
                                     .on_confirm(
                                         move |window, cx| {
                                             this.update(cx, |panel, cx| {
-                                                panel.review_files(paths.clone(), false, window, cx)
+                                                panel.review_files(shown.clone(), false, window, cx)
                                             })
                                             .ok();
                                         },

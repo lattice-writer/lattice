@@ -58,8 +58,11 @@ impl Authorship {
 
     /// `edits` turned `seen` into its new text: each replaces a range of
     /// `seen`, in order, none overlapping. With no `author` (a co-author's
-    /// edit, which is not reviewed) the spans only move.
-    pub fn record(&mut self, edits: &[(Range<usize>, String)], author: Option<&Author>) {
+    /// edit, which is not reviewed) the spans only move. `undoes` says the
+    /// edit came from the editor's undo history, not from typing.
+    pub fn record(
+        &mut self, edits: &[(Range<usize>, String)], author: Option<&Author>, undoes: bool,
+    ) {
         if edits.is_empty() {
             return;
         }
@@ -70,10 +73,10 @@ impl Authorship {
             self.apply(range.clone(), insert.len(), author);
         }
         self.join();
-        // Only the writer's own edits undo: anyone else writing an earlier
-        // text back is a change of theirs.
+        // An earlier text typed again, or written back by anyone else, is a
+        // new change: only an undo puts the old names back.
         let undone = self.earlier.iter().rev().find(|(seen, _)| *seen == self.seen);
-        if let (Some(Author::You), Some((_, touches))) = (author, undone) {
+        if let (true, Some((_, touches))) = (undoes, undone) {
             self.touches = touches.clone();
         }
         self.earlier.push(before);

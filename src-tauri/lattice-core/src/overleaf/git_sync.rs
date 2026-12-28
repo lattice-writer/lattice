@@ -89,6 +89,7 @@ fn reported(
     state.last_sync = Some(now_iso());
     save_state(root, &state)?;
     Ok(OverleafSyncResult {
+        written: outcome.written,
         pulled: outcome.pulled,
         pushed: outcome.pushed,
         conflicts: outcome.conflicts.into_iter().map(|path| conflict(root, path)).collect(),

@@ -1,22 +1,23 @@
 //! Accepting and rejecting whole files from an editor, and taking both back
 //! with ⌘Z.
 //!
-//! Zed's undo history holds the text's transactions alone, so each decision
-//! remembers where that history stood when it was made: ⌘Z takes the decision
-//! back while it still stands there (nothing typed or undone since), and hands
-//! the key to the editor otherwise. A board, sheet or deck has no such
-//! history, so its place is the text the decision left.
+//! An accept is this editor's own step. Zed's undo history holds the text's
+//! transactions alone, so the step remembers where that history stood when it
+//! was made: ⌘Z takes the decision back while it still stands there, and
+//! hands the key to the editor otherwise. A rejection is kept by the store
+//! (`store/undo.rs`), since it can outlive the editor that made it.
 
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{Context, Div, Focusable as _, InteractiveElement as _, Window};
 use language::TransactionId;
 use lattice_core::project::Authorship;
+use lattice_i18n::t;
 
 use super::EditorPanel;
 use crate::history::review_mode::{
     diff,
-    store::{self, Change, Decision},
+    store::{self, Change, Rejected, Rejection, Source},
 };
 
 #[derive(Clone)]
@@ -25,30 +26,15 @@ enum Anchor {
     Page(String),
 }
 
-/// A decision, as an undo step.
+/// An accept, as an undo step: the base before and after it, and who had
+/// written the changes.
 #[derive(Clone)]
-pub(super) enum Step {
-    /// The base before and after an accept, and who had written the changes.
-    Accept {
-        before: String,
-        after: String,
-        authors: Option<Authorship>,
-        at: Anchor,
-    },
-    /// Files a rejection wrote. `own` is this editor's text, which its own
-    /// history also has to take back.
-    Reject {
-        done: Rc<RefCell<Rejected>>,
-        at: Anchor,
-        own: bool,
-    },
-}
-
-#[derive(Default)]
-pub(super) struct Rejected {
-    decisions: Vec<Decision>,
-    /// Writes not yet made: ⌘Z waits for them.
-    waiting: usize,
+pub(super) struct Accepted {
+    before: String,
+    after: String,
+    authors: Option<Authorship>,
+    at: Anchor,
+    seq: u64,
 }
 
 impl EditorPanel {
@@ -73,14 +59,15 @@ impl EditorPanel {
             .map(|entry| entry.transaction_id())
     }
 
-    /// Put `next` in place of the text, if it still is `expected`.
+    /// Put `next` in place of the text, if it still holds `expected`.
     fn review_write(&mut self, expected: &str, next: &str, cx: &mut Context<Self>) -> bool {
-        if self.review_text(cx) != expected {
+        let now = self.review_text(cx);
+        if !store::same_content(&self.relative, expected, &now) {
             return false;
         }
         let root = self.project_root(cx);
         store::store(cx).update(cx, |store, _| {
-            store.decided(&root, &self.relative, expected, next)
+            store.decided(&root, &self.relative, &now, next)
         });
         // A page merges an outside text into its own, which would keep what
         // is being taken out: it is given the text to show instead.
@@ -89,7 +76,7 @@ impl EditorPanel {
                 document.replace_source(next.to_string(), cx)
             });
         }
-        let edits = diff::edits_between(expected, next);
+        let edits = diff::edits_between(&now, next);
         self.buffer.update(cx, |buffer, cx| {
             buffer.edit(
                 edits.into_iter().map(|edit| (edit.range, edit.insert)),
@@ -97,24 +84,45 @@ impl EditorPanel {
                 cx,
             );
         });
+        // Told now, so what comes next acts on the text as decided.
+        self.review_seen(next, Source::Decision, cx);
         self.recompute_review(cx);
         true
     }
 
-    /// Accept or reject all that waits in `paths`, whole files: an open one
-    /// in its editor, the rest on disk.
+    /// Accept or reject all that waits in the files listed, each at the
+    /// version the writer was shown: if one has moved on, nothing is decided.
     pub(in crate::editor_panel) fn review_files(
         &mut self,
-        paths: Vec<String>,
+        shown: Vec<(String, u64)>,
         accept: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(store) = store::try_store(cx) else {
+            return;
+        };
+        let root = self.project_root(cx);
+        let moved_on =
+            |(path, version): &(String, u64)| store.read(cx).version(&root, path) != *version;
+        if shown.iter().any(moved_on) {
+            self.review_outdated(cx);
+            return;
+        }
+        let paths = shown.into_iter().map(|(path, _)| path).collect();
         if accept {
             self.review_accept_paths(paths, cx);
         } else {
             self.review_reject_paths(paths, window, cx);
         }
+    }
+
+    fn review_outdated(&mut self, cx: &mut Context<Self>) {
+        let root = self.project_root(cx);
+        let notice = t!("Files changed since they were listed. Check them again.");
+        store::store(cx).update(cx, |store, cx| {
+            store.set_notice(&root, Some(notice.into()), cx)
+        });
     }
 
     fn review_accept_paths(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
@@ -155,7 +163,7 @@ impl EditorPanel {
         let done = Rc::new(RefCell::new(Rejected::default()));
         let mut own = false;
         let mut closed = Vec::new();
-        for mut decision in store.read(cx).rejections(&root, &paths) {
+        for decision in store.read(cx).rejections(&root, &paths) {
             let here = decision.path == self.relative;
             let editor = open
                 .iter()
@@ -163,26 +171,23 @@ impl EditorPanel {
                 .map(|(_, editor)| editor.clone());
             let change = store.read(cx).change(&root, &decision.path);
             if change == Some(Change::Edited)
-                && let Some(after) = decision.after.clone()
+                && (here || editor.is_some())
+                && let (Some(before), Some(after)) = (&decision.before, &decision.after)
             {
-                if here {
-                    let before = self.review_text(cx);
+                let written = match &editor {
+                    Some(editor) if !here => {
+                        editor.update(cx, |editor, cx| editor.review_write(before, after, cx))
+                    }
+                    _ => self.review_write(before, after, cx),
+                };
+                if written {
                     // The source editor's own history takes this one back.
-                    own = self.review_write(&before, &after, cx) && self.structured.is_none();
-                    if !own {
-                        decision.before = Some(before);
-                        done.borrow_mut().decisions.push(decision);
-                    }
-                    continue;
+                    own |= here && self.structured.is_none();
+                    done.borrow_mut().decisions.push(decision);
+                } else {
+                    self.review_outdated(cx);
                 }
-                if let Some(editor) = editor {
-                    let before = editor.read(cx).review_text(cx);
-                    if editor.update(cx, |editor, cx| editor.review_write(&before, &after, cx)) {
-                        decision.before = Some(before);
-                        done.borrow_mut().decisions.push(decision);
-                    }
-                    continue;
-                }
+                continue;
             }
             // What is typed in a new file is saved first, so the Trash holds
             // it too.
@@ -235,8 +240,16 @@ impl EditorPanel {
             done.waiting > 0 || !done.decisions.is_empty()
         };
         if waits {
-            let at = self.review_anchor(cx);
-            self.review_marks.undo.push(Step::Reject { done, at, own });
+            let at = self.structured.is_none().then(|| self.undo_top(cx));
+            let rejection = Rejection {
+                origin: self.relative.clone(),
+                editor: cx.entity_id(),
+                at,
+                own,
+                made: done,
+                seq: store.update(cx, |store, _| store.next_sequence()),
+            };
+            store.update(cx, |store, _| store.remember(&root, rejection));
             self.review_marks.redo.clear();
         }
         if let Some(focus) = self
@@ -299,11 +312,13 @@ impl EditorPanel {
             .authorship(&root, &self.relative)
             .cloned();
         let at = self.review_anchor(cx);
-        self.review_marks.undo.push(Step::Accept {
+        let seq = store::store(cx).update(cx, |store, _| store.next_sequence());
+        self.review_marks.undo.push(Accepted {
             before,
             after: base.clone(),
             authors,
             at,
+            seq,
         });
         self.review_marks.redo.clear();
         self.store_review_base(base, cx);
@@ -313,101 +328,107 @@ impl EditorPanel {
     /// ⌘Z: take back the last decision, while nothing was typed or undone
     /// since it. False hands the key to the editor.
     pub(in crate::editor_panel) fn review_undo(&mut self, cx: &mut Context<Self>) -> bool {
-        match self.review_marks.undo.last().cloned() {
-            Some(Step::Accept {
-                before,
-                after,
-                authors,
-                at,
-            }) => {
-                if !self.review_stands_at(&at, cx)
-                    || self.review_marks.base.as_deref() != Some(after.as_str())
-                {
-                    return false;
-                }
-                if let Some(step) = self.review_marks.undo.pop() {
-                    self.review_marks.redo.push(step);
-                }
-                let root = self.project_root(cx);
-                store::store(cx).update(cx, |store, cx| {
-                    store.set_authorship(&root, &self.relative, authors, cx)
-                });
-                self.store_review_base(before, cx);
-                self.recompute_review(cx);
-                true
-            }
-            Some(Step::Reject { done, at, own }) => {
-                if !self.review_stands_at(&at, cx) {
-                    return false;
-                }
-                if done.borrow().waiting > 0 {
-                    return true;
-                }
-                self.review_marks.undo.pop();
-                let decisions = std::mem::take(&mut done.borrow_mut().decisions);
-                self.review_take_back(decisions, cx);
-                // With no rejection of this editor's own to undo, the key is
-                // used.
-                !own
-            }
-            None => false,
-        }
-    }
-
-    fn review_take_back(&mut self, decisions: Vec<Decision>, cx: &mut Context<Self>) {
         let Some(store) = store::try_store(cx) else {
-            return;
+            return false;
         };
         let root = self.project_root(cx);
-        let open = store.read(cx).editors_in(&root, Some(cx.entity_id()), cx);
-        let mut closed = Vec::new();
+        let here = (self.relative.as_str(), cx.entity_id());
+        let rejection = store.read(cx).latest_rejection(&root, Some(here), cx);
+        let accepted = self.review_marks.undo.last().map(|accept| accept.seq);
+        rejection
+            .filter(|rejection| accepted.is_none_or(|seq| rejection.seq > seq))
+            .and_then(|rejection| self.review_undo_rejection(rejection, cx))
+            .unwrap_or_else(|| self.review_undo_accept(cx))
+    }
+
+    fn review_undo_accept(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(accept) = self.review_marks.undo.last().cloned() else {
+            return false;
+        };
+        if !self.review_stands_at(&accept.at, cx)
+            || self.review_marks.base.as_deref() != Some(accept.after.as_str())
+        {
+            return false;
+        }
+        self.review_marks.undo.pop();
+        self.review_marks.redo.push(accept.clone());
+        let root = self.project_root(cx);
+        store::store(cx).update(cx, |store, cx| {
+            store.set_authorship(&root, &self.relative, accept.authors, cx)
+        });
+        self.store_review_base(accept.before, cx);
+        self.recompute_review(cx);
+        true
+    }
+
+    /// Whether the key was used; none when this rejection cannot be taken
+    /// back from here as things are.
+    fn review_undo_rejection(
+        &mut self,
+        rejection: Rejection,
+        cx: &mut Context<Self>,
+    ) -> Option<bool> {
+        let store = store::try_store(cx)?;
+        let root = self.project_root(cx);
+        let same = rejection.editor == cx.entity_id() && rejection.origin == self.relative;
+        let stands = match &rejection.at {
+            Some(at) if same => self.undo_top(cx) == *at,
+            _ => store.read(cx).untouched_since(&root, rejection.seq),
+        };
+        if !stands {
+            return None;
+        }
+        let made = rejection.made.borrow();
+        if made.waiting > 0 {
+            return Some(true);
+        }
+        let held = made
+            .decisions
+            .iter()
+            .all(|one| store.read(cx).still_holds(&root, one));
+        if made.decisions.is_empty() || !held {
+            return None;
+        }
+        let decisions = made.decisions.clone();
+        drop(made);
+        store.update(cx, |store, _| store.drop_rejection(&root, rejection.seq));
+        // This editor's own history takes its text back.
+        let native = rejection.own && same;
+        let mut rest = Vec::new();
         for decision in decisions {
+            if decision.path != self.relative {
+                rest.push(decision);
+                continue;
+            }
             let back = decision.reversed();
-            let editor = open
-                .iter()
-                .find(|(open, _)| *open == back.path)
-                .map(|(_, editor)| editor.clone());
-            let here = back.path == self.relative;
-            let written = match (&back.before, &back.after) {
-                (Some(before), Some(after)) if here => Some(self.review_write(before, after, cx)),
-                (Some(before), Some(after)) => editor.map(|editor| {
-                    editor.update(cx, |editor, cx| editor.review_write(before, after, cx))
-                }),
-                _ => None,
-            };
-            match written {
-                Some(true) => store.update(cx, |store, cx| {
-                    store.set_authorship(&root, &back.path, back.authors, cx)
-                }),
-                // Edited since: the later text stays.
-                Some(false) => {}
-                None => closed.push(back),
+            match (&back.before, &back.after) {
+                (Some(before), Some(after)) => {
+                    if native || self.review_write(before, after, cx) {
+                        store.update(cx, |store, cx| {
+                            store.set_authorship(&root, &back.path, back.authors, cx)
+                        });
+                    }
+                }
+                _ => rest.push(decision),
             }
         }
-        if !closed.is_empty() {
-            store
-                .update(cx, |store, cx| store.write(&root, closed, cx))
-                .detach();
-        }
+        store::take_back(&root, rest, Some(cx.entity_id()), cx);
+        Some(!native)
     }
 
     /// ⇧⌘Z: make the accept taken back again, while the text is as it was.
     pub(in crate::editor_panel) fn review_redo(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(Step::Accept {
-            before, after, at, ..
-        }) = self.review_marks.redo.last().cloned()
-        else {
+        let Some(accept) = self.review_marks.redo.last().cloned() else {
             return false;
         };
-        if !self.review_stands_at(&at, cx)
-            || self.review_marks.base.as_deref() != Some(before.as_str())
+        if !self.review_stands_at(&accept.at, cx)
+            || self.review_marks.base.as_deref() != Some(accept.before.as_str())
         {
             return false;
         }
-        if let Some(step) = self.review_marks.redo.pop() {
-            self.review_marks.undo.push(step);
-        }
-        self.store_review_base(after, cx);
+        self.review_marks.redo.pop();
+        self.review_marks.undo.push(accept.clone());
+        self.store_review_base(accept.after, cx);
         self.recompute_review(cx);
         true
     }

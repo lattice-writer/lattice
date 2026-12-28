@@ -83,7 +83,7 @@ pub(super) fn read_state(root: &Path) -> Result<Option<ReviewState>, String> {
 /// Every reviewable file under `directory`, by path relative to it, and the
 /// ones left out (too big, or not text); `skip_research` leaves out Lattice's
 /// own folder.
-fn reviewable_files(
+pub(super) fn reviewable_files(
     directory: &Path, skip_research: bool,
 ) -> Result<(BTreeMap<String, String>, Vec<String>), String> {
     let mut files = BTreeMap::new();

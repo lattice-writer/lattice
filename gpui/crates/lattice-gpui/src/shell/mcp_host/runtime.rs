@@ -574,26 +574,12 @@ fn answer(
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
             action @ (Action::CreateDocument { .. } | Action::DocumentTool { .. }) => {
-                // Only the calls that change the document; a read announces no
-                // write.
-                let writes = match &action {
-                    Action::CreateDocument { path } => Some(path),
-                    Action::DocumentTool { path, action, .. } => {
-                        (!action.contains("list") && !action.contains("read")).then_some(path)
-                    }
-                    _ => None,
-                };
-                let announced = writes.map(|path| {
-                    cx.update(|cx| {
-                        review_store::store(cx)
-                            .update(cx, |store, _| store.expect(&site.root, path, None, &who))
-                    })
-                });
+                let agent = who.clone();
                 let work = match windows.get(&site.window) {
                     Some((shell, handle)) => cx.update(|cx| {
                         cx.update_window(*handle, |_, window, cx| {
                             shell.update(cx, |shell, cx| {
-                                shell.mcp_document(&site.root, action, window, cx)
+                                shell.mcp_document(&site.root, action, agent, window, cx)
                             })
                         })
                         .unwrap_or_else(|_| Task::ready(Err("That window is gone.".to_string())))
@@ -601,16 +587,9 @@ fn answer(
                     None => Task::ready(Err("That window is gone.".to_string())),
                 };
                 cx.spawn(async move |cx| {
-                    let outcome = work.await;
-                    if let Some(token) = announced {
-                        cx.update(|cx| {
-                            review_store::store(cx)
-                                .update(cx, |store, _| store.expect_ended(token, outcome.is_ok()))
-                        });
-                    }
-                    let value = match &outcome {
-                        Ok(result) => protocol::tool_result(result),
-                        Err(reason) => protocol::tool_error(reason),
+                    let value = match work.await {
+                        Ok(result) => protocol::tool_result(&result),
+                        Err(reason) => protocol::tool_error(&reason),
                     };
                     log_call(cx, &who, &tool, touched.as_deref(), &value);
                     let _ = reply.send(Some(protocol::response(id, value)));
@@ -652,7 +631,7 @@ fn answer(
                     if let (Some(token), Err(_)) = (announced, &outcome) {
                         cx.update(|cx| {
                             review_store::store(cx)
-                                .update(cx, |store, _| store.expect_ended(token, false))
+                                .update(cx, |store, cx| store.expect_ended(token, false, cx))
                         });
                     }
                     let value = match &outcome {

@@ -149,6 +149,15 @@ pub fn sync_prefetched(
     Ok(result)
 }
 
+/// Note a write for [`OverleafSyncResult::written`]; a file that is not text
+/// has no tracked changes to move.
+fn record(written: &mut Written, path: &str, before: Option<&Vec<u8>>, after: Option<&Vec<u8>>) {
+    let text = |bytes: Option<&Vec<u8>>| bytes.map(|bytes| String::from_utf8(bytes.clone()));
+    if let (Ok(before), Ok(after)) = (text(before).transpose(), text(after).transpose()) {
+        written.insert(path.to_string(), (before, after));
+    }
+}
+
 fn sync_files(
     config_dir: &Path, root: &Path, live: &BTreeSet<String>, observed_remote_version: Option<i64>,
     prefetched: Option<Prefetched>, download: Option<DownloadGate>,
@@ -290,6 +299,7 @@ fn sync_files(
             continue;
         }
         write_local_file(root, path, bytes)?;
+        record(&mut result.written, path, local.get(path), Some(bytes));
         pulled.push(path.clone());
     }
     // Merged bytes exist on disk but not in the `local` snapshot taken at the
@@ -303,6 +313,7 @@ fn sync_files(
             continue;
         }
         write_local_file(root, &path, &bytes)?;
+        record(&mut result.written, &path, local.get(&path), Some(&bytes));
         merged.push(path.clone());
         merged_content.insert(path, bytes);
     }
@@ -328,6 +339,7 @@ fn sync_files(
         }
         fs::remove_file(disk_path(root, path))
             .map_err(|e| format!("Could not delete {path}: {e}"))?;
+        record(&mut result.written, path, local.get(path), None);
         deleted_local.push(path.clone());
     }
     (result.pulled, result.merged, result.conflicts, result.deleted_local) =
@@ -456,6 +468,7 @@ mod renames;
 mod send;
 mod since_read;
 mod stale_folders;
+use crate::git::bridge::Written;
 use binary::settle_binary;
 use changes::{fetch, remote_copy, RemoteCopy};
 use download::download;

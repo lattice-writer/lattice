@@ -172,12 +172,12 @@ fn every_span_names_who_wrote_it_and_no_one_else() {
                 continue;
             }
             let range = model.byte(start)..model.byte(end);
-            authorship.record(&[(range, insert.clone())], author.as_ref());
+            authorship.record(&[(range, insert.clone())], author.as_ref(), undo);
             let before = model.clone();
             model.edit(start, end, &insert, author.as_ref());
-            // The writer putting an earlier text back puts its names back.
+            // Undoing back to an earlier text puts its names back.
             let restored = earlier.iter().rev().find(|state| state.text() == model.text());
-            if let (Some(Author::You), Some(state)) = (&author, restored) {
+            if let (true, Some(state)) = (undo, restored) {
                 model = state.clone();
             }
             earlier.push(before);
@@ -191,8 +191,8 @@ fn every_span_names_who_wrote_it_and_no_one_else() {
 #[test]
 fn a_change_two_parties_wrote_into_names_both() {
     let mut authorship = Authorship::new("The score is 71.\n");
-    authorship.record(&[(13..15, "seventy four".into())], Some(&Author::Agent));
-    authorship.record(&[(13..20, "eighty".into())], Some(&Author::You));
+    authorship.record(&[(13..15, "seventy four".into())], Some(&Author::Agent), false);
+    authorship.record(&[(13..20, "eighty".into())], Some(&Author::You), false);
     assert_eq!(authorship.seen, "The score is eighty four.\n");
     assert_eq!(authorship.authors(13..24), [Author::You, Author::Agent]);
 }
@@ -200,12 +200,17 @@ fn a_change_two_parties_wrote_into_names_both() {
 #[test]
 fn an_undone_reject_is_signed_as_it_was() {
     let mut authorship = Authorship::new("Cats sleep.\n");
-    authorship.record(&[(0..4, "Dogs".into())], Some(&Author::Agent));
+    authorship.record(&[(0..4, "Dogs".into())], Some(&Author::Agent), false);
     // Reject, which the writer's editor makes as an edit, then undo it.
-    authorship.record(&[(0..4, "Cats".into())], Some(&Author::You));
+    authorship.record(&[(0..4, "Cats".into())], Some(&Author::You), false);
     authorship.keep(&[]);
-    authorship.record(&[(0..4, "Dogs".into())], Some(&Author::You));
+    authorship.record(&[(0..4, "Dogs".into())], Some(&Author::You), true);
     assert_eq!(authorship.authors(0..4), [Author::Agent]);
+    // Rejected again and typed out by hand, it is the writer's.
+    authorship.record(&[(0..4, "Cats".into())], Some(&Author::You), false);
+    authorship.keep(&[]);
+    authorship.record(&[(0..4, "Dogs".into())], Some(&Author::You), false);
+    assert_eq!(authorship.authors(0..4), [Author::You]);
 }
 
 #[test]

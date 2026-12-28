@@ -19,15 +19,10 @@ pub fn head_move(root: &Path) -> Option<(String, bool)> {
     Some((entry, switched))
 }
 
-/// Of `paths`, those that are as `revision` has them.
-pub fn paths_as_in(root: &Path, revision: &str, paths: &[String]) -> Vec<String> {
-    let (Some(held), Some(changed)) = (
-        listed(root, &["ls-tree", "-r", "-z", "--name-only", revision], paths),
-        listed(root, &["diff", "--name-only", "--relative", "-z", revision], paths),
-    ) else {
-        return Vec::new();
-    };
-    held.into_iter().filter(|path| !changed.contains(path)).collect()
+/// The text `revision` has at `path`, as committed.
+pub fn committed_text(root: &Path, revision: &str, path: &str) -> Option<String> {
+    let bytes = super::show_blob_bytes(root, &super::blob_spec(revision, path))?;
+    String::from_utf8(bytes).ok()
 }
 
 /// Of `paths`, those the move from `before` to `after` changed; with
@@ -40,24 +35,22 @@ pub fn paths_changed(
     listed(root, &args, paths).unwrap_or_default()
 }
 
-/// What a restore of `revision` produced among `paths`: each file now as that
-/// version has it, with its text, and each the version lacks that is gone.
-/// Anything written over it since is not among them.
+/// What a restore of `revision` produced among `paths`: each file the version
+/// has, with its text there rather than as the disk holds it by now, and each
+/// it lacks that is gone.
 pub fn restored_files(
     root: &Path, revision: &str, paths: &[String],
 ) -> Vec<(String, Option<String>)> {
-    let same = paths_as_in(root, revision, paths);
     let Some(held) = listed(root, &["ls-tree", "-r", "-z", "--name-only", revision], paths) else {
         return Vec::new();
     };
     paths
         .iter()
         .filter_map(|path| {
-            if same.contains(path) {
-                Some((path.clone(), Some(crate::project::tracked_text(root, path)?)))
+            if held.contains(path) {
+                Some((path.clone(), Some(committed_text(root, revision, path)?)))
             } else {
-                let gone = !held.contains(path) && !root.join(path).exists();
-                gone.then(|| (path.clone(), None))
+                (!root.join(path).exists()).then(|| (path.clone(), None))
             }
         })
         .collect()

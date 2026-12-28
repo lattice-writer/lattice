@@ -115,6 +115,8 @@ fn a_remote_whose_branch_is_main_syncs_both_ways() {
     let outcome = sync_with(&overleaf, &root).unwrap();
 
     assert_eq!(outcome.pulled, ["extra.tex"]);
+    // Tracked changes move by this, not by a later read of the disk.
+    assert_eq!(outcome.written["extra.tex"], (None, Some("from overleaf\n".to_string())));
     assert_eq!(outcome.pushed, ["main.tex"]);
     assert_eq!(overleaf.file("main.tex"), "two");
     assert!(root.join("extra.tex").exists());

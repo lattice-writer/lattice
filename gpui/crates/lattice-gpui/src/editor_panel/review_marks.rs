@@ -48,8 +48,9 @@ const LAYER: &str = "review-mode";
 
 /// The hunks' hover cards: each one's range in the buffer as it was when they
 /// were drawn (a deletion covers the character after its point), its index,
-/// the words it took out and put in, and who did it.
-type Cards = Rc<RefCell<Vec<(Range<usize>, usize, (String, String), SharedString)>>>;
+/// the version of the file it was drawn from, the words it took out and put
+/// in, and who did it.
+type Cards = Rc<RefCell<Vec<(Range<usize>, usize, u64, (String, String), SharedString)>>>;
 
 #[derive(Default)]
 pub(super) struct ReviewMarks {
@@ -62,11 +63,13 @@ pub(super) struct ReviewMarks {
     current: Option<usize>,
     /// The review mode the base belongs to.
     session: Option<SharedString>,
-    undo: Vec<decide::Step>,
-    redo: Vec<decide::Step>,
+    undo: Vec<decide::Accepted>,
+    redo: Vec<decide::Accepted>,
     cards: Cards,
     provider: bool,
     attached: bool,
+    /// The store's version of the file the hunks were drawn from.
+    version: u64,
     /// Who made each hunk, as the cards name them.
     names: Vec<SharedString>,
     /// The bar lists the project's changed files.
@@ -112,9 +115,13 @@ impl EditorPanel {
             return;
         };
         let root = self.project_root(cx);
-        let (base, session) = {
+        let (base, session, version) = {
             let store = store.read(cx);
-            (store.base_for(&root, &self.relative), store.session(&root))
+            (
+                store.base_for(&root, &self.relative),
+                store.session(&root),
+                store.version(&root, &self.relative),
+            )
         };
         if self.review_marks.untracked.is_some() {
             self.review_marks.untracked = core_project::untracked_reason(&root, &self.relative);
@@ -129,7 +136,9 @@ impl EditorPanel {
                 // Edits made before this editor saw tracking.
                 self.review_seen(&self.review_text(cx), Source::Disk, cx);
             }
-        } else if base == self.review_marks.base && self.review_names(cx) == self.review_marks.names
+        } else if base == self.review_marks.base
+            && version == self.review_marks.version
+            && self.review_names(cx) == self.review_marks.names
         {
             cx.notify();
             return;
@@ -178,6 +187,9 @@ impl EditorPanel {
         }
         let source = if self.structured.is_some() {
             Source::Page
+        } else if self.buffer.read(cx).peek_redo_stack().is_some() {
+            // Typing empties the redo stack.
+            Source::Undone
         } else {
             Source::Typed
         };
@@ -230,6 +242,12 @@ impl EditorPanel {
             _ => Vec::new(),
         };
         self.review_marks.hunks = hunks;
+        let version = store::try_store(cx).map_or(0, |store| {
+            store
+                .read(cx)
+                .version(&self.project_root(cx), &self.relative)
+        });
+        self.review_marks.version = version;
         let authors = self.review_names(cx);
         let hunks = std::mem::take(&mut self.review_marks.hunks);
         let mut cards = Vec::new();
@@ -245,6 +263,7 @@ impl EditorPanel {
                 cards.push((
                     hunk.from..end,
                     index,
+                    version,
                     change,
                     authors.get(index).cloned().unwrap_or_default(),
                 ));
@@ -505,7 +524,7 @@ impl HoverProvider for ReviewCards {
     fn target(&self, _: &BufferSnapshot, offset: usize, _: &App) -> Option<HoverTarget> {
         let cards = self.cards.borrow();
         // One card per hunk: a replacement's two halves are accepted together.
-        let (range, index, change, author) = cards
+        let (range, index, version, change, author) = cards
             .iter()
             .find(|(range, ..)| range.start <= offset && offset < range.end)?
             .clone();
@@ -514,7 +533,8 @@ impl HoverProvider for ReviewCards {
             range,
             id: "review-change",
             card: Rc::new(move |_, _, cx| {
-                review_card(index, &change, author.clone(), &panel, cx).into_any_element()
+                let shown = (index, version);
+                review_card(shown, &change, author.clone(), &panel, cx).into_any_element()
             }),
         })
     }
@@ -522,7 +542,7 @@ impl HoverProvider for ReviewCards {
 
 /// The writer's change, with Accept and Reject for it alone.
 fn review_card(
-    index: usize,
+    (index, version): (usize, u64),
     (removed, added): &(String, String),
     author: SharedString,
     panel: &WeakEntity<EditorPanel>,
@@ -532,7 +552,12 @@ fn review_card(
         let panel = panel.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
             panel
-                .update(cx, |panel, cx| panel.review_decide(index, accept, None, cx))
+                .update(cx, |panel, cx| {
+                    // A card left up over a text since changed decides nothing.
+                    if panel.review_marks.version == version {
+                        panel.review_decide(index, accept, None, cx)
+                    }
+                })
                 .ok();
         }
     };
