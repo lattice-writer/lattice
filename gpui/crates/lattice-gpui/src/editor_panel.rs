@@ -700,8 +700,7 @@ impl Render for EditorPanel {
         // A board, sheet or deck fills its panel alone: no status bar.
         if let Some(document) = self.structured.clone() {
             let body = self.under_review_bar(document.into_any_element(), window, cx);
-            return div()
-                .key_context("LatticeEditor")
+            return Self::page_undo(div().key_context("LatticeEditor"), cx)
                 .size_full()
                 .flex()
                 .flex_col()

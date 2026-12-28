@@ -4,20 +4,15 @@
 //! one, and the commands the review bar runs.
 //!
 //! The editor holds the file's base, so accepting a change is an undo step
-//! like rejecting one (which edits the text): ⌘Z takes back either, in the
-//! order they were made, and the changes are worked out again from the base
-//! and the text, so they never disagree with what is on screen. Every base
-//! the editor moves to is written back to the store (`history::review_mode`),
-//! which saves it.
+//! like rejecting one (`decide.rs`), and the changes are worked out again
+//! from the base and the text, so they never disagree with what is on screen.
+//! Every base the editor moves to is written back to the store
+//! (`history::review_mode`), which saves it. A board, sheet or deck is
+//! decided whole.
 //!
 //! A file changed on disk, by the Agent or anything else, is told to the
 //! store before the buffer takes it, so it is signed as theirs and not as
 //! the writer's typing.
-//!
-//! Zed's undo history holds the text's transactions alone, so an accept
-//! remembers which transaction was on top of it when it was made: ⌘Z takes
-//! the accept back while that transaction is still on top (nothing typed or
-//! undone since), and hands the key to the editor otherwise.
 //!
 //! A co-author's edit that Overleaf's live editing puts in is not the
 //! writer's change: the base moves with it (`diff::advanced_base`), and when
@@ -29,7 +24,7 @@ use editor::{SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{
     App, Context, Focusable as _, IntoElement, ParentElement as _, SharedString, WeakEntity, Window,
 };
-use language::{BufferSnapshot, TransactionId};
+use language::BufferSnapshot;
 use lattice_core::project::{self as core_project, Author, Untracked};
 use lattice_editor::{
     hover::{HoverProvider, HoverTarget},
@@ -44,24 +39,12 @@ use super::{
 };
 use crate::history::review_mode::{
     diff::{self, Hunk},
-    store::{self, Change, Kept, Source},
+    store::{self, Change, Source},
 };
 
-const LAYER: &str = "review-mode";
+mod decide;
 
-/// An accept, as an undo step: the base before and after it, and the
-/// text's transaction on top of the undo history when it was made.
-#[derive(Clone)]
-struct Step {
-    before: String,
-    after: String,
-    top: Option<TransactionId>,
-    /// Other files a Reject all in the project wrote, as they were; such a
-    /// step leaves the base alone.
-    files: Kept,
-    /// The same Reject all edited this file too, so the key also undoes that.
-    own: bool,
-}
+const LAYER: &str = "review-mode";
 
 /// The hunks' hover cards: each one's range in the buffer as it was when they
 /// were drawn (a deletion covers the character after its point), its index,
@@ -79,8 +62,8 @@ pub(super) struct ReviewMarks {
     current: Option<usize>,
     /// The review mode the base belongs to.
     session: Option<SharedString>,
-    undo: Vec<Step>,
-    redo: Vec<Step>,
+    undo: Vec<decide::Step>,
+    redo: Vec<decide::Step>,
     cards: Cards,
     provider: bool,
     attached: bool,
@@ -133,6 +116,9 @@ impl EditorPanel {
             let store = store.read(cx);
             (store.base_for(&root, &self.relative), store.session(&root))
         };
+        if self.review_marks.untracked.is_some() {
+            self.review_marks.untracked = core_project::untracked_reason(&root, &self.relative);
+        }
         if session != self.review_marks.session {
             self.review_marks.session = session;
             self.review_marks.undo.clear();
@@ -175,6 +161,14 @@ impl EditorPanel {
             .iter()
             .map(|hunk| names(&store.authors(&root, &self.relative, hunk.from, hunk.to)))
             .collect()
+    }
+
+    /// Why this file cannot be reviewed, if it cannot.
+    pub(super) fn review_unavailable(&self, cx: &App) -> Option<Untracked> {
+        let root = self.project_root(cx);
+        store::try_store(cx)
+            .and_then(|store| store.read(cx).blocked(&root, &self.relative))
+            .or(self.review_marks.untracked)
     }
 
     /// The buffer changed: the changes are worked out again.
@@ -232,8 +226,8 @@ impl EditorPanel {
     fn recompute_review(&mut self, cx: &mut Context<Self>) {
         let text = self.buffer.read(cx).text();
         let hunks = match &self.review_marks.base {
-            Some(base) => diff::hunks(base, &text),
-            None => Vec::new(),
+            Some(base) if self.structured.is_none() => diff::hunks(base, &text),
+            _ => Vec::new(),
         };
         self.review_marks.hunks = hunks;
         let authors = self.review_names(cx);
@@ -316,15 +310,20 @@ impl EditorPanel {
         let root = self.project_root(cx);
         let store = store.read(cx);
         let files = store.changes(&root).len();
+        let change = store.change(&root, &self.relative);
         // On for the Agent's changes alone, the bar shows when some wait.
         if store.automatic(&root) && files == 0 {
             return None;
         }
         let head = self.review_caret(cx);
         Some(BarState {
-            count: self.review_marks.hunks.len(),
+            // A page's changes are one: the whole file.
+            count: match self.structured {
+                Some(_) => usize::from(change == Some(Change::Edited)),
+                None => self.review_marks.hunks.len(),
+            },
             index: diff::hunk_at(&self.review_marks.hunks, head, false),
-            new: store.change(&root, &self.relative) == Some(Change::New),
+            new: change == Some(Change::New),
             files,
         })
     }
@@ -416,131 +415,6 @@ impl EditorPanel {
         .cloned()
     }
 
-    /// Accept or reject all that waits in `paths`, whole files: an open one
-    /// in its editor, the rest on disk.
-    pub(super) fn review_files(
-        &mut self,
-        paths: Vec<String>,
-        accept: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(store) = store::try_store(cx) else {
-            return;
-        };
-        let root = self.project_root(cx);
-        let open = store.read(cx).editors_in(&root, Some(cx.entity_id()), cx);
-        let mut here = false;
-        let mut closed = Vec::new();
-        for path in paths {
-            if path == self.relative {
-                here = true;
-                continue;
-            }
-            match open.iter().find(|(open, _)| *open == path) {
-                Some((_, editor)) if store.read(cx).base_for(&root, &path).is_some() => {
-                    editor.update(cx, |editor, cx| {
-                        if accept {
-                            editor.review_accept_all(cx);
-                        } else {
-                            editor.review_reject_all(cx);
-                        }
-                    });
-                }
-                _ => closed.push(path),
-            }
-        }
-        if accept {
-            if here {
-                self.review_accept_file(cx);
-            }
-            store.update(cx, |store, cx| store.accept(&root, &closed, cx));
-            return;
-        }
-        let own = here && !self.review_marks.hunks.is_empty();
-        if here {
-            self.review_reject_file(window, cx);
-        }
-        if closed.is_empty() {
-            return;
-        }
-        let rejected = store.update(cx, |store, cx| store.reject(&root, &closed, cx));
-        cx.spawn(async move |this, cx| {
-            let files = rejected.await;
-            this.update(cx, |this, cx| {
-                // ⌘Z here takes the files back, with this file's own
-                // rejection if it made one.
-                let top = this.undo_top(cx);
-                this.review_marks.undo.push(Step {
-                    before: String::new(),
-                    after: String::new(),
-                    top,
-                    files,
-                    own,
-                });
-                this.review_marks.redo.clear();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Accept this file as it is, a new one included.
-    pub(super) fn review_accept_file(&mut self, cx: &mut Context<Self>) {
-        if self.review_marks.base.is_some() {
-            self.review_accept_all(cx);
-            return;
-        }
-        let Some(store) = store::try_store(cx) else {
-            return;
-        };
-        let root = self.project_root(cx);
-        let text = self.review_text(cx);
-        store.update(cx, |store, cx| {
-            store.set_base(&root, &self.relative, text, cx)
-        });
-        self.sync_review_base(cx);
-    }
-
-    /// Reject this whole file: a tracked one goes back to its base, a new one
-    /// to the Trash.
-    pub(super) fn review_reject_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(base) = self.review_marks.base.clone() else {
-            let Some(store) = store::try_store(cx) else {
-                return;
-            };
-            let root = self.project_root(cx);
-            let paths = [self.relative.clone()];
-            // What is typed is saved first, so the Trash holds it too.
-            let save = self.save(cx);
-            cx.spawn(async move |this, cx| {
-                if !save.await.unwrap_or(false) {
-                    return;
-                }
-                let rejected = this.update(cx, |_, cx| {
-                    store.update(cx, |store, cx| store.reject(&root, &paths, cx))
-                });
-                if let Ok(rejected) = rejected {
-                    rejected.await;
-                }
-            })
-            .detach();
-            return;
-        };
-        let Some(document) = self.structured.clone() else {
-            self.review_reject_all(cx);
-            return;
-        };
-        // A page merges an outside text into its own, which would keep what
-        // is being rejected: it is given the base to show instead.
-        document.update(cx, |document, cx| document.replace_source(base.clone(), cx));
-        self.buffer.update(cx, |buffer, cx| {
-            buffer.set_text(base, cx);
-        });
-        window.focus(&self.editor.focus_handle(cx), cx);
-        self.recompute_review(cx);
-    }
-
     /// Accept (or reject) the change at the caret, then go to the next.
     pub(crate) fn review_decide_at_caret(
         &mut self,
@@ -579,6 +453,12 @@ impl EditorPanel {
             self.accept_review_base(diff::accepted_base(&base, &text, &hunk), cx);
         } else {
             let edit = diff::reject_edit(&base, &hunk);
+            let mut next = text.clone();
+            next.replace_range(edit.range.clone(), &edit.insert);
+            let root = self.project_root(cx);
+            store::store(cx).update(cx, |store, _| {
+                store.decided(&root, &self.relative, &text, &next)
+            });
             self.buffer.update(cx, |buffer, cx| {
                 buffer.edit([(edit.range, edit.insert)], None, cx);
             });
@@ -598,110 +478,10 @@ impl EditorPanel {
             self.goto_hunk(next, window, cx);
         }
     }
-
-    /// Accept every change: the base becomes the text. One undo step.
-    pub(super) fn review_accept_all(&mut self, cx: &mut Context<Self>) {
-        if self.review_marks.hunks.is_empty() {
-            return;
-        }
-        let text = self.review_marks.text.clone();
-        self.accept_review_base(text, cx);
-    }
-
-    /// Reject every change: the text goes back to the base. One undo step.
-    pub(crate) fn review_reject_all(&mut self, cx: &mut Context<Self>) {
-        if self.drafting(cx) {
-            return;
-        }
-        let Some(base) = self.review_marks.base.clone() else {
-            return;
-        };
-        if self.review_marks.hunks.is_empty() {
-            return;
-        }
-        let edits = diff::reject_all_edits(&base, &self.review_marks.hunks);
-        self.buffer.update(cx, |buffer, cx| {
-            buffer.edit(
-                edits.into_iter().map(|edit| (edit.range, edit.insert)),
-                None,
-                cx,
-            );
-        });
-        self.recompute_review(cx);
-    }
-
-    /// The writer's accept: the base becomes `base`, one undo step.
-    fn accept_review_base(&mut self, base: String, cx: &mut Context<Self>) {
-        let Some(before) = self.review_marks.base.clone() else {
-            return;
-        };
-        if before == base {
-            return;
-        }
-        let top = self.undo_top(cx);
-        self.review_marks.undo.push(Step {
-            before,
-            after: base.clone(),
-            top,
-            files: Kept::new(),
-            own: false,
-        });
-        self.review_marks.redo.clear();
-        self.store_review_base(base, cx);
-        self.recompute_review(cx);
-    }
-
-    fn undo_top(&self, cx: &App) -> Option<TransactionId> {
-        self.buffer
-            .read(cx)
-            .peek_undo_stack()
-            .map(|entry| entry.transaction_id())
-    }
-
-    /// ⌘Z: take back the last accept, while nothing was typed or undone
-    /// since it. False hands the key to the editor.
-    pub(super) fn review_undo(&mut self, cx: &mut Context<Self>) -> bool {
-        let top = self.undo_top(cx);
-        let Some(step) = self.review_marks.undo.last().cloned() else {
-            return false;
-        };
-        let moved =
-            step.files.is_empty() && self.review_marks.base.as_deref() != Some(step.after.as_str());
-        if step.top != top || moved {
-            return false;
-        }
-        self.review_marks.undo.pop();
-        if !step.files.is_empty() {
-            let root = self.project_root(cx);
-            store::store(cx).update(cx, |store, cx| store.restore(&root, step.files, cx));
-            // With no rejection of this file's own to undo, the key is used.
-            return !step.own;
-        }
-        self.review_marks.redo.push(step.clone());
-        self.store_review_base(step.before, cx);
-        self.recompute_review(cx);
-        true
-    }
-
-    /// ⇧⌘Z: make the accept taken back again, while the text is as it was.
-    pub(super) fn review_redo(&mut self, cx: &mut Context<Self>) -> bool {
-        let top = self.undo_top(cx);
-        let Some(step) = self.review_marks.redo.last().cloned() else {
-            return false;
-        };
-        if step.top != top || self.review_marks.base.as_deref() != Some(step.before.as_str()) {
-            return false;
-        }
-        self.review_marks.redo.pop();
-        self.review_marks.undo.push(step.clone());
-        self.store_review_base(step.after, cx);
-        self.recompute_review(cx);
-        true
-    }
 }
 
 /// Who made a change, every name it has.
-fn names(authors: &[Author]) -> SharedString {
+pub(super) fn names(authors: &[Author]) -> SharedString {
     authors
         .iter()
         .map(|author| match author {

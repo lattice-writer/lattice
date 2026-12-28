@@ -44,6 +44,9 @@ pub struct Authorship {
     pub seen: String,
     /// In order, neither overlapping nor adjacent.
     pub touches: Vec<Touch>,
+    /// Who removed the whole file, while its deletion waits.
+    #[serde(default)]
+    pub deleted: Option<Author>,
     #[serde(skip)]
     earlier: Vec<(String, Vec<Touch>)>,
 }
@@ -151,6 +154,20 @@ impl Authorship {
             .filter(|touch| touch.from <= range.end && touch.to >= range.start)
             .flat_map(|touch| touch.by.iter().cloned())
             .collect();
+        by.sort();
+        by.dedup();
+        if by.is_empty() {
+            by.push(Author::Outside);
+        }
+        by
+    }
+
+    /// Everyone who wrote anywhere in the file, or removed it.
+    pub fn everyone(&self) -> Vec<Author> {
+        let mut by: Vec<Author> = match &self.deleted {
+            Some(author) => vec![author.clone()],
+            None => self.touches.iter().flat_map(|touch| touch.by.iter().cloned()).collect(),
+        };
         by.sort();
         by.dedup();
         if by.is_empty() {

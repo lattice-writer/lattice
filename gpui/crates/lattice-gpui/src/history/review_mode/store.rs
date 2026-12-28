@@ -14,13 +14,15 @@
 //! accepts is one write. Files that are not open keep theirs only here.
 //!
 //! [`observe`] is told of every text a file is seen to hold, and by whom;
-//! [`decide`] accepts and rejects files no editor holds.
+//! [`decide`] accepts and rejects whole files; [`renames`] tells a rename from
+//! a deletion and a new file.
 //!
 //! One store per app, holding each project by its root, so every window and
 //! every editor on a project sees one tracking.
 
 mod decide;
 mod observe;
+mod renames;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -28,14 +30,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+use futures::{FutureExt as _, channel::oneshot, future::Shared};
+
 use gpui::{
     App, AppContext as _, Context, Entity, EntityId, Global, SharedString, Task, WeakEntity,
 };
-use lattice_core::project::{self, Authorship, Tracking};
+use lattice_core::project::{self, Authorship, Tracking, Untracked};
 use lattice_i18n::t;
 
-pub use decide::Kept;
-pub use observe::{Change, Source};
+pub use decide::Decision;
+pub use observe::{Change, Source, same_content};
 
 use super::diff;
 use crate::editor_panel::EditorPanel;
@@ -66,37 +70,41 @@ struct ProjectReview {
     authors: HashMap<String, Authorship>,
     /// The files with changes waiting.
     changes: BTreeMap<String, Change>,
+    /// Files with a base that for now cannot be read as text: nothing in
+    /// them is shown or decided until they can.
+    blocked: HashMap<String, Untracked>,
+    /// The texts each decision on a file went between, so the decision and
+    /// its undo are not read as the writer typing.
+    decided: HashMap<String, Vec<(String, String)>>,
+    /// When each file was last heard of: a read of the disk begun earlier
+    /// than that is out of date.
+    seen_at: HashMap<String, u64>,
+    /// Which file on disk each path last was, to follow a rename.
+    identities: HashMap<String, (u64, u64)>,
+    /// Every file has been read since tracking was loaded, so no changes
+    /// waiting means none.
+    scanned: bool,
     /// HEAD's last move as last seen, so a switch of versions is told from
     /// an edit.
     head: Option<String>,
-    /// A restore from History is writing: when it was asked for, and the one
-    /// file it restores, if only one.
-    restoring: Option<(Instant, Option<String>)>,
+    /// The reading `head` came from, so an older one cannot put it back.
+    head_at: u64,
     /// When tracking was turned on, naming it apart from an earlier time;
     /// none while it is off.
     session: Option<SharedString>,
     /// Files waiting to be written, by path, each with the number of the
-    /// timer that writes it (a later change restarts the wait).
-    pending: HashMap<String, u64>,
+    /// timer that writes it (a later change restarts the wait) and whether
+    /// its base changed, not only its authors.
+    pending: HashMap<String, (u64, bool)>,
     timers: u64,
     /// Bumped by every load, start and stop, so a later one wins.
     generation: u64,
 }
 
-/// A write an MCP client is about to make.
-struct Expected {
-    root: PathBuf,
-    path: String,
-    /// None when the client edits a page, whose text is not known ahead.
-    text: Option<String>,
-    by: String,
-    at: Instant,
-}
-
 #[derive(Default)]
 pub struct ReviewModes {
     projects: HashMap<PathBuf, ProjectReview>,
-    expected: Vec<Expected>,
+    expected: Vec<observe::Expected>,
     /// When the Agent panel's last turn ended in a project: a write it made
     /// is seen a moment later.
     turn_ended: HashMap<PathBuf, Instant>,
@@ -105,6 +113,10 @@ pub struct ReviewModes {
     editors: Vec<WeakEntity<EditorPanel>>,
     /// The setting as last heard.
     marking: bool,
+    /// Orders what is heard about files.
+    sequence: u64,
+    /// The last of each project's disk work, which the next waits for.
+    tails: HashMap<PathBuf, Shared<Task<()>>>,
 }
 
 struct ReviewGlobal(Entity<ReviewModes>);
@@ -199,7 +211,69 @@ impl ReviewModes {
     /// `path`'s base: none when tracking is off, the file is not tracked, or
     /// it is new.
     pub fn base_for(&self, root: &Path, path: &str) -> Option<String> {
-        self.on(root)?.bases.get(path).cloned()
+        let review = self.on(root)?;
+        if review.blocked.contains_key(path) {
+            return None;
+        }
+        review.bases.get(path).cloned()
+    }
+
+    /// Why `path`, though it has a base, cannot be reviewed for now.
+    pub fn blocked(&self, root: &Path, path: &str) -> Option<Untracked> {
+        self.on(root)?.blocked.get(path).copied()
+    }
+
+    /// Every path of `root` with a base or a change.
+    pub fn tracked_paths(&self, root: &Path) -> Vec<String> {
+        self.on(root).map_or_else(Vec::new, |review| {
+            review
+                .bases
+                .keys()
+                .chain(review.changes.keys())
+                .cloned()
+                .collect()
+        })
+    }
+
+    /// Run `work` on `root`'s files after all the disk work asked for before
+    /// it, so a late save cannot land after a move, a stop or a new start.
+    fn queued<T: Send + 'static>(
+        &mut self,
+        root: &Path,
+        work: impl FnOnce() -> T + Send + 'static,
+        cx: &mut Context<Self>,
+    ) -> Task<T> {
+        let before = self.tails.get(root).cloned();
+        let (done, finished) = oneshot::channel::<()>();
+        let task = cx.background_executor().spawn(async move {
+            if let Some(before) = before {
+                before.await;
+            }
+            let out = work();
+            done.send(()).ok();
+            out
+        });
+        let tail = cx.background_executor().spawn(async move {
+            finished.await.ok();
+        });
+        self.tails.insert(root.to_path_buf(), tail.shared());
+        task
+    }
+
+    /// [`Self::queued`] work nothing waits for, its failure told to the writer.
+    fn queued_write(
+        &mut self,
+        root: &Path,
+        work: impl FnOnce() -> Result<(), String> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let written = self.queued(root, work, cx);
+        cx.spawn(async move |_, cx| {
+            if let Err(message) = written.await {
+                cx.update(|cx| report(&message, cx));
+            }
+        })
+        .detach();
     }
 
     pub fn register(&mut self, editor: WeakEntity<EditorPanel>) {
@@ -238,12 +312,19 @@ impl ReviewModes {
                 write.detach();
             }
         }
+        self.expected.retain(|expected| !expected.is_in(root));
         let review = self.projects.entry(root.to_path_buf()).or_default();
         let same = review.active;
         review.active = loaded.is_some();
         review.changes.clear();
         review.authors.clear();
+        review.blocked.clear();
+        review.decided.clear();
+        review.seen_at.clear();
+        review.identities.clear();
+        review.scanned = false;
         review.head = None;
+        review.head_at = 0;
         review.notice = None;
         match loaded {
             Some(loaded) => {
@@ -253,6 +334,8 @@ impl ReviewModes {
                     .map(|(path, base)| (path, editor_text(&base)))
                     .collect();
                 review.excluded = loaded.excluded.into_iter().collect();
+                // Before any editor reports its text, so none is signed anew.
+                review.authors = loaded.authors.into_iter().collect();
                 review.session = Some(loaded.started_at.into());
                 review.automatic = loaded.automatic;
                 review.marked = !loaded.automatic && (!same || review.marked);
@@ -276,9 +359,7 @@ impl ReviewModes {
         review.generation += 1;
         let generation = review.generation;
         let read_root = root.to_path_buf();
-        let read = cx
-            .background_executor()
-            .spawn(async move { project::load_tracking(&read_root) });
+        let read = self.queued(root, move || project::load_tracking(&read_root), cx);
         let root = root.to_path_buf();
         cx.spawn(async move |this, cx| {
             let loaded = read.await;
@@ -319,9 +400,11 @@ impl ReviewModes {
         review.generation += 1;
         let generation = review.generation;
         let start_root = root.to_path_buf();
-        let started = cx
-            .background_executor()
-            .spawn(async move { project::start_tracking(&start_root, automatic) });
+        let started = self.queued(
+            root,
+            move || project::start_tracking(&start_root, automatic),
+            cx,
+        );
         let root = root.to_path_buf();
         cx.spawn(async move |this, cx| {
             let started = started.await;
@@ -363,9 +446,7 @@ impl ReviewModes {
         review.pending.clear();
         self.adopt(root, None, cx);
         let stop_root = root.to_path_buf();
-        let stopped = cx
-            .background_executor()
-            .spawn(async move { project::stop_tracking(&stop_root) });
+        let stopped = self.queued(root, move || project::stop_tracking(&stop_root), cx);
         let root = root.to_path_buf();
         cx.spawn(async move |this, cx| {
             let stopped = stopped.await;
@@ -401,15 +482,11 @@ impl ReviewModes {
         review.marked = !automatic;
         cx.notify();
         let save_root = root.to_path_buf();
-        let saved = cx
-            .background_executor()
-            .spawn(async move { project::set_tracking_automatic(&save_root, automatic) });
-        cx.spawn(async move |_, cx| {
-            if let Err(message) = saved.await {
-                cx.update(|cx| report(&message, cx));
-            }
-        })
-        .detach();
+        self.queued_write(
+            root,
+            move || project::set_tracking_automatic(&save_root, automatic),
+            cx,
+        );
     }
 
     /// The setting changed: tracking for the Agent's changes starts or stops
@@ -423,14 +500,24 @@ impl ReviewModes {
         for root in roots {
             if on && !self.active(&root) {
                 self.start(&root, true, cx);
-            } else if !on
-                && self.automatic(&root)
-                && self
-                    .on(&root)
-                    .is_some_and(|review| review.changes.is_empty())
-            {
-                self.stop(&root, cx);
+            } else {
+                self.settle_off(&root, cx);
             }
+        }
+    }
+
+    /// With the setting off, tracking it alone turned on stops once nothing
+    /// waits, whether that is now, after the last decision or after a reload.
+    fn settle_off(&mut self, root: &Path, cx: &mut Context<Self>) {
+        let done = !self.marking
+            && self.on(root).is_some_and(|review| {
+                review.automatic
+                    && review.scanned
+                    && review.changes.is_empty()
+                    && review.blocked.is_empty()
+            });
+        if done {
+            self.stop(root, cx);
         }
     }
 
@@ -461,6 +548,7 @@ impl ReviewModes {
     /// The editor's base for `path` changed: an accept, an undo of one, or a
     /// co-author's edit.
     pub fn set_base(&mut self, root: &Path, path: &str, base: String, cx: &mut Context<Self>) {
+        self.stamp(root, path);
         let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
             return;
         };
@@ -468,17 +556,26 @@ impl ReviewModes {
             return;
         }
         review.bases.insert(path.to_string(), base);
+        self.save_soon(root, path, true, cx);
         self.refresh(root, path, None, cx);
     }
 
-    /// Write `path`'s base and authors a moment from now.
-    fn save_soon(&mut self, root: &Path, path: &str, cx: &mut Context<Self>) {
+    fn stamp(&mut self, root: &Path, path: &str) {
+        self.sequence += 1;
+        if let Some(review) = self.projects.get_mut(root) {
+            review.seen_at.insert(path.to_string(), self.sequence);
+        }
+    }
+
+    /// Write `path`'s authors, and its base if that changed, a moment from now.
+    fn save_soon(&mut self, root: &Path, path: &str, base: bool, cx: &mut Context<Self>) {
         let Some(review) = self.projects.get_mut(root) else {
             return;
         };
         review.timers += 1;
         let timer = review.timers;
-        review.pending.insert(path.to_string(), timer);
+        let base = base || review.pending.get(path).is_some_and(|(_, base)| *base);
+        review.pending.insert(path.to_string(), (timer, base));
         let (save_root, save_path) = (root.to_path_buf(), path.to_string());
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
@@ -488,7 +585,7 @@ impl ReviewModes {
                         .projects
                         .get(&save_root)
                         .and_then(|review| review.pending.get(&save_path))
-                        == Some(&timer);
+                        .is_some_and(|(waiting, _)| *waiting == timer);
                     waiting
                         .then(|| this.flush_one(&save_root, &save_path, cx))
                         .flatten()
@@ -502,34 +599,42 @@ impl ReviewModes {
         .detach();
     }
 
-    /// Write `path`'s waiting base and authors now.
+    /// Write what waits for `path` now.
     fn flush_one(&mut self, root: &Path, path: &str, cx: &mut Context<Self>) -> Option<Task<()>> {
         let review = self.projects.get_mut(root)?;
-        review.pending.remove(path)?;
+        let (_, base_changed) = review.pending.remove(path)?;
         if !review.active {
             return None;
         }
-        let base = review.bases.get(path).cloned();
+        let base = base_changed
+            .then(|| review.bases.get(path).cloned())
+            .flatten();
         let authorship = review
             .authors
             .get(path)
-            .filter(|authorship| !authorship.touches.is_empty())
+            .filter(|authorship| !authorship.touches.is_empty() || authorship.deleted.is_some())
             .cloned();
         let generation = review.generation;
         let (save_root, save_path) = (root.to_path_buf(), path.to_string());
-        let write = cx.background_executor().spawn(async move {
-            if let Some(base) = base {
-                project::save_tracked_base(&save_root, &save_path, &base)?;
-            }
-            project::save_authorship(&save_root, &save_path, authorship.as_ref())
-        });
+        let marks = base.is_some();
+        let write = self.queued(
+            root,
+            move || {
+                if let Some(base) = base {
+                    project::save_tracked_base(&save_root, &save_path, &base)?;
+                }
+                project::save_authorship(&save_root, &save_path, authorship.as_ref())
+            },
+            cx,
+        );
         let root = root.to_path_buf();
         Some(cx.spawn(async move |this, cx| {
             let written = write.await;
             this.update(cx, |this, cx| match written {
                 Err(message) => report(&message, cx),
                 Ok(()) => {
-                    if let Some(review) = this.projects.get_mut(&root)
+                    if marks
+                        && let Some(review) = this.projects.get_mut(&root)
                         && review.active
                         && review.generation == generation
                     {
@@ -569,16 +674,21 @@ impl ReviewModes {
         self.flush(root, cx).detach();
         for (from, to) in changes {
             self.rekey(root, from, to);
+            self.stamp(root, from);
+            self.stamp(root, to);
             let (move_root, from, to) = (root.to_path_buf(), from.clone(), to.clone());
-            let moved = cx
-                .background_executor()
-                .spawn(async move { project::move_tracked_bases(&move_root, &from, &to) });
-            cx.spawn(async move |_, cx| {
-                if let Err(message) = moved.await {
-                    cx.update(|cx| report(&message, cx));
-                }
-            })
-            .detach();
+            self.queued_write(
+                root,
+                move || project::move_tracked_bases(&move_root, &from, &to),
+                cx,
+            );
+        }
+        // A rename of a file recorded as deleted takes that record back.
+        for (_, to) in changes {
+            let has_authors = |review: &ProjectReview| review.authors.contains_key(to);
+            if self.on(root).is_some_and(has_authors) {
+                self.save_soon(root, to, false, cx);
+            }
         }
         cx.notify();
     }
@@ -600,6 +710,8 @@ impl ReviewModes {
             .chain(review.authors.keys())
             .chain(review.changes.keys())
             .chain(review.excluded.iter())
+            .chain(review.blocked.keys())
+            .chain(review.identities.keys())
             .filter(|path| renamed(path).is_some())
             .cloned()
             .collect();
@@ -610,7 +722,14 @@ impl ReviewModes {
             if let Some(base) = review.bases.remove(&path) {
                 review.bases.insert(moved.clone(), base);
             }
-            if let Some(authors) = review.authors.remove(&path) {
+            if let Some(reason) = review.blocked.remove(&path) {
+                review.blocked.insert(moved.clone(), reason);
+            }
+            if let Some(identity) = review.identities.remove(&path) {
+                review.identities.insert(moved.clone(), identity);
+            }
+            if let Some(mut authors) = review.authors.remove(&path) {
+                authors.deleted = None;
                 review.authors.insert(moved.clone(), authors);
             }
             if let Some(change) = review.changes.remove(&path) {
@@ -640,6 +759,7 @@ impl ReviewModes {
             return;
         }
         let (base, _) = diff::base_after(&base, &editor_text(before), &editor_text(after));
+        self.observe(root, path, after, Source::Coauthor, cx);
         self.set_base(root, path, base, cx);
     }
 }

@@ -19,23 +19,58 @@ pub fn head_move(root: &Path) -> Option<(String, bool)> {
     Some((entry, switched))
 }
 
-/// Of `paths`, those that are as HEAD has them.
-pub fn committed_paths(root: &Path, paths: &[String]) -> Vec<String> {
-    let listed = |args: &[&str]| -> Option<Vec<String>> {
-        let mut args: Vec<&str> = args.to_vec();
-        args.push("--");
-        args.extend(paths.iter().map(String::as_str));
-        let out = git_output(root, &args).ok()?;
-        Some(out.split('\0').filter(|path| !path.is_empty()).map(String::from).collect())
-    };
-    if paths.is_empty() {
-        return Vec::new();
-    }
-    let (Some(committed), Some(changed)) = (
-        listed(&["--literal-pathspecs", "ls-tree", "-r", "-z", "--name-only", "HEAD"]),
-        listed(&["--literal-pathspecs", "diff", "--name-only", "--relative", "-z", "HEAD"]),
+/// Of `paths`, those that are as `revision` has them.
+pub fn paths_as_in(root: &Path, revision: &str, paths: &[String]) -> Vec<String> {
+    let (Some(held), Some(changed)) = (
+        listed(root, &["ls-tree", "-r", "-z", "--name-only", revision], paths),
+        listed(root, &["diff", "--name-only", "--relative", "-z", revision], paths),
     ) else {
         return Vec::new();
     };
-    committed.into_iter().filter(|path| !changed.contains(path)).collect()
+    held.into_iter().filter(|path| !changed.contains(path)).collect()
+}
+
+/// Of `paths`, those the move from `before` to `after` changed; with
+/// `removed`, only those it took out of the tree.
+pub fn paths_changed(
+    root: &Path, before: &str, after: &str, removed: bool, paths: &[String],
+) -> Vec<String> {
+    let filter = if removed { "--diff-filter=D" } else { "--diff-filter=ACDMRT" };
+    let args = ["diff", "--name-only", "--no-renames", filter, "--relative", "-z", before, after];
+    listed(root, &args, paths).unwrap_or_default()
+}
+
+/// What a restore of `revision` produced among `paths`: each file now as that
+/// version has it, with its text, and each the version lacks that is gone.
+/// Anything written over it since is not among them.
+pub fn restored_files(
+    root: &Path, revision: &str, paths: &[String],
+) -> Vec<(String, Option<String>)> {
+    let same = paths_as_in(root, revision, paths);
+    let Some(held) = listed(root, &["ls-tree", "-r", "-z", "--name-only", revision], paths) else {
+        return Vec::new();
+    };
+    paths
+        .iter()
+        .filter_map(|path| {
+            if same.contains(path) {
+                Some((path.clone(), Some(crate::project::tracked_text(root, path)?)))
+            } else {
+                let gone = !held.contains(path) && !root.join(path).exists();
+                gone.then(|| (path.clone(), None))
+            }
+        })
+        .collect()
+}
+
+fn listed(root: &Path, args: &[&str], paths: &[String]) -> Option<Vec<String>> {
+    if paths.is_empty() {
+        return Some(Vec::new());
+    }
+    let mut all = vec!["--literal-pathspecs"];
+    all.extend_from_slice(args);
+    all.push("--");
+    all.extend(paths.iter().map(String::as_str));
+    let out = git_output(root, &all).ok()?;
+    Some(out.split('\0').filter(|path| !path.is_empty()).map(String::from).collect())
 }

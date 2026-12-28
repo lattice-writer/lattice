@@ -21,7 +21,7 @@ mod head;
 mod parse;
 
 pub use compare::{compare_file, compare_files, write_version};
-pub use head::{committed_paths, head_move};
+pub use head::{head_move, paths_as_in, paths_changed, restored_files};
 use parse::{parse_log, parse_porcelain_v2};
 
 /// File extensions the version timeline always treats as binary, so we never

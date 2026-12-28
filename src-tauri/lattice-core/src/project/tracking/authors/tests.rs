@@ -1,14 +1,123 @@
 //! The rule, from the request that every change be signed by who made it: a
 //! tracked change names each party that wrote into it, and no party that
 //! never wrote there.
+//!
+//! Sampled rather than proved: the code works on strings and vectors no prover
+//! here reads, and there is no model to check it against but this one, which
+//! is kept per character and per point between characters.
+
+use std::collections::BTreeSet;
 
 use super::*;
 
-/// A character of the text with whoever wrote it since the base.
+type Names = Option<BTreeSet<Author>>;
+
+/// The text with who wrote each character (`cells`) and who removed text at
+/// each point between them (`gaps`, one more than the cells).
 #[derive(Clone)]
-struct Cell {
-    ch: char,
-    by: Option<Author>,
+struct Model {
+    cells: Vec<(char, Names)>,
+    gaps: Vec<Names>,
+}
+
+impl Model {
+    fn new(text: &str) -> Self {
+        let cells: Vec<_> = text.chars().map(|ch| (ch, None)).collect();
+        let gaps = vec![None; cells.len() + 1];
+        Self { cells, gaps }
+    }
+
+    fn text(&self) -> String {
+        self.cells.iter().map(|(ch, _)| *ch).collect()
+    }
+
+    fn byte(&self, index: usize) -> usize {
+        self.cells[..index].iter().map(|(ch, _)| ch.len_utf8()).sum()
+    }
+
+    /// The stretches written into, as cell positions, each with every name in
+    /// it: written characters that share a point are one stretch.
+    fn stretches(&self) -> Vec<(usize, usize, BTreeSet<Author>)> {
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at <= self.cells.len() {
+            if self.gaps[at].is_none() && self.cells.get(at).is_none_or(|cell| cell.1.is_none()) {
+                at += 1;
+                continue;
+            }
+            let from = at;
+            let mut names: BTreeSet<Author> = self.gaps[at].iter().flatten().cloned().collect();
+            while let Some((_, Some(written))) = self.cells.get(at) {
+                names.extend(written.iter().cloned());
+                at += 1;
+                names.extend(self.gaps[at].iter().flatten().cloned());
+            }
+            out.push((from, at, names));
+            at += 1;
+        }
+        out
+    }
+
+    /// Give every part of a stretch all its names.
+    fn settle(&mut self) {
+        for (from, to, names) in self.stretches() {
+            for gap in &mut self.gaps[from..=to] {
+                *gap = Some(names.clone());
+            }
+            for cell in &mut self.cells[from..to] {
+                cell.1 = Some(names.clone());
+            }
+        }
+    }
+
+    fn edit(&mut self, start: usize, end: usize, insert: &str, author: Option<&Author>) {
+        let count = insert.chars().count();
+        let new_cells: Vec<(char, Names)>;
+        let new_gaps: Vec<Names>;
+        if let Some(author) = author {
+            let mut names = BTreeSet::from([author.clone()]);
+            for gap in &self.gaps[start..=end] {
+                names.extend(gap.iter().flatten().cloned());
+            }
+            for cell in &self.cells[start..end] {
+                names.extend(cell.1.iter().flatten().cloned());
+            }
+            new_cells = insert.chars().map(|ch| (ch, Some(names.clone()))).collect();
+            new_gaps = vec![Some(names); count + 1];
+        } else {
+            // Not reviewed: what stood on either side keeps its names.
+            let left = (start > 0 && self.cells[start - 1].1.is_some())
+                .then(|| self.gaps[start].clone())
+                .flatten();
+            let right = self
+                .cells
+                .get(end)
+                .is_some_and(|cell| cell.1.is_some())
+                .then(|| self.gaps[end].clone())
+                .flatten();
+            new_cells = insert.chars().map(|ch| (ch, None)).collect();
+            let mut gaps = vec![None; count + 1];
+            gaps[0] = left;
+            if let Some(right) = right {
+                gaps[count].get_or_insert_with(BTreeSet::new).extend(right);
+            }
+            new_gaps = gaps;
+        }
+        self.cells.splice(start..end, new_cells);
+        self.gaps.splice(start..=end, new_gaps);
+        self.settle();
+    }
+
+    fn spans(&self) -> Vec<Touch> {
+        self.stretches()
+            .into_iter()
+            .map(|(from, to, names)| Touch {
+                from: self.byte(from),
+                to: self.byte(to),
+                by: names.into_iter().collect(),
+            })
+            .collect()
+    }
 }
 
 /// A fixed-seed generator, so every run checks the same cases.
@@ -19,14 +128,6 @@ impl Random {
         self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
         ((self.0 >> 33) as usize) % bound.max(1)
     }
-}
-
-fn text(cells: &[Cell]) -> String {
-    cells.iter().map(|cell| cell.ch).collect()
-}
-
-fn byte(cells: &[Cell], index: usize) -> usize {
-    cells[..index].iter().map(|cell| cell.ch.len_utf8()).sum()
 }
 
 #[test]
@@ -42,68 +143,47 @@ fn every_span_names_who_wrote_it_and_no_one_else() {
     for seed in 0..3000u64 {
         let mut random = Random(seed + 1);
         let base: String = "One two.\n三四 five é\n".chars().take(random.below(20)).collect();
-        let mut cells: Vec<Cell> = base.chars().map(|ch| Cell { ch, by: None }).collect();
+        let mut model = Model::new(&base);
+        let mut earlier: Vec<Model> = Vec::new();
         let mut authorship = Authorship::new(base);
-        let mut editors: Vec<Author> = Vec::new();
-        // Each insertion is of characters no text held before, so no edit
-        // happens to restore an earlier text (that is undo's own test).
+        // Each insertion is of characters no text held before, so only an
+        // undo or a deletion can bring an earlier text back.
         let mut fresh = 0x5000u32;
         for step in 0..12 {
-            let author = authors[random.below(authors.len())].clone();
-            let start = random.below(cells.len() + 1);
-            let end = start + random.below((cells.len() - start).min(5) + 1);
-            let mut length = random.below(4);
-            // The writer's own deletions can put back an earlier text too.
-            if author == Some(Author::You) && length == 0 {
-                length = 1;
-            }
-            let insert: String = (0..length)
-                .map(|_| {
-                    fresh += 1;
-                    char::from_u32(fresh).unwrap()
-                })
-                .collect();
+            let case = format!("seed {seed}, step {step}");
+            // The writer takes an edit back, the whole earlier text at once.
+            let undo = !earlier.is_empty() && random.below(8) == 0;
+            let (start, end, insert, author) = if undo {
+                let to = &earlier[random.below(earlier.len())];
+                (0, model.cells.len(), to.text(), Some(Author::You))
+            } else {
+                let author = authors[random.below(authors.len())].clone();
+                let start = random.below(model.cells.len() + 1);
+                let end = start + random.below((model.cells.len() - start).min(5) + 1);
+                let insert: String = (0..random.below(4))
+                    .map(|_| {
+                        fresh += 1;
+                        char::from_u32(fresh).unwrap()
+                    })
+                    .collect();
+                (start, end, insert, author)
+            };
             if start == end && insert.is_empty() {
                 continue;
             }
-            let range = byte(&cells, start)..byte(&cells, end);
-            authorship.record(&[(range.clone(), insert.clone())], author.as_ref());
-            cells.splice(start..end, insert.chars().map(|ch| Cell { ch, by: author.clone() }));
-            editors.extend(author.clone());
-            let case = format!("seed {seed}, step {step}");
+            let range = model.byte(start)..model.byte(end);
+            authorship.record(&[(range, insert.clone())], author.as_ref());
+            let before = model.clone();
+            model.edit(start, end, &insert, author.as_ref());
+            // The writer putting an earlier text back puts its names back.
+            let restored = earlier.iter().rev().find(|state| state.text() == model.text());
+            if let (Some(Author::You), Some(state)) = (&author, restored) {
+                model = state.clone();
+            }
+            earlier.push(before);
 
-            assert_eq!(authorship.seen, text(&cells), "{case}");
-            let mut last = None;
-            for touch in &authorship.touches {
-                assert!(touch.from <= touch.to && touch.to <= authorship.seen.len(), "{case}");
-                assert!(authorship.seen.is_char_boundary(touch.from), "{case}");
-                assert!(authorship.seen.is_char_boundary(touch.to), "{case}");
-                assert!(last.is_none_or(|last| touch.from > last), "{case}: spans meet");
-                assert!(!touch.by.is_empty(), "{case}");
-                assert!(touch.by.iter().all(|name| editors.contains(name)), "{case}");
-                last = Some(touch.to);
-            }
-            for (index, cell) in cells.iter().enumerate() {
-                let from = byte(&cells, index);
-                let to = from + cell.ch.len_utf8();
-                let holding =
-                    authorship.touches.iter().find(|touch| touch.from <= from && touch.to >= to);
-                match &cell.by {
-                    Some(writer) => assert!(
-                        holding.is_some_and(|touch| touch.by.contains(writer)),
-                        "{case}: {writer:?} is not named for {:?}",
-                        cell.ch
-                    ),
-                    None => assert!(holding.is_none(), "{case}: {:?} was not written", cell.ch),
-                }
-            }
-            if let Some(author) = &author {
-                let at = range.start;
-                assert!(
-                    authorship.authors(at..at + insert.len()).contains(author),
-                    "{case}: the edit just made is not signed"
-                );
-            }
+            assert_eq!(authorship.seen, model.text(), "{case}");
+            assert_eq!(authorship.touches, model.spans(), "{case}");
         }
     }
 }

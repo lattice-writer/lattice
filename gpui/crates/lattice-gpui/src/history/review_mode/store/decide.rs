@@ -1,112 +1,184 @@
-//! Accepting and rejecting whole files no editor holds, and taking a
-//! rejection back. An open file is its editor's, where each is an undo step.
+//! Deciding on whole files, and taking a decision back. An open file that is
+//! being edited is decided in its editor (`editor_panel/review_marks/decide.rs`);
+//! the rest is written here, and only while each file still holds what was
+//! reviewed.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use gpui::{Context, Task};
-use lattice_core::project;
+use lattice_core::project::{self, Authorship};
 
-use super::{Change, ReviewModes, Source, report};
+use super::{Change, ReviewModes, Source, editor_text, report};
 
-/// A file as it was before a rejection: its text, or none when it was not
-/// there.
-pub type Kept = Vec<(String, Option<String>)>;
+/// How many decisions on one file are remembered for their undo.
+const REMEMBERED: usize = 32;
+
+/// A file going from what it was reviewed as to what was decided.
+#[derive(Clone, Debug)]
+pub struct Decision {
+    pub path: String,
+    /// What was reviewed; none when the file was not there.
+    pub before: Option<String>,
+    /// What it becomes; none for no file.
+    pub after: Option<String>,
+    /// Who had written into it, put back with an undo.
+    pub authors: Option<Authorship>,
+    /// This takes an earlier decision back.
+    pub undoes: bool,
+}
+
+impl Decision {
+    pub fn reversed(&self) -> Self {
+        Self {
+            path: self.path.clone(),
+            before: self.after.clone(),
+            after: self.before.clone(),
+            authors: self.authors.clone(),
+            undoes: !self.undoes,
+        }
+    }
+}
 
 impl ReviewModes {
     /// Accept all that waits in `paths`: the files stay as they are.
     pub fn accept(&mut self, root: &Path, paths: &[String], cx: &mut Context<Self>) {
         for path in paths {
             if self.change(root, path) == Some(Change::Deleted) {
-                self.forget(root, path, cx);
+                if !root.join(path).exists() {
+                    self.forget(root, path, cx);
+                }
                 continue;
             }
             let seen = self
-                .on(root)
-                .and_then(|review| review.authors.get(path))
+                .authorship(root, path)
                 .map(|authorship| authorship.seen.clone());
             let Some(text) = seen.or_else(|| project::tracked_text(root, path)) else {
                 continue;
             };
-            if let Some(review) = self.projects.get_mut(root) {
-                review.authors.remove(path);
+            let text = editor_text(&text);
+            self.stamp(root, path);
+            let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
+                return;
+            };
+            if review.blocked.contains_key(path) || review.excluded.contains(path) {
+                continue;
             }
-            self.set_base(root, path, super::editor_text(&text), cx);
+            review.authors.remove(path);
+            review.bases.insert(path.clone(), text.clone());
+            self.save_soon(root, path, true, cx);
+            self.refresh(root, path, Some(&text), cx);
         }
     }
 
-    /// Put `paths` back to their bases on disk: an edited or deleted file is
-    /// written, a new one goes to the Trash. Settles with what they held.
-    pub fn reject(&mut self, root: &Path, paths: &[String], cx: &mut Context<Self>) -> Task<Kept> {
-        let wanted: Vec<(String, Option<String>)> = paths
+    /// What rejecting `paths` would do: each back to its base, a new one gone.
+    pub fn rejections(&self, root: &Path, paths: &[String]) -> Vec<Decision> {
+        paths
             .iter()
-            .filter(|path| self.change(root, path).is_some())
-            .map(|path| (path.clone(), self.base_for(root, path)))
-            .collect();
-        self.put(root.to_path_buf(), wanted, cx)
+            .filter_map(|path| {
+                let change = self.change(root, path)?;
+                let before = (change != Change::Deleted)
+                    .then(|| {
+                        let seen = self
+                            .authorship(root, path)
+                            .map(|authorship| authorship.seen.clone());
+                        seen.or_else(|| project::tracked_text(root, path))
+                    })
+                    .flatten();
+                Some(Decision {
+                    path: path.clone(),
+                    before,
+                    after: self.base_for(root, path),
+                    authors: self.authorship(root, path).cloned(),
+                    undoes: false,
+                })
+            })
+            .collect()
     }
 
-    /// Take a rejection back: the files hold again what they held.
-    pub fn restore(&mut self, root: &Path, kept: Kept, cx: &mut Context<Self>) {
-        self.put(root.to_path_buf(), kept, cx).detach();
-    }
-
-    /// Write each file's text, or trash it where there is none, and record
-    /// it as the writer's doing.
-    fn put(&mut self, root: PathBuf, files: Kept, cx: &mut Context<Self>) -> Task<Kept> {
-        let write_root = root.clone();
-        let written = cx.background_executor().spawn(async move {
-            let mut before = Kept::new();
-            let mut done: Kept = Vec::new();
-            let mut failed = None;
-            for (path, text) in files {
-                let was = project::tracked_text(&write_root, &path);
-                let result = match &text {
-                    Some(text) => project::apply_editor_transaction(
-                        &write_root,
-                        path.clone(),
-                        text.clone(),
-                        None,
-                        None,
-                    )
-                    .map(|_| ()),
-                    None if was.is_some() => project::trash_tracked_file(&write_root, &path),
-                    None => Ok(()),
-                };
-                match result {
-                    Ok(()) => {
-                        before.push((path.clone(), was));
-                        done.push((path, text));
-                    }
-                    Err(message) => failed = Some(message),
-                }
+    /// The text of `path` is going from `before` to `after` by a decision.
+    pub fn decided(&mut self, root: &Path, path: &str, before: &str, after: &str) {
+        if let Some(review) = self.projects.get_mut(root) {
+            let decided = review.decided.entry(path.to_string()).or_default();
+            if decided.len() == REMEMBERED {
+                decided.remove(0);
             }
-            (before, done, failed)
-        });
-        cx.spawn(async move |this, cx| {
-            let (before, done, failed) = written.await;
-            this.update(cx, |this, cx| {
-                if let Some(message) = failed {
-                    report(&message, cx);
-                }
-                let paths: Vec<String> = done.iter().map(|(path, _)| path.clone()).collect();
-                for (path, text) in done {
-                    match text {
-                        Some(text) => this.observe(&root, &path, &text, Source::Typed, cx),
-                        // Trashed: a new file leaves nothing behind, a
-                        // restored deletion is one again.
-                        None if this.base_for(&root, &path).is_some() => {
-                            if let Some(review) = this.projects.get_mut(&root) {
-                                review.changes.insert(path, Change::Deleted);
-                            }
-                            cx.notify();
-                        }
-                        None => this.forget(&root, &path, cx),
+            decided.push((before.to_string(), after.to_string()));
+        }
+    }
+
+    /// Write `decisions` to disk: an edited or deleted file gets its text, a
+    /// new one goes to the Trash. A file written since it was reviewed is left
+    /// alone. Settles with the ones made.
+    pub fn write(
+        &mut self,
+        root: &Path,
+        decisions: Vec<Decision>,
+        cx: &mut Context<Self>,
+    ) -> Task<Vec<Decision>> {
+        let write_root = root.to_path_buf();
+        let written = self.queued(
+            root,
+            move || {
+                let mut done = Vec::new();
+                let mut failed = Vec::new();
+                for decision in decisions {
+                    match project::replace_tracked(
+                        &write_root,
+                        &decision.path,
+                        decision.before.as_deref(),
+                        decision.after.as_deref(),
+                    ) {
+                        Ok(()) => done.push(decision),
+                        Err(message) => failed.push((decision.path, message)),
                     }
                 }
+                (done, failed)
+            },
+            cx,
+        );
+        let root = root.to_path_buf();
+        cx.spawn(async move |this, cx| {
+            let (done, failed) = written.await;
+            this.update(cx, |this, cx| {
+                if !failed.is_empty() {
+                    for (_, message) in &failed {
+                        report(message, cx);
+                    }
+                    let paths = failed.into_iter().map(|(path, _)| path).collect();
+                    this.reconcile(&root, Some(paths), cx);
+                }
+                for decision in &done {
+                    this.wrote(&root, decision, cx);
+                }
+                let paths: Vec<String> =
+                    done.iter().map(|decision| decision.path.clone()).collect();
                 crate::agent::host_writes::note(&root, paths, cx);
             })
             .ok();
-            before
+            done
         })
+    }
+
+    fn wrote(&mut self, root: &Path, decision: &Decision, cx: &mut Context<Self>) {
+        let path = &decision.path;
+        match &decision.after {
+            Some(text) => {
+                self.observe(root, path, text, Source::Decision, cx);
+                if decision.undoes {
+                    self.set_authorship(root, path, decision.authors.clone(), cx);
+                    self.refresh(root, path, Some(&editor_text(text)), cx);
+                }
+            }
+            // Trashed: a restored deletion is one again, a new file leaves
+            // nothing behind.
+            None if self.base_for(root, path).is_some() => {
+                self.set_authorship(root, path, decision.authors.clone(), cx);
+                if let Some(review) = self.projects.get_mut(root) {
+                    review.changes.insert(path.clone(), Change::Deleted);
+                }
+                cx.notify();
+            }
+            None => self.forget(root, path, cx),
+        }
     }
 }

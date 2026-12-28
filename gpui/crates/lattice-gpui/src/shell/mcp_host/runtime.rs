@@ -583,12 +583,12 @@ fn answer(
                     }
                     _ => None,
                 };
-                if let Some(path) = writes {
+                let announced = writes.map(|path| {
                     cx.update(|cx| {
                         review_store::store(cx)
                             .update(cx, |store, _| store.expect(&site.root, path, None, &who))
-                    });
-                }
+                    })
+                });
                 let work = match windows.get(&site.window) {
                     Some((shell, handle)) => cx.update(|cx| {
                         cx.update_window(*handle, |_, window, cx| {
@@ -602,6 +602,12 @@ fn answer(
                 };
                 cx.spawn(async move |cx| {
                     let outcome = work.await;
+                    if let Some(token) = announced {
+                        cx.update(|cx| {
+                            review_store::store(cx)
+                                .update(cx, |store, _| store.expect_ended(token, outcome.is_ok()))
+                        });
+                    }
                     let value = match &outcome {
                         Ok(result) => protocol::tool_result(result),
                         Err(reason) => protocol::tool_error(reason),
@@ -632,16 +638,23 @@ fn answer(
             action => {
                 let root = site.root;
                 // Track changes signs the write with the client's name.
-                if let Action::WriteFile { relative, content } = &action {
-                    cx.update(|cx| {
+                let announced = match &action {
+                    Action::WriteFile { relative, content } => Some(cx.update(|cx| {
                         review_store::store(cx).update(cx, |store, _| {
                             store.expect(&root, relative, Some(content), &who)
                         })
-                    });
-                }
+                    })),
+                    _ => None,
+                };
                 let work = cx.background_spawn(async move { perform(&root, action) });
                 cx.spawn(async move |cx| {
                     let outcome = work.await;
+                    if let (Some(token), Err(_)) = (announced, &outcome) {
+                        cx.update(|cx| {
+                            review_store::store(cx)
+                                .update(cx, |store, _| store.expect_ended(token, false))
+                        });
+                    }
                     let value = match &outcome {
                         Ok(result) => protocol::tool_result(result),
                         Err(reason) => protocol::tool_error(reason),

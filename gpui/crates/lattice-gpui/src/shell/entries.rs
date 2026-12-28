@@ -114,7 +114,16 @@ impl Shell {
         let created = cx.background_spawn({
             let root = root.clone();
             async move {
-                core_project::create_entry(&root, &path, if folder { "folder" } else { "file" })
+                let created = core_project::create_entry(
+                    &root,
+                    &path,
+                    if folder { "folder" } else { "file" },
+                );
+                // A new file may start from a template.
+                created.map(|created| {
+                    let text = core_project::tracked_text(&root, &created);
+                    (created, text)
+                })
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -122,13 +131,12 @@ impl Shell {
             this.update_in(cx, |this, window, cx| {
                 project.update(cx, |project, cx| project.rescan(cx));
                 match created {
-                    Ok(created) if !folder => {
-                        // The writer's own new file, not one to review.
-                        this.review_modes(cx).update(cx, |modes, cx| {
-                            if modes.automatic(&root) {
-                                modes.observe(&root, &created, "", Source::Typed, cx);
-                            }
-                        });
+                    Ok((created, text)) if !folder => {
+                        if let Some(text) = text {
+                            this.review_modes(cx).update(cx, |modes, cx| {
+                                modes.observe(&root, &created, &text, Source::Typed, cx)
+                            });
+                        }
                         this.open_path(root.join(created), None, window, cx);
                     }
                     Ok(_) => {}

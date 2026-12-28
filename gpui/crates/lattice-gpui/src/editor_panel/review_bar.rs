@@ -128,7 +128,7 @@ impl EditorPanel {
                     .into_any_element()
             }
         };
-        let count = if let Some(reason) = self.review_marks.untracked {
+        let count = if let Some(reason) = self.review_unavailable(cx) {
             SharedString::from(match reason {
                 Untracked::TooLarge => t!("Not tracked: over 4 MB"),
                 Untracked::NotText => t!("Not tracked: not a text file"),

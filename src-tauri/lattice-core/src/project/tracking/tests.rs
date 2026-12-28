@@ -90,7 +90,7 @@ fn a_renamed_folder_takes_its_bases_and_authors_along() {
 
     let loaded = load_tracking(&root).unwrap().unwrap();
     assert_eq!(paths(&loaded), ["code/plot.py", "main.tex", "notes.md"]);
-    let kept = load_authorship(&root, "code/plot.py").unwrap();
+    let kept = &loaded.authors["code/plot.py"];
     assert_eq!(kept.authors(6..7), [Author::Agent]);
 }
 
@@ -101,4 +101,81 @@ fn a_base_outside_the_tracked_places_is_refused() {
     for path in ["../out.md", ".env", ".research/x.md", "main.aux"] {
         assert!(save_tracked_base(&root, path, "x").is_err(), "{path}");
     }
+}
+
+/// Intent: rejecting, and taking a rejection back, replace only what was
+/// reviewed.
+#[test]
+fn a_decision_leaves_a_file_written_since_the_review_as_it_is() {
+    let root = project("tracking-decide");
+    start_tracking(&root, false).unwrap();
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+    root.write("notes.md", "# Agent\n");
+
+    root.write("notes.md", "# Written after the review\n");
+    assert!(replace_tracked(&root, "notes.md", Some("# Agent\n"), Some("# Notes\n")).is_err());
+    assert_eq!(read("notes.md"), "# Written after the review\n");
+
+    let reviewed = "# Written after the review\n";
+    replace_tracked(&root, "notes.md", Some(reviewed), Some("# Notes\n")).unwrap();
+    assert_eq!(read("notes.md"), "# Notes\n");
+    // Taking it back after another write leaves that write.
+    root.write("notes.md", "# Typed since\n");
+    assert!(replace_tracked(&root, "notes.md", Some("# Notes\n"), Some(reviewed)).is_err());
+    assert_eq!(read("notes.md"), "# Typed since\n");
+
+    // A deleted file made again under its name is not replaced.
+    fs::remove_file(root.join("main.tex")).unwrap();
+    root.write("main.tex", "Made again.\n");
+    assert!(replace_tracked(&root, "main.tex", None, Some("Hello.\n")).is_err());
+    assert_eq!(read("main.tex"), "Made again.\n");
+}
+
+#[test]
+fn a_deletion_is_put_back_and_its_base_and_new_files_are_forgotten_on_accept() {
+    let root = project("tracking-new-deleted");
+    start_tracking(&root, false).unwrap();
+    fs::remove_file(root.join("notes.md")).unwrap();
+    replace_tracked(&root, "notes.md", None, Some("# Notes\n")).unwrap();
+    assert_eq!(fs::read_to_string(root.join("notes.md")).unwrap(), "# Notes\n");
+
+    fs::remove_file(root.join("notes.md")).unwrap();
+    remove_tracked_base(&root, "notes.md").unwrap();
+    root.write("new.md", "New.\n");
+    save_tracked_base(&root, "new.md", "New.\n").unwrap();
+    let loaded = load_tracking(&root).unwrap().unwrap();
+    assert_eq!(paths(&loaded), ["main.tex", "new.md", "scripts/plot.py"]);
+}
+
+#[test]
+fn a_file_of_four_mebibytes_is_tracked_and_one_byte_more_is_not() {
+    let root = project("tracking-size");
+    root.write("edge.txt", "x".repeat(4_194_304));
+    root.write("over.txt", "x".repeat(4_194_305));
+    let started = start_tracking(&root, false).unwrap();
+    assert!(started.bases.contains_key("edge.txt"));
+    assert!(started.excluded.contains("over.txt"));
+    // Grown past it after its base was taken: not deletable as if gone.
+    root.write("edge.txt", "x".repeat(4_194_305));
+    assert_eq!(find_tracked(&root, "edge.txt"), Found::Untracked(Untracked::TooLarge));
+    assert!(replace_tracked(&root, "edge.txt", None, None).is_err());
+    assert!(root.join("edge.txt").is_file());
+}
+
+/// The classic app's copies of files this app does not track are not offered
+/// back, and a linked private folder is not written through.
+#[test]
+fn private_copies_stay_to_tracked_files_inside_the_project() {
+    let root = project("tracking-private");
+    root.write(".hidden/a.tex", "Hidden.\n");
+    root.write("target/a.bib", "@misc{a}\n");
+    let started = start_tracking(&root, false).unwrap();
+    assert_eq!(paths(&started), ["main.tex", "notes.md", "scripts/plot.py"]);
+
+    let outside = TempDir::new("tracking-outside-target");
+    let base = root.join(".research/review/base/scripts");
+    fs::remove_dir_all(&base).unwrap();
+    symlink(&*outside, &base).unwrap();
+    assert!(save_tracked_base(&root, "scripts/plot.py", "x").is_err());
+    assert!(!outside.join("plot.py").exists());
 }

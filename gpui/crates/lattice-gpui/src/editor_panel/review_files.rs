@@ -8,7 +8,7 @@ use gpui::{
 use lattice_i18n::{t, tc};
 use lattice_ui::{ActiveLattice as _, Icon, components::Button};
 
-use super::{EditorPanel, EditorPanelEvent};
+use super::{EditorPanel, EditorPanelEvent, review_marks::names};
 use crate::history::review_mode::store::{self, Change};
 
 /// The list scrolls past this height.
@@ -30,6 +30,8 @@ impl EditorPanel {
                     Change::New => tc!("a file with tracked changes", "New file").into(),
                     Change::Deleted => tc!("a file with tracked changes", "Deleted").into(),
                 };
+                let authors = store::try_store(cx)
+                    .map_or_else(Vec::new, |store| store.read(cx).file_authors(&root, &path));
                 let open = path.clone();
                 let (accepted, rejected) = (path.clone(), path.clone());
                 div()
@@ -53,6 +55,7 @@ impl EditorPanel {
                                 }
                             })),
                     )
+                    .child(div().flex_none().child(names(&authors)))
                     .child(div().flex_none().child(kind))
                     .child(
                         Button::new(("review-file-accept", index), t!("Accept"))
