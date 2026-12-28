@@ -16,7 +16,7 @@
 
 use std::ops::Range;
 
-use similar::{Algorithm, DiffOp, capture_diff_slices};
+use similar::{Algorithm, DiffTag, capture_diff_slices};
 
 /// `base[base_from..base_to]` became `current[from..to]`. Either side may be
 /// empty, never both.
@@ -127,42 +127,43 @@ fn changed_runs(a: &[&str], b: &[&str], limit: usize) -> Vec<Run> {
             b_to: b.len(),
         }];
     }
-    let mut runs: Vec<Run> = Vec::new();
+    // Only which items left `a` and which arrived in `b` is taken from the
+    // ops: similar 2.7.0 leaves an op's position on the other side stale after
+    // sliding it, which puts a change where it is not.
+    let mut deleted = vec![false; a.len()];
+    let mut inserted = vec![false; b.len()];
     for op in capture_diff_slices(Algorithm::Myers, a, b) {
-        let (old, new) = match op {
-            DiffOp::Equal { .. } => continue,
-            DiffOp::Delete {
-                old_index,
-                old_len,
-                new_index,
-            } => (old_index..old_index + old_len, new_index..new_index),
-            DiffOp::Insert {
-                old_index,
-                new_index,
-                new_len,
-            } => (old_index..old_index, new_index..new_index + new_len),
-            DiffOp::Replace {
-                old_index,
-                old_len,
-                new_index,
-                new_len,
-            } => (
-                old_index..old_index + old_len,
-                new_index..new_index + new_len,
-            ),
-        };
-        match runs.last_mut() {
-            Some(last) if last.a_to == old.start && last.b_to == new.start => {
-                last.a_to = old.end;
-                last.b_to = new.end;
+        if op.tag() != DiffTag::Equal {
+            if op.tag() != DiffTag::Insert {
+                deleted[op.old_range()].fill(true);
             }
-            _ => runs.push(Run {
-                a_from: old.start,
-                a_to: old.end,
-                b_from: new.start,
-                b_to: new.end,
-            }),
+            if op.tag() != DiffTag::Delete {
+                inserted[op.new_range()].fill(true);
+            }
         }
+    }
+    let mut runs: Vec<Run> = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() || j < b.len() {
+        let (a_from, b_from) = (i, j);
+        while i < a.len() && deleted[i] {
+            i += 1;
+        }
+        while j < b.len() && inserted[j] {
+            j += 1;
+        }
+        if (i, j) == (a_from, b_from) {
+            // The kept items pair off in order.
+            i += 1;
+            j += 1;
+            continue;
+        }
+        runs.push(Run {
+            a_from,
+            a_to: i,
+            b_from,
+            b_to: j,
+        });
     }
     runs
 }
