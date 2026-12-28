@@ -200,20 +200,20 @@ export function CommentCard({ editor, host }: { editor: Editor; host: ChromeHost
 /** Accept or Reject for the tracked change under the pointer, or focused and opened with Enter. */
 export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHost }) {
   const { t } = useLingui();
-  const [open, setOpen] = useState<{ id: string; mark: HTMLElement; keyboard: boolean } | null>(null);
+  const [open, setOpen] = useState<{ id: string; mark: HTMLElement; keyboard: boolean; now: number } | null>(null);
   const [popover, setPopover] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const surface = editor.view.dom;
     const hover = (event: MouseEvent) => {
       const mark = markOf(event.target, "data-lx-change");
-      if (mark) setOpen((current) => (current?.keyboard ? current : { id: mark.dataset.lxChange!, mark, keyboard: false }));
+      if (mark) setOpen((current) => (current?.keyboard ? current : { id: mark.dataset.lxChange!, mark, keyboard: false, now: Date.now() }));
     };
     const key = (event: KeyboardEvent) => {
       const mark = markOf(event.target, "data-lx-change");
       if (!mark || event.key !== "Enter") return;
       event.preventDefault();
-      setOpen({ id: mark.dataset.lxChange!, mark, keyboard: true });
+      setOpen({ id: mark.dataset.lxChange!, mark, keyboard: true, now: Date.now() });
     };
     surface.addEventListener("mouseover", hover);
     surface.addEventListener("keydown", key);
@@ -267,7 +267,7 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
       <span className="lx-md-change-author">
         <span className="lx-md-change-dot" aria-hidden="true" />
         {actions.authorName(change.userId)}
-        {change.timestamp && <span className="lx-md-change-time">{formatCommentTimestamp(change.timestamp, Date.now())}</span>}
+        {change.timestamp && <span className="lx-md-change-time">{formatCommentTimestamp(change.timestamp, open.now)}</span>}
       </span>
       <span className="lx-change-drawn">
         {removed && <span className="lx-change is-delete">{removed}</span>}
