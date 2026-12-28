@@ -13,7 +13,7 @@
 //! so its preview follows the typing: a short pause after an edit to a `.typ`
 //! file runs a live build, which saves nothing and redraws the PDF in place.
 
-use std::{collections::HashMap, time::Duration};
+use std::time::Duration;
 
 use futures::{StreamExt as _, channel::mpsc, channel::oneshot};
 use gpui::{App, AppContext as _, AsyncWindowContext, Context, Entity, WeakEntity, Window};
