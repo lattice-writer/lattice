@@ -556,6 +556,8 @@ expression), so a green tick never stands for a scenario that did not run. A
 run by hand takes the same gate, so it too skips a finished night;
 `-f force=true` runs it anyway.
 
+Before it builds, `gpui-nightly.mjs run` wakes the display and holds it on until it exits (`caffeinate`). A locked screen never gives the app the front: `(the app did not get the front … loginwindow … has it)` in the log, and steps, the idle guard and the typing guard fail as if the product had. The hold dismisses only a lock that asks for no password, so a Mac that asks for one must be left unlocked.
+
 The gate reads the night's jobs, not its runs, because a run can be green with
 its e2e job never executed: the gate said no, or the run was cancelled. A
 failed e2e job does not say whether the pass finished, so the workflow runs a

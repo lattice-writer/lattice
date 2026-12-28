@@ -39,7 +39,7 @@
  * Options:
  *   report --dry-run   print what it would do to the issue, and do nothing
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -209,6 +209,20 @@ function runVitest() {
   }
 }
 
+/**
+ * Wakes the display and holds it on until this process ends. A Mac that idles
+ * its display off locks the screen, and loginwindow then keeps the front from
+ * the app: the selection toolbar, the idle guard's caret and the typing guard
+ * fail as if the product had. `-u` dismisses a lock that asks for no
+ * password, `-d` keeps the display from sleeping into one again; a lock that
+ * asks for a password stays, and the run says loginwindow has the front.
+ */
+function keepDisplayOn() {
+  if (process.platform !== "darwin") return;
+  spawnSync("caffeinate", ["-u", "-t", "5"], { stdio: "inherit" });
+  spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
+}
+
 /** The nightly record `report` reads for this run, or a failure that says why there is none. */
 export function nightlyFor(saved, { sha, subject, run }) {
   if (saved?.sha === sha && saved.run === run) return saved;
@@ -228,6 +242,7 @@ function runNightly() {
   const { bavail, bsize } = statfsSync("/");
   const freeGb = (bavail * bsize) / 1e9;
   if (freeGb < MIN_FREE_GB) return stop(`the system disk has ${freeGb.toFixed(1)} GB free, under the ${MIN_FREE_GB} GB floor`);
+  keepDisplayOn();
   const dir = baselineDir();
   // gpui-main-baseline.mjs writes e2e@<sha>.json over an earlier run's for
   // the same commit; a scenario that wrote none tonight must not be judged
