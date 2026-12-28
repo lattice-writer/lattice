@@ -372,7 +372,7 @@ describe("images (R-BLK-3, R-FMT-7, R-RT-12k)", () => {
 
   it("writes a resized Markdown image as an HTML image without a height", () => {
     const written = edited("![Plot](figures/plot.png \"Results\")", setAttrs(isType("image"), { width: 400 }));
-    expect(written).toBe("<img src=\"figures/plot.png\" alt=\"Plot\" title=\"Results\" width={400} />");
+    expect(written).toBe("<img src=\"figures/plot.png\" alt=\"Plot\" title=\"Results\" width=\"400\" />");
   });
 
   it("writes an aligned image with its alignment", () => {
@@ -384,17 +384,17 @@ describe("images (R-BLK-3, R-FMT-7, R-RT-12k)", () => {
     [
       "a linked badge",
       "[![CI](https://x/ci.svg?branch=main&style=flat)](https://x/ci)",
-      "[<img src=\"https://x/ci.svg?branch=main&amp;style=flat\" alt=\"CI\" width={120} />](https://x/ci)",
+      "[<img src=\"https://x/ci.svg?branch=main&amp;style=flat\" alt=\"CI\" width=\"120\" />](https://x/ci)",
     ],
     [
       "quotes and line breaks",
       "![Editor & \"builds\"\nsettings](a.png)",
-      "<img src=\"a.png\" alt=\"Editor &amp; &quot;builds&quot;&#10;settings\" width={120} />",
+      "<img src=\"a.png\" alt=\"Editor &amp; &quot;builds&quot;&#10;settings\" width=\"120\" />",
     ],
     [
       "a pipe in a table cell",
       "| ![a\\|b](a.png) |\n| --- |",
-      "| <img src=\"a.png\" alt=\"a&#124;b\" width={120} /> |\n| --- |",
+      "| <img src=\"a.png\" alt=\"a&#124;b\" width=\"120\" /> |\n| --- |",
     ],
   ])("writes a resized image as HTML that reads back as the image: %s", (_, text, expected) => {
     expect(edited(text, setAttrs(isType("image"), { width: 120 }))).toBe(expected);

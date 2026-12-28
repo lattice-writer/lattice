@@ -102,7 +102,7 @@ def scaled_dot_product_attention(
 
 ## Figure
 
-<img src="figures/scaled-dot-product-attention.png" alt="Scaled dot-product attention from Figure 2 of the Transformer paper" width={223} />
+<img src="figures/scaled-dot-product-attention.png" alt="Scaled dot-product attention from Figure 2 of the Transformer paper" width="223" />
 
 ## Diagram
 

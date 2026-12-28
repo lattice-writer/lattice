@@ -14,9 +14,10 @@ export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown;
 ]);
 
 /**
- * `<img>` is HTML, so a string stays a quoted attribute with character
- * references: CommonMark takes a component's `{"…"}` spelling for text. `|` is
- * a reference too, or it would split a table cell.
+ * `<img>` is HTML, so every value, numbers included, is a quoted attribute
+ * with character references: CommonMark takes a component's `{"…"}` spelling
+ * for text, and browsers and GitHub ignore `width={120}`. `|` is a reference
+ * too, or it would split a table cell.
  */
 /* eslint-disable lingui/no-unlocalized-strings -- Markdown HTML syntax */
 const attributeValue = (value: string) => value.replace(/[&"|\n\r]/g, (char) => (
@@ -24,9 +25,7 @@ const attributeValue = (value: string) => value.replace(/[&"|\n\r]/g, (char) => 
 ));
 
 export function writeImageTag(props: readonly ComponentProp[]): string {
-  const attributes = props.map((prop) => (
-    prop.kind === "number" ? `${prop.name}={${prop.value}}` : `${prop.name}="${attributeValue(String(prop.value))}"`
-  ));
+  const attributes = props.map((prop) => `${prop.name}="${attributeValue(String(prop.value))}"`);
   return `<img ${attributes.join(" ")} />`;
 }
 /* eslint-enable lingui/no-unlocalized-strings */

@@ -502,7 +502,7 @@ describe("images (R-BLK-3, R-FMT-7)", () => {
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 320, clientY: 120 });
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 360, clientY: 120 });
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 360, clientY: 120 });
-    await waitFor(() => expect(lastChange(onChange)).toBe("<img src=\"figures/plot.png\" alt=\"Plot\" title=\"Results\" width={400} />"));
+    await waitFor(() => expect(lastChange(onChange)).toBe('<img src="figures/plot.png" alt="Plot" title="Results" width="400" />'));
     await waitFor(() => expect(surface().querySelector(".lx-md-image")).toHaveAttribute("data-image-size", "authored"));
   });
 

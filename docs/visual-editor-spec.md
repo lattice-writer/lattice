@@ -734,7 +734,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:852 "keeps co
 action in the tutorial document keeps several constructs byte-identical in the output: every
 fenced code body with its info string (three fences, including `python title="…"`,
 `mermaid title="…"` and `html preview h=360px title="…"`), the `<Callout …>…</Callout>` and
-`<Accordion …>…</Accordion>` blocks, and the `<img … width={223} />` line.
+`<Accordion …>…</Accordion>` blocks, and the `<img … width="223" />` line.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1215 "keeps tutorial fenced-code bodies when the block plus action adds a slash paragraph"`;
 `src-tauri/templates/tutorial/notes.md:23-31,80-123`.
 
@@ -1245,10 +1245,12 @@ a byte-preserved block.
 **R-FMT-7: Image resize and alignment become an HTML image.** Resizing or aligning a Markdown
 image writes an HTML `<img>` element:
 - src, alt and title are carried over;
-- width is written as an integer JSX expression; height is never written;
-- every other value is a quoted HTML attribute, with `&`, `"`, `|` and line breaks written as
-  character references; R-FMT-5's JSX expression string is for components only, because Markdown
-  reads an `<img>` holding one as text;
+- width is a whole number of pixels; height is never written;
+- every value, width included, is a quoted HTML attribute (`width="400"`), because browsers and
+  GitHub ignore `width={400}`; an authored `width={400}` still reads, and keeps its bytes until the
+  image changes;
+- `&`, `"`, `|` and line breaks in a value are written as character references; R-FMT-5's JSX
+  expression string is for components only, because Markdown reads an `<img>` holding one as text;
 - alignment is written as `align="…"`;
 - no internal-only attributes (such as a source-URL cache) are written.
 
@@ -1256,11 +1258,11 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2998 "resizes
 `:2975 "keeps image alignment in the hover toolbar instead of the selection bubble"`.
 ```text
 in:  ![Plot](figures/plot.png "Results")
-resize to 400px → contains: width={400}  src="figures/plot.png"  alt="Plot"  title="Results"   (no height=)
+resize to 400px → contains: width="400"  src="figures/plot.png"  alt="Plot"  title="Results"   (no height=)
 in:  ![Plot](figures/plot.png)
 align right → contains: align="right"  src="figures/plot.png"   (no sourceUrl=)
 ```
-Attribute order is not pinned. Tutorial and host fixtures use `src`, `alt`, `width`:
+Attribute order is not pinned. Host fixtures use `src`, `alt`, `width`, in the earlier width spelling:
 `<img src="figures/plot.png" alt="Plot" width={223} />` (`src/App.test.tsx:4198`).
 
 **R-FMT-8: Code fence info string.** Changing the language rewrites only the language token and
@@ -1413,7 +1415,7 @@ Split.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1246 "keeps accordion block content visible when remounting from Preview to Split"`, `:1215`.
 
 **R-BLK-3: Images `[KEEP]`.** Markdown and HTML images render as images:
-- `![alt](src "title")` and `<img src alt width={N} />` both render; `width={N}` renders N px wide.
+- `![alt](src "title")` and `<img src alt width="N" />` both render; `width="N"`, or `width={N}`, renders N px wide.
 - Relative sources resolve against the document's folder (`../figures/plot.png` from
   `notes/results.md` → project path `figures/plot.png`) and load through the host asset reader
   with async decoding. With no reader, the displayed src is project-root-absolute
@@ -2077,9 +2079,9 @@ Cite: `src-tauri/lattice-core/src/papers/markdown.rs:199-276,278-290,427-469`; `
 
 **11.5 Images (E/T/H/C).**
 - Markdown images: `![alt](src)`, `![alt](src "title")`, and an angle-bracket destination.
-- HTML images: `<img src="…" />` with optional `alt="…"`, `title="…"`, `width={N}` and
-  `align="…"`, where N is an integer JSX expression. There is never a height. String values are
-  quoted, with character references where needed (`src="a.svg?x=1&amp;y=2"`).
+- HTML images: `<img src="…" />` with optional `alt="…"`, `title="…"`, `width="N"` and
+  `align="…"`, where N is a whole number; `width={N}` from earlier versions reads the same. There
+  is never a height. Values are quoted, with character references where needed (`src="a.svg?x=1&amp;y=2"`).
 - The converter replaces unrendered source images with a quoted placeholder:
   `> **Figure:** <caption>`, or `> **Figure unavailable in source conversion.**` when there is no
   caption.
@@ -2088,7 +2090,7 @@ Cite: `src-tauri/lattice-core/src/papers/markdown.rs:199-276,278-290,427-469`; `
 "Before ![Plot](<../figures/my plot.png> \"Results\") after"
 "<img src=\"\" />"
 "<img src=\"figures/uploaded.png\" />"
-"<img src=\"figures/scaled-dot-product-attention.png\" alt=\"Scaled dot-product attention from Figure 2 of the Transformer paper\" width={223} />"
+"<img src=\"figures/scaled-dot-product-attention.png\" alt=\"Scaled dot-product attention from Figure 2 of the Transformer paper\" width=\"223\" />"
 "<img src=\"figures/plot.png\" alt=\"Plot\" width={223} />"
 "> **Figure:** <caption>"      "> **Figure unavailable in source conversion.**"
 ```
@@ -2150,7 +2152,8 @@ Cite: `src/editor/markdown/visual-paper-citation-suggestion.test.tsx:51,177,198-
 
 **11.11 MDX components (E/T/C), exact attribute spellings.**
 - Boolean shorthand `defaultOpen`; boolean false `collapsible={false}`.
-- Numbers as JSX expressions (`width={223}`).
+- Numbers as JSX expressions (`width={223}`); an HTML `<img>` is not a component and quotes its
+  width (§11.5).
 - Plain strings quoted. Strings with `&` or `"` are written as a JSX expression string:
   `title={"Changed & quoted \"title\""}`.
 - Unknown components are kept verbatim.
