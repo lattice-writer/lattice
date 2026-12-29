@@ -5,7 +5,7 @@
  * 826 × 1077 figure under a heading.
  */
 import { afterEach, expect, it } from "vitest";
-import { keepWithNext } from "./print-keep";
+import { fitPages, keepWithNext } from "./print-keep";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -27,4 +27,34 @@ it("narrows a picture after a heading to the print's height cap and keeps the tw
     ".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(1) { --lx-md-keep: 730px; }",
     ".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(2) .lx-md-image { max-width: 552px; }",
   ]);
+});
+
+/**
+ * With no heading before it, a sized picture taller than a page is narrowed to
+ * fit one instead of being cut across two, and one that fits keeps its size.
+ * The boxes are WebKit's for 600 px wide sources at `width="100%"`.
+ */
+it("narrows only a picture taller than a page, wherever it sits", () => {
+  document.body.innerHTML = '<div class="lx-md-surface">'
+    + '<p class="lx-md-figure"><span class="lx-md-image"></span></p>'
+    + '<ul><li><p class="lx-md-figure"><span class="lx-md-image"></span></p></li></ul>'
+    + '<p class="lx-md-figure"><span class="lx-md-image"></span></p>'
+    + '<div class="lx-md-html-surface"></div>'
+    + '<h2>Heading</h2><p class="lx-md-figure"><span class="lx-md-image"></span></p></div>';
+  const surface = document.body.firstElementChild as HTMLElement;
+  const html = surface.querySelector(".lx-md-html-surface")!.attachShadow({ mode: "open" });
+  html.innerHTML = '<p align="center"><img></p>';
+  const [tall, listed, fitting, headed] = surface.querySelectorAll<HTMLElement>(".lx-md-image");
+  const centred = html.querySelector("img")!;
+  place(tall, 0, 640, 960);
+  place(listed, 0, 618, 2470);
+  place(fitting, 0, 512, 768);
+  place(headed, 0, 640, 960);
+  place(centred, 0, 640, 960);
+
+  fitPages(surface);
+
+  // 830 px high at 600:900 is 553 px wide, and at 618:2470 is 207 px. The one under the heading is keepWithNext's.
+  expect([tall, listed, fitting, centred, headed].map((picture) => picture.style.maxWidth))
+    .toEqual(["553px", "207px", "", "553px", ""]);
 });

@@ -11,8 +11,8 @@
  * On screen it is laid out out of sight, a page wide, so its images decode
  * and its diagrams render; in print it is all the page shows
  * (print-view.css). `onDone` says when it has drawn everything, for the host
- * to print then; by then the print wears the room each heading keeps for what
- * follows it (print-keep.ts), measured as drawn.
+ * to print then; by then its pictures fit a page and it wears the room each
+ * heading keeps for what follows it (print-keep.ts), measured as drawn.
  */
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type CSSProperties, type JSX } from "react";
 import { createPortal } from "react-dom";
@@ -30,7 +30,7 @@ import { openMarkdown } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { watchDrawn } from "./print-drawn";
 import { NumericColumns } from "./numeric-columns";
-import { keepWithNext } from "./print-keep";
+import { fitPages, keepWithNext } from "./print-keep";
 import { useRawBlockLabels } from "./raw-block-labels";
 import { TableColumnWidthsExtension } from "./table-column-widths";
 import "./lattice-visual-editor.css";
@@ -115,6 +115,7 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
     if (!element) return;
     return watchDrawn(element, (all) => {
       const surface = element.querySelector<HTMLElement>(".lx-md-surface");
+      if (surface) fitPages(surface);
       setDrawn({ result: all ? "drawn" : "timed-out", keep: surface ? keepWithNext(surface) : "" });
     });
   }, [content]);
