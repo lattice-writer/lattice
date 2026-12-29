@@ -138,7 +138,7 @@ So on a warm shared tree declare about 6 GB and 12 processors for a GPUI build, 
 The pre-release gate's reservations are in [`release-process.md`](release-process.md#cut-a-release).
 The GPUI build lock keeps two GPUI builds from running at once, but the Windows check has a lock of its own and runs beside one, so a run that does both adds the two (about 10 GB).
 A cold GPUI build in a new tree takes about 10 minutes and more memory than the warm rebuilds above; these figures are for a branch that rebuilds in the shared tree.
-The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on the Mac mini at the base commit as well, with or without this change.
+The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) takes under half a minute on the Mac mini.
 
 ### CI tiers, and `pnpm ci:local`
 

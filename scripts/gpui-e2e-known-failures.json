@@ -512,7 +512,7 @@
         "macos"
       ],
       "tier": "flaky",
-      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b) and passed on the rerun of its module in the same run. Owned by the pre-release batch.",
+      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b) and passed on the rerun of its module in the same run. Cause, found on the sources after v0.41.0: the step sent the jump before the editor it had just opened was drawn, so no focused element took it; it now waits for a frame. Owned by the pre-release batch.",
       "followup": "pre-release"
     },
     {
@@ -566,7 +566,7 @@
         "macos"
       ],
       "tier": "flaky",
-      "reason": "macOS: on main b80814f97 it failed both tries in the pre-release gate on the Mac mini (imports still resolving when the 15 s wait ran out), passed in the same gate's whole-scenario run of the same commit, and passed in the gate on 7a657a176, which differs only in the release notes. Cause, found on b60eb36c6: each pasted BibTeX entry is checked against live public citation services before it is written, and the step waits 15 s per import; with only the waits raised the step passed, its imports taking 7 to 25 s (Crossref alone answered in 4 to 15 s). An environment cause, not a product bug. Owned by the pre-release batch.",
+      "reason": "macOS: on main b80814f97 it failed both tries in the pre-release gate on the Mac mini (imports still resolving when the 15 s wait ran out), passed in the same gate's whole-scenario run of the same commit, and passed in the gate on 7a657a176, which differs only in the release notes. Cause, found on b60eb36c6: each pasted BibTeX entry is checked against live public citation services before it is written, and the step waits 15 s per import; with only the waits raised the step passed, its imports taking 7 to 25 s (Crossref alone answered in 4 to 15 s). An environment cause, not a product bug. The nightly on dc2daa5c5 (run 52430095150) failed it on both tries; its imports now wait 60 s. Owned by the pre-release batch.",
       "followup": "pre-release"
     },
     {
@@ -575,7 +575,7 @@
         "macos"
       ],
       "tier": "flaky",
-      "reason": "macOS: on main b60eb36c6 on the Mac mini it was still resolving when its 20 s wait ran out, and passed with only the wait raised, taking 21 and 27 s. The import checks its BibTeX entry against live public citation services before writing it, and Crossref was slow. An environment cause, not a product bug. Owned by the pre-release batch.",
+      "reason": "macOS: on main b60eb36c6 on the Mac mini it was still resolving when its 20 s wait ran out, and passed with only the wait raised, taking 21 and 27 s. The import checks its BibTeX entry against live public citation services before writing it, and Crossref was slow. An environment cause, not a product bug. The nightly on dc2daa5c5 (run 52430095150) failed it on the first try; it now waits 60 s. Owned by the pre-release batch.",
       "followup": "pre-release"
     },
     {

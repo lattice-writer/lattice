@@ -152,6 +152,9 @@ impl Run {
 
         // A jump from the source to the PDF is the step itself.
         self.open(cx, &root.join("chapters/intro.tex"), Some(2))?;
+        // An action goes to the focused element of the last drawn frame,
+        // which an editor just opened is not in yet.
+        self.flushed(cx).await;
         self.with_window(cx, |_, window, cx| {
             window.dispatch_action(Box::new(ForwardSync), cx)
         })?;

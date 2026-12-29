@@ -521,7 +521,7 @@ impl Run {
         });
         let mut stages: Vec<String> = Vec::new();
         let settled = self
-            .wait_for(cx, Duration::from_secs(20), |_, cx| {
+            .wait_for(cx, library::IMPORT_WAIT, |_, cx| {
                 let Some(importing) = &papers.read(cx).importing else {
                     return true;
                 };

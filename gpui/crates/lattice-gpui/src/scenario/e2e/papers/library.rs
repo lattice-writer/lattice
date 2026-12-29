@@ -74,7 +74,7 @@ impl Run {
         });
         let written = format!("\\cite{{{CITE_KEY}}}");
         let landed = self
-            .wait_for(cx, Duration::from_secs(15), |_, cx| {
+            .wait_for(cx, IMPORT_WAIT, |_, cx| {
                 editor.read(cx).text_and_caret(cx).0.contains(&written)
             })
             .await;
@@ -312,7 +312,7 @@ impl Run {
                 (on, started, first, moved)
             })?;
             let landed = self
-                .wait_for(cx, Duration::from_secs(15), |_, cx| {
+                .wait_for(cx, IMPORT_WAIT, |_, cx| {
                     let panel = papers.read(cx);
                     panel.importing.is_none()
                         && panel
@@ -372,7 +372,7 @@ impl Run {
                 (switch, first, moved)
             })?;
             let landed = self
-                .wait_for(cx, Duration::from_secs(15), |_, cx| {
+                .wait_for(cx, IMPORT_WAIT, |_, cx| {
                     let panel = papers.read(cx);
                     !panel.batch.running
                         && panel
@@ -510,6 +510,11 @@ impl Run {
         Ok(())
     }
 }
+
+/// How long an import may take to land. A pasted entry is checked against
+/// live public citation services before it is written, and those have taken
+/// over 25 s to answer.
+pub(super) const IMPORT_WAIT: Duration = Duration::from_secs(60);
 
 const FULL_TEXT_STEP: &str = "after Add papers' \"Also save full text\" switch, the box's import saves the citation alone or the full text too, and so does Add papers' own Add, each keeping its choice when the switch moves";
 
