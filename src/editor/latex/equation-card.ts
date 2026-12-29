@@ -1,6 +1,7 @@
 /** Math set by KaTeX for the editor's cards (a `\ref` hover card, the live math preview); loaded with KaTeX on the first one. */
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import "./katex-tags.css";
 import { katexSource } from "./math-region";
 
 /**

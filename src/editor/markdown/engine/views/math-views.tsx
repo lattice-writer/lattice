@@ -19,6 +19,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import "../../../latex/katex-tags.css";
 import { Settings2, Trash2 } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";

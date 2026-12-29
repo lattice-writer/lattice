@@ -6,6 +6,7 @@
  */
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import "../katex-tags.css";
 import { katexSource } from "../math-region";
 
 /** Each macro table's revision: the table is rebuilt as a whole when a definition changes, so its identity is its revision. */

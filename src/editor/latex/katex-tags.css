@@ -1,0 +1,43 @@
+/*
+ * KaTeX pins a `\tag` number to the right edge of the line (absolutely), so a
+ * formula wider than its column runs underneath it. Laid out as a row instead,
+ * the number takes room of its own: the space before the formula and the
+ * number's share the free width equally, which keeps a fitting formula centred
+ * with its number flush right; a narrower column first moves the formula left,
+ * then lets the line scroll in its container. A `\\` outside an environment
+ * needs block layout to break the line, so those keep KaTeX's own.
+ */
+.katex-display > .katex > .katex-html:has(> .katex-tag):not(:has(> .katex-newline)) {
+  display: flex;
+  align-items: baseline;
+  min-width: min-content;
+}
+
+.katex-display > .katex > .katex-html:has(> .katex-tag):not(:has(> .katex-newline))::before {
+  content: "";
+  flex: 1 1 0;
+}
+
+.katex-display > .katex > .katex-html:has(> .katex-tag):not(:has(> .katex-newline)) > .katex-base { flex: none; }
+
+.katex-display > .katex > .katex-html:not(:has(> .katex-newline)) > .katex-tag {
+  position: static;
+  flex: 1 1 0;
+  min-width: max-content;
+  text-align: right;
+}
+
+/* Padding would count on top of the number's share and pull the formula off centre. */
+.katex-display > .katex > .katex-html:not(:has(> .katex-newline)) > .katex-tag::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+}
+
+/* Paper cannot scroll: the number drops to a line of its own instead. */
+@media print {
+  .katex-display > .katex > .katex-html:has(> .katex-tag):not(:has(> .katex-newline)) {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
