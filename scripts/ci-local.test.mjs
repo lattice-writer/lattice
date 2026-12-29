@@ -176,7 +176,8 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
   // and the full release build, where nothing differs from main.
   it("runs every stage and the whole suite under --full with no changed file", () => {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
-    const stages = (full) => localStages(ciTier([], { full }), [], head, { full: true, modules: [] }, { mainItself: true, full });
+    // Every job on both sides, so only the stage selection differs.
+    const stages = (full) => localStages(ciTier([], { full: true }), [], head, { full: true, modules: [] }, { mainItself: true, full });
     const run = stages(true);
     // cargo-xwin is the machine's to install, not the change's.
     expect(run.filter((stage) => stage.skip && stage.name !== "gpui-windows").map((stage) => stage.name)).toEqual([]);
