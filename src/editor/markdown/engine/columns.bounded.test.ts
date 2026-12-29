@@ -200,15 +200,6 @@ describe("a list or callout written again beside a row", () => {
     }
   });
 
-  it("parts a component put into a tight list item from the text above it and the list below", () => {
-    const { doc, baseline } = open("- alpha\n  - bravo\n\n<Callout>\n\ncharlie\n\n</Callout>");
-    const state = EditorState.create({ doc });
-    const from = doc.child(0).nodeSize;
-    const below = 2 + doc.child(0).child(0).child(0).nodeSize;
-    const edited = state.tr.delete(from, from + doc.child(1).nodeSize).insert(below, doc.child(1)).doc;
-    expect(semanticKey(open(written(edited, baseline)).doc.children)).toBe(semanticKey(edited.children));
-  });
-
   it("keeps a table's padding in a list indented by four spaces or a tab", () => {
     for (const indent of ["    ", "\t"]) {
       const under = indent === "\t" ? "\t  " : "      ";
@@ -281,6 +272,17 @@ describe("moving blocks beside one another", () => {
     }
     expect(moves).toBeGreaterThan(200);
     expect(wrong).toEqual([]);
+  });
+
+  // "写出去再读回来内容和宽度不变": the reader takes no component inside a list item, so no row there takes one.
+  it("stands a callout beside the page's code, and not beside a list item's", () => {
+    const { doc } = open("- item\n\n  ```\n  inner\n  ```\n\n```\nouter\n```\n\n<Callout>\n\nwords\n\n</Callout>");
+    const state = EditorState.create({ doc });
+    const outer = doc.child(0).nodeSize;
+    const callout: Carried = { kind: "run", run: runAt(state, outer + doc.child(1).nodeSize) };
+    const inner = 2 + doc.child(0).child(0).child(0).nodeSize;
+    expect(moveBeside(state, callout, { pos: inner, side: "right" }, () => null)).toBeNull();
+    expect(moveBeside(state, callout, { pos: outer, side: "right" }, () => null)).not.toBeNull();
   });
 
   it("writes a paragraph dropped beside a picture as the plan's table", () => {

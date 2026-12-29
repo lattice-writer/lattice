@@ -11,7 +11,7 @@ import { BLOCK_COPY, childrenOf, freshNode, isFrontmatter, joinListsAt, type Cop
 import { COLUMN, COLUMNS } from "./columns-schema";
 import { strays } from "./columns-source";
 import { emptiedRange } from "./containers";
-import { isList } from "./list-fold-model";
+import { isItem, isList } from "./list-fold-model";
 import { fittingType } from "./list-relocate";
 import { evenWidths, fitWidths, parseRow, ROW_MAX, writeRow, type MediaRow } from "./media-row";
 import { mediaAt, removeMedia, standalone, type Media, type MediaPlace, type RatioOf } from "./media-move";
@@ -34,6 +34,28 @@ export function staysOutOfColumns(node: PmNode): boolean {
     return !row;
   });
   return row;
+}
+
+export function holdsComponent(node: PmNode): boolean {
+  let found = node.type.name === "latticeComponent";
+  node.descendants((child) => {
+    found ||= child.type.name === "latticeComponent";
+    return !found;
+  });
+  return found;
+}
+
+/**
+ * Whether `pos` is inside a list item, quote or footnote: a row there reads its cells as that block reads its own,
+ * taking no component (markdown-to-document.ts), so one would open again as source.
+ */
+export function takesNoComponent(doc: PmNode, pos: number): boolean {
+  const $at = doc.resolve(pos);
+  for (let depth = $at.depth; depth > 0; depth -= 1) {
+    const node = $at.node(depth);
+    if (isItem(node) || node.type.name === "blockquote" || node.type.name === "latticeFootnote") return true;
+  }
+  return false;
 }
 
 /** The blocks `carried` is, as they would stand in a column; null where one of them cannot. */
@@ -98,7 +120,7 @@ export function moveBeside(state: EditorState, carried: Carried, to: Beside, rat
   const intoRow = target.type.name === COLUMN;
   if (!intoRow && (staysOutOfColumns(target) || inColumn(state.doc, to.pos))) return null;
   let moved = blocksOf(state, carried);
-  if (!moved) return null;
+  if (!moved || ((holdsComponent(target) || moved.some(holdsComponent)) && takesNoComponent(state.doc, to.pos))) return null;
   if (copy) moved = moved.map(freshNode);
   // A column moved whole within its row only changes places, and keeps its width.
   const whole = !copy && carried.kind === "run" ? columnOf(state.doc, carried.run) : null;

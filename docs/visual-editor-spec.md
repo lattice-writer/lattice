@@ -1444,6 +1444,7 @@ Only that shape, every cell with a percentage width, is read as one; any other t
   A block inside a list item, quote, callout or fold has sides of its own, and only that block joins the dropped one; the edge further out, of the list, takes the whole of it.
   An item's own line has the list's sides, and the first row of a quote, callout or fold has the container's, as their grips do.
   A fifth column does not fit, a row holding only pictures and pages takes no fifth of them, and a row, a footnote, front matter, a link reference definition and an HTML block with half a table's tags stay out of columns.
+  A row inside a list item, quote or footnote takes no component either, which is read only on the page and in a component's body.
 - A start edge is where a sideways drag picks a level (R-CHR-5): where a list stands at the pointer's height, a column's included, a dragged list or item is offered no start edge.
   No other block is offered one within half a line of the foot of a list, quote, callout or fold, where it goes into it.
 - A move rewrites no block but the one moved: a block that gains or leaves a column is written from the bytes it was read from.

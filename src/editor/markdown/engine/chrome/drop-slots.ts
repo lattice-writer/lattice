@@ -10,6 +10,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { isFrontmatter, sameListKind, type Drop, type Run } from "../block-move";
 import { columnAt } from "../columns-at";
+import { takesNoComponent } from "../columns-edit";
 import { COLUMN, COLUMNS } from "../columns-schema";
 import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
@@ -43,7 +44,7 @@ const shownBox = (view: EditorView, pos: number): DOMRect | null => {
  * the same kind would make two lists that Markdown reads as one. A page zoomed
  * into an item offers only the gaps inside it.
  */
-export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: number, keepsOut: boolean): Slot[] {
+export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: number, keepsOut: boolean, component: boolean): Slot[] {
   const slots: Slot[] = [];
   // Frontmatter has no other place, so its drag shows none.
   if (isFrontmatter(view.state.doc.nodeAt(moved.from))) return slots;
@@ -78,7 +79,7 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: n
     if (pos >= moved.from && pos < moved.to) return;
     if (node.type.name === COLUMNS) {
       // The pointer's sideways place picks the column whose gaps are offered.
-      const column = keepsOut ? null : columnAt(view, node, pos, x);
+      const column = keepsOut || (component && takesNoComponent(view.state.doc, pos)) ? null : columnAt(view, node, pos, x);
       if (column) enter(column.node, column.pos);
     } else if (holdsBlocks(node)) walk(node, pos + 1, false);
     else if (isList(node)) node.forEach((item, offset) => { if (shownBox(view, pos + 1 + offset)) enter(item, pos + 1 + offset); });
