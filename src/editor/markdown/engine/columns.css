@@ -1,5 +1,16 @@
 /* A row of columns (columns-view.ts). The widths are the frame's variables, each column's by its place. */
-.lx-md-editor .lx-md-columns-frame { position: relative; margin-block: var(--space-3) var(--lx-md-flow); }
+.lx-md-editor .lx-md-columns-frame {
+  position: relative;
+  margin-block: var(--space-3) var(--lx-md-flow);
+  /* Two even columns until the view writes the row's own inline. */
+  --lx-col-count: 2;
+  --lx-col-1: 49;
+  --lx-col-2: 49;
+  --lx-col-3: 0;
+  --lx-col-4: 0;
+}
+/* Each line's place: the share of the columns before it, and its number. */
+.lx-md-editor .lx-md-columns-bar { --lx-col-before: 0.5; --lx-col-index: 1; }
 .lx-md-editor .lx-md-columns { display: flex; align-items: flex-start; column-gap: var(--space-12); }
 .lx-md-editor .lx-md-columns > .lx-md-column { flex: 1 1 0; min-width: 0; }
 .lx-md-editor .lx-md-columns > .lx-md-column:nth-child(1) { flex-grow: var(--lx-col-1); }
