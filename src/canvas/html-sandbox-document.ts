@@ -9,7 +9,7 @@ export const HTML_PREVIEW_SET_ZOOM = "lattice:html-preview-set-zoom";
 /** A frame's report of its page's size and ground, and the app's theme and line width going back. */
 export const HTML_EMBED_FIT = "lattice:html-embed-fit";
 /** The room left around an embedded page's content, in CSS pixels. */
-export const HTML_EMBED_PADDING = 8;
+const HTML_EMBED_PADDING = 8;
 
 const HTML_PREVIEW_SCROLLBAR_STYLES = `
 @media (pointer: fine) {

@@ -339,8 +339,8 @@ here, with the requirement it rests on.
   in place of its body's margin; in the dark theme it is inverted with its hues
   kept, pictures in it inverted back. A page on a dark ground loses it only in
   the dark theme. A colored, gradient or image ground stays as written. Print
-  and PDF export draw the page on its own ground. The same holds for a
-  ```` ```html ```` preview and a block with a script.
+  and PDF export draw the page on its own ground. An `html` code preview and
+  a block with a script follow the same rule.
 - **Undo after a resize (R-BLK-3, R-BLK-5, R-BLK-16).** A resize gives the
   editor the focus when it was elsewhere, so the next Mod-Z is the resize's. A
   caret resting in an HTML block's source moves to the first ordinary text
