@@ -137,8 +137,12 @@
       "zh": "深色模式和窗口：幻灯片编辑区、表格表头和示例网页看得清了，引擎箭头不再有浅色方块，窗口最小宽度跟着布局走。(#2085, #2100, #2107)"
     },
     {
-      "en": "Selected text. Markdown and the Agent panel draw a selection as the same rounded blue block as the PDF. (#2040, #2042)",
-      "zh": "选中效果：Markdown 和 Agent 面板里的选中和 PDF 一样，是圆角蓝色色块。(#2040, #2042)"
+      "en": "Notes look and work the same everywhere. The source editor, LaTeX Visual, Markdown and the PDF share one note number and one card, with reply, resolve and open-panel, and clicking a number opens its card in place. (#2113)",
+      "zh": "批注在各处长得一样、用法一样：源码、LaTeX 可视化、Markdown 和 PDF 用同一种编号和同一张卡片，都能回复、完成和打开批注面板；点编号就地打开卡片。(#2113)"
+    },
+    {
+      "en": "Selected text. Markdown, the Agent panel, the LaTeX source and Visual editors and slide text draw a selection as the same rounded blue block as the PDF. The toolbar over a LaTeX Visual selection adds Annotate, Link, Heading level and Highlight. (#2040, #2042, #2110)",
+      "zh": "选中效果：Markdown、Agent 面板、LaTeX 源码和可视化编辑器以及幻灯片文字里的选中和 PDF 一样，是圆角蓝色色块。LaTeX 可视化编辑器的选中工具栏增加了批注、链接、标题级别和高亮。(#2040, #2042, #2110)"
     },
     {
       "en": "Accent color in the Agent panel. The Git, pull request and confirmation buttons, checkboxes, task boxes and the install progress bar now use the accent color. (#2112)",
