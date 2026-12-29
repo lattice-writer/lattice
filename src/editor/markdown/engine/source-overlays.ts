@@ -22,6 +22,8 @@ import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
 import { annotationStatus, resolveCommentAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
 import type { SourceMap } from "./source-map";
+import { localId, placeLocalChanges, textHash, type LocalReview } from "./local-changes";
+import { t as tGlobal } from "@lingui/core/macro";
 
 export type OverlayInputs = {
   cursors: readonly PresenceCursor[];
@@ -32,11 +34,11 @@ export type OverlayInputs = {
   labels: boolean;
 };
 
-type OverlayState = { decorations: DecorationSet; draft: { from: number; to: number } | null };
+type OverlayState = { decorations: DecorationSet; local: DecorationSet; draft: { from: number; to: number } | null };
 
 const sourceOverlaysKey = new PluginKey<OverlayState>("latticeSourceOverlays");
 
-type OverlayMeta = { decorations?: DecorationSet; draft?: { from: number; to: number } | null };
+type OverlayMeta = { decorations?: DecorationSet; local?: DecorationSet; draft?: { from: number; to: number } | null };
 
 /** The plugin that holds the overlays; `setOverlays` and `setCommentDraft` replace them. */
 export const SourceOverlays = Extension.create({
@@ -44,12 +46,13 @@ export const SourceOverlays = Extension.create({
   addProseMirrorPlugins: () => [new Plugin<OverlayState>({
     key: sourceOverlaysKey,
     state: {
-      init: () => ({ decorations: DecorationSet.empty, draft: null }),
+      init: () => ({ decorations: DecorationSet.empty, local: DecorationSet.empty, draft: null }),
       apply(transaction, state) {
         const meta = transaction.getMeta(sourceOverlaysKey) as OverlayMeta | undefined;
-        let { decorations, draft } = state;
+        let { decorations, local, draft } = state;
         if (transaction.docChanged) {
           decorations = decorations.map(transaction.mapping, transaction.doc);
+          local = local.map(transaction.mapping, transaction.doc);
           if (draft) {
             const from = transaction.mapping.map(draft.from, 1);
             const to = transaction.mapping.map(draft.to, -1);
@@ -57,15 +60,18 @@ export const SourceOverlays = Extension.create({
           }
         }
         if (meta?.decorations) decorations = meta.decorations;
+        if (meta?.local) local = meta.local;
         if (meta && "draft" in meta) draft = meta.draft ?? null;
-        return decorations === state.decorations && draft === state.draft ? state : { decorations, draft };
+        return decorations === state.decorations && local === state.local && draft === state.draft ? state : { decorations, local, draft };
       },
     },
     props: {
       decorations(state) {
         const overlay = sourceOverlaysKey.getState(state);
         if (!overlay) return null;
-        const decorations = withCurrentChanges(overlay.decorations, state.doc, state.selection.head);
+        // One set, so ProseMirror draws the suggestions' marks and the writer's own together.
+        const both = overlay.decorations.add(state.doc, overlay.local.find());
+        const decorations = withCurrentChanges(both, state.doc, state.selection.head);
         if (!overlay.draft) return decorations;
         return decorations.add(state.doc, [
           Decoration.inline(overlay.draft.from, overlay.draft.to, { class: "lx-md-comment-draft" }),
@@ -77,6 +83,9 @@ export const SourceOverlays = Extension.create({
 
 export const setOverlays = (transaction: Transaction, decorations: DecorationSet) =>
   transaction.setMeta(sourceOverlaysKey, { decorations } satisfies OverlayMeta).setMeta("addToHistory", false);
+
+export const setLocalOverlays = (transaction: Transaction, local: DecorationSet) =>
+  transaction.setMeta(sourceOverlaysKey, { local } satisfies OverlayMeta).setMeta("addToHistory", false);
 
 export const setCommentDraft = (transaction: Transaction, draft: { from: number; to: number } | null) =>
   transaction.setMeta(sourceOverlaysKey, { draft } satisfies OverlayMeta).setMeta("addToHistory", false);
@@ -151,21 +160,7 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const start = map.offsetToPosition(change.position, "forward");
     const end = map.offsetToPosition(change.position + change.text.length, "backward");
     if (start == null || end == null || end <= start) continue;
-    // Only the words are painted; the spaces at either end stay bare.
-    const text = doc.textBetween(start, end);
-    const { lead, trail } = changeWords(text.length === end - start ? text : "");
-    const from = start + lead.length;
-    const to = end - trail.length;
-    const spec = { change, inclusiveStart: false, inclusiveEnd: false };
-    const replaces = removedAt.has(change.position) && !lead;
-    decorations.push(
-      Decoration.inline(from, to, {
-        class: replaces ? "lx-md-change lx-change is-insert is-replacement" : "lx-md-change lx-change is-insert",
-        "data-lx-change": change.id,
-        tabindex: "0",
-      }, spec),
-      ...changeEnds(from, to, change.id, { current: false, replaces }),
-    );
+    decorations.push(...insertedWords(doc, start, end, change, removedAt.has(change.position)));
   }
   for (const [index, cursor] of inputs.cursors.entries()) {
     const at = map.rowColumnToPosition(cursor.row, cursor.column);
@@ -180,6 +175,76 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     }));
   }
   return DecorationSet.create(doc, decorations);
+}
+
+/**
+ * The writer's own changes, or null while `map` is of other text than they
+ * were worked out from: what is drawn then stays until they agree.
+ */
+export function buildLocalOverlays(doc: PmNode, map: SourceMap | null, review: LocalReview | null): DecorationSet | null {
+  if (!review?.changes.length) return DecorationSet.empty;
+  if (!map) return null;
+  const text = review.prefix + map.text;
+  if (textHash(text) !== review.hash) return null;
+  const { words, blocks } = placeLocalChanges(doc, map, text, review.prefix.length, review.changes);
+  const decorations: Decoration[] = [];
+  for (const mark of words) {
+    const id = localId(review.version, [mark.index]);
+    const change: TrackedChange = { id, position: mark.from, text: mark.removed, deletion: true, own: true, hue: 0 };
+    if (mark.removed) decorations.push(removedWords(mark.from, change, { current: false, paired: mark.to > mark.from }));
+    if (mark.to > mark.from) {
+      decorations.push(...insertedWords(doc, mark.from, mark.to, { ...change, text: mark.added, deletion: false }, Boolean(mark.removed)));
+    }
+  }
+  for (const block of blocks) {
+    const id = localId(review.version, block.indices);
+    const author = [...new Set(block.indices.map((index) => review.changes[index]!.author))].join(", ");
+    for (const [from, to] of block.nodes) {
+      decorations.push(Decoration.node(from, to, { class: `lx-md-change-block is-${block.kind}` }));
+    }
+    decorations.push(Decoration.widget(block.at, () => blockLabel(id, author, block.kind), {
+      side: -1,
+      ignoreSelection: true,
+      stopEvent: () => true,
+      key: `block:${id}:${author}:${block.kind}`,
+    }));
+  }
+  return DecorationSet.create(doc, decorations);
+}
+
+/** The label of changes marked on whole blocks: who made them; it opens their popover. */
+function blockLabel(id: string, author: string, kind: string): HTMLElement {
+  const holder = document.createElement("span");
+  holder.className = "lx-md-change-flag";
+  holder.contentEditable = "false";
+  const button = document.createElement("button");
+  button.type = "button";
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- class names
+  button.className = `lx-md-change-label lx-change is-${kind === "delete" ? "delete" : "insert"} lx-change-start lx-change-end`;
+  button.dataset.lxChange = id;
+  button.dataset.lxChangeBlock = "";
+  button.textContent = tGlobal`Changed by ${author}`;
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  holder.append(button);
+  return holder;
+}
+
+/** Words put in, marked between `start` and `end`; the spaces at either end stay bare. */
+function insertedWords(doc: PmNode, start: number, end: number, change: TrackedChange, replaced: boolean): Decoration[] {
+  const text = doc.textBetween(start, end);
+  const { lead, trail } = changeWords(text.length === end - start ? text : "");
+  const from = start + lead.length;
+  const to = end - trail.length;
+  const spec = { change, inclusiveStart: false, inclusiveEnd: false };
+  const replaces = replaced && !lead;
+  return [
+    Decoration.inline(from, to, {
+      class: replaces ? "lx-md-change lx-change is-insert is-replacement" : "lx-md-change lx-change is-insert",
+      "data-lx-change": change.id,
+      tabindex: "0",
+    }, spec),
+    ...changeEnds(from, to, change.id, { current: false, replaces }),
+  ];
 }
 
 function peerCaret(name: string, color: string): HTMLElement {

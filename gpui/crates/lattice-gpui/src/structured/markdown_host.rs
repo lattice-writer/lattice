@@ -6,7 +6,9 @@
 //!   in the visual editor as in the source (`md:presence`, rows of the
 //!   file; the page leaves out the front matter it never shows);
 //! - Overleaf's suggestions on the file, painted with their cards' Accept
-//!   and Reject (`md:overleaf`, `md:overleaf-accept`, `md:overleaf-reject`);
+//!   and Reject (`md:overleaf`, `md:overleaf-accept`, `md:overleaf-reject`),
+//!   and on the same messages the writer's own tracked changes (`local`),
+//!   whose ids start `local:`;
 //! - the project's annotations on the file, each passage marked in its
 //!   status colour behind its numbered pin, as the source marks them
 //!   (`md:annotations`); a pin pressed opens the note in the Annotations
@@ -43,6 +45,7 @@ use super::{MarkdownEvent, StructuredDocument, StructuredEvent};
 pub(super) struct Sent {
     presence: Option<Value>,
     changes: Option<Value>,
+    local: Option<Value>,
     annotations: Option<Value>,
     review: Option<Value>,
 }
@@ -53,7 +56,6 @@ impl Sent {
     pub(super) fn fill_open(&self, payload: &mut Value) {
         let sent = [
             ("presence", &self.presence),
-            ("overleaf", &self.changes),
             ("annotations", &self.annotations),
             ("review", &self.review),
         ];
@@ -62,6 +64,20 @@ impl Sent {
                 payload[key] = value.clone();
             }
         }
+        if self.changes.is_some() || self.local.is_some() {
+            payload["overleaf"] = self.marks();
+        }
+    }
+
+    /// `md:overleaf`'s payload: Overleaf's suggestions and the writer's own
+    /// changes, which the page draws side by side.
+    fn marks(&self) -> Value {
+        let mut marks = self
+            .changes
+            .clone()
+            .unwrap_or_else(|| json!({ "changes": [], "authors": [], "canAct": false }));
+        marks["local"] = self.local.clone().unwrap_or(Value::Null);
+        marks
     }
 }
 
@@ -133,8 +149,21 @@ impl StructuredDocument {
         if self.visual.changes.as_ref() == Some(&review) {
             return;
         }
-        self.post("md:overleaf", review.clone(), cx);
         self.visual.changes = Some(review);
+        self.post("md:overleaf", self.visual.marks(), cx);
+    }
+
+    /// Paint the writer's own tracked changes on the file in the visual
+    /// editor: `{ changes: [{ from, to, removed, added, author }], version,
+    /// hash }`, positions in UTF-16 units of the text `hash` names
+    /// (`text_hash`); null while there is none.
+    pub fn set_markdown_local_changes(&mut self, local: Value, cx: &mut Context<Self>) {
+        let local = (!local.is_null()).then_some(local);
+        if self.visual.local == local {
+            return;
+        }
+        self.visual.local = local;
+        self.post("md:overleaf", self.visual.marks(), cx);
     }
 
     /// Mark the project's annotations on the file in the visual editor:

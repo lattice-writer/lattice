@@ -461,6 +461,50 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-surface .lx-md-change { cursor: pointer; }
 .lx-md-editor .lx-md-surface .lx-md-change:focus-visible:not([data-pointer-focus]) { outline: 2px solid var(--control-active); outline-offset: 2px; }
 
+/* A change that cannot be marked on its words: its block tinted, under a
+   label that takes no height of its own. */
+.lx-md-editor .lx-md-surface .lx-md-change-block {
+  border-radius: var(--radius-compact);
+  background-color: color-mix(in srgb, var(--status-success) var(--change-insert-share), transparent);
+}
+.lx-md-editor .lx-md-surface .lx-md-change-block.is-delete {
+  background-color: color-mix(in srgb, var(--status-danger) var(--change-delete-share), transparent);
+}
+.lx-md-editor .lx-md-surface .lx-md-change-flag { display: block; position: relative; height: 0; z-index: 1; user-select: none; }
+.lx-md-editor .lx-md-surface .lx-md-change-label {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: -2px;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: 16px;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.lx-md-editor .lx-md-surface .lx-md-change-label:focus-visible { outline: 2px solid var(--control-active); outline-offset: 2px; }
+/* A folded item, a closed callout or fold and a block shown as its picture hide
+   what they hold, so each carries the mark for it. */
+.lx-md-editor .lx-md-surface :is(.lx-folded, .lx-md-callout[data-expanded="false"], .lx-md-accordion[data-expanded="false"], .lx-md-code[data-code-visible="false"]):has(.lx-change) {
+  border-radius: var(--radius-compact);
+  background-color: color-mix(in srgb, var(--status-success) var(--change-insert-share), transparent);
+}
+.lx-md-change-popover.is-block { width: min(420px, calc(100vw - var(--space-8))); }
+.lx-md-change-lines { display: flex; flex-direction: column; gap: var(--space-1); max-height: 260px; overflow: auto; }
+.lx-md-change-side { color: var(--text-secondary); font-size: var(--type-caption-size); }
+.lx-md-change-popover .lx-md-change-source {
+  display: block;
+  margin-inline: 0;
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
 .lx-md-change-popover {
   --lx-md-change-color: var(--control-active);
   display: flex;

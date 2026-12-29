@@ -294,6 +294,14 @@ pub fn accepted_base(base: &str, current: &str, hunk: &Hunk) -> String {
     out
 }
 
+/// The base once all of `hunks`, in document order, are accepted.
+pub fn accepted_base_of(base: &str, current: &str, hunks: &[Hunk]) -> String {
+    // From the last, so the earlier ones keep their places in the base.
+    hunks.iter().rev().fold(base.to_string(), |base, hunk| {
+        accepted_base(&base, current, hunk)
+    })
+}
+
 /// The edit to the text that rejects `hunk`: what the base had there comes
 /// back.
 pub fn reject_edit(base: &str, hunk: &Hunk) -> Edit {

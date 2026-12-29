@@ -9,7 +9,9 @@
  *   host gives it).
  * - A tracked change offers "Suggested change" with its author and Accept or
  *   Reject. Opened by hovering, it survives the pointer crossing the gap to
- *   it; opened with Enter, it takes focus and gives it back on Escape.
+ *   it; opened with Enter, it takes focus and gives it back on Escape. One of
+ *   the writer's own marked on a whole block shows its lines before and after,
+ *   and a click on its label keeps the popover open.
  * - "Comment" opens "Add comment" for the selection, which stays marked while
  *   the comment is written and follows edits made meanwhile. The comment is
  *   anchored in Markdown offsets; a selection with no exact place, or whose
@@ -48,6 +50,7 @@ import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 import { notifyError } from "../../../../telemetry/app-notify";
 import { useDismissOnOutsidePointer } from "../../../../hooks/use-dismiss-on-outside-pointer";
 import { drafting } from "../draft-lock";
+import { beforeAndAfter, parseLocalId, type LocalReview } from "../local-changes";
 
 function place(element: HTMLElement, anchor: { getBoundingClientRect: () => DOMRect }, placement: "top" | "bottom" = "top") {
   void computePosition(anchor, element, {
@@ -216,15 +219,22 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
       event.preventDefault();
       setOpen({ id: mark.dataset.lxChange!, mark, keyboard: true, now: Date.now() });
     };
+    const click = (event: MouseEvent) => {
+      const mark = markOf(event.target, "data-lx-change-block");
+      if (mark) setOpen({ id: mark.dataset.lxChange!, mark, keyboard: true, now: Date.now() });
+    };
     surface.addEventListener("mouseover", hover);
     surface.addEventListener("keydown", key);
+    surface.addEventListener("click", click);
     return () => {
       surface.removeEventListener("mouseover", hover);
       surface.removeEventListener("keydown", key);
+      surface.removeEventListener("click", click);
     };
   }, [editor]);
 
   useCloseOffTheWay(open && !open.keyboard ? popover : null, () => open?.mark.getBoundingClientRect() ?? null, () => setOpen(null));
+  useDismissOnOutsidePointer(open?.keyboard ? popover : null, () => setOpen(null));
 
   const actions = host.props().overleafTrackChangeActions;
   // Always the latest suggestion with this id: canonical updates move and rewrite them.
@@ -234,6 +244,55 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
     place(popover, open.mark);
     if (open.keyboard) popover.querySelector("button")?.focus();
   }, [open, popover]);
+
+  const local = open ? localShown(host, open.id, open.mark.hasAttribute("data-lx-change-block")) : null;
+  if (open && local) {
+    const decide = (accept: boolean) => {
+      local.review.onDecide(local.version, local.indices, accept);
+      setOpen(null);
+      // ⌘Z belongs to the page's editor, which hands it to the host.
+      editor.view.focus();
+    };
+    return createPortal(
+      <div
+        ref={setPopover}
+        role="dialog"
+        aria-label={t`Tracked change`}
+        className={`lx-md-change-popover${local.block ? " is-block" : ""} ${popupMotionClassName}`}
+        style={{ position: "fixed", left: 0, top: 0 }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          setOpen(null);
+          editor.view.focus();
+        }}
+      >
+        <span className="lx-md-change-author">
+          <span className="lx-md-change-dot" aria-hidden="true" />
+          {local.author}
+        </span>
+        {local.block ? (
+          <span className="lx-md-change-lines">
+            <span className="lx-md-change-side">{t`Before`}</span>
+            <span className="lx-md-change-source lx-change is-delete lx-change-start lx-change-end">{local.before}</span>
+            <span className="lx-md-change-side">{t`After`}</span>
+            <span className="lx-md-change-source lx-change is-insert lx-change-start lx-change-end">{local.after}</span>
+          </span>
+        ) : (
+          <span className="lx-change-drawn">
+            {local.before && <span className="lx-change is-delete lx-change-start lx-change-end">{local.before}</span>}
+            {local.before && local.after && " "}
+            {local.after && <span className="lx-change is-insert lx-change-start lx-change-end">{local.after}</span>}
+          </span>
+        )}
+        <span className="lx-md-change-actions">
+          <Button variant="tinted" size="compact" onClick={() => decide(true)}><Check size={14} aria-hidden="true" />{t`Accept`}</Button>
+          <Button variant="ghost" size="compact" disabled={drafting(editor.state)} onClick={() => decide(false)}><X size={14} aria-hidden="true" />{t`Reject`}</Button>
+        </span>
+      </div>,
+      document.body,
+    );
+  }
 
   if (!open || !change || !actions) return null;
   const shown: TrackedChange = change;
@@ -284,6 +343,22 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
     </div>,
     document.body,
   );
+}
+
+/** What the popover shows of the writer's own change `id`, while it is still the one the host has. */
+function localShown(host: ChromeHost, id: string, block: boolean) {
+  const parsed = parseLocalId(id);
+  const review: LocalReview | undefined = host.props().localReview;
+  if (!parsed || !review || parsed.version !== review.version) return null;
+  const changes = parsed.indices.map((index) => review.changes[index]).filter((change) => change != null);
+  if (changes.length !== parsed.indices.length) return null;
+  const author = [...new Set(changes.map((change) => change.author))].join(", ");
+  const map = host.sourceMap(false);
+  const words = changes[0]!;
+  const lines = block && map
+    ? beforeAndAfter(review.prefix + map.text, review.changes, parsed.indices)
+    : { before: changeWords(words.removed).words, after: changeWords(words.added).words };
+  return { review, ...parsed, author, block, ...lines };
 }
 
 /** Ask for a comment on the current selection (the toolbar's Comment). */

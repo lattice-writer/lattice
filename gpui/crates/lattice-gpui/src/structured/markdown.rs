@@ -44,10 +44,12 @@ mod drafting;
 mod paper_quotes;
 mod paper_reading;
 mod print;
+mod review_cards;
 mod saved_images;
 
 pub use drafting::PageDraft;
 pub use paper_reading::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
+use review_cards::suggestion_decided;
 
 /// A drafting page's claim about its edit, for the panel to check.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,6 +103,13 @@ pub enum MarkdownEvent {
     /// A suggestion's card: accept or reject Overleaf's tracked change.
     OverleafAccept(String),
     OverleafReject(String),
+    /// The card of the writer's own tracked changes: accept or reject these,
+    /// numbered as `version` of them was sent.
+    ReviewChanges {
+        version: u64,
+        indices: Vec<usize>,
+        accept: bool,
+    },
     /// An annotation's pin was pressed: open the note.
     OpenAnnotation(String),
     /// The page's note form saved a note on the file: add it, then answer
@@ -491,12 +500,8 @@ impl StructuredDocument {
                     cx,
                 );
             }
-            "md:overleaf-accept" => match text(payload, "id") {
-                Some(id) => MarkdownEvent::OverleafAccept(id),
-                None => return,
-            },
-            "md:overleaf-reject" => match text(payload, "id") {
-                Some(id) => MarkdownEvent::OverleafReject(id),
+            "md:overleaf-accept" | "md:overleaf-reject" => match text(payload, "id") {
+                Some(id) => suggestion_decided(id, kind == "md:overleaf-accept"),
                 None => return,
             },
             "md:draft-composing" => return self.page_composes(payload),

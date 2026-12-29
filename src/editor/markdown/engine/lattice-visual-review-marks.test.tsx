@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorComment } from "../../comments/editor-comment-data";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
+import { textHash, type LocalChange } from "./local-changes";
 
 type Props = VisualMarkdownEditorProps;
 
@@ -237,5 +238,52 @@ describe("tracked changes (R-SRC-8)", () => {
     fireEvent.mouseOver(change("s3")!);
     fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
     expect(trackActions.onReject).toHaveBeenCalledWith(moved);
+  });
+});
+
+describe("the writer's tracked changes (R-SRC-8)", () => {
+  const review = (text: string, changes: LocalChange[]) => ({ prefix: "", hash: textHash(text), version: 4, changes, onDecide: vi.fn() });
+  const mark = (id: string) => document.querySelector<HTMLElement>(`[data-lx-change='${id}']`);
+
+  // The ask: 悬停能看到是谁改的，并能接受、拒绝；和 Overleaf 的修订可以同时显示。
+  it("draws a changed word beside a collaborator's suggestion, names who made it and decides it", async () => {
+    const text = "Say hello today.";
+    const localReview = review(text, [{ from: 4, to: 9, removed: "hi", added: "hello", author: "AI Assistant" }]);
+    renderEditor({
+      text,
+      localReview,
+      overleafChanges: [{ id: "s1", position: 10, text: "today", deletion: false, userId: "ada", timestamp: null, hue: 210 }],
+      overleafTrackChangeActions: { authorName: () => "Ada", canAct: () => true, onAccept: vi.fn(), onReject: vi.fn() },
+    });
+    await waitFor(() => expect(mark("local:4:0")).not.toBeNull());
+    expect(mark("s1")).toHaveTextContent("today");
+    expect(surface()).toHaveTextContent("Say hihello today.");
+    const added = surface().querySelector<HTMLElement>(".is-insert[data-lx-change='local:4:0']")!;
+    fireEvent.mouseOver(added);
+    const popover = await screen.findByRole("dialog", { name: "Tracked change" });
+    expect(popover).toHaveTextContent("AI Assistant");
+    fireEvent.click(within(popover).getByRole("button", { name: "Accept" }));
+    expect(localReview.onDecide).toHaveBeenCalledWith(4, [0], true);
+    fireEvent.mouseOver(added);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Tracked change" })).getByRole("button", { name: "Reject" }));
+    expect(localReview.onDecide).toHaveBeenCalledWith(4, [0], false);
+  });
+
+  // The ask: 源码位置对应不到字的修改标在整块上，点开看改前和改后的原文。
+  it("marks the block for changed bold markers, and its label opens the lines before and after", async () => {
+    const text = "A **very** good day.";
+    const localReview = review(text, [
+      { from: 2, to: 4, removed: "", added: "**", author: "Outside Lattice" },
+      { from: 8, to: 10, removed: "", added: "**", author: "Outside Lattice" },
+    ]);
+    renderEditor({ text, localReview });
+    const label = await screen.findByRole("button", { name: "Changed by Outside Lattice" });
+    expect(label.closest(".lx-md-surface")).not.toBeNull();
+    expect(surface().querySelector(".lx-md-change-block")).toHaveTextContent("A very good day.");
+    fireEvent.click(label);
+    const popover = await screen.findByRole("dialog", { name: "Tracked change" });
+    expect([...popover.querySelectorAll(".lx-md-change-source")].map((side) => side.textContent)).toEqual(["A very good day.", text]);
+    fireEvent.click(within(popover).getByRole("button", { name: "Accept" }));
+    expect(localReview.onDecide).toHaveBeenCalledWith(4, [0, 1], true);
   });
 });

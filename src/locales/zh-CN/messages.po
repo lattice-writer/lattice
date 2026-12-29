@@ -2200,6 +2200,7 @@ msgstr "已取消管理员授权，未安装任何内容。"
 msgid "Administrator approval was cancelled, so nothing was updated."
 msgstr "已取消管理员授权，未更新任何内容。"
 
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
@@ -2990,6 +2991,7 @@ msgstr "Beamer 幻灯片"
 msgid "becomes"
 msgstr "改为"
 
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
 msgid "Before"
 msgstr "之前"
@@ -3744,6 +3746,10 @@ msgstr "改个标题，再编译"
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Changed"
 msgstr "已修改"
+
+#: src/editor/markdown/engine/source-overlays.ts
+msgid "Changed by {author}"
+msgstr "修改者：{author}"
 
 #: src/history/compare-versions.tsx
 msgid "Changed files"
@@ -19529,6 +19535,10 @@ msgstr "顶级章节标题"
 #: src/history/review-mode-store.ts
 msgid "Track changes"
 msgstr "跟踪修订"
+
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
+msgid "Tracked change"
+msgstr "修订"
 
 #: src/history/review-mode-bar.tsx
 msgid "Tracking changes"

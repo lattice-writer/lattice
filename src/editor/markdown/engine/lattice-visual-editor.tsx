@@ -38,7 +38,7 @@ import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
 import { SourceMap } from "./source-map";
 import { selectionMarkdown } from "./selection-markdown";
-import { buildOverlays, setOverlays } from "./source-overlays";
+import { buildLocalOverlays, buildOverlays, setLocalOverlays, setOverlays } from "./source-overlays";
 import { landOn, revealTarget } from "./reveal-target";
 import { TableControls } from "./views/table-controls";
 import { EngineChrome, EngineFindBar, createChrome } from "./chrome/engine-chrome";
@@ -126,9 +126,13 @@ function refreshOverlays(host: Host) {
     changes: props.overleafChanges ?? [],
     labels: Boolean(props.synchronizeSourceScroll),
   };
-  const empty = !inputs.cursors.length && !inputs.comments.length && !inputs.changes.length && !inputs.labels;
+  const local = props.localReview?.changes.length ? props.localReview : null;
+  const empty = !inputs.cursors.length && !inputs.comments.length && !inputs.changes.length && !inputs.labels && !local;
   if (empty && !editor.view.dom.querySelector("[data-source-line], [data-lx-comment], [data-lx-change], .lx-md-peer-caret")) return;
-  editor.view.dispatch(setOverlays(editor.state.tr, buildOverlays(editor.state.doc, empty ? null : sourceMapOf(host), inputs)));
+  const map = empty ? null : sourceMapOf(host);
+  const transaction = setOverlays(editor.state.tr, buildOverlays(editor.state.doc, map, inputs));
+  const marks = buildLocalOverlays(editor.state.doc, map, local);
+  editor.view.dispatch(marks ? setLocalOverlays(transaction, marks) : transaction);
 }
 
 /**
@@ -486,7 +490,8 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
 
   // A large read-only document opens passive until the reader asks for the complete editor (R-PERF-1–3).
   const [activated, setActivated] = useState<{ path: string; href: string | null } | null>(null);
-  const passiveWanted = !editable && activated?.path !== activePath;
+  // The passive view draws no overlays, and a tracked change must not go unmarked.
+  const passiveWanted = !editable && activated?.path !== activePath && !props.localReview?.changes.length;
   // Only these shape the passive layout.
   const passive = useMemo(
     () => (passiveWanted ? passiveFor(text, activePath, optimizeForReading, props.textColors) : null),
@@ -621,7 +626,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
   }, [chrome]);
 
   // New carets, comments or changes from the host repaint, outside React's commit.
-  const { presenceCursors, editorComments, activeEditorCommentId, overleafChanges, synchronizeSourceScroll } = props;
+  const { presenceCursors, editorComments, activeEditorCommentId, overleafChanges, localReview, synchronizeSourceScroll } = props;
   useEffect(() => {
     if (!editor) return;
     let live = true;
@@ -631,7 +636,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
     return () => {
       live = false;
     };
-  }, [activeEditorCommentId, editor, editorComments, overleafChanges, presenceCursors, synchronizeSourceScroll]);
+  }, [activeEditorCommentId, editor, editorComments, localReview, overleafChanges, presenceCursors, synchronizeSourceScroll]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

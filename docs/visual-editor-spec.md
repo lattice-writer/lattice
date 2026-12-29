@@ -473,7 +473,9 @@ here, with the requirement it rests on.
   text in the document (not editable, hidden from assistive technology,
   never in the way of a click), labelled in their collaborator color.
   Comment and suggestion marks are repainted from source coordinates when
-  they change or the Markdown does, and follow edits in between. A comment
+  they change or the Markdown does, and follow edits in between. The
+  writer's own changes are repainted only against the text they were worked
+  out from (its hash travels with them), so a slower side never misplaces one. A comment
   highlight names its card through `aria-describedby` in its own attributes.
 - **Comments (R-SRC-5, R-SRC-6, R-SRC-9).** Comment publishes a pending edit
   first, so the offsets are in the text the host has. The selection stays
@@ -2002,6 +2004,19 @@ zero-width anchor (`"H" + "removed" + "ello"`). A "Suggested change" popover sho
 Accept/Reject. It survives the pointer gap, and when opened from the keyboard it focuses Accept.
 Escape restores focus to the mark. Actions apply to the latest suggestion after a canonical update.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:716,735,760,771`.
+
+The writer's own tracked changes (the native app's review mode) are drawn beside Overleaf's, in the
+same colours, under ids of their own, and both can show at once. Hovering one shows who made it,
+with Accept and Reject; ⌘Z takes the decision back. None is ever left out, unlike an unmappable
+position (R-SRC-3):
+- words whose Markdown is exactly the words shown are marked on those words;
+- any other change (a whole list item, emphasis markers, a formula, an image's width, the front
+  matter) tints its block or list item under a "Changed by …" label, whose popover shows the
+  source lines before and after and decides every change on them at once;
+- a block the page draws as its picture (a diagram, an HTML block) is marked as a whole block;
+- a folded list item, a closed callout or fold, and an HTML preview that hold a change are tinted.
+Reject is off while a timed draft runs. A change to front matter, which the editor never shows, is
+labelled at the head of the document.
 
 **R-SRC-9: Read-only commenting.** Commenting works in read-only documents.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:842`.

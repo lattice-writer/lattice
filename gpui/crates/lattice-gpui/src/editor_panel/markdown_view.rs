@@ -84,6 +84,7 @@ impl EditorPanel {
         self.forward_markdown_review(&document, cx);
         self.forward_markdown_annotations(&document, cx);
         self.forward_annotation_review(&document, cx);
+        self.forward_review_changes(&document, cx);
         if self.drafting(cx) {
             self.show_page_draft(&document, cx);
         }
@@ -174,6 +175,11 @@ impl EditorPanel {
             MarkdownEvent::OverleafReject(id) => cx.emit(EditorPanelEvent::OverleafReview(
                 super::ReviewAction::Reject(id.clone()),
             )),
+            MarkdownEvent::ReviewChanges {
+                version,
+                indices,
+                accept,
+            } => self.review_decide_from_page(*version, indices, *accept, cx),
             MarkdownEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
                 AnnotationRequest::Open(id.clone()),
             )),

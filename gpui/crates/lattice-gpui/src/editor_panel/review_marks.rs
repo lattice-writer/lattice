@@ -17,6 +17,8 @@
 //! A co-author's edit that Overleaf's live editing puts in is not the
 //! writer's change: the base moves with it (`diff::advanced_base`), and when
 //! it lands in text the writer had changed, the bar says so.
+//!
+//! A Markdown file's visual editor draws the same changes (`page.rs`).
 
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
@@ -43,6 +45,7 @@ use crate::history::review_mode::{
 };
 
 mod decide;
+mod page;
 
 const LAYER: &str = "review-mode";
 
@@ -80,6 +83,8 @@ pub(super) struct ReviewMarks {
     pub(super) listing: bool,
     /// Why this file is not tracked, read when tracking came on for it.
     pub(super) untracked: Option<Untracked>,
+    /// What the visual editor was last given (`page.rs`).
+    pub(super) page: page::Shown,
 }
 
 /// What the review bar shows for one editor.
@@ -326,6 +331,7 @@ impl EditorPanel {
         self.review_marks.hunks = hunks;
         self.review_marks.names = authors;
         self.draw_review(cx);
+        self.show_review_in_page(cx);
         cx.notify();
     }
 
@@ -421,6 +427,11 @@ impl EditorPanel {
                 |selections| selections.select_ranges([at..at]),
             );
         });
+        // Preview shows no source to scroll.
+        if let Some(document) = self.jumps_in_preview() {
+            let line = at.row + 1;
+            document.update(cx, |document, cx| document.reveal_line(line, cx));
+        }
     }
 
     /// Go to the next (or previous) change, wrapping round at the end.
@@ -489,6 +500,46 @@ impl EditorPanel {
         }
     }
 
+    /// Accept (or reject) `hunks`, in the file's order, as one step. False
+    /// where nothing may be decided.
+    fn review_decide_hunks(
+        &mut self,
+        hunks: &[Hunk],
+        accept: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(base) = self.review_marks.base.clone() else {
+            return false;
+        };
+        let text = self.review_marks.text.clone();
+        // A reject rewrites written text, which a timed draft holds still.
+        if !accept && self.drafting(cx) {
+            return false;
+        }
+        if accept {
+            self.accept_review_base(diff::accepted_base_of(&base, &text, hunks), cx);
+        } else {
+            let edits: Vec<diff::Edit> = hunks
+                .iter()
+                .map(|hunk| diff::reject_edit(&base, hunk))
+                .collect();
+            let next = diff::apply(&text, &edits);
+            let root = self.project_root(cx);
+            store::store(cx).update(cx, |store, _| {
+                store.decided(&root, &self.relative, &text, &next)
+            });
+            self.buffer.update(cx, |buffer, cx| {
+                buffer.edit(
+                    edits.into_iter().map(|edit| (edit.range, edit.insert)),
+                    None,
+                    cx,
+                );
+            });
+            self.recompute_review(cx);
+        }
+        true
+    }
+
     /// Accept (or reject) a whole hunk, its deletion and insertion together,
     /// then, given the window, go to the next one, as Word's Accept and Move
     /// to Next does.
@@ -499,31 +550,11 @@ impl EditorPanel {
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) {
-        let Some(base) = self.review_marks.base.clone() else {
-            return;
-        };
         let Some(hunk) = self.review_marks.hunks.get(index).copied() else {
             return;
         };
-        let text = self.review_marks.text.clone();
-        // A reject rewrites written text, which a timed draft holds still.
-        if !accept && self.drafting(cx) {
+        if !self.review_decide_hunks(&[hunk], accept, cx) {
             return;
-        }
-        if accept {
-            self.accept_review_base(diff::accepted_base(&base, &text, &hunk), cx);
-        } else {
-            let edit = diff::reject_edit(&base, &hunk);
-            let mut next = text.clone();
-            next.replace_range(edit.range.clone(), &edit.insert);
-            let root = self.project_root(cx);
-            store::store(cx).update(cx, |store, _| {
-                store.decided(&root, &self.relative, &text, &next)
-            });
-            self.buffer.update(cx, |buffer, cx| {
-                buffer.edit([(edit.range, edit.insert)], None, cx);
-            });
-            self.recompute_review(cx);
         }
         let Some(window) = window else {
             return;

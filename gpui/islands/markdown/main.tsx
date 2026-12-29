@@ -38,7 +38,7 @@
  *   md:presence       { cursors }       co-authors' carets, rows of the file (also `doc:open`'s `presence`)
  *   md:papers         { papers }        the library's papers, for the `@` menu and a paper's drop
  *   md:paper-drag     { phase, x, y, paper }   a paper from the Papers list over the page (`paper-drag.ts`)
- *   md:overleaf       { changes, authors, canAct }   Overleaf's suggestions on the file, painted with their cards (also `doc:open`'s `overleaf`)
+ *   md:overleaf       { changes, authors, canAct, local }   Overleaf's suggestions and `local` changes, painted with their cards (also `doc:open`'s `overleaf`)
  *   md:annotations    { comments }      the project's annotations on the file, with their pins (also `doc:open`'s `annotations`; `annotations.ts`)
  *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
  *   md:review         { review }        the proposal under review; its card's choices: md:review-action (`proposal.tsx`)
@@ -290,7 +290,7 @@ function Markdown() {
       .map((cursor) => ({ ...cursor, row: cursor.row - lineOffset })),
     [lineOffset, presence],
   );
-  const { overleafChanges, overleafTrackChangeActions } = useOverleafChanges(overleaf, start);
+  const { overleafChanges, overleafTrackChangeActions, localReview } = useOverleafChanges(overleaf, start, source);
   const editorComments = useAnnotations(start);
   const proposal = useProposalCard(viewportRef, split, reveal !== null);
   const annotate = useAnnotationComposer(opened?.path, sourceRef, Boolean(paper));
@@ -589,6 +589,7 @@ function Markdown() {
           presenceCursors={presenceCursors}
           overleafChanges={overleafChanges}
           overleafTrackChangeActions={overleafTrackChangeActions}
+          localReview={localReview}
           editorComments={editorComments}
           onOpenAnnotation={openAnnotation}
           onCreateComment={annotate?.onCreateComment}

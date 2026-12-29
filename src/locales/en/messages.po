@@ -2200,6 +2200,7 @@ msgstr "Administrator approval was cancelled, so nothing was installed."
 msgid "Administrator approval was cancelled, so nothing was updated."
 msgstr "Administrator approval was cancelled, so nothing was updated."
 
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
@@ -2990,6 +2991,7 @@ msgstr "Beamer slide"
 msgid "becomes"
 msgstr "becomes"
 
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
 msgid "Before"
 msgstr "Before"
@@ -3744,6 +3746,10 @@ msgstr "Change the title, then build"
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Changed"
 msgstr "Changed"
+
+#: src/editor/markdown/engine/source-overlays.ts
+msgid "Changed by {author}"
+msgstr "Changed by {author}"
 
 #: src/history/compare-versions.tsx
 msgid "Changed files"
@@ -19529,6 +19535,10 @@ msgstr "Top-level section heading"
 #: src/history/review-mode-store.ts
 msgid "Track changes"
 msgstr "Track changes"
+
+#: src/editor/markdown/engine/chrome/review-chrome.tsx
+msgid "Tracked change"
+msgstr "Tracked change"
 
 #: src/history/review-mode-bar.tsx
 msgid "Tracking changes"

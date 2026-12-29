@@ -11,6 +11,7 @@ import type { TrackedChange } from "../../overleaf/use-overleaf-realtime";
 import type { AnnotationIntent, EditorComment, NoteProgress } from "../comments/editor-comment-data";
 import type { MarkdownWorkspaceIndex } from "./markdown-workspace-index";
 import type { ListFolds } from "./engine/list-folds";
+import type { LocalReview } from "./engine/local-changes";
 import type { TableColumnWidths } from "./engine/table-column-widths";
 
 /** Where a jump sends the visual editor: a 1-based line of its text, or a comment's anchor. */
@@ -90,6 +91,8 @@ export type VisualMarkdownEditorProps = {
   onCaretChange?: (row: number, column: number) => void;
   onSelectionMarkdown?: (value: string) => void;
   overleafChanges?: TrackedChange[];
+  /** The writer's own tracked changes (review mode), drawn beside Overleaf's. */
+  localReview?: LocalReview;
   /**
    * Comments anchored in this file, painted as highlights over the prose; a
    * local annotation's (one with a `number`) also takes its numbered pin

@@ -124,3 +124,34 @@ fn next_goes_through_every_change_before_any_comes_round_again() {
         }
     }
 }
+
+/// The ask accepts and rejects changes one card at a time, and a card on a
+/// block takes several: accepting some must give the same base as the text
+/// with all the others put back.
+#[test]
+fn accepting_some_changes_is_the_text_with_the_others_rejected() {
+    const SEED: u64 = 0x1a77_acce;
+    const WORDS: [&str; 8] = ["the ", "cat", " ", "\n", "新", "法。", "**", "- "];
+    // SplitMix64, so a failing case comes back from its seed alone.
+    let mut state = SEED;
+    let mut below = move |bound: usize| {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) % bound as u64) as usize
+    };
+    for case in 0..20_000 {
+        let base: String = (0..below(40)).map(|_| WORDS[below(8)]).collect();
+        let current: String = (0..below(40)).map(|_| WORDS[below(8)]).collect();
+        let (accepted, others): (Vec<Hunk>, Vec<Hunk>) = hunks(&base, &current)
+            .into_iter()
+            .partition(|_| below(2) == 0);
+        let rejects: Vec<Edit> = others.iter().map(|hunk| reject_edit(&base, hunk)).collect();
+        assert_eq!(
+            accepted_base_of(&base, &current, &accepted),
+            apply(&current, &rejects),
+            "seed {SEED:#x} case {case}: {base:?} -> {current:?}, accepting {accepted:?}"
+        );
+    }
+}
