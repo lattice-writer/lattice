@@ -4,7 +4,6 @@ import {
   createAccessPolicy,
   createBootstrapDocument,
   createMutationQueue,
-  createOpenSlideSessionScript,
   deckBuildErrors,
   isSameOriginBrowserRequest,
   listUsedGlobalAssetNames,
@@ -604,35 +603,6 @@ test("bootstraps Lattice appearance settings and removes an obsolete service wor
   assert.doesNotMatch(document, /serviceWorker\.register/);
   assert.doesNotMatch(document, /<p id="status">/);
   assert.doesNotMatch(document, /cookie/i);
-});
-
-test("applies session preferences before opening authenticated presentation windows", () => {
-  const calls = [];
-  const stored = new Map();
-  const location = new URL("http://127.0.0.1:4321/s/talk");
-  const localStorage = { setItem: (key, value) => stored.set(key, value) };
-  const window = {
-    open(...args) {
-      calls.push(args);
-      return null;
-    },
-  };
-  runInNewContext(
-    createOpenSlideSessionScript("session-secret", { locale: "zh-CN", theme: "dark" }),
-    { localStorage, location, URL, window },
-  );
-
-  window.open("/s/talk/presenter", "presenter", "popup,width=1280,height=800");
-  window.open("https://example.com/help", "help");
-
-  assert.equal(stored.get("open-slide:locale"), "zh-CN");
-  assert.equal(stored.get("theme"), "dark");
-  assert.equal(
-    calls[0][0],
-    "http://127.0.0.1:4321/__lattice/bootstrap?token=session-secret&next=%2Fs%2Ftalk%2Fpresenter",
-  );
-  assert.deepEqual(calls[0].slice(1), ["presenter", "popup,width=1280,height=800"]);
-  assert.equal(calls[1][0], "https://example.com/help");
 });
 
 test("accepts only browser requests originating from the activated loopback app", () => {

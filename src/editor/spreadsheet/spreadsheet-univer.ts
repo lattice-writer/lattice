@@ -24,6 +24,7 @@ import { IMenuManagerService, MenuItemType, UniverUIPlugin, type IConfirmPartMet
 import { BehaviorSubject } from "rxjs";
 import { confirmAction, isRecord } from "../../app-utils";
 import { clone, type SpreadsheetWorkbookData } from "./spreadsheet-types";
+import { tintedSurface } from "../../settings/theme-customization";
 
 const FORMULAS_MENU_ID = "lattice.spreadsheet.formulas";
 const EXPORT_MENU_ID = "lattice.spreadsheet.export-xlsx";
@@ -251,7 +252,8 @@ function canvasPaint(color: string, dark: boolean): string {
 function applyHeaderAppearance(renderManager: IRenderManagerService, unitId: string, appearance: SpreadsheetAppearance): boolean {
   const render = renderManager.getRenderById(unitId);
   if (!render) return false;
-  const surface = canvasPaint(appearance.dark ? CHROME_SURFACE_DARK : CHROME_SURFACE_LIGHT, appearance.dark);
+  const chrome = appearance.dark ? CHROME_SURFACE_DARK : CHROME_SURFACE_LIGHT;
+  const surface = canvasPaint(tintedSurface(appearance.background) ?? chrome, appearance.dark);
   const border = canvasPaint(appearance.border, appearance.dark);
   const text = canvasPaint(appearance.muted, appearance.dark);
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer render component keys

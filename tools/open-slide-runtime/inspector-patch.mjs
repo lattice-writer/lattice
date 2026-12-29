@@ -1,7 +1,8 @@
 // Lattice's changes to Open Slide's inspector: its badge, whether it starts
-// open, and how it keeps a selection across hot reloads.
+// open, how it keeps a selection across hot reloads, and when it redraws the
+// selection box.
 
-import { moduleFilePath, requireContract } from "./patch-contract.mjs";
+import { moduleFilePath, replaceRequired, requireContract } from "./patch-contract.mjs";
 
 export function transformOpenSlideInspectorPanel(source, id) {
   const modulePath = moduleFilePath(id);
@@ -71,4 +72,17 @@ export function transformOpenSlideSelection(source, id) {
           }
         }`).replace(selectionEnd, `      }).filter((target): target is SelectedTarget => target !== null);
       if (changed) setSelection(next);`);
+}
+
+export function transformOpenSlideSelectionBox(source, id) {
+  const modulePath = moduleFilePath(id);
+  if (!modulePath.endsWith("/@open-slide/core/src/app/components/inspector/inspect-overlay.tsx")) return null;
+  // A side panel that narrows the pane resizes the overlay before SlideCanvas
+  // has refitted the slide, and a new CSS scale resizes neither the overlay
+  // nor the selected element, so the box kept the old place. The canvas's
+  // frame is what takes the new size.
+  return replaceRequired(source, "    if (overlayRef.current) observer.observe(overlayRef.current);\n", `    if (overlayRef.current) observer.observe(overlayRef.current);
+    const frame = readCanvas()?.root.parentElement;
+    if (frame) observer.observe(frame);
+`, "selection box tracking");
 }

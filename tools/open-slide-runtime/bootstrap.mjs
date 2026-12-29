@@ -49,6 +49,16 @@ export function createOpenSlideSessionScript(sessionToken, preferences = {}) {
     if (preferences.locale) localStorage.setItem("open-slide:locale", preferences.locale);
     if (preferences.theme) localStorage.setItem("theme", preferences.theme);
   } catch {}
+  // The workspace's tint, as the ground of the toolbar, canvas surround and
+  // thumbnail rail. Inline, so it wins over both of the editor's themes; null
+  // hands them back.
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "lattice:surface") return;
+    for (const name of ["--background", "--canvas", "--sidebar"]) {
+      if (event.data.color) document.documentElement.style.setProperty(name, event.data.color);
+      else document.documentElement.style.removeProperty(name);
+    }
+  });
   const nativeOpen = window.open.bind(window);
   window.open = (value, target, features) => {
     if (typeof value === "string") {

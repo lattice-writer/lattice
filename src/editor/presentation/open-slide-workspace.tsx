@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
@@ -24,6 +24,7 @@ import {
 import { forwardAgentPresence } from "./open-slide-agent-presence";
 import { parseOpenSlideAgentRequest, type OpenSlideAgentRequest } from "./open-slide-agent-request";
 import { onProjectFilesChanged } from "../../project/project-files-changed";
+import { tintedSurface } from "../../settings/theme-customization";
 import "./open-slide-workspace.css";
 
 /** How long a refresh for the agent's preview waits for the editor and disk to agree: two disk polls. */
@@ -35,6 +36,9 @@ const SOURCE_SETTLE_MS = 5_000;
  * that it shows only its "Loading" and "Loading assets" views.
  */
 const OPEN_SLIDE_DECK_DRAWN = "lattice:deck-drawn";
+
+/** The message that hands the editor the tint's ground (`tools/open-slide-runtime/bootstrap.mjs`). */
+const OPEN_SLIDE_SURFACE = "lattice:surface";
 
 /**
  * How long the workspace waits for that before it settles anyway, so a frame
@@ -397,6 +401,19 @@ export function OpenSlideWorkspace({
     return () => window.removeEventListener("message", receive);
   }, [active, deckId, detached, path, runtime]);
 
+  // The editor is another origin, so the tint reaches it as a message: on each
+  // load of the frame, and when the appearance changes under it.
+  const paintFrame = useCallback(() => {
+    if (!runtime?.origin) return;
+    const ground = getComputedStyle(document.documentElement).getPropertyValue("--editor-bg").trim();
+    frameRef.current?.contentWindow?.postMessage({ type: OPEN_SLIDE_SURFACE, color: tintedSurface(ground) }, runtime.origin);
+  }, [runtime]);
+  useEffect(() => {
+    const appearance = new MutationObserver(paintFrame);
+    appearance.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-tint", "style"] });
+    return () => appearance.disconnect();
+  }, [paintFrame]);
+
   const alerting = !deckId || heldBy !== null || Boolean(startupError) || detached;
   useEffect(() => {
     if (alerting) latest.current.onSettled?.();
@@ -473,6 +490,7 @@ export function OpenSlideWorkspace({
         className="open-slide-frame"
         src={`${runtime.sessionUrl}${separator}locale=${encodeURIComponent(locale)}&theme=${encodeURIComponent(theme)}&next=${encodeURIComponent(next)}`}
         title={t({ message: `Open Slide editor for ${deckId}` })}
+        onLoad={paintFrame}
         allow="clipboard-write; fullscreen"
         allowFullScreen
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation"

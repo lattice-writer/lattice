@@ -14,6 +14,19 @@ import type { Theme } from "./app-settings";
 export const THEME_TINTS = ["graphite", "paper", "sage", "mist", "dusk"] as const;
 export type ThemeTint = typeof THEME_TINTS[number];
 
+/** Graphite's `--editor-bg`, light and dark (styles/theme.css). */
+const NEUTRAL_EDITOR_GROUNDS = ["#fafafa", "#1f1f22"];
+
+/**
+ * The document panel's ground when a tint or theme colors it, or null on
+ * Graphite's, where the slide editor and the sheet headers keep their own
+ * neutrals. Judged by the color, since an installed theme runs on the
+ * Graphite tint (use-appearance.ts).
+ */
+export function tintedSurface(editorBackground: string): string | null {
+  return NEUTRAL_EDITOR_GROUNDS.includes(editorBackground.toLowerCase()) ? null : editorBackground;
+}
+
 export const ACCENT_PRESETS = ["graphite", "blue", "purple", "pink", "orange", "green", "teal"] as const;
 export type AccentPreset = typeof ACCENT_PRESETS[number];
 /**

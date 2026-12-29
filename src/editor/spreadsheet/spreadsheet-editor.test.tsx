@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as Y from "yjs";
 import type { LatticeSpreadsheetFile, SpreadsheetWorkbookData } from "./spreadsheet-types";
+import { applyRenderAppearance } from "./spreadsheet-univer";
 import { clone, makeApi, type CellValues, type MockApi, type MockMenuItem, type MockWorkbook } from "./spreadsheet-univer-test-utils";
 
 const univerMock = vi.hoisted(() => ({
@@ -419,6 +420,37 @@ describe("SpreadsheetEditor", () => {
     displayedSheet.name = "Changed";
     await dispatchMutation(workbook);
     expect((await savedWorkbook(onChange)).sheets[sheet.id].defaultStyle).toEqual({ bl: 1 });
+  });
+
+  // The ask: under a tint the row numbers and column letters take the surface
+  // of the panel around them; Graphite keeps its own header neutral. The
+  // grounds are theme.css's light Graphite and Sage.
+  it.each([
+    ["#fafafa", "#F4F4F5"],
+    ["#f6fbf6", "#f6fbf6"],
+  ])("paints the headers of a sheet on %s in %s", (background, surface) => {
+    const header = () => ({ setCustomHeader: vi.fn(), makeDirty: vi.fn() });
+    const rows = header();
+    const columns = header();
+    const corner = { setProps: vi.fn(() => ({ makeDirty: vi.fn() })) };
+    const render = {
+      components: new Map<string, unknown>([
+        ["__SpreadsheetRowHeader__", rows],
+        ["__SpreadsheetColumnHeader__", columns],
+        ["__SpreadsheetLeftTopPlaceholder__", corner],
+      ]),
+      scene: { makeDirty: vi.fn(), getViewport: () => undefined },
+    };
+    const renderManager = { getRenderById: (id: string) => (id === "sheet" ? render : undefined) };
+
+    applyRenderAppearance(renderManager as unknown as Parameters<typeof applyRenderAppearance>[0], "sheet", {
+      background, foreground: "#242426", surface: "#fafafa", border: "#dddddd", gridline: "#cccccc", muted: "#5f5f64", dark: false,
+    });
+
+    for (const painted of [rows, columns]) {
+      expect(painted.setCustomHeader).toHaveBeenCalledWith({ headerStyle: expect.objectContaining({ backgroundColor: surface }) });
+    }
+    expect(corner.setProps).toHaveBeenCalledWith(expect.objectContaining({ fill: surface }));
   });
 
   it.each([

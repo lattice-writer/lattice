@@ -224,6 +224,23 @@ describe("OpenSlideWorkspace", () => {
     expect(invoke).toHaveBeenCalledWith(...RELEASE);
   });
 
+  // The ask: under a tint the slide editor takes the surface of the panel
+  // around it; Graphite (#1f1f22 dark) keeps the editor's own themes.
+  it("hands the frame the tint's ground when it loads and when the tint changes", async () => {
+    const root = document.documentElement;
+    root.style.setProperty("--editor-bg", "#1f1f22");
+    render(workspace({ theme: "dark" }));
+    const frame = await screen.findByTitle(FRAME_TITLE) as HTMLIFrameElement;
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => {});
+
+    fireEvent.load(frame);
+    expect(posted).toHaveBeenLastCalledWith({ type: "lattice:surface", color: null }, runtime.origin);
+
+    root.style.setProperty("--editor-bg", "#191c1a");
+    await waitFor(() => expect(posted).toHaveBeenLastCalledWith({ type: "lattice:surface", color: "#191c1a" }, runtime.origin));
+    root.style.removeProperty("--editor-bg");
+  });
+
   it("releases a lease that finishes starting after the workspace closes", async () => {
     let finishStartup!: (value: typeof runtime) => void;
     vi.mocked(invoke).mockImplementation(async (command) => (

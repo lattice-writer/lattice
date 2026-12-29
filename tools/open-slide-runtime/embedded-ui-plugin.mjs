@@ -8,7 +8,7 @@ import { transformOpenSlideDeckDrawn } from "./deck-drawn-patch.mjs";
 import { transformOpenSlideEditorStyles } from "./editor-styles.mjs";
 import { transformOpenSlideExportFrames } from "./export-frames-patch.mjs";
 import { transformOpenSlideHomeChrome } from "./home-chrome.mjs";
-import { transformOpenSlideInspectorDefault, transformOpenSlideInspectorPanel, transformOpenSlideSelection } from "./inspector-patch.mjs";
+import { transformOpenSlideInspectorDefault, transformOpenSlideInspectorPanel, transformOpenSlideSelection, transformOpenSlideSelectionBox } from "./inspector-patch.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { transformOpenSlidePresentBar } from "./present-bar-patch.mjs";
 import { transformOpenSlidePrintExport } from "./print-export-patch.mjs";
@@ -36,6 +36,7 @@ export const embeddedUiPlugin = {
       transformOpenSlideInspectorDefault,
       transformOpenSlideSaveFeedback,
       transformOpenSlideSelection,
+      transformOpenSlideSelectionBox,
       transformOpenSlideToolbar,
       transformOpenSlideSlidePages,
       transformOpenSlideDeckDrawn,
