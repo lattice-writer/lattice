@@ -161,9 +161,13 @@ impl Run {
                 format!("compose {word}")
             }
             2 => {
-                self.press(cx, '\r', false).await?;
-                model.newline();
-                "Enter".to_string()
+                if self.completion_menu_open(cx, editor) {
+                    self.accept(cx, editor, model, '\r').await?
+                } else {
+                    self.press(cx, '\r', false).await?;
+                    model.newline();
+                    "Enter".to_string()
+                }
             }
             3 => {
                 let text = random.pick(PASTED);
@@ -174,8 +178,12 @@ impl Run {
             }
             4 => {
                 let (key, command, name) = BLOCKED[random.below(BLOCKED.len())];
-                self.press(cx, key, command).await?;
-                name.to_string()
+                if key == '\t' && self.completion_menu_open(cx, editor) {
+                    self.accept(cx, editor, model, key).await?
+                } else {
+                    self.press(cx, key, command).await?;
+                    name.to_string()
+                }
             }
             5 => {
                 let (a, b) = (model.boundary(random), model.boundary(random));
@@ -184,6 +192,35 @@ impl Run {
             }
             _ => self.outside_edit(cx, editor, model, random)?,
         })
+    }
+
+    fn completion_menu_open(&self, cx: &mut AsyncApp, editor: &Entity<EditorPanel>) -> bool {
+        cx.update(|cx| {
+            let lattice = editor.read(cx).lattice_editor().read(cx);
+            lattice.editor().read(cx).has_visible_completions_menu()
+        })
+    }
+
+    /// Accept from the open menu: whatever it adds goes at the writing point,
+    /// so only that much is taken from what the file now reads.
+    async fn accept(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+        model: &mut Model,
+        key: char,
+    ) -> Result<String> {
+        self.press(cx, key, false).await?;
+        self.flushed(cx).await;
+        let text = self.editor_text(cx, editor);
+        let added = text
+            .len()
+            .checked_sub(model.text.len())
+            .and_then(|added| text.get(model.point..model.point + added))
+            .unwrap_or_default()
+            .to_string();
+        model.write(&added);
+        Ok(format!("accept {added:?}"))
     }
 
     /// A collaborator's or the Agent's edit: written into the buffer itself.

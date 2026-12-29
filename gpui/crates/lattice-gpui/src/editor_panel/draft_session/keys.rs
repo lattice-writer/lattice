@@ -48,6 +48,34 @@ impl EditorPanel {
                     });
                 }),
             )
+            .capture_action(
+                cx.listener(|this, action: &zed::ConfirmCompletion, window, cx| {
+                    this.type_into_draft(window, cx, |gate, window, cx| {
+                        gate.accept_completion(action.item_ix, window, cx)
+                    });
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, action: &zed::ComposeCompletion, window, cx| {
+                    this.type_into_draft(window, cx, |gate, window, cx| {
+                        gate.accept_completion(action.item_ix, window, cx)
+                    });
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, _: &zed::ConfirmCompletionInsert, window, cx| {
+                    this.type_into_draft(window, cx, |gate, window, cx| {
+                        gate.accept_completion(None, window, cx)
+                    });
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, _: &zed::ConfirmCompletionReplace, window, cx| {
+                    this.type_into_draft(window, cx, |gate, window, cx| {
+                        gate.accept_completion(None, window, cx)
+                    });
+                }),
+            )
             .capture_action(cx.listener(|this, _: &zed::Paste, window, cx| {
                 let text = cx.read_from_clipboard().and_then(|item| item.text());
                 this.type_into_draft(window, cx, |gate, window, cx| {
@@ -83,6 +111,8 @@ impl EditorPanel {
             None,
             zed::Tab,
             zed::Backtab,
+            // Zed's word list replaces the typed word.
+            zed::ShowWordCompletions,
             zed::NewlineAbove,
             zed::NewlineBelow
         )

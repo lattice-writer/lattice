@@ -7,6 +7,10 @@
 //! text to the editor, locks again and checks that nothing but the new text
 //! changed, all within one synchronous call. Collaborators, the Agent and the
 //! disk write the buffer directly, which read-only does not stop.
+//!
+//! Accepting a completion is the one other write. The menu's options are cut to
+//! what each adds at the writing point (`crate::completion`), and the editor is
+//! unlocked for the accept and checked the same way.
 
 use std::{
     collections::HashMap,
@@ -15,21 +19,28 @@ use std::{
     time::{Duration, Instant},
 };
 
-use editor::{Editor, EditorSettings, SelectionEffects};
+use editor::{Editor, EditorSettings, SelectionEffects, actions::ConfirmCompletion};
 use gpui::{
     App, BorrowAppContext as _, Bounds, Context, DispatchPhase, ElementInputHandler, Entity,
     EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseDownEvent, MouseMoveEvent,
-    Pixels, Point, TextInputConfiguration, UTF16Selection, Window,
+    MouseUpEvent, Pixels, Point, TextInputConfiguration, UTF16Selection, Window,
 };
 use language::{Buffer, BufferSnapshot};
 use settings::Settings as _;
 
-/// The buffers being drafted, with their files. Everything that writes a
-/// buffer of its own accord, not through the editor, asks [`locked`] first.
+/// The buffers being drafted. Everything that writes a buffer of its own
+/// accord, not through the editor, asks [`locked`] first.
 #[derive(Default)]
-struct Drafting(HashMap<EntityId, PathBuf>);
+struct Drafting(HashMap<EntityId, Drafted>);
 
 impl Global for Drafting {}
+
+struct Drafted {
+    file: PathBuf,
+    point: language::Anchor,
+    /// A completion went in since the gate last looked.
+    accepted: bool,
+}
 
 /// Whether `buffer` is being drafted: only collaborators, the Agent and the
 /// disk may change what is written.
@@ -41,16 +52,42 @@ pub fn locked(buffer: &Entity<Buffer>, cx: &App) -> bool {
 /// The files being drafted, which a project-wide replace passes over.
 pub fn locked_files(cx: &App) -> Vec<PathBuf> {
     cx.try_global::<Drafting>()
-        .map(|drafting| drafting.0.values().cloned().collect())
+        .map(|drafting| {
+            drafting
+                .0
+                .values()
+                .map(|drafted| drafted.file.clone())
+                .collect()
+        })
         .unwrap_or_default()
+}
+
+/// Where the next text goes in `buffer`, when it is being drafted.
+pub(crate) fn writing_point(buffer: &Entity<Buffer>, cx: &App) -> Option<language::Anchor> {
+    let drafting = cx.try_global::<Drafting>()?;
+    drafting
+        .0
+        .get(&buffer.entity_id())
+        .map(|drafted| drafted.point)
+}
+
+/// The completion menu put an option into `buffer`.
+pub(crate) fn note_accept(buffer: EntityId, cx: &mut App) {
+    if cx.has_global::<Drafting>()
+        && let Some(drafted) = cx.global_mut::<Drafting>().0.get_mut(&buffer)
+    {
+        drafted.accepted = true;
+    }
 }
 
 /// The drafted `buffer`'s file was renamed or moved.
 pub fn moved(buffer: &Entity<Buffer>, file: PathBuf, cx: &mut App) {
-    if locked(buffer, cx) {
-        cx.default_global::<Drafting>()
-            .0
-            .insert(buffer.entity_id(), file);
+    if let Some(drafted) = cx
+        .default_global::<Drafting>()
+        .0
+        .get_mut(&buffer.entity_id())
+    {
+        drafted.file = file;
     }
 }
 
@@ -92,23 +129,29 @@ impl DraftGate {
             });
             editor.set_use_autoclose(false);
             editor.set_autoindent(false);
-            editor.set_show_completions_on_input(Some(false));
             editor.set_read_only(true);
         });
         let id = buffer.entity_id();
-        cx.default_global::<Drafting>().0.insert(id, file);
+        buffer.update(cx, |buffer, _| {
+            buffer.finalize_last_transaction();
+        });
+        let text = buffer.read(cx).snapshot();
+        let point = text.anchor_after(caret_offset(&editor, &text, cx));
+        cx.default_global::<Drafting>().0.insert(
+            id,
+            Drafted {
+                file,
+                point,
+                accepted: false,
+            },
+        );
         // A tab closed mid-draft drops the gate without finishing.
         cx.on_release(move |_, cx| {
             cx.default_global::<Drafting>().0.remove(&id);
         })
         .detach();
-        buffer.update(cx, |buffer, _| {
-            buffer.finalize_last_transaction();
-        });
-        let text = buffer.read(cx).snapshot();
-        let caret = caret_offset(&editor, &text, cx);
         Self {
-            point: text.anchor_after(caret),
+            point,
             editor,
             buffer,
             written: String::new(),
@@ -130,7 +173,6 @@ impl DraftGate {
             editor.set_read_only(held);
             editor.set_use_autoclose(true);
             editor.set_autoindent(true);
-            editor.set_show_completions_on_input(None);
         });
         self.buffer.update(cx, |buffer, _| {
             buffer.finalize_last_transaction();
@@ -190,6 +232,107 @@ impl DraftGate {
         self.replace_text_in_range(None, text, window, cx);
     }
 
+    /// Accept the completion menu's row `item_ix`, or the selected one.
+    pub fn accept_completion(
+        &mut self,
+        item_ix: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_accept(window, cx) {
+            return;
+        }
+        let before = self.before_accept(cx);
+        self.editor.update(cx, |editor, cx| {
+            editor.set_read_only(false);
+            if let Some(task) =
+                editor.confirm_completion(&ConfirmCompletion { item_ix }, window, cx)
+            {
+                task.detach();
+            }
+            editor.set_read_only(true);
+        });
+        self.after_accept(before, cx);
+    }
+
+    /// A click on a menu row accepts inside the editor, out of the gate's
+    /// reach, so the editor is unlocked from the button's release until that
+    /// event has been handled.
+    fn open_for_menu_click(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_accept(window, cx) {
+            return;
+        }
+        let before = self.before_accept(cx);
+        self.editor
+            .update(cx, |editor, _| editor.set_read_only(false));
+        cx.defer_in(window, move |gate, _, cx| {
+            gate.editor
+                .update(cx, |editor, _| editor.set_read_only(true));
+            gate.after_accept(before, cx);
+        });
+    }
+
+    fn can_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        !self.held
+            && self.editor.read(cx).has_visible_completions_menu()
+            && self.takes_input(window, cx)
+            && self.settle(window, cx).is_none()
+    }
+
+    fn before_accept(&mut self, cx: &mut Context<Self>) -> BufferSnapshot {
+        self.buffer.update(cx, |buffer, _| {
+            buffer.finalize_last_transaction();
+        });
+        self.take_accepted(cx);
+        self.buffer.read(cx).snapshot()
+    }
+
+    fn take_accepted(&self, cx: &mut Context<Self>) -> bool {
+        cx.default_global::<Drafting>()
+            .0
+            .get_mut(&self.buffer.entity_id())
+            .is_some_and(|drafted| std::mem::take(&mut drafted.accepted))
+    }
+
+    /// Count what an accept added, unless it had to be undone. A release that
+    /// hit no menu row accepted nothing, and what else it did is left alone.
+    fn after_accept(&mut self, before: BufferSnapshot, cx: &mut Context<Self>) {
+        if !self.take_accepted(cx) {
+            return;
+        }
+        let at = language::ToOffset::to_offset(&self.point, &before);
+        if !self.keep_surroundings(&before, at..at, cx) {
+            return;
+        }
+        let after = self.buffer.read(cx).snapshot();
+        let added = after.len() - before.len();
+        self.written.extend(after.text_for_range(at..at + added));
+        self.buffer.update(cx, |buffer, _| {
+            buffer.finalize_last_transaction();
+        });
+    }
+
+    /// Undo the last edit if the buffer differs from `before` anywhere outside
+    /// `replaceable`.
+    fn keep_surroundings(
+        &mut self,
+        before: &BufferSnapshot,
+        replaceable: Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let after = self.buffer.read(cx).snapshot();
+        let kept = surroundings_kept(before, &after, replaceable);
+        if !kept {
+            self.buffer.update(cx, |buffer, cx| {
+                buffer.finalize_last_transaction();
+                buffer.undo(cx);
+            });
+            self.reverted += 1;
+        }
+        cx.notify();
+        kept
+    }
+
     fn marked(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<Range<usize>> {
         self.editor
             .update(cx, |editor, cx| editor.marked_text_range(window, cx))
@@ -239,17 +382,7 @@ impl DraftGate {
             edit(editor, window, cx);
             editor.set_read_only(true);
         });
-        let after = self.buffer.read(cx).snapshot();
-        let kept = surroundings_kept(&before, &after, replaceable);
-        if !kept {
-            self.buffer.update(cx, |buffer, cx| {
-                buffer.finalize_last_transaction();
-                buffer.undo(cx);
-            });
-            self.reverted += 1;
-        }
-        cx.notify();
-        kept
+        self.keep_surroundings(&before, replaceable, cx)
     }
 
     /// The bytes a composition covers, or the empty range at the writing point.
@@ -466,7 +599,8 @@ impl EntityInputHandler for DraftGate {
 /// the frame keeps: the gate takes the platform's text input, and a press held
 /// on selected text never becomes a drag, which would move it past read-only.
 /// The press itself and a quick drag are left alone: menus and buttons over
-/// the text act on the selection, and a quick drag selects anew.
+/// the text act on the selection, and a quick drag selects anew. A release
+/// while the completion menu is open may be a click on one of its rows.
 pub(crate) fn paint(
     gate: Entity<DraftGate>,
     focus: &FocusHandle,
@@ -480,6 +614,12 @@ pub(crate) fn paint(
     window.on_mouse_event(move |event: &MouseDownEvent, phase, _, cx| {
         if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
             pressed.update(cx, |gate, _| gate.pressed = Instant::now());
+        }
+    });
+    let released = gate.clone();
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+        if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+            released.update(cx, |gate, cx| gate.open_for_menu_click(window, cx));
         }
     });
     // Capture runs before the editor's own move handler starts the drag, which

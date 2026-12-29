@@ -22,6 +22,10 @@
 //! asked, if nothing was typed, the menu was not dismissed and its first
 //! row is still the one selected meanwhile, so the row the writer moved to
 //! stays selected as CodeMirror keeps it.
+//!
+//! During a timed draft (`crate::draft`) text is only added at the writing
+//! point, so the menu lists just the options that start with what is typed,
+//! and each adds only the rest there (`append_only`).
 
 use std::{
     cell::{Cell, RefCell},
@@ -240,6 +244,52 @@ pub(crate) fn without_offered(
     (!later.items.is_empty()).then_some(later)
 }
 
+/// What a draft offers of `list` with the caret at the writing point
+/// `offset`: every option rewritten to what it adds there.
+fn append_only(
+    list: CompletionList,
+    text: &BufferSnapshot,
+    offset: usize,
+) -> Option<CompletionList> {
+    if !(list.range.start..=list.range.end).contains(&offset) {
+        return None;
+    }
+    let typed: String = text.text_for_range(list.range.start..offset).collect();
+    let after: String = text.text_for_range(offset..list.range.end).collect();
+    let items: Vec<CompletionItem> = list
+        .items
+        .into_iter()
+        .filter_map(|item| appendable(item, &typed, &after))
+        .collect();
+    (!items.is_empty()).then_some(CompletionList {
+        range: offset..offset,
+        items,
+    })
+}
+
+/// `item` as an addition between `typed` and `after`, the parts of its range
+/// before and behind the writing point, both of which stay. `None` when it
+/// does not start with `typed`, would not keep `after`, edits elsewhere too,
+/// or has nothing left to add (its row would take Enter and write nothing).
+fn appendable(mut item: CompletionItem, typed: &str, after: &str) -> Option<CompletionItem> {
+    if item.pick.is_some() {
+        return None;
+    }
+    let rest = match item.caret.filter(|caret| *caret < item.insert.len()) {
+        // A template stops where its caret would go: nothing is written
+        // behind the writing point.
+        Some(caret) if after.is_empty() => item.insert.get(..caret)?.strip_prefix(typed)?,
+        Some(_) => return None,
+        None => item.insert.strip_prefix(typed)?.strip_suffix(after)?,
+    };
+    if rest.is_empty() {
+        return None;
+    }
+    item.insert = rest.to_string();
+    item.caret = None;
+    Some(item)
+}
+
 /// The adapter's `editor::CompletionProvider`: the sources, in order.
 pub(crate) struct Provider {
     pub sources: Sources,
@@ -251,24 +301,41 @@ pub(crate) struct Provider {
 }
 
 impl Provider {
-    fn respond(
-        &self,
-        lists: Vec<CompletionList>,
-        snapshot: &BufferSnapshot,
-        buffer: &Entity<Buffer>,
-    ) -> Vec<CompletionResponse> {
-        respond(&self.editor, &self.offered, lists, snapshot, buffer)
+    fn respond(&self, lists: Vec<CompletionList>, asked: &Asked) -> Vec<CompletionResponse> {
+        respond(&self.editor, &self.offered, lists, asked)
     }
+}
+
+/// Where a list was asked for.
+struct Asked {
+    buffer: Entity<Buffer>,
+    snapshot: BufferSnapshot,
+    offset: usize,
+    /// The writing point, when the buffer is being drafted.
+    draft: Option<language::Anchor>,
 }
 
 /// The menu's response for `lists`, remembered as what was offered.
 fn respond(
     editor: &WeakEntity<Editor>,
     offered: &Offered,
-    lists: Vec<CompletionList>,
-    snapshot: &BufferSnapshot,
-    buffer: &Entity<Buffer>,
+    mut lists: Vec<CompletionList>,
+    asked: &Asked,
 ) -> Vec<CompletionResponse> {
+    let Asked {
+        buffer,
+        snapshot,
+        offset,
+        draft,
+    } = asked;
+    if let Some(point) = draft {
+        let at_point = point.to_offset(snapshot) == *offset;
+        lists = lists
+            .into_iter()
+            .filter(|_| at_point)
+            .filter_map(|list| append_only(list, snapshot, *offset))
+            .collect();
+    }
     *offered.borrow_mut() = lists
         .iter()
         .flat_map(|list| list.items.iter().map(|item| item.label.clone()))
@@ -277,7 +344,14 @@ fn respond(
         .into_iter()
         .flat_map(|list| {
             let start = snapshot.anchor_before(list.range.start);
-            let range = start..snapshot.anchor_after(list.range.end.max(list.range.start));
+            let end = snapshot.anchor_after(list.range.end.max(list.range.start));
+            // A draft's addition sits at the writing point itself: text a
+            // collaborator puts there first is not inside the range.
+            let range = if draft.is_some() {
+                end..end
+            } else {
+                start..end
+            };
             list.items
                 .into_iter()
                 .map(|item| completion(editor, item, range.clone(), start, buffer))
@@ -313,11 +387,17 @@ fn completion(
     let caret = item.caret.filter(|caret| *caret < item.insert.len());
     let reopen = item.reopen;
     let pick = item.pick.clone();
-    let confirm = (caret.is_some() || reopen || pick.is_some()).then(|| {
+    let moves = caret.is_some() || reopen || pick.is_some();
+    let confirm = {
         let editor = editor.clone();
         let buffer = buffer.downgrade();
         let caret = caret.unwrap_or(item.insert.len());
         Arc::new(move |_, window: &mut Window, cx: &mut App| {
+            // The draft's gate checks what an accept wrote.
+            crate::draft::note_accept(buffer.entity_id(), cx);
+            if !moves {
+                return false;
+            }
             if let Some(pick) = &pick {
                 // After the menu's own edit, so the hook sees the text as picked.
                 let hook = pick.clone();
@@ -334,7 +414,7 @@ fn completion(
             );
             false
         }) as Arc<dyn Send + Sync + Fn(_, &mut Window, &mut App) -> bool>
-    });
+    };
     Completion {
         replace_range: range,
         new_text: item.insert,
@@ -348,7 +428,7 @@ fn completion(
         match_start: None,
         snippet_deduplication_key: None,
         insert_text_mode: None,
-        confirm,
+        confirm: Some(confirm),
         group: None,
     }
 }
@@ -405,8 +485,14 @@ impl CompletionProvider for Provider {
         if let Some(late) = late {
             join_later(&mut lists, late);
         }
+        let asked = Asked {
+            buffer: buffer.clone(),
+            draft: crate::draft::writing_point(buffer, cx),
+            snapshot: snapshot.clone(),
+            offset,
+        };
         if later.is_empty() {
-            return Task::ready(Ok(self.respond(lists, &snapshot, buffer)));
+            return Task::ready(Ok(self.respond(lists, &asked)));
         }
         let (editor, offered, late, selected, buffer) = (
             self.editor.clone(),
@@ -464,7 +550,7 @@ impl CompletionProvider for Provider {
                     .detach();
                 }
             }
-            Ok(respond(&editor, &offered, lists, &snapshot, &buffer))
+            Ok(respond(&editor, &offered, lists, &asked))
         })
     }
 
@@ -498,5 +584,107 @@ impl CompletionProvider for Provider {
 
     fn sort_completions(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::latex::vocabulary;
+
+    fn item(insert: &str, caret: Option<usize>) -> CompletionItem {
+        CompletionItem {
+            label: insert.to_string().into(),
+            insert: insert.to_string(),
+            caret,
+            detail: None,
+            kind: CompletionKind::Command,
+            reopen: false,
+            pick: None,
+        }
+    }
+
+    /// The timed-draft ask: an option is listed only when it starts with what
+    /// is typed, and adds only the rest, leaving nothing behind the caret.
+    #[test]
+    fn a_draft_option_adds_only_the_rest_of_what_is_typed() {
+        let rest = |insert, caret, typed, after| {
+            appendable(item(insert, caret), typed, after).map(|item| (item.insert, item.caret))
+        };
+        let added = |text: &str| Some((text.to_string(), None));
+        assert_eq!(rest("\\textbf{}", Some(8), "\\te", ""), added("xtbf{"));
+        assert_eq!(rest("itemize}", None, "ite", "}"), added("mize"));
+        assert_eq!(rest("vaswani2017", None, "vas", "2017"), added("wani"));
+        assert_eq!(
+            rest("\\Section{}", Some(9), "\\se", ""),
+            None,
+            "another case"
+        );
+        assert_eq!(
+            rest("vaswani2017", None, "attention", ""),
+            None,
+            "a title match"
+        );
+        assert_eq!(
+            rest("vaswani2017", None, "vas", "2018"),
+            None,
+            "the key's end differs"
+        );
+        assert_eq!(rest("\\alpha", None, "\\alpha", ""), None, "nothing to add");
+        let mut imports = item("path", None);
+        imports.pick = Some(PickHook(Arc::new(|_: &mut Window, _: &mut App| {})));
+        assert_eq!(
+            appendable(imports, "pa", ""),
+            None,
+            "it edits elsewhere too"
+        );
+    }
+
+    /// The same rule over every built-in command and environment, against
+    /// every prefix of every one of them, with nothing, its own last one or
+    /// two characters, or a brace behind the caret.
+    #[test]
+    fn a_draft_never_rewrites_typed_text_or_writes_behind_the_caret() {
+        let options: Vec<(String, Option<usize>)> = vocabulary::COMMANDS
+            .iter()
+            .map(|entry| match entry.template {
+                Some(template) => (
+                    template.to_string(),
+                    template.find("{}").map(|group| group + 1),
+                ),
+                None => (entry.name.to_string(), None),
+            })
+            .chain(
+                vocabulary::ENVIRONMENTS
+                    .iter()
+                    .map(|entry| (format!("{}}}", entry.name), None)),
+            )
+            .collect();
+        let mut typed: Vec<&str> = options
+            .iter()
+            .flat_map(|(text, _)| text.char_indices().map(|(at, _)| &text[..at]))
+            .collect();
+        typed.sort_unstable();
+        typed.dedup();
+        for (insert, caret) in &options {
+            let whole = &insert[..caret.unwrap_or(insert.len())];
+            let tail = |count: usize| {
+                let start = insert.char_indices().rev().nth(count - 1);
+                &insert[start.map_or(0, |(at, _)| at)..]
+            };
+            for typed in &typed {
+                for after in ["", "}", tail(1), tail(2)] {
+                    let Some(kept) = appendable(item(insert, *caret), typed, after) else {
+                        continue;
+                    };
+                    assert_eq!(
+                        format!("{typed}{}{after}", kept.insert),
+                        whole,
+                        "{insert:?} with {typed:?} typed, {after:?} behind"
+                    );
+                    assert!(!kept.insert.is_empty() && kept.caret.is_none());
+                }
+            }
+        }
     }
 }
