@@ -362,6 +362,8 @@ impl Shell {
 impl Shell {
     /// The panel's Reply… on note `id`, for scripted checks: the panel opens
     /// with the note's reply box focused.
+    // Only scenarios that run on macOS call it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn reply_in_panel(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.root(cx) else {
             return;

@@ -319,6 +319,7 @@ impl AnnotationsPanel {
 
     /// Open the reply box on the note `id` in the project `root` (a card's
     /// Reply…), showing every note so it is listed.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn reply_to(
         &mut self,
         root: PathBuf,
