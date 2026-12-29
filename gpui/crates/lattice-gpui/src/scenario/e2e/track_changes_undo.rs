@@ -1,25 +1,26 @@
 //! Undoing a rejection of whole files (`history/review_mode/store/undo.rs`),
 //! run by `track_changes_files.rs`:
 //! - a rejected new file goes, with its tab, and ⌘Z brings it back, typed in
-//!   another file or with no editor focused;
+//!   another file, the pointer resting on the page beside it, or with no
+//!   editor focused;
 //! - one ⌘Z takes back a rejection of a new, an edited and a deleted file,
 //!   whether it comes while they are being written or after.
 
 use std::{cell::RefCell, collections::BTreeSet, fs, path::Path, rc::Rc};
 
 use anyhow::Result;
-use gpui::{AsyncApp, Entity};
+use gpui::{App, AsyncApp, Entity, Pixels, Point};
+use lattice_webview::Island;
 use serde_json::json;
 
 use super::{
     Steps,
     track_changes_files::{PLAN, WAIT},
 };
-#[cfg(target_os = "macos")]
-use crate::native;
 use crate::{
     editor_panel::EditorPanel,
     history::review_mode::store::{self, Change},
+    native,
     scenario::Run,
 };
 
@@ -70,14 +71,16 @@ impl Run {
                 let titles = notices.read(cx).titles();
                 !titles.iter().any(|title| title.contains("fresh.md"))
             });
-            if in_editor {
-                self.open(cx, notes, Some(1))?;
+            let ready = if in_editor {
+                let notes = self.open(cx, notes, Some(1))?;
+                self.point_at_page(cx, &notes).await?.is_some()
             } else {
                 self.with_window(cx, |shell, window, cx| {
                     let window_alone = shell.read(cx).focus_handle.clone();
                     window.focus(&window_alone, cx);
                 })?;
-            }
+                true
+            };
             let returned = {
                 let _front = self.foreground(cx, "undo").await?;
                 self.undo_key(cx).await?;
@@ -87,10 +90,10 @@ impl Run {
             let again = self.waits(cx, root, &[("fresh.md", Change::New)]).await;
             steps.check(
                 step,
-                listed && gone && closed && quiet && returned && again,
+                listed && gone && closed && quiet && ready && returned && again,
                 json!({
                     "listed": listed, "gone": gone, "closed": closed, "quiet": quiet,
-                    "returned": returned, "again": again,
+                    "ready": ready, "returned": returned, "again": again,
                 }),
             );
             drop(made);
@@ -180,6 +183,27 @@ impl Run {
             self.decide_files(cx, root, &NAMES).await;
         }
         Ok(())
+    }
+
+    /// Rests the pointer on the page drawn beside `editor`'s source, where an
+    /// X server asks the page's window about a key before the source's.
+    pub(super) async fn point_at_page(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<Option<(Entity<Island>, Point<Pixels>)>> {
+        let drawn = |cx: &App| {
+            let document = editor.read(cx).markdown_document()?.read(cx);
+            let island = document.island().filter(|_| document.is_drawn())?;
+            let bounds = island.read(cx).bounds(cx)?;
+            (!bounds.is_empty()).then(|| (island.clone(), bounds.center()))
+        };
+        self.wait_for(cx, WAIT, |_, cx| drawn(cx).is_some()).await;
+        let page = cx.update(|cx| drawn(cx));
+        if let Some((_, at)) = &page {
+            native::send_mouse(self.native(cx)?, native::Mouse::Moved, *at)?;
+        }
+        Ok(page)
     }
 
     /// ⌘Z (Ctrl+Z off macOS) as the keyboard sends it. On macOS that is

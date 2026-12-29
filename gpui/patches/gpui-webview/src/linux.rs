@@ -10,8 +10,8 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, Global, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
-    PlatformInput, Point, Window, WindowId, point, px,
+    App, Bounds, FocusHandle, Global, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
+    PlatformInput, Point, Subscription, Window, WindowId, point, px,
 };
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::raw_window_handle::{
@@ -146,10 +146,55 @@ pub(crate) fn device_bounds(bounds: Bounds<Pixels>, scale_factor: f32) -> wry::R
     }
 }
 
+/// Let the page take keys only while `focus`, its handle, holds GPUI's focus.
+///
+/// X11 hands a key to the innermost window under the pointer that selected keys, whenever that
+/// window is inside the one with the keyboard. WebKit's window selects them, so a key typed in
+/// GPUI went to whatever page the pointer rested on. A window that has not selected keys lets
+/// them through to GPUI's.
+pub(crate) fn keys_follow_focus(
+    webview: &Rc<wry::WebView>,
+    focus: &FocusHandle,
+    window: &mut Window,
+    cx: &mut App,
+) -> [Subscription; 2] {
+    set_takes_keys(webview, false);
+    let (focused, blurred) = (Rc::downgrade(webview), Rc::downgrade(webview));
+    [
+        window.on_focus_in(focus, cx, move |_, _| {
+            if let Some(webview) = focused.upgrade() {
+                set_takes_keys(&webview, true);
+            }
+        }),
+        window.on_focus_out(focus, cx, move |_, _, _| {
+            if let Some(webview) = blurred.upgrade() {
+                set_takes_keys(&webview, false);
+            }
+        }),
+    ]
+}
+
+fn set_takes_keys(webview: &wry::WebView, takes: bool) {
+    use gtk::{gdk::EventMask, prelude::WidgetExt as _};
+    use wry::WebViewExtUnix as _;
+
+    let Some(page) = webview.webview().window() else {
+        return;
+    };
+    let keys = EventMask::KEY_PRESS_MASK | EventMask::KEY_RELEASE_MASK;
+    let mut events = page.events();
+    events.set(keys, takes);
+    page.set_events(events);
+    // The next key may come before the GTK loop sends this.
+    page.display().flush();
+}
+
 /// Forward presses on the page to GPUI, which does not otherwise see them, so overlays that
-/// close on an outside click (popovers, menus) close when the page is clicked.
+/// close on an outside click (popovers, menus) close when the page is clicked, and give the
+/// page GPUI's focus, with which it takes keys ([`keys_follow_focus`]).
 pub(crate) fn forward_mouse_down(
     webview: &wry::WebView,
+    focus: FocusHandle,
     origin: Rc<Cell<Point<Pixels>>>,
     window: &Window,
     cx: &App,
@@ -174,6 +219,7 @@ pub(crate) fn forward_mouse_down(
             let (x, y) = event.position();
             let gdk_scale = widget.scale_factor() as f32;
             let origin = origin.get();
+            let focus = focus.clone();
             // GTK dispatches this from the GTK main loop; update GPUI once it is done.
             cx.spawn(async move |cx| {
                 handle.update(cx, |_, window, cx| {
@@ -198,6 +244,7 @@ pub(crate) fn forward_mouse_down(
                         }),
                         cx,
                     );
+                    window.focus(&focus, cx);
                 })
             })
             .detach();

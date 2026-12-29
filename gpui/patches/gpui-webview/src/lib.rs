@@ -84,6 +84,8 @@ pub struct WebView {
     /// The window-relative origin that page clicks are forwarded to GPUI from.
     #[cfg(target_os = "linux")]
     origin: Rc<Cell<gpui::Point<Pixels>>>,
+    #[cfg(target_os = "linux")]
+    _keys_follow_focus: [gpui::Subscription; 2],
     /// The child window's cutouts for GPUI's overlays and the element's clip.
     #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
     cutouts: win32::OverlayCutouts,
@@ -103,6 +105,8 @@ impl WebView {
     /// Create a new WebView from a wry WebView.
     pub fn new(webview: wry::WebView, window: &mut Window, cx: &mut App) -> Self {
         let _ = webview.set_bounds(Rect::default());
+        let webview = Rc::new(webview);
+        let focus_handle = cx.focus_handle();
 
         #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
         let composition = match NativeWebViewSurface::new(&webview, window, cx) {
@@ -115,7 +119,9 @@ impl WebView {
         #[cfg(target_os = "linux")]
         let origin = Rc::new(Cell::new(gpui::Point::default()));
         #[cfg(target_os = "linux")]
-        linux::forward_mouse_down(&webview, origin.clone(), window, cx);
+        linux::forward_mouse_down(&webview, focus_handle.clone(), origin.clone(), window, cx);
+        #[cfg(target_os = "linux")]
+        let keys_follow_focus = linux::keys_follow_focus(&webview, &focus_handle, window, cx);
         #[cfg(target_os = "linux")]
         linux::match_scale_factor(&webview, window.scale_factor(), 1.0);
         #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
@@ -127,12 +133,12 @@ impl WebView {
         let _ = window;
 
         let this = Self {
-            focus_handle: cx.focus_handle(),
+            focus_handle,
             visible: Cell::new(true),
             bounds: Bounds::default(),
             zoom: Cell::new(1.0),
             geometry_failed: Cell::new(false),
-            webview: Rc::new(webview),
+            webview,
             #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
             composition,
             #[cfg(all(feature = "gpui-fast", target_os = "linux"))]
@@ -143,6 +149,8 @@ impl WebView {
             interface_zoom: Cell::new(1.0),
             #[cfg(target_os = "linux")]
             origin,
+            #[cfg(target_os = "linux")]
+            _keys_follow_focus: keys_follow_focus,
             #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
             cutouts,
         };
