@@ -155,12 +155,21 @@ impl Run {
         let mut editors: Vec<(String, Entity<EditorPanel>)> =
             vec![("tab-cap/cap-a.md".into(), first.clone())];
         self.flushed(cx).await;
-        // `press`, not `send_key`: off macOS the key is handled some time after it is sent,
-        // and the next document opened meanwhile would take it.
+        // A Markdown file opens as its web page, which takes keys once drawn and reports the
+        // edit some time after the key.
+        self.wait_for(cx, Duration::from_secs(40), |_, cx| {
+            first
+                .read(cx)
+                .markdown_document()
+                .is_some_and(|document| document.read(cx).is_drawn())
+        })
+        .await;
         self.press(cx, 'x', false).await?;
-        self.flushed(cx).await;
-        self.frame_after_input(cx).await?;
-        let typed = cx.update(|cx| first.read(cx).is_dirty(cx));
+        let typed = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                first.read(cx).is_dirty(cx)
+            })
+            .await;
         // Up to the cap (the edited tab is spared), then one more.
         let second = self.open(cx, &path("cap-b"), Some(1))?;
         editors.push(("tab-cap/cap-b.md".into(), second));
