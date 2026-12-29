@@ -19,7 +19,22 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `19c4eb019`, the merge commit of fork PR [122](https://github.com/leo1oel/synara/pull/122) on `amp/lattice-v1.6.8-sync`.
+The current pin is `2af5a6284`, the merge commit of fork PR [124](https://github.com/leo1oel/synara/pull/124) on `amp/lattice-v1.6.8-sync`.
+It brings fork PRs [123](https://github.com/leo1oel/synara/pull/123) and 124 over the previous pin `19c4eb019`; the upstream baseline stays 2.7.1.
+
+- **Primary buttons (PR 123):** in the embed, the Git panel's Commit, commit menu and Publish, the pull request view's Ready, Merge and Post comment, and dialog and settings confirmations take Lattice's accent color instead of near black (near white in dark).
+  The composer's Send, Stop and Resume keep their fills.
+- **Checkboxes and progress (PR 124):** checked checkboxes, including those in menus, Markdown task boxes and the provider install progress bar take the accent color too.
+  Primary button text, check marks and slider thumbs are `#fafafa` rather than pure white.
+  Standalone Synara looks as before under both PRs.
+- **Range:** web app only; no `package.json`, lockfile, server, migration or protocol contract changed.
+- **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
+  In an unbundled native build with the staged runtime, the Git panel's Publish and commit buttons are accent colored in light and dark.
+- **Fork size:** `git diff --shortstat v2.7.1 2af5a6284` in the fork: 1151 files, +117,350 / −14,718 lines.
+- **Not run:** no size report, packaged app or embed regression at this pin.
+  The [pin-change checklist](release-process.md#after-a-synara-pin-change) and the fork's [embed regressions](synara-runtime.md#syncing-upstream) are owed before the next release, together with those of the 2.7.1 pin under it.
+
+Under it, `19c4eb019` is the merge commit of fork PR [122](https://github.com/leo1oel/synara/pull/122).
 It moves the fork's baseline from upstream 2.7.0 to **2.7.1**; see [its entry](#synara-271-compatibility) for what changed, what stays off and how to go back.
 
 Under it, `e4c02fe0d` is the merge commit of fork PR [121](https://github.com/leo1oel/synara/pull/121).
