@@ -17,15 +17,21 @@ name: Flake rerun
 # `cargo build`, `cargo clippy` or `cargo fmt` is left red with no rerun: the
 # same commit fails the same way, and a rerun held macOS and Windows runners
 # for 9 to 23 minutes each time. Nothing to rerun ends the job green, so no
-# second failure event fires. A second failure is
-# real and is left red; `rerun` fails with it. The exception is a re-run kept
-# from passing only by jobs cancelled in the runner queue with no step run:
-# `rerun` ends green and reports a runner shortage, while the watched run stays
-# red on the commit, since the check never ran. GitHub keeps every attempt on
-# the run page, so a rerun never hides the first failure. Only main's pushes:
-# a pull request's author reruns their own checks, and a red pull request is
-# the signal they need. Only the first attempt: the re-run's own completion
-# must not re-run it again.
+# second failure event fires.
+#
+# `rerun` ends as soon as it has asked for the re-run, holding no runner while
+# the re-run queues and runs. The re-run's completion starts this workflow
+# again, as a separate run: `record` takes a pass, and `verdict` takes anything
+# else from the re-run `rerun` started, told from a person's by its
+# `triggering_actor`. A second failure is real and is left red; `verdict` fails
+# with it, so that second run is the one that reports it. The exception is a
+# re-run kept from passing only by jobs cancelled in the runner queue with no
+# step run: `verdict` ends green and reports a runner shortage, while the watched
+# run stays red on the commit, since the check never ran. GitHub keeps every
+# attempt on the run page, so a rerun never hides the first failure. Only main's
+# pushes: a pull request's author reruns their own checks, and a red pull
+# request is the signal they need. Only the first attempt: the re-run's own
+# completion must not re-run it again.
 #
 # A commit main has moved past is not re-run when any of its jobs was cancelled
 # with no step run: ci.yml and gpui.yml cancel a superseded commit's waiting
@@ -57,10 +63,6 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
-    # Covers a re-run that waits for macOS runners behind other lanes. GPUI's
-    # longest job allows 220 minutes (its Linux job; macOS allows 210), so the
-    # wait must outlast that plus a queue.
-    timeout-minutes: 270
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -95,33 +97,32 @@ jobs:
       - name: Re-run the failed jobs once
         if: steps.decide.outputs.rerun == 'true'
         run: gh run rerun "$RUN_ID" --failed --repo "$REPO"
-      # `gh run watch` could read the finished first attempt before the re-run
-      # registers, so wait for attempt 2 by number.
-      - name: Wait for the re-run
-        id: rerun
-        if: steps.decide.outputs.rerun == 'true'
-        run: |
-          while :; do
-            sleep 30
-            read -r attempt status conclusion < <(gh api "repos/$REPO/actions/runs/$RUN_ID" \
-              --jq '"\(.run_attempt) \(.status) \(.conclusion // "-")"')
-            [ "$attempt" -ge 2 ] && [ "$status" = completed ] && break
-          done
-          echo "attempt 2: $conclusion"
-          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
-          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+
+  # Only the re-run `rerun` asked for: a person who re-runs a red run sees its
+  # result themselves. Every conclusion but `success` comes here, so a cancelled
+  # or timed-out re-run is never taken for a pass.
+  verdict:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt == 2 &&
+      github.event.workflow_run.triggering_actor.login == 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
       - uses: actions/checkout@v7
-        if: steps.decide.outputs.rerun == 'true' && steps.rerun.outputs.conclusion != 'success'
         with:
           sparse-checkout: |
             scripts/known-flakes.mjs
             scripts/lib/util.mjs
           sparse-checkout-cone-mode: false
       - name: Leave a real failure red
-        if: steps.decide.outputs.rerun == 'true' && steps.rerun.outputs.conclusion != 'success'
         env:
-          CONCLUSION: ${{ steps.rerun.outputs.conclusion }}
-          ATTEMPT: ${{ steps.rerun.outputs.attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           node scripts/known-flakes.mjs --run "$RUN_ID" --attempt "$ATTEMPT" --kind shortage && exit 0
