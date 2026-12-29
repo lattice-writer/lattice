@@ -81,28 +81,47 @@ function formulaParts(formula: Element): HTMLElement[] {
 }
 
 /**
- * Shrink every display formula of `surface` that is wider than its column:
- * paper cannot scroll, so what is past the column is cut off. The `\\tag`
- * number keeps its size, and drops to a line of its own when the two no longer
- * share one, which is marked for the formula to stay centred above it
- * (katex-tags.css). The formula is measured by its parts, on screen,
- * where it is still one line: KaTeX's own boxes are only as wide as the column.
+ * Shrink `parts` until `measure` finds them no wider than `room`, and return
+ * the width they end at. WebKit's text does not narrow exactly with its font
+ * size, so a shrunk formula is measured again.
+ */
+function shrink(parts: HTMLElement[], room: number, measure: () => number): number {
+  let size = 1;
+  let width = 0;
+  for (let tries = 0; tries < 3 && room > 0; tries += 1) {
+    width = measure();
+    if (!(width > room + 1)) break;
+    // Rounded down, so the last part does not wrap for a fraction of a pixel.
+    size = Math.floor(size * room / width * 1000) / 1000;
+    for (const part of parts) part.style.fontSize = `${size}em`;
+  }
+  return width;
+}
+
+/**
+ * Shrink every formula of `surface` that is wider than its column: paper
+ * cannot scroll, so what is past the column is cut off. A display formula's
+ * `\\tag` number keeps its size, and drops to a line of its own when the two no
+ * longer share one, which is marked for the formula to stay centred above it
+ * (katex-tags.css). It is measured by its parts, on screen, where it is still
+ * one line: KaTeX's own boxes are only as wide as the column. An inline
+ * formula wraps between its parts, so only its widest part has to fit; one in
+ * a table is `fitCells`'s.
  */
 export function fitFormulas(surface: HTMLElement): void {
+  for (const formula of surface.querySelectorAll(".lx-md-math")) {
+    if (formula.closest("table") || formula.querySelector(".katex-display")) continue;
+    const parts = formulaParts(formula);
+    const room = formula.closest("p, h1, h2, h3, h4, h5, h6, li, div")?.clientWidth ?? 0;
+    shrink(parts, room, () => Math.max(0, ...parts.map((part) => part.getBoundingClientRect().width)));
+  }
   for (const display of surface.querySelectorAll<HTMLElement>(".katex-display")) {
     const parts = formulaParts(display);
     const room = display.clientWidth;
-    let size = 1;
-    let width = 0;
-    // WebKit's text does not narrow exactly with its font size, so a shrunk formula is measured again.
-    for (let tries = 0; tries < 3 && room > 0; tries += 1) {
+    const width = shrink(parts, room, () => {
       const boxes = parts.map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0);
-      width = Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
-      if (!(width > room + 1)) break;
-      // Rounded down, so the last part does not wrap for a fraction of a pixel.
-      size = Math.floor(size * room / width * 1000) / 1000;
-      for (const part of parts) part.style.fontSize = `${size}em`;
-    }
+      return Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
+    });
     const number = display.querySelector<HTMLElement>(".katex-html > .katex-tag");
     if (!number) continue;
     // Not flexed, it is as wide as what it says; flexed, it also holds free space.

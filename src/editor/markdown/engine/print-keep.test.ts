@@ -113,6 +113,32 @@ it("shrinks only a formula wider than its column, until it is inside it", () => 
 });
 
 /**
+ * An exported PDF shows a running paragraph's formula whole: one that cannot
+ * break and is wider than its line is shrunk to it. The widths are WebKit's for
+ * an `\\underbrace` in a paragraph and a list item, and for a sum that wraps.
+ */
+it("shrinks only an inline formula with a part wider than its line", () => {
+  const formula = (parts: number) => '<span class="lx-md-math"><span class="katex"><span class="katex-html">'
+    + '<span class="katex-base"></span>'.repeat(parts) + "</span></span></span>";
+  document.body.innerHTML = `<div><p>${formula(1)}</p><ul><li><p>${formula(1)}</p></li></ul><p>${formula(2)}</p></div>`;
+  const surface = document.body.firstElementChild as HTMLElement;
+  const paragraphs = surface.querySelectorAll("p");
+  [640, 618, 640].forEach((width, index) => Object.defineProperty(paragraphs[index], "clientWidth", { value: width }));
+  const parts = [...surface.querySelectorAll<HTMLElement>(".katex-base")];
+  const widths = [683, 683, 600, 500].map((natural, index) => {
+    const width = () => natural * (parseFloat(parts[index].style.fontSize) || 1);
+    parts[index].getBoundingClientRect = () => new DOMRect(0, 0, width(), 20);
+    return width;
+  });
+
+  fitFormulas(surface);
+
+  expect(parts.map((part) => part.style.fontSize)).toEqual(["0.937em", "0.904em", "", ""]);
+  expect(widths[0]()).toBeLessThanOrEqual(640);
+  expect(widths[1]()).toBeLessThanOrEqual(618);
+});
+
+/**
  * A formula in a table cell that cannot break widens its column, and an
  * exported PDF cuts off what the table puts past the page. A table that is too
  * wide without its formulas keeps them as they are.
