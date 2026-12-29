@@ -356,7 +356,8 @@ impl EditorPanel {
 
     /// Open the composer on the selection (the selection toolbar's Annotate,
     /// the palette's Annotate selection), or the visual editor's on its own
-    /// (`annotations/preview.rs`). Returns whether it opened.
+    /// (`annotations/preview.rs`). Returns whether it opened, or for a `.tex`
+    /// Visual page whether it was asked to.
     pub fn annotate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if let Some(opened) = self.annotate_in_preview(window, cx) {
             return opened;

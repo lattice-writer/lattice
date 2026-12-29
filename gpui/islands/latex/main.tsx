@@ -47,6 +47,7 @@
  *   tex:draft         { point, source }  a draft's writing point (UTF-16) in the file's text, or
  *                     null (also `doc:open`'s `draft`)
  *   tex:draft-card                      the start card is up: keep the caret line clear of it
+ *   md:annotate-selection               the app's Annotate selection (`selection.ts`)
  *   md:presence       { cursors }       co-authors' Overleaf carets (also `doc:open`'s `presence`)
  *   tex:overleaf      { threads, anchors, hues, mode, canAct }   a linked Overleaf project's threads on the
  *                     file, for their marks and margin review (also `doc:open`'s `overleaf`)

@@ -89,7 +89,7 @@ impl EditorPanel {
     }
 
     /// The document shows its Visual view, and the island is there to show.
-    pub(super) fn shows_latex_visual(&self, cx: &gpui::App) -> bool {
+    pub(crate) fn shows_latex_visual(&self, cx: &gpui::App) -> bool {
         self.latex_view(cx) == Some(LatexView::Visual) && self.latex.document.is_some()
     }
 

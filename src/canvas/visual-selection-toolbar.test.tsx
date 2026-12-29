@@ -23,7 +23,7 @@ async function mounted(host: Partial<VisualSelectionHost> = {}) {
   pane.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
   view.scrollDOM.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
   view.coordsAtPos = () => ({ left: 100, right: 140, top: 200, bottom: 220 });
-  const full: VisualSelectionHost = { highlight: async () => null, annotate: async () => true, markDraft: () => {}, ...host };
+  const full: VisualSelectionHost = { highlight: async () => null, annotate: async () => true, markDraft: () => {}, onAnnotateRequest: () => () => {}, ...host };
   function Bar({ editor }: { editor: EditorView }) {
     const bar = useVisualSelectionToolbar(editor, "main.tex", full);
     follow = bar.onUpdate;
@@ -91,6 +91,20 @@ describe("Visual mode's selection toolbar", () => {
     const [from, to] = span("introduces");
     expect(annotate).toHaveBeenCalledWith(expect.objectContaining({ from, to, quote: "introduces", body: "Which measure?", revise: false }));
     expect(markDraft).toHaveBeenLastCalledWith(expect.anything(), null);
+  });
+
+  it("opens the note form on the selection at the app's Annotate selection, after the toolbar has gone", async () => {
+    let ask = () => {};
+    const { view, select } = await mounted({ onAnnotateRequest: (open) => { ask = open; return () => {}; } });
+    act(() => { ask(); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await select(...span("introduces"));
+    // The command menu takes the keyboard from the page.
+    act(() => { view.contentDOM.blur(); window.dispatchEvent(new Event("blur")); });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    act(() => { ask(); });
+    expect(within(screen.getByRole("dialog", { name: "Annotate" })).getByText("introduces")).toBeTruthy();
   });
 
   it("makes the app's highlight edit in the page", async () => {

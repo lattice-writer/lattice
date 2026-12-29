@@ -26,6 +26,8 @@ export type VisualSelectionHost = {
   annotate: (note: Pick<AnnotationDraft, "from" | "to" | "quote" | "body" | "intent"> & { revise: boolean }) => Promise<boolean>;
   /** Keeps the passage a note is being written on marked while its form is open. */
   markDraft: (view: EditorView, draft: EditorCommentDraft | null) => void;
+  /** Calls `open` at the app's Annotate selection; returns what stops it. */
+  onAnnotateRequest: (open: () => void) => () => void;
 };
 
 async function highlight(view: EditorView, host: VisualSelectionHost, from: number, to: number, color: string | null) {
@@ -80,24 +82,32 @@ export function useVisualSelectionToolbar(view: EditorView | null, path: string,
     if (view) host.markDraft(view, null);
   };
 
-  const onAction = (action: LatexSelectionAction, value?: string) => {
-    if (!view || !placement) return;
+  // From the editor's selection, not the toolbar's placement: the app's command
+  // takes the keyboard from the page, which puts the toolbar away.
+  const annotate = useCallback(() => {
+    if (!view) return;
     const { from, to } = view.state.selection.main;
-    if (from !== placement.from || to !== placement.to || from === to) return dismiss();
-    if (action === "comment") {
+    const quote = view.state.sliceDoc(from, to);
+    if (quote.trim()) {
       const next: AnnotationDraft = {
-        id: ++drafts.current, path, from, to, body: "", error: null,
-        quote: view.state.sliceDoc(from, to),
+        id: ++drafts.current, path, from, to, quote, body: "", error: null,
         line: view.state.doc.lineAt(from).number,
         prefix: view.state.sliceDoc(Math.max(0, from - 32), from),
         suffix: view.state.sliceDoc(to, Math.min(view.state.doc.length, to + 32)),
       };
-      if (next.quote.trim()) {
-        setDraft(next);
-        host.markDraft(view, next);
-      }
-      return dismiss();
+      setDraft(next);
+      host.markDraft(view, next);
     }
+    dismiss();
+  }, [dismiss, host, path, view]);
+  const { onAnnotateRequest } = host;
+  useEffect(() => onAnnotateRequest(annotate), [annotate, onAnnotateRequest]);
+
+  const onAction = (action: LatexSelectionAction, value?: string) => {
+    if (!view || !placement) return;
+    const { from, to } = view.state.selection.main;
+    if (from !== placement.from || to !== placement.to || from === to) return dismiss();
+    if (action === "comment") return annotate();
     // The toolbar offers no agent actions here (`canProofread` is off).
     if (action === "proofread" || action === "polish" || action === "rewrite") return;
     if (action === "highlight" || action === "unhighlight") {

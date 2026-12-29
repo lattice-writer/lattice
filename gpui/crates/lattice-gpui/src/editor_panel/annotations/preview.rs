@@ -6,6 +6,8 @@
 //! (`MarkdownEvent::Annotate`) and is added as the source's Save adds a
 //! note, on the buffer's text, only while the passage it quoted is still
 //! where the page said; the page hears whether it was saved, or why not.
+//! A `.tex` file's Visual page takes the window's Annotate selection the
+//! same way, opening the form its own toolbar's Annotate opens.
 
 use gpui::{Context, Entity, Window};
 use lattice_i18n::t;
@@ -19,8 +21,9 @@ use crate::annotations::{
 use crate::structured::{StructuredDocument, VisualNote};
 
 impl EditorPanel {
-    /// Annotate selection, when the selection is the visual editor's:
-    /// always in Preview, which shows nothing else (the hidden source's
+    /// Annotate selection, when the selection is a visual editor's: a `.tex`
+    /// file's while its Visual page is in front, which alone knows whether it
+    /// has one and so is always asked. A Markdown file's: always in Preview, which shows nothing else (the hidden source's
     /// selection is not the writer's), and in Split while the source has
     /// none, as the Agent reads the selection. `None` when the source's
     /// selection is the one to annotate; otherwise whether the page has a
@@ -30,6 +33,13 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<bool> {
+        if self.shows_latex_visual(cx) {
+            let document = self.latex_visual_document().cloned()?;
+            // The note form's field takes the keys: the page must hold them.
+            self.focus_visual_page(window, cx);
+            document.update(cx, |document, cx| document.annotate_selection(cx));
+            return Some(true);
+        }
         let document = self.markdown_document().cloned()?;
         match self.document_view() {
             Some(DocumentView::Preview) => {}

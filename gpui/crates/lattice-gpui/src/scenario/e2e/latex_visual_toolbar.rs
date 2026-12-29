@@ -6,7 +6,8 @@
 //!
 //! The source toolbar's behaviour is checked in `selection_toolbar.rs`; this
 //! module adds the drawn page's own, whose selection is made with the double
-//! click a writer makes, and the pair of shots.
+//! click a writer makes, the pair of shots, and the window's Annotate
+//! selection on that selection.
 
 // The page is drawn by WKWebView here, and only macOS composites it into a
 // window shot (`window_shots`), as the other Visual modules do.
@@ -45,6 +46,17 @@ const SELECT: &str = "JSON.stringify((() => { \
       return { found: true, at: [rect.left + 2, rect.top + rect.height / 2] }; \
     } \
     return { found: false }; \
+  })())";
+
+/// The note form the page has open: the passage it quotes, and whether its
+/// field has the keyboard.
+const NOTE_FORM: &str = "JSON.stringify((() => { \
+    const form = document.querySelector('.annotation-composer'); \
+    if (!form) return { open: false }; \
+    return { open: true, \
+      quote: form.querySelector('.annotation-quote-text')?.textContent ?? null, \
+      typing: form.contains(document.activeElement) \
+        && document.activeElement.classList.contains('annotation-note-field') }; \
   })())";
 
 /// What the page's toolbar shows now: its buttons, whether it is up, and
@@ -111,6 +123,7 @@ impl Run {
         let mut island_bounds = None;
         let mut caret_in_page = false;
         let mut keyboard_after = false;
+        let mut note_form = Value::Null;
         // A click into the page activates the app, and the page's toolbar
         // shows only while the page holds focus: the selection, the wait and
         // the shots run in the foreground.
@@ -157,6 +170,20 @@ impl Run {
             .map(|(island, rect)| Bounds::new(island.origin + rect.origin, rect.size));
         self.toolbar_shots(cx, "latex-visual-toolbar", visual_rect)
             .await;
+        // The same selection, annotated from the window (the command menu's
+        // Annotate selection) rather than the page's own button.
+        if let Some(island) = self.island(cx, &panel).filter(|_| toolbar["shown"] == true) {
+            self.dispatch_to_shell(cx, &crate::shell::AnnotateSelection)?;
+            let started = std::time::Instant::now();
+            while started.elapsed() < Duration::from_secs(5) {
+                note_form = self.page(&island, cx, NOTE_FORM).await;
+                if note_form["typing"] == true {
+                    break;
+                }
+                self.real_time(cx, Duration::from_millis(250), "note form poll tick")
+                    .await;
+            }
+        }
         drop(front);
         steps.check(
             "a word selected in the drawn page shows the source editor's toolbar, with Annotate after the formats",
@@ -185,6 +212,11 @@ impl Run {
                 "window_rect": visual_rect.map(rect_json),
                 "source_rect": source_rect.map(rect_json),
             }),
+        );
+        steps.check(
+            "Annotate selection opens the note form on the drawn page's selection, ready to type",
+            note_form["quote"] == WORD && note_form["typing"] == true,
+            note_form,
         );
         self.close_panel(cx, &panel).await?;
         Ok(())

@@ -4,6 +4,7 @@
  *
  * Host to page:
  *   tex:highlighters  { meanings, last, custom }   the writer's highlighters (also `doc:open`'s)
+ *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
  * Page to host:
  *   tex:highlight     (request) { from, to, color } → { changes, anchor, head } | null   the pen's edit
  *                     over a UTF-16 range, for the page to make; a null colour takes the highlight off
@@ -20,6 +21,7 @@ export function selectionHost(markDraft: VisualSelectionHost["markDraft"]): Visu
     highlight: (from, to, color) => host().request<HighlightEdit | null>("tex:highlight", { from, to, color }),
     annotate: ({ intent, ...note }) => host().request<boolean>("md:annotate", { ...note, intent: intent ?? null }),
     markDraft,
+    onAnnotateRequest: (open) => host().on("md:annotate-selection", open),
   };
 }
 

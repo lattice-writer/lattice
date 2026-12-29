@@ -301,8 +301,8 @@ impl Shell {
         button.into_any_element()
     }
 
-    /// Annotate the selection as a local note, in a file not linked to
-    /// Overleaf.
+    /// Annotate the selection as a local note: in a file not linked to
+    /// Overleaf, or on a `.tex` file's Visual page.
     pub(super) fn annotate_locally(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.active_editor() else {
             return;

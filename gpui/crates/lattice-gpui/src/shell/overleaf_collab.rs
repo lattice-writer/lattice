@@ -111,9 +111,14 @@ impl Shell {
 
     /// Start a thread on the selection, in a file live with Overleaf; in a
     /// project not linked to it, or syncing through git, a local annotation
-    /// (`annotations_flow`).
+    /// (`annotations_flow`). So too on a `.tex` file's Visual page, whose
+    /// selection Overleaf's composer cannot read and whose own Annotate keeps
+    /// a local note.
     pub(crate) fn annotate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.overleaf.read(cx).collaborates() {
+        let on_visual_page = self
+            .active_editor()
+            .is_some_and(|editor| editor.read(cx).shows_latex_visual(cx));
+        if on_visual_page || !self.overleaf.read(cx).collaborates() {
             return self.annotate_locally(window, cx);
         }
         if let Some(editor) = self.active_editor() {
