@@ -4,6 +4,9 @@ import { settingsDialog } from "./app-test-settings";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+// Compiled with the file: in a run of a few files, this suite's first open is the first to need it, and a cold
+// transform on a busy runner outlasts `findSettingsDialog`'s wait.
+import "../settings/settings-dialog";
 
 const { renderApp } = appHarness({ settingsDialog });
 
