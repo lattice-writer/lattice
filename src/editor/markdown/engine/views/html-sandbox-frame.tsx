@@ -6,7 +6,7 @@
  * as `fit` says when its host fits it to the page (fitted-page.tsx). Used by
  * ```html code blocks and by HTML blocks that hold an iframe or a script.
  */
-import { useEffect, useMemo, useReducer, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { buildPreviewDocument, externalUrlFromFrameMessage, HTML_EMBED_FIT, pageDataUrl, referencedProjectResources } from "../../../../canvas/html-sandbox-document";
@@ -82,7 +82,8 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
     return () => { cancelled = true; };
   }, [loadAsset, referenced, revision]);
 
-  useEffect(() => {
+  // Subscribed as the frame is committed: a report sent before a passive effect ran would be lost, and a page at rest sends no other.
+  useLayoutEffect(() => {
     const handleMessage = (event: MessageEvent<unknown>) => {
       if (event.source !== frame.current?.contentWindow) return;
       const data = event.data as (Partial<FrameFit> & { type?: unknown }) | null;
