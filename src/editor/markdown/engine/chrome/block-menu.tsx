@@ -5,11 +5,11 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { useReducer } from "react";
+import { useReducer, useRef } from "react";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Selection } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../components/ui/dropdown-menu";
 import { dispatchBlocks, duplicateRun } from "../block-copy";
 import { isFrontmatter, runAt } from "../block-move";
@@ -68,6 +68,7 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
 }) {
   const { t, i18n } = useLingui();
   const [types, showTypes] = useReducer(() => true, false);
+  const pressedText = useRef(false);
   const node = editor.state.doc.nodeAt(position);
   const list = listAround(editor.state.doc, position);
   if (!node) return null;
@@ -83,9 +84,23 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
       <DropdownMenuContent
         container={container}
         align="start"
+        // Left to the browser, a press in the text of a busy page was lost: the block selection was written back
+        // over its caret. So the caret is put there now, and the closing menu must not focus the editor again.
+        onPointerDownOutside={(event) => {
+          const press = event.detail.originalEvent;
+          const { view } = editor;
+          if (press.button !== 0 || press.shiftKey || !view.dom.contains(press.target as Node)) return;
+          // A widget in the text (a task box, a code block's header) may take no focus of its own.
+          const owner = (press.target as Element).closest("[contenteditable], button, input");
+          if (owner && owner.getAttribute("contenteditable") !== "true") return;
+          const at = view.posAtCoords({ left: press.clientX, top: press.clientY });
+          if (!at) return;
+          pressedText.current = true;
+          view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!editor.isDestroyed) editor.view.focus();
+          if (!editor.isDestroyed && !pressedText.current) editor.view.focus();
         }}
       >
         {types

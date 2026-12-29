@@ -267,6 +267,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         title={t`Focus ⌘]`}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
+          setTarget(null);
           zoomTo(editor.view, row.position, { caret: true });
           editor.view.focus();
         }}

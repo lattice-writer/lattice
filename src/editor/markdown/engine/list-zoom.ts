@@ -22,7 +22,10 @@
  *
  * Entering or leaving a zoom is a cut: the page is drawn zoomed in the frame
  * after the press. A fade in from nothing kept the new page's text faint for
- * the fade's whole length, which read as the text arriving late.
+ * the fade's whole length, which read as the text arriving late. Going in, that
+ * frame is already at the page's top; a control the press leaves where it was
+ * further down (the focus icon) has to go with it, or it holds the short page
+ * tall (chrome/block-controls.tsx).
  */
 import { t } from "@lingui/core/macro";
 import { Extension, type Editor } from "@tiptap/core";
@@ -38,6 +41,7 @@ import {
   namedItems, sameFold, textOnly, type FoldMeta, type ListFold, type ListFolds, type ZoomState,
 } from "./list-fold-model";
 import { joinItemBackward } from "./outline-keys";
+import { scrollerOf } from "./viewport-anchor";
 
 export { listZoomKey };
 type ZoomMeta = { zoomed: number | null };
@@ -129,7 +133,16 @@ export function zoomTo(view: EditorView, pos: number | null, options: { caret?: 
     const at = caretOutOfFolds(state, new Set(keptFolds(state).filter((item) => !open.includes(item))));
     if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
   }
-  view.dispatch(transaction.scrollIntoView());
+  // A step out keeps the caret in view. Going in shows the new page from its top: scrolling only as far as the
+  // caret, at the title's end, left the title's first lines behind the breadcrumbs, for good when it outgrows the pane.
+  const from = zoomedPos(state);
+  if (pos === null || (from !== null && pos < from)) {
+    view.dispatch(transaction.scrollIntoView());
+    return true;
+  }
+  view.dispatch(transaction);
+  const scroller = scrollerOf(view.dom);
+  if (scroller) scroller.scrollTop = 0;
   return true;
 }
 

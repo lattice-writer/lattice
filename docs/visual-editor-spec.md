@@ -1874,7 +1874,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
   added below the fold is revealed with about 40 px of breathing room.
 - A click on a grip selects its block and opens a menu: Duplicate, Turn into (text blocks and
   lists), Select whole list (on an item), Select whole quote, callout or fold (on a block inside
-  one), Delete. Delete also removes a list or container it would leave empty, and so does a drag
+  one), Delete. A press in the text closes the menu and puts the caret there. Delete also removes a list or container it would leave empty, and so does a drag
   that takes the only block out of one. A page zoomed into a list item drops only inside it.
 - A drag starts after 4 px, from a grip, a bullet, a task box, an image or an HTML block's label.
   It shows a ghost that keeps the source font metrics, and a drop line, rendered outside the

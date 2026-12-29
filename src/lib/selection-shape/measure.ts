@@ -34,6 +34,9 @@ function inkBox(node: Text, index: number, em: number, range: Range): Rect | nul
   return box;
 }
 
+/** Each text node's last measured part: its lines as the page gave them, and their ink boxes. */
+const measured = new WeakMap<Text, { key: string; at: Rect; boxes: Rect[] }>();
+
 /**
  * The selected part `[from, to)` of a text node, a box per line it wraps onto,
  * each from its first glyph to its last: the spaces a line was broken at are
@@ -46,7 +49,20 @@ export function textLineBoxes(node: Text, from: number, to: number, em: number, 
   range.setEnd(node, to);
   const rects = [...range.getClientRects()];
   if (keepSpaces || RIGHT_TO_LEFT.test(node.data.slice(from, to))) return rects.map(boxOf);
-  return rects.flatMap((line) => {
+  if (!rects.length) return [];
+  // A selection being dragged asks again for every line on every frame. The
+  // same characters in lines of the same size end at the same ink, wherever
+  // the page has moved them, so only a part that changed is searched again.
+  const at = boxOf(rects[0]!);
+  const tenth = (value: number) => Math.round(value * 10);
+  const key = [em, from, to, node.data, ...rects.map((rect) => [tenth(rect.left - at.left), tenth(rect.top - at.top), tenth(rect.width), tenth(rect.height)].join())].join("|");
+  const known = measured.get(node);
+  if (known?.key === key) {
+    const x = at.left - known.at.left;
+    const y = at.top - known.at.top;
+    return known.boxes.map((box) => ({ left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y }));
+  }
+  const boxes = rects.flatMap((line) => {
     if (line.width < 0.5) return [];
     // Characters come in line order, so each end of a line is found by halving.
     const first = (past: (middle: number) => boolean) => {
@@ -69,6 +85,8 @@ export function textLineBoxes(node: Text, from: number, to: number, em: number, 
     if (!head || !tail) return [boxOf(line)];
     return [{ left: head.left, right: tail.right, top: line.top, bottom: line.bottom }];
   });
+  measured.set(node, { key, at, boxes });
+  return boxes;
 }
 
 /**

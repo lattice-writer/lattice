@@ -59,7 +59,7 @@ const bare = (node: PmNode | null) => !node || (node.isText && !formats(node).le
 export function wordsAt(doc: PmNode, map: SourceMap, head: number, guess: number | null): { at: number; lead: string; guard?: boolean } | null {
   const plain = guess == null ? null : { at: guess, lead: "" };
   const $head = doc.resolve(head);
-  if (!$head.depth || !$head.parent.content.size) return plain;
+  if (!$head.parent.isTextblock || !$head.parent.content.size) return plain;
   const { nodeBefore, nodeAfter } = $head;
   // Inside text, or between runs without formats, the map is exact. This runs on every caret move.
   if (plain && ($head.textOffset > 0 || (nodeBefore && bare(nodeBefore) && bare(nodeAfter)))) return plain;
