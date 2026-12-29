@@ -10,6 +10,7 @@ mod clicked_word;
 /// compound completion reads them too.
 pub(crate) use lattice_editor::latex::compounds;
 mod comment_margin;
+mod copy_text;
 mod dark;
 mod engine;
 mod find;

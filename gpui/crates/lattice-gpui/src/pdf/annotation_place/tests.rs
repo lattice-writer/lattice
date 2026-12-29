@@ -16,6 +16,8 @@ fn page(lines: &[(f32, f32, &str)]) -> PageText {
                 y0: *y,
                 x1: x0 + 5.,
                 y1: y + 10.,
+                size: 10.,
+                base: y + 8.,
                 generated: false,
             });
         }

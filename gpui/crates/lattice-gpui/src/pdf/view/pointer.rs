@@ -7,6 +7,7 @@
 use lattice_core::latex::scroll_follow::Hand;
 
 use super::*;
+use futures::channel::oneshot;
 
 /// Arrow keys scroll by this much.
 pub(in crate::pdf) const LINE_SCROLL: f32 = 40.;
@@ -304,14 +305,18 @@ impl PdfView {
         cx.notify();
     }
 
-    /// The selection's text, once every page it runs through has been read,
-    /// put on the clipboard as the Tauri app copies it.
+    /// Puts the selection's paragraphs (`copy_text`) on the clipboard, once
+    /// the pages it takes its words from have been read.
     pub fn copy_selection(&mut self, cx: &mut Context<Self>) {
-        let Some(text) = self.selected_text_task(cx) else {
+        let Some(parts) = self.selected_parts_task(cx) else {
             return;
         };
+        let document = self.word_pages_task(cx);
         cx.spawn(async move |_, cx| {
-            let text = text.await;
+            let (parts, document) = (parts.await, document.await);
+            let text = cx
+                .background_spawn(async move { copy_text(&parts, &document) })
+                .await;
             if !text.is_empty() {
                 cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(text)));
             }
@@ -319,40 +324,98 @@ impl PdfView {
         .detach();
     }
 
-    /// The selection's text, read from each page it covers.
+    /// The selection as one stretch of text, what Find, notes and
+    /// annotations match on.
     pub fn selected_text_task(&mut self, cx: &mut Context<Self>) -> Option<Task<String>> {
+        let parts = self.selected_parts_task(cx)?;
+        Some(cx.background_spawn(async move {
+            let raw: Vec<String> = parts
+                .await
+                .into_iter()
+                .map(|(text, range)| text.raw_text(range))
+                .collect();
+            copied(&raw.join("\n"))
+        }))
+    }
+
+    /// The characters the selection covers on each of its pages.
+    fn selected_parts_task(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<Task<Vec<(Arc<PageText>, Range<usize>)>>> {
         let selection = self.selection.filter(|selection| !selection.is_empty())?;
         let engine = self.engine.clone().ok()?;
         let doc = self.doc?;
         let generation = self.document.as_ref()?.info.generation;
         let ((from, _), (to, _)) = selection.ordered();
         let to = to.min(self.pages.len().checked_sub(1)?);
-        let texts: Vec<_> = (from..=to)
-            .map(|page| match &self.pages[page].text {
-                Some(text) if self.pages[page].text_generation == generation => Ok(text.clone()),
-                _ => Err(engine.text(doc, generation, page)),
-            })
-            .collect();
+        let texts = self.page_texts(&engine, doc, generation, from..to + 1);
         Some(cx.background_spawn(async move {
-            let mut raw = String::new();
-            for (offset, text) in texts.into_iter().enumerate() {
-                let text = match text {
-                    Ok(text) => text,
-                    Err(reading) => match reading.await {
-                        Ok(Ok(text)) => text,
-                        _ => continue,
-                    },
+            let mut parts = Vec::new();
+            for (page, text) in texts {
+                let Some(text) = text.read().await else {
+                    continue;
                 };
-                let page = from + offset;
                 if let Some(range) = selection.range_on(page, text.chars.len()) {
-                    if !raw.is_empty() {
-                        raw.push('\n');
-                    }
-                    raw.push_str(&text.raw_text(range));
+                    parts.push((text, range));
                 }
             }
-            copied(&raw)
+            parts
         }))
+    }
+
+    /// The pages whose words say how a copied line-end hyphen is read: the
+    /// whole paper, or in a book only those around the selection, so that
+    /// ⌘C does not wait on hundreds of pages.
+    fn word_pages_task(&mut self, cx: &mut Context<Self>) -> Task<Vec<Arc<PageText>>> {
+        const WHOLE: usize = 100;
+        const AROUND: usize = 20;
+        let texts = match (
+            self.selection,
+            self.engine.clone(),
+            self.doc,
+            &self.document,
+        ) {
+            (Some(selection), Ok(engine), Some(doc), Some(document)) => {
+                let count = self.pages.len();
+                let pages = if count <= WHOLE {
+                    0..count
+                } else {
+                    let ((from, _), (to, _)) = selection.ordered();
+                    from.saturating_sub(AROUND)..(to + AROUND + 1).min(count)
+                };
+                self.page_texts(&engine, doc, document.info.generation, pages)
+            }
+            _ => Vec::new(),
+        };
+        cx.background_spawn(async move {
+            let mut pages = Vec::new();
+            for (_, text) in texts {
+                pages.extend(text.read().await);
+            }
+            pages
+        })
+    }
+
+    /// Each of `pages`' text, the engine asked for those not yet at hand.
+    fn page_texts(
+        &self,
+        engine: &PdfEngine,
+        doc: DocId,
+        generation: u64,
+        pages: Range<usize>,
+    ) -> Vec<(usize, PageRead)> {
+        pages
+            .map(|page| {
+                let text = match &self.pages[page].text {
+                    Some(text) if self.pages[page].text_generation == generation => {
+                        PageRead::Held(text.clone())
+                    }
+                    _ => PageRead::Asked(engine.text(doc, generation, page)),
+                };
+                (page, text)
+            })
+            .collect()
     }
 
     /// Select from caret `from` to caret `to` (page, caret), as a drag would.
@@ -374,5 +437,21 @@ impl PdfView {
     pub fn has_selection(&self) -> bool {
         self.selection
             .is_some_and(|selection| !selection.is_empty())
+    }
+}
+
+/// A page's text, held or still being read.
+enum PageRead {
+    Held(Arc<PageText>),
+    Asked(oneshot::Receiver<anyhow::Result<Arc<PageText>>>),
+}
+
+impl PageRead {
+    /// `None` when the page cannot be read.
+    async fn read(self) -> Option<Arc<PageText>> {
+        match self {
+            Self::Held(text) => Some(text),
+            Self::Asked(reading) => reading.await.ok()?.ok(),
+        }
     }
 }

@@ -48,6 +48,14 @@ Copyright (c) 2026 Anomaly
 
 Licensed under the MIT License or the Apache License, Version 2.0, at your option. Lattice uses it under the MIT License, whose text is that given for Cuelume above with this copyright line in place of Cuelume's.
 
+## textglide (copying text from a PDF in the GPUI app, `gpui/crates/lattice-gpui/src/pdf/copy_text.rs`)
+
+Which hyphen at the end of a line a copy from the PDF keeps follows the rules of [textglide](https://github.com/exezbcz/textglide) 0.2.0 (`text.ts`), rewritten in Rust, with its compound-word pattern copied.
+
+Copyright (c) 2026 Ondřej Pulc
+
+Licensed under the MIT License, whose text is that given for Cuelume above with this copyright line in place of Cuelume's.
+
 ## Trellis
 
 The workspace's dockable panel layout is built with [Trellis](https://github.com/DanFessler/trellis) by Dan Fessler, pinned at `@danfessler/trellis@0.2.0` and `@danfessler/trellis-react@0.2.0` in `package.json`.

@@ -11,6 +11,8 @@
 
 use std::ops::Range;
 
+use unicode_normalization::UnicodeNormalization;
+
 use super::text::{PageText, TextChar};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -27,8 +29,13 @@ pub fn normalize_query(query: &str) -> Option<String> {
 }
 
 /// What a character is compared as: its letters with the diacritics taken
-/// off, folded to lower case unless the case must match.
+/// off, folded to lower case unless the case must match. A formula's letter
+/// (math italic γ, U+1D6FE) is the plain one a reader types.
 fn fold(ch: char, match_case: bool, out: &mut Vec<char>) {
+    let ch = match ch {
+        '\u{1d400}'..='\u{1d7ff}' => ch.nfkc().next().unwrap_or(ch),
+        _ => ch,
+    };
     let base = strip_diacritic(ch);
     let letters: &[char] = match base {
         'ﬀ' => &['f', 'f'],

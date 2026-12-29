@@ -51,6 +51,8 @@ mod tests {
             y0: y,
             x1: x + 5.,
             y1: y + 10.,
+            size: 10.,
+            base: y + 8.,
             generated: false,
         }
     }
@@ -62,6 +64,8 @@ mod tests {
             y0: 0.,
             x1: 0.,
             y1: 0.,
+            size: 0.,
+            base: 0.,
             generated: true,
         }
     }

@@ -35,6 +35,7 @@ import { useRawBlockLabels } from "./raw-block-labels";
 import { attachHost, hostHistory, hostOf } from "./host-history";
 import { adoptNodes, openMarkdown, serializeMarkdown, type MarkdownBaseline } from "./markdown-document";
 import { openOptions } from "./open-options";
+import { textWithoutAnchors } from "./paper-copy";
 import { initialDocument, rebindBaseline } from "./initial-document";
 import { SourceMap } from "./source-map";
 import { selectionMarkdown } from "./selection-markdown";
@@ -359,6 +360,11 @@ function notifyConflict(host: Host, draft: string) {
 function surfaceProps(label: string): EditorOptions["editorProps"] {
   return {
     attributes: { class: "lx-md-surface", role: "textbox", "aria-multiline": "true", "aria-label": label },
+    // "" hands the copy on to Tiptap's own text serializer.
+    clipboardTextSerializer: (_slice, view) => {
+      const host = hostOf<Host>((view.dom as HTMLElement & { editor?: Editor }).editor);
+      return host && openOptions(host.props).paperSpans ? textWithoutAnchors(view) : "";
+    },
     handleDOMEvents: {
       // A click on a link follows it (R-INL-3); Shift- or Alt-click, or a
       // drag that selected text, stays with the selection. A wiki link keeps

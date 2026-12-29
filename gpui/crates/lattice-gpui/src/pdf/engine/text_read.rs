@@ -128,22 +128,58 @@ pub(super) fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> 
     };
     let mut chars = Vec::new();
     if let Ok(text) = page.text() {
+        // A letter outside the Basic Multilingual Plane (math italic γ is
+        // U+1D6FE) comes as its two UTF-16 halves, each a character of its
+        // own that is no `char` alone.
+        let mut high: Option<(u32, PdfPageTextChar)> = None;
         for ch in text.chars().iter() {
-            let Some(unicode) = ch.unicode_char() else {
+            let value = ch.unicode_value();
+            if (0xD800..0xDC00).contains(&value) {
+                high = Some((value, ch));
+                continue;
+            }
+            let first = high.take();
+            let (unicode, first) = if (0xDC00..0xE000).contains(&value) {
+                let Some((high, first)) = first else {
+                    continue;
+                };
+                let code = 0x10000 + ((high - 0xD800) << 10) + (value - 0xDC00);
+                (char::from_u32(code), Some(first))
+            } else {
+                (char::from_u32(value), None)
+            };
+            let Some(unicode) = unicode else {
                 continue;
             };
             let generated = ch.is_generated().unwrap_or(false);
             let (x0, y0, x1, y1) = (!matches!(unicode, '\r' | '\n'))
-                .then(|| char_box(&ch))
+                .then(|| {
+                    // Either half may be the one with the glyph's box.
+                    [first.as_ref(), Some(&ch)]
+                        .into_iter()
+                        .flatten()
+                        .filter_map(char_box)
+                        .map(flip)
+                        .filter(|(x0, y0, x1, y1)| x1 > x0 && y1 > y0)
+                        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+                })
                 .flatten()
-                .map(flip)
                 .unwrap_or_default();
+            let first = first.as_ref().unwrap_or(&ch);
+            let size = first.matrix().map_or(0., |matrix| {
+                first.unscaled_font_size().value * matrix.c().hypot(matrix.d())
+            });
+            let base = first
+                .origin()
+                .map_or(0., |(x, y)| on_page.to_view(x.value, y.value).1);
             chars.push(TextChar {
                 ch: unicode,
                 x0,
                 y0,
                 x1,
                 y1,
+                size,
+                base,
                 generated,
             });
         }

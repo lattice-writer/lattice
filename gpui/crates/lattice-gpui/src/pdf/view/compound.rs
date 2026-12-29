@@ -427,6 +427,8 @@ mod tests {
                 y0: y,
                 x1: ix as f32 * 5. + 5.,
                 y1: y + 10.,
+                size: 10.,
+                base: y + 8.,
                 generated: false,
             })
             .collect()

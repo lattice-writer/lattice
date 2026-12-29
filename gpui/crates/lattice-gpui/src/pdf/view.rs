@@ -87,6 +87,7 @@ pub(super) use sync_mark::{SYNC_MARK_HOLD, SyncMark};
 pub(super) use {drafts::DraftField, search::FindState};
 
 use super::{
+    copy_text::copy_text,
     engine::{DocId, DocumentInfo, PdfEngine, PixelRect, RenderRequest},
     find::{FindOptions, Match, first_match_from, normalize_query},
     layout::{self, FitMode, Layout, PageMode},

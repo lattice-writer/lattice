@@ -23,6 +23,10 @@ pub struct TextChar {
     pub y0: f32,
     pub x1: f32,
     pub y1: f32,
+    /// Its font size as set on the page, in points.
+    pub size: f32,
+    /// Where its baseline is, in points from the page's top.
+    pub base: f32,
     pub generated: bool,
 }
 
@@ -418,6 +422,8 @@ pub(super) mod tests {
                     y0,
                     x1: x0 + 5.,
                     y1: y0 + 10.,
+                    size: 10.,
+                    base: y0 + 8.,
                     generated: false,
                 });
             }
@@ -429,6 +435,8 @@ pub(super) mod tests {
                         y0: 0.,
                         x1: 0.,
                         y1: 0.,
+                        size: 0.,
+                        base: 0.,
                         generated: true,
                     });
                 }
@@ -483,14 +491,15 @@ pub(super) mod tests {
     }
 
     /// A Letter page drawing `content`, read by PDFium. `F1` is Helvetica;
-    /// `F2` declares the descent of the CMSY10 some papers embed, -960 units
+    /// `F3` is Helvetica whose `g` stands for math italic γ, outside the
+    /// Basic Multilingual Plane, as TeX's Unicode maps do; `F2` declares the descent of the CMSY10 some papers embed, -960 units
     /// where the glyphs reach 194.
     fn read(content: &str) -> PageText {
         let widths = ["778"; 95].join(" ");
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 7 0 R >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 8 0 R >> >> /Contents 7 0 R >>".to_string(),
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
             format!("<< /Type /Font /Subtype /Type1 /BaseFont /CMSY10 /FirstChar 32 /LastChar 126 /Widths [{widths}] /Encoding /WinAnsiEncoding /FontDescriptor 6 0 R >>"),
             "<< /Type /FontDescriptor /FontName /CMSY10 /Flags 4 /FontBBox [-29 -960 1116 775] /ItalicAngle 0 /Ascent 40 /Descent -960 /CapHeight 683 /StemV 40 >>".to_string(),
@@ -498,6 +507,8 @@ pub(super) mod tests {
                 "<< /Length {} >>\nstream\n{content}\nendstream",
                 content.len() + 1
             ),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 9 0 R >>".to_string(),
+            format!("<< /Length {} >>\nstream\n{MATH_GAMMA}\nendstream", MATH_GAMMA.len() + 1),
         ];
         let mut pdf = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
@@ -527,6 +538,30 @@ pub(super) mod tests {
             .unwrap();
         engine.close(doc);
         (*text).clone()
+    }
+
+    const MATH_GAMMA: &str = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap \
+        /CMapName /Math def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange \
+        1 beginbfchar <67> <D835DEFE> endbfchar endcmap \
+        CMapName currentdict /CMap defineresource pop end end";
+
+    // PDFium hands a letter outside the Basic Multilingual Plane over as two
+    // UTF-16 halves. The bug it guards: both were dropped, so copying, Find
+    // and notes lost every such γ.
+    #[test]
+    fn a_math_letter_is_read_found_and_copied() {
+        let text = read(
+            "BT /F1 10 Tf 72 710 Td (the gain ) Tj /F3 10 Tf (g) Tj /F1 10 Tf ( is high) Tj ET",
+        );
+        let (index, gamma) = find(&text, "\u{1d6fe}");
+        assert!(gamma.x1 > gamma.x0 && gamma.y1 > gamma.y0, "{gamma:?}");
+        assert_eq!(
+            copied(&text.raw_text(0..text.chars.len())),
+            "the gain \u{1d6fe} is high"
+        );
+        let found = crate::pdf::find::find_in_page(&text, "gain \u{3b3} is", Default::default());
+        assert_eq!(found.len(), 1);
+        assert!(found[0].contains(&index));
     }
 
     /// The first character of `word`'s first match on the page, and its
