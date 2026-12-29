@@ -73,9 +73,10 @@ pub fn review_base_directory(root: &Path) -> PathBuf {
     root.join(BASE_DIRECTORY)
 }
 
-/// Review mode on with no base folder at all, as an older version's deletion
-/// cut short or another program can leave it, reads as off: every file would otherwise be one made since, and
-/// Reject all would take them to the Trash.
+/// Whether the bases' folder is there. An older version or another program can
+/// leave review mode on without it, and every file would then read as made
+/// since, so Reject all would take them to the Trash. `load_review` reads that
+/// as off; `load_tracking` starts an older version's project over instead.
 pub(super) fn has_bases(root: &Path) -> bool {
     review_base_directory(root).is_dir()
 }
