@@ -81,6 +81,7 @@ impl Run {
             .await;
 
         // Hover the first item's text: the focus icon appears 3 px before its bullet's fold ring.
+        // The grip's strokes stand 16 px from the icon's, as from the plus's; the two drawings' boxes, measured here, stand 10.5 px apart.
         // The ring is not drawn on a hovered text, so its left edge is read from the dot: 3 px clear and a 1 px line (lattice-visual-editor.css).
         // The native move never reaches WebKit (`page_pointer.rs`), so the page is given the move itself.
         let facts = self.item_state(cx, &island, 0).await;
@@ -113,7 +114,7 @@ impl Run {
             "hovering a Markdown list item shows a 14 px focus icon 3 px before its bullet's fold ring, with the list's own grip to its left and not overlapping it, titled with its key",
             icon["width"].as_f64().is_some_and(|width| (width - 14.).abs() < 0.6)
                 && icon["gap"].as_f64().is_some_and(|gap| (gap - 3.).abs() < 1.5)
-                && icon["clear"].as_f64().is_some_and(|clear| (2.0..10.0).contains(&clear))
+                && icon["clear"].as_f64().is_some_and(|clear| (clear - 10.5).abs() < 1.)
                 && icon["title"].as_str().is_some_and(|title| title.contains('⌘')),
             json!({ "icon": icon }),
         );

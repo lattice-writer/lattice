@@ -453,7 +453,9 @@ impl Run {
         }
         let taken = self.waits(cx, root, &[]).await;
         {
-            let _front = self.focused(cx, "editor").await?;
+            // macOS serves a key sent through the application only to the real
+            // key window, which `focused` does not take when GPUI assumes it.
+            let _front = self.foreground(cx, "undo").await?;
             self.undo_key(cx).await?;
         }
         let again = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
