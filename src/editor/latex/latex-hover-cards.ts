@@ -23,6 +23,7 @@ import { citationHoverTarget, graphicsHoverTarget, referenceHoverTarget, resolve
 import { visibleLatexSource } from "./latex-visible-source";
 import { referenceKindLabel, type CitationInfo, type DefinitionTarget, type ReferenceInfo } from "./latex-text";
 import { mathRegionAt } from "./math-region";
+import { markPaper } from "../../lib/picture-ground";
 
 function createHoverCard(className: string, view: EditorView, minWidth: number): HTMLDivElement {
   const dom = element("div", className);
@@ -292,6 +293,7 @@ function figurePreview(
     const image = element("img");
     image.src = source;
     image.alt = alt;
+    image.addEventListener("load", () => markPaper(image), { once: true });
     settle(image);
   }).catch(() => settle(i18n._(msg`Figure preview could not be loaded.`)));
   return media;

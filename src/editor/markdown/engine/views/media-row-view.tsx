@@ -22,7 +22,7 @@ import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-re
 import { fittedPagePath } from "./fit-box";
 import { FittedPage } from "./fitted-page";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
-import { ImageProperties, ImageZoom, reservedBox, unread } from "./image-view";
+import { ImageProperties, ImageZoom, onPictureLoad, reservedBox, unread } from "./image-view";
 import { onLiveNode } from "./view-chrome";
 
 type Editor = NodeViewProps["editor"];
@@ -50,7 +50,7 @@ export function RowImage({ item, editable, sized = true, onChange }: { item: Row
   const reserved = image.naturalSize ? reservedBox(image.naturalSize, sized) : undefined;
   return (
     <span className="lx-md-image" data-image-size={sized ? "authored" : "auto"}>
-      <span ref={viewportRef} className="lx-md-image-frame">
+      <span ref={viewportRef} className="lx-md-image-frame" onLoadCapture={onPictureLoad}>
         {missing
           ? (
             <span className="lx-md-image-missing" role="img" aria-label={alt || authored}>

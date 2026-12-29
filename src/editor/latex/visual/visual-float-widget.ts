@@ -9,6 +9,7 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../../../i18n";
+import { markPaper } from "../../../lib/picture-ground";
 import { element } from "../../dom-utils";
 import { imageSource, type LoadedImage } from "../latex-visual-switch";
 import type { FloatNode } from "./visual-float";
@@ -148,7 +149,10 @@ export class FloatWidget extends WidgetType {
       const image = element("img");
       image.alt = path;
       image.src = source;
-      image.addEventListener("load", () => EditorView.findFromDOM(dom)?.requestMeasure(), { once: true });
+      image.addEventListener("load", () => {
+        markPaper(image);
+        EditorView.findFromDOM(dom)?.requestMeasure();
+      }, { once: true });
       settle(image, "loaded");
     }, () => settle(i18n._(msg`${path} could not be read.`), "failed"));
     return dom;

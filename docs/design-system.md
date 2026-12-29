@@ -305,6 +305,10 @@ slab and fade to `--control-disabled-opacity`.
   The native Mac app paints the same ink as `lattice_ui::palette::INK_ON_COLOR` ([`gpui/docs/design-system.md`](../gpui/docs/design-system.md)).
   An annotation pin's figure in light is `#FAFAFA` too (5.1:1 on its amber), and an HTML file's preview and its loading skeleton stand on `--html-page-surface` (`#FAFAFA`) where a browser would draw white.
   Pure white stays only where it is content or a colour value rather than a surface: a compiled PDF page as PDF.js draws it, the colour picker's field, whose corner picks `#FFFFFF`, the white ground of a code theme fixed to its light variant in a dark window, colour names in boards and LaTeX, and SVG masks.
+- **White pictures.** A picture in the Markdown editor (its images, HTML blocks and zoom), LaTeX Visual and the `\includegraphics` hover card sits on the note's ground (`src/styles/picture-ground.css`, `src/lib/picture-ground.ts`).
+  In light it is multiplied, so its white is the ground; in dark only one that reads as ink on white (a chart, a diagram, a flat interface screenshot) is inverted with its hues kept, and a photograph or a colourful figure stays as drawn.
+  A picture that cannot be read (from the network) keeps its colours in dark, no file is changed, and print and PDF export draw pictures as they are.
+  An HTML file's preview turns only an `<html>` or `<body>` ground of pure white into `#FAFAFA` and never darkens the page.
   The titlebar's white veil (`--surface-titlebar`) only lifts the chrome a step and never paints white.
 - **Icons** are Lucide line glyphs at three sizes: 14px in the chrome (the
   titlebar, panel tabs and headers, compact controls), 16px on a default

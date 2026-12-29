@@ -17,6 +17,17 @@ const HTML_PREVIEW_SCROLLBAR_STYLES = `
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }`;
 
+/**
+ * A file that paints itself pure white gets the app's paper instead, in the
+ * viewer only: any other ground is the author's, and a dark app does not darken
+ * it. Read again when the page restyles itself. The native app's viewer page
+ * holds a copy (gpui assets/islands/html-preview).
+ */
+/* eslint-disable lingui/no-unlocalized-strings -- script and stylesheet injected into the preview frame */
+const HTML_PREVIEW_PAPER_STYLES = "@media screen { [data-lattice-paper] { background-color: #fafafa !important; } }";
+const HTML_PREVIEW_PAPER_SCRIPT = `(()=>{const marked="data-lattice-paper";const apply=()=>{for(const element of [document.documentElement,document.body]){element.removeAttribute(marked);const style=getComputedStyle(element);if(style.backgroundImage==="none"&&style.backgroundColor==="rgb(255, 255, 255)")element.setAttribute(marked,"")}};apply();addEventListener("load",apply);matchMedia("(prefers-color-scheme: dark)").addEventListener("change",apply);const watch=new MutationObserver(apply);for(const element of [document.documentElement,document.body])watch.observe(element,{attributeFilter:["class","style","data-theme"]})})();`;
+/* eslint-enable lingui/no-unlocalized-strings */
+
 export function htmlPreviewProjectPath(target: string, documentPath: string): string | null {
   const rawPath = target.trim().split(/[?#]/, 1)[0];
   if (!rawPath || rawPath.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(rawPath)) return null;
@@ -131,7 +142,11 @@ export function buildPreviewDocument(
   const isolatedBase = document.createElement("base");
   isolatedBase.href = "about:blank";
   document.head.prepend(isolatedBase);
-  if (mode === "page") inject(document.head, "style", "scrollbar", HTML_PREVIEW_SCROLLBAR_STYLES);
+  if (mode === "page") {
+    inject(document.head, "style", "scrollbar", HTML_PREVIEW_SCROLLBAR_STYLES);
+    inject(document.head, "style", "paper", HTML_PREVIEW_PAPER_STYLES);
+    inject(document.body, "script", "paper-bridge", HTML_PREVIEW_PAPER_SCRIPT);
+  }
   if (mode === "iframe") {
     const frame = document.querySelector("iframe")!;
     frame.removeAttribute("width");

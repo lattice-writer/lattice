@@ -31,6 +31,10 @@
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }`;
 
+  // As the Tauri app's (src/canvas/html-sandbox-document.ts).
+  const PAPER_STYLES = "@media screen { [data-lattice-paper] { background-color: #fafafa !important; } }";
+  const PAPER_SCRIPT = `(()=>{const marked="data-lattice-paper";const apply=()=>{for(const element of [document.documentElement,document.body]){element.removeAttribute(marked);const style=getComputedStyle(element);if(style.backgroundImage==="none"&&style.backgroundColor==="rgb(255, 255, 255)")element.setAttribute(marked,"")}};apply();addEventListener("load",apply);matchMedia("(prefers-color-scheme: dark)").addEventListener("change",apply);const watch=new MutationObserver(apply);for(const element of [document.documentElement,document.body])watch.observe(element,{attributeFilter:["class","style","data-theme"]})})();`;
+
   // src/project/document-relative-path.ts
   function documentRelativeProjectPath(path, documentPath) {
     const target = path.replace(/\\/g, "/");
@@ -207,6 +211,7 @@
     isolatedBase.href = "about:blank";
     parsed.head.prepend(isolatedBase);
     inject(parsed.head, "style", "scrollbar", SCROLLBAR_STYLES);
+    inject(parsed.head, "style", "paper", PAPER_STYLES);
     for (const link of parsed.querySelectorAll("a[href]")) {
       const href = link.getAttribute("href")?.trim() ?? "";
       if (/^(?:#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(href)) continue;
@@ -215,6 +220,7 @@
     }
     inject(parsed.body, "script", "fragment-navigation", FRAGMENT_NAVIGATION);
     inject(parsed.body, "script", "scrollbar-bridge", SCROLLBAR_BRIDGE);
+    inject(parsed.body, "script", "paper-bridge", PAPER_SCRIPT);
     inject(parsed.body, "script", "key-relay", KEY_RELAY);
     return `<!doctype html>${parsed.documentElement.outerHTML}`;
   }

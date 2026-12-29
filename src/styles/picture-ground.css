@@ -1,0 +1,27 @@
+/*
+ * White pictures lie on the note's ground, as embedded pages do
+ * (fitted-page.css). Custom properties carry the theme's choice because they
+ * reach into the shadow root an HTML block is drawn in, where selectors do not.
+ * The light theme multiplies every picture: white becomes the ground and
+ * nothing else visibly moves. A dark theme turns over only what is on white
+ * paper (`data-paper`, picture-ground.ts). Paper prints as it is.
+ */
+:root { --picture-blend: multiply; --paper-filter: none; --paper-blend: multiply; }
+:root[data-theme="dark"] { --picture-blend: normal; --paper-filter: invert(1) hue-rotate(180deg) brightness(0.93); --paper-blend: screen; }
+:root .lx-md-print { --picture-blend: normal; --paper-filter: none; --paper-blend: normal; }
+
+.lx-md-editor .lx-md-image img,
+.lx-md-image-zoom [data-rmiz-modal-img],
+.cm-latex-visual :is(.lx-tex-image:not(.lx-tex-figure) img, .lx-tex-float-image img),
+/* The canvas, so the labels set over a figure turn with it. */
+.cm-latex-visual .lx-tex-figure-canvas,
+.reference-hover-media img { mix-blend-mode: var(--picture-blend); }
+
+.lx-md-editor .lx-md-image img[data-paper],
+.lx-md-image-zoom [data-rmiz-modal-img][data-paper],
+.cm-latex-visual :is(.lx-tex-image:not(.lx-tex-figure) img, .lx-tex-float-image img)[data-paper],
+.cm-latex-visual .lx-tex-figure-canvas[data-paper],
+.reference-hover-media img[data-paper] { filter: var(--paper-filter); mix-blend-mode: var(--paper-blend); }
+
+/* A blend mixes only with what is painted in its own group, and an HTML block's preview is one (contain: paint). */
+.lx-md-editor:not(.lx-md-print) .lx-md-html-surface[data-pictures] { background-color: var(--editor-bg); }

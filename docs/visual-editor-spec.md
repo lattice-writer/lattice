@@ -341,6 +341,10 @@ here, with the requirement it rests on.
   the dark theme. A colored, gradient or image ground stays as written. Print
   and PDF export draw the page on its own ground. An `html` code preview and
   a block with a script follow the same rule.
+- **The ground under a picture (R-BLK-3).** An image, and the drawing or image
+  written in an HTML block, is multiplied onto the note's ground in the light
+  theme; in the dark theme one that reads as ink on white is inverted with its
+  hues kept, and any other stays as drawn. Print and PDF export draw it as it is.
 - **Undo after a resize (R-BLK-3, R-BLK-5, R-BLK-16).** A resize gives the
   editor the focus when it was elsewhere, so the next Mod-Z is the resize's. A
   caret resting in an HTML block's source moves to the first ordinary text

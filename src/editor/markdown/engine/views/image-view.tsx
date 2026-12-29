@@ -32,6 +32,7 @@ import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/ui/popover";
 import { Printing } from "../../printing";
+import { markPaper } from "../../../../lib/picture-ground";
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
@@ -67,6 +68,11 @@ export function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProp
   if (authoredWidth) return { width: "100%", aspectRatio };
   const widthAtMaxHeight = `calc(var(--lx-md-image-max-height) * ${natural.width / natural.height})`;
   return { width: `min(${natural.width}px, ${widthAtMaxHeight})`, aspectRatio };
+}
+
+/** For a picture's frame: hears the load of the picture in it and of the one the zoom opens, whose events arrive here too. */
+export function onPictureLoad(event: { target: EventTarget }) {
+  if (event.target instanceof HTMLImageElement) markPaper(event.target);
 }
 
 /** The zoom's close button shows a cross: the library's own icon, two arrows pointing in, does not read as a way out. */
@@ -149,6 +155,7 @@ export function ImageView(props: NodeViewProps) {
         style={width ? { width: `${width}px` } : share ? { width: "100%" } : undefined}
         data-resizing={dragged ? "" : undefined}
         contentEditable={false}
+        onLoadCapture={onPictureLoad}
         onPointerDown={(event) => {
           // The open zoom is portaled out of the frame but its events still arrive here.
           const pressed = event.target as Element;

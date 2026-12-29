@@ -26,6 +26,7 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
+import { markPaper, markPaperDrawing } from "../../../../lib/picture-ground";
 import { useProjectAssetHost, useProjectImageReader } from "../../project-image-host";
 import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
 import { parseRow } from "../media-row";
@@ -45,9 +46,14 @@ import { onLiveNode } from "./view-chrome";
  */
 const RUNNABLE_HTML = /<(?:iframe|script)[\s>/]/i;
 
-/** Inside the shadow root: wide drawings scale down to the column instead of overflowing it. */
-// eslint-disable-next-line lingui/no-unlocalized-strings -- a stylesheet
-const SHADOW_STYLE = ":host{display:block}svg,img{max-width:100%;height:auto}table{border-collapse:collapse}";
+/**
+ * Inside the shadow root: wide drawings scale down to the column instead of overflowing it. The last two rules are
+ * picture-ground.css for the pictures and drawings in here, which its selectors cannot reach.
+ */
+/* eslint-disable lingui/no-unlocalized-strings -- a stylesheet */
+const SHADOW_STYLE = ":host{display:block}svg,img{max-width:100%;height:auto}table{border-collapse:collapse}"
+  + "svg,img{mix-blend-mode:var(--picture-blend)}[data-paper]{filter:var(--paper-filter);mix-blend-mode:var(--paper-blend)}";
+/* eslint-enable lingui/no-unlocalized-strings */
 
 function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; emptyLabel: string; tooComplexLabel: string }) {
   const host = useRef<HTMLDivElement>(null);
@@ -67,6 +73,11 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
     // Named so that a list item can drop the space above it (lattice-visual-blocks.css).
     fragment?.firstElementChild?.setAttribute("part", "lead");
     root.replaceChildren(style, ...(fragment ? [fragment] : []));
+    element.toggleAttribute("data-pictures", Boolean(root.querySelector("svg, img")));
+    for (const drawing of root.querySelectorAll<SVGSVGElement>("svg")) {
+      if (!drawing.parentElement?.closest("svg")) markPaperDrawing(drawing);
+    }
+    for (const image of root.querySelectorAll("img")) image.addEventListener("load", () => markPaper(image));
     // Project images arrive after the markup is drawn; a file that cannot be read leaves the alt text.
     let current = true;
     for (const image of root.querySelectorAll<HTMLImageElement>(`img[${PROJECT_SRC_ATTRIBUTE}]`)) {
