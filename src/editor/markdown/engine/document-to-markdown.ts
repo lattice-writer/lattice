@@ -20,7 +20,7 @@ import { semanticKey } from "./semantic-key";
 import { inferPaperSpans, sameSpans, writeLayoutMarker, type Span } from "./table-spans";
 
 /** A minimal mdast node shape; see the note on `Positioned` in markdown-to-document. */
-export type MdNode = { type: string; children?: MdNode[]; value?: string; data?: { lattice?: LatticeNodeStyle }; [key: string]: unknown };
+export type MdNode = { type: string; children?: MdNode[]; value?: string; data?: { lattice?: LatticeNodeStyle; kept?: MdNode }; [key: string]: unknown };
 
 export type SerializeOptions = {
   paperSpans?: boolean;
@@ -47,7 +47,9 @@ export function documentToMarkdownTree(nodes: readonly PmNode[], options: Serial
 function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNode | null): MdNode[] {
   return nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0)).map((node) => {
     const source = node === head ? null : options.kept?.(node) ?? null;
-    return source === null ? block(node, options) : spaced(node, { type: "html", value: source }, options);
+    if (source === null) return block(node, options);
+    // Written as `html` so its bytes go out untouched; the blank lines around it are still those of what it is.
+    return spaced(node, { type: "html", value: source, data: { kept: block(node, { ...options, kept: undefined }) } }, options);
   });
 }
 

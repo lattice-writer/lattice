@@ -10,10 +10,12 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { COLUMN, COLUMNS } from "./columns-schema";
 import { isItem, isList } from "./list-fold-model";
 import { parseMarkdownTree } from "./markdown-syntax";
+import { withoutPrefixes, type Positioned } from "./source-slices";
 
 type Read = { node: PmNode; source: string };
 export type KeptSource = (node: PmNode) => string | null;
 type Parse = (body: string) => readonly Read[];
+type Syntax = Positioned & { type: string; value?: string; children?: Syntax[] };
 
 const rows = new WeakMap<PmNode, boolean>();
 
@@ -25,58 +27,80 @@ export function holdsRow(node: PmNode): boolean {
   return found;
 }
 
-const QUOTE = /^ {0,3}> ?/;
-const MARKER = /^(?:[-+*]|\d{1,9}[.)])(?:[ \t]{1,4}(?![ \t])|[ \t]|$)/;
-const TASK_BOX = /^\[[ xX]\](?:[ \t]+|$)/;
+/** A row's last tags, which end the syntax nodes it is read from. */
+const ROW_CLOSE = /<\/table>\s*$/;
 
-/** Each item of a list's source as the Markdown it holds, without its marker, box and indent. */
-function itemSources(source: string): string[] {
-  const list = parseMarkdownTree(source).children[0];
-  if (list?.type !== "list") return [];
-  const lines = source.split("\n");
-  return list.children.map(({ position }) => {
-    const { start, end } = position!;
-    const first = lines[start.line - 1]!.slice(start.column - 1);
-    const marker = MARKER.exec(first)?.[0] ?? "";
-    const indent = new RegExp(`^ {0,${start.column - 1 + marker.length}}`);
-    return [first.slice(marker.length).replace(TASK_BOX, ""), ...lines.slice(start.line, end.line).map((line) => line.replace(indent, ""))].join("\n");
+const walks = (node: PmNode) => isList(node) || isItem(node) || node.type.name === "blockquote";
+
+/** The blocks under `node`, each with its own source, walking the document and `syntax` (parsed from `text`) together. */
+function walk(node: PmNode, syntax: Syntax, text: string, parse: Parse, found: Read[]): void {
+  const parts = syntax.children ?? [];
+  const own: { child: PmNode; first: Syntax; last: Syntax }[] = [];
+  let next = 0;
+  node.forEach((child, _offset, index) => {
+    // An item with no text of its own holds an empty paragraph that nothing was read from.
+    if (index === 0 && isItem(node) && child.childCount === 0 && parts[0]?.type !== "paragraph") return;
+    const first = parts[next];
+    if (!first) return;
+    let last = first;
+    next += 1;
+    while (child.type.name === COLUMNS && !(last.type === "html" && ROW_CLOSE.test(last.value ?? "")) && next < parts.length) {
+      last = parts[next]!;
+      next += 1;
+    }
+    own.push({ child, first, last });
+  });
+  // Where the two do not pair up, what stands here is written anew.
+  if (next !== parts.length) return;
+  for (const { child, first, last } of own) {
+    const source = withoutPrefixes({ position: { start: first.position!.start, end: last.position!.end } }, { source: text, nested: true });
+    found.push({ node: child, source });
+    if (walks(child)) walk(child, first, text, parse, found);
+    else bodies(child, source, parse, found);
+  }
+}
+
+/** The blocks in the bodies of a row's columns or of a component, which the syntax tree of `source` does not hold. */
+function bodies(node: PmNode, source: string, parse: Parse, found: Read[]): void {
+  const columns = node.type.name === COLUMNS;
+  if (!columns && node.type.name !== "latticeComponent") return;
+  // Read again: the body a node carries is the one it had before its last edit.
+  const read = parse(source)[0]?.node;
+  if (read?.type !== node.type || read.childCount === 0) return;
+  const inner = columns ? read.content.content.map((column) => column.attrs.inner as string | null) : [read.attrs.inner as string | null];
+  inner.forEach((body, index) => {
+    if (body === null) return;
+    const holder = columns ? node.maybeChild(index) : node;
+    if (holder?.type.name === COLUMN) found.push({ node: holder, source: body });
+    for (const block of parse(body)) add(block, parse, found);
   });
 }
 
-/** `node`'s children, each with its own source, read from `source`; none where the two do not pair up. */
-function childReads({ node, source }: Read, parse: Parse): Read[] {
-  let sources: (string | null)[];
-  if (isList(node)) sources = itemSources(source);
-  else if (node.type.name === COLUMNS) {
-    const row = parse(source)[0]?.node;
-    sources = row?.type.name === COLUMNS ? row.content.content.map((column) => column.attrs.inner as string | null) : [];
-  } else {
-    const body = node.type.name === "blockquote" ? source.split("\n").map((line) => line.replace(QUOTE, "")).join("\n")
-      : node.type.name === "latticeComponent" ? node.attrs.inner as string | null
-        : isItem(node) || node.type.name === COLUMN ? source : null;
-    sources = body === null ? [] : parse(body).map((block) => block.source);
-  }
-  if (sources.length !== node.childCount) return [];
-  return node.content.content.flatMap((child, index) => (sources[index] == null ? [] : [{ node: child, source: sources[index] }]));
+/** A block read on its own, and every block under it. */
+function add({ node, source }: Read, parse: Parse, found: Read[]): void {
+  found.push({ node, source });
+  if (!walks(node)) return bodies(node, source, parse, found);
+  const syntax = parseMarkdownTree(source).children as unknown as Syntax[];
+  if (syntax.length === 1) walk(node, syntax[0]!, source, parse, found);
 }
 
 const holds = (node: PmNode, target: PmNode): boolean => !node.isTextblock && node.content.content.some((child) => child.eq(target) || holds(child, target));
 
-/** `parse` reads a container's own source into its blocks; it runs only for one holding the block asked about. */
+/** `parse` reads Markdown into its blocks. A block of the page is read once, and only when one inside it is asked about. */
 export function keptSources(read: readonly Read[], parse: Parse): KeptSource {
-  const find = (entry: Read, target: PmNode): string | null => {
-    if (entry.node.eq(target)) return entry.source;
-    if (!holds(entry.node, target)) return null;
-    for (const child of childReads(entry, parse)) {
-      const source = find(child, target);
-      if (source !== null) return source;
-    }
-    return null;
-  };
-  return (node) => {
+  const under = new Map<Read, Read[]>();
+  return (target) => {
     for (const entry of read) {
-      const source = find(entry, node);
-      if (source !== null) return source;
+      if (entry.node.eq(target)) return entry.source;
+      if (!holds(entry.node, target)) continue;
+      let found = under.get(entry);
+      if (!found) {
+        found = [];
+        add(entry, parse, found);
+        under.set(entry, found);
+      }
+      const block = found.find((inner) => inner.node.eq(target));
+      if (block) return block.source;
     }
     return null;
   };

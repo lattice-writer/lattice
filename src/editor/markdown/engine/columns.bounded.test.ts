@@ -177,6 +177,48 @@ const DOCS = [
 const counts = (markdown: string, text: string) => [...new Set(text.match(/alpha|bravo|charlie|delta|echo/g))]
   .map((word) => `${word} ${markdown.split(word).length - 1}`);
 
+/** `doc` with an `s` typed after the first `word`. */
+function typed(doc: PmNode, word: string): PmNode {
+  let at = 0;
+  doc.descendants((node, pos) => {
+    if (!at && node.isText && node.text!.includes(word)) at = pos + node.text!.indexOf(word) + word.length;
+    return !at;
+  });
+  return EditorState.create({ doc }).tr.insertText("s", at).doc;
+}
+
+// The same rule where the file is written again around a row: "移动一块，除了那一块和它前后的空行，别的字节都不变".
+describe("a list or callout written again beside a row", () => {
+  const row = rowOf([cell(49, "left"), cell(49, "right")]);
+
+  it("adds no blank line between the blocks of a tight list item", () => {
+    for (const list of ["- alpha\n  ```\n  code\n  ```\n  - bravo", "- alpha\n  > quoted\n  - bravo"]) {
+      const { doc, baseline } = open(`${list}\n\n${row}`);
+      expect(written(typed(doc, "alpha"), baseline)).toBe(`${list.replace("alpha", "alphas")}\n\n${row}`);
+    }
+  });
+
+  it("keeps a table's padding in a list indented by four spaces or a tab", () => {
+    for (const indent of ["    ", "\t"]) {
+      const under = indent === "\t" ? "\t  " : "      ";
+      const text = `- alpha\n\n${indent}- bravo\n\n${inside(under, ALIGNED)}\n\n${indent}- charlie\n\n${row}`;
+      const { doc, baseline } = open(text);
+      const edited = typed(doc, "alpha");
+      const markdown = written(edited, baseline);
+      expect(bare(markdown)).toContain(ALIGNED);
+      expect(semanticKey(open(markdown).doc.children)).toBe(semanticKey(edited.children));
+    }
+  });
+
+  it("keeps a table's padding in a callout edited before and after a save", () => {
+    const { doc, baseline } = open(`<Callout>\n\nalpha\n\n${ALIGNED}\n\n</Callout>\n\n${row}`);
+    const first = typed(doc, "alpha");
+    const saved = serializeMarkdown(first, baseline);
+    expect(saved.text).toContain(ALIGNED);
+    expect(written(typed(first, "alphas"), saved.baseline)).toContain(`alphass\n\n${ALIGNED}`);
+  });
+});
+
 describe("moving blocks beside one another", () => {
   it("keeps every block once, two to four columns filling the line, for every move in each document", () => {
     const wrong: unknown[] = [];

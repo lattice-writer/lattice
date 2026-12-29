@@ -159,4 +159,52 @@ describe("blocks side by side", () => {
     const row = rowOf("first", "second").split("\n").map((line) => (line ? `  ${line}` : "")).join("\n");
     await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(`- top\n\n${row}`));
   });
+
+  /** A row whose second column holds `list`, its two items 28px tall from 100, a nested one 32px further in. */
+  async function listInColumn(list: string) {
+    const onChange = renderEditor(rowOf("left", list));
+    await waitFor(() => expect(surface().querySelectorAll("li")).toHaveLength(2));
+    place([surface().querySelector(".lx-md-columns-frame")!]);
+    const [first, second] = [...surface().querySelectorAll(".lx-md-column")];
+    setRect(first!, new DOMRect(100, 100, 188, 100));
+    setRect(second!, new DOMRect(312, 100, 188, 100));
+    setRect(first!.children[0]!, new DOMRect(100, 100, 188, 28));
+    setRect(second!.children[0]!, new DOMRect(312, 100, 188, 56));
+    const [one, two] = [...surface().querySelectorAll("li")];
+    const nested = one!.contains(two!);
+    setRect(one!, new DOMRect(332, 100, 168, nested ? 56 : 28));
+    setRect(one!.querySelector("p")!, new DOMRect(332, 100, 168, 28));
+    if (nested) setRect(two!.parentElement!, new DOMRect(364, 128, 136, 28));
+    setRect(two!, new DOMRect(nested ? 364 : 332, 128, nested ? 136 : 168, 28));
+    setRect(two!.querySelector("p")!, new DOMRect(nested ? 364 : 332, 128, nested ? 136 : 168, 28));
+    return onChange;
+  }
+
+  // R-CHR-5: "落点的层级由横向移动决定", in a column as on the page.
+  it("indents a list item inside a column by its grip, adding no column", async () => {
+    const onChange = await listInColumn("- one\n- two");
+    fireEvent.mouseMove(surface(), { clientX: 400, clientY: 142 });
+    drag(await screen.findByRole("button", { name: /^Select/ }), [299, 142], [316, 130]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(rowOf("left", "- one\n  - two")));
+  });
+
+  it("brings a nested task inside a column out by its box, adding no column", async () => {
+    const onChange = await listInColumn("- [ ] one\n  - [ ] two");
+    drag(surface().querySelectorAll("li > label")[1]!, [352, 142], [334, 130]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(rowOf("left", "- [ ] one\n- [ ] two")));
+  });
+
+  // R-CHR-5: paragraphs move into a quote; a drag to its foot from the start side still means that.
+  it("moves a paragraph into a quote at its foot, not into a column beside it", async () => {
+    renderEditor("> quoted\n\nMoved");
+    await waitFor(() => expect(surface().querySelectorAll("blockquote")).toHaveLength(1));
+    place([...surface().children]);
+    setRect(surface().children[0]!, new DOMRect(100, 100, 400, 28));
+    setRect(surface().querySelector("blockquote > p")!, new DOMRect(120, 100, 380, 28));
+    setRect(surface().children[1]!, new DOMRect(100, 140, 400, 28));
+    fireEvent.mouseMove(surface(), { clientX: 300, clientY: 154 });
+    drag(await screen.findByRole("button", { name: "Select block" }), [60, 154], [125, 124]);
+    expect(surface().querySelector(".lx-md-column")).toBeNull();
+    expect(surface().editor.state.doc.child(0).textContent).toBe("quotedMoved");
+  });
 });

@@ -18,6 +18,7 @@ import { isContainer } from "../containers";
 import { isList } from "../list-fold-model";
 import { zoomedPos } from "../list-zoom";
 import type { RatioOf } from "../media-move";
+import { isRightToLeft } from "./drop-slots";
 import type { DragTarget } from "./item-drag";
 
 /** How far inside an edge a drop beside it is meant; outside it only just, where a drag from the margin passes. */
@@ -25,7 +26,7 @@ const INSIDE = 26;
 const OUTSIDE = 4;
 /** A press that has not gone this far sideways is a vertical drag, however near an edge it began (a bullet, a grip). */
 const SIDEWAYS = 16;
-/** A drag this close above a list's foot, at the list's start, means a level in it: half a line. */
+/** A drag this close above the foot of a list, quote, callout or fold, at its start, means into it: half a line. */
 const FOOT = 14;
 
 export type ColumnSlot = { beside: Beside; x: number; top: number; height: number };
@@ -89,6 +90,25 @@ function blocksAtHeight(view: EditorView, y: number): Box[] {
   return found;
 }
 
+/**
+ * The lists, quotes, callouts and folds holding height `y`, those in the column
+ * at `x` included: a drag at their start edge can mean a place inside them.
+ */
+function holdersAtHeight(view: EditorView, x: number, y: number): Box[] {
+  const found: Box[] = [];
+  const zoomed = zoomedPos(view.state);
+  let block = zoomed === null ? childAtHeight(view, view.state.doc, 0, y) : childAtHeight(view, view.state.doc.nodeAt(zoomed)!, zoomed + 1, y);
+  while (block && !block.node.isTextblock) {
+    const { node, pos } = block;
+    if (isList(node) || isContainer(node)) found.push(block);
+    if (node.type.name === COLUMNS) {
+      const column = columnAt(view, node, pos, x);
+      block = column && childAtHeight(view, column.node, column.pos + 1, y);
+    } else block = childAtHeight(view, node, pos + 1, y);
+  }
+  return found;
+}
+
 /** Whether the drag carries a list or its items, whose level a sideways drag picks. */
 function carriesList(state: EditorState, target: DragTarget): boolean {
   const carried = carriedBy(state, target);
@@ -99,7 +119,9 @@ function carriesList(state: EditorState, target: DragTarget): boolean {
 
 export function columnSlot(view: EditorView, target: DragTarget, from: number, x: number, y: number, copy: boolean): ColumnSlot | null {
   if (Math.abs(x - from) < SIDEWAYS) return null;
-  const rightToLeft = getComputedStyle(view.dom).direction === "rtl";
+  const start = isRightToLeft(view) ? "right" : "left";
+  const holders = holdersAtHeight(view, x, y);
+  const level = holders.some((holder) => isList(holder.node)) && carriesList(view.state, target);
   const blocks = blocksAtHeight(view, y);
   // The innermost block whose edge the pointer is at; further out, the edge of what holds it.
   for (let depth = blocks.length - 1; depth >= 0; depth -= 1) {
@@ -116,11 +138,9 @@ export function columnSlot(view: EditorView, target: DragTarget, from: number, x
     const side = x >= rect.left - OUTSIDE && x <= rect.left + inside ? "left"
       : x <= rect.right + OUTSIDE && x >= rect.right - inside ? "right" : null;
     if (!side) continue;
-    // A list's start edge is where a sideways drag picks a level: a list's own items never stand there, and other
-    // blocks not at its foot, where they indent into its last item.
-    const lists = blocks.slice(0, depth + 1).filter((outer) => isList(outer.node));
-    if (lists.length > 0 && side === (rightToLeft ? "right" : "left")
-      && (carriesList(view.state, target) || lists.some((list) => y > list.rect.bottom - FOOT))) return null;
+    // A start edge is where a sideways drag picks a level: a list's items never stand beside anything there, and
+    // other blocks not at the foot of a list or container, where they go into it.
+    if (side === start && (level || holders.some((holder) => y > holder.rect.bottom - FOOT))) return null;
     const beside: Beside = { pos, side };
     if (!moveBeside(view.state, carriedBy(view.state, target), beside, () => null, copy)) return null;
     return { beside, x: side === "left" ? rect.left - 2 : rect.right + 2, top, height };

@@ -440,6 +440,12 @@ const listBelowText: Join = (left, right, parent) => (
   parent.type === "listItem" && left.type === "paragraph" && right.type === "list" && standsBelowText(right) ? 1 : undefined
 );
 
+/** `join` asked about what a block is: one written from its kept bytes travels as `html` (document-to-markdown.ts). */
+const asWritten = (join: Join): Join => (left, right, parent, state) => {
+  const real = (node: typeof left) => (node.data as { kept?: typeof left } | undefined)?.kept ?? node;
+  return join(real(left), real(right), parent, state);
+};
+
 /**
  * A block CommonMark reads as an HTML block: raw HTML, or a paragraph that is one tag alone, such as an image
  * written as `<img>`. A tag with text after it on its line starts a paragraph instead.
@@ -551,7 +557,7 @@ function processorFor(mode: SerializeMode): Serializer {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [authoredSpacing, listBelowText, tightItemMisreads(mode === "literal")] })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [authoredSpacing, listBelowText, tightItemMisreads(mode === "literal")].map(asWritten) })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)
