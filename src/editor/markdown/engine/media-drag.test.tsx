@@ -4,6 +4,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
@@ -152,6 +153,24 @@ describe("pictures side by side", () => {
     fireEvent.pointerMove(window, { clientX: 495, clientY: 150, buttons: 1 });
     fireEvent.pointerUp(window, { clientX: 495, clientY: 150 });
     expect(await written(onChange, 1)).toBe(rowOf(["a", 32], ["b", 32], ["c", 32]));
+  });
+
+  // The approved plan: the picture left of a row "变回单张，还能拖". Edited in source, it stays HTML until the file is read again.
+  it("joins a picture to the one left after a row's source is edited down to it", async () => {
+    const onChange = renderEditor(`${rowOf(["a", 49], ["b", 49])}\n\n![c](c.png)`);
+    await place(3);
+    const { editor } = surface() as HTMLElement & { editor: Editor };
+    act(() => void editor.commands.deleteRange({ from: 1 + tag("a", 49).length, to: 1 + rowOf(["a", 49], ["b", 49]).length }));
+    expect(await written(onChange, 1)).toBe(`${tag("a", 49)}\n\n![c](c.png)`);
+    await place(1);
+    const left = await waitFor(() => {
+      const image = surface().querySelector('img[alt="a"]');
+      expect(image).not.toBeNull();
+      return image!;
+    });
+    setRect(left, new DOMRect(100, 100, 400, 100));
+    drag(picture("c"), 495, 150);
+    expect(await written(onChange, 2)).toBe(rowOf(["a", 49], ["c", 49]));
   });
 
   // "拖动细条只改左右两个的宽度…双击回到一样高".

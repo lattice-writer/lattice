@@ -11,9 +11,9 @@ import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/st
 import { isFrontmatter, joinListsAt } from "./block-move";
 import { emptiedRange } from "./containers";
 import { drawableSource, imageKey, writeImageTag } from "./html-image";
-import { iframeSize, resizeIframe } from "./iframe-source";
+import { iframeSize, readTag, resizeIframe } from "./iframe-source";
 import { isItem } from "./list-fold-model";
-import { evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, type MediaTag } from "./media-row";
+import { element, evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, type MediaTag } from "./media-row";
 
 /** A picture or page: one of a row's (`index`), or one standing alone (an image node or a raw block). */
 export type MediaPlace = { pos: number; index: number | null };
@@ -32,6 +32,17 @@ function frameSource(node: PmNode): string | null {
   const source = node.textContent.trim();
   // A blank line would end the row's block in the middle of the tag.
   return iframeSize(source) && /<\/iframe\s*>$/i.test(source) && !/\n[ \t]*\n/.test(source) ? source : null;
+}
+
+/**
+ * A raw block that is one `<img>`: what a row edited down to one picture leaves until the file is read again,
+ * when it becomes an image node.
+ */
+function lonePictureSource(node: PmNode): string | null {
+  if (node.type.name !== "latticeRawBlock" || node.attrs.kind !== "html") return null;
+  const source = node.textContent.trim();
+  if (!/^<img/i.test(source) || readTag(source, "img")?.end !== source.length) return null;
+  return drawableSource(element(source)?.getAttribute("src") ?? "") ? setAttribute(source, "align", null) : null;
 }
 
 /**
@@ -55,7 +66,7 @@ export function mediaAt(state: EditorState, place: MediaPlace): Media | null {
     const item = rowAt(node)?.items[place.index];
     return item ? { tag: item.tag, source: item.source } : null;
   }
-  const image = imageSource(node);
+  const image = imageSource(node) ?? lonePictureSource(node);
   if (image) return { tag: "img", source: image };
   const frame = frameSource(node);
   return frame ? { tag: "iframe", source: frame } : null;
