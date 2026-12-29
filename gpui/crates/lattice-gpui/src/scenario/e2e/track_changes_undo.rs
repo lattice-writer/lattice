@@ -210,7 +210,7 @@ impl Run {
     /// through the application: with no editor focused only the Edit menu
     /// takes the key, and GPUI drops a key sent straight to the window after
     /// the menu took the same one, as that press arriving a second time.
-    async fn undo_key(&self, cx: &mut AsyncApp) -> Result<()> {
+    pub(super) async fn undo_key(&self, cx: &mut AsyncApp) -> Result<()> {
         #[cfg(target_os = "macos")]
         {
             native::send_key_equivalent(self.native(cx)?, 'z')?;

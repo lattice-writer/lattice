@@ -454,7 +454,7 @@ impl Run {
         let taken = self.waits(cx, root, &[]).await;
         {
             let _front = self.focused(cx, "editor").await?;
-            self.press(cx, 'z', true).await?;
+            self.undo_key(cx).await?;
         }
         let again = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
         let original = self.tracked_base(cx, root, "notes.md", &beside).await;
