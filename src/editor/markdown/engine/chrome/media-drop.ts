@@ -50,7 +50,7 @@ function drawn(view: EditorView): Drawn[] {
     const items = image ? [] : [...dom.querySelectorAll<HTMLElement>(".lx-md-row-item")];
     items.forEach((element, index) => found.push({ place: { pos, index }, element }));
     if (items.length) return false;
-    const element = dom.querySelector<HTMLElement>(image ? ".lx-md-image-frame" : ".lx-md-iframe, img");
+    const element = dom.querySelector<HTMLElement>(image ? ".lx-md-image-frame" : ".lx-md-iframe, .lx-md-image-frame");
     if (element) found.push({ place: { pos, index: null }, element });
     return false;
   });
@@ -61,8 +61,7 @@ function drawn(view: EditorView): Drawn[] {
 export function ratioIn(view: EditorView): RatioOf {
   const all = drawn(view);
   return (place) => {
-    const found = all.find((entry) => entry.place.pos === place.pos && entry.place.index === place.index)?.element;
-    const image = found instanceof HTMLImageElement ? found : found?.querySelector("img");
+    const image = all.find((entry) => entry.place.pos === place.pos && entry.place.index === place.index)?.element.querySelector("img");
     return image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : null;
   };
 }

@@ -156,21 +156,32 @@ describe("pictures side by side", () => {
   });
 
   // The approved plan: the picture left of a row "变回单张，还能拖". Edited in source, it stays HTML until the file is read again.
-  it("joins a picture to the one left after a row's source is edited down to it", async () => {
+  it("joins a picture to the one left after a row's source is edited down to it, level with its shape", async () => {
     const onChange = renderEditor(`${rowOf(["a", 49], ["b", 49])}\n\n![c](c.png)`);
     await place(3);
     const { editor } = surface() as HTMLElement & { editor: Editor };
     act(() => void editor.commands.deleteRange({ from: 1 + tag("a", 49).length, to: 1 + rowOf(["a", 49], ["b", 49]).length }));
     expect(await written(onChange, 1)).toBe(`${tag("a", 49)}\n\n![c](c.png)`);
-    await place(1);
-    const left = await waitFor(() => {
-      const image = surface().querySelector('img[alt="a"]');
-      expect(image).not.toBeNull();
-      return image!;
-    });
-    setRect(left, new DOMRect(100, 100, 400, 100));
+    await place(2);
+    const shape = (name: string, width: number) => {
+      const image = picture(name).querySelector("img")!;
+      Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: 100 } });
+    };
+    shape("a", 100);
+    shape("c", 200);
     drag(picture("c"), 495, 150);
-    expect(await written(onChange, 2)).toBe(rowOf(["a", 49], ["c", 49]));
+    // 98% of the line, one third and two thirds.
+    expect(await written(onChange, 2)).toBe(rowOf(["a", 33], ["c", 65]));
+  });
+
+  // The captain's choice: "可以并排，显示时从网络加载，和单张一样" - also for the one left of an edited row.
+  it("keeps drawing the network picture left of an edited row", async () => {
+    const two = '<img src="https://example.com/a.png" alt="a" width="49%" />';
+    renderEditor(`${two} <img src="https://example.com/b.png" alt="b" width="49%" />`);
+    await place(2);
+    const { editor } = surface() as HTMLElement & { editor: Editor };
+    act(() => void editor.commands.deleteRange({ from: 1 + two.length, to: editor.state.doc.firstChild!.nodeSize - 1 }));
+    await waitFor(() => expect([...surface().querySelectorAll("img")].map((image) => image.getAttribute("src"))).toEqual(["https://example.com/a.png"]));
   });
 
   // "拖动细条只改左右两个的宽度…双击回到一样高".

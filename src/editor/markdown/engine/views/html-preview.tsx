@@ -30,7 +30,8 @@ import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
 import { parseRow } from "../media-row";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
-import { MediaRowView } from "./media-row-view";
+import { MediaRowView, RowImage } from "./media-row-view";
+import { htmlImage } from "../html-image";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
 import { onLiveNode } from "./view-chrome";
@@ -103,6 +104,9 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   const source = node.textContent;
   const iframe = iframeSize(source);
   const row = parseRow(source);
+  // A block edited down to one <img> is an image node only once the file is read again; until then it is drawn as the
+  // picture it will be, not in the shadow root, where no drag finds it and a network source is stripped.
+  const lone = row ? null : htmlImage(source);
   // A read-only view has no caret to follow, so its source is a plain toggle.
   const [readOnlySource, setReadOnlySource] = useReducer((_shown: boolean, next: boolean) => next, false);
   const caretInside = useEditorState({
@@ -182,7 +186,13 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
             editSource();
           }}
         >
-          {iframe
+          {lone
+            ? (
+              <div className="lx-md-lone-picture" style={{ width: lone.attrs?.width ?? undefined }}>
+                <RowImage item={{ tag: "img", source: source.trim(), from: 0, width: 0 }} editable={false} onChange={() => {}} />
+              </div>
+            )
+            : iframe
             ? <ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe} />
             : RUNNABLE_HTML.test(source)
               ? <HtmlSandboxFrame source={source} />

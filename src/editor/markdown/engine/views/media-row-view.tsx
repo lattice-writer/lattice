@@ -34,7 +34,7 @@ function ratioOf(item: HTMLElement | null | undefined): number | null {
   return image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : null;
 }
 
-function RowImage({ item, editable, onChange }: { item: RowItem; editable: boolean; onChange: (source: string) => void }) {
+export function RowImage({ item, editable, onChange }: { item: RowItem; editable: boolean; onChange: (source: string) => void }) {
   const { t } = useLingui();
   const tag = element(item.source);
   const authored = tag?.getAttribute("src") ?? "";

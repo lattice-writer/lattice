@@ -10,10 +10,10 @@ import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isFrontmatter, joinListsAt } from "./block-move";
 import { emptiedRange } from "./containers";
-import { drawableSource, imageKey, writeImageTag } from "./html-image";
-import { iframeSize, readTag, resizeIframe } from "./iframe-source";
+import { drawableSource, htmlImage, imageKey, writeImageTag } from "./html-image";
+import { iframeSize, resizeIframe } from "./iframe-source";
 import { isItem } from "./list-fold-model";
-import { element, evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, type MediaTag } from "./media-row";
+import { evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, type MediaTag } from "./media-row";
 
 /** A picture or page: one of a row's (`index`), or one standing alone (an image node or a raw block). */
 export type MediaPlace = { pos: number; index: number | null };
@@ -41,8 +41,7 @@ function frameSource(node: PmNode): string | null {
 function lonePictureSource(node: PmNode): string | null {
   if (node.type.name !== "latticeRawBlock" || node.attrs.kind !== "html") return null;
   const source = node.textContent.trim();
-  if (!/^<img/i.test(source) || readTag(source, "img")?.end !== source.length) return null;
-  return drawableSource(element(source)?.getAttribute("src") ?? "") ? setAttribute(source, "align", null) : null;
+  return drawableSource(String(htmlImage(source)?.attrs?.src ?? "")) ? setAttribute(source, "align", null) : null;
 }
 
 /**
