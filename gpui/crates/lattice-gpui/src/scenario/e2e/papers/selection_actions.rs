@@ -147,10 +147,17 @@ impl Run {
                 .await;
             if action == QuoteAction::Copy {
                 let text = cx.update(|cx| reader.read(cx).quote_offer().map(|(text, _)| text));
+                // From the middle of the last line's end down to the middle of
+                // a button just under that line.
+                let drop = cx
+                    .update(|cx| reader.read(cx).quote_action_center(action))
+                    .map(|at| f32::from(at.y - to.y));
                 steps.check(
                     "a drag over the original PDF's words offers Copy source link and Add to note where it ends",
-                    offered && text.as_deref() == Some(PDF_WORDS),
-                    json!({ "offered": offered, "text": text }),
+                    offered
+                        && text.as_deref() == Some(PDF_WORDS)
+                        && drop.is_some_and(|drop| drop > 0. && drop < 48.),
+                    json!({ "offered": offered, "text": text, "drop": drop }),
                 );
                 self.island_shot(cx, "paper-selection-actions-pdf").await?;
             }

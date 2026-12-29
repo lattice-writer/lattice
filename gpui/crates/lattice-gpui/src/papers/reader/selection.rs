@@ -250,6 +250,11 @@ impl PaperReader {
         let body = self.selecting.body.clone();
         canvas(move |bounds, _, _| body.set(Some(bounds)), |_, _, _, _| {})
             .absolute()
+            // Without an inset an absolute child stays where it would flow,
+            // here under the full-height PDF, and the recorded top is the
+            // reader's bottom.
+            .top_0()
+            .left_0()
             .size_full()
     }
 
