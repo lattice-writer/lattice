@@ -36,6 +36,7 @@ import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
 import { NETWORK_SRC, RASTER_DATA_URL } from "../html-image";
 import { beginItemDrag, imageDragTarget } from "../chrome/item-drag";
+import { leaveRestingSource } from "../resting-source";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
@@ -127,6 +128,8 @@ export function ImageView(props: NodeViewProps) {
           // The open zoom is portaled out of the frame but its events still arrive here.
           const pressed = event.target as Element;
           if (event.button !== 0 || !editable || !event.currentTarget.contains(pressed) || pressed.closest(".lx-md-image-toolbar")) return;
+          // The press focuses the editor, which would open the block a file starts with, and move every drop target.
+          leaveRestingSource(editor.view);
           const position = getPos();
           const target = typeof position === "number" ? imageDragTarget(editor.view, position) : null;
           if (target) beginItemDrag(editor.view, target, event, () => {});

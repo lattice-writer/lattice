@@ -3,7 +3,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
@@ -139,6 +139,19 @@ describe("pictures side by side", () => {
     fireEvent.pointerMove(window, { clientX: 495, clientY: 150, buttons: 1, altKey: true });
     expect(document.querySelector(".lx-md-drop-line.is-side")).toBeNull();
     fireEvent.keyDown(window, { key: "Escape" });
+  });
+
+  // "拖到另一张图片或 iframe 的左右边": a file that opens on a row has the caret resting in the row's source, and the
+  // browser focuses the editor at the press.
+  it("keeps the row a file opens on drawn while a picture below is pressed and dragged to it", async () => {
+    const onChange = renderEditor(`${rowOf(["a", 49], ["b", 49])}\n\n![c](c.png)`);
+    await place(3);
+    fireEvent.pointerDown(picture("c"), { button: 0, clientX: 300, clientY: 0 });
+    act(() => surface().focus());
+    expect(surface().querySelectorAll(".lx-md-row-item")).toHaveLength(2);
+    fireEvent.pointerMove(window, { clientX: 495, clientY: 150, buttons: 1 });
+    fireEvent.pointerUp(window, { clientX: 495, clientY: 150 });
+    expect(await written(onChange, 1)).toBe(rowOf(["a", 32], ["b", 32], ["c", 32]));
   });
 
   // "拖动细条只改左右两个的宽度…双击回到一样高".
