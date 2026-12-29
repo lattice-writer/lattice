@@ -140,12 +140,22 @@ describe("local tracked changes (R-SRC-8)", () => {
             // ProseMirror drops a node decoration whose range is not one node, without a word.
             expect(drawn.some((decoration) => decoration.from === from && decoration.to === to)).toBe(true);
           }
-          const [from, to] = [change.from - offset, change.to - offset];
+          // Blank space at either end of new words belongs to no block, as between two list items.
+          const added = change.added.trim();
+          const first = change.from + (added ? change.added.indexOf(added) : 0);
+          const last = added ? first + added.length : change.to;
+          const [from, to] = [first - offset, last - offset];
           if (from < 0) return;
-          // Every block the change reaches into is inside a marked one.
+          const start = map.offsetToPosition(from, "forward");
+          const end = to > from ? map.offsetToPosition(to, "backward") : start;
+          // Every block the change reaches into is marked, or else the one list item in it holding the whole change.
           for (const label of map.labels()) {
             if (label.from < to && label.to > from) {
-              expect(block.nodes.some(([start, end]) => start <= label.pos && label.pos < end), `block at line ${label.line}`).toBe(true);
+              const after = label.pos + doc.nodeAt(label.pos)!.nodeSize;
+              expect(block.nodes.some(([open, close]) => (open <= label.pos && label.pos < close) || (
+                open > label.pos && close <= after && doc.nodeAt(open)!.type.name.endsWith("Item")
+                && start !== null && end !== null && open <= start && end <= close
+              )), `block at line ${label.line}`).toBe(true);
             }
           }
           if (map.labels().length) expect(block.nodes.length).toBeGreaterThan(0);
