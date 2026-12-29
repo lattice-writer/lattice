@@ -219,19 +219,6 @@ fn is_tex(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".tex")
 }
 
-/// The name `import_clipboard_image` is given (`clipboardImageFileName`).
-fn image_file_name(mime: &str, now: chrono::DateTime<chrono::Utc>) -> String {
-    let stamp = now.format("%Y-%m-%dT%H-%M-%S");
-    let extension = if mime.contains("jpg") || mime.contains("jpeg") {
-        "jpg"
-    } else if mime.contains("webp") {
-        "webp"
-    } else {
-        "png"
-    };
-    format!("clipboard-{stamp}.{extension}")
-}
-
 /// A file's modification time in milliseconds, so WebKit asks again after
 /// an edit on disk.
 fn revision(path: &Path) -> u128 {
@@ -814,29 +801,6 @@ mod tests {
         assert_eq!(
             changed(&["node_modules/x/README.md", ".github/a.md", "notes/b.md"]),
             Some(Some(vec!["notes/b.md".into()]))
-        );
-    }
-
-    #[test]
-    fn a_pasted_image_is_named_as_the_tauri_app_names_it() {
-        let now = chrono::DateTime::parse_from_rfc3339("2026-11-13T08:09:10.123Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
-        assert_eq!(
-            image_file_name("image/png", now),
-            "clipboard-2026-11-13T08-09-10.png"
-        );
-        assert_eq!(
-            image_file_name("image/jpeg", now),
-            "clipboard-2026-11-13T08-09-10.jpg"
-        );
-        assert_eq!(
-            image_file_name("image/webp", now),
-            "clipboard-2026-11-13T08-09-10.webp"
-        );
-        assert_eq!(
-            image_file_name("", now),
-            "clipboard-2026-11-13T08-09-10.png"
         );
     }
 }

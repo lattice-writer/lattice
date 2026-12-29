@@ -6,7 +6,20 @@
 use gpui::{AppContext as _, Context};
 use serde_json::Value;
 
-use super::{FIGURES, StructuredDocument, image_file_name, is_pdf, text};
+use super::{FIGURES, StructuredDocument, is_pdf, text};
+
+/// The name `import_clipboard_image` is given (`clipboardImageFileName`).
+fn image_file_name(mime: &str, now: chrono::DateTime<chrono::Utc>) -> String {
+    let stamp = now.format("%Y-%m-%dT%H-%M-%S");
+    let extension = if mime.contains("jpg") || mime.contains("jpeg") {
+        "jpg"
+    } else if mime.contains("webp") {
+        "webp"
+    } else {
+        "png"
+    };
+    format!("clipboard-{stamp}.{extension}")
+}
 
 impl StructuredDocument {
     pub(super) fn load_asset(&mut self, id: u64, payload: &Value, cx: &mut Context<Self>) {
@@ -60,5 +73,33 @@ impl StructuredDocument {
             }
             Ok(Value::String(path))
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pasted_image_is_named_as_the_tauri_app_names_it() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-13T08:09:10.123Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert_eq!(
+            image_file_name("image/png", now),
+            "clipboard-2026-11-13T08-09-10.png"
+        );
+        assert_eq!(
+            image_file_name("image/jpeg", now),
+            "clipboard-2026-11-13T08-09-10.jpg"
+        );
+        assert_eq!(
+            image_file_name("image/webp", now),
+            "clipboard-2026-11-13T08-09-10.webp"
+        );
+        assert_eq!(
+            image_file_name("", now),
+            "clipboard-2026-11-13T08-09-10.png"
+        );
     }
 }
