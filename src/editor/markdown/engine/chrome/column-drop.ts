@@ -25,6 +25,8 @@ const INSIDE = 26;
 const OUTSIDE = 4;
 /** A press that has not gone this far sideways is a vertical drag, however near an edge it began (a bullet, a grip). */
 const SIDEWAYS = 16;
+/** A drag this close above a list's foot, at the list's start, means a level in it: half a line. */
+const FOOT = 14;
 
 export type ColumnSlot = { beside: Beside; x: number; top: number; height: number };
 
@@ -48,31 +50,60 @@ function childAtHeight(view: EditorView, parent: PmNode, start: number, y: numbe
   return found;
 }
 
+/** The block at height `y` under an item's own line, which has no sides of its own. */
+function belowLine(view: EditorView, item: PmNode, pos: number, y: number): Box | null {
+  const inner = childAtHeight(view, item, pos + 1, y);
+  return inner && inner.pos > pos + 1 ? inner : null;
+}
+
+/** Whether height `y` is on the first row of a quote, callout or fold, which is the container's own, as its grip is. */
+function onFirstRow(view: EditorView, child: Box, y: number): boolean {
+  if (child.node.type.name === COLUMNS) return false;
+  if (!isList(child.node)) return true;
+  const item = childAtHeight(view, child.node, child.pos + 1, y);
+  return item?.pos === child.pos + 1 && !belowLine(view, item.node, item.pos, y);
+}
+
 /**
  * The blocks holding height `y` that have sides of their own, outermost first:
- * the page's block, then whatever stands inside its list items, quotes,
- * callouts and folds. An item's own line has none: its sides are the list's.
- * A row of columns ends the walk, its columns being what has sides.
+ * the page's block (zoomed into a list item, the item's), then whatever stands
+ * inside its list items, quotes, callouts and folds. An item's own line has
+ * none: its sides are the list's, as a container's first row's are its own. A
+ * row of columns ends the walk, its columns being what has sides.
  */
 function blocksAtHeight(view: EditorView, y: number): Box[] {
   const found: Box[] = [];
-  let block = childAtHeight(view, view.state.doc, 0, y);
+  const zoomed = zoomedPos(view.state);
+  let block = zoomed === null ? childAtHeight(view, view.state.doc, 0, y) : belowLine(view, view.state.doc.nodeAt(zoomed)!, zoomed, y);
   while (block) {
     found.push(block);
     const { node, pos } = block;
     if (isList(node)) {
       const item = childAtHeight(view, node, pos + 1, y);
-      const inner = item && childAtHeight(view, item.node, item.pos + 1, y);
-      block = inner && inner.pos > item.pos + 1 ? inner : null;
-    } else block = isContainer(node) ? childAtHeight(view, node, pos + 1, y) : null;
+      block = item && belowLine(view, item.node, item.pos, y);
+    } else if (isContainer(node)) {
+      const child = childAtHeight(view, node, pos + 1, y);
+      block = child && (child.pos > pos + 1 || !onFirstRow(view, child, y)) ? child : null;
+    } else block = null;
   }
   return found;
 }
 
+/** Whether the drag carries a list or its items, whose level a sideways drag picks. */
+function carriesList(state: EditorState, target: DragTarget): boolean {
+  const carried = carriedBy(state, target);
+  if (carried.kind !== "run") return false;
+  const parent = state.doc.resolve(carried.run.from).parent;
+  return isList(parent) || isList(state.doc.nodeAt(carried.run.from)!);
+}
+
 export function columnSlot(view: EditorView, target: DragTarget, from: number, x: number, y: number, copy: boolean): ColumnSlot | null {
-  if (zoomedPos(view.state) !== null || Math.abs(x - from) < SIDEWAYS) return null;
+  if (Math.abs(x - from) < SIDEWAYS) return null;
+  const rightToLeft = getComputedStyle(view.dom).direction === "rtl";
+  const blocks = blocksAtHeight(view, y);
   // The innermost block whose edge the pointer is at; further out, the edge of what holds it.
-  for (const block of blocksAtHeight(view, y).reverse()) {
+  for (let depth = blocks.length - 1; depth >= 0; depth -= 1) {
+    const block = blocks[depth]!;
     let { pos, rect } = block;
     const { top, height } = block.rect;
     if (block.node.type.name === COLUMNS) {
@@ -85,6 +116,11 @@ export function columnSlot(view: EditorView, target: DragTarget, from: number, x
     const side = x >= rect.left - OUTSIDE && x <= rect.left + inside ? "left"
       : x <= rect.right + OUTSIDE && x >= rect.right - inside ? "right" : null;
     if (!side) continue;
+    // A list's start edge is where a sideways drag picks a level: a list's own items never stand there, and other
+    // blocks not at its foot, where they indent into its last item.
+    const lists = blocks.slice(0, depth + 1).filter((outer) => isList(outer.node));
+    if (lists.length > 0 && side === (rightToLeft ? "right" : "left")
+      && (carriesList(view.state, target) || lists.some((list) => y > list.rect.bottom - FOOT))) return null;
     const beside: Beside = { pos, side };
     if (!moveBeside(view.state, carriedBy(view.state, target), beside, () => null, copy)) return null;
     return { beside, x: side === "left" ? rect.left - 2 : rect.right + 2, top, height };

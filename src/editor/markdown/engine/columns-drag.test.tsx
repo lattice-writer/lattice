@@ -3,9 +3,10 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
+import { zoomTo } from "./list-zoom";
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tauri-apps/api/core")>()), invoke: vi.fn() }));
 
@@ -20,9 +21,9 @@ afterEach(() => {
 const cell = (body: string) => `<td valign="top" width="49%">\n\n${body}\n\n</td>`;
 const rowOf = (left: string, right: string) => `<table><tr>\n${cell(left)}\n${cell(right)}\n</tr></table>`;
 
-function renderEditor(text: string) {
+function renderEditor(text: string, listFolds?: { folds: []; onChange: () => void; onZoom: () => void }) {
   const onChange = vi.fn((_markdown: string, _previous: string) => true);
-  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />);
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} listFolds={listFolds} />);
   return onChange;
 }
 
@@ -100,5 +101,62 @@ describe("blocks side by side", () => {
     const row = rowOf("inner", "![a](a.png)").split("\n").map((line) => (line ? `  ${line}` : "")).join("\n");
     await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(`- item\n\n${row}`));
   });
-});
 
+  // The plan: an outer edge takes the whole of a quote, whose first row is the quote's own, as its grip is.
+  it("stands a picture beside a whole quote at its first row, not inside it", async () => {
+    const onChange = renderEditor("> quoted\n\n![a](a.png)");
+    await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-frame")).toHaveLength(1));
+    place([...surface().children]);
+    setRect(surface().querySelector("blockquote > p")!, new DOMRect(120, 100, 380, 28));
+    const picture = surface().querySelector(".lx-md-image-frame")!;
+    setRect(picture, new DOMRect(100, 220, 100, 100));
+    drag(picture, [150, 270], [495, 110]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(rowOf("> quoted", "![a](a.png)")));
+  });
+
+  // R-CHR-5 and the plan: dragging a list item sideways picks its level; it never makes columns of a list.
+  it("brings a nested item out by its bullet's level, not into a column beside its list", async () => {
+    const onChange = renderEditor("- one\n  - two");
+    await waitFor(() => expect(surface().querySelectorAll("li")).toHaveLength(2));
+    place([surface().querySelector("ul")!]);
+    const [outer, inner] = [...surface().querySelectorAll("li")];
+    setRect(outer!, new DOMRect(120, 100, 380, 100));
+    setRect(outer!.querySelector("p")!, new DOMRect(120, 100, 380, 28));
+    setRect(inner!.parentElement!, new DOMRect(150, 140, 350, 28));
+    setRect(inner!, new DOMRect(150, 140, 350, 28));
+    setRect(inner!.querySelector("p")!, new DOMRect(150, 140, 350, 28));
+    fireEvent.mouseMove(surface(), { clientX: 200, clientY: 154 });
+    drag(await screen.findByRole("button", { name: /^Select/ }), [130, 154], [105, 154]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("- one\n- two"));
+  });
+
+  it("indents a paragraph into a list at its foot, not into a column beside it", async () => {
+    renderEditor("- item\n\nMoved");
+    await waitFor(() => expect(surface().querySelectorAll("li")).toHaveLength(1));
+    place([...surface().children]);
+    setRect(surface().children[0]!, new DOMRect(100, 100, 400, 28));
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(130, 100, 370, 28));
+    setRect(item.querySelector("p")!, new DOMRect(130, 100, 370, 28));
+    setRect(surface().children[1]!, new DOMRect(100, 140, 400, 28));
+    fireEvent.mouseMove(surface(), { clientX: 300, clientY: 154 });
+    drag(await screen.findByRole("button", { name: "Select block" }), [60, 154], [125, 124]);
+    expect(surface().querySelector(".lx-md-column")).toBeNull();
+    expect(surface().editor.state.doc.child(0).child(0).textContent).toBe("itemMoved");
+  });
+
+  // LATT-970: "任何一块…拖到另一块的左右边，就左右分栏", a zoomed page included.
+  it("stands two blocks side by side inside the item the page is zoomed into", async () => {
+    const onChange = renderEditor("- top\n\n  first\n\n  second", { folds: [], onChange: vi.fn(), onZoom: vi.fn() });
+    await waitFor(() => expect(surface().querySelectorAll("li p")).toHaveLength(3));
+    act(() => { zoomTo(surface().editor.view, 1); });
+    place([surface().querySelector("ul")!]);
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(120, 100, 380, 108));
+    [...item.querySelectorAll("p")].forEach((line, index) => setRect(line, new DOMRect(130, 100 + index * 40, 370, 28)));
+    fireEvent.mouseMove(surface(), { clientX: 300, clientY: 194 });
+    drag(await screen.findByRole("button", { name: "Select block" }), [60, 194], [495, 154]);
+    const row = rowOf("first", "second").split("\n").map((line) => (line ? `  ${line}` : "")).join("\n");
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(`- top\n\n${row}`));
+  });
+});

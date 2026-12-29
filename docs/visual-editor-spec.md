@@ -1441,7 +1441,9 @@ Only that shape, every cell with a percentage width, is read as one; any other t
 `valign="top"` keeps a short column at the top on GitHub, which draws the table with its borders.
 - Dragging a block (paragraph, heading, list or list items, table, code, formula, quote, callout, fold or HTML) to the left or right edge of another block, or of a column, draws an upright drop line, and the release stands the two side by side or adds a column.
   A block's middle still means a place above or below, and so does a drag that has not yet gone 16 px sideways from its press.
-  A block inside a list item, quote, callout or fold, other than an item's own line, has sides of its own, and only that block joins the dropped one; the edge further out, of the list or the quote, takes the whole of it.
+  A block inside a list item, quote, callout or fold has sides of its own, and only that block joins the dropped one; the edge further out, of the list, takes the whole of it.
+  An item's own line has the list's sides, and the first row of a quote, callout or fold has the container's, as their grips do.
+- A list's start edge is where a sideways drag picks a level (R-CHR-5), so list items never stand there, and no other block does within half a line of the list's foot.
   A fifth column does not fit, a row holding only pictures and pages takes no fifth of them, and a row, a footnote, front matter, a link reference definition and an HTML block with half a table's tags stay out of columns.
 - A move rewrites no block but the one moved: a block that gains or leaves a column is written from the bytes it was read from.
 - Every block in a column shows its own grip and can be dragged to another column, elsewhere in the row or onto a line of its own.

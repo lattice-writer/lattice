@@ -155,6 +155,10 @@ function parted(doc: PmNode): boolean {
 
 const ALIGNED = "| table    | b |\n| -------- | - |\n| one      | 2 |";
 
+/** `markdown` without the markers and indents of the quotes and list items around its lines. */
+const bare = (markdown: string) => markdown.replace(/^(?:> ?| {2})+/gm, "");
+const inside = (prefix: string, text: string) => text.split("\n").map((line) => `${prefix}${line}`).join("\n");
+
 const DOCS = [
   "alpha\n\n- bravo\n- charlie\n\ndelta",
   `${rowOf([cell(49, "alpha"), cell(49, "bravo\n\ncharlie")])}\n\ndelta`,
@@ -164,6 +168,9 @@ const DOCS = [
   `${ALIGNED}\n\nalpha\n\nbravo`,
   "> alpha\n>\n> bravo\n\n- charlie\n\n  delta\n\necho",
   "![alpha](alpha.png)\n\n![bravo](bravo.png)\n\ncharlie",
+  `- alpha\n\n${inside("  ", ALIGNED)}\n\nbravo\n\ncharlie`,
+  `> alpha\n>\n${inside("> ", ALIGNED)}\n\nbravo`,
+  `${rowOf([cell(49, `- alpha\n\n${inside("  ", ALIGNED)}`), cell(49, "bravo")])}\n\ncharlie`,
 ];
 
 /** How often each word of `text` stands in `markdown`: a picture's name stays twice over, however it is written. */
@@ -200,6 +207,8 @@ describe("moving blocks beside one another", () => {
           || counts(markdown, text).join() !== counts(text, text).join()
           // "移动一块，除了那一块和它前后的空行，别的字节都不变": the hand-aligned table, wherever it went or stayed.
           || (text.startsWith(ALIGNED) && !markdown.includes(ALIGNED))
+          // Where a row is or was, a table inside a list item or quote keeps its padding behind their markers.
+          || (bare(text).includes(ALIGNED) && rows(state.doc).length + rows(after).length > 0 && !bare(markdown).includes(ALIGNED))
         ) wrong.push({ text, markdown });
       }
     }

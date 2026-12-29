@@ -28,7 +28,7 @@ export type SerializeOptions = {
   authoredSpacing?: boolean;
   /** An edited component's body with its unchanged blocks in their own bytes, or null where it cannot be written so. */
   keptBody?: (component: PmNode) => string | null;
-  /** The bytes a block moved into or out of a column is written from (columns-kept.ts). */
+  /** The bytes a block beside a move into or out of a column is written from (columns-kept.ts). */
   kept?: KeptSource;
 };
 
@@ -40,13 +40,13 @@ const MALFORMED_SPANS = "Cannot serialize malformed table spans";
 
 /** Top-level nodes as an mdast root. Empty paragraphs have no Markdown and are dropped. */
 export function documentToMarkdownTree(nodes: readonly PmNode[], options: SerializeOptions = {}): MdNode {
-  return { type: "root", children: blocks(nodes, options, false) };
+  return { type: "root", children: blocks(nodes, options) };
 }
 
-/** `inColumn` is given for the page's own blocks and a column's, which may be written from their kept bytes. */
-function blocks(nodes: readonly PmNode[], options: SerializeOptions, inColumn?: boolean): MdNode[] {
+/** `head` is a list item's first line, which stays a paragraph: the item's box is written only before one. */
+function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNode | null): MdNode[] {
   return nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0)).map((node) => {
-    const source = inColumn === undefined ? null : options.kept?.(node, inColumn) ?? null;
+    const source = node === head ? null : options.kept?.(node) ?? null;
     return source === null ? block(node, options) : spaced(node, { type: "html", value: source }, options);
   });
 }
@@ -117,7 +117,7 @@ function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
 }
 
 function listItem(node: PmNode, options: SerializeOptions): MdNode {
-  const children = blocks(node.children, options);
+  const children = blocks(node.children, options, node.firstChild);
   if (node.type.name !== "taskItem") return { type: "listItem", spread: Boolean(node.attrs.spread), checked: null, children };
   const uppercase = node.attrs.marker === UPPERCASE_CHECK && node.attrs.checked;
   if (node.firstChild?.childCount === 0) {
@@ -187,7 +187,7 @@ function column(node: PmNode, options: SerializeOptions): MdNode {
   const tags = { type: "latticeComponent", open: cellOpen(Number(node.attrs.width)), close: CELL_CLOSE };
   const inner = node.attrs.inner as string | null;
   if (inner != null && node.attrs.bodyKey === semanticKey(node.children)) return { ...tags, inner };
-  return { ...tags, lead: "\n\n", trail: "\n\n", children: blocks(node.children, options, true) };
+  return { ...tags, lead: "\n\n", trail: "\n\n", children: blocks(node.children, options) };
 }
 
 /**

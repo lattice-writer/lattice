@@ -16,7 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
-import { keptSources } from "./columns-kept";
+import { holdsRow, keptSources } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
@@ -496,7 +496,10 @@ function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: Markdo
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
   const keptBody = (component: PmNode) => spliceBody(component, baseline);
-  const kept = keptSources(baseline.entries, (inner) => parseBlocks(inner, schema, context, false, baseline.options).entries);
+  // Only where a row of columns is, or was, is a block written from the bytes it was read from.
+  const kept = nodes.some(holdsRow) || baseline.entries.some((entry) => holdsRow(entry.node))
+    ? keptSources(baseline.entries, (body) => parseBlocks(body, schema, context, false, baseline.options).entries)
+    : undefined;
   // Component bodies spliced from their own bytes first; then authored blank lines, which an edit can leave too few of.
   // A column's kept bytes are given up only where the run would not read back with them.
   const spacings = [["literal", true, true], ["literal", true, false], ["literal", false, false]] as const;
