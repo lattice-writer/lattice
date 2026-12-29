@@ -79,8 +79,9 @@ function onWords(doc: PmNode, map: SourceMap, change: LocalChange, offset: numbe
     if (map.positionToOffset(start) !== from || map.positionToOffset(end, "before") !== to) return null;
     if (!doc.resolve(start).sameParent(doc.resolve(end))) return null;
   } else {
-    start = end = map.offsetToPosition(from);
+    start = map.offsetToPosition(from);
     if (start == null || (map.positionToOffset(start) !== from && map.positionToOffset(start, "before") !== from)) return null;
+    end = start;
   }
   const $start = doc.resolve(start);
   if (!$start.parent.isTextblock || drawnInstead($start.parent)) return null;
@@ -162,8 +163,12 @@ export function placeLocalChanges(
     let at: number | null = null;
     for (const index of group.unplaced) {
       const change = changes[index]!;
-      const from = change.from - offset;
-      const to = change.to - offset;
+      // The blank space at either end of new words belongs to no block: a list
+      // item added with its line break is that item's change, not the list's.
+      const words = change.added.trim();
+      const lead = words ? change.added.indexOf(words) : 0;
+      const from = change.from + lead - offset;
+      const to = words ? from + words.length : change.to - offset;
       // Front matter, which the editor never shows: its label heads the document.
       if (from < 0) at = 0;
       if (to < 0 || (from < 0 && to === 0)) continue;

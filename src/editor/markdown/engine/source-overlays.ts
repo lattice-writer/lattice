@@ -190,7 +190,7 @@ export function buildLocalOverlays(doc: PmNode, map: SourceMap | null, review: L
   const decorations: Decoration[] = [];
   for (const mark of words) {
     const id = localId(review.version, [mark.index]);
-    const change: TrackedChange = { id, position: mark.from, text: mark.removed, deletion: true, own: true, hue: 0 };
+    const change: TrackedChange = { id, position: mark.from, text: mark.removed, deletion: true, userId: null, timestamp: null, own: true, hue: 0 };
     if (mark.removed) decorations.push(removedWords(mark.from, change, { current: false, paired: mark.to > mark.from }));
     if (mark.to > mark.from) {
       decorations.push(...insertedWords(doc, mark.from, mark.to, { ...change, text: mark.added, deletion: false }, Boolean(mark.removed)));

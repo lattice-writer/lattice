@@ -273,10 +273,15 @@ export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHo
         </span>
         {local.block ? (
           <span className="lx-md-change-lines">
-            <span className="lx-md-change-side">{t`Before`}</span>
-            <span className="lx-md-change-source lx-change is-delete lx-change-start lx-change-end">{local.before}</span>
-            <span className="lx-md-change-side">{t`After`}</span>
-            <span className="lx-md-change-source lx-change is-insert lx-change-start lx-change-end">{local.after}</span>
+            {/* Lines added or removed whole have no other side to show. */}
+            {local.before && <>
+              <span className="lx-md-change-side">{t`Before`}</span>
+              <span className="lx-md-change-source lx-change is-delete lx-change-start lx-change-end">{local.before}</span>
+            </>}
+            {local.after && <>
+              <span className="lx-md-change-side">{t`After`}</span>
+              <span className="lx-md-change-source lx-change is-insert lx-change-start lx-change-end">{local.after}</span>
+            </>}
           </span>
         ) : (
           <span className="lx-change-drawn">
