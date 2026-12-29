@@ -188,8 +188,8 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
         >
           {lone
             ? (
-              <div className="lx-md-lone-picture" style={{ width: lone.attrs?.width ?? undefined }}>
-                <RowImage item={{ tag: "img", source: source.trim(), from: 0, width: 0 }} editable={false} onChange={() => {}} />
+              <div className="lx-md-lone-picture" data-sized={lone.attrs?.width != null || undefined} style={{ width: lone.attrs?.width ?? undefined }}>
+                <RowImage item={{ tag: "img", source: source.trim(), from: 0, width: 0 }} editable={false} sized={lone.attrs?.width != null} onChange={() => {}} />
               </div>
             )
             : iframe

@@ -34,7 +34,8 @@ function ratioOf(item: HTMLElement | null | undefined): number | null {
   return image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : null;
 }
 
-export function RowImage({ item, editable, onChange }: { item: RowItem; editable: boolean; onChange: (source: string) => void }) {
+/** `sized` is false only for a picture alone that states no width, which is drawn at its own size. */
+export function RowImage({ item, editable, sized = true, onChange }: { item: RowItem; editable: boolean; sized?: boolean; onChange: (source: string) => void }) {
   const { t } = useLingui();
   const tag = element(item.source);
   const authored = tag?.getAttribute("src") ?? "";
@@ -46,9 +47,9 @@ export function RowImage({ item, editable, onChange }: { item: RowItem; editable
   const image = useProjectImage(safe && authored ? authored : undefined, nearViewport);
   const [loaded, markLoaded] = useReducer(() => true, false);
   const missing = !safe || !authored || image.targetExistence === "missing" || unread(authored, image.src);
-  const reserved = image.naturalSize ? reservedBox(image.naturalSize, true) : undefined;
+  const reserved = image.naturalSize ? reservedBox(image.naturalSize, sized) : undefined;
   return (
-    <span className="lx-md-image" data-image-size="authored">
+    <span className="lx-md-image" data-image-size={sized ? "authored" : "auto"}>
       <span ref={viewportRef} className="lx-md-image-frame">
         {missing
           ? (

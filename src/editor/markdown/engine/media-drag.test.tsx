@@ -18,9 +18,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderEditor(text: string) {
+function renderEditor(text: string, onLoadAsset?: (path: string) => Promise<string | null>) {
   const onChange = vi.fn((_markdown: string, _previous: string) => true);
-  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />);
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onLoadAsset={onLoadAsset} onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />);
   return onChange;
 }
 
@@ -157,18 +157,23 @@ describe("pictures side by side", () => {
 
   // The approved plan: the picture left of a row "变回单张，还能拖". Edited in source, it stays HTML until the file is read again.
   it("joins a picture to the one left after a row's source is edited down to it, level with its shape", async () => {
-    const onChange = renderEditor(`${rowOf(["a", 49], ["b", 49])}\n\n![c](c.png)`);
+    // A row reads a project file through the host, and draws a placeholder with no shape when there is none.
+    const onChange = renderEditor(`${rowOf(["a", 49], ["b", 49])}\n\n![c](c.png)`, async () => "data:image/png;base64,iVBORw0KGgo=");
     await place(3);
     const { editor } = surface() as HTMLElement & { editor: Editor };
     act(() => void editor.commands.deleteRange({ from: 1 + tag("a", 49).length, to: 1 + rowOf(["a", 49], ["b", 49]).length }));
     expect(await written(onChange, 1)).toBe(`${tag("a", 49)}\n\n![c](c.png)`);
     await place(2);
-    const shape = (name: string, width: number) => {
-      const image = picture(name).querySelector("img")!;
+    const shape = async (name: string, width: number) => {
+      const image = await waitFor(() => {
+        const found = picture(name).querySelector("img");
+        expect(found).not.toBeNull();
+        return found!;
+      });
       Object.defineProperties(image, { naturalWidth: { value: width }, naturalHeight: { value: 100 } });
     };
-    shape("a", 100);
-    shape("c", 200);
+    await shape("a", 100);
+    await shape("c", 200);
     drag(picture("c"), 495, 150);
     // 98% of the line, one third and two thirds.
     expect(await written(onChange, 2)).toBe(rowOf(["a", 33], ["c", 65]));
@@ -182,6 +187,19 @@ describe("pictures side by side", () => {
     const { editor } = surface() as HTMLElement & { editor: Editor };
     act(() => void editor.commands.deleteRange({ from: 1 + two.length, to: editor.state.doc.firstChild!.nodeSize - 1 }));
     await waitFor(() => expect([...surface().querySelectorAll("img")].map((image) => image.getAttribute("src"))).toEqual(["https://example.com/a.png"]));
+  });
+
+  // R-BLK-3: a picture with no width of its own is drawn at its own size, not across the line.
+  it("draws the one picture left without a width at its own size", async () => {
+    const two = tag("a", 49);
+    renderEditor(rowOf(["a", 49], ["b", 49]));
+    await place(2);
+    const { editor } = surface() as HTMLElement & { editor: Editor };
+    act(() => void editor.commands.deleteRange({ from: 1 + two.length, to: editor.state.doc.firstChild!.nodeSize - 1 }));
+    const width = ' width="49%"';
+    act(() => void editor.commands.deleteRange({ from: 1 + two.indexOf(width), to: 1 + two.indexOf(width) + width.length }));
+    await waitFor(() => expect(surface().querySelector(".lx-md-lone-picture .lx-md-image")?.getAttribute("data-image-size")).toBe("auto"));
+    expect(surface().querySelector(".lx-md-lone-picture[data-sized]")).toBeNull();
   });
 
   // "拖动细条只改左右两个的宽度…双击回到一样高".

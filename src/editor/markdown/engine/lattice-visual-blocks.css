@@ -769,9 +769,10 @@
 /* A row is pictures on the line, not a block of source: no box, so its shares are of the text column. */
 .lx-md-editor .lx-md-raw[data-row] { padding: 0; border: 0; background: none; margin-block: var(--space-3) var(--lx-md-flow); }
 .lx-md-editor .lx-md-row-item { position: relative; flex: 0 1 auto; min-width: 0; container-type: inline-size; }
-.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture) .lx-md-image,
-.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture) .lx-md-image-frame { display: block; width: 100%; }
-.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture) [data-rmiz] { display: block; }
+.lx-md-editor .lx-md-lone-picture { max-width: 100%; }
+.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture[data-sized]) .lx-md-image,
+.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture[data-sized]) .lx-md-image-frame { display: block; width: 100%; }
+.lx-md-editor :is(.lx-md-row-item, .lx-md-lone-picture[data-sized]) [data-rmiz] { display: block; }
 /* A thin line as tall as the row, inside a wider strip that takes the press. */
 .lx-md-editor .lx-md-row-bar { position: relative; flex: 0 0 auto; align-self: stretch; }
 .lx-md-editor .lx-md-row-bar[role="separator"] { cursor: ew-resize; touch-action: none; }

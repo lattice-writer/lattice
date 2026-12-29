@@ -1454,6 +1454,7 @@ A row that opens with a picture and holds a tag written over several lines is wr
   Where no item has an "Edit HTML" button (pictures alone, or a read-only view), the row has one.
   In an item too narrow for both, the buttons stand under the grip.
 - A tag that no longer makes a row and has a percentage width is drawn at that share of the line, for a source a row may load.
+  A block edited down to one `<img>` is drawn as that picture alone, network addresses included, at its own size where it states no width.
 - A drag given up because the document changed under it moves nothing.
 - With ⌥ held at the release (R-CHR-5) the source stays and a copy joins a row, lands in another place of its own or stands alone; a row of four takes no copy.
 - Each drop, drag of a line and resize is one undo step.
