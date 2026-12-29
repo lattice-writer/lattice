@@ -20,6 +20,7 @@ use crate::notices::{self, Notice};
 mod cards;
 mod count;
 mod keys;
+mod page;
 
 gpui::actions!(
     lattice,
@@ -43,6 +44,8 @@ pub(crate) struct Session {
     /// The source stands in for a visual view or preview while drafting.
     source_only: bool,
     page_caret: Option<(u32, u32)>,
+    /// The LaTeX page has a composition under way.
+    page_composing: bool,
 }
 
 #[derive(Default)]
@@ -128,6 +131,7 @@ impl EditorPanel {
             focus,
         };
         self.clear_the_caret_line(window, cx);
+        self.clear_the_page_caret_line(cx);
         cx.notify();
     }
 
@@ -167,10 +171,13 @@ impl EditorPanel {
         if !self.can_draft(cx) {
             return;
         }
-        // The source takes a visual view's place, at the page's caret, before
-        // the gate reads it.
+        // A `.tex` file's Visual page drafts in place. Elsewhere the source
+        // takes a visual view's place, at the page's caret, before the gate
+        // reads it.
         let at = self.page_caret(cx);
-        self.draft_session.source_only = true;
+        let on_page = self.shows_latex_visual(cx);
+        self.draft_session.source_only = !on_page;
+        self.draft_session.page_composing = false;
         self.sync_latex_view(window, cx);
         let came_from = self
             .views
@@ -195,7 +202,7 @@ impl EditorPanel {
             .update(cx, |lattice, cx| lattice.start_draft(file, window, cx));
         // Conflict choices show only where the file can be edited.
         self.paint_conflicts(cx);
-        window.focus(&self.editor.focus_handle(cx), cx);
+        self.focus_writing(window, cx);
         let tick = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
@@ -223,13 +230,16 @@ impl EditorPanel {
         });
         // Vim starts in insert mode. The editor has to be drawn before it
         // can take the action.
-        cx.on_next_frame(window, |this, window, cx| {
-            if let Some(gate) = this.draft_gate(cx)
-                && !gate.update(cx, |gate, cx| gate.takes_input(window, cx))
-            {
-                window.dispatch_action(Box::new(vim::SwitchToInsertMode), cx);
-            }
-        });
+        if !on_page {
+            cx.on_next_frame(window, |this, window, cx| {
+                if let Some(gate) = this.draft_gate(cx)
+                    && !gate.update(cx, |gate, cx| gate.takes_input(window, cx))
+                {
+                    window.dispatch_action(Box::new(vim::SwitchToInsertMode), cx);
+                }
+            });
+        }
+        self.forward_latex_draft(cx);
         cx.emit(EditorPanelEvent::Drafting);
         cx.notify();
     }
@@ -294,13 +304,15 @@ impl EditorPanel {
         };
         let composing = gate.update(cx, |gate, cx| gate.composing(window, cx));
         let focused = self.editor.focus_handle(cx).is_focused(window);
+        // A page's composition is let finish while the page is up.
+        let page_composing = self.draft_session.page_composing && self.shows_latex_visual(cx);
         let dirty = self.is_dirty(cx);
         let State::Running(running) = &mut self.draft_session.state else {
             return;
         };
         // A composition under way is let finish; one left behind in another
         // file is committed by the end.
-        if running.time_up() && !(composing && focused) {
+        if running.time_up() && !(composing && focused) && !page_composing {
             self.end_draft(true, window, cx);
             return;
         }
@@ -308,7 +320,7 @@ impl EditorPanel {
         if std::mem::replace(&mut running.shown, second) != second {
             cx.notify();
         }
-        if dirty && !composing && running.saved.elapsed() >= SAVE_EVERY {
+        if dirty && !composing && !page_composing && running.saved.elapsed() >= SAVE_EVERY {
             running.saved = Instant::now();
             self.save(cx).detach();
         }
@@ -343,6 +355,7 @@ impl EditorPanel {
         self.paint_conflicts(cx);
         self.draft_session.source_only = false;
         self.sync_latex_view(window, cx);
+        self.forward_latex_draft(cx);
         if let Some(view) = running.came_from {
             self.set_document_view(view, window, cx);
         }

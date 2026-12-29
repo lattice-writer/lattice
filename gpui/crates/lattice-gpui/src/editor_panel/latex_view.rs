@@ -154,6 +154,7 @@ impl EditorPanel {
             }
             document.set_shown(active, cx);
         });
+        self.forward_latex_draft(cx);
         if switched || self.latex.drawn.is_none() {
             let line = self.cursor.0;
             if visual {
@@ -198,6 +199,7 @@ impl EditorPanel {
             let text = self.buffer.read(cx).text();
             document.update(cx, |document, cx| document.set_source(text, cx));
         }
+        self.forward_latex_draft(cx);
     }
 
     /// What the Visual view reads beside the text: the manuscript's root

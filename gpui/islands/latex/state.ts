@@ -50,6 +50,8 @@ export type LatexOpen = {
   outline: Outline | null;
   annotations: Annotations | null;
   presence?: PresenceCursor[];
+  /** A running draft's writing point and the file's length then, both UTF-16. */
+  draft?: { point: number; length: number } | null;
   overleaf?: OverleafReview | null;
   /** The library and the citation reasons, for the citation cards (`citations.ts`). */
   library?: CitationLibrary | null;

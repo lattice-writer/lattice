@@ -100,8 +100,20 @@ impl EditorPanel {
             return;
         };
         match event {
-            MarkdownEvent::Edit { base, source, join } => {
-                self.take_markdown_edit(document, base, source, *join, window, cx)
+            MarkdownEvent::Edit {
+                base,
+                source,
+                join,
+                draft,
+            } => {
+                if self.drafting(cx) {
+                    self.take_draft_page_edit(document, base, source, draft.as_ref(), window, cx)
+                } else {
+                    self.take_markdown_edit(document, base, source, *join, window, cx)
+                }
+            }
+            MarkdownEvent::Undo | MarkdownEvent::Redo if self.drafting(cx) => {
+                self.page_draft_refused("undo", cx)
             }
             MarkdownEvent::Undo => self
                 .editor

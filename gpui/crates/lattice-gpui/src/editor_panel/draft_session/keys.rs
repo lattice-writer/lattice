@@ -161,10 +161,14 @@ impl EditorPanel {
             return;
         }
         cx.stop_propagation();
-        let State::Running(running) = &mut self.draft_session.state else {
-            return;
-        };
         if let Some(refused) = refused {
+            self.say_refused(refused, cx);
+        }
+    }
+
+    /// Say in the status bar why a key did nothing.
+    pub(super) fn say_refused(&mut self, refused: Refused, cx: &mut Context<Self>) {
+        if let State::Running(running) = &mut self.draft_session.state {
             let fade = cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(NOTICE).await;
                 this.update(cx, |this, cx| {

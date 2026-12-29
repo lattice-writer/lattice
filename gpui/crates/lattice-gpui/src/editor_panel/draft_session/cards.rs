@@ -256,7 +256,7 @@ impl EditorPanel {
             cx.notify();
         }
         // The press moved the keyboard off the text.
-        window.focus(&gpui::Focusable::focus_handle(&self.editor, cx), cx);
+        self.focus_writing(window, cx);
     }
 }
 

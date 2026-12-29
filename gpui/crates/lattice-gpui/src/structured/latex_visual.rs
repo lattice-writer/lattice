@@ -97,6 +97,11 @@ pub enum LatexEvent {
     },
     /// The page's caret, as a UTF-16 offset into the file.
     Caret(usize),
+    /// A key in the page did nothing because of a running draft: `"delete"`,
+    /// `"cut"` or `"undo"`.
+    DraftRefused(String),
+    /// A composition started or ended in the page during a draft.
+    DraftComposing(bool),
     /// A note's gutter pin: open it in the Annotations panel.
     OpenAnnotation(String),
     /// A note's card: resolve it.
@@ -166,6 +171,8 @@ pub(super) struct LatexSession {
     library: Value,
     /// `{ reasons, author }`: the project's citation reasons and who files one.
     reasons: Value,
+    /// `{ point, length }` of a running draft, null without one.
+    draft: Value,
     /// Bumped by every read of the unused symbols, so a slow one is dropped.
     unused_generation: u64,
 }
@@ -271,6 +278,7 @@ impl StructuredDocument {
             overleaf: Value::Null,
             library: Value::Null,
             reasons: Value::Null,
+            draft: Value::Null,
             unused_generation: 0,
         });
         let texlab = project.read(cx).texlab().clone();
@@ -372,6 +380,17 @@ impl StructuredDocument {
         self.set_latex_value(review, "tex:overleaf", |session| &mut session.overleaf, cx);
     }
 
+    /// Where a running draft writes, `{ point, length }` of the file in
+    /// UTF-16 units, or null once it ends.
+    pub fn set_draft(&mut self, draft: Value, cx: &mut Context<Self>) {
+        self.set_latex_value(draft, "tex:draft", |session| &mut session.draft, cx);
+    }
+
+    /// The start card is up over the page.
+    pub fn clear_draft_card(&mut self, cx: &mut Context<Self>) {
+        self.post("tex:draft-card", json!({}), cx);
+    }
+
     /// The library as the citation cards read it: `{ papers, openable,
     /// revision }` (`gpui/islands/latex/citations.ts`).
     pub fn set_citation_library(&mut self, library: Value, cx: &mut Context<Self>) {
@@ -446,6 +465,10 @@ impl StructuredDocument {
             },
             "tex:caret" => LatexEvent::Caret(
                 payload.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize,
+            ),
+            "tex:draft-refused" => LatexEvent::DraftRefused(text("kind")),
+            "tex:draft-composing" => LatexEvent::DraftComposing(
+                payload.get("composing").and_then(Value::as_bool) == Some(true),
             ),
             "tex:open-annotation" => LatexEvent::OpenAnnotation(text("id")),
             "tex:resolve-annotation" => LatexEvent::ResolveAnnotation(text("id")),
@@ -588,6 +611,7 @@ impl StructuredDocument {
         payload["overleaf"] = session.overleaf.clone();
         payload["library"] = session.library.clone();
         payload["reasons"] = session.reasons.clone();
+        payload["draft"] = session.draft.clone();
         payload["texlab"] = json!(TexlabService::available());
     }
 

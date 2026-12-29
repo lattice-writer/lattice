@@ -196,6 +196,51 @@ impl DraftGate {
         self.held = held;
     }
 
+    /// The Visual page's writing: `text`, in place of `replaced` (the letter a
+    /// held key's accent takes over, else nothing) just before the writing
+    /// point, made by `edit` with the editor unlocked. The hidden editor may be
+    /// in Vim's normal mode, which the page knows nothing of.
+    pub fn write_from_page(
+        &mut self,
+        text: &str,
+        replaced: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        edit: impl FnOnce(&mut Editor, Range<usize>, &mut Window, &mut Context<Editor>),
+    ) -> bool {
+        self.unmark_text(window, cx);
+        if !replaced.is_empty()
+            && (replaced.chars().count() != 1 || !self.written.ends_with(replaced))
+        {
+            return false;
+        }
+        let point = self.point(cx);
+        let range = point.saturating_sub(replaced.len())..point;
+        let now = self.buffer.read(cx).snapshot();
+        if !now
+            .text_for_range(range.clone())
+            .flat_map(str::bytes)
+            .eq(replaced.bytes())
+        {
+            return false;
+        }
+        self.buffer.update(cx, |buffer, _| {
+            buffer.finalize_last_transaction();
+        });
+        self.place_caret(point, window, cx);
+        let at = range.clone();
+        let kept = self.write(range, window, cx, |editor, window, cx| {
+            edit(editor, at, window, cx)
+        });
+        if kept {
+            if !replaced.is_empty() {
+                self.written.pop();
+            }
+            self.written.push_str(text);
+        }
+        kept
+    }
+
     /// The writing point, as a buffer offset.
     pub fn point(&self, cx: &gpui::App) -> usize {
         language::ToOffset::to_offset(&self.point, &self.buffer.read(cx).snapshot())
@@ -595,6 +640,32 @@ impl EntityInputHandler for DraftGate {
     }
 }
 
+/// What a page's edit wrote while drafting: `source` must be `base` with text
+/// put in at `at` (a UTF-16 offset of `base`), in place of `replaced` just
+/// before it, so that everything before stays at the start and everything after
+/// at the end. `None` for any other change.
+pub fn page_insertion<'a>(
+    base: &str,
+    source: &'a str,
+    at: usize,
+    replaced: &str,
+) -> Option<&'a str> {
+    let mut units = 0;
+    let end = base
+        .char_indices()
+        .map(|(index, c)| (index, c.len_utf16()))
+        .chain([(base.len(), 0)])
+        .find_map(|(index, width)| {
+            let found = (units >= at).then_some((index, units));
+            units += width;
+            found
+        })
+        .filter(|(_, units)| *units == at)?
+        .0;
+    let before = base[..end].strip_suffix(replaced)?;
+    source.strip_prefix(before)?.strip_suffix(&base[end..])
+}
+
 /// Painted after the editor, over the same bounds, so these are the handlers
 /// the frame keeps: the gate takes the platform's text input, and a press held
 /// on selected text never becomes a drag, which would move it past read-only.
@@ -665,4 +736,45 @@ fn surroundings_kept(
     };
     same(0..replaced.start, 0..replaced.start)
         && same(replaced.end..before.len(), after.len() - tail..after.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page_insertion;
+
+    /// LATT-997 spec 21: the owner takes a page's new source only when it
+    /// starts with the text before the writing point and ends with the text
+    /// after it. Every edit of a small text, at every point, against the rule
+    /// worked out on characters.
+    #[test]
+    fn a_page_edit_is_taken_only_as_an_insertion_at_the_writing_point() {
+        let base: Vec<char> = "a中a😀a".chars().collect();
+        let text = |chars: &[char]| chars.iter().collect::<String>();
+        for point in 0..=base.len() {
+            let at: usize = base[..point].iter().map(|c| c.len_utf16()).sum();
+            for from in 0..=base.len() {
+                for to in from..=base.len() {
+                    for insert in ["", "a", "中", "😀a"] {
+                        let source =
+                            format!("{}{insert}{}", text(&base[..from]), text(&base[to..]));
+                        let taken = page_insertion(&text(&base), &source, at, "");
+                        let expected = source.starts_with(&text(&base[..point]))
+                            && source[text(&base[..point]).len()..]
+                                .ends_with(&text(&base[point..]));
+                        assert_eq!(taken.is_some(), expected, "{point} {from}..{to} {insert}");
+                        if let Some(taken) = taken {
+                            let rebuilt =
+                                format!("{}{taken}{}", text(&base[..point]), text(&base[point..]));
+                            assert_eq!(rebuilt, source);
+                        }
+                    }
+                }
+            }
+        }
+        // Spec 14: a held key swaps the letter just typed for an accented one.
+        assert_eq!(page_insertion("cafe.", "café.", 4, "e"), Some("é"));
+        assert_eq!(page_insertion("cafe.", "café.", 4, "f"), None);
+        // Inside an emoji's two UTF-16 units is no place in the text.
+        assert_eq!(page_insertion("😀", "x😀", 1, ""), None);
+    }
 }

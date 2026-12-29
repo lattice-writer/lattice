@@ -132,6 +132,8 @@ impl EditorPanel {
                 line: *line,
             }),
             LatexEvent::Caret(offset) => self.mirror_caret(*offset, window, cx),
+            LatexEvent::DraftRefused(kind) => self.page_draft_refused(kind, cx),
+            LatexEvent::DraftComposing(composing) => self.page_draft_composing(*composing),
             LatexEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
                 AnnotationRequest::Open(id.clone()),
             )),
@@ -269,6 +271,7 @@ impl EditorPanel {
     /// Everything the Visual page shows beside its text that comes from the
     /// window's own state: sent once it is made, and when each changes.
     pub(super) fn forward_latex_review(&mut self, cx: &mut Context<Self>) {
+        self.forward_latex_draft(cx);
         self.forward_latex_annotations(cx);
         self.forward_latex_presence(cx);
         self.forward_latex_overleaf(cx);

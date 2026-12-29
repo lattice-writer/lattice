@@ -96,6 +96,8 @@ Settings › Editor has a "Ruff hints" switch under "Python code help", on by de
 
 `lattice-editor/src/draft.rs` holds the lock and the one write path: the editor is read-only for the session, and `DraftGate` stands in as the platform's text input handler, unlocking only for its own insert and undoing any write that would change other text.
 Code that edits a buffer without going through the editor asks `draft::locked` first; a new such path must do the same.
+The LaTeX Visual page stays up during a draft and holds the same rule itself (`src/editor/latex/draft-gate.ts`), since its CodeMirror takes the keys.
+The owner then takes the page's new source only as an insertion at its own writing point (`DraftGate::write_from_page`), and sends the page the buffer's text again otherwise.
 The session (clock, saving, ending) and its views are in `lattice-gpui/src/editor_panel/draft_session.rs` and the folder beside it.
 
 A command of the writer's that rewrites a file on disk and reloads it goes past the lock, so it asks `waits_for_draft` (or `drafted_message`) before it writes: restores, conflict resolution, renames of a symbol, figure replacement, the Agent's checkpoint Undo, moves and deletes, and everything that adds to or edits the bibliography or a paper's note.

@@ -44,6 +44,9 @@
  *   tex:unused        { labels, citations }   what nothing uses (empty while TexLab reports it)
  *   tex:outline       { nodes, rootPath, pdf }   the manuscript's outline for the rail, and its PDF's token
  *   tex:annotations   { comments, author, draft }   the file's local annotations, who signs a reply, the passage being noted
+ *   tex:draft         { point, length }  a draft's writing point in a file that long (UTF-16), or
+ *                     null (also `doc:open`'s `draft`)
+ *   tex:draft-card                      the start card is up: keep the caret line clear of it
  *   md:presence       { cursors }       co-authors' Overleaf carets (also `doc:open`'s `presence`)
  *   tex:overleaf      { threads, anchors, hues, mode, canAct }   a linked Overleaf project's threads on the
  *                     file, for their marks and margin review (also `doc:open`'s `overleaf`)
@@ -56,7 +59,11 @@
  *                     for the source's paper drop (`shared/paper-drag.ts`, `src/editor/paper-drop.ts`)
  * Page to host:
  *   md:change         { source, base, join }  the whole file after an edit made against `base`;
- *                     `join` when the page's history counts it in the previous edit's undo group
+ *                     `join` when the page's history counts it in the previous edit's undo group;
+ *                     during a draft also `at`, the writing point in `base`, and `replaced`, the letter
+ *                     a held key's accent replaced just before it (`draft-gate.ts`)
+ *   tex:draft-refused { kind }          a draft made "delete", "cut" or "undo" do nothing
+ *   tex:draft-composing { composing }
  *   md:undo, md:redo
  *   md:caret          { line, column }  1-based, in the file
  *   md:open-path      { path }          an `\input`'s file, or a figure's
@@ -100,6 +107,7 @@ import { latexVisualDataChanged, type LatexVisualHost } from "../../../src/edito
 import { wrapEnvironment } from "../../../src/editor/latex/latex-edits";
 import { renameEnvironmentAt } from "../../../src/editor/latex/latex-environments";
 import { editAndFocus } from "../../../src/canvas/source-selection-edits";
+import { draftGate, draftOutbox, draftPoint, setDraft, type PageEdit } from "../../../src/editor/latex/draft-gate";
 import {
   katexMacrosFromSources, mergeReferences, parseGraphicsPaths, parseLocalLabels, parseLocalMacros,
   type DefinitionTarget, type SymbolTarget,
@@ -176,6 +184,26 @@ const replyToAnnotation = (id: string, body: string) => {
 /** A jump that arrived before the editor was there, taken once it is. */
 let pendingReveal: number | null = null;
 
+/** The running draft's writing point, and the length of the file it was given for. */
+type PageDraft = { point: number; length: number };
+let pageDraft: PageDraft | null = null;
+
+/**
+ * A point made for another length of text than the editor holds is left: the
+ * editor's own, moved with each change, stands until the two agree.
+ */
+function applyDraft(): void {
+  if (!editorView) return;
+  const current = draftPoint(editorView.state);
+  if (!pageDraft) {
+    if (current !== null) editorView.dispatch(setDraft(null));
+  } else if (current !== pageDraft.point && (current === null || pageDraft.length === editorView.state.doc.length)) {
+    editorView.dispatch(setDraft(Math.min(pageDraft.point, editorView.state.doc.length)));
+  }
+}
+
+const outbox = draftOutbox((edit) => sendChange(edit));
+
 /** A figure as the host loads it: its URL, and a PDF page's width in points where the host knows it. */
 type LoadedImage = { url: string; points?: number };
 const loadImage = (path: string) => host().request<string | LoadedImage | null>("md:load-asset", { path }).catch(() => null);
@@ -238,6 +266,13 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
     readFile: (filePath) => invoke<string>("read_project_file", { path: filePath, projectRoot: liveData.projectRoot }),
   };
   return [
+    draftGate({
+      refused: (kind) => host().post("tex:draft-refused", { kind }),
+      composing: (composing) => {
+        host().post("tex:draft-composing", { composing });
+        if (!composing && editorView) outbox.flush(editorView);
+      },
+    }),
     sharedHistory,
     latex(),
     visual.latexVisual(visualHost),
@@ -288,15 +323,17 @@ let lastUndoDepth = 0;
  * ⌘Z goes to the buffer, which then undoes what the Tauri app's editor would,
  * a word typed in one go at once, whatever the edits' arrival times.
  */
-function sendChange(next: string, base: string): void {
+function sendChange({ source: next, ...edit }: PageEdit): void {
   pageSource = next;
   const depth = editorView ? undoDepth(editorView.state) : 0;
   const join = depth > 0 && depth === lastUndoDepth;
   lastUndoDepth = depth;
-  host().post("md:change", { source: next, base, join });
+  host().post("md:change", { source: next, join, ...edit });
 }
 
 function reportView(update: ViewUpdate): void {
+  // Outside text the editor just took may be what the writing point was given for.
+  if (update.docChanged && pageDraft) queueMicrotask(applyDraft);
   if (!update.selectionSet && !update.docChanged && !update.viewportChanged) return;
   const head = update.state.selection.main.head;
   if (update.selectionSet || update.docChanged) {
@@ -410,6 +447,7 @@ function Latex() {
       bridge.on("doc:open", (payload) => {
         const open = payload as LatexOpen;
         pageSource = open.source;
+        pageDraft = open.draft ?? null;
         dispatch({ type: "open", open });
         void activateLocale(open.locale).then(() => dispatch({ type: "ready" }));
       }),
@@ -418,6 +456,17 @@ function Latex() {
         if (next === pageSource) return;
         pageSource = next;
         dispatch({ type: "source", source: next });
+      }),
+      bridge.on("tex:draft", (payload) => {
+        pageDraft = payload as PageDraft | null;
+        applyDraft();
+      }),
+      bridge.on("tex:draft-card", () => {
+        if (!editorView) return;
+        const { head } = editorView.state.selection.main;
+        const at = editorView.coordsAtPos(head);
+        const { top, bottom } = editorView.scrollDOM.getBoundingClientRect();
+        if (at && at.top > (top + bottom) / 2) editorView.dispatch({ effects: EditorView.scrollIntoView(head, { y: "center" }) });
       }),
       // A hidden page keeps its document; the owner hides its view.
       bridge.on("doc:active", () => {}),
@@ -487,7 +536,7 @@ function Latex() {
   );
 
   const onChange = useCallback((next: string, base: string) => {
-    sendChange(next, base);
+    if (editorView) outbox.change(editorView, next, base);
     dispatch({ type: "source", source: next });
   }, []);
 
@@ -496,6 +545,7 @@ function Latex() {
     editorView = editor;
     lastUndoDepth = 0;
     dispatch({ type: "view", view: editor });
+    applyDraft();
     const pending = pendingReveal;
     pendingReveal = null;
     if (pending !== null) {

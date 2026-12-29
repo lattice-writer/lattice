@@ -51,7 +51,7 @@ Lattice saves as you type. The status bar shows the line and column, whether the
 
 In the Mac app you can lock a file so that you can only write forward for a while.
 Choose **Timed drafting…** from the editor's **⋯** menu, the command palette (**⌘K**) or the **Edit** menu, pick 5 to 90 minutes or **No time limit**, and press **Start**.
-Writing begins at the caret, in any text file (`.tex`, `.md`, `.typ`, `.txt` and the rest); a Visual view or preview switches to the source until the session ends.
+Writing begins at the caret, in any text file (`.tex`, `.md`, `.typ`, `.txt` and the rest); in a `.tex` file you can stay in the LaTeX Visual view, while the other Visual views and previews switch to the source until the session ends.
 
 While it runs:
 
@@ -60,6 +60,8 @@ While it runs:
 - Changes from Overleaf collaborators and the Agent still arrive. Project-wide replace skips the file, and tracked changes can be accepted but not rejected.
 - The status bar shows the time left (or the time written) and the words you have written. A Chinese character, an English word and a number each count as one; punctuation and LaTeX commands don't count.
 - The file is saved every 5 seconds without building, and builds as usual once you stop typing.
+
+In the LaTeX Visual view, typing a bracket, `$`, `\begin` or `\item` adds only what you typed, without pairs or completions, **Tab** does nothing, and text can't be dragged.
 
 **End** in the status bar finishes early, after you confirm. When the session ends you can edit again, and a card shows how much you wrote. Closing the file or quitting ends the session.
 

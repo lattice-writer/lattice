@@ -45,6 +45,8 @@ import { i18n } from "../i18n";
 import { preciseOps, transformBoth, type OtOp } from "../overleaf/ot";
 
 const hostExternalChange = Annotation.define<boolean>();
+/** Whether `transaction` brought in a value from outside, not the writer's editing. */
+export const isHostChange = (transaction: Transaction) => Boolean(transaction.annotation(hostExternalChange));
 
 /** How long after a local keystroke an external value write is deferred. */
 const TYPING_QUIET_MS = 200;

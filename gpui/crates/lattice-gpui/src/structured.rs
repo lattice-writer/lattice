@@ -51,7 +51,7 @@ use serde_json::{Value, json};
 use crate::notices;
 
 pub use latex_visual::LatexEvent;
-pub use markdown::{MarkdownEvent, PaperNoteIdentity, PaperPdfIdentity, PaperReading};
+pub use markdown::{MarkdownEvent, PageWrite, PaperNoteIdentity, PaperPdfIdentity, PaperReading};
 pub use markdown_host::{VisualCaret, VisualNote, VisualReviewAction};
 pub use slides::{DeckSession, handles as deck_handles};
 

@@ -47,6 +47,15 @@ mod saved_images;
 
 pub use paper_reading::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
 
+/// A drafting page's claim about its edit, for the panel to check.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageWrite {
+    /// The writing point in the edit's base, a UTF-16 offset.
+    pub at: usize,
+    /// The letter just before it that a held key's accent replaced, else empty.
+    pub replaced: String,
+}
+
 /// What a Markdown file's visual editor asks of its panel.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MarkdownEvent {
@@ -58,6 +67,8 @@ pub enum MarkdownEvent {
         base: String,
         source: String,
         join: Option<bool>,
+        /// Where a drafting page says it wrote.
+        draft: Option<PageWrite>,
     },
     Undo,
     Redo,
@@ -460,7 +471,19 @@ impl StructuredDocument {
                 // resends its own (`resend_source`).
                 self.source = source.clone();
                 let join = payload.get("join").and_then(Value::as_bool);
-                MarkdownEvent::Edit { base, source, join }
+                let draft = payload
+                    .get("at")
+                    .and_then(Value::as_u64)
+                    .map(|at| PageWrite {
+                        at: at as usize,
+                        replaced: text(payload, "replaced").unwrap_or_default(),
+                    });
+                MarkdownEvent::Edit {
+                    base,
+                    source,
+                    join,
+                    draft,
+                }
             }
             "md:selection" => return self.visual_selection_changed(payload, cx),
             "md:open-annotation" => return self.open_annotation(payload, cx),
