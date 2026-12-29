@@ -1,13 +1,10 @@
 //! Annotating the compiled PDF, as the Tauri app's `pdf-annotations.tsx`
-//! offers it and `pdf-annotation-composer.tsx` writes it: once a drag has
-//! selected text on a page, an Annotate button stands under the
-//! selection's end; choosing it opens the note under the selection, which
-//! maps the words to the source with SyncTeX first and says where
-//! (`PDF p.1 → main.tex:35`), Save waiting until it knows. A press anywhere
-//! else, a scroll, a zoom, a new copy of the PDF or Escape takes the offer
-//! away. The note is the source editor's (`annotations::form`); Esc or a
-//! click outside closes it, and one with words in it is offered back
-//! ("Note discarded", Undo), on the same selection.
+//! offers it and `pdf-annotation-composer.tsx` writes it: choosing Annotate
+//! (`offer.rs`) opens the note under the selection, which maps the words to
+//! the source with SyncTeX first and says where (`PDF p.1 → main.tex:35`),
+//! Save waiting until it knows. The note is the source editor's
+//! (`annotations::form`); Esc or a click outside closes it, and one with words
+//! in it is offered back ("Note discarded", Undo), on the same selection.
 //!
 //! The note is a local annotation on the span SyncTeX's line holds, and it
 //! keeps where on the page it was made, so the PDF draws it there.
@@ -15,18 +12,20 @@
 use std::{ops::Range, path::Path, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, KeyDownEvent,
-    ParentElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, div, px,
+    AnyElement, App, Entity, InteractiveElement as _, KeyDownEvent, ParentElement as _, Pixels,
+    Point, SharedString, Styled as _, Subscription, Task, div, px,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use lattice_core::project::{PdfAnchor, PdfRect};
 use lattice_i18n::{fill_named, t, tr};
 use lattice_ui::{
-    ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
-    components::{PopFrom, pop_in},
-    tokens::{RADIUS_SURFACE, SPACING_4, SPACING_5},
+    ActiveLattice as _, Elevation,
+    tokens::{RADIUS_SURFACE, SPACING_5},
 };
+
+mod offer;
+
+use offer::Offer;
 
 use super::{hover_card::CardBounds, *};
 use crate::{
@@ -41,24 +40,6 @@ use crate::{
 
 /// The composer's width (`COMPOSER_PLACE`).
 const COMPOSER_WIDTH: Pixels = px(360.);
-/// The offer's gap under the selection's last line.
-const OFFER_GAP: f32 = 4.;
-/// The offer's height (`--control-height-compact`).
-const OFFER_HEIGHT: f32 = 24.;
-/// How much of the ink deepens the offer under the pointer
-/// (`.pdf-annotate-offer:hover`: the raised surface mixed 92% with the ink).
-const OFFER_HOVER_INK: f32 = 0.08;
-
-/// The offer's fill at rest and under the pointer. The offer is the surface
-/// itself, over the page's words, so both are opaque: `palette.hover` is a
-/// 5% wash meant to lie over a surface, and in its place the page showed
-/// through the hovered pill.
-fn offer_fills(palette: &lattice_ui::Palette) -> (gpui::Hsla, gpui::Hsla) {
-    (
-        palette.raised,
-        palette.ink_on(OFFER_HOVER_INK, palette.raised_srgb),
-    )
-}
 
 /// The note being written, as a scenario reads it: where SyncTeX placed it
 /// (its file and line), and its error.
@@ -73,14 +54,6 @@ struct Selected {
     rects: Vec<[f32; 4]>,
     text: String,
     point: (f32, f32),
-}
-
-/// Annotate, for the copy, zoom and scroll it was measured in.
-struct Offer {
-    selected: Selected,
-    generation: u64,
-    scale: f32,
-    scroll: (f32, f32),
 }
 
 /// Where the selection was written: the source file, the 1-based line the
@@ -209,133 +182,6 @@ impl PdfView {
         cx.notify();
     }
 
-    /// Offer a drag's selection to the host (`SelectionOffered`) rather
-    /// than Annotate, as the paper reader does with Copy source link and
-    /// Add to note (`paper-selection-actions.tsx`); a PDF that takes notes
-    /// keeps Annotate.
-    pub fn set_offers_selection(&mut self, offers: bool) {
-        self.annotating.for_host = offers;
-    }
-
-    /// The selection is offered to the host rather than annotated.
-    fn offers_to_host(&self) -> bool {
-        self.annotating.for_host && !self.annotatable()
-    }
-
-    /// A drag that selected text ended: offer Annotate where it ends, once
-    /// the selection's text is read.
-    pub(in crate::pdf) fn offer_annotate(&mut self, cx: &mut Context<Self>) {
-        self.dismiss_offer(cx);
-        if !self.annotatable() && !self.offers_to_host() {
-            return;
-        }
-        let (Some(selection), Some(document)) = (
-            self.selection.filter(|selection| !selection.is_empty()),
-            &self.document,
-        ) else {
-            return;
-        };
-        let generation = document.info.generation;
-        let ((page, _), _) = selection.ordered();
-        let Some(slot) = self.pages.get(page) else {
-            return;
-        };
-        let Some(text) = slot
-            .text
-            .clone()
-            .filter(|_| slot.text_generation == generation)
-        else {
-            return;
-        };
-        let Some(&(width, _)) = self.page_sizes().get(page) else {
-            return;
-        };
-        let rects = selection
-            .range_on(page, text.chars.len())
-            .map(|range| text.highlight(range))
-            .unwrap_or_default();
-        let Some(&[x0, y0, x1, y1]) = rects.first() else {
-            return;
-        };
-        let Some(reading) = self.selected_text_task(cx) else {
-            return;
-        };
-        let point = (x0 + (x1 - x0).min(0.02 * width), (y0 + y1) / 2.);
-        // The host names the passage by words found once on its page.
-        let page_text = self
-            .offers_to_host()
-            .then(|| text.raw_text(0..text.chars.len()));
-        let (scale, scroll) = (self.layout.scale, self.scroll_offset());
-        let asked = self.annotating.asked;
-        cx.spawn(async move |this, cx| {
-            let text = reading.await;
-            this.update(cx, |this, cx| {
-                let text = text.trim();
-                if this.annotating.asked != asked || text.is_empty() {
-                    return;
-                }
-                let end = rects
-                    .last()
-                    .and_then(|&[x0, y0, x1, y1]| this.page_box_on_window(page, (x0, y0, x1, y1)));
-                this.annotating.offer = Some(Offer {
-                    selected: Selected {
-                        page,
-                        rects,
-                        text: text.to_string(),
-                        point,
-                    },
-                    generation,
-                    scale,
-                    scroll,
-                });
-                if let (Some(page_text), Some(end)) = (page_text, end) {
-                    cx.emit(PdfViewEvent::SelectionOffered(Some(OfferedSelection {
-                        page,
-                        text: text.to_string(),
-                        page_text,
-                        end,
-                    })));
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Take Annotate away (and any answer still coming for it).
-    pub(in crate::pdf) fn dismiss_offer(&mut self, cx: &mut Context<Self>) {
-        self.annotating.asked += 1;
-        if self.annotating.offer.take().is_some() {
-            if self.offers_to_host() {
-                cx.emit(PdfViewEvent::SelectionOffered(None));
-            }
-            cx.notify();
-        }
-    }
-
-    /// Whether Annotate shows (also for a scenario).
-    pub fn offer_shown(&self) -> bool {
-        self.annotating.offer.is_some()
-    }
-
-    /// Before a frame: a scroll, a zoom or a new copy of the PDF takes the
-    /// offer away.
-    pub(in crate::pdf) fn retire_offer(&mut self, cx: &mut Context<Self>) {
-        let generation = self
-            .document
-            .as_ref()
-            .map(|document| document.info.generation);
-        let stale = self.annotating.offer.as_ref().is_some_and(|offer| {
-            Some(offer.generation) != generation
-                || offer.scale != self.layout.scale
-                || offer.scroll != self.scroll_offset()
-        });
-        if stale {
-            self.dismiss_offer(cx);
-        }
-    }
-
     /// The project went away or stopped taking notes here.
     pub(in crate::pdf) fn end_annotating(&mut self) {
         if !self.annotatable() && !self.annotating.for_host {
@@ -343,57 +189,6 @@ impl PdfView {
             self.annotating.offer = None;
             self.annotating.composing = None;
         }
-    }
-
-    /// Annotate, under the end of the selection on `page`, its right edge
-    /// at the selection's.
-    pub(in crate::pdf) fn annotate_offer(
-        &self,
-        page: usize,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let offer = self.annotating.offer.as_ref()?;
-        if offer.selected.page != page || self.offers_to_host() {
-            return None;
-        }
-        let &(width, _) = self.page_sizes().get(page)?;
-        let &[_, _, x1, y1] = offer.selected.rects.last()?;
-        let scale = self.layout.scale;
-        let palette = cx.palette().clone();
-        let (rest, hovered) = offer_fills(&palette);
-        let button = div()
-            .id("pdf-annotate-offer")
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .h(px(OFFER_HEIGHT))
-            .px(SPACING_4)
-            .rounded_full()
-            .bg(rest)
-            .shadow(Elevation::Popover.shadows(&palette))
-            .text_color(palette.text)
-            .text_role(TextRole::BodyCompact, cx)
-            .whitespace_nowrap()
-            .cursor_pointer()
-            .hover(move |this| this.bg(hovered))
-            // The press keeps the selection, and its release offers nothing.
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_mouse_up(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, window, cx| {
-                if let Some(offer) = this.annotating.offer.take() {
-                    this.open_composer(offer.selected, None, window, cx);
-                }
-            }))
-            .child(Icon::MESSAGE_SQUARE_TEXT.element(px(13.), palette.text_secondary))
-            .child(t!("Annotate"));
-        Some(
-            div()
-                .absolute()
-                .right(px((width - x1) * scale))
-                .top(px(y1 * scale + OFFER_GAP))
-                .child(pop_in("pdf-annotate-offer-in", PopFrom::Above, button))
-                .into_any_element(),
-        )
     }
 
     /// Open the note on `selected`, with `written` when it is offered back,
@@ -759,23 +554,6 @@ impl PdfView {
         ))
     }
 
-    /// Where Annotate stands on the window, for a scenario.
-    pub fn annotate_offer_center(&self) -> Option<Point<Pixels>> {
-        let offer = self.annotating.offer.as_ref()?;
-        let &[_, y0, x1, y1] = offer.selected.rects.last()?;
-        let line = self.page_box_on_window(offer.selected.page, (x1, y0, x1, y1))?;
-        Some(gpui::point(
-            line.right() - px(12.),
-            line.bottom() + px(OFFER_GAP + OFFER_HEIGHT / 2.),
-        ))
-    }
-
-    /// Annotate's fill at rest and under the pointer, for a scenario.
-    #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]
-    pub fn annotate_offer_fills(&self, cx: &App) -> (gpui::Hsla, gpui::Hsla) {
-        offer_fills(cx.palette())
-    }
-
     /// The note being written, for a scenario: its location once mapped,
     /// and its error.
     pub fn annotate_composer_state(&self) -> Option<ComposerState> {
@@ -819,36 +597,5 @@ impl PdfView {
             gpui::point(from.left(), from.center().y),
             gpui::point(to.right(), to.center().y),
         ))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use lattice_ui::{Accent, Appearance, Palette, Tint};
-
-    use super::*;
-
-    #[test]
-    fn the_offer_is_an_opaque_surface_at_rest_and_under_the_pointer() {
-        for appearance in [Appearance::Light, Appearance::Dark] {
-            for tint in Tint::ALL {
-                let palette = Palette::new(appearance, tint, Accent::Graphite);
-                let (rest, hovered) = offer_fills(&palette);
-                assert_eq!(rest.a, 1., "{appearance:?} {tint:?} at rest");
-                assert!(
-                    hovered.a > 0.999,
-                    "{appearance:?} {tint:?} hovered: {hovered:?}"
-                );
-                let (rest, hovered) = (gpui::Rgba::from(rest), gpui::Rgba::from(hovered));
-                let apart = (rest.r - hovered.r)
-                    .abs()
-                    .max((rest.g - hovered.g).abs())
-                    .max((rest.b - hovered.b).abs());
-                assert!(
-                    apart > 10. / 255.,
-                    "{appearance:?} {tint:?}: hover reads as rest"
-                );
-            }
-        }
     }
 }
