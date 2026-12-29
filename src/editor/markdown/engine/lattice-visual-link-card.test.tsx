@@ -73,6 +73,10 @@ describe("a citation's hover card shows the library paper", () => {
       await act(() => vi.advanceTimersByTimeAsync(250));
       fireEvent.mouseEnter(card);
       await act(() => vi.advanceTimersByTimeAsync(500));
+      // Reported bug: the card closed as the pointer reached the pencil inside it.
+      fireEvent.mouseOut(card, { relatedTarget: within(card).getByRole("button", { name: "Edit link" }) });
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(card).toBeInTheDocument();
       fireEvent.click(within(card).getByRole("button", { name: "Attention Is All You Need" }));
       expect(open).toHaveBeenCalledWith(".research/papers/1706.03762/paper.md");
     } finally {

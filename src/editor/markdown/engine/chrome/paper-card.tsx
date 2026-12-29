@@ -49,10 +49,10 @@ export function PaperCard({ paper, onOpen, onGotoEntry, edit, ref, ...card }: Co
     assign(ref, node);
   };
   return (
-    <>
-      <div {...card} ref={attach} />
-      {bar && createPortal(edit, bar)}
-    </>
+    // The pencil is portaled into the action bar. React bubbles enter and leave
+    // along its own tree, so the portal is the card's child, or the pointer
+    // reaching the pencil reads as leaving the card.
+    <div {...card} ref={attach}>{bar && createPortal(edit, bar)}</div>
   );
 }
 
