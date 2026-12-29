@@ -141,6 +141,10 @@
       "zh": "选中效果：Markdown 和 Agent 面板里的选中和 PDF 一样，是圆角蓝色色块。(#2040, #2042)"
     },
     {
+      "en": "Accent color in the Agent panel. The Git, pull request and confirmation buttons, checkboxes, task boxes and the install progress bar now use the accent color. (#2112)",
+      "zh": "Agent 面板使用强调色：Git、拉取请求和确认按钮，复选框、任务框和安装进度条现在都用强调色。(#2112)"
+    },
+    {
       "en": "Outside edits to an open board. A change made to a board by another program or the Agent now shows on the open board and stays there when you keep drawing. (#2057)",
       "zh": "打开着的画板遇到外部改动：其他程序或 Agent 对画板的修改现在会显示出来，继续画也不会丢掉。(#2057)"
     },
