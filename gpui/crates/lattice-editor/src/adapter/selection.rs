@@ -183,7 +183,7 @@ impl LatticeEditor {
                 let line = display.line(row);
                 let opening = opens && index == 0;
                 let closing = closes && index + 1 == count;
-                let (left, mut right) = (from.column() as usize, to.column() as usize);
+                let (left, right) = (from.column() as usize, to.column() as usize);
                 let (left, right) = (left.min(line.len()), right.min(line.len()));
                 // The spaces a line ends or wraps on stay bare.
                 let right = if !closing && right == line.len() {

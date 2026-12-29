@@ -99,6 +99,22 @@ describe("selectionPath", () => {
     expect(draw([line(400, 400, 110.5)])).toBe("");
   });
 
+  // The boxes LaTeX Visual mode gave for a selection from mid-sentence over a
+  // wrapped word into the next source line: the first and last rows stand over
+  // one another, the short row between them over neither's left end.
+  it("does not join two rows past a short selected row between them", () => {
+    const next = block("cm-line");
+    const row = (left: number, right: number, top: number, on: object): SelectedBox => ({ left, right, top, bottom: top + 16.9, block: on, em: 14, pitch: 23.8 });
+    const path = selectionPath(
+      [row(279.6, 585.6, 411.5, paragraph), row(67.6, 121.6, 435.3, paragraph), row(67.6, 375.6, 459.1, next)],
+      [],
+      { em: 14, lineGap: 3.5 },
+    );
+    // Right of the short row, between the outer two.
+    expect(painted(path, 330, 443.7)).toBe(false);
+    expect(painted(path, 90, 443.7)).toBe(true);
+  });
+
   it("keeps side-by-side table cells apart", () => {
     const path = draw([line(80, 120, 110.5, block("td")), line(200, 260, 110.5, block("td"))]);
     expect(polygons(path)).toHaveLength(2);

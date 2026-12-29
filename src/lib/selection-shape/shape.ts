@@ -177,8 +177,9 @@ function bridges(rows: readonly Row[], lineGap: number, unselected: readonly Rec
   for (const upper of rows) {
     const under = rows.filter((row) => overlapAcross(row, upper) > 0 && row.bottom > upper.bottom + 0.5 * upper.em);
     if (!under.length) continue;
-    // The next row only: a bridge past a short line would cover it.
-    const next = Math.min(...under.map((row) => row.top));
+    // The next row only: a bridge past a short line would cover it. That line
+    // counts even where it stands clear of this one sideways.
+    const next = Math.min(...rows.filter((row) => under.includes(row) || middle(row) > upper.bottom).map((row) => row.top));
     for (const lower of under) {
       const em = Math.min(upper.em, lower.em);
       const gap = lower.top - upper.bottom;
