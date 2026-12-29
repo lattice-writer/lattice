@@ -227,10 +227,13 @@ describe("OpenSlideWorkspace", () => {
   // The ask: under a tint the slide editor takes the surface of the panel
   // around it; Graphite (#1f1f22 dark) keeps the editor's own themes.
   it("hands the frame the tint's ground when it loads and when the tint changes", async () => {
+    spendTimeSliceOnEveryClockRead();
     const root = document.documentElement;
     root.style.setProperty("--editor-bg", "#1f1f22");
     render(workspace({ theme: "dark" }));
-    const frame = await screen.findByTitle(FRAME_TITLE) as HTMLIFrameElement;
+    // The watch on the page's appearance is one of the effects this waits for.
+    await frameListening();
+    const frame = screen.getByTitle(FRAME_TITLE) as HTMLIFrameElement;
     const posted = vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => {});
 
     fireEvent.load(frame);
