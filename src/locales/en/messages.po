@@ -4472,7 +4472,6 @@ msgid "Close Git workspace"
 msgstr "Close Git workspace"
 
 #: src/editor/markdown/engine/views/image-view.tsx
-#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Close image"
 msgstr "Close image"
 
@@ -7038,7 +7037,6 @@ msgid "Expand {name}"
 msgstr "Expand {name}"
 
 #: src/editor/markdown/engine/views/image-view.tsx
-#: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Expand image"
 msgstr "Expand image"
 
