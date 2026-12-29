@@ -924,7 +924,7 @@ button.citation-card-title:hover, button.citation-card-title:focus-visible { tex
 .citation-card-venue:not(.is-upright) { font-synthesis: style; }
 .citation-card-venue.is-upright { font-style: normal; }
 .citation-card-status {
-  margin-top: 6px;
+  margin-top: var(--space-3);
   color: var(--text-secondary);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line-height);
