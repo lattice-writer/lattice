@@ -12,7 +12,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 /* eslint-disable react-refresh/only-export-components -- the figure decoration belongs with the view */
-import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useRef, useState, type CSSProperties, type JSX, type ReactElement } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -31,6 +31,7 @@ import "react-medium-image-zoom/dist/styles.css";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/ui/popover";
+import { Printing } from "../../printing";
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
@@ -69,8 +70,32 @@ export function reservedBox(natural: ImageSize, authoredWidth: boolean): CSSProp
 }
 
 /** The zoom's close button shows a cross: the library's own icon, two arrows pointing in, does not read as a way out. */
-export function CloseZoomIcon() {
+function CloseZoomIcon() {
   return <X aria-hidden="true" />;
+}
+
+/**
+ * A picture that a click opens larger; in a print, the picture alone. The zoom
+ * lays an invisible box over its picture and resizes it only after the picture
+ * changes, so one the print had just narrowed kept a box wider than the page,
+ * and WebKit shrank every page to take it in and added a blank one.
+ */
+export function ImageZoom({ children }: { children: ReactElement }): JSX.Element {
+  const { t } = useLingui();
+  if (useContext(Printing)) return children;
+  // A click anywhere in the zoom closes it: on the image, around it (the
+  // library's dialog takes both), or on its corner button.
+  return (
+    <Zoom
+      zoomMargin={32}
+      classDialog="lx-md-image-zoom"
+      IconUnzoom={CloseZoomIcon}
+      a11yNameButtonZoom={t`Expand image`}
+      a11yNameButtonUnzoom={t`Close image`}
+    >
+      {children}
+    </Zoom>
+  );
 }
 
 export function ImageView(props: NodeViewProps) {
@@ -144,15 +169,7 @@ export function ImageView(props: NodeViewProps) {
           )
           : image.src
             ? (
-              // A click anywhere in the zoom closes it: on the image, around
-              // it (the library's dialog takes both), or on its corner button.
-              <Zoom
-                zoomMargin={32}
-                classDialog="lx-md-image-zoom"
-                IconUnzoom={CloseZoomIcon}
-                a11yNameButtonZoom={t`Expand image`}
-                a11yNameButtonUnzoom={t`Close image`}
-              >
+              <ImageZoom>
                 <img
                   src={image.src}
                   alt={alt}
@@ -167,7 +184,7 @@ export function ImageView(props: NodeViewProps) {
                     image.rememberSize(event.currentTarget);
                   }}
                 />
-              </Zoom>
+              </ImageZoom>
             )
             // An image drawn before keeps its box while its bytes are away, so
             // releasing or reloading it moves nothing around it. It shimmers

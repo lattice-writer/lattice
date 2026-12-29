@@ -10,8 +10,6 @@ import { Fragment, useReducer, useRef, type CSSProperties, type PointerEvent as 
 import { useLingui } from "@lingui/react/macro";
 import type { NodeViewProps } from "@tiptap/react";
 import { Code, GripVertical, ImageOff } from "lucide-react";
-import Zoom from "react-medium-image-zoom";
-import "react-medium-image-zoom/dist/styles.css";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { useProjectImage } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
@@ -22,7 +20,7 @@ import { iframeSize, resizeIframe } from "../iframe-source";
 import { dragBar, element, fitWidths, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
 import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
-import { CloseZoomIcon, ImageProperties, reservedBox, unread } from "./image-view";
+import { ImageProperties, ImageZoom, reservedBox, unread } from "./image-view";
 import { onLiveNode } from "./view-chrome";
 
 type Editor = NodeViewProps["editor"];
@@ -60,7 +58,7 @@ export function RowImage({ item, editable, sized = true, onChange }: { item: Row
           )
           : image.src
             ? (
-              <Zoom zoomMargin={32} classDialog="lx-md-image-zoom" IconUnzoom={CloseZoomIcon} a11yNameButtonZoom={t`Expand image`} a11yNameButtonUnzoom={t`Close image`}>
+              <ImageZoom>
                 <img
                   src={image.src}
                   alt={alt}
@@ -74,7 +72,7 @@ export function RowImage({ item, editable, sized = true, onChange }: { item: Row
                     image.rememberSize(event.currentTarget);
                   }}
                 />
-              </Zoom>
+              </ImageZoom>
             )
             : <span className="lx-md-image-loading" aria-hidden="true" data-loading={nearViewport ? "" : undefined} style={reserved} />}
         {editable && (

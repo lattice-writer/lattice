@@ -59,7 +59,8 @@ From Edit it switches to Preview first, so the writer sees what prints.
 The page lays a copy of the whole document out of sight (`md:print`, `islands/markdown/print.tsx`, over the engine's `print-view.tsx`): one read-only engine with the editor's block views and stylesheets, without the caret, block controls, comment pins, the heading rail or the window over a long document, and with every image, diagram and equation read at once instead of as it nears the viewport.
 The copy's HTML frames run their pages too, so they print as drawn.
 It says when all of it has drawn, or after 20 seconds what has (`md:printable`, `print-drawn.ts`), and the island saves the page as WebKit prints it (`Island::print_pdf`, `NSPrintOperation` with no panel), on the paper size the Mac prints on by default with 18 mm margins, its `@media print` rules showing the copy alone.
-The copy is 640 px wide, a little narrower than the text of an A4 or Letter page, and prints at that width, unscaled and centred.
+The copy is 640 px wide and prints centred.
+WebKit prints a CSS px as 0.8 pt, so an A4 page holds about 616 px of it and a Letter page about 637 px, and the copy is scaled down to the page (to about 96% on A4, hardly at all on Letter).
 On paper with less room than that between its margins (A5, A6) the whole copy shrinks to the page's width rather than being cut at its right edge; WebKit keeps the smallest text at its minimum font size.
 Folded lists and zoomed items print whole, and a dark window's page prints on its tint's light palette in the editor type Settings › Appearance gives it, on light paper: while the copy prints the page takes the light scheme, or its dark canvas would print past the copy's last line and beside its text.
 Code in a dark window's PDF wears Lattice's own light code colours, whatever code theme is chosen: a light palette's scope resets them (`styles/foundations.css`).

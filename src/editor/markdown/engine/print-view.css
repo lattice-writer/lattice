@@ -10,10 +10,9 @@
 .lx-md-print-root {
   position: fixed;
   inset: 0 auto auto 0;
-  /* A little narrower than the text of an A4 (657 px) or Letter (680 px)
-     page, so it prints at this width, unscaled, and what print-keep.ts
-     measures on screen is what prints. A narrower page scales it down
-     (below). */
+  /* WebKit prints a CSS px as 0.8 pt, so this is about an A4 (616 px) or
+     Letter (637 px) page's text width. A narrower page scales the whole copy
+     down (below), keeping what print-keep.ts measures on screen. */
   width: 640px;
   visibility: hidden;
   pointer-events: none;
@@ -36,6 +35,10 @@
   min-height: 0;
   padding: 0;
 }
+
+/* The space under the last block counts toward the print's length: on a page
+   that the block fills, it spills onto a blank one. */
+.lx-md-editor.lx-md-print .lx-md-surface > :last-child { margin-bottom: 0; }
 
 /* Controls a reader would reach for on screen, invisible there until hovered. */
 .lx-md-editor.lx-md-print :is(.lx-md-code-actions, .lx-md-mermaid-controls) { display: none; }
