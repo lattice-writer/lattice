@@ -16,7 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
-import { holdsRow, keptSources } from "./columns-kept";
+import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
@@ -354,19 +354,19 @@ type Assembly = { entries: BaselineEntry[]; labels: Labels; verified: boolean; s
  * between baseline blocks a deletion made neighbours) is re-parsed on its own;
  * where the two blocks would read back merged, the baseline side joins the
  * changed run and is re-serialized with it, so the serializer's join guards
- * keep them apart.
+ * keep them apart. `outer` is given for a component's body: the kept bytes of the file it stands in.
  */
-export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline): SerializedMarkdown {
+export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline, outer?: KeptSource): SerializedMarkdown {
   const moved = serializeMoved(doc, baseline);
   if (moved) return moved;
   const matches = alignBlocks(doc.children, baseline.entries.map((entry) => entry.node));
-  let assembly = assemble(doc, baseline, matches);
+  let assembly = assemble(doc, baseline, matches, outer);
   for (;;) {
     const context = definitionContext(assembly.labels);
     const merged = assembly.seams.find((seam) => !seamHolds(assembly.entries, seam.at, doc.type.schema, context, baseline.options));
     if (!merged) break;
     for (const child of merged.children) matches[child] = -1;
-    assembly = assemble(doc, baseline, matches);
+    assembly = assemble(doc, baseline, matches, outer);
   }
   const { entries, labels, verified } = assembly;
   const trailing = baseline.trailing;
@@ -396,7 +396,7 @@ function serializeMoved(doc: PmNode, baseline: MarkdownBaseline): SerializedMark
 }
 
 /** Splice baseline bytes and serialized runs in document order, noting every new seam. */
-function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly number[]): Assembly {
+function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly number[], outer: KeptSource | undefined): Assembly {
   const current = doc.children;
   const base = baseline.entries;
   const labels: Labels = { links: new Set(baseline.labels.links), footnotes: new Set(baseline.labels.footnotes) };
@@ -426,7 +426,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     let end = index;
     while (end < current.length && matches[end]! < 0) end += 1;
     const nextBase = end < current.length ? matches[end]! : base.length;
-    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first);
+    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer);
     verified &&= run.verified;
     if (run.parsed.entries.length) {
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
@@ -465,7 +465,7 @@ function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Sche
  * against the blocks its source holds now. The component's `inner` attribute
  * is not that source: the editor's node keeps the one it was opened with.
  */
-function spliceBody(component: PmNode, baseline: MarkdownBaseline): string | null {
+function spliceBody(component: PmNode, baseline: MarkdownBaseline, outer: KeptSource | undefined): string | null {
   // The component it was read from: of its name, the one holding the most of its blocks. The very nodes count
   // before equal ones, so of two bodies that mean the same each is written back from its own.
   let from: BaselineEntry | null = null;
@@ -487,30 +487,29 @@ function spliceBody(component: PmNode, baseline: MarkdownBaseline): string | nul
   const body = parseBlocks(inner, schema, context, false, baseline.options);
   const written = serializeMarkdown(schema.topNodeType.create(null, component.content), {
     envelope: { bom: false, crlf: false }, options: baseline.options, entries: body.entries, trailing: body.trailing, labels: baseline.labels,
-  });
+  }, outer);
   return written.verified ? written.text : null;
 }
 
-function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean) {
+function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean, outer: KeptSource | undefined) {
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
-  const keptBody = (component: PmNode) => spliceBody(component, baseline);
-  // Only where a row of columns is, or was, is a block written from the bytes it was read from.
-  const kept = nodes.some(holdsRow) || baseline.entries.some((entry) => holdsRow(entry.node))
+  // Only where a row of columns is, or was, is a block written from the bytes it was read from. A component's body
+  // takes the whole file's: a block moved into it was never among its own.
+  const kept = outer ?? (nodes.some(holdsRow) || baseline.entries.some((entry) => holdsRow(entry.node))
     ? keptSources(baseline.entries, (body) => parseBlocks(body, schema, context, false, baseline.options).entries)
-    : undefined;
+    : undefined);
   // Component bodies spliced from their own bytes first; then authored blank lines, which an edit can leave too few of.
   // A column's kept bytes are given up only where the run would not read back with them.
   const spacings = [["literal", true, true], ["literal", true, false], ["literal", false, false]] as const;
-  const attempts = [
-    ...spacings.map((attempt) => [...attempt, true] as const),
-    ...spacings.map((attempt) => [...attempt, false] as const),
-    ["safe", false, false, false] as const,
-  ];
+  const keeps = kept ? [true, false] : [false];
+  const attempts = [...keeps.flatMap((keep) => spacings.map((attempt) => [...attempt, keep] as const)), ["safe", false, false, false] as const];
   for (const [mode, authoredSpacing, splice, keep] of attempts) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
-    const options = { ...baseline.options, authoredSpacing, keptBody: splice ? keptBody : undefined, kept: keep ? kept : undefined };
+    const given = keep ? kept : undefined;
+    const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, given) : undefined;
+    const options = { ...baseline.options, authoredSpacing, keptBody, kept: given };
     const tree = documentToMarkdownTree(nodes, options) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
     const text = stringifyMarkdownTree(tree, mode);
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);

@@ -233,6 +233,13 @@ describe("a list or callout written again beside a row", () => {
     expect(saved.text).toContain(`${ALIGNED}\n\n</Callout>`);
     expect(written(typed(moved, "alpha"), adoptNodes(saved.baseline, moved))).toContain(`alphas\n\n${ALIGNED}`);
   });
+
+  // The body of a callout in a column is written against a callout of the page's, which never held its table.
+  it("keeps a table's padding in a column's callout when the page has a callout of its own", () => {
+    const column = rowOf([cell(49, `<Callout>\n\nalpha\n\n${ALIGNED}\n\n</Callout>`), cell(49, "right")]);
+    const { doc, baseline } = open(`<Callout>\n\nbravo\n\n</Callout>\n\n${column}`);
+    expect(written(typed(doc, "alpha"), baseline)).toContain(`alphas\n\n${ALIGNED}`);
+  });
 });
 
 describe("moving blocks beside one another", () => {
