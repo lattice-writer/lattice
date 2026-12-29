@@ -134,7 +134,8 @@ Cores are the sum of `ps` CPU shares over 100, so a peak of 11.8 means about 12 
 | `pnpm ci:local --headless --full`, with a one-line GPUI rebuild | 5.8 GB | 11.2 | 2.2 | 448 s |
 | `pnpm ci:local --headless --full`, everything warm | 3.8 GB | 3.1 | 0.7 | 289 s |
 
-So declare about 6 GB and 12 processors for a GPUI build, a test compile or a whole `--headless` gate, and about 4 GB and 3 processors for the Windows check alone.
+So on a warm shared tree declare about 6 GB and 12 processors for a GPUI build, a test compile or a whole `--headless` gate, and about 4 GB and 3 processors for the Windows check alone.
+The pre-release gate's reservations are in [`release-process.md`](release-process.md#cut-a-release).
 The GPUI build lock keeps two GPUI builds from running at once, but the Windows check has a lock of its own and runs beside one, so a run that does both adds the two (about 10 GB).
 A cold GPUI build in a new tree takes about 10 minutes and more memory than the warm rebuilds above; these figures are for a branch that rebuilds in the shared tree.
 The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on the Mac mini at the base commit as well, with or without this change.

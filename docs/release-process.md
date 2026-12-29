@@ -30,7 +30,29 @@ Every merge into main runs `ci.yml` and `gpui.yml`, which refresh the Rust
 caches the release jobs read, so nothing needs warming before you push the tag.
 Neither workflow runs for the tag itself: what they check for a release is run on main before it.
 
-Then run the full gate on main: lint, typecheck, unit tests, the full release build and the whole e2e. Run `pnpm ci:local --full` in a checkout of main on the Mac mini, which runs the e2e; the rest can run on any Mac or on GitHub.
+Then run the full gate on main: lint, typecheck, unit tests, the full release build and the whole e2e.
+The e2e runs on the Mac mini; the rest can run on any Mac or on GitHub.
+On the Mac mini, in a checkout of main, run the gate as two commands on the same commit and queue each with its own reservation, so the long window stage does not hold the build's memory:
+
+| Command | Reserve | Measured peak |
+| --- | --- | --- |
+| `pnpm ci:local --headless --full`: everything that opens no window | 6 processors, 9,500 MiB | 9,260 MiB, a release build of the native app in a new checkout |
+| `pnpm ci:local --windowed --full`, once the first has passed: the stages that open windows | 3 processors, 2,000 MiB | 1,243 MiB; the rest is margin for the web views' processes, which macOS starts outside the command's process tree |
+
+`ci:local` starts each stage in its own process group, so a queue that measures only the command's group reports a peak far below these.
+Measure with `scripts/peak-usage.mjs` before lowering a reservation.
+
+`--windowed` records no main baseline.
+If it fails with `has no main baseline on this Mac`, either before the e2e or after an e2e that failed beyond an older baseline, record that commit's baseline as a third command with the build's reservation (6 processors, 9,500 MiB), then run `--windowed` again:
+
+```bash
+git worktree add --detach ../lattice-baseline <commit>
+(cd ../lattice-baseline && LATTICE_BUILD_ROOT= node scripts/gpui-main-baseline.mjs --sha <commit> --chunks 6)
+git worktree remove --force ../lattice-baseline
+```
+
+`<commit>` is the one the message names; on main it is the commit being released.
+
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
 When you start that gate, also dispatch every `ci.yml` job, and the whole GPUI e2e on Linux and on Windows, on main:
 
