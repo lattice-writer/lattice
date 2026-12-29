@@ -105,13 +105,15 @@ describe("local tracked changes (R-SRC-8)", () => {
   it("draws every change, on its words or on the blocks it stands in, with its text in the popover", () => {
     expect(documents.length).toBeGreaterThan(formatDocuments.length / 2);
     fc.assert(fc.property(
-      fc.oneof({ weight: 1, arbitrary: fc.constant(documents[0]!) }, { weight: 1, arbitrary: fc.constantFrom(...documents) }),
+      // A document by number, the first half the time: a failure prints what was drawn from, never a whole editor document.
+      fc.oneof(fc.constant(0), fc.nat(documents.length - 1)),
       fc.array(fc.record({
         at: fc.double({ min: 0, max: 1, noNaN: true }),
         length: fc.oneof(fc.nat(6), fc.nat(120)),
         removed: fc.constantFrom(...REMOVED),
       }), { minLength: 1, maxLength: 6 }),
-      ({ text, offset, map }, picks) => {
+      (document, picks) => {
+        const { text, offset, map } = documents[document]!;
         const changes = changesOf(text, picks);
         if (!changes.length) return;
         const doc = map.doc;

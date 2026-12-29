@@ -488,7 +488,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
    a list item it floats, to leave the bullet beside its words. */
 .lx-md-editor .lx-md-surface > .lx-md-change-flag { display: flex; justify-content: flex-end; height: auto; }
 .lx-md-editor .lx-md-surface > .lx-md-change-flag > .lx-md-change-label { position: static; }
-.lx-md-editor .lx-md-surface .lx-md-change-label:focus-visible { outline: 2px solid var(--control-active); outline-offset: 2px; }
+.lx-md-editor .lx-md-surface .lx-md-change-label:focus-visible:not([data-pointer-focus]) { outline: 2px solid var(--control-active); outline-offset: 2px; }
 /* A folded item, a closed callout or fold and a block shown as its picture hide
    what they hold, so each carries the mark for it. */
 .lx-md-editor .lx-md-surface :is(.lx-folded, .lx-md-callout[data-expanded="false"], .lx-md-accordion[data-expanded="false"], .lx-md-code[data-code-visible="false"]):has(.lx-change) {
