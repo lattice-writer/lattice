@@ -129,6 +129,19 @@ function refusalOf(transaction: Transaction): DraftRefusal | null {
   return null;
 }
 
+/** A bound key that only writes its own text, as the editor's bindings for it would not: theirs pair, step over or indent. */
+const writes = (text: (view: EditorView) => string) => (view: EditorView) => {
+  if (draftPoint(view.state) === null) return false;
+  writeDraft(view, text(view));
+  return true;
+};
+
+const newline = writes((view) => {
+  const point = draftPoint(view.state)!;
+  const line = view.state.doc.lineAt(point);
+  return `\n${/^[ \t]*/.exec(line.text.slice(0, point - line.from))![0]}`;
+});
+
 /** Whether `transaction` only composes: new text, or changes inside the composition's own. */
 function composesOnly(transaction: Transaction): boolean {
   if (!transaction.isUserEvent("input.type.compose")) return false;
@@ -249,17 +262,9 @@ export function draftGate(host: DraftHost): Extension {
       return true;
     }),
     keymap.of([
-      {
-        key: "Enter",
-        run: (view) => {
-          const point = draftPoint(view.state);
-          if (point === null) return false;
-          const line = view.state.doc.lineAt(point);
-          const indent = /^[ \t]*/.exec(line.text.slice(0, point - line.from))![0];
-          writeDraft(view, `\n${indent}`);
-          return true;
-        },
-      },
+      { key: "Enter", run: newline, shift: newline },
+      // The LaTeX editor binds these characters, so the browser never types them.
+      ...["$", "{", "}"].map((key) => ({ key, run: writes(() => key) })),
       { key: "Tab", run: (view) => draftPoint(view.state) !== null },
       // The history commands the host's `history()` binds dispatch past every filter.
       // eslint-disable-next-line lingui/no-unlocalized-strings -- CodeMirror key names

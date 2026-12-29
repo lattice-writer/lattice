@@ -28,14 +28,14 @@ function island(doc: string, point: number) {
           const next = update.state.doc.toString();
           if (!update.transactions.some((tr) => tr.annotation(hostExternalChange))) page.changed(next, last);
           last = next;
-          page.updated(true);
+          page.updated(update);
         }),
       ],
     }),
   });
   views.push(view);
   page.attach(view);
-  page.set({ point, length: doc.length });
+  page.set({ point, source: doc });
   return { page, view, sent };
 }
 
@@ -44,6 +44,12 @@ const composition = (view: EditorView, type: "compositionstart" | "compositionen
 
 function compose(view: EditorView, from: number, to: number, insert: string) {
   view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type.compose" });
+}
+
+function type(view: EditorView, text: string) {
+  const { from, to } = view.state.selection.main;
+  const fallback = () => view.state.update({ changes: { from, to, insert: text } });
+  view.state.facet(EditorView.inputHandler).some((handle) => handle(view, from, to, text, fallback));
 }
 
 describe("a drafting page's messages", () => {
@@ -101,7 +107,7 @@ describe("a drafting page's messages", () => {
     ]);
     // Refused: the owner's text comes back without the insertion, and its point after it.
     outside(6, 7, "");
-    page.set({ point: 6, length: view.state.doc.length });
+    page.set({ point: 6, source: view.state.doc.toString() });
     view.dispatch({ selection: { anchor: 0 } });
     composition(view, "compositionstart");
     compose(view, view.state.selection.main.head, view.state.selection.main.head, "好");
@@ -109,5 +115,28 @@ describe("a drafting page's messages", () => {
     vi.runAllTimers();
     expect(view.state.doc.toString()).toBe("Co. ab好 cd");
     expect(sent.at(-2)).toEqual(["md:change", { source: "Co. ab好 cd", base: "Co. ab cd", at: 6, replaced: "" }]);
+  });
+
+  // LATT-997 spec 3 and 14: a point for text of the same length, but not the
+  // page's, does not move the page's: not under a keystroke still on its way,
+  // nor under a composition.
+  it("keeps its point against a file that only matches in length", async () => {
+    const { page, view, sent } = island("ab cd", 2);
+    type(view, "x");
+    // A co-author added a letter at the end before the owner had the keystroke.
+    page.set({ point: 2, source: "ab cdY" });
+    await Promise.resolve();
+    type(view, "y");
+    expect(view.state.doc.toString()).toBe("abxy cd");
+
+    composition(view, "compositionstart");
+    compose(view, 4, 4, "ni");
+    // Two letters added at the start, not yet in the page.
+    page.set({ point: 6, source: "YZabxy cd" });
+    compose(view, 4, 6, "你");
+    sent.length = 0;
+    page.flush();
+    expect(view.state.doc.toString()).toBe("abxy你 cd");
+    expect(sent[0]).toEqual(["md:change", { source: "abxy你 cd", base: "abxy cd", at: 4, replaced: "" }]);
   });
 });

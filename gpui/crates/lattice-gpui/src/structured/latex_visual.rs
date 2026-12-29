@@ -171,7 +171,7 @@ pub(super) struct LatexSession {
     library: Value,
     /// `{ reasons, author }`: the project's citation reasons and who files one.
     reasons: Value,
-    /// `{ point, length }` of a running draft, null without one.
+    /// `{ point, source }` of a running draft, null without one.
     draft: Value,
     /// Bumped by every read of the unused symbols, so a slow one is dropped.
     unused_generation: u64,
@@ -380,8 +380,8 @@ impl StructuredDocument {
         self.set_latex_value(review, "tex:overleaf", |session| &mut session.overleaf, cx);
     }
 
-    /// Where a running draft writes, `{ point, length }` of the file in
-    /// UTF-16 units, or null once it ends.
+    /// Where a running draft writes, `{ point, source }`: a UTF-16 offset
+    /// in the file's text, or null once it ends.
     pub fn set_draft(&mut self, draft: Value, cx: &mut Context<Self>) {
         self.set_latex_value(draft, "tex:draft", |session| &mut session.draft, cx);
     }

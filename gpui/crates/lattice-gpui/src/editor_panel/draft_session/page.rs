@@ -40,8 +40,7 @@ impl EditorPanel {
                 let text = self.buffer.read(cx).snapshot();
                 let rope = text.as_rope();
                 let point = rope.offset_to_offset_utf16(gate.read(cx).point(cx));
-                let length = rope.offset_to_offset_utf16(text.len());
-                json!({ "point": point.0, "length": length.0 })
+                json!({ "point": point.0, "source": text.text() })
             }
             None => Value::Null,
         };

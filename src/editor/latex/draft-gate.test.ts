@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { hostExternalChange } from "../host-change";
 import { draftGate, draftOutbox, draftPoint, setDraft, settleComposition, type PageEdit } from "./draft-gate";
+import { latexEditorExtensions, type LatexEditorLiveData } from "./latex-editor";
 import { latex } from "./latex-language";
 import { latexVisual } from "./visual/latex-visual";
 
@@ -12,6 +13,7 @@ const views: EditorView[] = [];
 afterEach(() => { for (const view of views.splice(0)) view.destroy(); });
 
 const refused: string[] = [];
+const DATA = { citationKeys: [], citations: [], references: [], unusedLabels: [], unusedCitations: [], localMacros: [], graphicsRoots: [], projectPaths: [], spellingWords: [] };
 function page(doc: string, point: number, sent: PageEdit[] = [], extra: Extension[] = []) {
   const outbox = draftOutbox((edit) => sent.push(edit));
   let last = doc;
@@ -26,7 +28,8 @@ function page(doc: string, point: number, sent: PageEdit[] = [], extra: Extensio
         keymap.of(historyKeymap),
         draftGate({ refused: (kind) => refused.push(kind), composing: () => {} }),
         latex(),
-        latexVisual({ data: () => ({ citationKeys: [], citations: [], references: [], unusedLabels: [], unusedCitations: [], localMacros: [], graphicsRoots: [], projectPaths: [], spellingWords: [] }), loadImage: async () => null, open: () => {}, readFile: async () => "" }),
+        latexVisual({ data: () => DATA, loadImage: async () => null, open: () => {}, readFile: async () => "" }),
+        ...latexEditorExtensions({ live: { current: DATA as LatexEditorLiveData }, currentPath: "main.tex", spellcheck: false, texlab: false }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           const next = update.state.doc.toString();
@@ -56,6 +59,13 @@ function type(view: EditorView, text: string, from = view.state.selection.main.f
 
 function compose(view: EditorView, from: number, to: number, insert: string) {
   view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type.compose" });
+}
+
+/** A key as the page gets it: the editor's bindings first, then the browser typing what none took. */
+function keystroke(view: EditorView, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+  view.contentDOM.dispatchEvent(event);
+  if (!event.defaultPrevented && key.length === 1) type(view, key);
 }
 
 const press = (view: EditorView, key: string, init: KeyboardEventInit = {}) =>
@@ -114,9 +124,12 @@ describe("drafting on the LaTeX page", () => {
         const word = WORDS[next(WORDS.length)];
         const action = next(12);
         if (action === 0) view.dispatch({ selection: EditorSelection.range(from, to) });
-        else if (action === 1) { type(view, word); before += word; }
-        else if (action === 2) {
-          press(view, "Enter");
+        else if (action === 1) {
+          if (word.length === 1) keystroke(view, word);
+          else type(view, word);
+          before += word;
+        } else if (action === 2) {
+          keystroke(view, "Enter", { shiftKey: next(2) === 1 });
           before += `\n${/^[ \t]*/.exec(before.slice(before.lastIndexOf("\n") + 1))![0]}`;
         } else if (action === 3) {
           // A composition anywhere, committed: its text ends up at the point.
@@ -155,6 +168,25 @@ describe("drafting on the LaTeX page", () => {
       }
       view.destroy();
     }
+  });
+
+  // LATT-997 spec 1 and 15: the keys the LaTeX editor binds write their own
+  // character, where it would pair a `$`, step over a `}` or drop a `{`.
+  it("types the characters the LaTeX editor binds", () => {
+    const cases: [string, number, string, string][] = [
+      ["a ", 2, "$", "a $"],
+      ["\\cite{key}", 9, "}", "\\cite{key}}"],
+      ["\\cite{}", 6, "{", "\\cite{{}"],
+    ];
+    for (const [doc, point, key, expected] of cases) {
+      const { view } = page(doc, point);
+      keystroke(view, key);
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(draftPoint(view.state)).toBe(point + 1);
+    }
+    const { view } = page("  one", 5);
+    keystroke(view, "Enter", { shiftKey: true });
+    expect(view.state.doc.toString()).toBe("  one\n  ");
   });
 
   // Spec 8 and 18: a refused key says why; a selection is not replaced.

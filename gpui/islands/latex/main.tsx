@@ -44,7 +44,7 @@
  *   tex:unused        { labels, citations }   what nothing uses (empty while TexLab reports it)
  *   tex:outline       { nodes, rootPath, pdf }   the manuscript's outline for the rail, and its PDF's token
  *   tex:annotations   { comments, author, draft }   the file's local annotations, who signs a reply, the passage being noted
- *   tex:draft         { point, length }  a draft's writing point in a file that long (UTF-16), or
+ *   tex:draft         { point, source }  a draft's writing point (UTF-16) in the file's text, or
  *                     null (also `doc:open`'s `draft`)
  *   tex:draft-card                      the start card is up: keep the caret line clear of it
  *   md:presence       { cursors }       co-authors' Overleaf carets (also `doc:open`'s `presence`)
@@ -309,7 +309,7 @@ function sendChange({ source: next, ...edit }: PageEdit): void {
 }
 
 function reportView(update: ViewUpdate): void {
-  drafting.updated(update.docChanged);
+  drafting.updated(update);
   if (!update.selectionSet && !update.docChanged && !update.viewportChanged) return;
   const head = update.state.selection.main.head;
   if (update.selectionSet || update.docChanged) {
