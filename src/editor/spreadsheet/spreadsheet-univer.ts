@@ -216,27 +216,44 @@ export function withSpreadsheetAppearance(snapshot: SpreadsheetWorkbookData, app
   return output;
 }
 
+// Univer's ColorKit reads "transparent" as opaque white, which the dark canvas
+// color service then paints pure black.
+const CLEAR = "rgba(0, 0, 0, 0)";
+
 function scrollConfig(appearance: SpreadsheetAppearance): IScrollBarProps {
   const thumb = appearance.dark ? "233, 233, 231" : "36, 36, 38";
   return {
     barSize: 8,
     barBorder: 0,
     thumbMargin: 2,
-    thumbBackgroundColor: "transparent",
+    thumbBackgroundColor: CLEAR,
     thumbHoverBackgroundColor: `rgba(${thumb}, 0.12)`,
     thumbActiveBackgroundColor: `rgba(${thumb}, 0.16)`,
-    trackBackgroundColor: "transparent",
-    trackBorderColor: "transparent",
+    trackBackgroundColor: CLEAR,
+    trackBorderColor: CLEAR,
   };
 }
 
 type CanvasHeader = { setCustomHeader?(style: unknown): void; makeDirty(dirty: boolean): void };
 type CanvasCorner = { setProps?(props: { fill: string; stroke: string }): { makeDirty(): unknown } };
 
+/**
+ * Univer's dark canvas color service inverts literal paint colors, so a color
+ * handed to a canvas component is its inverse for the bitmap to land on it.
+ */
+function canvasPaint(color: string, dark: boolean): string {
+  if (!dark) return color;
+  const { r, g, b, a = 1 } = new ColorKit(color).toRgb();
+  const [red, green, blue] = invertColorByMatrix([r, g, b]);
+  return `rgba(${red}, ${green}, ${blue}, ${a})`;
+}
+
 function applyHeaderAppearance(renderManager: IRenderManagerService, unitId: string, appearance: SpreadsheetAppearance): boolean {
   const render = renderManager.getRenderById(unitId);
   if (!render) return false;
-  const surface = appearance.dark ? CHROME_SURFACE_DARK : CHROME_SURFACE_LIGHT;
+  const surface = canvasPaint(appearance.dark ? CHROME_SURFACE_DARK : CHROME_SURFACE_LIGHT, appearance.dark);
+  const border = canvasPaint(appearance.border, appearance.dark);
+  const text = canvasPaint(appearance.muted, appearance.dark);
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer render component keys
   const headers = ["__SpreadsheetRowHeader__", "__SpreadsheetColumnHeader__"]
     .map((key) => render.components.get(key) as unknown as CanvasHeader | undefined);
@@ -244,10 +261,10 @@ function applyHeaderAppearance(renderManager: IRenderManagerService, unitId: str
   const corner = render.components.get("__SpreadsheetLeftTopPlaceholder__") as unknown as CanvasCorner | undefined;
   if (!corner?.setProps || !headers.every((header) => header?.setCustomHeader)) return false;
   for (const header of headers) {
-    header!.setCustomHeader!({ headerStyle: { backgroundColor: surface, borderColor: appearance.border, fontColor: appearance.muted } });
+    header!.setCustomHeader!({ headerStyle: { backgroundColor: surface, borderColor: border, fontColor: text } });
     header!.makeDirty(true);
   }
-  corner.setProps({ fill: surface, stroke: appearance.border }).makeDirty();
+  corner.setProps({ fill: surface, stroke: border }).makeDirty();
   render.scene.makeDirty();
   return true;
 }
@@ -275,14 +292,10 @@ function applyFormulaBarAppearance(renderManager: IRenderManagerService, appeara
   if (!canvas.isConnected || canvas.width === 0 || canvas.height === 0) return false;
   const background = appearance.dark ? appearance.background : FORMULA_SURFACE_LIGHT;
   canvas.style.backgroundColor = background;
-  const { r, g, b } = new ColorKit(background).toRgb();
-  const [red, green, blue] = appearance.dark ? invertColorByMatrix([r, g, b]) : [r, g, b];
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer render component key
   const docBackground = render.components.get("__Document_Render_Background__");
   if (docBackground && "setFillColors" in docBackground && typeof docBackground.setFillColors === "function") {
-    // Univer's dark canvas color service inverts literal paint colors. Feed it
-    // the inverse so the rendered bitmap still lands on Lattice's background.
-    const fill = `rgb(${red}, ${green}, ${blue})`;
+    const fill = canvasPaint(background, appearance.dark);
     docBackground.setFillColors(fill, fill, fill, fill);
   }
   render.scene.makeDirty();

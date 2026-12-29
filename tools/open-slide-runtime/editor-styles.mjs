@@ -93,6 +93,29 @@ const LATTICE_EDITOR_STYLES = `
   --material: rgb(250 250 250 / 0.72);
 }
 
+/* Upstream's dark theme is near-black (toolbar #030303, canvas #101010) beside
+   Lattice's #1F1F22 panels, so the editor takes the panel surface and every
+   step above it is lifted to stay visible on it. :root keeps the presenter,
+   which is dark through a nested .dark, on upstream's stage black. */
+:root.dark {
+  --background: #1f1f22;
+  --canvas: #1f1f22;
+  --sidebar: #1f1f22;
+  --card: #252528;
+  --popover: #252528;
+  --material: rgb(37 37 40 / 0.72);
+  --secondary: #2a2a2e;
+  --muted: #29292d;
+  --accent: #303034;
+}
+
+/* The selection's resize and rotate handles are filled with the page
+   background, which would make them dark blocks. They sit on the slide, so
+   they stay as in the light theme. */
+:root.dark .border-blue-500.bg-background {
+  background-color: #fafafa;
+}
+
 /* The control role: the solid fill of a primary action or a selected control.
    Upstream paints it with --foreground, the same token that draws text, which
    is near-black in the light theme. transformOpenSlideControlRoles renames
