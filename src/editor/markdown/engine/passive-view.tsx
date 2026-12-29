@@ -90,7 +90,7 @@ function passiveModel(doc: PmNode, baseline: MarkdownBaseline, textLength: numbe
   const size = Math.max(1, doc.content.size);
   const headings = documentHeadings(doc, paper)
     .filter((heading) => heading.id && !heading.generatedContents)
-    .map((heading) => ({ id: heading.id, label: heading.text, level: heading.level, position: heading.pos / size }));
+    .map((heading) => ({ id: heading.id, title: heading.title, level: heading.level, position: heading.pos / size }));
   return { chunks, headings };
 }
 

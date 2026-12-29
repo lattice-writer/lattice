@@ -2,6 +2,8 @@ import { useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MAGNET_SPRING, spring, springExit } from "../../components/ui/motion-values";
+import { titleText, type HeadingTitle } from "./engine/heading-anchors";
+import { Formula } from "./engine/views/math-views";
 
 const MAX_DETAILED_HEADINGS = 28;
 const MIN_RAIL_VIEWPORT_WIDTH = 480;
@@ -51,7 +53,7 @@ const KEYBOARD_STEPS: Record<string, (index: number, length: number) => number> 
 
 export type DocumentHeadingItem = {
   id: string;
-  label: string;
+  title: HeadingTitle;
   level: number;
   /** Approximate document position, used only by the passive virtual viewport. */
   position: number;
@@ -266,7 +268,7 @@ export function DocumentHeadingRail({ items: rawItems, virtualized = false, onSe
               }}
               type="button"
               className="visual-heading-rail-item"
-              aria-label={item.label}
+              aria-label={titleText(item.title)}
               aria-current={selected ? "location" : undefined}
               data-depth={depth}
               tabIndex={selected ? 0 : -1}
@@ -323,7 +325,11 @@ export function DocumentHeadingRail({ items: rawItems, virtualized = false, onSe
                   exit={{ opacity: 0, transition: reduceMotion ? { duration: 0 } : springExit.moderate }}
                   transition={reduceMotion ? { duration: 0 } : spring.moderate}
                 >
-                  <div className="visual-heading-rail-preview-card">{items[displayedIndex]!.label}</div>
+                  <div className="visual-heading-rail-preview-card">
+                    {items[displayedIndex]!.title.map((part, index) => typeof part === "string"
+                      ? part
+                      : <Formula key={index} tex={part.tex} display={false} />)}
+                  </div>
                 </motion.div>
               </div>
             )}

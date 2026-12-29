@@ -17,7 +17,18 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { createHeadingSlugger } from "../heading-slug";
 import { changedBlockRanges, replacedAny } from "./changed-ranges";
 
-export type DocumentHeading = { pos: number; id: string; text: string; level: number; generatedContents: boolean };
+/** `text` is what the id is slugged from; `title` is the heading as shown, formulas included. */
+export type DocumentHeading = { pos: number; id: string; text: string; title: HeadingTitle; level: number; generatedContents: boolean };
+
+/** A formula is an atom with no text content, so a title keeps it as its own part. */
+export type HeadingTitle = readonly (string | { tex: string })[];
+
+/** The title as one string, for the accessible name: formulas as their TeX. */
+export const titleText = (title: HeadingTitle) => title.map((part) => typeof part === "string" ? part : `$${part.tex}$`).join("");
+
+function headingTitle(heading: PmNode): HeadingTitle {
+  return heading.children.map((inline) => inline.type.name === "latticeMath" ? { tex: String(inline.attrs.tex) } : inline.textContent);
+}
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the heading the paper converter writes, not interface copy
 const CONTENTS_TITLE = "Contents";
@@ -55,7 +66,7 @@ export function documentHeadings(doc: PmNode, paper: boolean): DocumentHeading[]
         const text = child.textContent;
         const generatedContents = paper && parent === doc && child.attrs.level === 2 && text.trim() === CONTENTS_TITLE
           && isGeneratedContentsList(parent.maybeChild(index + 1));
-        headings.push({ pos, id: slug(text), text, level: child.attrs.level as number, generatedContents });
+        headings.push({ pos, id: slug(text), text, title: headingTitle(child), level: child.attrs.level as number, generatedContents });
       } else if (HOLDERS.has(child.type.name)) {
         visit(child, pos + 1);
       }

@@ -48,7 +48,7 @@ pub const BIBCITE: UvTool = UvTool {
 
 /// Converts an arXiv paper to markdown Lattice and the agent can read.
 pub const ARXIV2MD: UvTool = UvTool {
-    requirement: "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@a4bd5f876483cfce17daae5039f1b54f34092766",
+    requirement: "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@4877279e3feb24f9337e5a5bd6e9bdf20d167929",
     binary: "arxiv2md",
     override_env: "LATTICE_ARXIV2MD_BIN",
 };
@@ -468,7 +468,7 @@ mod tests {
         assert!(BIBCITE.requirement.starts_with("bibcite-cli=="));
         assert_eq!(
             ARXIV2MD.requirement,
-            "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@a4bd5f876483cfce17daae5039f1b54f34092766"
+            "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@4877279e3feb24f9337e5a5bd6e9bdf20d167929"
         );
         assert_eq!(ARXIV_SOURCE2MD.requirement, "arxiv-md==0.1.0");
     }

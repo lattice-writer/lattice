@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentHeadingRail, type DocumentHeadingItem } from "./document-heading-rail";
+import { LatticeVisualMarkdownEditor } from "./engine/lattice-visual-editor";
 
 /** Where each heading sits in the document, in pixels from its top: a short Introduction, then long sections. */
 const SECTIONS = [
@@ -21,7 +22,7 @@ const DOCUMENT = 5000;
 function renderRail() {
   let scrollTop = 0;
   let width = 900;
-  const items: DocumentHeadingItem[] = SECTIONS.map(({ id, label, top }) => ({ id, label, level: 2, position: top / DOCUMENT }));
+  const items: DocumentHeadingItem[] = SECTIONS.map(({ id, label, top }) => ({ id, title: [label], level: 2, position: top / DOCUMENT }));
   const scrollTo = (top: number) => {
     scrollTop = Math.max(0, Math.min(DOCUMENT - VIEWPORT, top));
   };
@@ -117,7 +118,7 @@ describe("DocumentHeadingRail's current section", () => {
     scroll(from);
     await nextFrame();
     fireEvent.click(section(name));
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ label: name }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ title: [name] }));
     expect(current()).toEqual({ location: [name], tabStop: [name] });
     // The jump's own scroll, and the measuring after it, keep the landing.
     fireEvent.scroll(screen.getByRole("navigation").closest(".editor-doc-scroll")!);
@@ -205,8 +206,20 @@ describe("DocumentHeadingRail's current section", () => {
     fireEvent.keyDown(section("Method"), { key: "End" });
     expect(section("Appendix")).toHaveFocus();
     fireEvent.click(section("Appendix"));
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ label: "Appendix" }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ title: ["Appendix"] }));
     await nextFrame();
     expect(current()).toEqual({ location: ["Appendix"], tabStop: ["Appendix"] });
+  });
+});
+
+describe("section rail in the editor", () => {
+  it("names a heading with its formula, and draws the formula in the preview", async () => {
+    const view = render(
+      <LatticeVisualMarkdownEditor text={"## Forward process and $L_{T}$\n\nBody.\n\n## Second"} activePath="notes.md"
+        onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />,
+    );
+    const rail = await screen.findByRole("navigation", { name: "Document sections" });
+    fireEvent.pointerEnter(within(rail).getByRole("button", { name: "Forward process and $L_{T}$" }), { pointerType: "mouse" });
+    await waitFor(() => expect(view.container.querySelector(".visual-heading-rail-preview-card .katex")).not.toBeNull());
   });
 });

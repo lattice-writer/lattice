@@ -1,6 +1,6 @@
 /** The section rail's items (R-BLK-13) for the headings the document plans. */
 import type { DocumentHeadingItem } from "../document-heading-rail";
-import type { DocumentHeading } from "./heading-anchors";
+import { titleText, type DocumentHeading } from "./heading-anchors";
 
 export const NO_HEADINGS: DocumentHeadingItem[] = [];
 
@@ -12,11 +12,11 @@ export function railHeadings(headings: readonly DocumentHeading[], size: number)
   if (!items) {
     items = headings
       .filter((heading) => heading.id && !heading.generatedContents)
-      .map((heading) => ({ id: heading.id, label: heading.text, level: heading.level, position: heading.pos / Math.max(1, size) }));
+      .map((heading) => ({ id: heading.id, title: heading.title, level: heading.level, position: heading.pos / Math.max(1, size) }));
     railCache.set(headings, items);
   }
   return items;
 }
 
 export const sameHeadings = (a: DocumentHeadingItem[] | null, b: DocumentHeadingItem[] | null) =>
-  a === b || (!!a && !!b && a.length === b.length && a.every((item, index) => item.id === b[index]!.id && item.label === b[index]!.label && item.level === b[index]!.level));
+  a === b || (!!a && !!b && a.length === b.length && a.every((item, index) => item.id === b[index]!.id && titleText(item.title) === titleText(b[index]!.title) && item.level === b[index]!.level));

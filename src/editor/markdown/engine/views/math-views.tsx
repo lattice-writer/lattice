@@ -37,7 +37,7 @@ export const MathMacrosContext = createContext<Record<string, string>>({});
  */
 const COMPATIBILITY_MACROS: Record<string, string> = { "\\sc": "\\rm", "\\sl": "\\it" };
 
-function Formula({ tex, display }: { tex: string; display: boolean }) {
+export function Formula({ tex, display }: { tex: string; display: boolean }) {
   const macros = useContext(MathMacrosContext);
   const target = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
