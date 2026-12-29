@@ -5,7 +5,7 @@
  * 826 × 1077 figure under a heading.
  */
 import { afterEach, expect, it } from "vitest";
-import { fitPages, keepWithNext } from "./print-keep";
+import { fitFormulas, fitPages, keepWithNext } from "./print-keep";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -77,4 +77,34 @@ it("keeps a heading with the tall centred picture of the HTML block after it", (
   // 720 px high at 640:1085 is 424 px wide; the heading keeps its 10 px gap, the block's 16 px and those 720 px.
   expect(keepWithNext(surface)).toBe(".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(1) { --lx-md-keep: 746px; }");
   expect(picture.style.maxWidth).toBe("424px");
+});
+
+/**
+ * A display formula wider than the page is shown whole in an exported PDF, not
+ * cut off at its right edge; one that fits, and every number, is left alone.
+ * The boxes are WebKit's for a loss function in a 608 px column, whose text
+ * narrows a little less than its font size does: 752 thousandths, the ratio
+ * of the widths, still leaves it 3 px over.
+ */
+it("shrinks only a formula wider than its column, until it is inside it", () => {
+  const formula = (parts: number) => '<span class="katex-display"><span class="katex"><span class="katex-html">'
+    + '<span class="katex-base"></span>'.repeat(parts) + '<span class="katex-tag"></span></span></span></span>';
+  document.body.innerHTML = `<div>${formula(1)}${formula(2)}</div>`;
+  const surface = document.body.firstElementChild as HTMLElement;
+  for (const display of surface.querySelectorAll(".katex-display")) {
+    Object.defineProperty(display, "clientWidth", { value: 608 });
+  }
+  const [fitting, first, last] = surface.querySelectorAll<HTMLElement>(".katex-base");
+  fitting.getBoundingClientRect = () => new DOMRect(237, 0, 166, 40);
+  // Its first and last parts, as measured at each size.
+  const drawn = (part: HTMLElement, boxes: Record<string, [left: number, width: number]>) => {
+    part.getBoundingClientRect = () => new DOMRect(boxes[part.style.fontSize][0], 0, boxes[part.style.fontSize][1], 40);
+  };
+  drawn(first, { "": [16, 63.6], "0.752em": [16, 47.75], "0.748em": [16.33, 47.5] });
+  drawn(last, { "": [736.4, 87.1], "0.752em": [561.11, 65.44], "0.748em": [558.58, 65.08] });
+
+  fitFormulas(surface);
+
+  expect([fitting, first, last].map((part) => part.style.fontSize)).toEqual(["", "0.748em", "0.748em"]);
+  expect([...surface.querySelectorAll<HTMLElement>(".katex-tag")].map((tag) => tag.getAttribute("style"))).toEqual([null, null]);
 });

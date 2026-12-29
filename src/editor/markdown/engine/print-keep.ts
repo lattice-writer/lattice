@@ -71,6 +71,31 @@ export function fitPages(surface: HTMLElement): void {
   }
 }
 
+/**
+ * Shrink every display formula of `surface` that is wider than its column:
+ * paper cannot scroll, so what is past the column is cut off. The `\\tag`
+ * number keeps its size, and drops to a line of its own when the two no longer
+ * share one (katex-tags.css). The formula is measured by its parts, on screen,
+ * where it is still one line: KaTeX's own boxes are only as wide as the column.
+ */
+export function fitFormulas(surface: HTMLElement): void {
+  for (const display of surface.querySelectorAll<HTMLElement>(".katex-display")) {
+    const parts = Array.from(display.querySelector(".katex-html")?.children ?? [])
+      .filter((part): part is HTMLElement => !part.classList.contains("katex-tag"));
+    const room = display.clientWidth;
+    let size = 1;
+    // WebKit's text does not narrow exactly with its font size, so a shrunk formula is measured again.
+    for (let tries = 0; tries < 3 && room > 0; tries += 1) {
+      const boxes = parts.map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0);
+      const width = Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
+      if (!(width > room + 1)) break;
+      // Rounded down, so the last part does not wrap for a fraction of a pixel.
+      size = Math.floor(size * room / width * 1000) / 1000;
+      for (const part of parts) part.style.fontSize = `${size}em`;
+    }
+  }
+}
+
 const isHeading = (element: Element) => /^H[1-6]$/.test(element.tagName);
 
 function lineHeight(element: Element): number {
