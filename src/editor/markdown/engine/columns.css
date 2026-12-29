@@ -52,7 +52,10 @@
 .lx-md-editor .lx-md-columns-bar > .lx-md-row-share { transform: none; }
 .lx-md-editor .lx-md-columns-bar > .lx-md-row-share.is-before { right: 100%; left: auto; }
 .lx-md-editor .lx-md-columns-bar > .lx-md-row-share.is-after { left: 100%; }
-/* Beside a column the margin holds only the grip: the space between columns has room for one button. */
+/* Beside a column the margin holds only the grip: the space between columns has room for one button, and none to
+   spare, so the grip stands against its column. */
+.lx-md-editor .lx-md-block-controls[data-column]:not([data-clear]) { transform: translateX(-100%); }
+.lx-md-editor .lx-md-block-controls[data-column][data-direction="rtl"]:not([data-clear]) { transform: none; }
 .lx-md-editor .lx-md-block-controls[data-column] .lx-md-block-control:not(.is-grip) { display: none; }
 @media print {
   .lx-md-editor .lx-md-columns-bar { display: none; }
