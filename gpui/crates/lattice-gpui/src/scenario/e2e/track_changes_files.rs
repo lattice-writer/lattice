@@ -480,12 +480,6 @@ impl Run {
         let shown = self
             .wait_for(cx, WAIT, |_, cx| editor.read(cx).text(cx) == added)
             .await;
-        self.real_time(
-            cx,
-            Duration::from_secs(1),
-            "⌘Z would take the reload back with a deletion made right after it",
-        )
-        .await;
         if let Some(at) = added.find("big ") {
             self.with_window(cx, |_, window, cx| {
                 editor.update(cx, |editor, cx| {

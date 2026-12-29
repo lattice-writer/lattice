@@ -171,7 +171,9 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
                 editor.review_decide_at_caret(false, window, cx);
-                editor.review_reject_all(cx)
+                editor.review_reject_all(cx);
+                // The bar's Reject all, which rewrites the whole file.
+                editor.review_reject_file(window, cx)
             })
         })?;
         self.flushed(cx).await;

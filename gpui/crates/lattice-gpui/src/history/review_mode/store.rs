@@ -48,7 +48,7 @@ use lattice_i18n::t;
 pub use decide::Decision;
 pub use observe::{Change, Source, same_content};
 pub use sync::after_sync;
-pub use undo::{Rejected, Rejection, take_back, undo_orphan};
+pub use undo::{Rejected, Rejection, drafted, take_back, undo_orphan};
 
 use super::diff;
 use crate::editor_panel::EditorPanel;

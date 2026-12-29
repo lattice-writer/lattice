@@ -101,7 +101,7 @@ The owner then takes the page's new source only as an insertion at its own writi
 A Markdown file's visual page does the same (`src/editor/markdown/engine/draft-lock.ts`), and its edits go through the same check.
 The session (clock, saving, ending) and its views are in `lattice-gpui/src/editor_panel/draft_session.rs` and the folder beside it.
 
-A command of the writer's that rewrites a file on disk and reloads it goes past the lock, so it asks `waits_for_draft` (or `drafted_message`) before it writes: restores, conflict resolution, renames of a symbol, figure replacement, the Agent's checkpoint Undo, moves and deletes, and everything that adds to or edits the bibliography or a paper's note.
+A command of the writer's that rewrites a file on disk and reloads it goes past the lock, so it asks `waits_for_draft` (or `drafted_message`) before it writes: rejecting tracked changes and taking a rejection back, restores, conflict resolution, renames of a symbol, figure replacement, the Agent's checkpoint Undo, moves and deletes, and everything that adds to or edits the bibliography or a paper's note.
 Collaborators and the Agent's own edits do not ask.
 
 ## In the e2e scenario

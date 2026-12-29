@@ -12,6 +12,7 @@ use language::TransactionId;
 use lattice_i18n::t;
 
 use super::{Change, Decision, ReviewModes, report, same_content, try_store};
+use crate::editor_panel::draft_session::waits_for_draft;
 
 const REMEMBERED: usize = 32;
 
@@ -103,6 +104,15 @@ impl ReviewModes {
     }
 }
 
+/// Whether a rejection, or its undo, writing `decisions` would rewrite a file
+/// being drafted, saying so.
+pub fn drafted(root: &Path, decisions: &[Decision], cx: &mut App) -> bool {
+    waits_for_draft(
+        |file| decisions.iter().any(|one| root.join(&one.path) == file),
+        cx,
+    )
+}
+
 /// Take `decisions` back: in the editors open on their files (but `except`,
 /// which is being updated and sees to its own), else on disk.
 pub fn take_back(root: &Path, decisions: Vec<Decision>, except: Option<EntityId>, cx: &mut App) {
@@ -159,6 +169,10 @@ pub fn undo_orphan(root: &Path, cx: &mut App) {
     }
     let decisions = made.decisions.clone();
     drop(made);
+    // Before the rejection is dropped, so ⌘Z still has it after the draft.
+    if drafted(root, &decisions, cx) {
+        return;
+    }
     store.update(cx, |store, _| store.drop_rejection(root, rejection.seq));
     take_back(root, decisions, None, cx);
 }

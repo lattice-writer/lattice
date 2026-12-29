@@ -171,7 +171,11 @@ impl EditorPanel {
         let done = Rc::new(RefCell::new(Rejected::default()));
         let mut own = false;
         let mut closed = Vec::new();
-        for decision in store.read(cx).rejections(&root, &paths) {
+        let decisions = store.read(cx).rejections(&root, &paths);
+        if store::drafted(&root, &decisions, cx) {
+            return;
+        }
+        for decision in decisions {
             let here = decision.path == self.relative;
             let editor = open
                 .iter()
@@ -395,6 +399,10 @@ impl EditorPanel {
         }
         let decisions = made.decisions.clone();
         drop(made);
+        // Before the rejection is dropped, so ⌘Z still has it after the draft.
+        if store::drafted(&root, &decisions, cx) {
+            return Some(true);
+        }
         store.update(cx, |store, _| store.drop_rejection(&root, rejection.seq));
         // This editor's own history takes its text back.
         let native = rejection.own && same;
