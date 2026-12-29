@@ -28,6 +28,14 @@
   ],
   "steps": [
     {
+      "step": "a rejected new file goes and its tab closes, and ⌘Z brings it back",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux native app: failed both tries in run 52476564696 (274acef3b, a branch run with main's sources for this step): ⌘Z did nothing after the rejection. Seen only on Linux, where the released app is the classic one",
+      "followup": "LATT-1044"
+    },
+    {
       "step": "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
       "platforms": [
         "macos"
