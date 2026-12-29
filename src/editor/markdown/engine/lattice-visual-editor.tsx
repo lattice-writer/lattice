@@ -38,7 +38,7 @@ import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
 import { SourceMap } from "./source-map";
 import { selectionMarkdown } from "./selection-markdown";
-import { buildLocalOverlays, buildOverlays, setLocalOverlays, setOverlays } from "./source-overlays";
+import { buildLocalOverlays, buildOverlays, setOverlays } from "./source-overlays";
 import { landOn, revealTarget } from "./reveal-target";
 import { TableControls } from "./views/table-controls";
 import { EngineChrome, EngineFindBar, createChrome } from "./chrome/engine-chrome";
@@ -130,9 +130,7 @@ function refreshOverlays(host: Host) {
   const empty = !inputs.cursors.length && !inputs.comments.length && !inputs.changes.length && !inputs.labels && !local;
   if (empty && !editor.view.dom.querySelector("[data-source-line], [data-lx-comment], [data-lx-change], .lx-md-peer-caret")) return;
   const map = empty ? null : sourceMapOf(host);
-  const transaction = setOverlays(editor.state.tr, buildOverlays(editor.state.doc, map, inputs));
-  const marks = buildLocalOverlays(editor.state.doc, map, local);
-  editor.view.dispatch(marks ? setLocalOverlays(transaction, marks) : transaction);
+  editor.view.dispatch(setOverlays(editor.state.tr, buildOverlays(editor.state.doc, map, inputs), buildLocalOverlays(editor.state.doc, map, local)));
 }
 
 /**

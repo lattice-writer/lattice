@@ -81,11 +81,9 @@ export const SourceOverlays = Extension.create({
   })],
 });
 
-export const setOverlays = (transaction: Transaction, decorations: DecorationSet) =>
-  transaction.setMeta(sourceOverlaysKey, { decorations } satisfies OverlayMeta).setMeta("addToHistory", false);
-
-export const setLocalOverlays = (transaction: Transaction, local: DecorationSet) =>
-  transaction.setMeta(sourceOverlaysKey, { local } satisfies OverlayMeta).setMeta("addToHistory", false);
+/** Both sets go in one call: a second `setMeta` under one key would replace the first. A null `local` keeps what is drawn. */
+export const setOverlays = (transaction: Transaction, decorations: DecorationSet, local: DecorationSet | null) =>
+  transaction.setMeta(sourceOverlaysKey, { decorations, ...(local && { local }) } satisfies OverlayMeta).setMeta("addToHistory", false);
 
 export const setCommentDraft = (transaction: Transaction, draft: { from: number; to: number } | null) =>
   transaction.setMeta(sourceOverlaysKey, { draft } satisfies OverlayMeta).setMeta("addToHistory", false);
