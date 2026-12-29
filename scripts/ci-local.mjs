@@ -24,7 +24,8 @@
  *   gpui                 rustfmt, the release build, the unit tests and the
  *                        e2e scenario, judged like CI's against
  *                        scripts/gpui-e2e-known-failures.json and against a
- *                        run of the merge base on this Mac. The e2e is the
+ *                        run of the merge base on this Mac (none on main
+ *                        itself, the pre-release run). The e2e is the
  *                        smoke flow plus the modules the diff picks
  *                        (scripts/ci-local-select.mjs, one table from paths
  *                        to modules), or the whole scenario when a changed
@@ -149,6 +150,16 @@ const LOCAL = {
 };
 
 /**
+ * Whether what runs is the merge base itself: HEAD is it and no tracked file
+ * differs from it, as on main before a release. Untracked files do not count,
+ * so a stray one in that checkout cannot bring the baselines back.
+ */
+export function checksMainItself(mergeBase, cwd = repo) {
+  const read = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  return read("rev-parse", "HEAD") === mergeBase && !read("status", "--porcelain", "--untracked-files=no");
+}
+
+/**
  * The stages for this tier: the gate's, then signoff's, kept by the jobs they
  * stand for. The GPUI e2e is the whole scenario when `e2e` (macosNeeds in
  * scripts/ci-local-select.mjs) needs it whole; otherwise the smoke flow and
@@ -163,8 +174,12 @@ const LOCAL = {
  * merge base's own is recorded only when steps outside that one fail
  * (mainBaselineStage's lazy form), which then judges every step only that
  * older one excused again. A Mac with no such baseline records it first.
+ *
+ * A run on main itself (checksMainItself) is the pre-release gate, and takes
+ * no baseline, its own or an ancestor's: either one holds what main broke, and
+ * would excuse the release for it. Only the known failures excuse a step there.
  */
-export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true } = {}) {
+export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true, mainItself = checksMainItself(mergeBase) } = {}) {
   const { jobs, vitestFiles } = tier;
   const stages = [docLinksStage(files)];
   if (jobs["lint-build"] || (jobs.vitest && !vitestFiles.length)) stages.push(...gateStages(files));
@@ -193,18 +208,21 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
       continue;
     }
     const only = e2eNeed.modules.length ? e2eNeed.modules.join(",") : "smoke";
-    const ancestor = e2eNeed.full && !readBaseline(mergeBase)?.exact ? ancestorBaseline(mergeBase) : null;
+    const useBaseline = e2eNeed.full && !mainItself;
+    const ancestor = useBaseline && !readBaseline(mergeBase)?.exact ? ancestorBaseline(mergeBase) : null;
     const older = ancestor?.distance <= OLDER_BASELINE_MAX ? ancestor : null;
     const verdict = path.join(outputPaths(repo).tmp, "ci-local", "e2e-verdict.json");
-    if (e2eNeed.full && !older) stages.push(mainBaselineStage(mergeBase, null, recordBaseline));
+    if (useBaseline && !older) stages.push(mainBaselineStage(mergeBase, null, recordBaseline));
     const e2e = e2eNeed.full
-      ? { ...stage, why: "the whole e2e scenario, failing only on steps main fails too" }
+      ? { ...stage, why: mainItself ? "the whole e2e scenario on main itself, excusing only the known failures" : "the whole e2e scenario, failing only on steps main fails too" }
       : { ...stage, why: `the smoke flow${e2eNeed.modules.length ? ` and ${e2eNeed.modules.length} module(s) the diff picks` : ""}, failing only on steps main fails too`, args: ["--only", only] };
     e2e.env = { ...stage.env, LATTICE_E2E_VERDICT: "1" };
     // The baseline is read when the stage starts, after gpui-main wrote it.
     // The stage waits for the in-app lock itself (holdingInappLock).
     e2e.before = async () => {
-      const baseline = readBaseline(mergeBase);
+      const baseline = mainItself ? null : readBaseline(mergeBase);
+      // Empty, so one exported in the caller's shell does not reach script/e2e.
+      if (mainItself) e2e.env.LATTICE_E2E_BASELINE = "";
       if (older) {
         mkdirSync(path.dirname(verdict), { recursive: true });
         rmSync(verdict, { force: true });
@@ -216,7 +234,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
         e2e.env.LATTICE_E2E_BASELINE = path.join(path.dirname(verdict), `older-baseline@${older.sha}.json`);
         writeFileSync(e2e.env.LATTICE_E2E_BASELINE, `${JSON.stringify({ sha: older.sha, e2e: { failing: older.failing } })}\n`);
         console.log(`  gpui-e2e: no main baseline for ${mergeBase.slice(0, 9)} yet; judging against ${older.sha.slice(0, 9)}'s, ${older.distance} commit(s) back, and recording ${mergeBase.slice(0, 9)}'s only if a step outside it fails`);
-      } else console.log("  gpui-e2e: no main baseline for the merge base; judging against the known failures alone");
+      } else console.log(`  gpui-e2e: ${mainItself ? "this is main itself" : "no main baseline for the merge base"}; judging against the known failures alone`);
     };
     stages.push(e2e);
     if (older) stages.push(mainBaselineStage(mergeBase, verdict, recordBaseline));

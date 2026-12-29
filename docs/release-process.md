@@ -42,16 +42,8 @@ On the Mac mini, in a checkout of main, run the gate as two commands on the same
 `ci:local` starts each stage in its own process group, so a queue that measures only the command's group reports a peak far below these.
 Measure with `scripts/peak-usage.mjs` before lowering a reservation.
 
-`--windowed` records no main baseline.
-If it fails with `has no main baseline on this Mac`, either before the e2e or after an e2e that failed beyond an older baseline, record that commit's baseline as a third command with the build's reservation (6 processors, 9,500 MiB), then run `--windowed` again:
-
-```bash
-git worktree add --detach ../lattice-baseline <commit>
-(cd ../lattice-baseline && LATTICE_BUILD_ROOT= node scripts/gpui-main-baseline.mjs --sha <commit> --chunks 6)
-git worktree remove --force ../lattice-baseline
-```
-
-`<commit>` is the one the message names; on main it is the commit being released.
+On main itself the e2e is judged against `scripts/gpui-e2e-known-failures.json` alone: no main baseline on the Mac, of this commit or an earlier one, excuses a step, and neither command records one.
+A step that fails there and is not listed is fixed, or listed with its owner, before the tag.
 
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
 When you start that gate, also dispatch every `ci.yml` job, and the whole GPUI e2e on Linux and on Windows, on main:

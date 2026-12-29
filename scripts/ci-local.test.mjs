@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { CHUNKED_BUILD, docsStages, holderRunsE2e, holdingInappLock, localStages, markdownOnly } from "./ci-local.mjs";
+import { CHUNKED_BUILD, checksMainItself, docsStages, holderRunsE2e, holdingInappLock, localStages, markdownOnly } from "./ci-local.mjs";
 import { CHUNKS } from "./gpui-main-baseline.mjs";
 import { ciTier } from "./ci-tier.mjs";
 import { gateStages, runStages } from "./gate-changed.mjs";
@@ -115,6 +115,59 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       else process.env.LATTICE_GPUI_BUILD_DIR = saved;
       if (savedAlternates === undefined) delete process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
       else process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = savedAlternates;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("knows a run on main itself by HEAD and the tracked files", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "ci-local-main-"));
+    const git = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" }).stdout.trim();
+    try {
+      git("init", "-q");
+      writeFileSync(path.join(dir, "a"), "1");
+      git("add", "a");
+      git("commit", "-qm", "main");
+      const main = git("rev-parse", "HEAD");
+      expect(checksMainItself(main, dir)).toBe(true);
+      writeFileSync(path.join(dir, "stray"), "");
+      expect(checksMainItself(main, dir)).toBe(true);
+      writeFileSync(path.join(dir, "a"), "2");
+      expect(checksMainItself(main, dir)).toBe(false);
+      git("commit", "-qam", "branch");
+      expect(checksMainItself(main, dir)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("judges the e2e of main itself by no baseline, its own or an ancestor's", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "ci-local-release-"));
+    const saved = process.env.LATTICE_GPUI_BUILD_DIR;
+    process.env.LATTICE_GPUI_BUILD_DIR = dir;
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const rev = (ref) => spawnSync("git", ["rev-parse", ref], { cwd: repo, encoding: "utf8" }).stdout.trim();
+      const head = rev("HEAD");
+      mkdirSync(path.join(dir, "main-baseline"));
+      const record = (sha) => writeFileSync(path.join(dir, "main-baseline", `known-failures@${sha}.json`), JSON.stringify({ sha, e2e: { failing: ["a step the release broke"] } }));
+      const files = ["gpui/crates/lattice-gpui/src/main.rs"];
+      const run = async () => {
+        const stages = localStages(ciTier(files), files, head, { full: true, modules: [] }, { mainItself: true }).filter((stage) => ["gpui-main", "gpui-e2e"].includes(stage.name));
+        expect(stages.map((stage) => stage.name)).toEqual(["gpui-e2e"]);
+        await stages[0].before();
+        expect(stages[0].env.LATTICE_E2E_BASELINE).toBe("");
+        expect(stages[0].env.LATTICE_E2E_VERDICT_OUT).toBeUndefined();
+      };
+      await run();
+      record(head);
+      // CI's checkout holds one commit, so there is no parent to record there.
+      const parent = rev("HEAD~1");
+      if (/^[0-9a-f]{40}$/.test(parent)) record(parent);
+      await run();
+    } finally {
+      log.mockRestore();
+      if (saved === undefined) delete process.env.LATTICE_GPUI_BUILD_DIR;
+      else process.env.LATTICE_GPUI_BUILD_DIR = saved;
       rmSync(dir, { recursive: true, force: true });
     }
   });

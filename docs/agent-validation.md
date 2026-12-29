@@ -365,7 +365,16 @@ pass there clears the e2e's failure. A Mac with no such baseline records it
 first. A module run uses
 the baseline when it is already there and otherwise judges against the known
 failures alone. Either way a step that fails is rerun once with its module on
-a fresh fixture. Add a row to the table when a crate or path has a clear
+a fresh fixture.
+
+On main itself (HEAD is the merge base and no tracked file differs from it, as in
+the gate before a release) the e2e takes no main baseline, neither that commit's
+nor an ancestor's, and none is recorded: a baseline of main holds whatever main
+broke and would excuse the release for it. Only
+`scripts/gpui-e2e-known-failures.json` excuses a step there, so fix a failure
+that is not on it, or list it with its owner.
+
+Add a row to the table when a crate or path has a clear
 owner in the scenario.
 
 A change to what picks the jobs (`CI_CONTROL` in `scripts/ci-tier.mjs`: `ci-tier.mjs`, `ci-event.mjs`, `ci-compile-inputs.mjs`, `ci-local.mjs`, `ci-local-select.mjs`, `gpui-e2e-modules.mjs`, `windows-e2e-tier.mjs`, `linux-gpui-e2e-tier.mjs`) runs those scripts' unit tests and the lint and build job when nothing but them, their tests and documentation changed: a wrong pick is what can go wrong there, and those tests check it, while the apps' jobs would only run main's code again. With any other file in the diff, a GPUI input among them, it runs every job, so a selector change is never judged by its own picks.
@@ -470,7 +479,7 @@ vite, and the WebKit benchmark its bench page). It refuses, with the reason, whe
 the tree has no headless record, the working tree has uncommitted changes, the
 binary is missing or another build replaced it, the record was made for a
 different trailer (a different `--full` or `--base` that picks other stages), or
-it needs a main baseline this Mac lacks (the whole-scenario e2e with no ancestor
+it needs a main baseline this Mac lacks (on a branch: the whole-scenario e2e with no ancestor
 baseline within 30 commits, or an e2e that fails beyond an older baseline while
 the merge base's own is missing); the whole `pnpm ci:local` records one.
 It also stops with "nothing to run" when no stage that opens a
