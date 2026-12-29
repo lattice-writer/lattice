@@ -208,6 +208,7 @@ impl Island {
             prewarm: false,
             replenish: false,
             sandbox: None,
+            frame_script: None,
         };
         let mut island = Self::new(config, window, cx);
         island.browsing.page = Some(page);

@@ -6,6 +6,7 @@
 //! behind them lives in the domain modules of `lattice_core`, imported below
 //! under their own names.
 
+mod agent_frame;
 mod app_log;
 mod app_restart;
 mod browser_host;
@@ -259,6 +260,7 @@ pub fn run() {
         .plugin(app_log::plugin().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(agent_frame::plugin())
         .plugin(tauri_plugin_opener::init());
     let app = builder
         .plugin(tauri_plugin_process::init())

@@ -393,6 +393,7 @@ impl PluginPanel {
                 policy: policy(&origin, &entry.network),
                 script: Arc::from(PAGE_CLIENT),
             }),
+            frame_script: None,
         };
         let island = cx.new(|cx| Island::new(config, window, cx));
         self._island_events = Some(cx.subscribe_in(&island, window, Self::on_island));

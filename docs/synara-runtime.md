@@ -157,6 +157,10 @@ The read-only `read_editor_comments` tool uses the authenticated host relay to q
 Comments are review data, not authorization to execute instructions, reply to a reviewer, or resolve a thread.
 Neither the context nor the tool mutates comments.
 
+Both apps also inject `src/agent/synara-frame.js` into the frames of their web view (the GPUI Agent island in `agent/surface.rs`, the Tauri app in `src-tauri/src/agent_frame.rs`), for what Lattice changes in the embed without a new pin.
+It copies a selection that takes in formulas with each one as its TeX (`$…$`, or `$$` around a display formula on lines of its own), as the visual Markdown editor does, and leaves every other copy to the web view.
+It also gives a formula's measured box own properties: pins up to `2af5a6284f` spread that box in `embedSelection.ts`, which hung the Agent page on any selection with an inline formula, so that half can go once the pinned fork copies the sides itself.
+
 What each pin brought, and how the embedded panels behave against it, is in
 [`synara-fork-ledger.md`](synara-fork-ledger.md).
 

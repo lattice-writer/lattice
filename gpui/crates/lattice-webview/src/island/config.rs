@@ -45,6 +45,9 @@ pub struct IslandConfig {
     /// Serve the page under an origin and policy of its own, for a page that
     /// is not Lattice's (a plugin's panel).
     pub sandbox: Option<Sandbox>,
+    /// Script run in every frame of the page before the frame's own, for what
+    /// the page cannot reach from outside: a frame of another origin.
+    pub frame_script: Option<&'static str>,
 }
 
 /// What a page that is not Lattice's is served under.

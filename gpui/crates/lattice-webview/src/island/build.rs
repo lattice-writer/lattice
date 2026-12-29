@@ -287,6 +287,9 @@ pub(super) fn builder_for(
             .with_initialization_script_for_main_only("window.__latticeImeTrace = true;", true);
     }
     builder = grounded(builder, ground);
+    if let Some(script) = config.frame_script {
+        builder = builder.with_initialization_script_for_main_only(script, false);
+    }
     if lab_frame_probe() {
         builder = builder.with_initialization_script_for_main_only(super::FRAME_PROBE, false);
     }

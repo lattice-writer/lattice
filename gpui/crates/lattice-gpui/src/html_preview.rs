@@ -202,6 +202,7 @@ impl HtmlPreview {
             hibernates: true,
             prewarm: false,
             sandbox: None,
+            frame_script: None,
             replenish: false,
         };
         let island = cx.new(|cx| {

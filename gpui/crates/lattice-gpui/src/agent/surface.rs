@@ -67,6 +67,8 @@ use appearance::{appearance, font_zoom, ground};
 pub use events::{McpHostAction, SurfaceEvent, TurnReview};
 use events::{mcp_host_action, surface_event};
 
+const SYNARA_FRAME: &str = include_str!("../../../../../src/agent/synara-frame.js");
+
 /// Which of the page's three surfaces this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceKind {
@@ -230,6 +232,7 @@ impl SynaraSurface {
                     prewarm: kind == SurfaceKind::Settings,
                     replenish: false,
                     sandbox: None,
+                    frame_script: (kind == SurfaceKind::Agent).then_some(SYNARA_FRAME),
                 };
                 let island = cx.new(|cx| {
                     let mut island = Island::new(config, window, cx);

@@ -147,6 +147,11 @@
       "env": { "browser": true }
     },
     {
+      // Injected into the Agent's Synara page as it is.
+      "files": ["src/agent/synara-frame.js"],
+      "env": { "browser": true }
+    },
+    {
       // Served to the slide editor's page as it is.
       "files": ["tools/open-slide-runtime/slide-selection.mjs"],
       "env": { "browser": true }
