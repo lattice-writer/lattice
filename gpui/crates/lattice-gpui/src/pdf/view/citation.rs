@@ -75,7 +75,7 @@ pub enum OpensWork {
 /// What a citation's card shows.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CitationContent {
-    Work(CitedWork),
+    Work(Box<CitedWork>),
     /// The reference list's entry, for a paper the library does not have.
     Entry(String),
 }
@@ -273,14 +273,16 @@ impl PdfView {
                         .entries
                         .insert((target.page, target.link), entry.clone());
                 }
-                let content = known.map(CitationContent::Work).or_else(|| {
-                    let entry = entry?;
-                    let lookup = this.citations.as_ref()?;
-                    Some(match (lookup.by_entry)(&entry, cx) {
-                        Some(work) => CitationContent::Work(work),
-                        None => CitationContent::Entry(entry),
-                    })
-                });
+                let content = known
+                    .map(|work| CitationContent::Work(Box::new(work)))
+                    .or_else(|| {
+                        let entry = entry?;
+                        let lookup = this.citations.as_ref()?;
+                        Some(match (lookup.by_entry)(&entry, cx) {
+                            Some(work) => CitationContent::Work(Box::new(work)),
+                            None => CitationContent::Entry(entry),
+                        })
+                    });
                 let Some(content) = content else {
                     return;
                 };
@@ -406,23 +408,19 @@ impl PdfView {
         let content = shown.content.clone();
         let view = cx.entity().downgrade();
         let opened = match &content {
-            CitationContent::Work(CitedWork {
-                opens: Some(opens), ..
-            }) => {
-                let (view, opens) = (view.clone(), opens.clone());
-                Some(
-                    Box::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                        view.update(cx, |this, cx| {
-                            this.dismiss_citation(cx);
-                            cx.emit(match &opens {
-                                OpensWork::Citation(key) => PdfViewEvent::OpenCitation(key.clone()),
-                                OpensWork::Paper(key) => PdfViewEvent::OpenPaper(key.clone()),
-                            });
-                        })
-                        .ok();
-                    }) as OpenTitle,
-                )
-            }
+            CitationContent::Work(work) => work.opens.clone().map(|opens| {
+                let view = view.clone();
+                Box::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+                    view.update(cx, |this, cx| {
+                        this.dismiss_citation(cx);
+                        cx.emit(match &opens {
+                            OpensWork::Citation(key) => PdfViewEvent::OpenCitation(key.clone()),
+                            OpensWork::Paper(key) => PdfViewEvent::OpenPaper(key.clone()),
+                        });
+                    })
+                    .ok();
+                }) as OpenTitle
+            }),
             _ => None,
         };
         let add = matches!(content, CitationContent::Entry(_)).then(|| {
