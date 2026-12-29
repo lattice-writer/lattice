@@ -354,89 +354,6 @@ impl Run {
         );
         std::fs::remove_file(&stray).ok();
 
-        // An edit on both sides of one line: markers, and the choices on it.
-        let settled = linked
-            .wait_for(cx, Duration::from_secs(20), |shell, cx| {
-                !shell.read(cx).overleaf.read(cx).syncing()
-            })
-            .await;
-        mock.edit("main.tex", &ours.replace("A shared paper", "Their paper"));
-        std::fs::write(
-            clone_root.join("main.tex"),
-            ours.replace("A shared paper", "Our paper"),
-        )?;
-        // The choices show wherever the file may be edited; until the
-        // channel names this account's role the editor stays read-only
-        // (`may_edit` fails closed), and so carries none.
-        let marked_editor = |shell: &Entity<Shell>, cx: &App| {
-            shell.read(cx).active_editor().filter(|editor| {
-                let editor = editor.read(cx);
-                let editable = !editor.editor().read(cx).read_only(cx);
-                editor.relative() == "main.tex"
-                    && editor.buffer_has_markers_for_scenario(cx)
-                    && editor.conflict_choices_shown() == editable
-            })
-        };
-        let resolving = linked
-            .wait_for(cx, Duration::from_secs(60), |shell, cx| {
-                marked_editor(shell, cx).is_some()
-            })
-            .await;
-        let marked = std::fs::read_to_string(clone_root.join("main.tex"))
-            .is_ok_and(|text| text.contains("<<<<<<<"));
-        let active = cx.update(|cx| {
-            linked.shell.read(cx).active_editor().map(|editor| {
-                let editor = editor.read(cx);
-                json!({
-                    "path": editor.relative(),
-                    "shown": editor.conflict_choices_shown(),
-                    "markers": editor.buffer_has_markers_for_scenario(cx),
-                    "read_only": editor.editor().read(cx).read_only(cx),
-                })
-            })
-        });
-        steps.check(
-            "an edit on both sides leaves markers, and the file opens on them, with the choices wherever it may be edited",
-            settled && resolving && marked,
-            json!({
-                "settled": settled,
-                "resolving": resolving,
-                "marked": marked,
-                "active": active,
-            }),
-        );
-        let editor = cx.update(|cx| marked_editor(&linked.shell, cx));
-        if let Some(editor) = editor {
-            // Overleaf never saw the markers.
-            let held = mock
-                .file("main.tex")
-                .is_some_and(|text| !text.contains("<<<<<<<"));
-            // Keep mine, as its button does; the edit saves like typing.
-            cx.update(|cx| editor.update(cx, |editor, cx| editor.keep_mine_for_scenario(cx)));
-            let kept = linked
-                .wait_for(cx, Duration::from_secs(15), |_, _| {
-                    std::fs::read_to_string(clone_root.join("main.tex"))
-                        .is_ok_and(|text| !text.contains("<<<<<<<") && text.contains("Our paper"))
-                })
-                .await;
-            steps.check(
-                "Keep mine leaves this computer's text in place of the spot, saved",
-                held && kept,
-                json!({ "held": held, "kept": kept }),
-            );
-            let uploaded = linked
-                .wait_for(cx, Duration::from_secs(45), |_, _| {
-                    mock.file("main.tex")
-                        .is_some_and(|text| !text.contains("<<<<<<<") && text.contains("Our paper"))
-                })
-                .await;
-            steps.check(
-                "the resolved file goes up to Overleaf like any edit",
-                uploaded,
-                json!({ "overleaf": mock.file("main.tex") }),
-            );
-        }
-
         // Manual mode: a badge for new work, then Review changes.
         cx.update(|cx| settings::update(cx, |s| s.overleaf_sync_mode = OverleafSyncMode::Manual));
         linked
@@ -486,10 +403,100 @@ impl Run {
             json!({ "badged": badged, "summary": summary, "applied": applied }),
         );
         cx.update(|cx| settings::update(cx, |s| s.overleaf_sync_mode = OverleafSyncMode::Live));
-        // The checks above are regular sync's, with the live channel
-        // unreachable; it comes up now (on the client's next retry) for
-        // presence and live editing.
+        // An edit on both sides of one line: markers, and the choices on it.
+        let settled = linked
+            .wait_for(cx, Duration::from_secs(20), |shell, cx| {
+                !shell.read(cx).overleaf.read(cx).syncing()
+            })
+            .await;
+        let ours = std::fs::read_to_string(clone_root.join("main.tex"))?;
+        mock.edit("main.tex", &ours.replace("A shared paper", "Their paper"));
+        std::fs::write(
+            clone_root.join("main.tex"),
+            ours.replace("A shared paper", "Our paper"),
+        )?;
+        // The choices show wherever the file may be edited; until the
+        // channel names this account's role the editor stays read-only
+        // (`may_edit` fails closed), and so carries none.
+        let marked_editor = |shell: &Entity<Shell>, cx: &App| {
+            shell.read(cx).active_editor().filter(|editor| {
+                let editor = editor.read(cx);
+                let editable = !editor.editor().read(cx).read_only(cx);
+                editor.relative() == "main.tex"
+                    && editor.buffer_has_markers_for_scenario(cx)
+                    && editor.conflict_choices_shown() == editable
+            })
+        };
+        let resolving = linked
+            .wait_for(cx, Duration::from_secs(60), |shell, cx| {
+                marked_editor(shell, cx).is_some()
+            })
+            .await;
+        let marked = std::fs::read_to_string(clone_root.join("main.tex"))
+            .is_ok_and(|text| text.contains("<<<<<<<"));
+        let active = cx.update(|cx| {
+            linked.shell.read(cx).active_editor().map(|editor| {
+                let editor = editor.read(cx);
+                json!({
+                    "path": editor.relative(),
+                    "shown": editor.conflict_choices_shown(),
+                    "markers": editor.buffer_has_markers_for_scenario(cx),
+                    "read_only": editor.editor().read(cx).read_only(cx),
+                })
+            })
+        });
+        steps.check(
+            "an edit on both sides leaves markers, and the file opens on them, with the choices wherever it may be edited",
+            settled && resolving && marked,
+            json!({
+                "settled": settled,
+                "resolving": resolving,
+                "marked": marked,
+                "active": active,
+            }),
+        );
+        // Overleaf never saw the markers.
+        let held = mock
+            .file("main.tex")
+            .is_some_and(|text| !text.contains("<<<<<<<"));
+        // A spot can be resolved only in an editor the writer may type in, so
+        // the live channel comes up now (on the client's next retry); the
+        // checks above are regular sync's, with it unreachable.
         mock.enable_realtime();
+        linked
+            .wait_for(cx, Duration::from_secs(60), |shell, cx| {
+                marked_editor(shell, cx)
+                    .is_some_and(|editor| !editor.read(cx).editor().read(cx).read_only(cx))
+            })
+            .await;
+        let editor = cx.update(|cx| marked_editor(&linked.shell, cx));
+        if let Some(editor) = editor {
+            // Keep mine, as its button does; the edit saves like typing.
+            cx.update(|cx| editor.update(cx, |editor, cx| editor.keep_mine_for_scenario(cx)));
+            let kept = linked
+                .wait_for(cx, Duration::from_secs(15), |_, _| {
+                    std::fs::read_to_string(clone_root.join("main.tex"))
+                        .is_ok_and(|text| !text.contains("<<<<<<<") && text.contains("Our paper"))
+                })
+                .await;
+            steps.check(
+                "Keep mine leaves this computer's text in place of the spot, saved",
+                held && kept,
+                json!({ "held": held, "kept": kept }),
+            );
+            let uploaded = linked
+                .wait_for(cx, Duration::from_secs(45), |_, _| {
+                    mock.file("main.tex")
+                        .is_some_and(|text| !text.contains("<<<<<<<") && text.contains("Our paper"))
+                })
+                .await;
+            steps.check(
+                "the resolved file goes up to Overleaf like any edit",
+                uploaded,
+                json!({ "overleaf": mock.file("main.tex") }),
+            );
+        }
+
         linked
             .overleaf_presence(cx, steps, &mock, &clone_root)
             .await?;

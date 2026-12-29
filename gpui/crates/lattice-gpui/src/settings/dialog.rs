@@ -366,6 +366,15 @@ impl SettingsDialog {
             .update(cx, |search, cx| search.focus(window, cx));
     }
 
+    /// Whether the keyboard is in the search yet, for a scenario.
+    pub fn search_focused(&self, window: &Window, cx: &App) -> bool {
+        self.fields
+            .search
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+    }
+
     /// The page on screen.
     /// Settings › Overleaf's view of the account, once the page has drawn.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]

@@ -139,7 +139,27 @@ impl Run {
         );
 
         // The search holds the keyboard: typing finds the keymap row, Enter
-        // opens its page and reveals it.
+        // opens its page and reveals it. It takes the keyboard only once the
+        // modal has drawn, and a key sent before that is lost.
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(5) {
+            let focused = self.with_window(cx, |shell, window, cx| {
+                shell
+                    .read(cx)
+                    .settings
+                    .as_ref()
+                    .is_some_and(|dialog| dialog.read(cx).search_focused(window, cx))
+            })?;
+            if focused {
+                break;
+            }
+            self.real_time(
+                cx,
+                Duration::from_millis(50),
+                "the search takes the keyboard",
+            )
+            .await;
+        }
         self.type_text(cx, "vim").await?;
         self.flushed(cx).await;
         let results = cx.update(|cx| {

@@ -4,7 +4,7 @@
 
 use std::{path::Path, time::Duration};
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result, anyhow, ensure};
 use gpui::{AsyncApp, Entity};
 use lattice_core::project::NameConflict;
 use serde_json::json;
@@ -354,6 +354,14 @@ impl Run {
         cx.update(|cx| replace.update(cx, |replace, cx| replace.replace(cx)));
         self.real_time(cx, Duration::from_secs(2), "the replacement runs")
             .await;
+        // Left up, the dialog would hold the keys the next writers send.
+        self.press(cx, '\u{1b}', false).await?;
+        let closed = self
+            .wait_for(cx, Duration::from_secs(5), |shell, cx| {
+                shell.read(cx).project_replace().is_none()
+            })
+            .await;
+        ensure!(closed, "Replace in project stayed open");
         Ok(previewed)
     }
 }

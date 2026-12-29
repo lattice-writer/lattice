@@ -244,10 +244,20 @@ impl Run {
                 shell.update(cx, |shell, cx| shell.open_project(second_root, window, cx))
             }
         })?;
-        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
-            shell.read(cx).root(cx).as_deref() == Some(second_root.as_path())
-        })
-        .await;
+        let switched = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                shell.read(cx).root(cx).as_deref() == Some(second_root.as_path())
+            })
+            .await;
+        steps.check(
+            "a second project opens in a tab of its own, in front",
+            switched,
+            json!({ "root": cx.update(|cx| self.shell.read(cx).root(cx)) }),
+        );
+        if !switched {
+            self.window_shots(cx, "mcp-second-project-not-in-front")
+                .await?;
+        }
         let _foreground = self
             .foreground(cx, "two windows' projects over MCP")
             .await?;
@@ -556,6 +566,11 @@ impl Run {
         });
         self.mcp_shot(cx, "mcp-clients").await;
         cx.update(record_menus);
+        // The plug button is found by where it was drawn, which is only
+        // recorded from the frame after probing is on.
+        lattice_ui::parity::enable();
+        self.with_window(cx, |_, window, _| window.refresh())?;
+        self.flushed(cx).await;
         // Press the plug button, then Disconnect on the row naming e2e-other.
         let button = cx.update(|_| {
             lattice_ui::parity::regions()

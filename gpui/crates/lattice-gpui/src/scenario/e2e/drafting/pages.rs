@@ -8,7 +8,7 @@ use gpui::{AsyncApp, Entity};
 use lattice_webview::Island;
 use serde_json::json;
 
-use super::super::Steps;
+use super::super::{Steps, drops::PointerStep};
 use crate::{
     editor_panel::{DocumentView, EditorPanel},
     scenario::Run,
@@ -79,6 +79,14 @@ impl Run {
 
         self.show_view(cx, &panel, DocumentView::Split)?;
         let end = paged.trim_end().len();
+        // The page keeps the keyboard from Preview until a press in the
+        // source takes it back.
+        let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
+        let (_, at) = self.text_point(cx, &panel, &lattice, "Second", 0).await?;
+        self.pointer(cx, PointerStep::Move, at.center()).await?;
+        self.pointer(cx, PointerStep::Down, at.center()).await?;
+        self.pointer(cx, PointerStep::Up, at.center()).await?;
+        self.flushed(cx).await;
         self.select(cx, &panel, end, end)?;
         self.type_text(cx, "a").await?;
         self.real_time(cx, Duration::from_millis(1500), "the page loads the edit")
