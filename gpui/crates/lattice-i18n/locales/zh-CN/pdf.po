@@ -44,10 +44,6 @@ msgstr "隐藏 PDF 页面缩略图"
 msgid "Jump to location in PDF"
 msgstr "跳转到 PDF 中的位置"
 
-#: lattice-gpui/src/pdf/view/citation.rs
-msgid "No full text"
-msgstr "没有全文"
-
 #: lattice-gpui/src/pdf/toolbar.rs
 msgid "PDF saved"
 msgstr "PDF 已保存"
