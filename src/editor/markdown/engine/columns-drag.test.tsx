@@ -4,13 +4,14 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { zoomTo } from "./list-zoom";
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tauri-apps/api/core")>()), invoke: vi.fn() }));
 
-const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" });
+const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
 const setRect = (element: Element, rect: DOMRect) => vi.spyOn(element, "getBoundingClientRect").mockReturnValue(rect);
 
 afterEach(() => {

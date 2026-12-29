@@ -274,15 +274,21 @@ describe("moving blocks beside one another", () => {
     expect(wrong).toEqual([]);
   });
 
-  // "写出去再读回来内容和宽度不变": the reader takes no component inside a list item, so no row there takes one.
-  it("stands a callout beside the page's code, and not beside a list item's", () => {
-    const { doc } = open("- item\n\n  ```\n  inner\n  ```\n\n```\nouter\n```\n\n<Callout>\n\nwords\n\n</Callout>");
+  // "写出去再读回来内容和宽度不变": only the page and a component's body read these whole, so no row inside a list
+  // item takes one.
+  it.each([
+    ["callout", "<Callout>\n\nwords\n\n</Callout>"],
+    ["component the editor does not know", "<Widget />"],
+    ["HTML block with a blank line in it", "<div>\n\n<b>words</b>\n\n</div>"],
+    ["one-line drawing", '<svg viewBox="0 0 1 1"><rect /></svg>'],
+  ])("stands a %s beside the page's code, and not beside a list item's", (_name, block) => {
+    const { doc } = open(`- item\n\n  \`\`\`\n  inner\n  \`\`\`\n\n\`\`\`\nouter\n\`\`\`\n\n${block}`);
     const state = EditorState.create({ doc });
     const outer = doc.child(0).nodeSize;
-    const callout: Carried = { kind: "run", run: runAt(state, outer + doc.child(1).nodeSize) };
+    const carried: Carried = { kind: "run", run: runAt(state, outer + doc.child(1).nodeSize) };
     const inner = 2 + doc.child(0).child(0).child(0).nodeSize;
-    expect(moveBeside(state, callout, { pos: inner, side: "right" }, () => null)).toBeNull();
-    expect(moveBeside(state, callout, { pos: outer, side: "right" }, () => null)).not.toBeNull();
+    expect(moveBeside(state, carried, { pos: inner, side: "right" }, () => null)).toBeNull();
+    expect(moveBeside(state, carried, { pos: outer, side: "right" }, () => null)).not.toBeNull();
   });
 
   it("writes a paragraph dropped beside a picture as the plan's table", () => {

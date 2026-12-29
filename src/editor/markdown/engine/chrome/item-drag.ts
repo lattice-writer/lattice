@@ -21,7 +21,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { dispatchBlocks } from "../block-copy";
 import { chooseBlock } from "../block-keys";
 import { childrenOf, moveInlineImage, moveRun, runAt } from "../block-move";
-import { holdsComponent, joinMediaColumns, staysOutOfColumns } from "../columns-edit";
+import { joinMediaColumns, readsOnPageOnly, staysOutOfColumns } from "../columns-edit";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
 import { leaveRestingSource } from "../resting-source";
@@ -160,7 +160,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     const carried = inside ? [] : childrenOf(parent, run.first, run.last);
     // Some blocks stay out of columns, so no place inside one is offered for them.
     const keepsOut = carried.some(staysOutOfColumns);
-    const slots = gapSlots(view, moved, list, pointer.x, keepsOut, carried.some(holdsComponent));
+    const slots = gapSlots(view, moved, list, pointer.x, keepsOut, carried.some(readsOnPageOnly));
     if (list) slots.push(...itemSlots(view, moved, pointer.x, keepsOut));
     slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
     line.hidden = !slot;

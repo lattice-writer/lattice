@@ -36,20 +36,35 @@ export function staysOutOfColumns(node: PmNode): boolean {
   return row;
 }
 
-export function holdsComponent(node: PmNode): boolean {
-  let found = node.type.name === "latticeComponent";
+/**
+ * Whether `node` is, or holds, a block only the page and a component's body read back as one
+ * (markdown-to-document.ts): a component, HTML running across a blank line, or an `<svg>` written on one line.
+ */
+export function readsOnPageOnly(node: PmNode): boolean {
+  let found = pageOnly(node);
   node.descendants((child) => {
-    found ||= child.type.name === "latticeComponent";
+    found ||= pageOnly(child);
     return !found;
   });
   return found;
 }
 
+function pageOnly(node: PmNode): boolean {
+  if (node.type.name === "latticeComponent") return true;
+  if (node.type.name !== "latticeRawBlock") return false;
+  if (node.attrs.kind === "component") return true;
+  if (node.attrs.kind !== "html") return false;
+  const source = node.textContent;
+  // CommonMark itself runs these across blank lines, inside any block.
+  if (/^<(?:!--|(?:pre|script|style|textarea)[\s>])/i.test(source)) return false;
+  return /\n[ \t]*\r?\n/.test(source) || /^<svg[\s/>][^\n]*<\/svg>$/i.test(source.trimEnd());
+}
+
 /**
- * Whether `pos` is inside a list item, quote or footnote: a row there reads its cells as that block reads its own,
- * taking no component (markdown-to-document.ts), so one would open again as source.
+ * Whether `pos` is inside a list item, quote or footnote: a row there reads its cells as that block reads its own, so
+ * what only the page reads whole would open again in pieces or as source.
  */
-export function takesNoComponent(doc: PmNode, pos: number): boolean {
+export function insideContainer(doc: PmNode, pos: number): boolean {
   const $at = doc.resolve(pos);
   for (let depth = $at.depth; depth > 0; depth -= 1) {
     const node = $at.node(depth);
@@ -120,7 +135,7 @@ export function moveBeside(state: EditorState, carried: Carried, to: Beside, rat
   const intoRow = target.type.name === COLUMN;
   if (!intoRow && (staysOutOfColumns(target) || inColumn(state.doc, to.pos))) return null;
   let moved = blocksOf(state, carried);
-  if (!moved || ((holdsComponent(target) || moved.some(holdsComponent)) && takesNoComponent(state.doc, to.pos))) return null;
+  if (!moved || ((readsOnPageOnly(target) || moved.some(readsOnPageOnly)) && insideContainer(state.doc, to.pos))) return null;
   if (copy) moved = moved.map(freshNode);
   // A column moved whole within its row only changes places, and keeps its width.
   const whole = !copy && carried.kind === "run" ? columnOf(state.doc, carried.run) : null;
