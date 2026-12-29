@@ -25,17 +25,16 @@ use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
 
 use editor::ToOffset as _;
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement as _, Pixels, Point,
-    SharedString, Subscription, Task, Window, div, px,
+    App, AppContext as _, Bounds, Context, Entity, Focusable as _, Pixels, Point, SharedString,
+    Subscription, Task, Window, px,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
+use language::Anchor;
 use language::ToOffset as _;
-use language::{Anchor, Point as BufferPoint};
 use lattice_core::project::EditorComment;
 use lattice_editor::{
     decorations::{Band, BandShape},
     gutter::{GutterMark, GutterShape},
-    hover::{HoverProvider, HoverTarget},
 };
 use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, theme::LatticeTheme};
@@ -48,7 +47,7 @@ mod overleaf_draft;
 mod preview;
 use crate::annotations::{
     AnnotationRequest,
-    card::{self, CardEvent, CardReply, GUTTER_PIN},
+    card::{self, CardReply, GUTTER_PIN},
     colors,
     model::{self, Intent, Status},
     store,

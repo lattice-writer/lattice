@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
-use gpui::{App, AppContext as _, IntoElement as _, div};
+use gpui::{App, IntoElement as _, div};
 use language::Point as BufferPoint;
 use lattice_core::project::EditorComment;
 use lattice_editor::hover::{HoverProvider, HoverTarget};
