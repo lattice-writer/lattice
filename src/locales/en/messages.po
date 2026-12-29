@@ -2485,6 +2485,7 @@ msgstr "Angle"
 
 #: src/canvas/annotation-composer.tsx
 #: src/canvas/markdown-source-toolbar.tsx
+#: src/canvas/visual-selection-toolbar.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
@@ -3178,7 +3179,6 @@ msgid "Body words"
 msgstr "Body words"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Bold"
@@ -7664,7 +7664,6 @@ msgid "Format document"
 msgstr "Format document"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 msgid "Format selected LaTeX"
 msgstr "Format selected LaTeX"
 
@@ -9147,7 +9146,6 @@ msgid "It works through the AI tools you are signed in to there. Proofread, Poli
 msgstr "It works through the AI tools you are signed in to there. Proofread, Polish and Revise from annotations answer here from a script."
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Italic"
@@ -13951,7 +13949,6 @@ msgid "quota credits rate limit refresh"
 msgstr "quota credits rate limit refresh"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/chrome/slash-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
@@ -16770,7 +16767,6 @@ msgid "Streams replies"
 msgstr "Streams replies"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Strikethrough"
@@ -19742,7 +19738,6 @@ msgid "Under arXiv’s size limit"
 msgstr "Under arXiv’s size limit"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 #: src/settings/terminal-settings-pane.tsx

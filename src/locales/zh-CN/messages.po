@@ -2485,6 +2485,7 @@ msgstr "角"
 
 #: src/canvas/annotation-composer.tsx
 #: src/canvas/markdown-source-toolbar.tsx
+#: src/canvas/visual-selection-toolbar.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
@@ -3178,7 +3179,6 @@ msgid "Body words"
 msgstr "正文词数"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Bold"
@@ -7664,7 +7664,6 @@ msgid "Format document"
 msgstr "整理排版"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 msgid "Format selected LaTeX"
 msgstr "格式"
 
@@ -9147,7 +9146,6 @@ msgid "It works through the AI tools you are signed in to there. Proofread, Poli
 msgstr "它通过你在 Mac 上登录的 AI 工具工作。这里的校对、润色和根据批注修改由脚本作答。"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Italic"
@@ -13951,7 +13949,6 @@ msgid "quota credits rate limit refresh"
 msgstr "配额 额度 积分 速率 限制 刷新"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/chrome/slash-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
@@ -16770,7 +16767,6 @@ msgid "Streams replies"
 msgstr "支持流式回复"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Strikethrough"
@@ -19742,7 +19738,6 @@ msgid "Under arXiv’s size limit"
 msgstr "未超出 arXiv 的大小限制"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
-#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 #: src/settings/terminal-settings-pane.tsx
