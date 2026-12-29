@@ -25,7 +25,9 @@
   // proposal card (gpui/islands/markdown/proposal.tsx) the only importer of
   // src/editor/markdown/visual-proposal.tsx, and its Export PDF copy
   // (gpui/islands/markdown/print.tsx) the only importer of the engine's print
-  // view (src/editor/markdown/engine/print-view.tsx).
+  // view (src/editor/markdown/engine/print-view.tsx), and its LaTeX Visual
+  // selection (gpui/islands/latex/selection.ts) the only one to seed and hear
+  // the highlighters in src/editor/latex/highlighters.ts.
   "workspaces": {
     ".": {
       "entry": [
@@ -41,6 +43,7 @@
         "tools/perf-bench/bench-page.ts",
         "tools/web-demo/demo-page.ts",
         "gpui/islands/agent/settings.tsx",
+        "gpui/islands/latex/selection.ts",
         "gpui/islands/markdown/annotations.ts",
         "gpui/islands/markdown/proposal.tsx",
         "gpui/islands/markdown/print.tsx"
