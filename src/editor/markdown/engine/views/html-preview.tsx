@@ -67,8 +67,10 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
     // Project images arrive after the markup is drawn; a file that cannot be read leaves the alt text.
     let current = true;
     for (const image of root.querySelectorAll<HTMLImageElement>(`img[${PROJECT_SRC_ATTRIBUTE}]`)) {
+      image.setAttribute("data-loading", "");
       void readImage(image.getAttribute(PROJECT_SRC_ATTRIBUTE)!).then((dataUrl) => {
         if (current && dataUrl) image.src = dataUrl;
+        image.removeAttribute("data-loading");
       });
     }
     return () => { current = false; };

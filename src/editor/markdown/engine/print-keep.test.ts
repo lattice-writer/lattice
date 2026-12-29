@@ -58,3 +58,23 @@ it("narrows only a picture taller than a page, wherever it sits", () => {
   expect([tall, listed, fitting, centred, headed].map((picture) => picture.style.maxWidth))
     .toEqual(["553px", "207px", "", "553px", ""]);
 });
+
+/**
+ * A heading keeps a tall picture written as `<p align="center"><img width>`
+ * too, which an HTML block draws in its shadow root.
+ */
+it("keeps a heading with the tall centred picture of the HTML block after it", () => {
+  document.body.innerHTML = '<div style="--lx-md-image-max-height: 720px; line-height: 23.8px">'
+    + '<h2>Multi-head attention</h2><div><div class="lx-md-html-surface"></div></div></div>';
+  const surface = document.body.firstElementChild as HTMLElement;
+  const html = surface.querySelector(".lx-md-html-surface")!.attachShadow({ mode: "open" });
+  html.innerHTML = '<p align="center"><img></p>';
+  const picture = html.querySelector("img")!;
+  place(surface.querySelector("h2")!, 358, 640, 25);
+  place(surface.querySelector("h2 + div")!, 393, 640, 1117);
+  place(picture, 409, 640, 1085);
+
+  // 720 px high at 640:1085 is 424 px wide; the heading keeps its 10 px gap, the block's 16 px and those 720 px.
+  expect(keepWithNext(surface)).toBe(".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(1) { --lx-md-keep: 746px; }");
+  expect(picture.style.maxWidth).toBe("424px");
+});

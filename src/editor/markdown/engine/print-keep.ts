@@ -15,6 +15,9 @@
  * keep a picture it shares a page with, so one that follows a heading is
  * narrowed to that cap here; any other is narrowed only as far as a page
  * needs (fitPages), which leaves a picture that already fits as it was.
+ *
+ * An HTML block's pictures are in its shadow root, out of reach of the print's
+ * selectors and style sheet, so they are found and narrowed on the element.
  */
 
 /** Blocks print-view.css keeps whole on a page. */
@@ -80,7 +83,7 @@ function lineHeight(element: Element): number {
  * Rules giving each top-level heading of `surface` its room
  * (`--lx-md-keep`) and narrowing a too-tall picture after one, as a style
  * sheet's text for the print to wear; empty when no heading has anything
- * after it.
+ * after it. A too-tall picture of an HTML block after one is narrowed in place.
  */
 export function keepWithNext(surface: HTMLElement): string {
   const blocks = Array.from(surface.children);
@@ -104,6 +107,14 @@ export function keepWithNext(surface: HTMLElement): string {
       keep = wholeBox && wholeBox.top - after.top < lines
         ? wholeBox.bottom - after.top
         : Math.min(after.height, lines);
+      const drawn = next.querySelector(".lx-md-html-surface")?.shadowRoot?.querySelector<HTMLElement>("img");
+      const drawnBox = drawn?.getBoundingClientRect();
+      if (drawn && drawnBox && drawnBox.top - after.top < lines) {
+        const narrow = capped(drawn, cap);
+        if (narrow) drawn.style.maxWidth = `${narrow.width}px`;
+        // Never less than the lines: a badge or logo may be all that starts there.
+        keep = Math.max(keep, drawnBox.bottom - after.top - (narrow?.cut ?? 0));
+      }
       const narrow = next.matches(".lx-md-figure") ? capped(next.querySelector(".lx-md-image"), cap) : null;
       if (narrow) {
         keep -= narrow.cut;

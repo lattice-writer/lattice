@@ -1,9 +1,9 @@
 /**
  * When a print of a document has drawn everything it will (print-view.tsx):
  * its fonts are loaded, no image, diagram or HTML frame is still on its way,
- * every image has its bytes, and nothing in it has changed for a moment, so
- * late layout (a diagram's measured labels, a table's saved widths) has
- * settled too.
+ * every image has its bytes (HTML blocks' shadow roots included), and nothing
+ * in it has changed for a moment, so late layout (a diagram's measured labels,
+ * a table's saved widths) has settled too.
  *
  * Polls are counted rather than timed, so the cap holds however busy the page
  * is, and the wait reads no clock.
@@ -20,9 +20,14 @@ const WAITING = ".lx-md-image-loading, .lx-md-mermaid-loading, .lx-md-html-frame
 
 function waiting(root: HTMLElement): boolean {
   if (root.querySelector(WAITING)) return true;
+  // An HTML block draws in a shadow root, which no selector from here reaches. Its project image has no source, and
+  // counts as complete, until the file is read (html-preview.tsx marks it meanwhile).
+  const drawn = Array.from(root.querySelectorAll(".lx-md-html-surface"))
+    .flatMap((html) => Array.from(html.shadowRoot?.querySelectorAll("img") ?? []));
   // WebKit marks an image complete once it has its bytes or has failed;
   // the image view marks one it saw load.
-  return Array.from(root.querySelectorAll("img")).some((image) => !image.complete && !image.classList.contains("is-loaded"));
+  return [...root.querySelectorAll("img"), ...drawn].some((image) =>
+    image.hasAttribute("data-loading") || (!image.complete && !image.classList.contains("is-loaded")));
 }
 
 /**

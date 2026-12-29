@@ -46,3 +46,18 @@ it("prints what has drawn once an image has kept it waiting 20 seconds", async (
   await vi.advanceTimersByTimeAsync(100);
   expect(done).toHaveBeenCalledExactlyOnceWith(false);
 });
+
+it("waits for a project picture an HTML block is still reading into its shadow root", async () => {
+  const root = print('<div class="lx-md-html-surface"></div>');
+  const shadow = root.querySelector(".lx-md-html-surface")!.attachShadow({ mode: "open" });
+  shadow.innerHTML = '<img data-loading="">';
+  const done = vi.fn();
+  watchDrawn(root, done);
+
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(done).not.toHaveBeenCalled();
+
+  shadow.querySelector("img")!.removeAttribute("data-loading");
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(done).toHaveBeenCalledExactlyOnceWith(true);
+});
