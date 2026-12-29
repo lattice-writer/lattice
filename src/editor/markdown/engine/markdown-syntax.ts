@@ -447,11 +447,11 @@ const asWritten = (join: Join): Join => (left, right, parent, state) => {
 };
 
 /**
- * A block CommonMark reads as an HTML block: raw HTML, or a paragraph that is one tag alone, such as an image
- * written as `<img>`. A tag with text after it on its line starts a paragraph instead.
+ * A block CommonMark reads as an HTML block: raw HTML, a component, a row of columns, or a paragraph that is one
+ * tag alone, such as an image written as `<img>`. A tag with text after it on its line starts a paragraph instead.
  */
 function opensHtml(block: { type: string; children?: unknown[] }): boolean {
-  if (block.type === "html") return true;
+  if (block.type === "html" || block.type === "latticeColumns" || block.type === "latticeComponent") return true;
   const children = block.type === "paragraph" ? block.children ?? [] : [];
   if (children.length !== 1) return false;
   const only = children[0] as { type: string; value?: unknown };
@@ -462,7 +462,7 @@ function opensHtml(block: { type: string; children?: unknown[] }): boolean {
  * A blank line between two blocks of a tight list item that would read back as something else on consecutive lines:
  * an HTML block (an image written as `<img>` on a line of its own) runs on to the next blank line; text, or a table's
  * first row, right after a quote, a table or a nested list is read as more of that block's last line; two quotes or
- * two tables in a row join into one; and a divider written as a `-` run right under text underlines it as a heading
+ * two tables in a row join into one; a component's tag right under text stays part of that text; and a divider written as a `-` run right under text underlines it as a heading
  * (`***` or `___` there stays a divider, so it keeps its line). A table always gets the blank line, the one spelling
  * that reads back after any block. The reader then counts the item as loose, which changes nothing it shows.
  */
@@ -471,7 +471,7 @@ function tightItemMisreads(literal: boolean): Join {
     if (parent.type !== "listItem") return undefined;
     const first = left as { type: string; children?: unknown[] };
     const second = (right as { type: string }).type;
-    if (opensHtml(first) || second === "table") return 1;
+    if (opensHtml(first) || second === "table" || second === "latticeComponent") return 1;
     if (first.type === "blockquote" && second === "blockquote") return 1;
     if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
     if (first.type !== "paragraph" || second !== "thematicBreak") return undefined;

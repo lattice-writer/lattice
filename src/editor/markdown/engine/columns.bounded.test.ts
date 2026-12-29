@@ -170,6 +170,8 @@ const DOCS = [
   "![alpha](alpha.png)\n\n![bravo](bravo.png)\n\ncharlie",
   `- alpha\n\n${inside("  ", ALIGNED)}\n\nbravo\n\ncharlie`,
   `> alpha\n>\n${inside("> ", ALIGNED)}\n\nbravo`,
+  // A tight item with more under the place a row is made: a row's HTML runs on to the next blank line.
+  "- alpha\n  ```\n  bravo\n  ```\n  - charlie\n\ndelta",
   `${rowOf([cell(49, `- alpha\n\n${inside("  ", ALIGNED)}`), cell(49, "bravo")])}\n\ncharlie`,
 ];
 
@@ -196,6 +198,15 @@ describe("a list or callout written again beside a row", () => {
       const { doc, baseline } = open(`${list}\n\n${row}`);
       expect(written(typed(doc, "alpha"), baseline)).toBe(`${list.replace("alpha", "alphas")}\n\n${row}`);
     }
+  });
+
+  it("parts a component put into a tight list item from the text above it and the list below", () => {
+    const { doc, baseline } = open("- alpha\n  - bravo\n\n<Callout>\n\ncharlie\n\n</Callout>");
+    const state = EditorState.create({ doc });
+    const from = doc.child(0).nodeSize;
+    const below = 2 + doc.child(0).child(0).child(0).nodeSize;
+    const edited = state.tr.delete(from, from + doc.child(1).nodeSize).insert(below, doc.child(1)).doc;
+    expect(semanticKey(open(written(edited, baseline)).doc.children)).toBe(semanticKey(edited.children));
   });
 
   it("keeps a table's padding in a list indented by four spaces or a tab", () => {
