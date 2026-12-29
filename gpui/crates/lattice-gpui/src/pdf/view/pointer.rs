@@ -12,6 +12,9 @@ use futures::channel::oneshot;
 /// Arrow keys scroll by this much.
 pub(in crate::pdf) const LINE_SCROLL: f32 = 40.;
 
+/// The characters a selection covers, page by page.
+type SelectedParts = Vec<(Arc<PageText>, Range<usize>)>;
+
 impl PdfView {
     /// The sheet point under a window position.
     pub(super) fn sheet_point(&self, position: Point<Pixels>) -> (f32, f32) {
@@ -338,11 +341,7 @@ impl PdfView {
         }))
     }
 
-    /// The characters the selection covers on each of its pages.
-    fn selected_parts_task(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> Option<Task<Vec<(Arc<PageText>, Range<usize>)>>> {
+    fn selected_parts_task(&mut self, cx: &mut Context<Self>) -> Option<Task<SelectedParts>> {
         let selection = self.selection.filter(|selection| !selection.is_empty())?;
         let engine = self.engine.clone().ok()?;
         let doc = self.doc?;
