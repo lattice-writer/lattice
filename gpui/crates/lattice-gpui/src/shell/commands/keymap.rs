@@ -393,6 +393,9 @@ fn default_bindings() -> Vec<KeyBinding> {
         // an editor alone. An editor, field, board or terminal is deeper than
         // this context and keeps its own.
         KeyBinding::new("ctrl-z", editor::actions::Undo, Some("LatticeShell")),
+        // The .bib form undoes in its key handler, which a binding reaches
+        // first: this leaves it the press.
+        KeyBinding::new("ctrl-z", gpui::NoAction, Some("BibEditor")),
     ]);
     #[cfg(target_os = "macos")]
     bindings.extend([
