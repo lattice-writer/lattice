@@ -240,14 +240,14 @@ describe("shared surface contracts", () => {
     ["keeps the spreadsheet formula controls level and off pure white", [
       /\[data-u-comp="defined-name"\] \{ padding-block: 0 !important; \}/,
       '[data-u-comp="formula-bar"] > div:first-child { flex: 0 0 calc(6rem + 4px); }',
-      /\[data-u-comp="defined-name"\] input,[^}]+background: #FAFAFA !important;/,
+      /\[data-u-comp="defined-name"\] input,[^}]+background: var\(--editor-bg\) !important;/,
     ]],
     // WebKit selects a canvas a secondary click lands on, tinting the whole sheet.
     ["keeps a right-click from selecting the spreadsheet canvas in WebKit", [
       ".spreadsheet-univer-host canvas { -webkit-user-select: none; user-select: none; }",
     ]],
     ["gives the spreadsheet ribbon a slightly deeper neutral surface", [
-      /\[data-u-comp="ribbon-header-menu"\] \+ div:has\(> \[data-u-comp="ribbon-toolbar"\]\) \{\s*background: #F4F4F5;/,
+      /\[data-u-comp="ribbon-header-menu"\] \+ div:has\(> \[data-u-comp="ribbon-toolbar"\]\) \{\s*background: var\(--spreadsheet-ribbon-surface, #F4F4F5\);/,
     ]],
     ["matches spreadsheet toolbar artwork to Lattice icon sizing", [
       '.spreadsheet-univer-host [data-u-comp="ribbon-toolbar"] { translate: 0 .5px; }',

@@ -28,7 +28,6 @@ import { tintedSurface } from "../../settings/theme-customization";
 
 const FORMULAS_MENU_ID = "lattice.spreadsheet.formulas";
 const EXPORT_MENU_ID = "lattice.spreadsheet.export-xlsx";
-const FORMULA_SURFACE_LIGHT = "#FAFAFA";
 const CHROME_SURFACE_LIGHT = "#F4F4F5";
 const CHROME_SURFACE_DARK = "#18181A";
 // eslint-disable-next-line lingui/no-unlocalized-strings -- spreadsheet function names are formula syntax
@@ -292,7 +291,7 @@ function applyFormulaBarAppearance(renderManager: IRenderManagerService, appeara
   // Waiting for the connected, sized canvas prevents that registration from
   // immediately replacing our background with Univer's hard-coded white.
   if (!canvas.isConnected || canvas.width === 0 || canvas.height === 0) return false;
-  const background = appearance.dark ? appearance.background : FORMULA_SURFACE_LIGHT;
+  const { background } = appearance;
   canvas.style.backgroundColor = background;
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer render component key
   const docBackground = render.components.get("__Document_Render_Background__");
@@ -302,6 +301,13 @@ function applyFormulaBarAppearance(renderManager: IRenderManagerService, appeara
   }
   render.scene.makeDirty();
   return true;
+}
+
+/** The ribbon is DOM, so its tint reaches the stylesheet as a variable; unset, the stylesheet's neutral applies. */
+export function applyRibbonAppearance(host: HTMLElement, appearance: SpreadsheetAppearance): void {
+  const surface = tintedSurface(appearance.background);
+  if (surface) host.style.setProperty("--spreadsheet-ribbon-surface", surface);
+  else host.style.removeProperty("--spreadsheet-ribbon-surface");
 }
 
 /** Paint header, scrollbar and formula-bar chrome; false until every render target exists. */

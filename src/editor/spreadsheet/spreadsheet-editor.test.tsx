@@ -422,6 +422,20 @@ describe("SpreadsheetEditor", () => {
     expect((await savedWorkbook(onChange)).sheets[sheet.id].defaultStyle).toEqual({ bl: 1 });
   });
 
+  // The ask: under a tint the toolbar takes the surface of the panel around it;
+  // on Graphite the stylesheet's own neutral applies.
+  it("hands the toolbar the tint's ground, and takes it back on Graphite", async () => {
+    const root = document.documentElement;
+    root.style.setProperty("--editor-bg", "#f6fbf6");
+    const { view } = renderSheet();
+    const host = view.container.querySelector<HTMLElement>(".spreadsheet-univer-host")!;
+    const surface = () => host.style.getPropertyValue("--spreadsheet-ribbon-surface");
+    expect(surface()).toBe("#f6fbf6");
+
+    await act(async () => { root.style.setProperty("--editor-bg", "#fafafa"); });
+    await waitFor(() => expect(surface()).toBe(""));
+  });
+
   // The ask: under a tint the row numbers and column letters take the surface
   // of the panel around them; Graphite keeps its own header neutral. The
   // grounds are theme.css's light Graphite and Sage.

@@ -18,6 +18,7 @@ import {
   SPREADSHEET_MESSAGES,
   appearanceDefaultStyle,
   applyRenderAppearance,
+  applyRibbonAppearance,
   applyUniverTheme,
   createSpreadsheetUniver,
   spreadsheetAppearance,
@@ -312,6 +313,7 @@ function SpreadsheetEditorSurface({
       (message) => i18n._(message),
       () => exportExcelRef.current(),
     );
+    applyRibbonAppearance(containerRef.current, appearance);
     const stopSecondaryClick = secondaryClickAsRightButton(containerRef.current);
     let disposed = false;
     // Canvas chrome renders asynchronously; retry for ~30 frames until it exists.
@@ -406,6 +408,7 @@ function SpreadsheetEditorSurface({
         if (disposed || !containerRef.current) return;
         appearance = spreadsheetAppearance(containerRef.current);
         applyUniverTheme(univer, baseTheme, appearance);
+        applyRibbonAppearance(containerRef.current, appearance);
         scheduleRenderAppearance();
         asRemote(() => {
           for (const sheetId of renderedSnapshot.sheetOrder) {
