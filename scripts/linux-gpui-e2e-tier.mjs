@@ -25,7 +25,7 @@
  *     does not stand for;
  *   - the GPUI manifests and toolchain, the workspace's and each crate's
  *     (a crate's Linux-only dependency table moves no line in Cargo.lock);
- *   - the Linux job and what it runs or judges with: gpui.yml, ci-tier.mjs,
+ *   - the Linux job and what it runs or judges with: gpui.yml, ci-tier.mjs, ci-event.mjs,
  *     this file and windows-e2e-tier.mjs it builds on (beside a GPUI input;
  *     alone they run their own tests, ci-tier's selectorOnly), the verdict script
  *     and its main baseline, the known-failure list, the e2e module map and
@@ -63,7 +63,7 @@ const MANIFESTS =
   /^gpui\/(Cargo\.(toml|lock)|rust-toolchain\.toml|\.cargo\/|crates\/[^/]+\/(Cargo\.toml|build\.rs)$)/;
 const WEB = /^(gpui\/islands\/|src\/)/;
 const JOB =
-  /^(\.github\/workflows\/gpui\.yml|scripts\/(gpui-e2e-verdict\.mjs|gpui-e2e-known-failures\.json|ci-tier\.mjs|linux-gpui-e2e-tier\.mjs|windows-e2e-tier\.mjs|gpui-main-baseline\.mjs|gpui-e2e-modules\.mjs|typst-helper-fake-release\.mjs))$/;
+  /^(\.github\/workflows\/gpui\.yml|scripts\/(gpui-e2e-verdict\.mjs|gpui-e2e-known-failures\.json|ci-tier\.mjs|ci-event\.mjs|linux-gpui-e2e-tier\.mjs|windows-e2e-tier\.mjs|gpui-main-baseline\.mjs|gpui-e2e-modules\.mjs|typst-helper-fake-release\.mjs))$/;
 
 const readRepoFile = (file) => {
   try {

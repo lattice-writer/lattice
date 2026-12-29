@@ -126,7 +126,7 @@ describe("ci-tier", () => {
     expect(running([".github/workflows/ci.yml"]).on).toEqual(JOBS.filter((job) => job !== "gpui"));
     expect(running([".github/actions/setup-pnpm/action.yml"]).on).toEqual(JOBS);
     // The selector alone runs its own tests; with any other file, everything.
-    for (const file of ["scripts/ci-tier.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]) {
+    for (const file of ["scripts/ci-tier.mjs", "scripts/ci-event.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]) {
       const tier = ciTier([file, "scripts/ci-tier.test.mjs", "docs/agent-validation.md"], { scan });
       expect(JOBS.filter((job) => tier.jobs[job]), file).toEqual(["vitest", "lint-build"]);
       expect(tier.vitestFiles, file).toContain("scripts/windows-e2e-tier.test.mjs");
