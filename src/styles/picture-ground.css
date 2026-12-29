@@ -25,3 +25,6 @@
 
 /* A blend mixes only with what is painted in its own group, and an HTML block's preview is one (contain: paint). */
 .lx-md-editor:not(.lx-md-print) .lx-md-html-surface[data-pictures] { background-color: var(--editor-bg); }
+
+/* WebKit on a real window scrolls the note in a layer of its own, where a blend finds nothing under the picture: the editor paints the ground itself. */
+.lx-md-editor:not(.lx-md-print) { background-color: var(--editor-bg); }
