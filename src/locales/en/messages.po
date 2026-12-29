@@ -2283,18 +2283,22 @@ msgstr "Algorithm"
 msgid "Algorithm block (requires algorithm and algpseudocode)"
 msgstr "Algorithm block (requires algorithm and algpseudocode)"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align center"
 msgstr "Align center"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align left"
 msgstr "Align left"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align right"
 msgstr "Align right"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Alignment"
 msgstr "Alignment"
@@ -6626,6 +6630,7 @@ msgid "Edit figure source"
 msgstr "Edit figure source"
 
 #: src/app/use-command-table.ts
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Edit HTML"
@@ -8299,6 +8304,7 @@ msgid "How to connect Claude Code or Codex"
 msgstr "How to connect Claude Code or Codex"
 
 #: src/editor/markdown/engine/raw-block-labels.ts
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/media-row-view.tsx
 #: src/editor/markdown/engine/views/raw-block-view.tsx

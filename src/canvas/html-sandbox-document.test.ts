@@ -11,9 +11,9 @@ describe("runnable HTML in Markdown", () => {
     expect(rendersHtml({ language: "html", fence: "```", closeFence: "````" })).toBe(false);
   });
 
-  it("builds an embedded document that reports its height, not scroll metrics", () => {
+  it("builds an embedded document that reports its fit, not scroll metrics", () => {
     const html = buildPreviewDocument("<p>hi</p><script>1</script>", "notes/a.md", new Map(), "no links", "embedded");
-    expect(html).toContain("lattice:html-embed-height");
+    expect(html).toContain("lattice:html-embed-fit");
     expect(html).not.toContain("lattice:html-preview-scroll");
     expect(html).toContain("<script>1</script>");
   });

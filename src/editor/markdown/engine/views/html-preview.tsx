@@ -10,26 +10,29 @@
  * it lays out (a fixed position included) can leave the box. Colours are the
  * markup's own; a drawing is not recoloured for the dark theme.
  *
- * A block that is one iframe is drawn at the size its source gives it and
- * resized from its edges as an image is (R-BLK-3); the new size goes back into
- * the source's own width and height.
+ * A block that is one iframe embedding a project page is fitted to the page
+ * (fitted-page.tsx). Any other lone iframe is drawn at the size its source
+ * gives it and resized from its edges (R-BLK-3). Either way the new size goes
+ * back into the source's own width and height.
  *
  * A block that is a row of pictures and pages is drawn side by side
  * (media-row-view.tsx).
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { useLayoutEffect, useReducer, useRef } from "react";
+import { useLayoutEffect, useReducer, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
-import { useProjectImageReader } from "../../project-image-host";
+import { useProjectAssetHost, useProjectImageReader } from "../../project-image-host";
 import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
 import { parseRow } from "../media-row";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
+import { FittedPage } from "./fitted-page";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
+import { fittedPagePath } from "./fit-box";
 import { MediaRowView, RowImage } from "./media-row-view";
 import { htmlImage } from "../html-image";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
@@ -88,9 +91,10 @@ function ResizableIframe({ node, editor, getPos, size }: Pick<NodeViewProps, "no
     box,
     minWidth: MIN_IFRAME_WIDTH,
     centered: true,
+    reflows: true,
     onResize: ({ edge, width, height, fullLine }) => onLiveNode(editor, getPos, node, (position, transaction) => {
       // A box dragged to the whole line keeps to it as the window changes, as `100%` says.
-      const resized = resizeIframe(source, edge === "bottom" ? { height } : { width: fullLine ? "100%" : width, height });
+      const resized = resizeIframe(source, edge === "bottom" ? { height } : { width: fullLine ? "100%" : width });
       return transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(resized));
     }),
   });
@@ -108,6 +112,8 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   const source = node.textContent;
   const iframe = iframeSize(source);
   const row = parseRow(source);
+  const { activePath, loadAsset } = useProjectAssetHost();
+  const page = !row && iframe && loadAsset ? fittedPagePath(source, activePath) : null;
   // A block edited down to one <img> is an image node only once the file is read again; until then it is drawn as the
   // picture it will be, not in the shadow root, where no drag finds it and a network source is stripped.
   const lone = row ? null : htmlImage(source);
@@ -149,20 +155,22 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
     editor.chain().focus().setNodeSelection(position).run();
   };
 
+  const dragBlock = (event: ReactPointerEvent<HTMLElement>) => {
+    const position = getPos();
+    if (event.button !== 0 || !editable || typeof position !== "number") return;
+    event.preventDefault();
+    const target = blockDragTarget(editor.view, position);
+    if (target) beginItemDrag(editor.view, target, event, () => {});
+  };
+
   return (
-    <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} data-row={(row && !sourceShown) || undefined} role="group" aria-label={t`HTML`}>
-      {/* A row carries its own handles and buttons on its items; the header would lie over the last one. */}
-      {(!row || sourceShown) && <span className="lx-md-raw-header" contentEditable={false}>
+    <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} data-row={(row && !sourceShown) || undefined} data-fitted={(page && !sourceShown) || undefined} role="group" aria-label={t`HTML`}>
+      {/* A row and a fitted page carry their own buttons; the header would lie over them. */}
+      {((!row && !page) || sourceShown) && <span className="lx-md-raw-header" contentEditable={false}>
         <span
           className="lx-md-raw-label"
           data-drag={editable || undefined}
-          onPointerDown={(event) => {
-            const position = getPos();
-            if (event.button !== 0 || !editable || typeof position !== "number") return;
-            event.preventDefault();
-            const target = blockDragTarget(editor.view, position);
-            if (target) beginItemDrag(editor.view, target, event, () => {});
-          }}
+          onPointerDown={dragBlock}
         >
           {t`HTML`}
         </span>
@@ -195,6 +203,18 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
               <div className="lx-md-lone-picture" data-sized={lone.attrs?.width != null || undefined} style={{ width: lone.attrs?.width ?? undefined }}>
                 <RowImage item={{ tag: "img", source: source.trim(), from: 0, width: 0 }} editable={false} sized={lone.attrs?.width != null} onChange={() => {}} />
               </div>
+            )
+            : page
+            ? (
+              <FittedPage
+                source={source}
+                path={page}
+                editor={editor}
+                onChange={(next) => onLiveNode(editor, getPos, node, (position, transaction) => transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(next)))}
+                onEditSource={editSource}
+                onDragLabel={dragBlock}
+                fallback={<ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe!} />}
+              />
             )
             : iframe
             ? <ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe} />

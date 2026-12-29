@@ -3,8 +3,10 @@
  * its source shown while the caret is in it, and the file left byte for byte.
  * A block holding a script runs in the sandboxed frame an .html file previews
  * in instead (LATT-574, item 6). A block that is one iframe resizes from its
- * edges as an image does, its new size goes into the source, and one undo
- * takes the resize back, as asked for embedded pages.
+ * edges, its new size goes into the source, and one undo takes the resize back,
+ * as asked for embedded pages. A project page is fitted to its content, a side
+ * edge changes its width alone, and it can be placed left, center or right
+ * (LATT-1069).
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -118,8 +120,10 @@ describe("HTML block preview", () => {
     const fetch = vi.fn(async (url: string) => new Response(url === assetUrl ? page : "", { status: url === assetUrl ? 200 : 404 }));
     vi.stubGlobal("fetch", fetch);
     renderEditor(PAGE_IN_LIST, { onLoadAsset: async () => assetUrl });
-    await waitFor(async () => expect((await framed()).querySelector("iframe")?.getAttribute("srcdoc")).toBe(page));
-    expect((await framed()).querySelector("iframe")!.getAttribute("sandbox")).toBe("allow-scripts");
+    await waitFor(async () => expect((await framed()).querySelector("p")?.textContent).toBe("零假设"));
+    // The page is the frame's own document, not a second frame inside it, so it can be measured.
+    expect((await framed()).querySelector("iframe")).toBeNull();
+    expect(screen.getByTitle("HTML preview")).toHaveAttribute("sandbox", "allow-scripts");
   });
 
   it.each([
@@ -168,9 +172,9 @@ After.
   }
 
   it.each([
-    // Centered, so 50 px at one edge is 100 px of width; the height keeps the page's proportions.
-    ["the right edge", "right", -50, 30, 'width="400" height="304"'],
-    ["the left edge", "left", 50, 0, 'width="400" height="304"'],
+    // Centered, so 50 px at one edge is 100 px of width; the height is not the side edge's to change.
+    ["the right edge", "right", -50, 30, 'width="400" height="380"'],
+    ["the left edge", "left", 50, 0, 'width="400" height="380"'],
     ["the bottom edge", "bottom", 40, -80, 'width="500" height="300"'],
   ] as const)("writes the new size into the source from %s", async (_name, side, dx, dy, size) => {
     const { onChange } = renderEditor(PAGE);
@@ -193,7 +197,7 @@ After.
     await screen.findByTitle("HTML preview");
     drag("right", 400, 0, { drawn: [300, 200], line: 450 });
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"').replace("200px", "300px"));
+    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"'));
   });
 
   it.each([
@@ -256,6 +260,89 @@ After.
     renderEditor(text, props);
     await screen.findByTitle("HTML preview");
     expect(document.querySelector(".lx-md-resize-handle")).toBeNull();
+  });
+});
+
+describe("a project page fitted to its content", () => {
+  // The written box is wider and shorter than the chart, the case of the report.
+  const NOTE = `Results
+
+<iframe src="figures/cka-null.html" width="712" height="380" style="border:0"></iframe>
+
+After.
+`;
+  const PAGE = `data:text/html;base64,${btoa('<!doctype html><svg width="560" height="420"></svg>')}`;
+  const box = () => document.querySelector<HTMLElement>(".lx-md-fit-box")!;
+  const frame = () => screen.getByTitle<HTMLIFrameElement>("HTML preview");
+
+  /** What the frame's script reports for the page above in a frame `measureAt` wide. */
+  function report(height: number, more: Partial<Record<string, unknown>> = {}) {
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", {
+        source: frame().contentWindow,
+        data: { type: "lattice:html-embed-fit", ground: "light", natural: 576, measureAt: 712, height, fills: false, more: false, dark: false, ...more },
+      }));
+    });
+  }
+
+  async function open(text = NOTE) {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const rendered = renderEditor(text, { onLoadAsset: async () => PAGE });
+    await screen.findByTitle("HTML preview");
+    return rendered;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is as wide as the chart and as tall as its content, and opening it writes nothing", async () => {
+    const { onChange } = await open();
+    report(436);
+    expect(box().style.width).toBe("576px");
+    expect(frame().style.height).toBe("436px");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Align left", 'style="border:0" align="left"'],
+    ["Align right", 'style="border:0" align="right"'],
+  ])("writes %s as an image's alignment and nothing else", async (name, written) => {
+    const { onChange } = await open();
+    report(436);
+    fireEvent.click(screen.getByRole("button", { name }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(NOTE.replace('style="border:0"', written));
+  });
+
+  it("offers no alignment to a page that takes the whole line", async () => {
+    await open(NOTE.replace('width="712"', 'width="100%"'));
+    report(436, { natural: 800, measureAt: 800 });
+    expect(box().style.width).toBe("800px");
+    expect(screen.queryByRole("button", { name: "Align left" })).toBeNull();
+  });
+
+  it("goes back to fitting itself on a double-click of a side bar", async () => {
+    const { onChange } = await open();
+    report(436);
+    fireEvent.doubleClick(box().querySelector('[data-side="right"]')!);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(NOTE.replace('width="712"', 'width="100%"'));
+  });
+
+  it.each([
+    ["taller than 1600 px", { height: 2400, more: true }],
+    ["as tall as its window", { height: 381, fills: true }],
+  ])("keeps the written height and the bottom bar for a page %s", async (_name, { height, ...more }) => {
+    await open();
+    report(height, more);
+    expect(frame().style.height).toBe("380px");
+    expect(box().querySelector('[data-side="bottom"]')).not.toBeNull();
+    expect(box().hasAttribute("data-more")).toBe(height > 1600);
+  });
+
+  it("has no bottom bar while its height follows the content", async () => {
+    await open();
+    report(436);
+    expect(box().querySelector('[data-side="bottom"]')).toBeNull();
   });
 });
 

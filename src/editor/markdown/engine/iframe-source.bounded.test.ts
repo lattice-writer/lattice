@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iframeSize, resizeIframe } from "./iframe-source";
+import { alignIframe, iframeAlign, iframeSize, resizeIframe } from "./iframe-source";
 
 // Rule, from the ask that an embedded page resizes like an image and its new size goes into the file: setting a size on
 // an iframe's source changes the width and height written there and no other byte, a browser reads exactly the size set
@@ -103,5 +103,39 @@ describe("the size in an iframe's source", () => {
       }
     }
     expect(checked).toBe(CASES);
+  });
+});
+
+// Rule, from the ask that a page is placed left, center or right as a picture is (LATT-1069): aligning writes the
+// iframe's `align` attribute and no other byte, the source reads back the place chosen, and centered, the usual place,
+// leaves no attribute. Bounded check: the same endings, each spelling of an `align` already there or none, and each place.
+const ALIGNS = [
+  { before: "", reads: "center" },
+  { before: ' align="left"', reads: "left" },
+  { before: " ALIGN = 'right'", reads: "right" },
+  { before: " align=center", reads: "center" },
+  { before: " align", reads: "center" },
+] as const;
+const PLACES = ["left", "center", "right"] as const;
+
+describe("the place in an iframe's source", () => {
+  it(`is the one chosen and nothing else changes, in each of ${ALIGNS.length * ENDINGS.length * PLACES.length} cases`, () => {
+    for (const align of ALIGNS) for (const ending of ENDINGS) {
+      const tag = (attribute: string) => `<iframe src="figures/cka-null.html?align=1" data-align="3" title='align="x"'${attribute} width="640" style="text-align: left"`;
+      const before = tag(align.before) + ending;
+      expect(iframeAlign(before), before).toBe(align.reads);
+      for (const place of PLACES) {
+        const after = alignIframe(before, place);
+        expect(iframeAlign(after), after).toBe(place);
+        if (place === "center") expect(after, before).toBe(tag("") + ending);
+        // A new attribute goes at the end of the tag; one already there keeps its spot and its name's spelling.
+        else if (!align.before) expect(after, before).toBe(`${tag("")} align="${place}"${ending}`);
+        else {
+          const name = align.before.replace(/\s*(?:=.*)?$/, "");
+          const equals = align.before.includes(" = ") ? " = " : "=";
+          expect(after, before).toBe(tag(`${name}${equals}"${place}"`) + ending);
+        }
+      }
+    }
   });
 });

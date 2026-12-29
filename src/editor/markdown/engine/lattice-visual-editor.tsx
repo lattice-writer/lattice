@@ -51,6 +51,7 @@ import type { DraftPoint } from "./draft-publication";
 import { replaceDocument } from "./replace-document";
 import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
+import "./fitted-page.css";
 import "./lattice-visual-chrome.css";
 
 const EMPTY_MACROS: Record<string, string> = {};

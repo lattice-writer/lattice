@@ -35,6 +35,7 @@ import { useRawBlockLabels } from "./raw-block-labels";
 import { TableColumnWidthsExtension } from "./table-column-widths";
 import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
+import "./fitted-page.css";
 import "./print-view.css";
 
 const EMPTY_MACROS: Record<string, string> = {};

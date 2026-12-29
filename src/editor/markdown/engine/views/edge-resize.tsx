@@ -68,13 +68,17 @@ export function followResize(event: ReactPointerEvent<HTMLElement>, axis: "width
 
 /**
  * The size `box` is being dragged to (null when it is not), and the press that
- * starts a drag. A side edge scales the height with the width; the bottom edge
- * changes the height alone.
+ * starts a drag. A side edge scales the height with the width, unless the
+ * content wraps to whatever width it has (`reflows`), when it changes the width
+ * alone; the bottom edge changes the height alone.
  */
-export function useEdgeResize({ editor, box, minWidth, centered, onResize }: {
+export function useEdgeResize({ editor, box, minWidth, maxWidth = Number.POSITIVE_INFINITY, centered, reflows = false, onResize }: {
   editor: Editor;
   box: RefObject<HTMLElement | null>;
   minWidth: number;
+  /** The widest the content is, where that is less than the line. */
+  maxWidth?: number;
+  reflows?: boolean;
   /** A centered box grows at both sides at once, so the edge stays under the pointer. */
   centered: boolean;
   onResize: (size: DraggedSize) => void;
@@ -85,12 +89,12 @@ export function useEdgeResize({ editor, box, minWidth, centered, onResize }: {
     if (!element || event.button !== 0) return;
     const { clientX: startX, clientY: startY } = event;
     const start = element.getBoundingClientRect();
-    const available = lineWidth(element);
+    const available = Math.min(maxWidth, lineWidth(element));
     let latest: DraggedSize | null = null;
     followResize(event, edge === "bottom" ? "height" : "width", (moveEvent) => {
       const outward = (moveEvent.clientX - startX) * (edge === "left" ? -1 : 1) * (centered ? 2 : 1);
       const width = edge === "bottom" ? start.width : Math.min(available, Math.max(minWidth, start.width + outward));
-      const height = edge === "bottom" ? start.height + moveEvent.clientY - startY : start.height * (width / start.width);
+      const height = edge === "bottom" ? start.height + moveEvent.clientY - startY : reflows ? start.height : start.height * (width / start.width);
       latest = { edge, width: Math.round(width), height: Math.round(Math.max(MIN_HEIGHT, height)), fullLine: width >= available };
       setDragged(latest);
     }, (released) => {
@@ -107,14 +111,16 @@ export function useEdgeResize({ editor, box, minWidth, centered, onResize }: {
 }
 
 /** The bars that start a drag: one on each side, and one at the bottom of a box with a height of its own. */
-export function ResizeHandles({ onGrab, bottom = false, sides = true }: {
+export function ResizeHandles({ onGrab, onReset, bottom = false, sides = true }: {
   onGrab: (edge: ResizeEdge, event: ReactPointerEvent<HTMLElement>) => void;
+  /** A double-click on a side bar. */
+  onReset?: () => void;
   bottom?: boolean;
   /** False for a row's item, whose width the row's bars set. */
   sides?: boolean;
 }) {
   const edges: ResizeEdge[] = [...(sides ? ["left", "right"] as const : []), ...(bottom ? ["bottom"] as const : [])];
   return edges.map((edge) => (
-    <span key={edge} className="lx-md-resize-handle" data-side={edge} onPointerDown={(event) => onGrab(edge, event)} aria-hidden="true" />
+    <span key={edge} className="lx-md-resize-handle" data-side={edge} onPointerDown={(event) => onGrab(edge, event)} onDoubleClick={edge === "bottom" ? undefined : onReset} aria-hidden="true" />
   ));
 }

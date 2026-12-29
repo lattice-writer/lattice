@@ -1,6 +1,6 @@
 /**
- * An HTML block that is one `<iframe>`: the size its source gives it, and the
- * same source with another size (R-BLK-16). Only the width and height change;
+ * An HTML block that is one `<iframe>`: the size and place its source gives it,
+ * and the same source with others (R-BLK-16). Only width, height and align change;
  * every other byte is the author's. A size is written where the author's is
  * read from: a `style` that sets it wins over the attribute, as in a browser.
  *
@@ -76,6 +76,35 @@ function authored(tag: OpenTag, side: Side): string {
   const attribute = tag.attributes.get(side)?.value ?? "";
   const number = /^\s*(\d+(?:\.\d+)?)(%?)/.exec(attribute.slice(quoteLength(attribute)));
   return number ? `${number[1]}${number[2] || "px"}` : "auto";
+}
+
+/** The length `source`'s iframe itself sets for `side`, or null where the size is left to whoever draws it. */
+export function writtenSize(source: string, side: Side): string | null {
+  const tag = openTag(source);
+  const value = tag ? authored(tag, side) : "auto";
+  return value === "auto" ? null : value;
+}
+
+export type IframeAlign = "left" | "center" | "right";
+
+export function iframeAlign(source: string): IframeAlign {
+  const value = openTag(source)?.attributes.get("align")?.value.replace(/^["']|["']$/g, "").toLowerCase();
+  return value === "left" || value === "right" ? value : "center";
+}
+
+/** `source` with its `align` written as an image's is: centered, the usual place, is no attribute at all. */
+export function alignIframe(source: string, align: IframeAlign): string {
+  const tag = openTag(source);
+  if (!tag) return source;
+  const attribute = tag.attributes.get("align");
+  if (align === "center") {
+    if (!attribute) return source;
+    return source.slice(0, attribute.from).replace(/\s+align(?:\s*=\s*)?$/i, "") + source.slice(attribute.to);
+  }
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- markup, not words anyone reads
+  if (!attribute) return `${source.slice(0, tag.attributesEnd)} align="${align}"${source.slice(tag.attributesEnd)}`;
+  const value = attribute.value ? `"${align}"` : `="${align}"`;
+  return source.slice(0, attribute.from) + value + source.slice(attribute.to);
 }
 
 /**

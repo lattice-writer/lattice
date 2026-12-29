@@ -1,0 +1,26 @@
+/* How an embedded project page and the ground under any embedded page are drawn. After lattice-visual-blocks.css, whose rules these override. */
+/*
+ * A project page fitted to its content (fitted-page.tsx) is drawn like a
+ * picture: no box around the block, its bars outside it so they cover none of
+ * the page, and its buttons on its corner while the pointer is on it.
+ */
+.lx-md-editor .lx-md-raw[data-fitted] { padding: 0; border: 0; background: none; margin-block: var(--space-3) var(--lx-md-flow); }
+.lx-md-editor .lx-md-raw[data-fitted] > .lx-md-html-preview { overflow: visible; contain: none; }
+.lx-md-editor .lx-md-fit-box { overflow: visible; border-radius: var(--radius-control); }
+.lx-md-editor .lx-md-fit-box[data-align="left"] { margin-inline: 0 auto; }
+.lx-md-editor .lx-md-fit-box[data-align="right"] { margin-inline: auto 0; }
+.lx-md-editor .lx-md-fit-box .lx-md-resize-handle[data-side="left"] { left: calc(-1 * var(--space-4)); }
+.lx-md-editor .lx-md-fit-box .lx-md-resize-handle[data-side="right"] { right: calc(-1 * var(--space-4)); }
+.lx-md-editor .lx-md-fit-box:hover > .lx-md-fit-tools,
+.lx-md-editor .lx-md-fit-box > .lx-md-fit-tools:focus-within { opacity: 1; transform: none; }
+/* Says there is more of a long page below. */
+.lx-md-editor .lx-md-fit-box[data-more]::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-16); background: linear-gradient(transparent, var(--editor-bg)); pointer-events: none; }
+
+/*
+ * A page on white paper lies on the note's ground instead: multiplied onto it,
+ * and in a dark note turned over first. A blend mixes only with what is painted
+ * in its own group, so the frame's parent paints that ground. Paper stays white.
+ */
+.lx-md-editor:not(.lx-md-print) :has(> .lx-md-html-frame[data-ground]) { background-color: var(--editor-bg); }
+.lx-md-editor:not(.lx-md-print) .lx-md-html-frame:is([data-ground="light"], [data-ground="none"]) { mix-blend-mode: multiply; }
+:root[data-theme="dark"] .lx-md-editor:not(.lx-md-print) .lx-md-html-frame:is([data-ground="light"], [data-ground="none"]) { filter: invert(1) hue-rotate(180deg) brightness(0.93); mix-blend-mode: screen; }

@@ -2283,18 +2283,22 @@ msgstr "算法"
 msgid "Algorithm block (requires algorithm and algpseudocode)"
 msgstr "算法块（需要 algorithm 与 algpseudocode）"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align center"
 msgstr "居中"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align left"
 msgstr "靠左"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align right"
 msgstr "靠右"
 
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Alignment"
 msgstr "对齐"
@@ -6626,6 +6630,7 @@ msgid "Edit figure source"
 msgstr "编辑图的源文件"
 
 #: src/app/use-command-table.ts
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Edit HTML"
@@ -8299,6 +8304,7 @@ msgid "How to connect Claude Code or Codex"
 msgstr "怎样连接 Claude Code 或 Codex"
 
 #: src/editor/markdown/engine/raw-block-labels.ts
+#: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/media-row-view.tsx
 #: src/editor/markdown/engine/views/raw-block-view.tsx

@@ -1,3 +1,4 @@
+import fitBridge from "./html-fit-bridge.js?raw";
 import { documentRelativeProjectPath } from "../project/document-relative-path";
 
 /** Messages between a sandboxed HTML frame and the app; the frame's origin is opaque, so these are its only channel. */
@@ -5,7 +6,10 @@ export const HTML_PREVIEW_OPEN_EXTERNAL = "lattice:html-preview-open-external";
 export const HTML_PREVIEW_SCROLL = "lattice:html-preview-scroll";
 export const HTML_PREVIEW_SET_SCROLL_TOP = "lattice:html-preview-set-scroll-top";
 export const HTML_PREVIEW_SET_ZOOM = "lattice:html-preview-set-zoom";
-export const HTML_EMBED_HEIGHT = "lattice:html-embed-height";
+/** A frame's report of its page's size and ground, and the app's theme and line width going back. */
+export const HTML_EMBED_FIT = "lattice:html-embed-fit";
+/** The room left around an embedded page's content, in CSS pixels. */
+export const HTML_EMBED_PADDING = 8;
 
 const HTML_PREVIEW_SCROLLBAR_STYLES = `
 @media (pointer: fine) {
@@ -13,7 +17,7 @@ const HTML_PREVIEW_SCROLLBAR_STYLES = `
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }`;
 
-function htmlPreviewProjectPath(target: string, documentPath: string): string | null {
+export function htmlPreviewProjectPath(target: string, documentPath: string): string | null {
   const rawPath = target.trim().split(/[?#]/, 1)[0];
   if (!rawPath || rawPath.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(rawPath)) return null;
   let decoded: string;
@@ -25,7 +29,19 @@ function htmlPreviewProjectPath(target: string, documentPath: string): string | 
   return documentRelativeProjectPath(decoded, documentPath);
 }
 
-function htmlSourceFromDataUrl(dataUrl: string): string | null {
+/**
+ * An embedded page is inlined as its text. The Tauri app's loader hands that
+ * over as a data URL; the native app's hands over an asset URL to read.
+ */
+export async function pageDataUrl(url: string): Promise<string> {
+  if (url.startsWith("data:")) return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${response.status}`);
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a data URL, not words anyone reads
+  return `data:text/html;charset=utf-8,${encodeURIComponent(await response.text())}`;
+}
+
+export function htmlSourceFromDataUrl(dataUrl: string): string | null {
   const comma = dataUrl.indexOf(",");
   if (comma < 0) return null;
   const metadata = dataUrl.slice(0, comma).split(";");
@@ -60,7 +76,8 @@ export function referencedProjectResources(source: string, path: string): Set<st
  * so the host can size the frame to it and leave scrolling to the page. An
  * "iframe" document is one authored iframe, which fills a frame the host has
  * sized as its source asks: its own size is left out, so a resize changes the
- * host's box alone and never reloads the page in it.
+ * host's box alone and never reloads the page in it. An "embedded" page draws
+ * no scrollbar anywhere in it.
  */
 export function buildPreviewDocument(
   source: string,
@@ -131,9 +148,9 @@ export function buildPreviewDocument(
   /* eslint-disable lingui/no-unlocalized-strings -- script source and markup injected into the preview frame */
   inject(document.body, "script", "fragment-navigation", `document.addEventListener("click",(event)=>{const link=event.target instanceof Element?event.target.closest("a[href]"):null;if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;const href=link.getAttribute("href");if(!href)return;if(/^(?:https?:|mailto:)/i.test(href)){event.preventDefault();parent.postMessage({type:${JSON.stringify(HTML_PREVIEW_OPEN_EXTERNAL)},href},"*");return}if(href==="#"||!href.startsWith("#"))return;let id;try{id=decodeURIComponent(href.slice(1))}catch{return}const target=document.getElementById(id);if(!target)return;event.preventDefault();target.scrollIntoView()});`);
   if (mode === "embedded") {
-    // The load measure is sent at once: WebKit gives a frame out of view no animation frames, and print never scrolls to it.
-    // html is measured by its own box: scrollHeight never drops below the frame, so a shrinking page would leave the frame tall.
-    inject(document.body, "script", "height-bridge", `(()=>{let frame=0;const send=()=>{frame=0;const root=document.documentElement,body=document.body;const bottom=body.getBoundingClientRect().bottom+(parseFloat(getComputedStyle(body).marginBottom)||0);parent.postMessage({type:${JSON.stringify(HTML_EMBED_HEIGHT)},height:Math.ceil(Math.max(root.getBoundingClientRect().height,bottom))},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("resize",schedule,{passive:true});window.addEventListener("load",send);new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
+    // Outside any pointer query: a view that matches none would keep the room a scrollbar takes.
+    inject(document.head, "style", "scrollbar", "*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0;height:0}");
+    inject(document.body, "script", "fit-bridge", `(${fitBridge})(${JSON.stringify(HTML_EMBED_FIT)},${HTML_EMBED_PADDING})`);
   } else if (mode === "page") inject(document.body, "script", "scrollbar-bridge", `(()=>{const type=${JSON.stringify(HTML_PREVIEW_SCROLL)};const scrollType=${JSON.stringify(HTML_PREVIEW_SET_SCROLL_TOP)};const zoomType=${JSON.stringify(HTML_PREVIEW_SET_ZOOM)};let frame=0;const send=()=>{frame=0;const root=document.scrollingElement||document.documentElement;parent.postMessage({type,clientHeight:root.clientHeight,scrollHeight:root.scrollHeight,scrollTop:root.scrollTop},"*")};const schedule=()=>{if(!frame)frame=requestAnimationFrame(send)};window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});window.addEventListener("message",(event)=>{if(event.source!==parent||!event.data)return;const root=document.scrollingElement||document.documentElement;if(event.data.type===scrollType&&typeof event.data.scrollTop==="number")root.scrollTop=event.data.scrollTop;else if(event.data.type===zoomType&&typeof event.data.scale==="number"&&event.data.scale>0)document.documentElement.style.zoom=String(event.data.scale);else return;schedule()});new ResizeObserver(schedule).observe(document.documentElement);new ResizeObserver(schedule).observe(document.body);new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true});schedule()})();`);
   return `<!doctype html>${document.documentElement.outerHTML}`;
   /* eslint-enable lingui/no-unlocalized-strings */

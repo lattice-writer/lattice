@@ -316,14 +316,31 @@ here, with the requirement it rests on.
   changes reconcile silently, as required. A dropped component such as Embed
   may show an unsafe URL as source text, but never gives it to the DOM as a
   link or source (R-BLK-18).
-- **An HTML block that is one `<iframe>` (R-BLK-3, R-BLK-16).** It is drawn at
-  the size its source gives it, no wider than its line, and resizes from its
-  edges as an image does, with a third bar at the bottom that changes the
-  height alone. When the drag ends, the iframe's own `width` and `height`,
-  attributes or declarations in its `style`, take the new size in pixels, or
-  `100%` for a box as wide as its line, and every other byte stays. The block
-  is one `<iframe>` and nothing else; a `min-` or `max-` size in its `style`
-  other than `100%` leaves it without bars.
+- **An HTML block that is one `<iframe>` (R-BLK-3, R-BLK-16).** A new width or
+  height goes into the iframe's own `width` and `height`, attributes or
+  declarations in its `style`, in pixels, or `100%` for a box as wide as its
+  line, and every other byte stays. A side bar changes the width alone and the
+  bottom bar the height alone. The block is one `<iframe>` and nothing else; a
+  `min-` or `max-` size in its `style` other than `100%` leaves it without bars.
+- **A project `.html` page in such a block (R-BLK-16).** It is fitted to its
+  content (`views/fitted-page.tsx`), and opening a file writes nothing. Its
+  width is the smallest of the written width, the content's width and the line;
+  content over 94% of the line takes the line. Its height follows the content,
+  so the written height is only for readers that do not measure. A page as
+  tall as its window, or taller than 1600 px, is drawn at the written height,
+  keeps the bottom bar, and fades at its lower edge while there is more below.
+  A page too wide to wrap is drawn smaller, down to 40%. No scrollbar is drawn.
+  A double-click on a side bar writes `width="100%"`, which fits the page
+  again. A box narrower than the line has Align left, center and right, written
+  as an image's `align`, centered being no attribute. Any other address cannot
+  be measured and keeps the written size.
+- **The ground under a page (R-BLK-16).** A page on a white or near-white
+  ground, or none, is multiplied onto the note's ground, with 8 px of padding
+  in place of its body's margin; in the dark theme it is inverted with its hues
+  kept, pictures in it inverted back. A page on a dark ground loses it only in
+  the dark theme. A colored, gradient or image ground stays as written. Print
+  and PDF export draw the page on its own ground. The same holds for a
+  ```` ```html ```` preview and a block with a script.
 - **Undo after a resize (R-BLK-3, R-BLK-5, R-BLK-16).** A resize gives the
   editor the focus when it was elsewhere, so the next Mod-Z is the resize's. A
   caret resting in an HTML block's source moves to the first ordinary text
@@ -1470,6 +1487,7 @@ A block that is two to four `<img>` or `<iframe>` tags, each with a percentage `
 It is read wherever HTML may stand, on one line or several, in a `<p>` or `<div>` wrapper, and whatever its widths add up to; drawing it changes no byte.
 Lattice writes one line with one space between the tags and whole widths that add up to 100 less 2 for each space, none under 15, so the same file lines up on GitHub.
 A row that opens with a picture and holds a tag written over several lines is wrapped in `<p>`.
+A project page in a row is as wide as its share or its content, whichever is less, and as tall as its content; a page without a height of its own keeps the bottom bar.
 - Dragging a picture, or a page by its "HTML" tag, to the left or right edge of another draws an upright drop line, and the release puts the two in one row, or adds it to that row.
   A fifth does not fit; a linked picture and anything beside a picture in a table cell cannot join.
   A picture in a table cell can be dragged out of it into a row.
