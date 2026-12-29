@@ -66,6 +66,7 @@ Code in a dark window's PDF wears Lattice's own light code colours, whatever cod
 Headings, images, equations, diagrams and table rows are kept from splitting across pages.
 WebKit breaks a page after a heading whatever `break-after` says, so once the copy has drawn, `print-keep.ts` measures what follows each heading and the copy gives the heading that much room below it in print: the whole image, equation or diagram it heads, or three lines of text.
 A heading whose room does not fit on the page moves to the next one with what it heads.
+A picture given a width (`<img width="80%">`) is not held to the print's 720 px image height as other pictures are, so one that follows a heading is narrowed to that height, for the two to share a page.
 A paper's masthead does not print, and a table or equation wider than the page is cut at its edge.
 A save that fails says why, and one whose images were still loading says the PDF lacks them.
 The classic Windows and Linux app has no such export.
