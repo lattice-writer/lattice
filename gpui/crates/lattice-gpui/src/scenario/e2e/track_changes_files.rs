@@ -4,7 +4,7 @@
 //! another program's writes, and what is asserted is what is on disk.
 //!
 //! - a Markdown file changed on disk is listed and rejected back;
-//! - a rejected new file goes, with its tab, and ⌘Z brings it back;
+//! - one ⌘Z takes a rejection back (`track_changes_undo.rs`);
 //! - a rejected deletion returns;
 //! - a file written after its change was listed is left alone;
 //! - a rename by letter case keeps the original, and so does a co-author's
@@ -34,9 +34,10 @@ use crate::{
     structured::{MarkdownEvent, StructuredEvent},
 };
 
-const WAIT: Duration = Duration::from_secs(8);
+pub(super) const WAIT: Duration = Duration::from_secs(8);
 const NOTES: &str = "# Notes\n\nThe cat sat.\n\nThe end.\n";
-const PLAN: &str = "# Plan\n\nFirst, read.\n\nThen, write.\n";
+const EXTRA: &str = "# Extra\n\nKept aside.\n";
+pub(super) const PLAN: &str = "# Plan\n\nFirst, read.\n\nThen, write.\n";
 
 /// How the writer puts words over a change.
 #[derive(Clone, Copy, PartialEq)]
@@ -79,6 +80,8 @@ impl Run {
     ) -> Result<()> {
         let [notes, plan, spelled, moved, fresh] =
             ["notes.md", "plan.md", "Plan.md", "moved.md", "fresh.md"].map(|name| root.join(name));
+        let extra = root.join("extra.md");
+        fs::write(&extra, EXTRA)?;
         fs::write(&notes, NOTES)?;
         fs::write(&plan, PLAN)?;
         let editor = self.open(cx, &notes, Some(1))?;
@@ -105,47 +108,8 @@ impl Run {
             json!({ "on": on, "listed": listed, "shown": shown, "back": back }),
         );
 
-        // A new file, rejected from its own tab, then ⌘Z.
-        fs::write(&fresh, "Made outside.\n")?;
-        let listed = self.waits(cx, root, &[("fresh.md", Change::New)]).await;
-        let made = self.open(cx, &fresh, Some(1))?;
-        let notices = cx.update(crate::notices::install);
-        cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
-        self.with_window(cx, |_, window, cx| {
-            made.update(cx, |editor, cx| editor.review_reject_file(window, cx))
-        })?;
-        drop(made);
-        let gone = self.on_disk(cx, &fresh, None).await;
-        let closed = self
-            .wait_for(cx, WAIT, |shell, cx| {
-                shell
-                    .read(cx)
-                    .active_editor()
-                    .is_none_or(|editor| editor.read(cx).relative() != "fresh.md")
-            })
-            .await;
-        // The writer's own rejection is no outside deletion to report.
-        let quiet = cx.update(|cx| {
-            let titles = notices.read(cx).titles();
-            !titles.iter().any(|title| title.contains("fresh.md"))
-        });
-        let editor = self.open(cx, &notes, Some(1))?;
-        {
-            let _front = self.focused(cx, "editor").await?;
-            self.press(cx, 'z', true).await?;
-        }
-        let returned = self.on_disk(cx, &fresh, Some("Made outside.\n")).await;
-        // Waiting again once the undo's write is recorded.
-        let again = self.waits(cx, root, &[("fresh.md", Change::New)]).await;
-        steps.check(
-            "a rejected new file goes and its tab closes, and ⌘Z brings it back",
-            listed && gone && closed && quiet && returned && again,
-            json!({
-                "listed": listed, "gone": gone, "closed": closed, "quiet": quiet,
-                "returned": returned, "again": again,
-            }),
-        );
-        self.decide_files(cx, root, &["fresh.md"]).await;
+        self.undo_new_file(cx, steps, root, &fresh, &notes).await?;
+        self.undo_several_files(cx, steps, root, &editor).await?;
 
         // A deletion.
         fs::remove_file(&plan)?;
@@ -285,7 +249,7 @@ impl Run {
             let root = root.to_path_buf();
             store::store(cx).update(cx, |store, cx| store.stop(&root, cx))
         })?;
-        for path in [&notes, &moved] {
+        for path in [&notes, &moved, &extra] {
             fs::remove_file(path)?;
         }
         Ok(())
@@ -571,7 +535,7 @@ impl Run {
     }
 
     /// Reject what waits in `paths` and wait for the writes.
-    async fn decide_files(&self, cx: &mut AsyncApp, root: &Path, paths: &[&str]) {
+    pub(super) async fn decide_files(&self, cx: &mut AsyncApp, root: &Path, paths: &[&str]) {
         let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
         let write = self.with_window(cx, |_, _, cx| {
             store::store(cx).update(cx, |store, cx| {
@@ -585,7 +549,12 @@ impl Run {
     }
 
     /// Wait until exactly `expected` waits for review.
-    async fn waits(&self, cx: &mut AsyncApp, root: &Path, expected: &[(&str, Change)]) -> bool {
+    pub(super) async fn waits(
+        &self,
+        cx: &mut AsyncApp,
+        root: &Path,
+        expected: &[(&str, Change)],
+    ) -> bool {
         self.wait_for(cx, WAIT, |_, cx| {
             let changes = store::store(cx).read(cx).changes(root);
             changes.len() == expected.len()
@@ -605,7 +574,7 @@ impl Run {
         .await
     }
 
-    async fn on_disk(&self, cx: &mut AsyncApp, path: &Path, text: Option<&str>) -> bool {
+    pub(super) async fn on_disk(&self, cx: &mut AsyncApp, path: &Path, text: Option<&str>) -> bool {
         self.wait_for(cx, WAIT, |_, _| {
             fs::read_to_string(path).ok().as_deref() == text
         })

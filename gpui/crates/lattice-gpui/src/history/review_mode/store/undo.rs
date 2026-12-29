@@ -20,8 +20,11 @@ const REMEMBERED: usize = 32;
 #[derive(Default)]
 pub struct Rejected {
     pub decisions: Vec<Decision>,
-    /// Writes not yet made: ⌘Z waits for them.
+    /// Writes not yet made.
     pub waiting: usize,
+    /// ⌘Z took it back; what was still being written then goes back as it
+    /// ends.
+    pub undone: bool,
 }
 
 #[derive(Clone)]
@@ -150,6 +153,18 @@ pub fn take_back(root: &Path, decisions: Vec<Decision>, except: Option<EntityId>
     }
 }
 
+/// One of the writes `made` waits for ended, with `written`.
+pub fn settle(root: &Path, made: &RefCell<Rejected>, written: Vec<Decision>, cx: &mut App) {
+    let mut done = made.borrow_mut();
+    done.waiting -= 1;
+    if !done.undone {
+        done.decisions.extend(written);
+        return;
+    }
+    drop(done);
+    take_back(root, written, None, cx);
+}
+
 /// ⌘Z with no editor to take it: the newest rejection, while nothing has
 /// been typed since.
 pub fn undo_orphan(root: &Path, cx: &mut App) {
@@ -160,19 +175,17 @@ pub fn undo_orphan(root: &Path, cx: &mut App) {
     let Some(rejection) = read.latest_rejection(root, None, cx) else {
         return;
     };
-    let made = rejection.made.borrow();
-    if made.waiting > 0
-        || !read.untouched_since(root, rejection.seq)
-        || !made.decisions.iter().all(|one| read.still_holds(root, one))
+    let decisions = rejection.made.borrow().decisions.clone();
+    if !read.untouched_since(root, rejection.seq)
+        || !decisions.iter().all(|one| read.still_holds(root, one))
     {
         return;
     }
-    let decisions = made.decisions.clone();
-    drop(made);
     // Before the rejection is dropped, so ⌘Z still has it after the draft.
     if drafted(root, &decisions, cx) {
         return;
     }
+    rejection.made.borrow_mut().undone = true;
     store.update(cx, |store, _| store.drop_rejection(root, rejection.seq));
     take_back(root, decisions, None, cx);
 }

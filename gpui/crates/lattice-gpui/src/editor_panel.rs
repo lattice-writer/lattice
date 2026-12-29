@@ -246,6 +246,10 @@ pub struct EditorPanel {
     looking_for_file: bool,
     /// Its tab was closed (the file went from disk): it stops checking it.
     closed: bool,
+    /// Its tab left the layout. The entity outlives that while anything still
+    /// holds it (a frame drawn before, a task), so being alive is not being
+    /// open.
+    removed: bool,
     /// An HTML or `.bib` file's Edit, Split and Preview views.
     views: Option<DocumentViews>,
     /// A board, spreadsheet or Open Slide deck: its island in place of the
@@ -523,6 +527,7 @@ impl EditorPanel {
             vanished: None,
             looking_for_file: false,
             closed: false,
+            removed: false,
             views,
             structured: None,
             page_flushed: None,

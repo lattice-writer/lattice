@@ -100,7 +100,7 @@ impl EditorPanel {
 
     /// Accept or reject all that waits in the files listed, each at the
     /// version the writer was shown: if one has moved on, nothing is decided.
-    pub(in crate::editor_panel) fn review_files(
+    pub(crate) fn review_files(
         &mut self,
         shown: Vec<(String, u64)>,
         accept: bool,
@@ -226,9 +226,7 @@ impl EditorPanel {
                             Some(written) => written.await,
                             None => Vec::new(),
                         };
-                        let mut done = done.borrow_mut();
-                        done.decisions.extend(written);
-                        done.waiting -= 1;
+                        cx.update(|cx| store::settle(&root, &done, written, cx));
                     })
                     .detach();
                 }
@@ -238,12 +236,10 @@ impl EditorPanel {
         if !closed.is_empty() {
             done.borrow_mut().waiting += 1;
             let written = store.update(cx, |store, cx| store.write(&root, closed, cx));
-            let done = done.clone();
-            cx.spawn(async move |_, _| {
+            let (root, done) = (root.clone(), done.clone());
+            cx.spawn(async move |_, cx| {
                 let written = written.await;
-                let mut done = done.borrow_mut();
-                done.decisions.extend(written);
-                done.waiting -= 1;
+                cx.update(|cx| store::settle(&root, &done, written, cx));
             })
             .detach();
         }
@@ -386,23 +382,21 @@ impl EditorPanel {
         if !stands {
             return None;
         }
-        let made = rejection.made.borrow();
-        if made.waiting > 0 {
-            return Some(true);
-        }
-        let held = made
-            .decisions
+        let (decisions, waiting) = {
+            let made = rejection.made.borrow();
+            (made.decisions.clone(), made.waiting > 0)
+        };
+        let held = decisions
             .iter()
             .all(|one| store.read(cx).still_holds(&root, one));
-        if made.decisions.is_empty() || !held {
+        if (decisions.is_empty() && !waiting) || !held {
             return None;
         }
-        let decisions = made.decisions.clone();
-        drop(made);
         // Before the rejection is dropped, so ⌘Z still has it after the draft.
         if store::drafted(&root, &decisions, cx) {
             return Some(true);
         }
+        rejection.made.borrow_mut().undone = true;
         store.update(cx, |store, _| store.drop_rejection(&root, rejection.seq));
         // This editor's own history takes its text back.
         let native = rejection.own && same;

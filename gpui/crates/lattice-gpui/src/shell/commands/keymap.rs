@@ -378,15 +378,22 @@ fn default_bindings() -> Vec<KeyBinding> {
     bindings.extend(crate::editor_panel::proofread::bindings());
     bindings.extend(crate::papers::audit::bindings());
     bindings.extend(submission::bindings());
-    // A text field redoes on Ctrl+Shift+Z as well as Ctrl+Y off macOS, as
-    // the Tauri app's fields do in WebView2 and WebKitGTK; gpui-kit binds
-    // only Ctrl+Y there.
     #[cfg(not(target_os = "macos"))]
-    bindings.push(KeyBinding::new(
-        "ctrl-shift-z",
-        gpui_kit::component::input::Redo,
-        Some("Input"),
-    ));
+    bindings.extend([
+        // A text field redoes on Ctrl+Shift+Z as well as Ctrl+Y off macOS, as
+        // the Tauri app's fields do in WebView2 and WebKitGTK; gpui-kit binds
+        // only Ctrl+Y there.
+        KeyBinding::new(
+            "ctrl-shift-z",
+            gpui_kit::component::input::Redo,
+            Some("Input"),
+        ),
+        // Outside any editor the shell undoes a rejection (`render.rs`). On
+        // macOS the Edit menu brings the key there; elsewhere Zed binds it in
+        // an editor alone. An editor, field, board or terminal is deeper than
+        // this context and keeps its own.
+        KeyBinding::new("ctrl-z", editor::actions::Undo, Some("LatticeShell")),
+    ]);
     #[cfg(target_os = "macos")]
     bindings.extend([
         KeyBinding::new("cmd-q", Quit, None),
