@@ -52,6 +52,13 @@ impl Island {
             vec![cx.on_focus_out(&focus, window, |this, _, window, cx| {
                 this.sync_native_focus(window, cx);
             })];
+        // On Linux GPUI's focus gives the page the keyboard, and nothing says so before the
+        // page's own focus message, which a press may send first.
+        #[cfg(target_os = "linux")]
+        self._webview_subscriptions
+            .push(cx.on_focus_in(&focus, window, |this, window, cx| {
+                this.set_page_focused(true, window, cx);
+            }));
     }
 }
 

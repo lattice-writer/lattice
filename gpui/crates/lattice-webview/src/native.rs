@@ -462,7 +462,13 @@ pub(crate) fn native_page_focused(webview: &WebView) -> Option<bool> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Whether the X keyboard is in the page's window.
+#[cfg(target_os = "linux")]
+pub(crate) fn native_page_focused(webview: &WebView) -> Option<bool> {
+    Some(webview.holds_keyboard())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub(crate) fn native_page_focused(_: &WebView) -> Option<bool> {
     None
 }

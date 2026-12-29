@@ -149,9 +149,13 @@ The vendored copies cannot run their own tests where they sit (the gpui crate's 
   A hidden page now gives the keyboard back only while it or the window itself holds it (`WebView::blur_on_hide`).
   This is macOS with `gpui-fast` only; elsewhere the crate behaves as upstream.
   The `markdown_table_widths` e2e module checks it.
-- **`gpui-webview-linux-keys.diff`**: on Linux, a key typed in GPUI while the pointer rests on a page reaches GPUI.
-  X11 hands a key to the innermost window under the pointer that selected keys, whenever that window is inside the one with the keyboard, and WebKit's window selects them: with the pointer on a Markdown file's Visual page, Ctrl+Z in the source beside it went to the page and undid nothing.
-  A page's window now selects keys only while the page holds GPUI's focus, and a press in the page gives it that focus, which upstream left where it was (`src/linux.rs`).
+- **`gpui-webview-linux-keys.diff`**: on Linux, keys go where GPUI's focus is, wherever the pointer is.
+  X11 hands a key to the innermost window under the pointer that selected keys, whenever that window is inside the one with the keyboard, and otherwise to the one with the keyboard.
+  Upstream leaves the X keyboard on GPUI's window, so a page took keys only while the pointer rested on it: with the pointer on a Markdown file's Visual page, Ctrl+Z in the source beside it went to the page and undid nothing, and text typed in the page was lost once the pointer moved off it.
+  A page's window now holds the keyboard, and selects keys, exactly while the page holds GPUI's focus, and a press in the page gives it that focus, which upstream left where it was (`src/linux.rs`).
+  The keyboard moves only while it is already in the application's window, so a page never takes it from another application; GPUI's focus listeners run as the window is deactivated and activated, which takes it back with the application.
+  `WebView::holds_keyboard` says whether the page has it, which `lattice-webview` needs to hand the app's shortcuts back from the page.
+  `WebView::focus_parent` returns it to the GPUI window, where Wry's focused the child window around the view, which takes no keys.
   Elsewhere the crate behaves as before.
   The `island_keys` e2e module checks it, and `track_changes_files` that Ctrl+Z.
 - **`lb-wry-child-keeps-front.diff`**: building a page inside a window no longer asks macOS to activate the app.

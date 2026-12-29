@@ -17,6 +17,7 @@ use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::raw_window_handle::{
     HandleError, HasWindowHandle, RawWindowHandle, WindowHandle, XlibWindowHandle,
 };
+use x11::xlib;
 
 /// How often pending GTK events are dispatched between GPUI frames.
 const GTK_POLL_INTERVAL: Duration = Duration::from_millis(16);
@@ -146,14 +147,25 @@ pub(crate) fn device_bounds(bounds: Bounds<Pixels>, scale_factor: f32) -> wry::R
     }
 }
 
-/// Let the page take keys only while `focus`, its handle, holds GPUI's focus.
+/// The X window `window` draws into; 0, which is no window, off X11.
+pub(crate) fn window_id(window: &Window) -> xlib::Window {
+    X11Parent::new(window).map_or(0, |parent| parent.0.window)
+}
+
+/// Let the page take keys exactly while `focus`, its handle, holds GPUI's focus, wherever the
+/// pointer is. `parent` is the GPUI window.
 ///
 /// X11 hands a key to the innermost window under the pointer that selected keys, whenever that
-/// window is inside the one with the keyboard. WebKit's window selects them, so a key typed in
-/// GPUI went to whatever page the pointer rested on. A window that has not selected keys lets
-/// them through to GPUI's.
+/// window is inside the one with the keyboard, and otherwise to the one with the keyboard. So
+/// the page's window holds the keyboard while its handle is focused, and selects keys only
+/// then: with the keyboard on GPUI's window a selecting page would still take the keys typed
+/// while the pointer rested on it.
+///
+/// GPUI reports focus out as its window is deactivated and focus in as it is activated again,
+/// so the page takes the keyboard back when the application does.
 pub(crate) fn keys_follow_focus(
     webview: &Rc<wry::WebView>,
+    parent: xlib::Window,
     focus: &FocusHandle,
     window: &mut Window,
     cx: &mut App,
@@ -163,12 +175,13 @@ pub(crate) fn keys_follow_focus(
     [
         window.on_focus_in(focus, cx, move |_, _| {
             if let Some(webview) = focused.upgrade() {
-                set_takes_keys(&webview, true);
+                take_keyboard(&webview, parent);
             }
         }),
         window.on_focus_out(focus, cx, move |_, _, _| {
             if let Some(webview) = blurred.upgrade() {
                 set_takes_keys(&webview, false);
+                give_back_keyboard(&webview, parent);
             }
         }),
     ]
@@ -189,11 +202,112 @@ fn set_takes_keys(webview: &wry::WebView, takes: bool) {
     page.display().flush();
 }
 
+/// Give the page the keyboard, unless it is another application's: only a keyboard that is
+/// already in `parent`, the GPUI window, or inside it moves.
+pub(crate) fn take_keyboard(webview: &wry::WebView, parent: xlib::Window) {
+    set_takes_keys(webview, true);
+    with_page_window(webview, |display, page| {
+        if keyboard_is_within(display, parent) {
+            // GTK hands a key only to its focus widget; X only to the window with the keyboard.
+            let _ = webview.focus();
+            // SAFETY: A valid Xlib connection; errors, such as for a window not yet
+            // viewable, are caught by the caller's trap.
+            unsafe { xlib::XSetInputFocus(display, page, xlib::RevertToParent, xlib::CurrentTime) };
+        }
+    });
+}
+
+/// Return the keyboard to `parent`, the GPUI window, if this page holds it.
+pub(crate) fn give_back_keyboard(webview: &wry::WebView, parent: xlib::Window) {
+    with_page_window(webview, |display, page| {
+        if keyboard_is_within(display, page) {
+            // SAFETY: As in `take_keyboard`.
+            unsafe {
+                xlib::XSetInputFocus(display, parent, xlib::RevertToParent, xlib::CurrentTime)
+            };
+        }
+    });
+}
+
+/// Whether the page's window, or one inside it, has the keyboard.
+pub(crate) fn holds_keyboard(webview: &wry::WebView) -> bool {
+    let mut holds = false;
+    with_page_window(webview, |display, page| {
+        holds = keyboard_is_within(display, page);
+    });
+    holds
+}
+
+/// Run `f` with GDK's Xlib connection and the page's X window, trapping X errors, and have the
+/// server apply its requests before returning.
+fn with_page_window(webview: &wry::WebView, f: impl FnOnce(*mut xlib::Display, xlib::Window)) {
+    use gdkx11::{X11Display, X11Window};
+    use gtk::{glib::translate::ToGlibPtr as _, prelude::*};
+    use wry::WebViewExtUnix as _;
+
+    let Some(page) = webview
+        .webview()
+        .window()
+        .and_then(|window| window.downcast::<X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return;
+    };
+    let Some(display) =
+        gtk::gdk::Display::default().and_then(|display| display.downcast::<X11Display>().ok())
+    else {
+        return;
+    };
+    // SAFETY: `display` is a live GdkX11Display; its Xlib connection lives as long as it.
+    let xdisplay = unsafe { gdkx11::ffi::gdk_x11_display_get_xdisplay(display.to_glib_none().0) };
+    display.error_trap_push();
+    f(xdisplay, page);
+    // The next key may come before the GTK loop sends these requests.
+    display.upcast_ref::<gtk::gdk::Display>().sync();
+    display.error_trap_pop_ignored();
+}
+
+/// Whether the window with the keyboard is `ancestor` or inside it.
+fn keyboard_is_within(display: *mut xlib::Display, ancestor: xlib::Window) -> bool {
+    let (mut window, mut revert) = (0, 0);
+    // SAFETY: A valid Xlib connection and out pointers.
+    unsafe { xlib::XGetInputFocus(display, &mut window, &mut revert) };
+    // 0 is no window, 1 the root under the pointer.
+    while window > 1 {
+        if window == ancestor {
+            return true;
+        }
+        let (mut root, mut parent, mut children, mut count) = (0, 0, std::ptr::null_mut(), 0);
+        // SAFETY: A valid Xlib connection and out pointers; a window destroyed meanwhile
+        // fails the call, under the caller's error trap.
+        let found = unsafe {
+            xlib::XQueryTree(
+                display,
+                window,
+                &mut root,
+                &mut parent,
+                &mut children,
+                &mut count,
+            )
+        };
+        if !children.is_null() {
+            // SAFETY: Xlib allocated the list, which is freed once, here.
+            unsafe { xlib::XFree(children.cast()) };
+        }
+        if found == 0 || parent == root {
+            return false;
+        }
+        window = parent;
+    }
+    false
+}
+
 /// Forward presses on the page to GPUI, which does not otherwise see them, so overlays that
 /// close on an outside click (popovers, menus) close when the page is clicked, and give the
-/// page GPUI's focus, with which it takes keys ([`keys_follow_focus`]).
+/// page GPUI's focus, and with it the keyboard ([`keys_follow_focus`]).
 pub(crate) fn forward_mouse_down(
-    webview: &wry::WebView,
+    webview: &Rc<wry::WebView>,
+    parent: xlib::Window,
     focus: FocusHandle,
     origin: Rc<Cell<Point<Pixels>>>,
     window: &Window,
@@ -204,6 +318,7 @@ pub(crate) fn forward_mouse_down(
 
     let handle = window.window_handle();
     let cx = cx.to_async();
+    let pressed = Rc::downgrade(webview);
     webview
         .webview()
         .connect_button_press_event(move |widget, event| {
@@ -220,6 +335,7 @@ pub(crate) fn forward_mouse_down(
             let gdk_scale = widget.scale_factor() as f32;
             let origin = origin.get();
             let focus = focus.clone();
+            let pressed = pressed.clone();
             // GTK dispatches this from the GTK main loop; update GPUI once it is done.
             cx.spawn(async move |cx| {
                 handle.update(cx, |_, window, cx| {
@@ -244,6 +360,12 @@ pub(crate) fn forward_mouse_down(
                         }),
                         cx,
                     );
+                    // A page already focused hears of no focus change.
+                    if focus.is_focused(window)
+                        && let Some(webview) = pressed.upgrade()
+                    {
+                        take_keyboard(&webview, parent);
+                    }
                     window.focus(&focus, cx);
                 })
             })
@@ -372,7 +494,6 @@ fn detach_from_surface(webview: &wry::WebView) {
     use gdkx11::{X11Display, X11Window};
     use gtk::{glib::translate::ToGlibPtr as _, prelude::*};
     use wry::WebViewExtUnix as _;
-    use x11::xlib;
 
     // Wry builds its GTK window on its own X11 window (foreign to GDK), a child of the surface.
     let Some(container) = webview

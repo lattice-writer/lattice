@@ -139,13 +139,24 @@ impl Display {
         Ok((reply.dst_x, reply.dst_y))
     }
 
-    /// Gives `window` the keyboard, unless it has it already: without a
-    /// window manager, nothing else would.
+    /// Gives `window` the keyboard, unless it or a window inside it, such as a
+    /// page's, has it already: without a window manager, nothing else would,
+    /// and a real key goes to whichever of them holds it.
     fn focus(&self, window: xproto::Window) -> Result<()> {
-        if self.connection.get_input_focus()?.reply()?.focus != window {
-            self.connection
-                .set_input_focus(InputFocus::PARENT, window, x11rb::CURRENT_TIME)?;
+        let mut holder = self.connection.get_input_focus()?.reply()?.focus;
+        // 0 is no window, 1 the root under the pointer.
+        while holder > 1 {
+            if holder == window {
+                return Ok(());
+            }
+            let tree = self.connection.query_tree(holder)?.reply()?;
+            if tree.parent == tree.root {
+                break;
+            }
+            holder = tree.parent;
         }
+        self.connection
+            .set_input_focus(InputFocus::PARENT, window, x11rb::CURRENT_TIME)?;
         Ok(())
     }
 }
@@ -316,6 +327,15 @@ pub fn request_close(native: Native) {
     if let Err(error) = sent {
         log::warn!("could not ask the window to close: {error:#}");
     }
+}
+
+/// Takes the keyboard from the app, as another application's window does.
+pub fn drop_keyboard() -> Result<()> {
+    let display = display()?;
+    display
+        .connection
+        .set_input_focus(InputFocus::NONE, x11rb::NONE, x11rb::CURRENT_TIME)?;
+    display.settle()
 }
 
 /// Raises the window above the others and gives it the keyboard.

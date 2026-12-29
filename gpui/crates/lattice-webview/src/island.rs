@@ -355,8 +355,8 @@ impl Island {
         self.window
     }
 
-    /// Whether the page's view holds AppKit's keyboard now (macOS; false
-    /// where the platform cannot say), for the scripted checks.
+    /// Whether the page's view holds the platform's keyboard now (macOS and
+    /// Linux; false where the platform cannot say), for the scripted checks.
     pub fn holds_keyboard(&self, cx: &App) -> bool {
         self.native_focus(cx) == Some(true)
     }
@@ -400,8 +400,8 @@ impl Island {
         drop(self.evaluate(&page_undo_script(redo), cx));
     }
 
-    /// Whether the keyboard is in the page in `window`: AppKit's first
-    /// responder is its view.
+    /// Whether the keyboard is in the page in `window`: on macOS AppKit's
+    /// first responder is its view, on Linux the X keyboard is in its window.
     pub fn focused(&self, window: &Window, cx: &App) -> bool {
         self.window == window.window_handle()
             && self

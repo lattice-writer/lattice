@@ -86,6 +86,12 @@ pub struct WebView {
     origin: Rc<Cell<gpui::Point<Pixels>>>,
     #[cfg(target_os = "linux")]
     _keys_follow_focus: [gpui::Subscription; 2],
+    /// The GPUI window's X window, where the keyboard goes back to from the page.
+    #[cfg(target_os = "linux")]
+    parent: x11::xlib::Window,
+    /// Whether the last layout showed the native view.
+    #[cfg(target_os = "linux")]
+    native_shown: Cell<bool>,
     /// The child window's cutouts for GPUI's overlays and the element's clip.
     #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
     cutouts: win32::OverlayCutouts,
@@ -119,9 +125,19 @@ impl WebView {
         #[cfg(target_os = "linux")]
         let origin = Rc::new(Cell::new(gpui::Point::default()));
         #[cfg(target_os = "linux")]
-        linux::forward_mouse_down(&webview, focus_handle.clone(), origin.clone(), window, cx);
+        let parent = linux::window_id(window);
         #[cfg(target_os = "linux")]
-        let keys_follow_focus = linux::keys_follow_focus(&webview, &focus_handle, window, cx);
+        linux::forward_mouse_down(
+            &webview,
+            parent,
+            focus_handle.clone(),
+            origin.clone(),
+            window,
+            cx,
+        );
+        #[cfg(target_os = "linux")]
+        let keys_follow_focus =
+            linux::keys_follow_focus(&webview, parent, &focus_handle, window, cx);
         #[cfg(target_os = "linux")]
         linux::match_scale_factor(&webview, window.scale_factor(), 1.0);
         #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
@@ -151,6 +167,10 @@ impl WebView {
             origin,
             #[cfg(target_os = "linux")]
             _keys_follow_focus: keys_follow_focus,
+            #[cfg(target_os = "linux")]
+            parent,
+            #[cfg(target_os = "linux")]
+            native_shown: Cell::new(false),
             #[cfg(all(feature = "gpui-fast", target_os = "windows"))]
             cutouts,
         };
@@ -261,6 +281,12 @@ impl WebView {
     // Geometry can temporarily hide the native view without changing the caller's
     // visibility preference, so prepaint can retry when the view becomes unclipped.
     fn set_native_visible(&self, visible: bool) -> wry::Result<()> {
+        // Unmapping the window that has the keyboard would leave it with the surface window
+        // around it, which takes no keys.
+        #[cfg(target_os = "linux")]
+        if !visible && self.native_shown.replace(false) {
+            linux::give_back_keyboard(&self.webview, self.parent);
+        }
         self.webview.set_visible(visible)?;
         #[cfg(all(feature = "gpui-fast", any(target_os = "macos", target_os = "linux")))]
         if let Some(surface) = &self.composition {
@@ -320,7 +346,20 @@ impl WebView {
             surface.focus_parent(&self.webview);
             return Ok(());
         }
+        // Wry focuses the child window it built the view in, which takes no keys on Linux.
+        #[cfg(target_os = "linux")]
+        {
+            linux::give_back_keyboard(&self.webview, self.parent);
+            Ok(())
+        }
+        #[cfg(not(target_os = "linux"))]
         self.webview.focus_parent()
+    }
+
+    /// Whether the page's window has the X keyboard.
+    #[cfg(target_os = "linux")]
+    pub fn holds_keyboard(&self) -> bool {
+        linux::holds_keyboard(&self.webview)
     }
 
     /// A press outside the page: the keyboard goes to GPUI's view only if this page holds it.
@@ -335,6 +374,9 @@ impl WebView {
             surface.give_back_keyboard(&self.webview);
             return;
         }
+        // On Linux the keyboard follows GPUI's focus alone: a press that leaves the focus on
+        // the page, such as on a button that takes none, leaves it the keys too.
+        #[cfg(not(target_os = "linux"))]
         let _ = self.focus_parent();
     }
 
@@ -609,6 +651,15 @@ impl Element for WebViewElement {
         let visible = bounds.intersect(&clip);
         if visible.is_empty() {
             return None;
+        }
+        // A page shown again while its handle kept the focus takes the keyboard back.
+        #[cfg(target_os = "linux")]
+        if parent.visible()
+            && !parent.native_shown.replace(true)
+            && window.is_window_active()
+            && parent.focus_handle.is_focused(window)
+        {
+            linux::take_keyboard(&parent.webview, parent.parent);
         }
 
         // The native view covers this area, so GPUI content below it must not receive input.
