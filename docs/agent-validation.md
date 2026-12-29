@@ -296,7 +296,7 @@ that stand for them, chosen from the diff against the merge base
 | documentation only | nothing, except the documentation link check (`scripts/check-doc-links.mjs`) whenever a Markdown file changed |
 | `src-tauri/` or web code only | the gate (lint, knip, tsc, i18n, notices, the related Vitest tests); rustfmt, clippy `-D warnings` and `cargo test` for the Tauri crates; the bundle budgets when the bundle's inputs changed, and the WebKit benchmark only when the benchmark itself changed (`touchesWebkitBench`: `scripts/perf-bench/`, `scripts/perf-bench.mjs`, `tools/perf-bench/`, `tools/mock-backend/` and the files the bench imports, not a dependency bump). No GPUI stage. |
 | `gpui/` only | GPUI fmt, release build and unit tests, clippy for the Windows target, and the e2e below. No WebKit benchmark. |
-| a release path (`RELEASE_PATHS`: release workflows, `src-tauri/tauri*.conf.json`, `Info.plist`, `Entitlements.plist`, the icons, either app's updater, `fetch-pdfium`, the bundle, packaging, signing and release scripts) | everything but the WebKit benchmark, as `--full` does, and a trailer that records it (`rust gpui e2e=full`) |
+| a release path (`RELEASE_PATHS`: release workflows, `src-tauri/tauri*.conf.json`, `Info.plist`, `Entitlements.plist`, the icons, either app's updater, `fetch-pdfium`, the bundle, packaging, signing and release scripts) | every job but the WebKit benchmark and the whole e2e, with each job's stages still picked from the diff (`--full` runs them all), and a trailer that records it (`rust gpui e2e=full`) |
 | only text since a gated commit (below) | the docs-only profile: the build and the tests that read those files, no e2e and no WebKit benchmark, and a `docs from=<gate>` trailer |
 
 The Windows lint is `cargo xwin clippy --target x86_64-pc-windows-msvc
@@ -421,7 +421,7 @@ on GitHub. A release is still built for real on GitHub when its tag is
 pushed: `release.yml` and `gpui-package.yml` take no trailer at all, and the
 release's dispatch of `ci.yml` on main runs every job and ignores any trailer
 (docs/release-process.md).
-`pnpm ci:local --full` runs every stage and the whole e2e, except the WebKit benchmark unless the diff changes it.
+`pnpm ci:local --full` runs every stage, the whole Vitest suite, both Tauri crates' tests and the whole e2e, even on main where nothing differs, except the WebKit benchmark unless the diff changes it.
 When it has windowed stages to run (a release-path diff too), it wakes the display and holds it on until it exits, and stops before any stage if the screen stays locked because the lock asks for a password; unlock the Mac and run it again.
 
 **Docs-only commits on a gated branch.** When everything since the newest

@@ -82,8 +82,8 @@
  * Options:
  *   --base REF   compare against REF instead of origin/main (its merge base)
  *   --full       every stage (the WebKit benchmark only when the diff
- *                changes it) and the whole e2e, whatever changed, and no
- *                quick re-gate. A full run that opens windows holds the display
+ *                changes it), the whole Vitest suite and the whole e2e,
+ *                whatever changed, and no quick re-gate. A full run that opens windows holds the display
  *                on until it ends, and stops before any stage when the screen
  *                stays locked (scripts/lib/display.mjs)
  *   --plan       print the plan only
@@ -114,7 +114,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RELEASE_PATHS, coveredJobs, docsGate, findGate, formatTrailer, macosNeeds, mainMergeRegate } from "./ci-local-select.mjs";
 import { JOBS, ciTier, knownFailuresInert, selectorListsEdited } from "./ci-tier.mjs";
-import { changedFiles, docLinksStage, gateStages, oncePerName, runStages } from "./gate-changed.mjs";
+import { changedFiles, docLinksStage, gateStages, oncePerName, runStages, trackedFiles } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
 import { CHUNKED_BUILD, mainBaselineStage } from "./ci-local-baseline-stage.mjs";
 import { buildStage, holderRunsE2e, holdingInappLock } from "./ci-local-lock.mjs";
@@ -178,11 +178,18 @@ export function checksMainItself(mergeBase, cwd = repo) {
  * A run on main itself (checksMainItself) is the pre-release gate, and takes
  * no baseline, its own or an ancestor's: either one holds what main broke, and
  * would excuse the release for it. Only the known failures excuse a step there.
+ *
+ * `full` (--full) picks each stage as if every tracked file had changed, and
+ * runs the whole Vitest suite: on main the diff is empty, and picking by it
+ * would leave the release without its build and most of its tests. The e2e and
+ * the WebKit benchmark are still picked from `files`.
  */
-export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true, mainItself = checksMainItself(mergeBase) } = {}) {
+export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true, mainItself = checksMainItself(mergeBase), full = false } = {}) {
   const { jobs, vitestFiles } = tier;
-  const stages = [docLinksStage(files)];
-  if (jobs["lint-build"] || (jobs.vitest && !vitestFiles.length)) stages.push(...gateStages(files));
+  const selected = full ? trackedFiles() : files;
+  const stages = [docLinksStage(selected)];
+  const wholeSuite = { name: "vitest", why: "the whole suite", command: "pnpm", args: ["exec", "vitest", "run"], timeout: 1_800_000 };
+  if (jobs["lint-build"] || (jobs.vitest && !vitestFiles.length)) stages.push(...gateStages(selected).map((stage) => (full && stage.name === "vitest" ? wholeSuite : stage)));
   else if (vitestFiles.length) {
     stages.push({ name: "vitest", why: `${vitestFiles.length} test(s) that read the changed files`, command: "pnpm", args: ["exec", "vitest", "run", ...vitestFiles], timeout: 900_000 });
   }
@@ -197,7 +204,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
     "cargo-test": jobs.rust,
   };
   const heavy = new Set(["clippy", "cargo-test", "gpui-patch", "gpui-build", "gpui-test", "gpui-windows"]);
-  for (const stage of extraStages(files, mergeBase, { gpui: jobs.gpui, tauri: jobs.rust })) {
+  for (const stage of extraStages(selected, mergeBase, { gpui: jobs.gpui, tauri: jobs.rust })) {
     if (stage.name.startsWith("gpui-") ? !jobs.gpui : !keep[stage.name]) continue;
     if (stage.name !== "gpui-e2e" || stage.skip) {
       stages.push(heavy.has(stage.name) && !stage.skip ? buildStage(stage) : stage);
@@ -380,7 +387,7 @@ async function main() {
   const mode = options.windowed ? "windowed" : options.headless ? "headless" : "whole";
   const startTree = { clean: !git("status", "--porcelain"), tree: git("rev-parse", "HEAD^{tree}").slice(0, 12) };
   const cover = coverFor(tier, needs, regate);
-  const all = [install, ...localStages(tier, files, mergeBase, needs.e2e, { recordBaseline: mode !== "windowed" })].filter((stage) => !regate || !WINDOWED.has(stage.name));
+  const all = [install, ...localStages(tier, files, mergeBase, needs.e2e, { recordBaseline: mode !== "windowed", full: options.full })].filter((stage) => !regate || !WINDOWED.has(stage.name));
   const left = windowedLeft(all);
   const trailerNow = trailerFor(startTree.tree, cover);
   let taken = {};

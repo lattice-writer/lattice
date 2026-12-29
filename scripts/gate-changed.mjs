@@ -197,6 +197,11 @@ function excerpt(log) {
   return [...lines.slice(0, 30), `… ${lines.length - 60} lines omitted …`, ...lines.slice(-30)];
 }
 
+/** Every file in the index: what `ci:local --full` picks stages from, in place of the diff. */
+export function trackedFiles() {
+  return git("ls-files", "-z").split("\0").filter((file) => file && existsSync(path.join(repo, file)));
+}
+
 /**
  * The documentation link check, for any change that touches a Markdown file.
  * CI's tier skips docs, so `pnpm lint` alone would never see a README-only change.
@@ -257,14 +262,14 @@ export function gateStages(files) {
     rust.length
       ? {
           name: "rustfmt",
-          why: `${rust.length} changed .rs file(s)`,
+          why: `${rust.length} .rs file(s) under src-tauri/`,
           command: "cargo",
           args: ["fmt", "--manifest-path", "src-tauri/Cargo.toml", "--all", "--", "--check"],
           timeout: 120_000,
         }
       : { name: "rustfmt", skip: "no .rs file under src-tauri/ changed" },
     gpuiFmt.length
-      ? { ...GPUI_FMT, why: `GPUI workspace and e2e modules, ${gpuiFmt.length} changed file(s) under gpui/` }
+      ? { ...GPUI_FMT, why: `GPUI workspace and e2e modules, ${gpuiFmt.length} file(s) under gpui/` }
       : { name: "gpui-fmt", skip: "no .rs file under gpui/ changed" },
     {
       name: "vitest",

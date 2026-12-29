@@ -172,6 +172,20 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
     }
   });
 
+  // docs/release-process.md: the gate on main runs lint, typecheck, unit tests
+  // and the full release build, where nothing differs from main.
+  it("runs every stage and the whole suite under --full with no changed file", () => {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const stages = (full) => localStages(ciTier([], { full }), [], head, { full: true, modules: [] }, { mainItself: true, full });
+    const run = stages(true);
+    // cargo-xwin is the machine's to install, not the change's.
+    expect(run.filter((stage) => stage.skip && stage.name !== "gpui-windows").map((stage) => stage.name)).toEqual([]);
+    expect(run.map((stage) => stage.name)).toEqual(expect.arrayContaining(["lint", "typecheck", "vitest", "bundle", "cargo-test", "gpui-build", "gpui-test", "gpui-e2e"]));
+    expect(run.find((stage) => stage.name === "vitest").args).toEqual(["exec", "vitest", "run"]);
+    expect(run.find((stage) => stage.name === "cargo-test").args).not.toContain("--package");
+    expect(stages(false).find((stage) => stage.name === "bundle").skip).toBeTruthy();
+  });
+
   it("reruns the scripts tests near a change in a one-commit copy, as CI's test job checks out a tag", () => {
     const shallow = (files) => gateStages(files).find((stage) => stage.name === "shallow");
     const scripts = shallow(["scripts/ci-tier.mjs"]);
