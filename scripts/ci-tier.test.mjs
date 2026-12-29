@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { reviewRun } from "./ci-event.mjs";
 import { CI_CONTROL, CI_CONTROL_TESTS, CODE_THEME_INPUTS, GPUI_INPUTS, JOBS, TOKEN_INPUTS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull, webkitSkip } from "./ci-tier.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
@@ -338,17 +339,34 @@ describe("ci-tier", () => {
     // Intent: a careful change sent to review on a tmp/ branch compiles, lints
     // and unit-tests on GitHub and runs no UI scenario; formal pull requests,
     // main and targeted runs keep their checks.
-    it("turns the e2e off for a review dispatch of a tmp/ branch, and refuses one anywhere else", () => {
+    it("turns the e2e off for a review dispatch of a tmp/ branch", () => {
       const review = { INPUT_REVIEW: "true", INPUT_PLATFORM: "linux" };
       expect(outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, review)).toMatchObject({ review: "true", e2e: "false", gpui: "true", linux: "true", "gpui-linux": "true", "macos-local-gpui": "false" });
       expect(outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, { INPUT_PLATFORM: "linux" })).toMatchObject({ review: "false", e2e: "true" });
-      for (const ref of ["refs/heads/main", "refs/heads/inf/topic", "refs/tags/v0.41.0"]) {
-        expect(() => outputs("workflow_dispatch", ref, {}, review), ref).toThrow();
-      }
-      for (const also of [{ INPUT_ONLY: "palette" }, { INPUT_FULL: "true" }]) {
-        expect(() => outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, { ...review, ...also })).toThrow();
-      }
       expect(trailerHonoured({ full: false, ref: "refs/heads/tmp/topic", review: true })).toBe(false);
+    });
+
+    // Intent: only a tmp/ branch's dispatch that asks for no other check may
+    // leave the e2e out. Every combination of what reviewRun reads.
+    it("takes a review run for exactly one kind of run, over every combination", () => {
+      const tmp = ["refs/heads/tmp/topic", "refs/heads/tmp/a/b"];
+      const refs = [...tmp, "refs/heads/main", "refs/heads/inf/topic", "refs/heads/tmpfix", "refs/heads/inf/tmp/topic", "refs/tags/tmp/v1", "refs/pull/7/merge"];
+      let taken = 0;
+      for (const event of ["pull_request", "push", "workflow_dispatch"])
+        for (const ref of refs)
+          for (const INPUT_REVIEW of [undefined, "", "false", "true"])
+            for (const INPUT_ONLY of ["", "palette"])
+              for (const INPUT_FULL of ["false", "true"])
+                for (const message of ["fix: x", "fix: x\n\nCI: full\n"]) {
+                  const run = () => reviewRun({ event, ref, message, env: { INPUT_REVIEW, INPUT_ONLY, INPUT_FULL } });
+                  const what = JSON.stringify({ event, ref, INPUT_REVIEW, INPUT_ONLY, INPUT_FULL, message });
+                  if (event !== "workflow_dispatch" || INPUT_REVIEW !== "true") expect(run(), what).toBe(false);
+                  else if (tmp.includes(ref) && INPUT_ONLY === "" && INPUT_FULL === "false" && message === "fix: x") {
+                    expect(run(), what).toBe(true);
+                    taken += 1;
+                  } else expect(run, what).toThrow(/^ci-tier: review/);
+                }
+      expect(taken).toBe(tmp.length);
     });
 
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
