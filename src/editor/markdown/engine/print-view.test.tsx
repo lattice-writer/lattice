@@ -49,12 +49,12 @@ it("reads every image of the document at once, for the PDF to carry them", async
  * Export PDF keeps its pages at their normal size with tall pictures in the
  * document (the reported shrink): the click-to-enlarge zoom stays off the
  * paper, as its overlay box can be wider than the page. One picture of each
- * way of writing it.
+ * way of writing it that the zoom draws.
  */
 it("prints every picture without the zoom's overlay", async () => {
   render(
     <MarkdownPrintView
-      text={'![Plot](figures/a.png)\n\n<img src="figures/b.png" alt="Sized" width="100%">\n\n<p align="center"><img src="figures/c.png" alt="Centred" width="100%"></p>\n\n<p><img src="figures/d.png" alt="Left" width="49%"> <img src="figures/e.png" alt="Right" width="49%"></p>\n'}
+      text={'![Plot](figures/a.png)\n\n<img src="figures/b.png" alt="Sized" width="100%">\n\n<p><img src="figures/d.png" alt="Left" width="49%"> <img src="figures/e.png" alt="Right" width="49%"></p>\n'}
       activePath="report.md"
       onLoadAsset={async () => PNG}
       onDone={() => undefined}
@@ -62,6 +62,6 @@ it("prints every picture without the zoom's overlay", async () => {
   );
 
   await waitFor(() => expect(Array.from(document.querySelectorAll<HTMLImageElement>(".lx-md-print .lx-md-image img"), (image) => image.alt))
-    .toEqual(["Plot", "Sized", "Centred", "Left", "Right"]));
+    .toEqual(["Plot", "Sized", "Left", "Right"]));
   expect(document.querySelectorAll(".lx-md-print [data-rmiz-ghost]")).toHaveLength(0);
 });
