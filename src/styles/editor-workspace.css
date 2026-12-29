@@ -1757,12 +1757,12 @@ body [data-slot="dropdown-menu-content"].univer-text-sm [data-slot="dropdown-men
 }
 /* On Graphite, give the compact ribbon and the canvas row/column headers the
    same slightly deeper neutral. A tint or installed theme puts both on the
-   document panel's ground instead. */
+   document panel's ground instead, as an inline value on the host that wins
+   over both neutrals. */
+.spreadsheet-univer-host { --spreadsheet-ribbon-surface: #F4F4F5; }
+:root[data-theme="dark"] .spreadsheet-univer-host { --spreadsheet-ribbon-surface: #18181A; }
 .spreadsheet-univer-host [data-u-comp="ribbon-header-menu"] + div:has(> [data-u-comp="ribbon-toolbar"]) {
-  background: var(--spreadsheet-ribbon-surface, #F4F4F5);
-}
-:root[data-theme="dark"] .spreadsheet-univer-host [data-u-comp="ribbon-header-menu"] + div:has(> [data-u-comp="ribbon-toolbar"]) {
-  background: var(--spreadsheet-ribbon-surface, #18181A);
+  background: var(--spreadsheet-ribbon-surface);
 }
 /* Univer centers the toolbar in the row's content box, which excludes its 1px
    bottom divider. Half a pixel restores equal visible space above and below. */

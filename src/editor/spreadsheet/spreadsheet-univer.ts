@@ -303,7 +303,7 @@ function applyFormulaBarAppearance(renderManager: IRenderManagerService, appeara
   return true;
 }
 
-/** The ribbon is DOM, so its tint reaches the stylesheet as a variable; unset, the stylesheet's neutral applies. */
+/** The ribbon is DOM, so its tint reaches the stylesheet as a variable; without one, the stylesheet's neutral applies. */
 export function applyRibbonAppearance(host: HTMLElement, appearance: SpreadsheetAppearance): void {
   const surface = tintedSurface(appearance.background);
   if (surface) host.style.setProperty("--spreadsheet-ribbon-surface", surface);

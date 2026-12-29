@@ -247,7 +247,8 @@ describe("shared surface contracts", () => {
       ".spreadsheet-univer-host canvas { -webkit-user-select: none; user-select: none; }",
     ]],
     ["gives the spreadsheet ribbon a slightly deeper neutral surface", [
-      /\[data-u-comp="ribbon-header-menu"\] \+ div:has\(> \[data-u-comp="ribbon-toolbar"\]\) \{\s*background: var\(--spreadsheet-ribbon-surface, #F4F4F5\);/,
+      ".spreadsheet-univer-host { --spreadsheet-ribbon-surface: #F4F4F5; }",
+      /\[data-u-comp="ribbon-header-menu"\] \+ div:has\(> \[data-u-comp="ribbon-toolbar"\]\) \{\s*background: var\(--spreadsheet-ribbon-surface\);/,
     ]],
     ["matches spreadsheet toolbar artwork to Lattice icon sizing", [
       '.spreadsheet-univer-host [data-u-comp="ribbon-toolbar"] { translate: 0 .5px; }',
