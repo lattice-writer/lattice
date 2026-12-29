@@ -91,6 +91,8 @@ pub struct TrellisWorkspace {
     pub(crate) frame: Frame,
     /// The view a drag that began outside the workspace carries.
     pub(crate) carried: Option<String>,
+    /// Lattice patch: the layout's minimum width as of the last frame drawn.
+    min_width: f64,
     focus_handle: FocusHandle,
     _escape: Subscription,
 }
@@ -146,6 +148,7 @@ impl TrellisWorkspace {
             divider_hover: None,
             frame: Frame::default(),
             carried: None,
+            min_width: 0.,
             focus_handle: cx.focus_handle(),
             _escape: Self::watch_escape(cx),
         }
@@ -354,6 +357,14 @@ impl Render for TrellisWorkspace {
             .engine
             .frame(&mut |input| skin.measure_header(input, window, cx));
         self.flush_events(cx);
+        // Lattice patch: drawing measures the headers, which can move the
+        // layout's minimum, and the app sizes its window from that. A notify
+        // made while drawing reaches no observer, so it waits for the end.
+        let min_width = self.engine.min_width();
+        if min_width != self.min_width {
+            self.min_width = min_width;
+            cx.defer_in(window, |_, _, cx| cx.notify());
+        }
         let drawn = &self.frame.panels;
         self.strip_scrolls
             .retain(|id, _| drawn.iter().any(|p| p.id == *id));
