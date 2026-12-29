@@ -23,10 +23,8 @@ it("narrows a picture after a heading to the print's height cap and keeps the tw
   place(surface.querySelector(".lx-md-image")!, 393, 640, 834);
 
   // 720 px high at 826:1077 is 552 px wide; the heading keeps its 10 px gap and those 720 px.
-  const picture = ".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(2) .lx-md-image";
   expect(keepWithNext(surface).split("\n")).toEqual([
     ".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(1) { --lx-md-keep: 730px; }",
-    `${picture} { width: 552px !important; }`,
-    `${picture}-frame { width: 100% !important; }`,
+    ".lx-md-editor.lx-md-print .lx-md-surface > :nth-child(2) .lx-md-image { max-width: 552px; }",
   ]);
 });

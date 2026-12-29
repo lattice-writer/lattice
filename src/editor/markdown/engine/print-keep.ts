@@ -81,10 +81,10 @@ export function keepWithNext(surface: HTMLElement): string {
       const narrow = next.matches(".lx-md-figure") ? capped(next, surface) : null;
       if (narrow) {
         keep -= narrow.cut;
-        const picture = `${SURFACE} > :nth-child(${index + 2}) .lx-md-image`;
-        // The views set their widths inline.
-        // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS rules, never shown
-        rules.push(`${picture} { width: ${narrow.width}px !important; }\n${picture}-frame { width: 100% !important; }`);
+        // A ceiling, not a width: the views set widths inline, and the frame
+        // and image inside follow their wrapper's.
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS rule, never shown
+        rules.push(`${SURFACE} > :nth-child(${index + 2}) .lx-md-image { max-width: ${narrow.width}px; }`);
       }
     }
     const room = Math.round(Math.min(MOST, after.top - box.bottom + keep));
