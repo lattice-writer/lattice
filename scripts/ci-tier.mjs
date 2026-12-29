@@ -90,7 +90,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileIncludes, compileReads, gpuiIncludes, SLIDE_RUNTIME_INPUTS } from "./ci-compile-inputs.mjs";
-import { PLATFORMS, eventKind, trailerHonoured, wantsFull, webkitSkip } from "./ci-event.mjs";
+import { PLATFORMS, eventKind, reviewRun, trailerHonoured, wantsFull, webkitSkip } from "./ci-event.mjs";
 import { coveredJobs, macosNeeds, parseTrailer, resolveCover } from "./ci-local-select.mjs";
 import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -379,6 +379,7 @@ function github() {
   let reason = null;
   const platform = process.env.INPUT_PLATFORM || "all";
   if (platform !== "all" && !PLATFORMS.includes(platform)) throw new Error(`ci-tier: unknown platform ${platform}`);
+  const review = reviewRun({ event, ref, message, env: process.env });
   if (ref.startsWith("refs/tags/")) reason = "a tag";
   else if (platform !== "all") reason = `a dispatch for ${platform} alone`;
   else if (event === "workflow_dispatch" && process.env.INPUT_FULL === "true") reason = "a dispatch with full";
@@ -405,7 +406,7 @@ function github() {
   // Main's runs save the compile caches, so they build and unit-test the
   // Rust and GPUI jobs whatever the merge touched.
   if (mainPush) tier.jobs.rust = tier.jobs.gpui = true;
-  const named = trailerHonoured({ full: tier.full, ref, mainPush }) && localMacosPass(message, git("rev-parse", "HEAD^{tree}")) ? parseTrailer(message) : null;
+  const named = trailerHonoured({ full: tier.full, ref, mainPush, review }) && localMacosPass(message, git("rev-parse", "HEAD^{tree}")) ? parseTrailer(message) : null;
   // A docs-only pass checked the text files since its gate; the gate's own
   // cover has to cover everything else the branch changes.
   const { cover, docsFiles, reason: docsRefused } = resolveCover(named, { cwd: repo });
@@ -433,6 +434,7 @@ function github() {
         ]
       : []),
     "",
+    ...(review ? ["Review run: compile, lint and unit tests only. No e2e scenario, launch smoke or parity report runs, so none of them has passed.", ""] : []),
     "| jobs | run | first inputs |",
     "| --- | --- | --- |",
     ...(tier.vitestFiles.length ? [`Vitest runs only these tests (those that name a changed file, or the CI-selection scripts' own): ${tier.vitestFiles.join(", ")}.`, ""] : []),
@@ -441,9 +443,9 @@ function github() {
     ...(tier.jobs.gpui
       ? [
           "",
-          `GPUI Windows e2e: ${windows.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${windows.why.join("; ")}).`,
-          ...(kind === "other" ? [`GPUI Linux e2e: ${linux.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${linux.why.join("; ")}).`] : ["GPUI Linux job: not run on a pull request or a push to main."]),
-          `GPUI macOS e2e: ${mainPush ? "none, a push to main builds and unit-tests only" : macosOnly === "" ? "the whole scenario" : `the smoke flow${macosOnly === "smoke" ? " alone" : ` and ${macosOnly}`}`}.`,
+          `GPUI Windows e2e: ${review ? "none, a review run" : `${windows.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${windows.why.join("; ")})`}.`,
+          ...(kind === "other" ? [`GPUI Linux e2e: ${review ? "none, a review run" : `${linux.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${linux.why.join("; ")})`}.`] : ["GPUI Linux job: not run on a pull request or a push to main."]),
+          `GPUI macOS e2e: ${review ? "none, a review run" : mainPush ? "none, a push to main builds and unit-tests only" : macosOnly === "" ? "the whole scenario" : `the smoke flow${macosOnly === "smoke" ? " alone" : ` and ${macosOnly}`}`}.`,
         ]
       : []),
   ];
@@ -463,7 +465,8 @@ function github() {
     "macos-e2e-only": macosOnly,
     // A push to main only builds and unit-tests: the Mac mini's nightly run
     // has the whole scenario.
-    e2e: !mainPush,
+    e2e: !mainPush && !review,
+    review,
     "gpui-linux": kind === "other",
     full: tier.full,
     ...Object.fromEntries(PLATFORMS.map((name) => [name, platform === "all" || platform === name])),
@@ -490,6 +493,7 @@ function idle() {
     "linux-e2e": "smoke",
     "macos-e2e-only": "smoke",
     e2e: false,
+    review: false,
     "gpui-linux": false,
     full: false,
     ...Object.fromEntries(PLATFORMS.map((name) => [name, true])),

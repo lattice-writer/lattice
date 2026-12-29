@@ -335,6 +335,22 @@ describe("ci-tier", () => {
       expect(main).toMatchObject({ full: "true", "macos-local-rust": "false", "macos-local-webkit": "false" });
     });
 
+    // Intent: a careful change sent to review on a tmp/ branch compiles, lints
+    // and unit-tests on GitHub and runs no UI scenario; formal pull requests,
+    // main and targeted runs keep their checks.
+    it("turns the e2e off for a review dispatch of a tmp/ branch, and refuses one anywhere else", () => {
+      const review = { INPUT_REVIEW: "true", INPUT_PLATFORM: "linux" };
+      expect(outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, review)).toMatchObject({ review: "true", e2e: "false", gpui: "true", linux: "true", "gpui-linux": "true", "macos-local-gpui": "false" });
+      expect(outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, { INPUT_PLATFORM: "linux" })).toMatchObject({ review: "false", e2e: "true" });
+      for (const ref of ["refs/heads/main", "refs/heads/inf/topic", "refs/tags/v0.41.0"]) {
+        expect(() => outputs("workflow_dispatch", ref, {}, review), ref).toThrow();
+      }
+      for (const also of [{ INPUT_ONLY: "palette" }, { INPUT_FULL: "true" }]) {
+        expect(() => outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, { ...review, ...also })).toThrow();
+      }
+      expect(trailerHonoured({ full: false, ref: "refs/heads/tmp/topic", review: true })).toBe(false);
+    });
+
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
       const main = outputs("push", "refs/heads/main", { before: head });

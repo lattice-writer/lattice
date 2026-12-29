@@ -24,11 +24,14 @@ name: GPUI
 # change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). A push
 # to main only builds and runs the unit tests, to save the compile caches. The macOS job
 # runs the smoke flow and the modules scripts/ci-local-select.mjs picks for
-# the diff, or the whole scenario for any dispatch without `only`.
+# the diff, or the whole scenario for a dispatch without `only` or `review`.
 # Windows runs the whole scenario on a dispatch or a change that needs
 # it, by scripts/windows-e2e-tier.mjs. Linux runs only for a dispatch: one
 # job builds, and the whole scenario then runs as three jobs side by side. `-f platform=windows` (or linux, macos) on a dispatch runs that
-# platform's job alone, in full.
+# platform's job alone, in full. `-f review=true`, for a review of a
+# throwaway `tmp/` branch, keeps the builds, lints and unit tests and runs no
+# app window: no e2e scenario, launch smoke or parity report, and none of the
+# steps that only feed them.
 #
 # The app builds on the backend crate it shares with the Tauri app
 # (src-tauri/lattice-core). The other files outside gpui/ it reads are the
@@ -68,6 +71,10 @@ on:
         description: The e2e on every platform runs only these modules and the smoke flow (comma-separated, as script/e2e --only takes them); the unit tests and parity report are skipped
         type: string
         default: ""
+      review:
+        description: A review of a tmp/ branch - compile, lint and unit tests only; no e2e, launch smoke, parity report or archives
+        type: boolean
+        default: false
 
 # As in ci.yml: one run per pull request, branch and platform, the newest (a
 # new push cancels the older run); main and tags by commit. A push to main's
@@ -145,6 +152,7 @@ jobs:
       e2e: ${{ steps.tier.outputs.e2e }}
       gpui-linux: ${{ steps.tier.outputs.gpui-linux }}
       macos-e2e-only: ${{ steps.tier.outputs.macos-e2e-only }}
+      review: ${{ steps.tier.outputs.review }}
     steps:
       # A pull request's own head commit, not the merge with main the other
       # jobs build: its CI-local trailer names the head's tree.
@@ -159,6 +167,8 @@ jobs:
           INPUT_PLATFORM: ${{ inputs.platform }}
           INPUT_FULL: ${{ inputs.full }}
           INPUT_BASE: ${{ inputs.base }}
+          INPUT_ONLY: ${{ inputs.only }}
+          INPUT_REVIEW: ${{ inputs.review }}
         run: node scripts/ci-tier.mjs --github
 
   # The token files under lattice-ui are generated from the design-system
@@ -376,8 +386,10 @@ jobs:
       # from the Tauri app's modules (gpui/script/build-islands), which needs
       # the repository's node_modules; the parity report below reuses them.
       - name: Set up pnpm
+        if: ${{ needs.changes.outputs.review != 'true' }}
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
+        if: ${{ needs.changes.outputs.review != 'true' }}
         run: script/build-islands
       # A push to main only builds and unit-tests (the e2e output). A dispatch
       # runs the whole scenario, or the modules its `only` names.
@@ -422,7 +434,7 @@ jobs:
           # rather than failing the job. A flaky-tier step that fails both
           # times is a warning on a branch and fails the job on main and tags.
           node ../scripts/gpui-e2e-verdict.mjs --platform macos --check-quit ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '--strict-flaky' || '' }} --rerun-app target/release/lattice-gpui --fixture fixtures/e2e "$out"
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: gpui-e2e-macos
@@ -446,7 +458,7 @@ jobs:
       # push would wait for. run.mjs writes the report after each screen, so
       # a run cut short still leaves what it measured.
       - name: Parity report
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && inputs.only == '' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && inputs.only == '' && needs.changes.outputs.review != 'true' }}
         continue-on-error: true
         timeout-minutes: 35
         working-directory: .
@@ -455,7 +467,7 @@ jobs:
           node --test gpui/parity/*.test.mjs
           node gpui/parity/run.mjs --out "$RUNNER_TEMP/parity" --app gpui/target/release/lattice-gpui
           sed '/^!\[/d' "$RUNNER_TEMP/parity/report.md" >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+      - if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && needs.changes.outputs.review != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: gpui-parity-macos
@@ -692,8 +704,10 @@ jobs:
       # Markdown checks open. Without them every island reported "The island
       # pages are not built". Git Bash runs the script.
       - name: Set up pnpm
+        if: ${{ needs.changes.outputs.review != 'true' }}
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
+        if: ${{ needs.changes.outputs.review != 'true' }}
         shell: bash
         run: script/build-islands
       # The scenario posts window messages, so it needs no foreground window
@@ -781,7 +795,7 @@ jobs:
       - name: sccache report
         if: ${{ !cancelled() }}
         run: sccache --show-stats | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: gpui-e2e-windows
@@ -795,14 +809,14 @@ jobs:
       # structured/resources.rs looks for them. Not a release: nothing is
       # signed or published.
       - name: Pack the archive
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         run: |
           $stage = Join-Path $env:RUNNER_TEMP "lattice-gpui-windows-x86_64"
           New-Item -ItemType Directory -Force $stage | Out-Null
           Copy-Item target/release/lattice-gpui.exe, target/release/lattice-typst.exe, vendor/pdfium/win-x64/bin/pdfium.dll, LICENSE $stage
           Copy-Item -Recurse islands/dist (Join-Path $stage "islands")
           Compress-Archive -Path $stage -DestinationPath (Join-Path $env:RUNNER_TEMP "lattice-gpui-windows-x86_64.zip")
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: lattice-gpui-windows-x86_64
@@ -861,8 +875,10 @@ jobs:
       # member): the WebView2 cutouts' region arithmetic, on every platform.
       - run: cargo test --release --locked -p gpui-webview --lib
       - name: Set up pnpm
+        if: ${{ needs.changes.outputs.review != 'true' }}
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
+        if: ${{ needs.changes.outputs.review != 'true' }}
         run: script/build-islands
       # The Agent's Synara runtime and the Open Slide runtime, staged as the
       # AppImage stages them (linux-appimage.yml). Only on main, tags and a
@@ -872,6 +888,7 @@ jobs:
       # missing. Nothing is cached (Actions' cache is full; see save-if
       # above), so each such run builds them from the pin.
       - name: Decide whether the archive carries the runtimes
+        if: ${{ needs.changes.outputs.review != 'true' }}
         run: echo "PACK_RUNTIMES=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.only == '') }}" >> "$GITHUB_ENV"
       - if: env.PACK_RUNTIMES == 'true'
         uses: oven-sh/setup-bun@v2
@@ -892,6 +909,7 @@ jobs:
           BUN_BIN="$(command -v bun)" SYNARA_SOURCE_DIR="$synara_source" node scripts/prepare-synara-sidecar.mjs
           node scripts/prepare-presentation-runtime.mjs
       - name: Stage the archive
+        if: ${{ needs.changes.outputs.review != 'true' }}
         run: |
           stage="$RUNNER_TEMP/lattice-gpui-linux-x86_64"
           mkdir -p "$stage"
@@ -916,6 +934,7 @@ jobs:
       # the root and the app's own ARGB window); the e2e step below draws
       # through GL instead and keeps its shots.
       - name: Launch smoke
+        if: ${{ needs.changes.outputs.review != 'true' }}
         timeout-minutes: 5
         run: |
           project="$RUNNER_TEMP/smoke-project"
@@ -940,9 +959,9 @@ jobs:
           fi
           exit $status
       - name: Pack the archive
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         run: tar -czf "$RUNNER_TEMP/lattice-gpui-linux-x86_64.tar.gz" -C "$RUNNER_TEMP" lattice-gpui-linux-x86_64
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.review != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: lattice-gpui-linux-x86_64
@@ -956,6 +975,7 @@ jobs:
       # when staged, the runtimes. A tar, since an artifact keeps neither the
       # executable bit nor symlinks.
       - name: Pack the build for the e2e jobs
+        if: ${{ needs.changes.outputs.review != 'true' }}
         working-directory: .
         run: |
           paths=(gpui/target/release/lattice-gpui gpui/target/release/lattice-typst gpui/vendor/pdfium gpui/islands/dist)
@@ -963,7 +983,8 @@ jobs:
             paths+=(src-tauri/synara-runtime src-tauri/presentation-runtime)
           fi
           tar --zstd -cf "$RUNNER_TEMP/lattice-gpui-linux-e2e.tar.zst" "${paths[@]}"
-      - uses: actions/upload-artifact@v7
+      - if: ${{ needs.changes.outputs.review != 'true' }}
+        uses: actions/upload-artifact@v7
         with:
           name: lattice-gpui-linux-e2e-build
           path: ${{ runner.temp }}/lattice-gpui-linux-e2e.tar.zst
@@ -972,6 +993,7 @@ jobs:
       # The whole scenario is three jobs; the smoke flow alone, or the modules
       # a run started by hand names, is one.
       - name: Split the e2e scenario
+        if: ${{ needs.changes.outputs.review != 'true' }}
         id: split
         env:
           LINUX_E2E: ${{ needs.changes.outputs.linux-e2e }}
@@ -991,7 +1013,7 @@ jobs:
   linux-shard:
     name: linux e2e (${{ matrix.shard }})
     needs: [changes, linux]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.linux.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.review != 'true' && needs.linux.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 140
     strategy:
@@ -1104,7 +1126,7 @@ jobs:
   linux-verdict:
     name: linux e2e
     needs: [changes, linux, linux-shard]
-    if: ${{ always() && github.event_name != 'pull_request' && needs.linux.result != 'skipped' }}
+    if: ${{ always() && github.event_name != 'pull_request' && needs.changes.outputs.review != 'true' && needs.linux.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

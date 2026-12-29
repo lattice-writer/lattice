@@ -207,7 +207,7 @@ Windows or Linux run. Every merge into main saves the compile caches the next
 pull request reads (below).
 
 On GitHub the e2e scenario runs on a dispatch of `gpui.yml`, which runs the whole scenario unless
-its `only` input names modules. On Linux one job builds the app, and the whole
+its `only` input names modules or `review` is set (below). On Linux one job builds the app, and the whole
 scenario then runs as three jobs side by side, each with a third of the
 modules; the `linux e2e` job passes only when all three did. `-f platform=` runs one platform alone. The
 pre-release e2e on main runs on the Mac mini, and the nightly run covers main
@@ -519,6 +519,20 @@ gh workflow run gpui.yml --ref <branch> -f platform=macos -f only=<modules, comm
 
 `only` runs the smoke flow and those modules (as `script/e2e --only` takes them) and skips the unit tests and the parity report.
 A dispatch does not replace the last windowed check, which is the pre-release run on main on the Mac mini.
+
+### A Careful change's review run
+
+When a version of a Careful change goes to review, push it to a `tmp/` branch and dispatch GPUI in review mode:
+
+```bash
+gh workflow run gpui.yml --ref tmp/<branch> -f review=true
+```
+
+It keeps the builds, lints and unit tests of each platform (`-f platform=` picks one) and skips the e2e scenario, the Linux launch smoke, the macOS parity report and the shards, archives and verdict that only serve them.
+The skipped checks have not passed, so report them as not run.
+`review` is refused off `tmp/` branches and beside `only`, `full` or a `CI: full` commit.
+A reproduction, a counterexample or a named scenario is dispatched without it, and pull requests, main, the nightly and the pre-release checks are unchanged.
+Delete the `tmp/` branch when done.
 
 ### The nightly full gate on main
 
