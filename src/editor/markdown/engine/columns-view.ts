@@ -21,8 +21,8 @@ const widthsOf = (node: PmNode): number[] => {
 };
 
 /** Write `widths` to the columns of the row at `pos`, as one undo step. */
-function commit(editor: Editor, pos: number, node: PmNode, widths: readonly number[]): void {
-  const written = dispatchBlocks(editor, (state) => {
+function commit(editor: Editor, pos: number, node: PmNode, widths: readonly number[]): boolean {
+  return dispatchBlocks(editor, (state) => {
     if (state.doc.nodeAt(pos) !== node) return null;
     const transaction = state.tr;
     let at = pos + 1;
@@ -32,7 +32,6 @@ function commit(editor: Editor, pos: number, node: PmNode, widths: readonly numb
     });
     return transaction.docChanged ? transaction : null;
   });
-  if (written) takeFocus(editor);
 }
 
 export const columnsView: NodeViewRenderer = ({ node: first, editor, getPos }) => {
@@ -57,9 +56,30 @@ export const columnsView: NodeViewRenderer = ({ node: first, editor, getPos }) =
     });
   };
 
-  const set = (widths: readonly number[]) => {
+  const set = (widths: readonly number[]): boolean => {
     const pos = getPos();
-    if (typeof pos === "number") commit(editor, pos, node, widths);
+    return typeof pos === "number" && commit(editor, pos, node, widths);
+  };
+  // A pointer's resize hands the focus to the text, for ⌘Z; the arrow keys keep it on the line they move.
+  const setByPointer = (widths: readonly number[]) => {
+    if (set(widths)) takeFocus(editor);
+  };
+
+  // The same two labels a row of pictures shows while its line is dragged (media-row-view.tsx).
+  const label = (className: string, text: string): HTMLElement => {
+    const element = document.createElement("span");
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+  const measure = (bar: number, widths: readonly number[], level: boolean) => {
+    bars[bar]!.replaceChildren(
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- class names and a figure
+      label("lx-md-row-share is-before", `${widths[bar]}%`),
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- class names and a figure
+      label("lx-md-row-share is-after", `${widths[bar + 1]}%`),
+      ...(level ? [label("lx-md-row-level", t`Same width`)] : []),
+    );
   };
 
   const grab = (bar: number, event: PointerEvent) => {
@@ -79,11 +99,13 @@ export const columnsView: NodeViewRenderer = ({ node: first, editor, getPos }) =
       const snap = snapWidth(start[bar]! + ((move.clientX - startX) / room) * share, level);
       latest = dragBar(start, bar, snap.wanted);
       show(latest);
+      measure(bar, latest, snap.snapped);
     }, (released) => {
       dom.removeAttribute("data-sizing");
       bars[bar]!.removeAttribute("data-active");
+      bars[bar]!.replaceChildren();
       show(widthsOf(node));
-      if (released && latest) set(latest);
+      if (released && latest) setByPointer(latest);
     });
   };
 
@@ -96,7 +118,7 @@ export const columnsView: NodeViewRenderer = ({ node: first, editor, getPos }) =
     bar.setAttribute("aria-orientation", "vertical");
     bar.setAttribute("aria-label", t`Resize the two beside this line`);
     bar.addEventListener("pointerdown", (event) => grab(index, event));
-    bar.addEventListener("dblclick", () => set(dragBar(widthsOf(node), index, levelWidth(widthsOf(node), index, []).left)));
+    bar.addEventListener("dblclick", () => setByPointer(dragBar(widthsOf(node), index, levelWidth(widthsOf(node), index, []).left)));
     bar.addEventListener("keydown", (event) => {
       const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
       if (!step || !editor.isEditable) return;

@@ -17,6 +17,7 @@ import {
   Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Image, Link, List, ListCollapse, ListOrdered, ListTodo, Minus,
   MessageSquareWarning, Quote, Radical, Smile, SquareCode, SquareSigma, Superscript, Table, Workflow, type LucideIcon,
 } from "lucide-react";
+import { COLUMN } from "../columns-schema";
 import { isItem } from "../list-fold-model";
 import { boxItems, setItemsList } from "../list-item-styles";
 import { ACCORDION, CALLOUT } from "../mdx-components";
@@ -44,13 +45,15 @@ export function inItemText($at: ResolvedPos): boolean {
 }
 
 /**
- * The depth of the node a component chosen at `$at` goes into: the document, or the component whose body holds the
- * caret. The reader takes an MDX component nowhere else, so one written inside a list, a quote or a footnote would
- * turn the whole block around it into source when the file opens again.
+ * The depth of the node a component chosen at `$at` goes into: the document, a column of one of its rows, or the
+ * component whose body holds the caret. The reader takes an MDX component nowhere else, so one written inside a
+ * list, a quote or a footnote would turn the whole block around it into source when the file opens again.
  */
 function componentHome($at: ResolvedPos): number {
   for (let depth = $at.depth - 1; depth > 0; depth -= 1) {
-    if ($at.node(depth).type.name === "latticeComponent") return depth;
+    const { name } = $at.node(depth).type;
+    // A row of the page's own reads each cell as it reads the page (columns-source.ts).
+    if (name === "latticeComponent" || (name === COLUMN && depth === 2)) return depth;
   }
   return 0;
 }

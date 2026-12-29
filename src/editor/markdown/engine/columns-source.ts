@@ -39,10 +39,12 @@ export type Cell = { width: number; first: number; last: number; inner: [number,
 export type ColumnsRange = { to: number; last: number; cells: Cell[] };
 
 /** Table tags that are not a whole table of their own would end or split the row they stand in. */
-function strays(html: string): boolean {
+export function strays(html: string): boolean {
   const rest = html.replace(/<table[\s>][\s\S]*<\/table\s*>/gi, "");
   return /<\/?(?:table|tr|td)(?=[\s/>])/i.test(rest);
 }
+
+const tagged = (html: string, tag: RegExp): number => html.match(tag)?.length ?? 0;
 
 /** The row of columns opening at `children[index]`, or null. */
 export function columnsRange(children: readonly RootContent[], index: number): ColumnsRange | null {
@@ -51,13 +53,19 @@ export function columnsRange(children: readonly RootContent[], index: number): C
   if (!tag) return null;
   const cells: Cell[] = [];
   let opening = index;
+  // The HTML of a table inside the cell, gathered while its tags are not all closed.
+  let inner = "";
   for (let at = index + 1; at < children.length; at += 1) {
     const child = children[at]!;
     if (child.type !== "html") continue;
-    const next = NEXT.exec(child.value);
-    const closing = LAST.test(child.value);
+    const next = inner ? null : NEXT.exec(child.value);
+    const closing = !inner && LAST.test(child.value);
     if (!next && !closing) {
-      if (strays(child.value)) return null;
+      // A blank line splits a table into several blocks, whose rows and cells are its own until it closes.
+      inner += `${child.value}\n`;
+      if (tagged(inner, /<table(?=[\s/>])/gi) > tagged(inner, /<\/table\s*>/gi)) continue;
+      if (strays(inner)) return null;
+      inner = "";
       continue;
     }
     const width = Number(WIDTH.exec(tag![1]!)?.[1]);

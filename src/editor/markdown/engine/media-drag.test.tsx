@@ -244,8 +244,17 @@ describe("pictures side by side", () => {
   it("moves a checked task by its box as a task, even beside a picture", async () => {
     const onChange = renderEditor("- [x] ![a](a.png)\n\n![b](b.png)");
     await place(2);
-    drag(surface().querySelector("li[data-type=taskItem] > label")!, 495, 300);
+    drag(surface().querySelector("li[data-type=taskItem] > label")!, 300, 300);
     expect(await written(onChange, 1)).toBe("![b](b.png)\n\n- [x] ![a](a.png)");
+  });
+
+  // LATT-970: "把任何一块…拖到另一块的左右边，就左右分栏": at a picture's edge the item stands beside it, check and all.
+  it("stands a checked task beside a picture as a task", async () => {
+    const onChange = renderEditor("- [x] ![a](a.png)\n\n![b](b.png)");
+    await place(2);
+    drag(surface().querySelector("li[data-type=taskItem] > label")!, 495, 300);
+    const cell = (body: string) => `<td valign="top" width="49%">\n\n${body}\n\n</td>`;
+    expect(await written(onChange, 1)).toBe(`<table><tr>\n${cell("![b](b.png)")}\n${cell("- [x] ![a](a.png)")}\n</tr></table>`);
   });
 
   // Positions held by a drag name other things once the document changes under it.

@@ -7,6 +7,7 @@
  */
 import type { Mark as PmMark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
+import type { KeptSource } from "./columns-kept";
 import { CELL_CLOSE, cellOpen } from "./columns-source";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
 import { UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
@@ -27,6 +28,8 @@ export type SerializeOptions = {
   authoredSpacing?: boolean;
   /** An edited component's body with its unchanged blocks in their own bytes, or null where it cannot be written so. */
   keptBody?: (component: PmNode) => string | null;
+  /** The bytes a block moved into or out of a column is written from (columns-kept.ts). */
+  kept?: KeptSource;
 };
 
 const styled = (node: MdNode, style: LatticeNodeStyle): MdNode => ({ ...node, data: { lattice: style } });
@@ -37,11 +40,15 @@ const MALFORMED_SPANS = "Cannot serialize malformed table spans";
 
 /** Top-level nodes as an mdast root. Empty paragraphs have no Markdown and are dropped. */
 export function documentToMarkdownTree(nodes: readonly PmNode[], options: SerializeOptions = {}): MdNode {
-  return { type: "root", children: blocks(nodes, options) };
+  return { type: "root", children: blocks(nodes, options, false) };
 }
 
-function blocks(nodes: readonly PmNode[], options: SerializeOptions): MdNode[] {
-  return nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0)).map((node) => block(node, options));
+/** `inColumn` is given for the page's own blocks and a column's, which may be written from their kept bytes. */
+function blocks(nodes: readonly PmNode[], options: SerializeOptions, inColumn?: boolean): MdNode[] {
+  return nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0)).map((node) => {
+    const source = inColumn === undefined ? null : options.kept?.(node, inColumn) ?? null;
+    return source === null ? block(node, options) : spaced(node, { type: "html", value: source }, options);
+  });
 }
 
 function block(node: PmNode, options: SerializeOptions): MdNode {
@@ -180,7 +187,7 @@ function column(node: PmNode, options: SerializeOptions): MdNode {
   const tags = { type: "latticeComponent", open: cellOpen(Number(node.attrs.width)), close: CELL_CLOSE };
   const inner = node.attrs.inner as string | null;
   if (inner != null && node.attrs.bodyKey === semanticKey(node.children)) return { ...tags, inner };
-  return { ...tags, lead: "\n\n", trail: "\n\n", children: blocks(node.children, options) };
+  return { ...tags, lead: "\n\n", trail: "\n\n", children: blocks(node.children, options, true) };
 }
 
 /**

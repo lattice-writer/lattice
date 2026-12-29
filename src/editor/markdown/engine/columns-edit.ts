@@ -7,8 +7,9 @@
  */
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { BLOCK_COPY, childrenOf, freshNode, isFrontmatter, type Copied, type Run } from "./block-move";
+import { BLOCK_COPY, childrenOf, freshNode, isFrontmatter, joinListsAt, type Copied, type Run } from "./block-move";
 import { COLUMN, COLUMNS } from "./columns-schema";
+import { strays } from "./columns-source";
 import { emptiedRange } from "./containers";
 import { isList } from "./list-fold-model";
 import { fittingType } from "./list-relocate";
@@ -25,6 +26,8 @@ export type Beside = { pos: number; side: "left" | "right" };
 export function staysOutOfColumns(node: PmNode): boolean {
   if (node.type.name === "latticeFootnote") return true;
   if (node.type.name === "latticeRawBlock" && (node.attrs.kind === "definition" || isFrontmatter(node))) return true;
+  // Half a table's tags would end or split the row around them.
+  if (node.type.name === "latticeRawBlock" && node.attrs.kind === "html" && strays(node.textContent)) return true;
   let row = node.type.name === COLUMNS || node.type.name === COLUMN;
   node.descendants((child) => {
     row ||= child.type.name === COLUMNS;
@@ -37,7 +40,7 @@ export function staysOutOfColumns(node: PmNode): boolean {
 function blocksOf(state: EditorState, carried: Carried): PmNode[] | null {
   const { schema, doc } = state;
   if (carried.kind === "media") {
-    const media = mediaAt(state, carried.place);
+    const media = mediaAt(state.doc, carried.place);
     return media && [standalone(state, media)];
   }
   if (carried.kind === "image") {
@@ -52,10 +55,15 @@ function blocksOf(state: EditorState, carried: Carried): PmNode[] | null {
   return isList(parent) ? [fittingType(parent, Fragment.fromArray(nodes)).create(parent.attrs, nodes)] : nodes;
 }
 
-/** Take what is carried out of the document, with every list, container or column it leaves empty. */
-function take(state: EditorState, transaction: Transaction, carried: Carried, ratioOf: RatioOf): boolean {
-  if (carried.kind === "media") return removeMedia(state, transaction, carried.place, carried.place.pos, ratioOf);
-  if (carried.kind === "image") return removeMedia(state, transaction, { pos: carried.pos, index: null }, carried.pos, ratioOf);
+/**
+ * Take what is carried out of the document, with every list, container or column it leaves empty. `seam` is where
+ * blocks were taken from between others, null where removing did its own joining (media-move.ts).
+ */
+function take(state: EditorState, transaction: Transaction, carried: Carried, ratioOf: RatioOf): { seam: number | null } | null {
+  if (carried.kind !== "run") {
+    const place = carried.kind === "media" ? carried.place : { pos: carried.pos, index: null };
+    return removeMedia(state, transaction, place, place.pos, ratioOf) ? { seam: null } : null;
+  }
   const { doc } = state;
   const { run } = carried;
   const $from = doc.resolve(run.from);
@@ -63,10 +71,13 @@ function take(state: EditorState, transaction: Transaction, carried: Carried, ra
   const range = emptiedRange(doc, whole ? $from.before() : run.from, whole ? $from.after() : run.to);
   const $range = doc.resolve(range.from);
   const past = doc.resolve(range.to).index($range.depth);
-  if ($range.parent.canReplace($range.index(), past, Fragment.empty)) transaction.delete(range.from, range.to);
+  if ($range.parent.canReplace($range.index(), past, Fragment.empty)) {
+    transaction.delete(range.from, range.to);
+    return { seam: range.from };
+  }
   // What must keep a line (an item's own, a footnote) keeps an empty one.
-  else transaction.replaceWith(range.from, range.to, state.schema.nodes.paragraph!.create());
-  return true;
+  transaction.replaceWith(range.from, range.to, state.schema.nodes.paragraph!.create());
+  return { seam: null };
 }
 
 /** Whether `carried` comes out of the block at `pos` or is it. */
@@ -78,20 +89,23 @@ function within(carried: Carried, pos: number): boolean {
 /**
  * Move `carried` beside the block or column at `to.pos`; with `copy` it stays
  * and a second one lands there. Null where nothing may happen: the target is
- * what is carried, a fifth column, or a block that keeps its own line.
+ * what is carried, a fifth column, a fifth picture in a row of pictures only, or
+ * a block that keeps its own line.
  */
 export function moveBeside(state: EditorState, carried: Carried, to: Beside, ratioOf: RatioOf, copy = false): Transaction | null {
   const target = state.doc.nodeAt(to.pos);
   if (!target || within(carried, to.pos)) return null;
   const intoRow = target.type.name === COLUMN;
-  if (!intoRow && staysOutOfColumns(target)) return null;
+  if (!intoRow && (staysOutOfColumns(target) || inColumn(state.doc, to.pos))) return null;
   let moved = blocksOf(state, carried);
   if (!moved) return null;
   if (copy) moved = moved.map(freshNode);
   // A column moved whole within its row only changes places, and keeps its width.
   const whole = !copy && carried.kind === "run" ? columnOf(state.doc, carried.run) : null;
   const transaction = state.tr;
-  if (!copy && !take(state, transaction, carried, ratioOf)) return null;
+  const taken = copy ? { seam: null } : take(state, transaction, carried, ratioOf);
+  if (!taken) return null;
+  const steps = transaction.steps.length;
   const at = transaction.mapping.mapResult(to.pos, 1);
   const stands = transaction.doc.nodeAt(at.pos);
   if (at.deletedAfter || !stands || stands.type !== target.type) return null;
@@ -117,12 +131,26 @@ export function moveBeside(state: EditorState, carried: Carried, to: Beside, rat
     transaction.replaceWith(at.pos, at.pos + stands.nodeSize, nodes[COLUMNS]!.create({ count: 0 }, columns));
     landed = at.pos + 1 + (to.side === "left" ? 0 : beside.nodeSize);
   }
+  const $landed = transaction.doc.resolve(landed);
+  if ((mediaOf(transaction.doc, $landed.parent, $landed.before())?.length ?? 0) > ROW_MAX) return null;
+  // Lists of one kind that what left no longer parts read as one.
+  if (taken.seam !== null) {
+    const before = transaction.steps.length;
+    joinListsAt(transaction, transaction.mapping.slice(steps).map(taken.seam));
+    landed = transaction.mapping.slice(before).map(landed);
+  }
   transaction.setSelection(NodeSelection.create(transaction.doc, landed + 1)).scrollIntoView();
   if (copy && carried.kind === "run") {
     const originals = childrenOf(state.doc.resolve(carried.run.from).parent, carried.run.first, carried.run.last);
     transaction.setMeta(BLOCK_COPY, { originals, copies: moved } satisfies Copied);
   }
   return transaction;
+}
+
+function inColumn(doc: PmNode, pos: number): boolean {
+  const $at = doc.resolve(pos);
+  for (let depth = $at.depth; depth > 0; depth -= 1) if ($at.node(depth).type.name === COLUMN) return true;
+  return false;
 }
 
 /** The column `run` is all of: its width, and where its row starts and how many columns it has. */
@@ -135,14 +163,27 @@ function columnOf(doc: PmNode, run: Run): { width: number; row: number; count: n
 }
 
 /** The pictures and pages a column is nothing but, or null. */
-function mediaIn(state: EditorState, column: PmNode, pos: number): Media[] | null {
+function mediaIn(doc: PmNode, column: PmNode, pos: number): Media[] | null {
   if (column.childCount !== 1) return null;
   const block = column.firstChild!;
   const at = pos + 1;
   const row: MediaRow | null = block.type.name === "latticeRawBlock" && block.attrs.kind === "html" ? parseRow(block.textContent) : null;
   if (row) return row.items;
-  const media = mediaAt(state, { pos: block.type.name === "paragraph" && block.childCount === 1 ? at + 1 : at, index: null });
+  const media = mediaAt(doc, { pos: block.type.name === "paragraph" && block.childCount === 1 ? at + 1 : at, index: null });
   return media && [media];
+}
+
+/** Every picture and page of a row of columns that holds nothing else, or null. */
+function mediaOf(doc: PmNode, row: PmNode, pos: number): Media[] | null {
+  const items: Media[] = [];
+  let offset = pos + 1;
+  for (const column of row.content.content) {
+    const found = mediaIn(doc, column, offset);
+    if (!found) return null;
+    items.push(...found);
+    offset += column.nodeSize;
+  }
+  return items;
 }
 
 /**
@@ -158,22 +199,16 @@ export function joinMediaColumns(state: EditorState, transaction: Transaction): 
     if (node.type.name === COLUMNS && node.childCount > 1 && !untouched.has(node)) rows.push({ node, pos });
   });
   for (const { node, pos } of rows.reverse()) {
-    const applied = state.apply(transaction);
-    const items: Media[] = [];
-    const widths: number[] = [];
-    let offset = pos + 1;
-    const only = node.content.content.every((column) => {
-      const found = mediaIn(applied, column, offset);
-      offset += column.nodeSize;
-      items.push(...(found ?? []));
-      widths.push(Number(column.attrs.width));
-      return found !== null;
-    });
-    if (!only || items.length > ROW_MAX) continue;
+    const items = mediaOf(transaction.doc, node, pos);
+    if (!items || items.length > ROW_MAX) continue;
+    const widths = node.content.content.map((column) => Number(column.attrs.width));
     // One picture to a column keeps the widths on screen; else the row is laid out again.
     const kept = items.length === node.childCount && node.attrs.count === node.childCount;
     const source = writeRow(items, kept ? fitWidths(widths) : evenWidths(items.map(() => null)));
+    const { from, to } = transaction.selection;
+    const selected = from >= pos && to <= pos + node.nodeSize;
     transaction.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.latticeRawBlock!.create({ kind: "html" }, state.schema.text(source)));
-    transaction.setSelection(NodeSelection.create(transaction.doc, pos));
+    // What was dropped outside the row stays selected.
+    if (selected) transaction.setSelection(NodeSelection.create(transaction.doc, pos));
   }
 }

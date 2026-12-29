@@ -16,6 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
+import { keptSources } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
@@ -495,10 +496,19 @@ function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: Markdo
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
   const keptBody = (component: PmNode) => spliceBody(component, baseline);
+  const kept = keptSources(baseline.entries, (inner) => parseBlocks(inner, schema, context, false, baseline.options).entries);
   // Component bodies spliced from their own bytes first; then authored blank lines, which an edit can leave too few of.
-  for (const [mode, authoredSpacing, splice] of [["literal", true, true], ["literal", true, false], ["literal", false, false], ["safe", false, false]] as const) {
+  // A column's kept bytes are given up only where the run would not read back with them.
+  const spacings = [["literal", true, true], ["literal", true, false], ["literal", false, false]] as const;
+  const attempts = [
+    ...spacings.map((attempt) => [...attempt, true] as const),
+    ...spacings.map((attempt) => [...attempt, false] as const),
+    ["safe", false, false, false] as const,
+  ];
+  for (const [mode, authoredSpacing, splice, keep] of attempts) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
-    const tree = documentToMarkdownTree(nodes, { ...baseline.options, authoredSpacing, keptBody: splice ? keptBody : undefined }) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
+    const options = { ...baseline.options, authoredSpacing, keptBody: splice ? keptBody : undefined, kept: keep ? kept : undefined };
+    const tree = documentToMarkdownTree(nodes, options) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
     const text = stringifyMarkdownTree(tree, mode);
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);
     // The run's bytes are exactly its entries: no leading or trailing gap.

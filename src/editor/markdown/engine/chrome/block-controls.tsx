@@ -2,7 +2,8 @@
  * Block controls (spec R-CHR-5, R-FMT-15, R-FMT-16): hovering a list row, or
  * any block (also one inside an item, quote or callout), shows "Add block
  * below" and a grip for it, one set at a time, in the gutter left of the
- * outermost block (block-targets.ts). The grip moves its block by pointer drag
+ * outermost block, or of the block itself in a row of columns, where only the
+ * first column has room for both (block-targets.ts). The grip moves its block by pointer drag
  * (item-drag.ts), and a click selects it and opens its menu (block-menu.tsx).
  * Add below inserts a line holding `/`, so the slash menu opens there; with ⌥
  * held it goes above.

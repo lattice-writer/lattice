@@ -1,6 +1,6 @@
 /* A row of columns (columns-view.ts). The widths are the frame's variables, each column's by its place. */
 .lx-md-editor .lx-md-columns-frame { position: relative; margin-block: var(--space-3) var(--lx-md-flow); }
-.lx-md-editor .lx-md-columns { display: flex; align-items: flex-start; column-gap: var(--lx-col-gap, var(--space-6)); }
+.lx-md-editor .lx-md-columns { display: flex; align-items: flex-start; column-gap: var(--space-12); }
 .lx-md-editor .lx-md-columns > .lx-md-column { flex: 1 1 0; min-width: 0; }
 .lx-md-editor .lx-md-columns > .lx-md-column:nth-child(1) { flex-grow: var(--lx-col-1); }
 .lx-md-editor .lx-md-columns > .lx-md-column:nth-child(2) { flex-grow: var(--lx-col-2); }
@@ -17,7 +17,7 @@
   z-index: 1;
   top: 0;
   bottom: 0;
-  left: calc((100% - var(--lx-col-gap, var(--space-6)) * (var(--lx-col-count) - 1)) * var(--lx-col-before) + var(--lx-col-gap, var(--space-6)) * (var(--lx-col-index) - 0.5));
+  left: calc((100% - var(--space-12) * (var(--lx-col-count) - 1)) * var(--lx-col-before) + var(--space-12) * (var(--lx-col-index) - 0.5));
   width: 14px;
   transform: translateX(-50%);
   cursor: ew-resize;
@@ -38,6 +38,9 @@
 .lx-md-editor .lx-md-columns-frame > .lx-md-columns-bar:is(:hover, :focus-visible, [data-active])::before { opacity: 1; }
 .lx-md-editor [contenteditable="false"].ProseMirror .lx-md-columns-bar { display: none; }
 .lx-md-editor .lx-md-columns-frame[data-sizing] iframe { pointer-events: none; }
+.lx-md-editor .lx-md-columns-bar > .lx-md-row-share { transform: none; }
+.lx-md-editor .lx-md-columns-bar > .lx-md-row-share.is-before { right: 100%; left: auto; }
+.lx-md-editor .lx-md-columns-bar > .lx-md-row-share.is-after { left: 100%; }
 /* Beside a column the margin holds only the grip: the space between columns has room for one button. */
 .lx-md-editor .lx-md-block-controls[data-column] .lx-md-block-control:not(.is-grip) { display: none; }
 @media print {

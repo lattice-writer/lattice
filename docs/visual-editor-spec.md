@@ -1440,15 +1440,19 @@ A one-row HTML table, `<table><tr>` over two to four `<td valign="top" width="N%
 Only that shape, every cell with a percentage width, is read as one; any other table stays HTML, byte for byte.
 `valign="top"` keeps a short column at the top on GitHub, which draws the table with its borders.
 - Dragging a block (paragraph, heading, list or list items, table, code, formula, quote, callout, fold or HTML) to the left or right edge of another block, or of a column, draws an upright drop line, and the release stands the two side by side or adds a column.
-  A block's middle still means a place above or below.
-  A fifth column does not fit, and a row, a footnote, front matter and a link reference definition stay out of columns.
+  A block's middle still means a place above or below, and so does a drag that has not yet gone 16 px sideways from its press.
+  A block inside a list item, quote, callout or fold, other than an item's own line, has sides of its own, and only that block joins the dropped one; the edge further out, of the list or the quote, takes the whole of it.
+  A fifth column does not fit, a row holding only pictures and pages takes no fifth of them, and a row, a footnote, front matter, a link reference definition and an HTML block with half a table's tags stay out of columns.
+- A move rewrites no block but the one moved: a block that gains or leaves a column is written from the bytes it was read from.
 - Every block in a column shows its own grip and can be dragged to another column, elsewhere in the row or onto a line of its own.
   A column left empty goes, and a row left with one column becomes ordinary blocks.
+  The space before a column is that column's: its grip stands there.
 - Where every column of a row holds only pictures or pages after a move, the row is written as the one line of tags of R-BLK-3a.
 - When a column comes or goes, the widths are laid out evenly, adding up to 100 less 2 for each space.
   A column moved whole within its row keeps its width, and widths the author wrote stay until then.
 - The same thin line as between pictures stands between two columns, from the top of the tallest to its bottom.
   Dragging it, or the arrow keys with it focused, shares the width between those two only, none under 15; a double click evens them.
+  While it is dragged both widths show in percent, and "Same width" where it snaps level.
 - Every move, and every resize, is one undo step. A read-only view and a printed or exported page draw the columns side by side without the line.
 
 **R-BLK-3a: Pictures and pages side by side.**
@@ -1844,11 +1848,12 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:3017 "opens l
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `src/editor/markdown/visual-link-hover.test.tsx:35,52,61,70,81,107,120`.
 
 **R-CHR-5: Block controls and drag.**
-- Hovering a list row, or any block, shows "Add block below" and one grip for it. This holds for
+- Hovering a list row, or any block, shows "Add block below" and one grip for it (R-BLK-3b names the exception). This holds for
   every row at every depth and for every block inside a list item, quote, callout or fold.
   Only one set shows at a time, except in a row of pictures and pages, whose items also show their own grip (R-BLK-3a).
 - The buttons stand in one column left of the outermost block (right of it in right-to-left text)
-  and move only vertically. In a list they stand left of the focus icon's place, and the drawn
+  and move only vertically, except in a row of columns, where they stand beside the block inside its
+  column, and columns after the first show the grip alone (R-BLK-3b). In a list they stand left of the focus icon's place, and the drawn
   icons of plus, grip, focus and bullet are one distance apart.
 - The first row of a list is the whole list's, and the first row of a quote or callout is the
   quote's or callout's. A list's first item is dragged by its bullet, number or task box.

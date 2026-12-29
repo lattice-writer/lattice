@@ -58,8 +58,8 @@ function imageSource(node: PmNode): string | null {
 }
 
 /** The picture or page at `place`, or null for anything a row cannot hold. */
-export function mediaAt(state: EditorState, place: MediaPlace): Media | null {
-  const node = state.doc.nodeAt(place.pos);
+export function mediaAt(doc: PmNode, place: MediaPlace): Media | null {
+  const node = doc.nodeAt(place.pos);
   if (!node) return null;
   if (place.index !== null) {
     const item = rowAt(node)?.items[place.index];
@@ -158,7 +158,7 @@ function targetItems(state: EditorState, target: MediaTarget, ratioOf: RatioOf) 
     if (!row) return null;
     return { row, at: target.index, block: target.pos, items: row.items.map((item, index) => ({ media: item as Media, ratio: ratioOf({ pos: target.pos, index }) })) };
   }
-  const media = mediaAt(state, { pos: target.pos, index: null });
+  const media = mediaAt(state.doc, { pos: target.pos, index: null });
   if (!media) return null;
   let block = target.pos;
   if (node.type.name === "image") {
@@ -182,7 +182,7 @@ const select = (transaction: Transaction, pos: number): Transaction => {
  * where nothing would change or the row is full.
  */
 export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget, ratioOf: RatioOf, copy = false): Transaction | null {
-  const moved = mediaAt(state, from);
+  const moved = mediaAt(state.doc, from);
   if (!moved) return null;
   // A copy adds to the row, so it takes the same path as joining another one.
   if (!copy && from.index !== null && "index" in to && from.pos === to.pos) {
@@ -213,7 +213,7 @@ export function dropBeside(state: EditorState, from: MediaPlace, to: MediaTarget
 
 /** A row's item dropped between blocks: it becomes a block of its own there. */
 export function dropOutOfRow(state: EditorState, from: MediaPlace, gap: number, ratioOf: RatioOf, copy = false): Transaction | null {
-  const moved = mediaAt(state, from);
+  const moved = mediaAt(state.doc, from);
   if (!moved || from.index === null || (gap === 0 && isFrontmatter(state.doc.firstChild))) return null;
   const block = standalone(state, moved);
   const $gap = state.doc.resolve(gap);

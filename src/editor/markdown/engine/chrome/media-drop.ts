@@ -33,7 +33,7 @@ export function draggedMedia(view: EditorView, target: DragTarget): MediaPlace |
     }
   }
   const place = { pos, index: null };
-  return mediaAt(view.state, place) ? place : null;
+  return mediaAt(view.state.doc, place) ? place : null;
 }
 
 type Drawn = { place: MediaPlace; element: HTMLElement };

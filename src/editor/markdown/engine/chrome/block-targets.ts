@@ -101,11 +101,11 @@ function inColumns(editor: Editor, node: PmNode, pos: number, y: number, x: numb
 function inBlock(editor: Editor, node: PmNode, pos: number, element: HTMLElement, y: number, x: number): Found {
   const own: Found = { element, position: pos, kind: "block" };
   if (isList(node)) return inList(editor, node, pos, element, y, false, x) ?? own;
+  if (node.type.name === COLUMNS) return inColumns(editor, node, pos, y, x) ?? own;
   if (!isContainer(node)) return own;
   const child = childAt(editor, node, pos, y);
   if (!child) return own;
-  if (child.node.type.name === COLUMNS) return inColumns(editor, child.node, child.pos, y, x) ?? own;
-  if (child.index > 0) return inBlock(editor, child.node, child.pos, child.element, y, x);
+  if (child.index > 0 || child.node.type.name === COLUMNS) return inBlock(editor, child.node, child.pos, child.element, y, x);
   if (!isList(child.node)) return own;
   // A container opening with a list: its first row is that list's first line, every later row is the list's own.
   const inner = inList(editor, child.node, child.pos, child.element, y, false, x);
@@ -162,6 +162,5 @@ export function targetAt(editor: Editor, y: number, x: number): Target | null {
   const position = topLevelPosition(doc, editor.view.posAtDOM(block, 0));
   const node = position === null ? null : doc.nodeAt(position);
   if (position === null || !node || isItem(node)) return null;
-  if (node.type.name === COLUMNS) return inColumns(editor, node, position, y, x);
   return { column: block, ...inBlock(editor, node, position, block, y, x) };
 }

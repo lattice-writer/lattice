@@ -8,8 +8,8 @@
  * sibling blocks is first grouped into ranges (`documentBlocks`): an MDX
  * component with everything up to its closing tag, a table-layout comment with
  * the table it describes, a `\[ … \]` display formula that CommonMark
- * reads as a paragraph (or, with a lone `=` line, as a setext heading), and an
- * HTML element split by blank lines.
+ * reads as a paragraph (or, with a lone `=` line, as a setext heading), a row of
+ * columns, and an HTML element split by blank lines.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */

@@ -169,7 +169,7 @@ function places(state: EditorState): { from: MediaPlace[]; to: MediaTarget[] } {
     if (row) {
       row.items.forEach((_item, index) => from.push({ pos, index }));
       for (let index = 0; index <= row.items.length; index += 1) to.push({ pos, index });
-    } else if (mediaAt(state, { pos, index: null })) {
+    } else if (mediaAt(state.doc, { pos, index: null })) {
       from.push({ pos, index: null });
       to.push({ pos, side: "left" }, { pos, side: "right" });
     }
@@ -218,7 +218,7 @@ describe("moving pictures and pages", () => {
     const check = (move: ReturnType<typeof dropBeside>, source: MediaPlace, label: unknown) => {
       if (!move) return;
       moves += 1;
-      const carried = mediaAt(state, source)!.source;
+      const carried = mediaAt(state.doc, source)!.source;
       const found = faults(state.apply(move), opened.baseline, copy ? NAMES.find((name) => carried.includes(`${name}.`)) : undefined);
       if (found.length) wrong.push({ label, found });
     };

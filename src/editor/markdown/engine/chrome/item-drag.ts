@@ -20,8 +20,8 @@ import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { dispatchBlocks } from "../block-copy";
 import { chooseBlock } from "../block-keys";
-import { moveInlineImage, moveRun, runAt } from "../block-move";
-import { joinMediaColumns } from "../columns-edit";
+import { childrenOf, moveInlineImage, moveRun, runAt } from "../block-move";
+import { joinMediaColumns, staysOutOfColumns } from "../columns-edit";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
 import { leaveRestingSource } from "../resting-source";
@@ -133,7 +133,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     const media = draggedMedia(view, target);
-    side = (media ? besideSlot(view, media, pointer.x, pointer.y, copying) : null) ?? columnSlot(view, target, pointer.x, pointer.y, copying);
+    side = (media ? besideSlot(view, media, pointer.x, pointer.y, copying) : null) ?? columnSlot(view, target, start.clientX, pointer.x, pointer.y, copying);
     const beside = side === "stay" ? null : side;
     line.classList.toggle("is-side", beside !== null);
     line.style.height = beside ? `${beside.height}px` : "";
@@ -157,8 +157,11 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     const list = inside ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
     // A copy takes nothing out, so no place is ruled out for holding what is carried.
     const moved = inside ? { ...run, from: target.position, to: target.position } : copying ? { ...run, to: run.from } : run;
-    const slots = gapSlots(view, moved, list, pointer.x);
-    if (list) slots.push(...itemSlots(view, moved, pointer.x));
+    const carried = inside ? [] : childrenOf(parent, run.first, run.last);
+    // Some blocks stay out of columns, so no place inside one is offered for them.
+    const keepsOut = carried.some(staysOutOfColumns);
+    const slots = gapSlots(view, moved, list, pointer.x, keepsOut);
+    if (list) slots.push(...itemSlots(view, moved, pointer.x, keepsOut));
     slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
     line.hidden = !slot;
     if (!slot) return;

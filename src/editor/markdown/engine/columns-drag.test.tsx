@@ -17,16 +17,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const cell = (width: number, body: string) => `<td valign="top" width="${width}%">\n\n${body}\n\n</td>`;
+const cell = (body: string) => `<td valign="top" width="49%">\n\n${body}\n\n</td>`;
+const rowOf = (left: string, right: string) => `<table><tr>\n${cell(left)}\n${cell(right)}\n</tr></table>`;
+
+function renderEditor(text: string) {
+  const onChange = vi.fn((_markdown: string, _previous: string) => true);
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />);
+  return onChange;
+}
+
+/** The page's blocks, 100px tall with 20 between, from 100 down. */
+function place(blocks: Element[]) {
+  setRect(surface(), new DOMRect(100, 80, 400, 600));
+  blocks.forEach((block, index) => setRect(block, new DOMRect(100, 100 + index * 120, 400, 100)));
+}
+
+function drag(from: Element, [clientX, clientY]: [number, number], [x, y]: [number, number]) {
+  fireEvent.pointerDown(from, { button: 0, clientX, clientY });
+  fireEvent.pointerMove(window, { clientX: x, clientY: y, buttons: 1 });
+  fireEvent.pointerUp(window, { clientX: x, clientY: y });
+}
 
 describe("blocks side by side", () => {
   // LATT-970: "把任何一块…拖到另一块的左右边，就左右分栏" and "分隔条细长，从最高那一栏的顶到底".
   it("stands a picture beside a paragraph in one change, with a line between them", async () => {
-    const onChange = vi.fn((_markdown: string, _previous: string) => true);
-    render(<LatticeVisualMarkdownEditor text={"![a](a.png)\n\nRight text"} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />);
+    const onChange = renderEditor("![a](a.png)\n\nRight text");
     await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-frame")).toHaveLength(1));
-    setRect(surface(), new DOMRect(100, 80, 400, 600));
-    [...surface().children].forEach((block, index) => setRect(block, new DOMRect(100, 100 + index * 120, 400, 100)));
+    place([...surface().children]);
     const picture = surface().querySelector(".lx-md-image-frame")!;
     setRect(picture, new DOMRect(100, 100, 100, 100));
 
@@ -36,7 +53,52 @@ describe("blocks side by side", () => {
     fireEvent.pointerUp(window, { clientX: 495, clientY: 270 });
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    expect(onChange.mock.lastCall![0]).toBe(`<table><tr>\n${cell(49, "Right text")}\n${cell(49, "![a](a.png)")}\n</tr></table>`);
+    expect(onChange.mock.lastCall![0]).toBe(rowOf("Right text", "![a](a.png)"));
     expect(screen.getAllByRole("separator", { name: "Resize the two beside this line" })).toHaveLength(1);
   });
+
+  // The approved plan: a list's first item "只能拖数字或圆点" (or its box), up and down within its list.
+  it("reorders a list by a task's box without standing the item beside the list", async () => {
+    const onChange = renderEditor("- [ ] one\n- [ ] two");
+    await waitFor(() => expect(surface().querySelectorAll("li")).toHaveLength(2));
+    place([surface().querySelector("ul")!]);
+    surface().querySelectorAll("li").forEach((item, index) => {
+      setRect(item, new DOMRect(120, 100 + index * 50, 380, 50));
+      setRect(item.querySelector("p")!, new DOMRect(150, 100 + index * 50, 350, 28));
+    });
+    drag(surface().querySelectorAll("li > label")[1]!, [110, 160], [110, 100]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("- [ ] two\n- [ ] one"));
+  });
+
+  // The captain: "如何把右边这个图片、HTML 或者别的东西拖到另外一个位置呢"; LATT-970: "能拖到别的栏、排内别的位置".
+  it("moves a block up inside the second column by the grip that stands before it", async () => {
+    const onChange = renderEditor(rowOf("left", "one\n\ntwo"));
+    await waitFor(() => expect(surface().querySelectorAll(".lx-md-column")).toHaveLength(2));
+    place([surface().querySelector(".lx-md-columns-frame")!]);
+    const [first, second] = [...surface().querySelectorAll(".lx-md-column")];
+    setRect(first!, new DOMRect(100, 100, 188, 100));
+    setRect(second!, new DOMRect(312, 100, 188, 100));
+    setRect(first!.children[0]!, new DOMRect(100, 100, 188, 28));
+    [...second!.children].forEach((block, index) => setRect(block, new DOMRect(312, 100 + index * 40, 188, 28)));
+    fireEvent.mouseMove(surface(), { clientX: 400, clientY: 150 });
+    drag(await screen.findByRole("button", { name: "Select block" }), [299, 150], [299, 101]);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(rowOf("left", "two\n\none")));
+  });
+
+  // The reviewer's card, answered "要，只和那一块并排": a block inside a list item takes only itself into the row.
+  it("stands a picture beside a block inside a list item, and the list stays one", async () => {
+    const onChange = renderEditor("- item\n\n  inner\n\n![a](a.png)");
+    await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-frame")).toHaveLength(1));
+    place([...surface().children]);
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(120, 100, 380, 100));
+    setRect(item.querySelectorAll("p")[0]!, new DOMRect(130, 100, 370, 28));
+    setRect(item.querySelectorAll("p")[1]!, new DOMRect(130, 140, 370, 28));
+    const picture = surface().querySelector(".lx-md-image-frame")!;
+    setRect(picture, new DOMRect(100, 220, 100, 100));
+    drag(picture, [150, 270], [495, 150]);
+    const row = rowOf("inner", "![a](a.png)").split("\n").map((line) => (line ? `  ${line}` : "")).join("\n");
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe(`- item\n\n${row}`));
+  });
 });
+

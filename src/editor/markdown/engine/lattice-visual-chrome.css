@@ -311,7 +311,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   background: var(--editor-selection-tint);
   pointer-events: none;
 }
-/* Upright, beside a picture the dragged one would join. */
+/* Upright, at the side of the block or picture the dragged one would stand beside. */
 .lx-md-drop-line.is-side { width: 2px; }
 .lx-md-drag-scope {
   position: fixed;

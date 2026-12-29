@@ -1,10 +1,11 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
-import { moveRun, runAt } from "./block-move";
-import { moveBeside, type Carried } from "./columns-edit";
+import { moveRun, runAt, sameListKind } from "./block-move";
+import { joinMediaColumns, moveBeside, type Carried } from "./columns-edit";
 import { tidyColumns } from "./columns-tidy";
 import { engineSchema } from "./engine-schema";
+import { isItem, isList } from "./list-fold-model";
 import { openMarkdown, serializeMarkdown } from "./markdown-document";
 import { semanticKey } from "./semantic-key";
 
@@ -27,6 +28,7 @@ const BLOCKS = [
   ["html", "<div>html block</div>"],
   ["picture", "![picture](a.png)"],
   ["heading", "## heading"],
+  ["html table", "<table>\n<tr>\n<td>\n\nhtml **cell** one\n\n</td>\n<td>\n\ncell two\n\n</td>\n</tr>\n</table>"],
 ] as const;
 
 const cell = (width: number, body: string) => `<td valign="top" width="${width}%">\n\n${body}\n\n</td>`;
@@ -45,7 +47,6 @@ function unkept(doc: PmNode): PmNode {
     : node.type.create(node.type.name === "latticeColumn" ? { ...node.attrs, inner: null, bodyKey: null } : node.attrs, node.content.content.map(strip), node.marks));
   return strip(doc);
 }
-const words = (doc: PmNode) => doc.textBetween(0, doc.content.size, " ", " ");
 const rows = (doc: PmNode) => {
   const found: number[][] = [];
   doc.descendants((node) => {
@@ -104,24 +105,35 @@ describe("columns as Markdown", () => {
   });
 });
 
-/** Where each block that can be dragged starts: the page's blocks and each column's. */
-function movable(doc: PmNode): number[] {
+/**
+ * Every block a drag may carry or stand beside: the page's, each column's, and those inside list items and quotes
+ * (an item's own line aside, which is the item's). A row's columns are not blocks of this kind.
+ */
+function blocksIn(doc: PmNode): number[] {
   const found: number[] = [];
-  doc.forEach((node, pos) => {
-    if (node.type.name !== "latticeColumns") found.push(pos);
-    else node.forEach((column, at) => column.forEach((_block, inner) => found.push(pos + 2 + at + inner)));
+  const walk = (node: PmNode, start: number) => node.forEach((child, offset, index) => {
+    const pos = start + offset;
+    if (child.type.name === "latticeColumns" || child.type.name === "latticeColumn" || isItem(child)) walk(child, pos + 1);
+    else if (!(isItem(node) && index === 0)) {
+      found.push(pos);
+      if (isList(child) || child.type.name === "blockquote") walk(child, pos + 1);
+    }
   });
+  walk(doc, 0);
   return found;
 }
 
-/** Every block and column a drop may stand beside. */
-function targets(doc: PmNode): number[] {
-  const found: number[] = [];
-  doc.forEach((node, pos) => {
-    if (node.type.name !== "latticeColumns") found.push(pos);
-    else node.forEach((_column, at) => found.push(pos + 1 + at));
+/** The columns of every row, and where a gap drop may go: the page's ends and each column's. */
+function columnsAndGaps(doc: PmNode): { columns: number[]; gaps: number[] } {
+  const columns: number[] = [];
+  const gaps = [0, doc.content.size];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "latticeColumn") return true;
+    columns.push(pos);
+    gaps.push(pos + 1, pos + node.nodeSize - 1);
+    return true;
   });
-  return found;
+  return { columns, gaps };
 }
 
 const tidied = (state: EditorState) => {
@@ -129,40 +141,69 @@ const tidied = (state: EditorState) => {
   return tidy ? state.apply(tidy) : state;
 };
 
-const sorted = (doc: PmNode) => words(doc).split(/\s+/).filter(Boolean).sort().join(" ");
+/** Lists of one kind side by side, which Markdown would read as one. */
+function parted(doc: PmNode): boolean {
+  let apart = true;
+  const look = (node: PmNode) => node.forEach((child, _offset, index) => {
+    const before = index ? node.child(index - 1) : null;
+    if (before && isList(before) && isList(child) && sameListKind(before, child)) apart = false;
+  });
+  look(doc);
+  doc.descendants(look);
+  return apart;
+}
+
+const ALIGNED = "| table    | b |\n| -------- | - |\n| one      | 2 |";
 
 const DOCS = [
   "alpha\n\n- bravo\n- charlie\n\ndelta",
   `${rowOf([cell(49, "alpha"), cell(49, "bravo\n\ncharlie")])}\n\ndelta`,
   `echo\n\n${rowOf([cell(32, "alpha"), cell(32, "bravo"), cell(32, "charlie")])}\n\ndelta`,
   rowOf([cell(24, "alpha"), cell(24, "bravo"), cell(23, "charlie"), cell(23, "delta\n\necho")]),
+  "- alpha\n\nbravo\n\n- charlie\n\ndelta",
+  `${ALIGNED}\n\nalpha\n\nbravo`,
+  "> alpha\n>\n> bravo\n\n- charlie\n\n  delta\n\necho",
+  "![alpha](alpha.png)\n\n![bravo](bravo.png)\n\ncharlie",
 ];
+
+/** How often each word of `text` stands in `markdown`: a picture's name stays twice over, however it is written. */
+const counts = (markdown: string, text: string) => [...new Set(text.match(/alpha|bravo|charlie|delta|echo/g))]
+  .map((word) => `${word} ${markdown.split(word).length - 1}`);
 
 describe("moving blocks beside one another", () => {
   it("keeps every block once, two to four columns filling the line, for every move in each document", () => {
     const wrong: unknown[] = [];
     let moves = 0;
     for (const text of DOCS) {
-      const state = EditorState.create({ doc: open(text).doc });
-      const before = sorted(state.doc);
+      const opened = open(text);
+      const state = EditorState.create({ doc: opened.doc });
+      const { columns, gaps } = columnsAndGaps(state.doc);
+      const blocks = blocksIn(state.doc);
       const attempts: (() => ReturnType<typeof moveBeside>)[] = [];
-      for (const from of movable(state.doc)) {
+      for (const from of blocks) {
         const carried: Carried = { kind: "run", run: runAt(state, from) };
-        for (const pos of targets(state.doc)) for (const side of ["left", "right"] as const) attempts.push(() => moveBeside(state, carried, { pos, side }, () => null));
-        for (const pos of [0, state.doc.content.size]) attempts.push(() => moveRun(state, runAt(state, from), { kind: "gap", pos }));
+        for (const pos of [...blocks, ...columns]) for (const side of ["left", "right"] as const) attempts.push(() => moveBeside(state, carried, { pos, side }, () => null));
+        for (const pos of gaps) attempts.push(() => moveRun(state, runAt(state, from), { kind: "gap", pos }));
       }
       for (const attempt of attempts) {
         const transaction = attempt();
         if (!transaction) continue;
+        joinMediaColumns(state, transaction);
         moves += 1;
         const after = tidied(state.apply(transaction)).doc;
         after.check();
         const bad = rows(after).some((widths) => widths.length < 2 || widths.length > 4 || widths.some((width) => width < 15) || widths.reduce((a, b) => a + b, 0) !== 100 - 2 * (widths.length - 1));
-        const reread = open(written(after, open(text).baseline)).doc;
-        if (bad || sorted(after) !== before || sorted(reread) !== before || JSON.stringify(rows(reread)) !== JSON.stringify(rows(after))) wrong.push({ text, after: String(after) });
+        const markdown = written(after, opened.baseline);
+        const reread = open(markdown).doc;
+        if (
+          bad || !parted(after) || JSON.stringify(rows(reread)) !== JSON.stringify(rows(after))
+          || counts(markdown, text).join() !== counts(text, text).join()
+          // "移动一块，除了那一块和它前后的空行，别的字节都不变": the hand-aligned table, wherever it went or stayed.
+          || (text.startsWith(ALIGNED) && !markdown.includes(ALIGNED))
+        ) wrong.push({ text, markdown });
       }
     }
-    expect(moves).toBeGreaterThan(50);
+    expect(moves).toBeGreaterThan(200);
     expect(wrong).toEqual([]);
   });
 
@@ -170,5 +211,21 @@ describe("moving blocks beside one another", () => {
     const state = EditorState.create({ doc: open("![a](a.png)\n\nRight text").doc });
     const move = moveBeside(state, { kind: "run", run: runAt(state, state.doc.child(0).nodeSize) }, { pos: 0, side: "right" }, () => null)!;
     expect(written(tidied(state.apply(move)).doc, open("![a](a.png)\n\nRight text").baseline)).toBe(rowOf([cell(49, "![a](a.png)"), cell(49, "Right text")]));
+  });
+
+  // "只有图片和 iframe 的一排仍用一行…不换成表格", four to a line; a footnote, a link's definition and half a table's
+  // tags keep a line of their own.
+  it("refuses a fifth picture, and blocks no column may hold", () => {
+    const four = [24, 24, 23, 23].map((width, index) => `<img src="${index}.png" alt="${index}" width="${width}%" />`).join(" ");
+    for (const [text, last] of [
+      [`${four}\n\n![e](e.png)`, "![e](e.png)"],
+      ["text\n\n[link]: https://example.com", "definition"],
+      ["text[^1]\n\n[^1]: note", "footnote"],
+      ["text\n\n</td>", "half a table"],
+    ] as const) {
+      const state = EditorState.create({ doc: open(text).doc });
+      const from = state.doc.child(0).nodeSize;
+      expect(moveBeside(state, { kind: "run", run: runAt(state, from) }, { pos: 0, side: "right" }, () => null), last).toBeNull();
+    }
   });
 });

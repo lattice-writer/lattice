@@ -15355,6 +15355,7 @@ msgstr "Sage"
 msgid "Same height"
 msgstr "Same height"
 
+#: src/editor/markdown/engine/columns-view.ts
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Same width"
 msgstr "Same width"

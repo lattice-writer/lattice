@@ -15355,6 +15355,7 @@ msgstr "鼠尾草"
 msgid "Same height"
 msgstr "两张一样高"
 
+#: src/editor/markdown/engine/columns-view.ts
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Same width"
 msgstr "两边一样宽"

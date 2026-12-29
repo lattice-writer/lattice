@@ -1,6 +1,7 @@
 /**
- * The column of a drawn row (columns-view.ts) at, or nearest to, a sideways
- * place on screen: what the margin controls and a drag act in.
+ * The column of a drawn row (columns-view.ts) at a sideways place on screen:
+ * what the margin controls and a drag act in. The space before a column is that
+ * column's, since its grip stands there.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -10,19 +11,18 @@ import type { EditorView } from "@tiptap/pm/view";
 export type ColumnBox = { node: PmNode; pos: number; index: number; rect: DOMRect };
 
 export function columnAt(view: EditorView, columns: PmNode, pos: number, x: number): ColumnBox | null {
-  let best: ColumnBox | null = null;
-  let distance = Infinity;
+  const rightToLeft = getComputedStyle(view.dom).direction === "rtl";
+  let found: ColumnBox | null = null;
+  let last: ColumnBox | null = null;
   columns.forEach((node, offset, index) => {
+    if (found) return;
     const at = pos + 1 + offset;
     const element = view.nodeDOM(at);
     if (!(element instanceof HTMLElement)) return;
     const rect = element.getBoundingClientRect();
     if (!rect.width) return;
-    const away = x < rect.left ? rect.left - x : Math.max(0, x - rect.right);
-    if (away < distance) {
-      distance = away;
-      best = { node, pos: at, index, rect };
-    }
+    last = { node, pos: at, index, rect };
+    if (rightToLeft ? x >= rect.left : x <= rect.right) found = last;
   });
-  return best;
+  return found ?? last;
 }
