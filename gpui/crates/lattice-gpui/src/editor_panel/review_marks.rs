@@ -644,7 +644,7 @@ fn review_card(
     };
     let drafting = panel
         .upgrade()
-        .is_some_and(|panel| panel.read(cx).drafting(cx));
+        .is_some_and(|panel| panel.read(cx).draft_running());
     change_card::card("review-change-card", cx).child(change_card::entry(
         change,
         (

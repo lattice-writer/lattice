@@ -107,6 +107,12 @@ impl EditorPanel {
         self.lattice.read(cx).draft().is_some()
     }
 
+    /// [`Self::drafting`] for what the source editor draws, such as a hover
+    /// card: reading the editor while it is being updated panics.
+    pub(super) fn draft_running(&self) -> bool {
+        matches!(self.draft_session.state, State::Running(_))
+    }
+
     /// Whether a draft can start here: a text file that may be edited.
     pub(crate) fn can_draft(&self, cx: &App) -> bool {
         self.structured.is_none()

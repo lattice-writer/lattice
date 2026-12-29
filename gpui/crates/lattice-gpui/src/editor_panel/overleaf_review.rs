@@ -403,7 +403,7 @@ fn change_card(
     // A reject takes text out of the file, which a timed draft holds still.
     let drafting = panel
         .upgrade()
-        .is_some_and(|panel| panel.read(cx).drafting(cx));
+        .is_some_and(|panel| panel.read(cx).draft_running());
     for (index, mark) in marks.iter().enumerate() {
         let change = &mark.change;
         let decide = |act: ReviewAction| {

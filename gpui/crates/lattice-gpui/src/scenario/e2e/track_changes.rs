@@ -98,6 +98,23 @@ impl Run {
             json!({ "one": one, "two": two, "at_caret": format!("{at_caret:?}") }),
         );
 
+        // The pointer on a change opens its card, which is drawn while the
+        // source editor is being updated.
+        self.reveal(cx, &editor, "One more.").await?;
+        let lattice = cx.update(|cx| editor.read(cx).lattice_editor().clone());
+        let (_, at) = self
+            .text_point(cx, &editor, &lattice, "presents", 2)
+            .await?;
+        self.hover_at(cx, at.center()).await?;
+        let card = self.wait_for_card(cx, &lattice, "review-change").await;
+        self.review_shots(cx, "track-changes-card").await;
+        steps.check(
+            "the pointer on a tracked change opens its card in the source editor",
+            card.is_some(),
+            json!({ "card": card.is_some() }),
+        );
+        cx.update(|cx| lattice.update(cx, |lattice, cx| lattice.dismiss_hover(cx)));
+
         // Accept at the caret, then ⌘Z.
         self.review_select(cx, &editor, "presents")?;
         self.with_window(cx, |_, window, cx| {
