@@ -3,7 +3,7 @@
  * selection in the drawn page, only Annotate where the formats cannot wrap.
  */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { visualView } from "../editor/latex/visual/visual-test-editor";
 import { useVisualSelectionToolbar, type VisualSelectionHost } from "./visual-selection-toolbar";
@@ -15,7 +15,8 @@ afterEach(cleanup);
 
 /** A Visual editor in the pane the toolbar is placed in, with the toolbar following it. */
 async function mounted(host: Partial<VisualSelectionHost> = {}) {
-  const view = await visualView(doc, 0);
+  let follow: ReturnType<typeof useVisualSelectionToolbar>["onUpdate"] = () => {};
+  const view = await visualView(doc, 0, undefined, EditorView.updateListener.of((update) => act(() => follow(update))));
   const pane = document.body.appendChild(document.createElement("div"));
   pane.className = "source-editor";
   pane.append(view.dom);
@@ -23,18 +24,15 @@ async function mounted(host: Partial<VisualSelectionHost> = {}) {
   view.scrollDOM.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
   view.coordsAtPos = () => ({ left: 100, right: 140, top: 200, bottom: 220 });
   const full: VisualSelectionHost = { highlight: async () => null, annotate: async () => true, markDraft: () => {}, ...host };
-  let follow: ReturnType<typeof useVisualSelectionToolbar>["onUpdate"] = () => {};
   function Bar({ editor }: { editor: EditorView }) {
     const bar = useVisualSelectionToolbar(editor, "main.tex", full);
     follow = bar.onUpdate;
     return bar.elements;
   }
   render(<Bar editor={view} />);
-  const dispatch = view.dispatch.bind(view);
   const select = (from: number, to: number) => act(() => {
     view.focus();
-    dispatch({ selection: { anchor: from, head: to } });
-    follow({ view, selectionSet: true, docChanged: false, focusChanged: false, transactions: [] } as never);
+    view.dispatch({ selection: { anchor: from, head: to } });
   });
   return { view, select };
 }
@@ -106,5 +104,32 @@ describe("Visual mode's selection toolbar", () => {
     await act(async () => { fireEvent.click(document.querySelector<HTMLElement>(".hl-pen")!); });
     expect(highlight).toHaveBeenCalledWith(at, at + 10, "#FFF1A6");
     expect(view.state.doc.toString()).toContain("\\colorbox[HTML]{FFF1A6}{introduces}");
+  });
+
+  it("waits for a pointer drag to end", async () => {
+    const { view, select } = await mounted();
+    fireEvent.pointerDown(view.contentDOM, { button: 0 });
+    await select(...span("introduces"));
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    act(() => { fireEvent.pointerUp(window, { button: 0 }); });
+    expect(button("Bold")).toBeTruthy();
+  });
+
+  it("comes back after a press that ends in a cancel", async () => {
+    const { view, select } = await mounted();
+    fireEvent.pointerDown(view.contentDOM, { button: 0 });
+    act(() => { fireEvent.pointerCancel(window); });
+    await select(...span("introduces"));
+    expect(button("Bold")).toBeTruthy();
+  });
+
+  it("goes when the editor loses focus", async () => {
+    const { view, select } = await mounted();
+    await select(...span("introduces"));
+    act(() => {
+      view.contentDOM.blur();
+      view.dispatch({ selection: { anchor: 4, head: 10 } });
+    });
+    expect(screen.queryByRole("toolbar")).toBeNull();
   });
 });
