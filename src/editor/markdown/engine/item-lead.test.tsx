@@ -10,6 +10,8 @@ import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { leaveRestingSource } from "./resting-source";
 
 const PICTURES = `<p><img src="a.png" width="200"> <img src="b.png" width="200"></p>`;
+const CELL = (body: string) => `  <td valign="top" width="49%">\n\n  ${body}\n\n  </td>`;
+const COLUMNS = `<table><tr>\n${CELL("![a](a.png)")}\n${CELL("Words")}\n  </tr></table>`;
 
 function open(text: string): Editor {
   render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
@@ -31,6 +33,7 @@ describe("the empty line of an item that is only an HTML block", () => {
     ["pictures in a <p>", `- ${PICTURES}\n`],
     ["a row", `1. <img src="a.png" width="49%" /> <img src="b.png" width="49%" />\n`],
     ["a task item", `- [ ] x\n- <div>Box</div>\n`],
+    ["a row of columns", `- ${COLUMNS}\n`],
   ])("is marked for %s", (_name, text) => {
     expect(leads(open(text))).toHaveLength(1);
   });

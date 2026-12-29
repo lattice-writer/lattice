@@ -708,9 +708,14 @@
  */
 .lx-md-editor .lx-md-surface:not(.ProseMirror-focused) p.lx-md-item-lead,
 .lx-md-editor .lx-md-surface p.lx-md-item-lead:not(.lx-md-item-lead-caret) { height: 0; margin: 0; overflow: hidden; }
-.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-raw { margin-block-start: 0; }
-.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-raw[data-preview="true"] { padding-block-start: 0; }
-.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-html-surface::part(lead) { margin-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + :not(.lx-md-columns-frame) .lx-md-raw { margin-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + :not(.lx-md-columns-frame) .lx-md-raw[data-preview="true"] { padding-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + :not(.lx-md-columns-frame) .lx-md-html-surface::part(lead) { margin-block-start: 0; }
+/* A row of columns starts there too: only what opens a column moves up, the blocks under it keep their spacing. */
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + .lx-md-columns-frame { margin-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + .lx-md-columns-frame .lx-md-column > :first-child:is(.lx-md-raw, :has(.lx-md-raw)) :is(.lx-md-raw, .lx-md-raw[data-preview="true"]),
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + .lx-md-columns-frame .lx-md-column > .lx-md-raw:first-child { margin-block-start: 0; padding-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + .lx-md-columns-frame .lx-md-column > :first-child .lx-md-html-surface::part(lead) { margin-block-start: 0; }
 .lx-md-editor .lx-md-anchor { height: 0; margin: 0; overflow: hidden; scroll-margin-top: var(--space-16); }
 
 .lx-md-editor .lx-md-surface .lx-md-raw-inline {
