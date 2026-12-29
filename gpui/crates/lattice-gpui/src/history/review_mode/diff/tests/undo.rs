@@ -68,7 +68,7 @@ fn the_agents_word_deleted_and_undone_waits_again() {
         let mut writer = Writer::new(base, seen, vec![agent.clone()], buffer);
         writer.edits(base);
         assert_eq!(writer.edits(seen), base);
-        assert_eq!(writer.now.touches, [agent.clone()]);
+        assert_eq!(writer.now.touches, std::slice::from_ref(&agent));
     }
 }
 
