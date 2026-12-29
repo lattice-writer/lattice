@@ -24,7 +24,8 @@ import { imagePasteExtension } from "./image-paste";
 import { EngineInputRules } from "./input-rules";
 import { LinkEditor, LinkHoverCard, requestLinkEditor } from "./link-chrome";
 import { EmojiPickerPopover, ImageFilePicker } from "./pickers";
-import { ChangePopover, CommentCard, CommentComposer } from "./review-chrome";
+import { CommentCard } from "./comment-popover";
+import { ChangePopover, CommentComposer } from "./review-chrome";
 import {
   CitationMenu, WikiLinkMenu, citationExtension, paperDropExtension, wikiLinkExtension, type PageSuggestion,
 } from "./references";

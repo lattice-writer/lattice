@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { autoUpdate, computePosition, flip, hide, offset, shift, type VirtualElement } from "@floating-ui/dom";
 import type { InlineEdit } from "../../components/ui/inline-edits";
 import { AnnotationReviewCard, type ProposalState } from "../comments/annotation-review-card";
-import { passageBox } from "./engine/chrome/review-chrome";
+import { passageBox } from "./engine/chrome/popover";
 import "./visual-proposal.css";
 
 /**
