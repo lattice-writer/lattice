@@ -61,6 +61,8 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
     const frame = element.parentElement;
     frame?.toggleAttribute("data-blank", !fragment?.textContent?.trim() && !fragment?.querySelector("svg, img, hr, table"));
     frame?.setAttribute("data-empty-label", preview?.kind === "too-complex" ? tooComplexLabel : emptyLabel);
+    // Named so that a list item can drop the space above it (lattice-visual-blocks.css).
+    fragment?.firstElementChild?.setAttribute("part", "lead");
     root.replaceChildren(style, ...(fragment ? [fragment] : []));
     // Project images arrive after the markup is drawn; a file that cannot be read leaves the alt text.
     let current = true;

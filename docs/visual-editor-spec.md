@@ -385,6 +385,7 @@ here, with the requirement it rests on.
   **Enter** at the end of the text of a task item that draws a bullet or number starts a plain item after it, so the list goes on, as Enter in such an empty item does where lists fold; in a checklist of its own, and in the middle of the item's text, Enter keeps the box.
 - **List items with no text.**
   An item always starts with its text in the editor, but Markdown has no spelling for empty text, so an item whose text is cleared is written as its other blocks alone, on the marker's line (`1. 1. Collect papers`, `- > A note`, `- ## Methods`).
+  Where the block right after that empty text is an HTML block (pictures side by side among them), the empty text takes no line: the bullet or number stands at the top of the block, and the line shows while the focused editor's caret is in it.
   The reader takes an item that opens with any other block as one with empty text followed by its blocks, so it reopens as it was saved.
   A heading underlined with `-` or `=` is the exception, since its first line is the item's own text: it stays source, unless the underline is a line of list markers (`-`, `1.`, `- -`), which is how earlier versions of the editor wrote an empty first nested item and is read again as one.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.

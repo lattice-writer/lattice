@@ -701,6 +701,16 @@
 .lx-md-editor .lx-md-iframe:is(:hover, [data-resizing]) .lx-md-resize-handle { opacity: 1; }
 .lx-md-editor .lx-md-iframe:has([data-unreadable]) .lx-md-resize-handle { display: none; }
 .lx-md-editor .lx-md-html-preview[data-blank]::after { content: attr(data-empty-label); color: var(--lx-md-chrome-text); font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); }
+/*
+ * The empty text of an item that goes on with an HTML block (item-lead.ts) takes no line unless the caret is in it, and
+ * the block starts where the item does, so the bullet stands at its top. No height rather than no box: an arrow key
+ * steps over a paragraph that is not displayed, and the caret could not get back into it.
+ */
+.lx-md-editor .lx-md-surface:not(.ProseMirror-focused) p.lx-md-item-lead,
+.lx-md-editor .lx-md-surface p.lx-md-item-lead:not(.lx-md-item-lead-caret) { height: 0; margin: 0; overflow: hidden; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-raw { margin-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-raw[data-preview="true"] { padding-block-start: 0; }
+.lx-md-editor .lx-md-surface p.lx-md-item-lead + * .lx-md-html-surface::part(lead) { margin-block-start: 0; }
 .lx-md-editor .lx-md-anchor { height: 0; margin: 0; overflow: hidden; scroll-margin-top: var(--space-16); }
 
 .lx-md-editor .lx-md-surface .lx-md-raw-inline {

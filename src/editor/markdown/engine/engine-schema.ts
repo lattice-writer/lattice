@@ -20,6 +20,7 @@ import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
+import { ItemLead } from "./item-lead";
 import { ListItemStyles } from "./list-item-styles";
 import { ListNumbers } from "./list-numbers";
 import { TaskMarkers } from "./task-markers";
@@ -445,6 +446,7 @@ function listExtensions(): AnyExtension[] {
     ListIndent,
     ListNumbers,
     TaskMarkers,
+    ItemLead,
     // Block styles and Enter in an item's text, ahead of the item and block types' own keys.
     ListItemStyles,
   ];
