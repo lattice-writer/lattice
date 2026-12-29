@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::Steps;
 use crate::scenario::Run;
-use crate::{editor_panel::EditorPanel, native, settings, shell::trellis_layout::file_key};
+use crate::{editor_panel::EditorPanel, settings, shell::trellis_layout::file_key};
 
 /// The documents this module opens, in the order it opens them.
 const FILES: [&str; 3] = ["cap-a", "cap-b", "cap-c"];
@@ -155,8 +155,9 @@ impl Run {
         let mut editors: Vec<(String, Entity<EditorPanel>)> =
             vec![("tab-cap/cap-a.md".into(), first.clone())];
         self.flushed(cx).await;
-        let native = self.native(cx)?;
-        native::send_key(native, 'x', false)?;
+        // `press`, not `send_key`: off macOS the key is handled some time after it is sent,
+        // and the next document opened meanwhile would take it.
+        self.press(cx, 'x', false).await?;
         self.flushed(cx).await;
         self.frame_after_input(cx).await?;
         let typed = cx.update(|cx| first.read(cx).is_dirty(cx));

@@ -88,7 +88,11 @@ impl Run {
             json!({ "dropped": dropped, "returned": returned, "text": self.editor_text(cx, &editor) }),
         );
 
-        let relay = cx.update(|cx| island.read(cx).stats().relay.clone());
+        // The count tells the page's forwarding from a key that went to GPUI by itself.
+        let (relay, forwards) = cx.update(|cx| {
+            let stats = island.read(cx).stats();
+            (stats.relay.clone(), stats.shortcuts)
+        });
         self.press(cx, 'P', true).await?;
         let opened = self
             .wait_for(cx, WAIT, |shell, cx| {
@@ -98,10 +102,11 @@ impl Run {
         let left = self
             .wait_for(cx, WAIT, |_, cx| !island.read(cx).holds_keyboard(cx))
             .await;
+        let forwarded = cx.update(|cx| island.read(cx).stats().shortcuts) - forwards;
         steps.check(
             "Ctrl+Shift+P typed in the page, the pointer off it, opens the app's palette, which takes the keyboard",
-            opened && left,
-            json!({ "opened": opened, "left": left, "relay": relay }),
+            opened && left && forwarded == 1,
+            json!({ "opened": opened, "left": left, "forwarded": forwarded, "relay": relay }),
         );
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.close_overlays(window, cx))
