@@ -23,11 +23,12 @@ use crate::structured::{StructuredDocument, VisualNote};
 impl EditorPanel {
     /// Annotate selection, when the selection is a visual editor's: a `.tex`
     /// file's while its Visual page is in front, which alone knows whether it
-    /// has one and so is always asked. A Markdown file's: always in Preview, which shows nothing else (the hidden source's
-    /// selection is not the writer's), and in Split while the source has
-    /// none, as the Agent reads the selection. `None` when the source's
-    /// selection is the one to annotate; otherwise whether the page has a
-    /// selection to open its note form on.
+    /// has one and so is always asked. A Markdown file's: always in Preview,
+    /// which shows nothing else (the hidden source's selection is not the
+    /// writer's), and in Split while the source has none, as the Agent reads
+    /// the selection. `None` when the source's selection is the one to
+    /// annotate; otherwise whether the page has a selection to open its note
+    /// form on.
     pub(super) fn annotate_in_preview(
         &mut self,
         window: &mut Window,
