@@ -19,7 +19,7 @@ import { beginItemDrag } from "../chrome/item-drag";
 import { flushPendingEdit } from "../host-history";
 import { drawableSource } from "../html-image";
 import { iframeSize, resizeIframe } from "../iframe-source";
-import { dragBar, element, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
+import { dragBar, element, fitWidths, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
 import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { CloseZoomIcon, ImageProperties, reservedBox, unread } from "./image-view";
@@ -39,7 +39,7 @@ function RowImage({ item, editable, onChange }: { item: RowItem; editable: boole
   const tag = element(item.source);
   const authored = tag?.getAttribute("src") ?? "";
   const alt = tag?.getAttribute("alt") ?? "";
-  // A row loads project files and images carried in the text, as an HTML block does (R-BLK-16).
+  // A row loads what a picture alone does, the network included.
   const safe = drawableSource(authored);
   // An image is read only as it nears the viewport (R-PERF-4, R-PERF-7).
   const { nearViewport, viewportRef } = useNearViewport<HTMLSpanElement>();
@@ -133,10 +133,12 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
   const grabBar = (bar: number, event: ReactPointerEvent<HTMLElement>) => {
     const available = line.current?.getBoundingClientRect().width;
     if (event.button !== 0 || !available) return;
-    const start = row.items.map((item) => item.width);
+    // A press alone writes nothing; the first move fits a row that does not fill the line.
+    const written = row.items.map((item) => item.width);
+    const start = fitWidths(written);
     const level = levelOf(bar);
     const startX = event.clientX;
-    let latest: Sizing = { bar, widths: start, level: null };
+    let latest: Sizing = { bar, widths: written, level: null };
     setSizing(latest);
     followResize(event, "width", (move) => {
       const snap = snapWidth(start[bar]! + ((move.clientX - startX) / available) * 100, level.left);

@@ -163,18 +163,24 @@ export function evenWidths(ratios: readonly (number | null)[]): number[] {
 }
 
 /**
+ * The widths of a row as a resize starts from them: themselves when they fill
+ * the line with none under 15, else brought to that in proportion.
+ */
+export function fitWidths(widths: readonly number[]): number[] {
+  const fits = widths.every((width) => Number.isInteger(width) && width >= MIN_SHARE) && widths.reduce((sum, width) => sum + width, 0) === rowShare(widths.length);
+  return fits ? [...widths] : evenWidths(widths);
+}
+
+/**
  * The widths once the bar after item `bar` is dragged so that item would be
- * `wanted` percent wide. Only the two beside the bar change. In a row whose
- * widths do not add up, the two take up the difference where they can.
+ * `wanted` percent wide. Only the two beside the bar change, after the row is
+ * first fitted to the line (`fitWidths`).
  */
 export function dragBar(widths: readonly number[], bar: number, wanted: number): number[] {
-  const pair = widths[bar]! + widths[bar + 1]!;
-  const others = widths.reduce((sum, width) => sum + width, 0) - pair;
-  const fitted = rowShare(widths.length) - others;
-  const share = Math.floor(fitted >= 2 * MIN_SHARE ? fitted : pair);
-  if (share < 2 * MIN_SHARE) return [...widths];
+  const fitted = fitWidths(widths);
+  const share = fitted[bar]! + fitted[bar + 1]!;
   const left = Math.round(Math.min(share - MIN_SHARE, Math.max(MIN_SHARE, wanted)));
-  return widths.map((width, index) => (index === bar ? left : index === bar + 1 ? share - left : width));
+  return fitted.map((width, index) => (index === bar ? left : index === bar + 1 ? share - left : width));
 }
 
 /**

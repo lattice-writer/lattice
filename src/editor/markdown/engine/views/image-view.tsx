@@ -34,7 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
-import { RASTER_DATA_URL } from "../html-image";
+import { NETWORK_SRC, RASTER_DATA_URL } from "../html-image";
 import { beginItemDrag, imageDragTarget } from "../chrome/item-drag";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
@@ -42,9 +42,9 @@ import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 /**
  * Whether `src` is the authored one handed straight back because no project file answers to it (a path out of the
  * project, one no reader takes, no open project). A browser would then resolve it itself, against the app or the
- * network, so drawn HTML shows only what the reader gave or what the text carries.
+ * network. A row draws only what the reader gave, what the text carries, or an address written as a network one.
  */
-export const unread = (authored: string, src: string | undefined) => src === authored && !RASTER_DATA_URL.test(authored.trim());
+export const unread = (authored: string, src: string | undefined) => src === authored && !RASTER_DATA_URL.test(authored.trim()) && !NETWORK_SRC.test(authored.trim());
 
 /** Schemes that never reach the DOM as an image source. */
 const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;

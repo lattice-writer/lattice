@@ -13,13 +13,17 @@ export const RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);bas
 /** An `<img src>` naming a file in the project: no scheme, not protocol-relative. */
 export const PROJECT_SRC = /^(?!\/\/)(?![a-z][a-z\d+.-]*:)[^\s]/i;
 
+/** An address on the network written in full, or protocol-relative. */
+export const NETWORK_SRC = /^(?:https?:)?\/\/[^\s/\\]/i;
+
 /**
- * Whether drawn HTML may load `src` (R-BLK-16): a file of the project or an image carried in the text, never the
- * network. A URL parser drops tabs and line breaks and reads `\` as `/`, so a path holding one is not a file's.
+ * Whether a row, or a picture holding a share of the line, may load `src`: what a picture alone loads, so a file of
+ * the project, an image carried in the text or a network address (drawn HTML blocks stay off the network, R-BLK-16).
+ * A URL parser drops tabs and line breaks and reads `\` as `/`, so a path holding one is not a file's.
  */
 export function drawableSource(src: string): boolean {
   const value = src.trim();
-  return RASTER_DATA_URL.test(value) || (PROJECT_SRC.test(value) && !/[\t\n\r\\]/.test(value));
+  return RASTER_DATA_URL.test(value) || NETWORK_SRC.test(value) || (PROJECT_SRC.test(value) && !/[\t\n\r\\]/.test(value));
 }
 
 /** The meaning of an image's attributes, to tell whether its authored source still describes it. */
@@ -27,7 +31,7 @@ export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown;
   attrs.src ?? "", attrs.alt || null, attrs.title || null, attrs.width ?? null, attrs.align ?? null,
 ]);
 
-/** Whether an `<img width>` is a share of the line that is kept: a percentage, on a source drawn HTML may load. */
+/** Whether an `<img width>` is a share of the line that is kept: a percentage, on a source `drawableSource` takes. */
 export const isShare = (width: string, src: string): boolean => /^\d+(?:\.\d+)?%$/.test(width) && drawableSource(src);
 
 /**
@@ -51,7 +55,7 @@ export function writeImageTag(props: readonly ComponentProp[]): string {
  * An HTML `<img>` with only the attributes Lattice writes (`src`, `alt`,
  * `title`, `width`, `align`) as an image node; any other tag, or an image with
  * other attributes, stays source (R-BLK-3, §11.5). A percentage width, which a
- * picture that stood in a row keeps, is read only for a source drawn HTML may load.
+ * picture that stood in a row keeps, is read only for a source `drawableSource` takes.
  */
 export function htmlImage(source: string): JSONContent | null {
   const trimmed = source.trim();

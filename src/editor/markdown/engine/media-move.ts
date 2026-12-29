@@ -36,7 +36,7 @@ function frameSource(node: PmNode): string | null {
 
 /**
  * An image node's `<img>`, without the alignment a row has no use for. A linked or formatted image is not one, nor
- * is one from the network, which a row would not load.
+ * is one whose source a row would not load.
  */
 function imageSource(node: PmNode): string | null {
   if (node.type.name !== "image" || node.marks.length || !drawableSource(String(node.attrs.src ?? ""))) return null;

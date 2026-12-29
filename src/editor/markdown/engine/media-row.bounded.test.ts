@@ -49,6 +49,24 @@ describe("row widths", () => {
     }
     expect(wrong).toEqual([]);
   });
+
+  // The captain's choice on imported rows: the first drag brings the whole row to fit in proportion, then as above.
+  it("fill the line, none under 15, after the first drag of any imported row", () => {
+    const wrong: unknown[] = [];
+    for (const count of COUNTS) {
+      for (const widths of tuples([1, 15, 20, 33.3, 49, 80, 100], count)) {
+        for (let bar = 0; bar < count - 1; bar += 1) {
+          for (const wanted of [-3, 30, 101]) {
+            const next = dragBar(widths, bar, wanted);
+            if (next.some((width) => !Number.isInteger(width) || width < 15) || next.reduce((a, b) => a + b, 0) !== share(count)) wrong.push({ widths, bar, wanted, next });
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    // 20, 20 and 80 share the 96 as 16, 16 and 64; the drag then moves only the first two.
+    expect(dragBar([20, 20, 80], 0, 17)).toEqual([17, 15, 64]);
+  });
 });
 
 /** Items a writer's file holds; `%` marks where the width stands. */

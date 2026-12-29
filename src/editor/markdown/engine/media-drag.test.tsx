@@ -210,12 +210,17 @@ describe("pictures side by side", () => {
     expect(await written(onChange, 1)).toBe(`see <img src="a.png" alt="a" width="49%" /> and <img src="c.png" alt="c" width="49%" />\n\n${rowOf(["d", 49], ["b", 49])}`);
   });
 
-  // R-BLK-16: a file from someone else makes no request when it is drawn.
-  it("loads nothing from the network for a row", async () => {
-    renderEditor('<img src="https://example.com/a.png" alt="a" width="49%" /> <img src="//example.com/b.png" alt="b" width="49%" />');
-    await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-missing")).toHaveLength(2));
-    expect(surface().querySelector("img[src]")).toBeNull();
-    cleanup();
+  // The captain's choice: "可以并排，显示时从网络加载，和单张一样".
+  it("joins pictures from the network and loads them as pictures alone do", async () => {
+    const onChange = renderEditor("![a](https://example.com/a.png)\n\n![b](//example.com/b.png)");
+    await place(2);
+    drag(picture("b"), 495, 150);
+    expect(await written(onChange, 1)).toBe('<img src="https://example.com/a.png" alt="a" width="49%" /> <img src="//example.com/b.png" alt="b" width="49%" />');
+    await waitFor(() => expect([...surface().querySelectorAll(".lx-md-row img")].map((image) => image.getAttribute("src"))).toEqual(["https://example.com/a.png", "//example.com/b.png"]));
+  });
+
+  // Only a network address written as one reaches a browser; anything else it would resolve itself does not.
+  it("loads nothing from a source in disguise or a path out of the project", async () => {
     // A browser strips the control character and resolves the rest; a path out of the project is no file of it.
     renderEditor('<img src="&#1;https://example.com/%zz.png" alt="a" width="49%" /> <img src="../../b.png" alt="b" width="49%" />\n\nsee <img src="../../c.png" alt="c" width="49%" />');
     await place(3);
