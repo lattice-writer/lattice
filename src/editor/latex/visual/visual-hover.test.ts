@@ -1,9 +1,11 @@
 import type { EditorView } from "@codemirror/view";
 import { describe, expect, it, vi } from "vitest";
 import { coveredByVisual } from "../latex-visual-switch";
+import { citationReasons } from "../citation-reason-editor";
+import { citationTooltips } from "../latex-hover-cards";
 import type { CitationInfo, ReferenceInfo } from "../latex-text";
 import { chipHoverSource, chipUnderPointer } from "./visual-hover";
-import { host, visualView } from "./visual-test-editor";
+import { data, host, visualView } from "./visual-test-editor";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => "") }));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ writeText: vi.fn(async () => undefined) }));
@@ -88,6 +90,23 @@ describe("Visual mode chips", () => {
     expect(dom.querySelector(".hover-card-section")).toBeNull();
     expect(dom.querySelector(".citation-card-title")?.textContent).toBe("Attention Is All You Need");
     expect(dom.getAttribute("aria-label")).toBe("Attention Is All You Need");
+  });
+
+  // The asked-for one card everywhere: Visual offers Source's actions and writes a use's line its way.
+  it("offers Why cited and says the line of this file's uses as Source does", async () => {
+    const live = data({
+      citations: CITATIONS, citationKeys: CITATIONS.map((item) => item.key),
+      citationReasons: [], citationReasonAuthor: { id: "me", name: "Me" }, onSaveCitationReason: () => {}, onReanchorCitationReasons: () => {},
+    });
+    const visualHost = { data: () => live, loadImage: async () => null, open: () => {} };
+    const reasons = citationReasons(() => live, "main.tex");
+    const view = await visualView(DOC, DOC.length, { ...visualHost, opened: [] }, [
+      reasons.extension,
+      citationTooltips(() => live, undefined, { currentPath: "main.tex", api: reasons.api }),
+    ]);
+    const dom = card(view, { ...visualHost, opened: [] }, "\\cite{vaswani2017}");
+    expect([...dom.querySelectorAll(".citation-card-actions button")].map((button) => button.textContent)).toContain("Why cited");
+    expect([...dom.querySelectorAll(".citation-card-use-line")].map((line) => line.textContent)).toEqual(["Line 1", "Line 1"]);
   });
 
   it("shows what each label names, with Go to across files, and an undefined label as such", async () => {

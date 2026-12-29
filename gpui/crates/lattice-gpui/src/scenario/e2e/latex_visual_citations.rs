@@ -8,9 +8,8 @@
 //!   Tauri app's Visual mode draws it (`latex-hover-cards.ts`
 //!   `fillCitationEntry`, `citation-card-uses.ts`): the entry's title, the
 //!   library's authors, the Verified by Crossref and arXiv badges, "Cited 2×
-//!   here" with the page the second cite's note names, and Open paper, Go to
-//!   entry and Copy key (a chip's card offers no Why cited; the source's
-//!   card does, with the caret in the chip);
+//!   here" with the page the second cite's note names, and Open paper, Why
+//!   cited, Go to entry and Copy key, as the source's card has them;
 //! - a native click in the chip shows its source, and a native right-click
 //!   on the key there opens Why cited; a role and a note chosen with native
 //!   clicks and keys and saved file the reason in the project's
@@ -276,14 +275,14 @@ impl Run {
             .await?;
         let rows = card["rows"].as_array().cloned().unwrap_or_default();
         steps.check(
-            "a citation chip's card in the Visual page shows the library's facts as the Tauri app's Visual mode does: the title, the library's authors, Verified by Crossref and the arXiv id, Cited 2× here with the page the second cite names, and Open paper, Go to entry and Copy key",
+            "a citation chip's card in the Visual page shows the library's facts as the Tauri app's Visual mode does: the title, the library's authors, Verified by Crossref and the arXiv id, Cited 2× here with the page the second cite names, and Open paper, Why cited, Go to entry and Copy key",
             card["title"] == "Visual Citations in Practice"
                 && card["authors"].as_str().is_some_and(|authors| authors.contains("Lattice Team") && !authors.contains('{'))
                 && card["facts"] == json!(["Verified by Crossref", "arXiv 2401.00001"])
                 && card["uses"] == "Cited 2× here"
                 && rows.len() == 2
                 && rows[1]["page"] == "p. 5"
-                && card["actions"] == json!(["Open paper", "Go to entry", "Copy key"]),
+                && card["actions"] == json!(["Open paper", "Why cited", "Go to entry", "Copy key"]),
             json!({ "card": card }),
         );
         self.window_shots(cx, "latex-visual-citation-card").await?;

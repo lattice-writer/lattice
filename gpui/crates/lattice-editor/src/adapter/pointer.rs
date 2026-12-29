@@ -10,7 +10,7 @@
 //! ([`LatticeEditor::open_card_at`]) holds focus instead: the pointer leaves
 //! it be, and it closes on Escape, an edit, a caret move, or focus leaving it.
 
-use std::{ops::Range, rc::Rc};
+use std::{ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
     Anchor as Corner, AnyElement, App, Bounds, Context, Focusable as _, InteractiveElement as _,
@@ -50,6 +50,17 @@ pub(super) struct Anchored {
     /// A gutter mark's card: the mark's row, rather than a text range.
     gutter_row: Option<u32>,
     card: HoverCard,
+    /// Its provider's [`HoverProvider::delay`].
+    delay: Duration,
+}
+
+/// How long the pointer rests on `targets` before their cards open.
+fn delay_of(targets: &[Anchored]) -> Duration {
+    targets
+        .iter()
+        .map(|target| target.delay)
+        .min()
+        .unwrap_or(HOVER_DELAY)
 }
 
 impl Anchored {
@@ -218,6 +229,7 @@ impl LatticeEditor {
                     range: text.anchor_before(range.start)..text.anchor_after(range.end),
                     gutter_row: None,
                     card,
+                    delay: provider.delay(),
                 })
             })
             .collect()
@@ -314,6 +326,7 @@ impl LatticeEditor {
                 range: anchor..anchor,
                 gutter_row: Some(row),
                 card,
+                delay: HOVER_DELAY,
             })
         })
     }
@@ -457,8 +470,9 @@ impl LatticeEditor {
                     self.painted.borrow_mut().card = None;
                     cx.notify();
                 }
+                let delay = delay_of(&candidates);
                 let timer = cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(HOVER_DELAY).await;
+                    cx.background_executor().timer(delay).await;
                     this.update(cx, |this, cx| this.open_pending(cx)).ok();
                 });
                 self.hover = Hover::Pending {
@@ -509,6 +523,7 @@ impl LatticeEditor {
         }
         let drops = kept.len() < shown.len();
         let joins = kept.len() < candidates.len();
+        let delay = delay_of(&candidates);
         let timer = cx.spawn(async move |this, cx| {
             if drops {
                 cx.background_executor().timer(HOVER_GRACE).await;
@@ -522,9 +537,9 @@ impl LatticeEditor {
             }
             if joins {
                 let rest = if drops {
-                    HOVER_DELAY.saturating_sub(HOVER_GRACE)
+                    delay.saturating_sub(HOVER_GRACE)
                 } else {
-                    HOVER_DELAY
+                    delay
                 };
                 cx.background_executor().timer(rest).await;
             }

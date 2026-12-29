@@ -64,6 +64,9 @@ describe("a citation's hover card shows the library paper", () => {
       expect(card).toHaveTextContent("Ashish Vaswani, Noam Shazeer");
       expect(card).toHaveTextContent("Advances in Neural Information Processing Systems, 2017");
       expect(card).not.toHaveTextContent(".research/papers");
+      // The asked-for one card everywhere: the PDF's badge and library line.
+      expect(card).toHaveTextContent("arXiv 1706.03762");
+      expect(card).toHaveTextContent("Full text in Papers");
       expect(within(card).getByRole("button", { name: "Copy key" })).toBeInTheDocument();
       // The pointer crosses to the card: it is still there well after leaving the chip.
       fireEvent.mouseOut(screen.getByRole("link", { name: "@vaswani2017attention" }));

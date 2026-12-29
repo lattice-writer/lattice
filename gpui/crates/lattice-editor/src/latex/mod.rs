@@ -29,6 +29,7 @@ use crate::{LatticeEditor, ProjectIndex};
 pub mod build_diagnostics;
 pub mod card_uses;
 pub mod cards;
+pub mod citation_face;
 pub mod citation_library;
 pub mod compiled_labels;
 pub mod completions;

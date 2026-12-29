@@ -6,7 +6,8 @@
 //! question here, with the range the card belongs to and a builder for the
 //! card. Zed's editor only hovers for its own language servers, so the
 //! adapter runs the pointer itself (`adapter.rs`): after the pointer rests on
-//! its targets for [`HOVER_DELAY`] (CodeMirror's `hoverTime`), every
+//! its targets for [`HOVER_DELAY`] (CodeMirror's `hoverTime`; a citation's
+//! for [`CITATION_HOVER_DELAY`]), every
 //! provider's card there opens, stacked in provider order as CodeMirror's
 //! hover host stacks its sources' tooltips (a citation card over the lint
 //! card of a diagnostic on the same key). The stack rises above the targets'
@@ -38,6 +39,9 @@ pub const KEYBOARD_CARD_CONTEXT: &str = "LatticeHoverCard";
 
 /// How long the pointer rests on a target before its card opens.
 pub const HOVER_DELAY: Duration = Duration::from_millis(300);
+/// The same for a citation, whose card opens as soon on a PDF's link and in
+/// the web editors (`CITATION_HOVER_MS` in `src/editor/citation-card.ts`).
+pub const CITATION_HOVER_DELAY: Duration = Duration::from_millis(150);
 /// How long the pointer may be off both the target and the card (crossing
 /// the gap between them) before the card closes.
 pub const HOVER_GRACE: Duration = Duration::from_millis(150);
@@ -121,6 +125,12 @@ pub struct HoverTarget {
 pub trait HoverProvider {
     /// The card for the text at `offset`, if this provider has one.
     fn target(&self, text: &BufferSnapshot, offset: usize, cx: &App) -> Option<HoverTarget>;
+
+    /// How long the pointer rests on its targets before their card opens.
+    /// Cards stacked over one place open together, after the shortest.
+    fn delay(&self) -> Duration {
+        HOVER_DELAY
+    }
 }
 
 impl<F> HoverProvider for F

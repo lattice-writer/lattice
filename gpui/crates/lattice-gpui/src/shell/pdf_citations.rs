@@ -16,7 +16,7 @@
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Window};
 use lattice_core::{papers::PaperSummary, pdf_citation::cited_paper};
-use lattice_editor::index::Citation;
+use lattice_editor::{index::Citation, latex::cards::source_label};
 
 use super::Shell;
 use crate::{
@@ -190,12 +190,15 @@ fn keyed_work(citation: Citation, library: &[PaperSummary]) -> CitedWork {
     });
     let opens = (paper_cited(library, &citation.key).is_some() || source_url(&citation).is_some())
         .then(|| OpensWork::Citation(citation.key.clone()));
+    let source = source_label(&citation);
     CitedWork {
         full_text: listed.map(|paper| paper.has_full_text),
         opens,
         key: Some(citation.key),
         title: citation.title,
         authors: citation.authors,
+        source,
+        health: listed.and_then(paper_model::health_fact),
         venue: citation.venue,
         year: citation.year,
     }
@@ -217,6 +220,15 @@ fn library_work(paper: &PaperSummary, citation: Option<&Citation>) -> CitedWork 
             .map(|citation| citation.venue.clone())
             .unwrap_or_default(),
         year: paper.year.clone().unwrap_or_default(),
+        source: citation.and_then(source_label).or_else(|| {
+            source_label(&Citation {
+                arxiv_id: paper_model::is_arxiv_id(&paper.arxiv_id).then(|| paper.arxiv_id.clone()),
+                doi: paper.doi.clone(),
+                url: paper.url.clone(),
+                ..Citation::default()
+            })
+        }),
+        health: paper_model::health_fact(paper),
         full_text: Some(paper.has_full_text),
         opens,
     }
@@ -262,6 +274,26 @@ mod tests {
             arxiv_id: arxiv.map(str::to_string),
             ..Default::default()
         }
+    }
+
+    /// The asked-for one card everywhere: the PDF's has the same badge and
+    /// library line as the editors'.
+    #[test]
+    fn a_cards_paper_has_its_arxiv_badge_and_library_line() {
+        use crate::papers::model::test_support::{paper, with};
+        let listed = vec![with(paper("p"), |p| {
+            p.citation_key = Some("k".into());
+            p.arxiv_id = "1706.03762".into();
+            p.has_full_text = true;
+        })];
+        let keyed = keyed_work(citation(None, None, Some("1706.03762")), &listed);
+        assert_eq!(keyed.source.as_deref(), Some("arXiv 1706.03762"));
+        assert_eq!(keyed.full_text, Some(true));
+        let found = library_work(&listed[0], None);
+        assert_eq!(found.source.as_deref(), Some("arXiv 1706.03762"));
+        let unlisted = keyed_work(citation(None, Some("10.1000/x"), None), &[]);
+        assert_eq!(unlisted.source.as_deref(), Some("DOI 10.1000/x"));
+        assert_eq!(unlisted.full_text, None);
     }
 
     #[test]

@@ -5021,8 +5021,7 @@ msgstr "Convert selection to inline math"
 
 #: src/agent/agent-visual-dialog.tsx
 #: src/app/plugin-palette-host.ts
-#: src/editor/latex/latex-hover-cards.ts
-#: src/editor/markdown/engine/chrome/paper-card.tsx
+#: src/editor/citation-card.ts
 #: src/editor/markdown/engine/views/code-block-view.tsx
 #: src/settings/mcp-host-section.tsx
 msgid "Copied"
@@ -5095,8 +5094,7 @@ msgstr "Copy error message"
 msgid "Copy JSON"
 msgstr "Copy JSON"
 
-#: src/editor/latex/latex-hover-cards.ts
-#: src/editor/markdown/engine/chrome/paper-card.tsx
+#: src/editor/citation-card.ts
 msgid "Copy key"
 msgstr "Copy key"
 
@@ -7799,6 +7797,7 @@ msgstr "Full text"
 msgid "Full text downloads on click"
 msgstr "Full text downloads on click"
 
+#: src/editor/citation-card.ts
 #: src/project/paper-row.tsx
 msgid "Full text in Papers"
 msgstr "Full text in Papers"
@@ -7941,8 +7940,7 @@ msgstr "Go to {location}"
 msgid "Go to definition"
 msgstr "Go to definition"
 
-#: src/editor/latex/latex-hover-cards.ts
-#: src/editor/markdown/engine/chrome/paper-card.tsx
+#: src/editor/citation-card.ts
 msgid "Go to entry"
 msgstr "Go to entry"
 
@@ -11251,6 +11249,10 @@ msgstr "No files match “{trimmedQuery}”"
 msgid "No free name was found for the figure."
 msgstr "No free name was found for the figure."
 
+#: src/editor/citation-card.ts
+msgid "No full text"
+msgstr "No full text"
+
 #: src/papers/bib-entry-detail.tsx
 msgid "No full text to download"
 msgstr "No full text to download"
@@ -12314,8 +12316,7 @@ msgstr "Open original"
 msgid "Open page"
 msgstr "Open page"
 
-#: src/editor/latex/latex-hover-cards.ts
-#: src/editor/markdown/engine/chrome/paper-card.tsx
+#: src/editor/citation-card.ts
 #: src/papers/bib-entry-detail.tsx
 #: src/project/paper-inspector.tsx
 msgid "Open paper"
@@ -20323,8 +20324,7 @@ msgstr "verbatim code"
 msgid "Verified"
 msgstr "Verified"
 
-#: src/editor/latex/latex-hover-cards.ts
-#: src/editor/markdown/engine/chrome/paper-card.tsx
+#: src/editor/citation-card.ts
 msgid "Verified by Crossref"
 msgstr "Verified by Crossref"
 

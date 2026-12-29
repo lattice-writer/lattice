@@ -3,11 +3,8 @@
 //! `.citation-hover-card` and `.reference-hover-card` rules in
 //! `src/styles/editor-workspace.css` and `surfaces.css`):
 //!
-//! - a citation card: the key as a quiet chip, the entry set as a reference
-//!   list sets it (the title in the reading face at the title size, the
-//!   authors, the venue and year in italics), its source as a badge, then
-//!   what is known about it as badges (Crossref's word on the paper, its
-//!   arXiv id or DOI), its uses in the manuscript ("Cited N× here",
+//! - a citation card: the paper as every citation card shows it
+//!   ([`super::citation_face`]), its uses in the manuscript ("Cited N× here",
 //!   `card_uses.rs`), then its actions on a hairline: Open paper (the lead,
 //!   when the library can open it; the title runs it, else Go to entry),
 //!   "Why cited", Go to entry and Copy key, which says "Copied" for a
@@ -36,25 +33,27 @@ use std::{
 };
 
 use gpui::{
-    App, ClipboardItem, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    WeakEntity, Window, div, prelude::FluentBuilder as _, px,
+    App, ClipboardItem, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, SharedString, Styled as _, WeakEntity, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use language::BufferSnapshot;
 use lattice_i18n::t;
 use lattice_ui::{
-    ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
-    components::{Badge, BadgeTone, Button},
-    fonts::Fonts,
+    ActiveLattice as _, Elevation, TextRole, TextRoleStyle as _, components::Button, fonts::Fonts,
 };
 
 use super::{
     card_uses,
-    citation_library::{CitationLibrary, CitationSlot, Health},
+    citation_face::{CitationFace, OpenTitle},
+    citation_library::{CitationLibrary, CitationSlot},
 };
 use crate::{
     ProjectIndex,
-    hover::{HoverCardContext, HoverProvider, HoverTarget, NextCardAction, PreviousCardAction},
+    hover::{
+        CITATION_HOVER_DELAY, HoverCardContext, HoverProvider, HoverTarget, NextCardAction,
+        PreviousCardAction,
+    },
     index::Citation,
     latex::syntax,
 };
@@ -283,11 +282,6 @@ impl RenderOnce for CitationCard {
                 }
             }
         };
-        let heading = if citation.title.is_empty() {
-            citation.key.clone()
-        } else {
-            citation.title.clone()
-        };
         let library = self.library.clone();
         let facts = library
             .as_ref()
@@ -331,33 +325,19 @@ impl RenderOnce for CitationCard {
                 cx,
             )
         });
-        let health = facts.health.clone().map(|(health, title)| {
-            let badge = match health {
-                Health::Verified => Badge::new(t!("Verified by Crossref"))
-                    .tone(BadgeTone::Success)
-                    .icon(Icon::CHECK),
-                Health::Warning(kind) => Badge::new(kind)
-                    .tone(BadgeTone::Warning)
-                    .icon(Icon::TRIANGLE_ALERT),
-            };
-            let tip = title.unwrap_or_default();
-            div()
-                .id("citation-card-health")
-                .min_w_0()
-                .max_w_full()
-                .when(!tip.is_empty(), |fact| fact.tooltip(card_uses::tip(tip)))
-                .child(badge.shrinks())
-        });
-        let (reading, reading_fallbacks) = reading_font(cx);
-        let byline = byline_authors(facts.authors.as_deref().unwrap_or(&citation.authors));
-        // No-break spaces keep the year with the venue's last word.
-        let publication = [citation.venue.as_str(), citation.year.as_str()]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(",\u{a0}");
-        let source = source_label(&citation);
-        let editor_font = cx.lattice().fonts.editor.clone();
+        let face = CitationFace {
+            key: Some(citation.key.clone()),
+            title: citation.title.clone(),
+            authors: facts
+                .authors
+                .clone()
+                .unwrap_or_else(|| citation.authors.clone()),
+            venue: citation.venue.clone(),
+            year: citation.year.clone(),
+            source: source_label(&citation),
+            health: facts.health.clone(),
+            full_text: facts.full_text,
+        };
         // The handles of the actions this card shows, in their order.
         let shown_focus: Vec<FocusHandle> = action_focus
             .iter()
@@ -402,26 +382,13 @@ impl RenderOnce for CitationCard {
                     .detach();
             }
         };
-        let mut title_style = div()
-            .id("citation-card-title")
-            .self_start()
-            .max_w_full()
-            .font_family(reading)
-            .text_size(lattice_ui::tokens::TEXT_TITLE)
-            .line_height(lattice_ui::tokens::LEADING_TITLE)
-            .font_weight(FontWeight::NORMAL)
-            .text_color(palette.text)
-            .line_clamp(4)
-            .cursor_pointer()
-            .hover(|style| style.underline())
-            .on_click(move |event, window, cx| match &open_title {
-                Some(open) => open(event, window, cx),
-                None => goto_title(event, window, cx),
-            })
-            .child(heading);
-        title_style.text_style().font_fallbacks = Some(reading_fallbacks.clone());
-        card_surface(cx)
-            .w(px(360.).min(self.context.max_width))
+        let title: OpenTitle = Box::new(move |event, window, cx| match &open_title {
+            Some(open) => open(event, window, cx),
+            None => goto_title(event, window, cx),
+        });
+        let width = px(360.).min(self.context.max_width);
+        let card = card_surface(cx)
+            .w(width)
             .pt(px(12.))
             .px(px(16.))
             .pb(px(8.))
@@ -437,68 +404,8 @@ impl RenderOnce for CitationCard {
                 .on_action(move |_: &PreviousCardAction, window, cx| {
                     step_focus(&back, -1, window, cx);
                 })
-            })
-            .when(!citation.title.is_empty(), |card| {
-                card.child(
-                    div()
-                        .self_start()
-                        .max_w_full()
-                        .mb(px(4.))
-                        .px(px(6.))
-                        .py(px(1.))
-                        .rounded(px(4.))
-                        .bg(palette.hover)
-                        .text_color(palette.text)
-                        .font_family(editor_font)
-                        .text_size(lattice_ui::tokens::TEXT_MICRO)
-                        .line_height(lattice_ui::tokens::LEADING_MICRO)
-                        .truncate()
-                        .child(citation.key.clone()),
-                )
-            })
-            .child(title_style)
-            .when_some(byline, |card, byline| {
-                card.child(
-                    div()
-                        .mt(px(2.))
-                        .text_role(TextRole::Caption, cx)
-                        .text_color(palette.text_secondary)
-                        .line_clamp(2)
-                        .child(byline),
-                )
-            })
-            .when(!publication.is_empty(), |card| {
-                let (reading, fallbacks) = reading_font(cx);
-                let mut venue = div()
-                    .font_family(reading)
-                    .text_size(lattice_ui::tokens::TEXT_BODY)
-                    .line_height(lattice_ui::tokens::LEADING_SUBTITLE)
-                    .italic()
-                    .text_color(palette.text_secondary)
-                    .line_clamp(2)
-                    .child(publication.clone());
-                venue.text_style().font_fallbacks = Some(fallbacks);
-                card.child(venue)
-            })
-            .when(source.is_some() || health.is_some(), |card| {
-                card.child(
-                    div()
-                        .max_w_full()
-                        .mt(px(8.))
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(4.))
-                        .children(health)
-                        .children(source.map(|source| {
-                            div()
-                                .id("citation-card-source")
-                                .min_w_0()
-                                .max_w_full()
-                                .tooltip(card_uses::tip(source.clone()))
-                                .child(Badge::new(source).shrinks())
-                        })),
-                )
-            })
+            });
+        face.draw(card, width, Some(title), Vec::new(), cx)
             .children(uses)
             .child(
                 // Stretched past the card's padding to its 8px inset.
@@ -573,6 +480,10 @@ pub struct CitationCards {
 }
 
 impl HoverProvider for CitationCards {
+    fn delay(&self) -> Duration {
+        CITATION_HOVER_DELAY
+    }
+
     fn target(&self, text: &BufferSnapshot, offset: usize, cx: &App) -> Option<HoverTarget> {
         let (window, start) = around(text, offset);
         let target = syntax::citation_target(&window, offset - start)?;

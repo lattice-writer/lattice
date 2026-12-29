@@ -4,6 +4,7 @@
 //! citation-health notice (`citation-health.ts`). Only what the bibliography
 //! or bundle records is shown: a missing field yields nothing, never a guess.
 
+use lattice_editor::latex::citation_library::Health;
 use lattice_i18n::t;
 use std::sync::LazyLock;
 
@@ -356,6 +357,18 @@ pub fn health_parts(health: Option<&CitationHealth>) -> Option<(String, String)>
     .collect();
     let detail = lattice_i18n::join_phrases(&parts);
     Some((kind.to_string(), detail))
+}
+
+/// Crossref's word on the paper as a citation card's badge shows it, with its
+/// full explanation: the warning, else that a lookup found none.
+pub fn health_fact(paper: &PaperSummary) -> Option<(Health, Option<String>)> {
+    let health = paper.citation_health.as_ref()?;
+    let fact = match health_parts(Some(health)) {
+        Some((kind, _)) => Health::Warning(kind),
+        None if health.kind == "unknown" => Health::Verified,
+        None => return None,
+    };
+    Some((fact, health_title(Some(health))))
 }
 
 pub fn is_flagged(paper: &PaperSummary) -> bool {

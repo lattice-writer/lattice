@@ -1,18 +1,17 @@
 /** Hover cards for citation keys (also opened from the keyboard), `\ref` labels and `\includegraphics` paths, with a figure preview when one exists. */
 import { closeCompletion, completionStatus } from "@codemirror/autocomplete";
-import { StateEffect, StateField, type Extension } from "@codemirror/state";
+import { Facet, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
   closeHoverTooltips, EditorView, hoverTooltip, showTooltip, type Command, type Rect, type Tooltip,
 } from "@codemirror/view";
 import { msg } from "@lingui/core/macro";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { PaperSummary } from "../../app-types";
-import { comboKeys, comboText } from "../../app/key-combos";
-import { buttonClassName } from "../../components/ui/button-styles";
+import { comboKeys } from "../../app/key-combos";
 import infinityLoaderUrl from "../../components/ui/infinity-loader.svg";
 import { i18n } from "../../i18n";
-import { paperBylineAuthors, paperSourceLabel } from "../../papers/paper-identity";
-import { citationHealthParts, citationHealthTitle } from "../../project/citation-health";
+import {
+  CITATION_HOVER_MS, citationActionBar, copyKeyAction, factIcon, fillCitationFace, gotoEntryAction, openPaperAction,
+  WARNING_ICON, type CardAction,
+} from "../citation-card";
 import { element } from "../dom-utils";
 import { hoverAnchor } from "../hover-anchor";
 import { citationUsesSection } from "./citation-card-uses";
@@ -34,64 +33,6 @@ function createHoverCard(className: string, view: EditorView, minWidth: number):
 export function citationTooltipSpace(bounds: Rect): Rect {
   const inset = 8;
   return { left: bounds.left + inset, right: bounds.right - inset, top: bounds.top + inset, bottom: bounds.bottom - inset };
-}
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/** A 12px Lucide glyph for a fact: a check, or a warning triangle. */
-function factIcon(paths: string[]): SVGSVGElement {
-  const icon = document.createElementNS(SVG_NS, "svg");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("aria-hidden", "true");
-  for (const d of paths) {
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", d);
-    icon.append(path);
-  }
-  return icon;
-}
-
-/** A badge whose words give way to an ellipsis (a DOI can be long); its title keeps them whole. */
-function fact(text: string, tone?: "success" | "warning"): HTMLSpanElement {
-  const badge = element("span", "citation-card-fact");
-  badge.classList.add("ui-badge");
-  badge.dataset.slot = "badge";
-  badge.dataset.tone = tone ?? "neutral";
-  badge.append(element("span", "", text));
-  badge.title = text;
-  return badge;
-}
-
-/**
- * Crossref's word on the entry, from the library paper cited by this key:
- * a correction or retraction as a warning, a lookup that found none as
- * verified. Nothing when the paper was never checked or Crossref was down.
- */
-function healthFact(paper: PaperSummary | undefined): HTMLSpanElement | null {
-  const health = paper?.citationHealth;
-  const title = citationHealthTitle(health);
-  const warning = citationHealthParts(health);
-  let badge: HTMLSpanElement | null = null;
-  if (warning) {
-    badge = fact(warning.kind, "warning");
-    badge.prepend(factIcon(["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"]));
-  } else if (health?.kind === "unknown") {
-    badge = fact(i18n._(msg`Verified by Crossref`), "success");
-    badge.prepend(factIcon(["M20 6 9 17l-5-5"]));
-  }
-  if (badge && title) badge.title = title;
-  return badge;
-}
-
-type CardAction = { label: string; run: (button: HTMLButtonElement) => void | Promise<void>; lead?: boolean };
-
-function cardButton(action: CardAction, keyboard: boolean): HTMLButtonElement {
-  const button = element("button", buttonClassName({ variant: action.lead ? "tinted" : "ghost", size: "compact" }), action.label);
-  button.type = "button";
-  // Opened from the keyboard, the lead action holds focus, so Return runs it.
-  if (action.lead && keyboard) button.append(element("kbd", "", comboText({ key: "Enter" })));
-  button.addEventListener("click", () => void action.run(button));
-  return button;
 }
 
 /**
@@ -126,42 +67,26 @@ function fillCitationEntry(
   host: CitationCardHost,
 ): void {
   const { onOpenCitation } = data;
-  const openPaper: CardAction | undefined = onOpenCitation && data.canOpenCitation?.(citation.key)
-    ? { label: i18n._(msg`Open paper`), lead: true, run: () => { host.close(); onOpenCitation(citation.key, host.target.page); } }
+  const openPaper = onOpenCitation && data.canOpenCitation?.(citation.key)
+    ? openPaperAction(() => { host.close(); onOpenCitation(citation.key, host.target.page); })
     : undefined;
   const { onGotoDefinition } = host;
-  const gotoEntry: CardAction | undefined = onGotoDefinition
-    ? { label: i18n._(msg`Go to entry`), run: () => { host.close(); onGotoDefinition({ kind: "citation", key: citation.key }); } }
+  const gotoEntry = onGotoDefinition
+    ? gotoEntryAction(() => { host.close(); onGotoDefinition({ kind: "citation", key: citation.key }); })
     : undefined;
-  const heading = citation.title || citation.key;
-  dom.setAttribute("role", "group");
-  dom.setAttribute("aria-label", heading);
-  if (citation.title) dom.append(element("span", "citation-card-key", citation.key));
+  const paper = data.papers?.find((item) => item.citationKey?.toLocaleLowerCase() === citation.key.toLocaleLowerCase());
   // The title runs Open paper, or Go to entry when there is no paper to open.
   const titleAction = openPaper ?? gotoEntry;
-  let title: HTMLElement;
-  if (titleAction) {
-    const button = element("button", "citation-card-title", heading);
-    button.type = "button";
-    button.addEventListener("click", () => void titleAction.run(button));
-    title = button;
-  } else title = element("strong", "citation-card-title", heading);
-  title.title = heading;
-  dom.append(title);
-  const paper = data.papers?.find((item) => item.citationKey?.toLocaleLowerCase() === citation.key.toLocaleLowerCase());
-  // The library's author field keeps BibTeX's braces, which mark a corporate author.
-  const authors = paperBylineAuthors({ authors: paper?.authors || citation.authors });
-  if (authors) dom.append(element("span", "citation-card-authors", authors));
-  // No-break spaces keep the year with the venue's last word when the line wraps.
-  const publication = [citation.venue, citation.year].filter(Boolean).join(",\u00a0");
-  if (publication) dom.append(Object.assign(element("em", "citation-card-venue", publication), { title: publication }));
-
-  const facts = element("div", "citation-card-facts");
-  const health = healthFact(paper);
-  if (health) facts.append(health);
-  const source = paperSourceLabel({ arxivId: citation.arxivId ?? "", doi: citation.doi, url: citation.url });
-  if (source) facts.append(fact(source));
-  dom.append(facts);
+  fillCitationFace(dom, {
+    key: citation.key,
+    title: citation.title,
+    // The library's author field keeps BibTeX's braces, which mark a corporate author.
+    authors: paper?.authors || citation.authors,
+    venue: citation.venue,
+    year: citation.year,
+    source: { arxivId: citation.arxivId, doi: citation.doi, url: citation.url },
+    paper,
+  }, titleAction && (() => void titleAction.run(element("button", ""))));
   const { reasons } = host;
   const canOpen = Boolean(onOpenCitation && data.canOpenCitation?.(citation.key));
   if (!host.compact) dom.append(citationUsesSection(view, citation.key, {
@@ -189,20 +114,7 @@ function fillCitationEntry(
       },
     }
     : undefined;
-  const actions: CardAction[] = [openPaper, whyCited, gotoEntry].filter((action) => action !== undefined);
-  const copyLabel = i18n._(msg`Copy key`);
-  actions.push({
-    label: copyLabel,
-    // The card stays, and says so in the button for a moment.
-    run: async (button) => {
-      if (!await writeText(citation.key).then(() => true, () => false)) return;
-      button.textContent = i18n._(msg`Copied`);
-      setTimeout(() => { button.textContent = copyLabel; }, 1600);
-    },
-  });
-  const bar = element("div", "citation-card-actions");
-  bar.append(...actions.map((action) => cardButton(action, host.keyboard)));
-  dom.append(bar);
+  dom.append(citationActionBar([openPaper, whyCited, gotoEntry, copyKeyAction(citation.key)], host.keyboard));
 }
 
 /**
@@ -218,13 +130,14 @@ export function citationKeysCard(
   host: { close: () => void; onGotoDefinition?: (target: DefinitionTarget) => void },
 ): HTMLDivElement {
   const dom = createHoverCard("citation-hover-card", view, 160);
+  const reasons = view.state.facet(citationReasonsContext);
   const several = keys.length > 1;
   if (several) dom.classList.add("hover-card-sections");
   dom.setAttribute("role", "group");
   for (const target of keys) {
     const section = several ? element("div", "hover-card-section") : dom;
     const citation = citationFor(data, target.key);
-    if (citation) fillCitationEntry(section, view, citation, data, { ...host, keyboard: false, target, compact: several });
+    if (citation) fillCitationEntry(section, view, citation, data, { ...host, reasons, keyboard: false, target, compact: several });
     else unresolvedEntry(section, target.key, i18n._(msg`No entry with this key in the project's bibliography.`));
     if (several) dom.append(section);
   }
@@ -239,7 +152,7 @@ export function citationKeysCard(
 function unresolvedEntry(dom: HTMLElement, key: string, reason: string): void {
   dom.append(element("span", "citation-card-key", key));
   const note = element("span", "hover-card-unresolved", reason);
-  note.prepend(factIcon(["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"]));
+  note.prepend(factIcon(WARNING_ICON));
   dom.append(note);
 }
 
@@ -261,13 +174,18 @@ const keyboardCard = StateField.define<Tooltip | null>({
 /** The open file and its citation reasons, which the card lists and edits. */
 export type CitationReasonsContext = { currentPath: string; api: CitationReasonsApi };
 
+/** The editor's reasons context, for the cards Visual mode draws on its chips. */
+export const citationReasonsContext = Facet.define<CitationReasonsContext, CitationReasonsContext | undefined>({
+  combine: (values) => values[0],
+});
+
 /** The card on hover, and the field that holds the one ⌥⌘K opens (see `citationCardAtCursor`). */
 export function citationTooltips(
   live: () => LatexEditorLiveData,
   onGotoDefinition?: (target: DefinitionTarget) => void,
   reasons?: CitationReasonsContext,
 ): Extension {
-  return [keyboardCard, hoverTooltip((view, position, side) => {
+  return [keyboardCard, reasons ? citationReasonsContext.of(reasons) : [], hoverTooltip((view, position, side) => {
     if (coveredByVisual(view.state, position, side)) return null;
     // The suggestion menu and the card would stack over the same key, and
     // the card would vanish as the pointer crossed into the menu.
@@ -289,7 +207,7 @@ export function citationTooltips(
         };
       },
     };
-  }), EditorView.updateListener.of((update) => {
+  }, { hoverTime: CITATION_HOVER_MS }), EditorView.updateListener.of((update) => {
     // Typing into the key under a card opens the menu; the menu takes its place.
     if (completionStatus(update.state) !== null && completionStatus(update.startState) === null) {
       update.view.dispatch({ effects: closeHoverTooltips });
@@ -461,18 +379,16 @@ function fillReferenceEntry(dom: HTMLElement, reference: ReferenceInfo, host: Re
   dom.append(where);
   const { onGotoDefinition } = host;
   if (!onGotoDefinition) return;
-  const goto = cardButton({
+  const bar = citationActionBar([{
     label: i18n._(msg`Go to`),
     lead: true,
     run: () => {
       host.close();
       onGotoDefinition({ kind: "reference", path: reference.path, line: reference.line, label: reference.label });
     },
-  }, false);
+  }]);
   const modifier = comboKeys({ key: "", mod: true })[0];
-  goto.title = i18n._(msg`${modifier}-click the reference to go there directly`);
-  const bar = element("div", "citation-card-actions");
-  bar.append(goto);
+  bar.querySelector("button")!.title = i18n._(msg`${modifier}-click the reference to go there directly`);
   dom.append(bar);
 }
 

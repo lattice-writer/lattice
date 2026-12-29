@@ -28,7 +28,7 @@ use language::BufferSnapshot;
 use lattice_core::project::{EditorComment, citation_sites};
 use lattice_editor::{
     index::ProjectIndex,
-    latex::citation_library::{CitationLibrary, CitationUse, Health, PaperFacts},
+    latex::citation_library::{CitationLibrary, CitationUse, PaperFacts},
 };
 
 use super::EditorPanel;
@@ -272,21 +272,13 @@ impl CitationLibrary for PanelCitations {
         let papers = papers.read(cx);
         let paper = papers.paper_for_key(key);
         let source = self.source_of(key, cx);
-        let health = paper.and_then(|paper| {
-            let health = paper.citation_health.as_ref()?;
-            let fact = match model::health_parts(Some(health)) {
-                Some((kind, _)) => Health::Warning(kind),
-                None if health.kind == "unknown" => Health::Verified,
-                None => return None,
-            };
-            Some((fact, model::health_title(Some(health))))
-        });
         PaperFacts {
             can_open: papers.can_open_citation(key, source.as_deref()),
             authors: paper
                 .map(|paper| paper.authors.clone())
                 .filter(|authors| !authors.trim().is_empty()),
-            health,
+            health: paper.and_then(model::health_fact),
+            full_text: paper.map(|paper| paper.has_full_text),
         }
     }
 

@@ -23,6 +23,7 @@ import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
+import { CITATION_HOVER_MS } from "../../../citation-card";
 import { openMarkdownLink, projectAssetMarkdownHref, resolveProjectLink } from "../../markdown-link-routing";
 import { parsePaperLinkPath } from "../../../../papers/paper-link";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
@@ -307,7 +308,6 @@ function CitationEditor({ editor, host, at }: { editor: Editor; host: ChromeHost
 }
 
 const DWELL_MS = 300;
-const CITATION_DWELL_MS = 150;
 const GRACE_MS = 150;
 const CITATION_GRACE_MS = 300;
 
@@ -333,7 +333,7 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
       const citation = anchor.hasAttribute("data-lattice-citation");
       pending.open = setTimeout(() => {
         setHovered({ anchor, href: anchor.getAttribute("href") ?? "", citation });
-      }, citation ? CITATION_DWELL_MS : DWELL_MS);
+      }, citation ? CITATION_HOVER_MS : DWELL_MS);
     };
     const onOut = (event: MouseEvent) => {
       const anchor = (event.target as Element | null)?.closest?.("a[href]");

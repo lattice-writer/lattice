@@ -10,8 +10,9 @@
  */
 import { Facet, type EditorState, type Extension } from "@codemirror/state";
 import { closeHoverTooltips, EditorView, hoverTooltip, type Tooltip } from "@codemirror/view";
+import { CITATION_HOVER_MS } from "../../citation-card";
 import { hoverAnchor } from "../../hover-anchor";
-import { citationKeysCard, referenceKeysCard } from "../latex-hover-cards";
+import { citationKeysCard, citationReasonsContext, referenceKeysCard } from "../latex-hover-cards";
 import { citationHoverTarget } from "../latex-symbols";
 import { visualDrawnAt, type LatexVisualHost } from "../latex-visual-switch";
 import type { DefinitionTarget } from "../latex-text";
@@ -91,11 +92,16 @@ export function chipUnderPointer(state: EditorState, position: number, side: -1 
   return null;
 }
 
-/** The hover card for the chip under the pointer: what its keys name, a section per key. */
-export function chipHoverSource(host: LatexVisualHost) {
+/**
+ * The hover card for the chip under the pointer: what its keys name, a section
+ * per key. `kind` narrows it to citations or references, which wait differently.
+ */
+export function chipHoverSource(host: LatexVisualHost, kind?: Chip["kind"]) {
   return (view: EditorView, position: number, side: -1 | 1): Tooltip | null => {
     const chip = chipUnderPointer(view.state, position, side);
-    if (!chip) return null;
+    if (!chip || (kind && chip.kind !== kind)) return null;
+    // "Why cited" is open on a key: the card stays away meanwhile.
+    if (chip.kind === "citation" && view.state.facet(citationReasonsContext)?.api.editing(view.state)) return null;
     return {
       pos: chip.from,
       end: chip.to,
@@ -131,7 +137,8 @@ export function visualChipNavigation(drawn: (state: EditorState) => DrawnState |
       const value = drawn(state);
       return value ? chipAt(value, position, side) : null;
     }),
-    hoverTooltip(chipHoverSource(host)),
+    hoverTooltip(chipHoverSource(host, "citation"), { hoverTime: CITATION_HOVER_MS }),
+    hoverTooltip(chipHoverSource(host, "reference")),
     visualDrawnAt.of((state, position, side) => {
       const value = drawn(state);
       return Boolean(value && drawnRangeAt(value.replacements, position, side));

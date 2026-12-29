@@ -37,6 +37,9 @@ pub struct PaperFacts {
     pub authors: Option<String>,
     /// Crossref's word, and its full explanation for the badge's tip.
     pub health: Option<(Health, Option<String>)>,
+    /// Whether the library has the paper's full text; `None` when it does
+    /// not list the paper.
+    pub full_text: Option<bool>,
 }
 
 /// One occurrence of the key, as its row in "Cited N× here" shows it

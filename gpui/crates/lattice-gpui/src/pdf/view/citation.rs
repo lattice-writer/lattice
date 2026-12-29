@@ -21,20 +21,22 @@ use std::{collections::HashMap, rc::Rc};
 use futures::channel::oneshot;
 
 use gpui::{
-    AnyElement, App, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div, point, px,
 };
 use lattice_core::pdf_citation::{Glyph, Landing, PageGlyphs, Stop, add_seed, cited_entry};
-use lattice_editor::latex::cards::{byline_authors, card_surface, reading_font};
+use lattice_editor::hover::CITATION_HOVER_DELAY;
+use lattice_editor::latex::{
+    cards::{card_surface, reading_font},
+    citation_face::{CitationFace, OpenTitle},
+    citation_library::Health,
+};
 use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, components::Button};
 
 use super::*;
 use crate::pdf::{citation_keys, text::Link, text::PageText};
 
-/// How long the pointer rests on a citation before its card opens.
-const OPEN_AFTER: Duration = Duration::from_millis(150);
 /// How long the pointer may be off the link and the card before it closes.
 const CLOSE_AFTER: Duration = Duration::from_millis(180);
 const CARD_WIDTH: Pixels = px(360.);
@@ -50,6 +52,10 @@ pub struct CitedWork {
     pub authors: String,
     pub venue: String,
     pub year: String,
+    /// The entry's arXiv id, else its DOI, else its site, as a badge.
+    pub source: Option<String>,
+    /// Crossref's word on the library's paper, and its full explanation.
+    pub health: Option<(Health, Option<String>)>,
     /// Whether the library has its full text; `None` when the library does
     /// not list it.
     pub full_text: Option<bool>,
@@ -96,7 +102,7 @@ struct Target {
 
 #[derive(Default)]
 pub(in crate::pdf) struct CitationHover {
-    /// The link the pointer is on, waiting out [`OPEN_AFTER`].
+    /// The link the pointer is on, waiting out [`CITATION_HOVER_DELAY`].
     pending: Option<(Target, Task<()>)>,
     /// The card shown: its link, what it says, and the scroll it was opened
     /// at (a scroll or zoom takes it away).
@@ -253,7 +259,7 @@ impl PdfView {
             None => self.read_entry(target, cx),
         };
         // The pages are read while the pointer rests, not after.
-        let rest = cx.background_executor().timer(OPEN_AFTER);
+        let rest = cx.background_executor().timer(CITATION_HOVER_DELAY);
         let task = cx.spawn(async move |this, cx| {
             let entry = match reading {
                 Some(reading) => reading.await,
@@ -404,16 +410,18 @@ impl PdfView {
                 opens: Some(opens), ..
             }) => {
                 let (view, opens) = (view.clone(), opens.clone());
-                Some(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                    view.update(cx, |this, cx| {
-                        this.dismiss_citation(cx);
-                        cx.emit(match &opens {
-                            OpensWork::Citation(key) => PdfViewEvent::OpenCitation(key.clone()),
-                            OpensWork::Paper(key) => PdfViewEvent::OpenPaper(key.clone()),
-                        });
-                    })
-                    .ok();
-                })
+                Some(
+                    Box::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+                        view.update(cx, |this, cx| {
+                            this.dismiss_citation(cx);
+                            cx.emit(match &opens {
+                                OpensWork::Citation(key) => PdfViewEvent::OpenCitation(key.clone()),
+                                OpensWork::Paper(key) => PdfViewEvent::OpenPaper(key.clone()),
+                            });
+                        })
+                        .ok();
+                    }) as OpenTitle,
+                )
             }
             _ => None,
         };
@@ -520,21 +528,19 @@ fn glyphs(text: &PageText) -> Vec<Glyph> {
         .collect()
 }
 
-/// The card's face: a paper's key, title (opening it through `open` when
-/// given), authors, venue and year and whether its full text is here; or the
-/// reference list's entry, with `add`; and the way to the list.
+/// The card: a paper as every citation card shows it ([`CitationFace`]),
+/// its title opening it through `open` when given; or the reference list's
+/// entry, with `add`; and the way to the list.
 fn citation_card(
     content: &CitationContent,
-    open: Option<impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static>,
+    open: Option<OpenTitle>,
     add: Option<Button>,
     references: Button,
     window_width: Pixels,
     cx: &App,
 ) -> AnyElement {
     let palette = cx.palette().clone();
-    let secondary: Hsla = palette.text_secondary;
     let width = card_width(window_width);
-    let (reading, fallbacks) = reading_font(cx);
     let card = card_surface(cx)
         .w(width)
         .items_start()
@@ -542,8 +548,13 @@ fn citation_card(
         .px(px(16.))
         .pb(px(8.))
         .text_role(TextRole::Body, cx);
-    let (card, full_text) = match content {
+    let buttons = add
+        .into_iter()
+        .chain([references])
+        .map(IntoElement::into_any_element);
+    match content {
         CitationContent::Entry(entry) => {
+            let (reading, fallbacks) = reading_font(cx);
             let mut words = div()
                 .max_w_full()
                 .font_family(reading)
@@ -553,125 +564,28 @@ fn citation_card(
                 .line_clamp(8)
                 .child(entry.clone());
             words.text_style().font_fallbacks = Some(fallbacks);
-            (card.child(words), None)
-        }
-        CitationContent::Work(work) => {
-            let heading = if work.title.is_empty() {
-                work.key.clone().unwrap_or_default()
-            } else {
-                work.title.clone()
-            };
-            // A card this narrow steps its title down to the reading size.
-            let (size, leading) = if width - px(32.) <= px(260.) {
-                (
-                    lattice_ui::tokens::TEXT_TYPESET,
-                    lattice_ui::tokens::LEADING_BODY,
-                )
-            } else {
-                (
-                    lattice_ui::tokens::TEXT_TITLE,
-                    lattice_ui::tokens::LEADING_TITLE,
-                )
-            };
-            let mut title = div()
-                .id("pdf-citation-card-title")
-                .max_w_full()
-                .font_family(reading.clone())
-                .text_size(size)
-                .line_height(leading)
-                .font_weight(FontWeight::NORMAL)
-                .text_color(palette.text)
-                .line_clamp(4)
-                .child(heading);
-            title.text_style().font_fallbacks = Some(fallbacks.clone());
-            let title = match open {
-                Some(open) => title
-                    .cursor_pointer()
-                    .hover(|style| style.underline())
-                    .on_click(open)
-                    .into_any_element(),
-                None => title.into_any_element(),
-            };
-            // No-break spaces keep the year with the venue's last word.
-            let publication = [work.venue.as_str(), work.year.as_str()]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(",\u{a0}");
-            let card = card
-                .when_some(work.key.clone(), |card, key| {
-                    card.child(
-                        div()
-                            .max_w_full()
-                            .mb(px(4.))
-                            .px(px(6.))
-                            .py(px(1.))
-                            .rounded(px(4.))
-                            .bg(palette.hover)
-                            .text_color(palette.text)
-                            .font_family(cx.lattice().fonts.editor.clone())
-                            .text_size(lattice_ui::tokens::TEXT_MICRO)
-                            .line_height(lattice_ui::tokens::LEADING_MICRO)
-                            .truncate()
-                            .child(key),
-                    )
-                })
-                .child(title)
-                .when_some(byline_authors(&work.authors), |card, byline| {
-                    card.child(
-                        div()
-                            .mt(px(2.))
-                            .text_role(TextRole::Caption, cx)
-                            .text_color(secondary)
-                            .line_clamp(2)
-                            .child(byline),
-                    )
-                })
-                .when(!publication.is_empty(), |card| {
-                    let mut venue = div()
-                        .font_family(reading)
-                        .text_size(lattice_ui::tokens::TEXT_BODY)
-                        .line_height(lattice_ui::tokens::LEADING_SUBTITLE)
-                        .italic()
-                        .text_color(secondary)
-                        .line_clamp(2)
-                        .child(publication);
-                    venue.text_style().font_fallbacks = Some(fallbacks);
-                    card.child(venue)
-                });
-            (card, work.full_text)
-        }
-    };
-    let status = full_text.map(|full_text| {
-        if full_text {
-            t!("Full text in Papers")
-        } else {
-            t!("No full text")
-        }
-    });
-    card.child(
-        div()
-            .w_full()
-            .mt(px(6.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(8.))
-            .child(
+            card.child(words).child(
                 div()
-                    .text_role(TextRole::Caption, cx)
-                    .text_color(secondary)
-                    .children(status),
-            )
-            .child(
-                div()
+                    .w_full()
+                    .mt(px(6.))
                     .flex()
-                    .items_center()
+                    .justify_end()
                     .gap(px(4.))
-                    .children(add)
-                    .child(references),
-            ),
-    )
+                    .children(buttons),
+            )
+        }
+        CitationContent::Work(work) => CitationFace {
+            key: work.key.clone(),
+            title: work.title.clone(),
+            authors: work.authors.clone(),
+            venue: work.venue.clone(),
+            year: work.year.clone(),
+            source: work.source.clone(),
+            health: work.health.clone(),
+            full_text: work.full_text,
+        }
+        .draw(card, width, open, buttons.collect(), cx),
+    }
     .into_any_element()
 }
 
