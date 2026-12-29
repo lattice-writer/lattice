@@ -24,6 +24,8 @@ export type SerializeOptions = {
   paperSpans?: boolean;
   /** False writes lists spaced by their `spread` alone, for a run the authored blank lines no longer read back from. */
   authoredSpacing?: boolean;
+  /** An edited component's body with its unchanged blocks in their own bytes, or null where it cannot be written so. */
+  keptBody?: (component: PmNode) => string | null;
 };
 
 const styled = (node: MdNode, style: LatticeNodeStyle): MdNode => ({ ...node, data: { lattice: style } });
@@ -150,7 +152,8 @@ function formulaSource(attrs: Record<string, unknown>, tex: string): string | un
 /**
  * A component as one flow node for the `latticeComponent` handler: the exact
  * opening tag while its properties are unchanged, the exact body while its
- * meaning is unchanged, and the exact legacy fence while nothing changed.
+ * meaning is unchanged, and the exact legacy fence while nothing changed. An
+ * edited body keeps the bytes of the blocks the edit left alone (`keptBody`).
  */
 function component(node: PmNode, options: SerializeOptions): MdNode {
   const attrs = node.attrs as Record<string, unknown>;
@@ -162,7 +165,8 @@ function component(node: PmNode, options: SerializeOptions): MdNode {
   const openTag = propsUnchanged && typeof attrs.openTag === "string" ? attrs.openTag : writeOpenTag(name, props);
   const closeTag = typeof attrs.closeTag === "string" ? attrs.closeTag : `</${name}>`;
   const inner = typeof attrs.inner === "string" ? attrs.inner : null;
-  if (bodyUnchanged && inner != null) return { type: "latticeComponent", open: openTag, close: closeTag, inner };
+  const kept = bodyUnchanged ? inner : options.keptBody?.(node) ?? null;
+  if (kept != null) return { type: "latticeComponent", open: openTag, close: closeTag, inner: kept };
   const lead = inner?.match(/^[ \t]*\n(?:[ \t]*\n)?/)?.[0] ?? "\n\n";
   const trail = inner?.match(/\n(?:[ \t]*\n)?[ \t]*$/)?.[0] ?? "\n\n";
   return { type: "latticeComponent", open: openTag, close: closeTag, lead, trail, children: blocks(node.children, options) };

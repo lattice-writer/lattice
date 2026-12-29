@@ -44,6 +44,8 @@ function place(placed: Map<PmNode, Placed>, lines: readonly Line[], node: PmNode
 /** The prefix a child of `container` takes on its lines; `sibling` is one already there. */
 function childPrefix(placed: Map<PmNode, Placed>, lines: readonly Line[], container: PmNode | null, sibling: PmNode): string | null {
   if (!container) return "";
+  // A component's tags are not placed: its body's blocks take the prefix of one already there.
+  if (container.type.name === "latticeComponent") return blank(placed.get(sibling)!.prefix);
   const own = placed.get(container);
   if (!own) return null;
   if (isList(container)) return blank(placed.get(sibling)?.prefix ?? own.prefix);
@@ -223,6 +225,10 @@ export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generat
     line += entry.gapBefore.split("\n").length - 1;
     const syntax = parseMarkdownTree(entry.source).children as unknown as Syntax[];
     if (syntax.length === 1) place(placed, lines, entry.node, syntax[0]!, line, null);
+    // A component reads as its two tags with its body's blocks between them.
+    else if (entry.node.type.name === "latticeComponent" && syntax.length === entry.node.childCount + 2) {
+      entry.node.forEach((child, _offset, index) => place(placed, lines, child, syntax[index + 1]!, line, entry.node));
+    }
     line += entry.source.split("\n").length - 1;
   }
   for (const [node, own] of placed) if (isItem(node)) lines[own.first]!.item = node;

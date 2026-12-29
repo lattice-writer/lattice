@@ -246,7 +246,9 @@ here, with the requirement it rests on.
   than a string, number, `true` or `false` stays source, and so does any tag
   the reader cannot fully account for. The body between the tags is read as
   Markdown. The opening tag keeps its bytes while its properties are
-  unchanged, and the body keeps its bytes while its meaning is unchanged. An
+  unchanged, and the body keeps its bytes while its meaning is unchanged. In
+  an edited body every block the edit left alone keeps its own bytes, also
+  when it is moved or copied, as does an HTML `<details>` block's body. An
   edited body keeps the authored whitespace next to the tags, and a new
   component gets blank lines (the R-FMT-2 form). Callout types map to five
   tones: note (also info and default), tip (success), important, warning,

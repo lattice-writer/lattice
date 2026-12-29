@@ -458,14 +458,46 @@ function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Sche
   }
 }
 
+/**
+ * The body of an edited component, serialized like a document of its own
+ * against the blocks its source holds now. The component's `inner` attribute
+ * is not that source: the editor's node keeps the one it was opened with.
+ */
+function spliceBody(component: PmNode, baseline: MarkdownBaseline): string | null {
+  // The component it was read from: of its name, the one holding the most of its blocks. The very nodes count
+  // before equal ones, so of two bodies that mean the same each is written back from its own.
+  let from: BaselineEntry | null = null;
+  let best = -1;
+  for (const entry of baseline.entries) {
+    const { node } = entry;
+    if (node.type.name !== "latticeComponent" || node.attrs.name !== component.attrs.name) continue;
+    const same = component.children.filter((child) => node.children.includes(child)).length;
+    const equal = component.children.filter((child) => node.children.some((other) => other.eq(child))).length;
+    const score = same * (component.childCount + 1) + equal;
+    if (score > best) [from, best] = [entry, score];
+  }
+  if (!from) return null;
+  const { source } = from as BaselineEntry;
+  const schema = component.type.schema;
+  const context = definitionContext(baseline.labels);
+  const inner: unknown = parseBlocks(source, schema, context, false, baseline.options).entries[0]?.node.attrs.inner;
+  if (typeof inner !== "string") return null;
+  const body = parseBlocks(inner, schema, context, false, baseline.options);
+  const written = serializeMarkdown(schema.topNodeType.create(null, component.content), {
+    envelope: { bom: false, crlf: false }, options: baseline.options, entries: body.entries, trailing: body.trailing, labels: baseline.labels,
+  });
+  return written.verified ? written.text : null;
+}
+
 function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean) {
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
-  // Authored blank lines first; an edit can leave two blocks that only read apart with one between them.
-  for (const [mode, authoredSpacing] of [["literal", true], ["literal", false], ["safe", false]] as const) {
+  const keptBody = (component: PmNode) => spliceBody(component, baseline);
+  // Component bodies spliced from their own bytes first; then authored blank lines, which an edit can leave too few of.
+  for (const [mode, authoredSpacing, splice] of [["literal", true, true], ["literal", true, false], ["literal", false, false], ["safe", false, false]] as const) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
-    const tree = documentToMarkdownTree(nodes, { ...baseline.options, authoredSpacing }) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
+    const tree = documentToMarkdownTree(nodes, { ...baseline.options, authoredSpacing, keptBody: splice ? keptBody : undefined }) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
     const text = stringifyMarkdownTree(tree, mode);
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);
     // The run's bytes are exactly its entries: no leading or trailing gap.
