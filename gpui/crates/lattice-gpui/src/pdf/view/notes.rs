@@ -6,8 +6,8 @@
 //! the PDF is drawn on the page it was made on; one made in a .tex file
 //! where SyncTeX puts its first line in the last build
 //! (`annotation_place.rs`). Resting the pointer on a highlight or its pin
-//! lights it; a click opens its comment card, the source editor's, with
-//! Resolve and Reply; Escape or a click elsewhere closes it.
+//! lights it and, after a rest, shows its comment card, the source editor's;
+//! a click keeps the card open until Escape or a click elsewhere.
 //!
 //! Each note is placed again whenever the PDF is read anew (a rebuild moves
 //! the words its marks cover), off the main thread: a note keeps its last
@@ -26,9 +26,10 @@ use super::{hover_card::CardBounds, *};
 use crate::{
     annotations::{
         AnnotationRequest,
-        card::{self, CardEvent, PIN},
+        card::{self, CardEvent, CardReply, GUTTER_PIN as PIN},
         colors,
         model::{self, Status},
+        store,
     },
     pdf::{
         annotation_place::{self, Band, MarkPlace, MarkReader, Side, SyncBox},
@@ -141,6 +142,8 @@ pub(in crate::pdf) struct NoteMarks {
     hovered: Option<String>,
     card: Option<String>,
     card_bounds: CardBounds,
+    /// The reply being written in a note's card.
+    reply: Option<CardReply>,
     /// Whether the project has local (numbered) notes, resolved ones too.
     numbered: bool,
     /// Counts the notes handed over, so a new list is placed again.
@@ -425,6 +428,9 @@ impl PdfView {
     ) -> bool {
         let under = self.note_at(position);
         let took = under.is_some();
+        if took {
+            self.drop_note_preview();
+        }
         if self.notes.card != under {
             self.notes.card = under;
             cx.notify();
@@ -548,15 +554,14 @@ impl PdfView {
                 (first.y + first.height) * size.1,
             ),
         )?;
-        let on = self.note_card_action(cx);
         let content = div()
             .id("pdf-note-card")
             .occlude()
             .child(card::comment_card(
                 &[note],
-                on,
+                self.note_card_action(cx),
                 px(320.),
-                &Default::default(),
+                &self.note_card_parts(),
                 cx,
             ));
         let painted = self.notes.card_bounds.clone();
@@ -564,27 +569,62 @@ impl PdfView {
         Some(self.hover_card(id, about, px(320.), painted, content, window, cx))
     }
 
-    /// What a note's card asks (Resolve, Reply) goes to the host, and the
-    /// card closes.
+    /// What a PDF's note card draws beyond the note: the reply being written.
+    pub(in crate::pdf) fn note_card_parts(&self) -> card::CardParts {
+        card::CardParts {
+            reply: self
+                .notes
+                .reply
+                .as_ref()
+                .map(|reply| (reply.id.clone(), reply.field.clone())),
+            ..Default::default()
+        }
+    }
+
+    /// What a note's card asks: a reply is written in the card, which stays;
+    /// anything else goes to the host, and the card closes.
     pub(in crate::pdf) fn note_card_action(&self, cx: &mut Context<Self>) -> card::CardAction {
         let view = cx.entity().downgrade();
-        std::rc::Rc::new(move |event, _, cx| {
-            let request = match event {
-                CardEvent::Resolve(id) => AnnotationRequest::Resolve(id),
-                CardEvent::Reply(id) => AnnotationRequest::Reply(id),
-                CardEvent::Share(id) => AnnotationRequest::ShareToOverleaf(id),
-                CardEvent::SendToProgram(id, program) => {
-                    AnnotationRequest::SendToProgram(id, program)
-                }
-                CardEvent::TakeBack(id) => AnnotationRequest::TakeBack(id),
-            };
+        std::rc::Rc::new(move |event, window, cx| {
             view.update(cx, |this, cx| {
+                let request = match event {
+                    CardEvent::Reply(id) => return this.reply_in_note_card(id, window, cx),
+                    CardEvent::Resolve(id) => AnnotationRequest::Resolve(id),
+                    CardEvent::Open(id) => AnnotationRequest::Open(id),
+                    CardEvent::Share(id) => AnnotationRequest::ShareToOverleaf(id),
+                    CardEvent::SendToProgram(id, program) => {
+                        AnnotationRequest::SendToProgram(id, program)
+                    }
+                    CardEvent::TakeBack(id) => AnnotationRequest::TakeBack(id),
+                };
                 this.notes.card = None;
+                this.drop_note_preview();
                 cx.emit(PdfViewEvent::Annotation(request));
                 cx.notify();
             })
             .ok();
         })
+    }
+
+    /// Open a reply field in `id`'s card and keep the card open over it.
+    fn reply_in_note_card(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.notes.reply.as_ref().is_none_or(|reply| reply.id != id) {
+            let reply = CardReply::new(id.clone(), window, cx, |this: &mut Self, id, body, cx| {
+                let Some(root) = this.notes.source.as_ref().map(|source| source.root.clone())
+                else {
+                    return;
+                };
+                let author = store::author(&root, cx);
+                store::store(cx).update(cx, |store, cx| store.reply(&root, id, body, &author, cx));
+            });
+            self.notes.reply = Some(reply);
+        }
+        if let Some(reply) = &self.notes.reply {
+            reply.field.update(cx, |field, cx| field.focus(window, cx));
+        }
+        self.drop_note_preview();
+        self.notes.card = Some(id);
+        cx.notify();
     }
 
     /// The notes drawn on the pages with where, in reading order: by page,

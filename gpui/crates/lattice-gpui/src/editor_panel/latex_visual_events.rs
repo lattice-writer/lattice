@@ -185,13 +185,7 @@ impl EditorPanel {
             }
             LatexEvent::SaveReason(reason) => self.save_visual_reason((**reason).clone(), cx),
             LatexEvent::DeleteReason(id) => self.delete_visual_reason(id, cx),
-            LatexEvent::ReplyAnnotation { id, body } => {
-                let root = self.project_root(cx);
-                let author = store::author(&root, cx);
-                store::store(cx).update(cx, |store, cx| {
-                    store.reply(&root, id, body, &author, cx);
-                });
-            }
+            LatexEvent::ReplyAnnotation { id, body } => self.reply_from_page(id, body, cx),
         }
     }
 

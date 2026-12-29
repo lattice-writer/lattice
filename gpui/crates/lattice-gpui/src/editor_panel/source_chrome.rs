@@ -175,12 +175,14 @@ impl EditorPanel {
                     }
                 },
             ))
-            // A press on an annotation's pin opens its note.
-            .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                if this.annotation_pin_pressed(event.position, cx) {
-                    cx.stop_propagation();
-                }
-            }))
+            // A press on an annotation's pin opens its card.
+            .capture_any_mouse_down(cx.listener(
+                |this, event: &gpui::MouseDownEvent, window, cx| {
+                    if this.annotation_pin_pressed(event.position, window, cx) {
+                        cx.stop_propagation();
+                    }
+                },
+            ))
             // The selection toolbar waits while a selection is dragged out
             // (it hears the pointer come up anywhere in the window).
             .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {

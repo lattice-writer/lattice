@@ -116,6 +116,7 @@ impl PdfView {
         // The column's cards act for themselves.
         if !self.viewport.contains(&event.position)
             && !self.on_note_card(event.position)
+            && !self.on_note_preview(event.position)
             && !self.on_column(event.position)
         {
             self.close_note_card(cx);
@@ -138,7 +139,10 @@ impl PdfView {
         if !self.viewport.contains(&event.position) && !self.in_compound_bridge(event.position) {
             self.leave_compound(cx);
         }
-        if !self.viewport.contains(&event.position) && !self.on_column(event.position) {
+        if !self.viewport.contains(&event.position)
+            && !self.on_column(event.position)
+            && !self.on_note_preview(event.position)
+        {
             self.leave_notes(cx);
         }
     }

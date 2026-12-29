@@ -12411,6 +12411,10 @@ msgstr "Open source page — no downloadable full text found"
 msgid "Open the {0} website"
 msgstr "Open the {0} website"
 
+#: src/editor/comments/comment-card.tsx
+msgid "Open the Annotations panel"
+msgstr "Open the Annotations panel"
+
 #: src/overleaf/use-overleaf-track-changes.ts
 msgid "Open the document this suggestion is in first."
 msgstr "Open the document this suggestion is in first."

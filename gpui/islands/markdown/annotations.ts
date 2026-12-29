@@ -1,15 +1,17 @@
 /**
  * The project's local annotations on the file, which the visual editor marks as the source editor does: each
- * open note's passage in its status colour, its numbered pin before it, its card on hover. A press on a pin
- * opens the note in the Annotations panel, as the source's gutter pin does; a click in the passage only places
+ * open note's passage in its status colour, its numbered pin in the left margin, its card on hover or on a
+ * press on the pin, which resolves, replies or opens the Annotations panel. A click in the passage only places
  * the caret, so the passage is edited as any text.
  *
  * A selection is annotated in the page itself, since the app cannot draw over it: the selection toolbar's
  * Annotate, or the app's Annotate selection, opens the source's note form there (`useAnnotationComposer`).
  *
- * Host to page (`markdown_host.rs`): `doc:open`'s `annotations`, then `md:annotations { comments }` whenever
- * they change; `md:annotate-selection`, the app's Annotate selection. Page to host: `md:open-annotation { id }`,
- * a pin pressed; `md:annotate (request) { from, to, quote, body, intent, revise } → saved`, a note to add.
+ * Host to page (`markdown_host.rs`): `doc:open`'s `annotations`, then `md:annotations { comments, author }`
+ * whenever they change; `md:annotate-selection`, the app's Annotate selection. Page to host, from a card:
+ * `md:open-annotation { id }`,
+ * `md:resolve-annotation { id }`, `md:reply-annotation { id, body }`; `md:annotate (request) { from, to, quote, body,
+ * intent, revise } → saved`, a note to add.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
@@ -22,6 +24,8 @@ import { host } from "../shared/host";
 /** The file's annotations when it has none, one array so typing keeps it. */
 const NO_ANNOTATIONS: EditorComment[] = [];
 
+type Annotations = { comments: EditorComment[]; author: { id: string; name: string } };
+
 /**
  * The file's annotations in the body the editor renders, from `start` on, as the canvas rebases its comments
  * (`markdownVisualComments`): one in the front matter, which the editor never shows, is left out. The editor
@@ -29,27 +33,39 @@ const NO_ANNOTATIONS: EditorComment[] = [];
  * (`resolveCommentAnchor`), as the source does. Keyed on the front matter's end, not the text, as the
  * suggestions are (`overleaf.ts`).
  *
+ * Returns the editor's props for them: the comments and what their cards do.
+ *
  * Call it before the effect that tells the host the page is ready (`bridge.ready()`): effects run in the order
  * they are declared, so this hook's listeners are in place for the first `doc:open`.
  */
-export function useAnnotations(start: number): EditorComment[] {
-  const [annotations, setAnnotations] = useState(NO_ANNOTATIONS);
+export function useAnnotations(start: number) {
+  const [annotations, setAnnotations] = useState<Annotations>({ comments: NO_ANNOTATIONS, author: { id: "", name: "" } });
   useEffect(() => {
     const bridge = host();
-    const take = (comments: EditorComment[] | undefined) => setAnnotations(comments?.length ? comments : NO_ANNOTATIONS);
+    const take = (sent: Annotations | undefined) => setAnnotations({
+      comments: sent?.comments.length ? sent.comments : NO_ANNOTATIONS,
+      author: sent?.author ?? { id: "", name: "" },
+    });
     const stops = [
-      bridge.on("doc:open", (payload) => take((payload as { annotations?: EditorComment[] }).annotations)),
-      bridge.on("md:annotations", (payload) => take((payload as { comments?: EditorComment[] }).comments)),
+      bridge.on("doc:open", (payload) => take((payload as { annotations?: Annotations }).annotations)),
+      bridge.on("md:annotations", (payload) => take(payload as Annotations)),
     ];
     return () => { for (const stop of stops) stop(); };
   }, []);
-  return useMemo(() => {
-    if (annotations.length === 0) return NO_ANNOTATIONS;
-    return rangesWithinPreview(annotations, start, Number.POSITIVE_INFINITY);
-  }, [annotations, start]);
+  const { comments, author } = annotations;
+  const rebased = useMemo(() => {
+    if (comments.length === 0) return NO_ANNOTATIONS;
+    return rangesWithinPreview(comments, start, Number.POSITIVE_INFINITY);
+  }, [comments, start]);
+  const commentActions = useMemo<NonNullable<VisualMarkdownEditorProps["commentActions"]>>(() => ({
+    author,
+    onResolve: (id) => host().post("md:resolve-annotation", { id }),
+    onReply: (id, body) => host().post("md:reply-annotation", { id, body }),
+  }), [author]);
+  return { editorComments: rebased, commentActions, onOpenAnnotation: openAnnotation };
 }
 
-export const openAnnotation = (id: string) => host().post("md:open-annotation", { id });
+const openAnnotation = (id: string) => host().post("md:open-annotation", { id });
 
 /**
  * The visual editor's Annotate for the file at `path` (whose whole text `source` holds): the source's note

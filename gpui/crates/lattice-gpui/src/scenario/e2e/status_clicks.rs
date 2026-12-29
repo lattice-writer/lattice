@@ -19,7 +19,7 @@ use serde_json::json;
 
 use super::Steps;
 use crate::{
-    annotations::{AnnotationRequest, model, store},
+    annotations::{model, store},
     scenario::Run,
 };
 
@@ -142,15 +142,13 @@ impl Run {
         Ok(())
     }
 
-    /// Reply… on note `id`, which opens the Annotations panel with its reply
-    /// field focused, then the reply sent, which drops the field; whether
-    /// the reply was sent, and whether focus then left the shell's drawn
-    /// tree, as it does in the app.
+    /// The panel's Reply… on note `id`, which opens the Annotations panel
+    /// with its reply field focused, then the reply sent, which drops the
+    /// field; whether the reply was sent, and whether focus then left the
+    /// shell's drawn tree, as it does in the app.
     async fn leave_focus_on_sent_reply(&self, cx: &mut AsyncApp, id: &str) -> Result<(bool, bool)> {
         self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.on_annotation_request(&AnnotationRequest::Reply(id.to_string()), window, cx)
-            })
+            shell.update(cx, |shell, cx| shell.reply_in_panel(id, window, cx))
         })?;
         let shell = self.shell.clone();
         let window = self.window;

@@ -183,6 +183,10 @@ impl EditorPanel {
             MarkdownEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
                 AnnotationRequest::Open(id.clone()),
             )),
+            MarkdownEvent::ResolveAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
+                AnnotationRequest::Resolve(id.clone()),
+            )),
+            MarkdownEvent::ReplyAnnotation { id, body } => self.reply_from_page(id, body, cx),
             MarkdownEvent::Annotate(note) => self.save_preview_note(document, note, cx),
             MarkdownEvent::Review { id, action } => {
                 self.visual_review_action(id, action.clone(), cx)

@@ -39,7 +39,7 @@
  *   md:papers         { papers }        the library's papers, for the `@` menu and a paper's drop
  *   md:paper-drag     { phase, x, y, paper }   a paper from the Papers list over the page (`paper-drag.ts`)
  *   md:overleaf       { changes, authors, canAct, local }   Overleaf's suggestions and `local` changes, painted with their cards (also `doc:open`'s `overleaf`)
- *   md:annotations    { comments }      the project's annotations on the file, with their pins (also `doc:open`'s `annotations`; `annotations.ts`)
+ *   md:annotations    { comments, author }  the file's annotations, who signs a reply (`annotations.ts`)
  *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
  *   md:review         { review }        the proposal under review; its card's choices: md:review-action (`proposal.tsx`)
  *   doc:editable      { editable }      the file may (not) be edited here
@@ -59,7 +59,7 @@
  *                     whole list, which the owner keeps as it is
  *   md:list-folds     { folds, zoom }   folded items, zoomed item or null (kept like the tables')
  *   md:overleaf-accept, md:overleaf-reject   { id }   a suggestion card's Accept or Reject
- *   md:open-annotation { id }         an annotation's pin pressed: open the note
+ *   md:{open,resolve,reply}-annotation { id, body? }  an annotation's card
  *   md:annotate       (request) { from, to, quote, body, intent, revise } → saved   a note on the file's UTF-16 range
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
@@ -107,7 +107,7 @@ import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
 import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
-import { openAnnotation, useAnnotationComposer, useAnnotations } from "./annotations";
+import { useAnnotationComposer, useAnnotations } from "./annotations";
 import { useProposalCard } from "./proposal";
 import { useViewportLock } from "./viewport-lock";
 import { followSource, useDraft, type Draft } from "./draft";
@@ -291,7 +291,7 @@ function Markdown() {
     [lineOffset, presence],
   );
   const { overleafChanges, overleafTrackChangeActions, localReview } = useOverleafChanges(overleaf, start, source);
-  const editorComments = useAnnotations(start);
+  const annotations = useAnnotations(start);
   const proposal = useProposalCard(viewportRef, split, reveal !== null);
   const annotate = useAnnotationComposer(opened?.path, sourceRef, Boolean(paper));
   // An edit the editor still holds goes into the print, and to the host first.
@@ -590,8 +590,7 @@ function Markdown() {
           overleafChanges={overleafChanges}
           overleafTrackChangeActions={overleafTrackChangeActions}
           localReview={localReview}
-          editorComments={editorComments}
-          onOpenAnnotation={openAnnotation}
+          {...annotations}
           onCreateComment={annotate?.onCreateComment}
           annotationComposer={annotate?.composer}
           onSelectionMarkdown={onSelectionMarkdown}

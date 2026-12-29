@@ -62,6 +62,8 @@
 .comment-card-resolve {
   margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) auto;
 }
+.comment-card-open { margin: calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) auto; }
+.comment-card-open + .comment-card-resolve { margin-left: 0; }
 .comment-card .comment-card-resolve:hover:not(:disabled) { color: var(--status-success); }
 /* Pressed and answered: the check holds its pressed plate in green while the thread leaves. */
 .comment-card .comment-card-resolve[data-done] {

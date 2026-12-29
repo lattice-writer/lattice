@@ -12,12 +12,14 @@ use gpui::{
     ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, canvas,
     div, prelude::FluentBuilder as _, px,
 };
+use gpui::{AppContext as _, Context, Entity, Subscription, Window};
 use gpui_kit::base::{SelectableText, TextSelection};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use lattice_core::project::EditorComment;
 use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
-    components::IconButton,
+    components::{IconButton, Textarea},
     palette::Palette,
     tokens::{RADIUS_SURFACE, SPACING_2, SPACING_3, SPACING_4, SPACING_5, SPACING_6},
     typography::tabular_nums,
@@ -28,6 +30,7 @@ use super::{
     colors,
     model::{self, Status},
 };
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// The pin's height and least width in a card or the panel (`.annotation-pin`).
 pub const PIN: f32 = 18.;
@@ -144,8 +147,10 @@ pub type CardAction = std::rc::Rc<dyn Fn(CardEvent, &mut gpui::Window, &mut App)
 #[derive(Clone, Debug)]
 pub enum CardEvent {
     Resolve(String),
-    /// Reply to the note: its reply box in the Annotations panel.
+    /// Start a reply in the card: the card's host makes the field.
     Reply(String),
+    /// Show the note in the Annotations panel.
+    Open(String),
     /// Post the note as an Overleaf comment on its passage.
     Share(String),
     /// Hand the note to the connected program of that name.
@@ -154,12 +159,54 @@ pub enum CardEvent {
     TakeBack(String),
 }
 
+/// The reply being written in a note's card. Its host keeps it after the card
+/// closes, so words typed before a stray click are there when it opens again.
+pub struct CardReply {
+    pub id: String,
+    pub field: Entity<TextareaState>,
+    _sent: Subscription,
+}
+
+impl CardReply {
+    /// An empty field for a reply to note `id`; Enter hands its words to
+    /// `send` and empties it, Shift+Enter breaks the line.
+    pub fn new<T: 'static>(
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<T>,
+        send: impl Fn(&mut T, &str, &str, &mut Context<T>) + 'static,
+    ) -> Self {
+        let field = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .localized_placeholder(|| t!("Reply…"), window, cx)
+                .auto_grow(1, 8)
+                .submit_on_enter(true)
+        });
+        let note = id.clone();
+        let _sent = cx.subscribe_in(&field, window, move |this, field, event, window, cx| {
+            if let InputEvent::PressEnter { shift: false, .. } = event {
+                let body = field.read(cx).value().to_string();
+                if body.trim().is_empty() {
+                    return;
+                }
+                // The field stays, emptied: removing the focused element would
+                // take focus from the card and close it over the reply.
+                field.update(cx, |field, cx| field.set_value("", window, cx));
+                send(this, &note, &body, cx);
+            }
+        });
+        Self { id, field, _sent }
+    }
+}
+
 /// What a card offers beyond Resolve and Reply, and where it drew the parts
 /// scripted checks press.
 #[derive(Clone, Default)]
 pub struct CardParts {
     /// Offer Share to Overleaf on each note (a project linked to Overleaf).
     pub share: bool,
+    /// The note being replied to and its field.
+    pub reply: Option<(String, Entity<TextareaState>)>,
     /// Each note's id, its text and its Share to Overleaf, as last drawn.
     pub painted: Rc<RefCell<Vec<PaintedNote>>>,
 }
@@ -392,6 +439,11 @@ pub fn comment_card_sized(
                     reply.body.clone(),
                 )))
         });
+        let open_id = comment.id.clone();
+        let on_open = on.clone();
+        let open = IconButton::new(("annotation-card-open", index), Icon::ANNOTATIONS)
+            .tooltip(t!("Open the Annotations panel"))
+            .on_click(move |_, window, cx| on_open(CardEvent::Open(open_id.clone()), window, cx));
         let reply_id = comment.id.clone();
         let on_reply = on.clone();
         let reply_field = div()
@@ -413,6 +465,14 @@ pub fn comment_card_sized(
             .on_click(move |_, window, cx| {
                 on_reply(CardEvent::Reply(reply_id.clone()), window, cx)
             });
+        let reply_field = match &parts.reply {
+            Some((id, field)) if *id == comment.id => div()
+                .ml(indent)
+                .mt(SPACING_3)
+                .child(Textarea::new(field).grows())
+                .into_any_element(),
+            _ => reply_field.into_any_element(),
+        };
         let thread = div()
             .flex()
             .flex_col()
@@ -429,6 +489,7 @@ pub fn comment_card_sized(
                         .flex()
                         .items_center()
                         .children(share)
+                        .child(open)
                         .child(resolve)
                         .into_any_element(),
                 ),

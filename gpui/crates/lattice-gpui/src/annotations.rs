@@ -35,8 +35,6 @@ pub enum AnnotationRequest {
     Open(String),
     /// Resolve the note (its card's check).
     Resolve(String),
-    /// Reply to the note: its reply box in the panel (its card's Reply…).
-    Reply(String),
     /// Ask the agent about the note alone (the composer's Save and revise
     /// now).
     Revise(String),

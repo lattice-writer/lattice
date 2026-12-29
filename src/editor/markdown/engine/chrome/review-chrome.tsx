@@ -1,12 +1,6 @@
 /**
  * Review in the visual engine (spec R-SRC-5–9):
  *
- * - A comment highlight shows its thread on hover or focus, and a local
- *   annotation's pin on hover. The card sits over the whole passage, pin
- *   included, and stays while the pointer is anywhere on it or crossing the
- *   gap to the card; Escape, a scroll, a click or unmounting closes it, and a
- *   click opens the thread (a pin's, through `onOpenAnnotation` when the
- *   host gives it).
  * - A tracked change offers "Suggested change" with its author and Accept or
  *   Reject. Opened by hovering, it survives the pointer crossing the gap to
  *   it; opened with Enter, it takes focus and gives it back on Escape. One of

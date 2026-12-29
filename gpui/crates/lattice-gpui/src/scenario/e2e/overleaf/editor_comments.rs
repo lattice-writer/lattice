@@ -307,15 +307,10 @@ impl Run {
             );
             return Ok(());
         };
-        // The card's Reply… opens the local panel's box, not Overleaf's.
+        // Replying to a local note from the panel shows the local list, not
+        // Overleaf's.
         self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.on_annotation_request(
-                    &crate::annotations::AnnotationRequest::Reply(id.clone()),
-                    window,
-                    cx,
-                )
-            })
+            shell.update(cx, |shell, cx| shell.reply_in_panel(&id, window, cx))
         })?;
         let panel = self.with_window(cx, |shell, _, cx| shell.read(cx).annotations_panel())?;
         let collab = self.with_window(cx, |shell, _, cx| shell.read(cx).overleaf_collab.clone())?;

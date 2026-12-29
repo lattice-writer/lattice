@@ -41,6 +41,12 @@ function select(editor: Editor, from: number, to = from) {
   });
 }
 
+const marginPin = (id: string) => waitFor(() => {
+  const element = document.querySelector<HTMLElement>(`.lx-md-margin-pin[data-lx-comment-pin~='${id}']`);
+  expect(element).not.toBeNull();
+  return element!;
+});
+
 const setRect = (element: Element, rect: Partial<DOMRect>) => vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}), ...rect } as DOMRect);
 
 afterEach(() => {
@@ -97,7 +103,7 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
   });
 
   // Asked for: a Markdown file's annotations shown in its visual editor as the source shows them, each with its pin.
-  it("pins a local annotation before its passage in its status colour, and a press on the pin opens the note", async () => {
+  it("pins a local annotation in the margin in its status colour, and a press on the pin of a card without actions opens the note", async () => {
     const onOpenAnnotation = vi.fn();
     const onEditorCommentClick = vi.fn();
     renderEditor({
@@ -116,14 +122,15 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
     });
     expect(mark).toHaveClass("is-annotation");
     expect(mark).toHaveAttribute("data-annotation-status", "proposed");
-    const pin = document.querySelector<HTMLElement>("[data-lx-comment-pin='c1']")!;
+    const pin = await marginPin("c1");
     expect(pin.textContent).toBe("3");
     expect(pin.querySelector(".annotation-pin")).toHaveAttribute("data-annotation-status", "proposed");
-    expect(mark.contains(pin)).toBe(false);
-    expect(pin.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Asked for: the number stands left of the text and pushes nothing, so the document holds no words of it.
+    expect(surface().contains(pin)).toBe(false);
+    expect(surface()).toHaveTextContent("The quick brown fox jumps.", { normalizeWhitespace: false });
     // An Overleaf thread has no number, so no pin.
     expect(document.querySelector("[data-lx-comment='overleaf:t1']")).not.toHaveClass("is-annotation");
-    expect(document.querySelector("[data-lx-comment-pin='overleaf:t1']")).toBeNull();
+    expect(document.querySelector("[data-lx-comment-pin~='overleaf:t1']")).toBeNull();
 
     fireEvent.mouseOver(pin);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("why this one?");
@@ -143,7 +150,7 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
       expect(element).not.toBeNull();
       return element!;
     });
-    setRect(document.querySelector("[data-lx-comment-pin='c1']")!, { left: 84, right: 98, top: 100, bottom: 120, width: 14, height: 20 });
+    setRect(await marginPin("c1"), { left: 84, right: 98, top: 100, bottom: 120, width: 14, height: 20 });
     setRect(mark, { left: 100, right: 170, top: 100, bottom: 120, width: 70, height: 20 });
     fireEvent.mouseOver(mark);
     const card = await screen.findByRole("tooltip");
@@ -160,6 +167,42 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
     await screen.findByRole("tooltip");
     fireEvent.mouseOut(mark, { relatedTarget: null });
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
+  // Asked for (note_click "in place"): a pin opens its card where it is, and every surface's card resolves and replies.
+  it("opens a pin's card in place with every note on its line, replies from it and opens the panel only from its button", async () => {
+    const onOpenAnnotation = vi.fn();
+    const commentActions = { author: { id: "me", name: "Me" }, onResolve: vi.fn(), onReply: vi.fn() };
+    renderEditor({
+      text: "The quick brown fox jumps.",
+      editorComments: [
+        comment({ number: 3 }),
+        comment({ id: "c2", number: 4, from: 20, to: 25, quote: "jumps", prefix: "fox ", suffix: ".", body: "and this?" }),
+      ],
+      commentActions,
+      onOpenAnnotation,
+    });
+    fireEvent.click(await marginPin("c1"));
+    const card = await screen.findByRole("dialog", { name: "Comment" });
+    expect(card).toHaveTextContent("why this one?");
+    expect(card).toHaveTextContent("and this?");
+    expect(onOpenAnnotation).not.toHaveBeenCalled();
+    // Clicked open, it stays while the pointer is elsewhere and the page scrolls.
+    fireEvent.pointerMove(window, { clientX: 900, clientY: 900 });
+    fireEvent.scroll(document);
+    expect(screen.getByRole("dialog", { name: "Comment" })).toBe(card);
+
+    fireEvent.click(within(card).getAllByRole("button", { name: "Reply…" })[1]!);
+    const field = within(card).getByRole("textbox", { name: "Reply" });
+    fireEvent.change(field, { target: { value: "Because." } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(commentActions.onReply).toHaveBeenCalledWith("c2", "Because.");
+    fireEvent.click(within(card).getAllByRole("button", { name: "Resolve" })[0]!);
+    await waitFor(() => expect(commentActions.onResolve).toHaveBeenCalledWith("c1"));
+
+    fireEvent.click(within(card).getAllByRole("button", { name: "Open the Annotations panel" })[1]!);
+    expect(onOpenAnnotation).toHaveBeenCalledWith("c2");
+    expect(screen.queryByRole("dialog", { name: "Comment" })).toBeNull();
   });
 
   it("offers only Comment in a read-only document", async () => {

@@ -12411,6 +12411,10 @@ msgstr "打开来源页 — 没找到可下载的全文"
 msgid "Open the {0} website"
 msgstr "打开 {0} 网站"
 
+#: src/editor/comments/comment-card.tsx
+msgid "Open the Annotations panel"
+msgstr "打开批注面板"
+
 #: src/overleaf/use-overleaf-track-changes.ts
 msgid "Open the document this suggestion is in first."
 msgstr "请先打开所在文档"

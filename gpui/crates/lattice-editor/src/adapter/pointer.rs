@@ -185,6 +185,36 @@ impl LatticeEditor {
             .into_iter()
             .filter(|target| target.id == id)
             .collect();
+        self.hold(targets, window, cx)
+    }
+
+    /// Open `target`'s card and keep it, with focus in it, until Escape, an
+    /// edit, a caret move or focus leaving it: a card opened by a press, or
+    /// one the writer started typing in, stays while the pointer wanders.
+    pub fn hold_card(
+        &mut self,
+        target: HoverTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let text = self.buffer.read(cx).snapshot();
+        let range = text.anchor_before(target.range.start)..text.anchor_after(target.range.end);
+        let targets = vec![Anchored {
+            id: target.id,
+            range,
+            gutter_row: None,
+            card: target.card,
+            delay: HOVER_DELAY,
+        }];
+        self.hold(targets, window, cx)
+    }
+
+    fn hold(
+        &mut self,
+        targets: Vec<Anchored>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if targets.is_empty() || self.visible_rect(&targets, window, cx).is_none() {
             return false;
         }

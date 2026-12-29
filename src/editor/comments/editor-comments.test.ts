@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createEditorComment,
   createEditorCommentReply,
@@ -11,6 +11,7 @@ import {
 } from "./editor-comment-data";
 import {
   buildCommentDecorations,
+  CommentCardHosts,
   commentMarkStyle,
   commentsAtPosition,
   editorCommentsExtension,
@@ -112,6 +113,36 @@ describe("editor comment decorations", () => {
     const second = comment({ source: "alphabeta", from: 5, to: 9, body: "two" });
     expect(commentsAtPosition("alphabeta", "main.tex", [first, second], 5).map((hit) => hit.comment.body))
       .toEqual(["two"]);
+  });
+
+  // Asked for (note_click "in place"): a pin opens its card where it is, not the panel.
+  it("opens one kept card with every note on the line when a gutter pin is pressed", async () => {
+    const source = "alpha beta\ngamma delta";
+    const notes = [
+      comment({ source, from: 0, to: 5 }),
+      comment({ source, from: 6, to: 10 }),
+      comment({ source, from: 11, to: 16 }),
+    ].map((note, index) => ({ ...note, number: index + 1 }));
+    const cards = new CommentCardHosts();
+    const onOpenAnnotation = vi.fn();
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: source, extensions: editorCommentsExtension("main.tex", { getComments: () => notes, cards, onOpenAnnotation }) }),
+    });
+    views.push(view);
+    // The test page lays nothing out; the gutter only draws pins once measured.
+    const pin = await vi.waitFor(() => view.dom.querySelector<HTMLElement>(".cm-annotation-pin")!);
+    pin.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    const mount = await vi.waitFor(() => {
+      expect(cards.getSnapshot()).toHaveLength(1);
+      return cards.getSnapshot()[0]!;
+    });
+    expect(mount.comments.map((note) => note.number)).toEqual([1, 2]);
+    expect(mount.pinned).toBe(true);
+    expect(onOpenAnnotation).not.toHaveBeenCalled();
+    mount.open!(notes[1]!.id);
+    expect(onOpenAnnotation).toHaveBeenCalledWith(notes[1]);
+    expect(cards.getSnapshot()).toHaveLength(0);
   });
 
   it("marks a draft, reanchors it after edits, and cancels without removing an overlapping comment", () => {

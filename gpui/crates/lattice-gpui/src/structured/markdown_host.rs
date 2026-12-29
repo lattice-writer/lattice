@@ -10,10 +10,11 @@
 //!   and on the same messages the writer's own tracked changes (`local`),
 //!   whose ids start `local:`;
 //! - the project's annotations on the file, each passage marked in its
-//!   status colour behind its numbered pin, as the source marks them
-//!   (`md:annotations`); a pin pressed opens the note in the Annotations
-//!   panel (`md:open-annotation`), and a note opened there lands on its
-//!   passage (`md:reveal { comment }`);
+//!   status colour with its numbered pin, as the source marks them
+//!   (`md:annotations`, with who signs a reply); its card resolves it
+//!   (`md:resolve-annotation`), replies to it (`md:reply-annotation`) or
+//!   opens it in the Annotations panel (`md:open-annotation`), and a note
+//!   opened there lands on its passage (`md:reveal { comment }`);
 //! - the agent's proposal for an annotation while the writer reviews it in
 //!   Preview: the review the panel holds (`editor_panel/annotation_review.rs`),
 //!   drawn by the page as the same card under its passage (`md:review`), whose
@@ -169,12 +170,18 @@ impl StructuredDocument {
     /// Mark the project's annotations on the file in the visual editor:
     /// `EditorComment`s whose offsets are UTF-16 units of the file, which
     /// the page moves past the front matter. An empty list clears them.
-    pub fn set_markdown_annotations(&mut self, comments: Value, cx: &mut Context<Self>) {
-        if self.visual.annotations.as_ref() == Some(&comments) {
+    pub fn set_markdown_annotations(
+        &mut self,
+        comments: Value,
+        author: Value,
+        cx: &mut Context<Self>,
+    ) {
+        let annotations = json!({ "comments": comments, "author": author });
+        if self.visual.annotations.as_ref() == Some(&annotations) {
             return;
         }
-        self.post("md:annotations", json!({ "comments": comments }), cx);
-        self.visual.annotations = Some(comments);
+        self.post("md:annotations", annotations.clone(), cx);
+        self.visual.annotations = Some(annotations);
     }
 
     /// Land the visual editor on an annotation's passage, which it finds by
@@ -232,12 +239,22 @@ impl StructuredDocument {
         cx.emit(StructuredEvent::Markdown(event));
     }
 
-    /// `md:open-annotation { id }`: an annotation's pin was pressed.
-    pub(super) fn open_annotation(&mut self, payload: &Value, cx: &mut Context<Self>) {
-        if let Some(id) = payload.get("id").and_then(Value::as_str) {
-            let event = MarkdownEvent::OpenAnnotation(id.to_string());
-            cx.emit(StructuredEvent::Markdown(event));
-        }
+    /// What an annotation's card asked (`md:open-annotation`,
+    /// `md:resolve-annotation`, `md:reply-annotation`).
+    pub(super) fn annotation_card(&mut self, kind: &str, payload: &Value, cx: &mut Context<Self>) {
+        let words = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_string);
+        let Some(id) = words("id") else {
+            return;
+        };
+        let event = match kind {
+            "md:open-annotation" => MarkdownEvent::OpenAnnotation(id),
+            "md:resolve-annotation" => MarkdownEvent::ResolveAnnotation(id),
+            _ => MarkdownEvent::ReplyAnnotation {
+                id,
+                body: words("body").unwrap_or_default(),
+            },
+        };
+        cx.emit(StructuredEvent::Markdown(event));
     }
 
     /// `md:annotate`: the page's note form saved a note, for the panel to add.

@@ -63,6 +63,9 @@ export function useCloseOffTheWay(card: HTMLElement | null, about: () => DOMRect
   }, [card]);
 }
 
+/** The editor's layer, which holds the document and the margin's pins. */
+export const layerOf = (surface: HTMLElement) => surface.closest<HTMLElement>(".lx-md-editor") ?? surface;
+
 /**
  * The box around a comment's passage and its pin: every piece the editor
  * drew of it, as many as its formatting split it into. Null once none is
@@ -70,7 +73,7 @@ export function useCloseOffTheWay(card: HTMLElement | null, about: () => DOMRect
  */
 export function passageBox(surface: HTMLElement, id: string): DOMRect | null {
   const key = CSS.escape(id);
-  const rects = [...surface.querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin="${key}"]`)]
+  const rects = [...layerOf(surface).querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin~="${key}"]`)]
     .map((piece) => piece.getBoundingClientRect())
     // A piece with no box is not laid out; its zero rect would stretch the box to the window's corner.
     .filter((rect) => rect.width > 0 || rect.height > 0);

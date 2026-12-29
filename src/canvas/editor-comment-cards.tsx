@@ -38,7 +38,8 @@ function HostedCard({ mount, ...actions }: CardActions & { mount: CommentCardMou
       comments={mount.comments}
       author={actions.author}
       replyingTo={mount.replyingTo}
-      still={mount.pinned}
+      still={mount.replyingTo !== null}
+      onOpen={mount.open}
       onResolve={actions.onResolve}
       onReply={actions.onReply}
       onResolving={mount.fade}

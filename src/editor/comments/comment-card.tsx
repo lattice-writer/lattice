@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp, Check, MessageSquareMore } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isComposingEnter } from "../../components/ui/chat-panel";
 import { peerColorForKey } from "../../components/ui/collab-colors";
@@ -104,6 +104,8 @@ export type CommentCardProps = {
   author: { id: string; name: string };
   onResolve: (id: string) => void;
   onReply: (id: string, body: string) => void;
+  /** Opens a numbered note where the host lists them; its thread offers it when given. */
+  onOpen?: (id: string) => void;
   /** The card is done: Esc, or the last thread on it was resolved. */
   onClose: () => void;
   /** A thread is leaving as resolved: its passage fades with it. */
@@ -217,6 +219,16 @@ export function CommentCard(props: CommentCardProps) {
             aria-busy={resolving || undefined}
           >
             <CommentMeta entry={comment} when={comment.updatedAt || comment.createdAt} comment={comment} now={now}>
+              {props.onOpen && comment.number !== undefined && (
+                <IconButton
+                  size="compact"
+                  className="comment-card-open"
+                  label={t`Open the Annotations panel`}
+                  onClick={() => props.onOpen!(comment.id)}
+                >
+                  <MessageSquareMore size={14} aria-hidden="true" />
+                </IconButton>
+              )}
               <IconButton
                 size="compact"
                 className="comment-card-resolve"

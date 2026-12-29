@@ -7,9 +7,9 @@
 //!   descenders (`comment-marks.css`, the adapter's bands);
 //! - its numbered pin in the gutter, on the line its passage starts, over
 //!   the fold column (several on a line show the first, ringed); a click on
-//!   the pin opens the note in the Annotations panel;
-//! - the comment card over a passage the pointer rests on, with Resolve and
-//!   Reply;
+//!   the pin opens its notes' card in place;
+//! - the comment card over a passage the pointer rests on, with Resolve, a
+//!   reply field and a button that opens the Annotations panel;
 //! - the composer for a new note on the selection: the quote with where it
 //!   is, a line for what should change, the intent chips, and Save (⌘↵),
 //!   pinned beside the passage as the editor scrolls. Esc or a click outside
@@ -25,8 +25,8 @@ use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
 
 use editor::ToOffset as _;
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Focusable as _, Pixels, Point, SharedString,
-    Subscription, Task, Window, px,
+    App, AppContext as _, Bounds, Context, Entity, Focusable as _, IntoElement as _, Pixels, Point,
+    SharedString, Subscription, Task, Window, div, px,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use language::ToOffset as _;
@@ -38,7 +38,7 @@ use lattice_editor::{
     hover::{HoverProvider, HoverTarget},
 };
 use lattice_i18n::t;
-use lattice_ui::ActiveLattice as _;
+use lattice_ui::{ActiveLattice as _, theme::LatticeTheme};
 
 use super::{EditorPanel, EditorPanelEvent};
 
@@ -48,7 +48,7 @@ mod overleaf_draft;
 mod preview;
 use crate::annotations::{
     AnnotationRequest,
-    card::{self, CardEvent, GUTTER_PIN},
+    card::{self, CardEvent, CardReply, GUTTER_PIN},
     colors,
     model::{self, Intent, Status},
     store,
@@ -69,7 +69,9 @@ pub(super) struct AnnotationLayer {
     placed: Placed,
     /// Each pin's row and the notes it stands for, by number.
     pins: Vec<(u32, Vec<String>)>,
-    provider: bool,
+    cards: Option<NoteCards>,
+    /// The reply being written in a note's card.
+    reply: Rc<std::cell::RefCell<Option<CardReply>>>,
     /// The note card's parts as last drawn, for scripted checks.
     card_parts: Rc<std::cell::RefCell<Vec<card::PaintedNote>>>,
     draft: Option<Draft>,
@@ -81,6 +83,7 @@ pub(super) struct AnnotationLayer {
     /// The composer's height as last drawn.
     height: Rc<Cell<Pixels>>,
     _store: Option<Subscription>,
+    _theme: Option<Subscription>,
     _settle: Option<Task<()>>,
 }
 
@@ -132,6 +135,9 @@ impl EditorPanel {
                 this.forward_markdown_annotations(&document, cx);
             }
         }));
+        // The pins' inks are set when they are placed.
+        self.annotations._theme =
+            Some(cx.observe_global::<LatticeTheme>(|this, cx| this.place_annotations(cx)));
         self.place_annotations(cx);
     }
 
@@ -155,9 +161,18 @@ impl EditorPanel {
             .cloned()
             .collect();
         let notes = serde_json::to_value(notes).unwrap_or_default();
+        let author = store::author(&root, cx);
+        let author = serde_json::json!({ "id": author.id, "name": author.name });
         document.update(cx, |document, cx| {
-            document.set_markdown_annotations(notes, cx)
+            document.set_markdown_annotations(notes, author, cx)
         });
+    }
+
+    /// Add the reply a visual page's card sent to note `id`.
+    pub(super) fn reply_from_page(&mut self, id: &str, body: &str, cx: &mut Context<Self>) {
+        let root = self.project_root(cx);
+        let author = store::author(&root, cx);
+        store::store(cx).update(cx, |store, cx| store.reply(&root, id, body, &author, cx));
     }
 
     /// Place the notes again once typing pauses.
@@ -244,13 +259,14 @@ impl EditorPanel {
         }
         self.annotations.pins = pins;
         *self.annotations.placed.borrow_mut() = placed;
-        if !self.annotations.provider {
-            self.annotations.provider = true;
+        if self.annotations.cards.is_none() {
             let provider = NoteCards {
                 placed: self.annotations.placed.clone(),
                 panel: cx.weak_entity(),
+                reply: self.annotations.reply.clone(),
                 painted: self.annotations.card_parts.clone(),
             };
+            self.annotations.cards = Some(provider.clone());
             self.lattice.update(cx, |lattice, _| {
                 lattice.add_hover_provider(Rc::new(provider))
             });
@@ -697,10 +713,11 @@ impl EditorPanel {
         true
     }
 
-    /// A press on a pin opens its note (`onOpenAnnotation`).
+    /// A press on a pin opens the card of the notes it stands for, in place.
     pub(super) fn annotation_pin_pressed(
         &mut self,
         position: Point<Pixels>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         let painted = self.lattice.read(cx).painted();
@@ -719,16 +736,66 @@ impl EditorPanel {
         let Some((_, row, _)) = hit else {
             return false;
         };
-        let Some(id) = self
+        let Some(ids) = self
             .annotations
             .pins
             .iter()
             .find(|(line, _)| line == row)
-            .and_then(|(_, ids)| ids.first().cloned())
+            .map(|(_, ids)| ids.clone())
         else {
             return false;
         };
-        cx.emit(EditorPanelEvent::Annotation(AnnotationRequest::Open(id)));
-        true
+        self.hold_note_card(ids, window, cx)
+    }
+
+    /// Keep the card of the notes `ids` open over the first one's passage.
+    fn hold_note_card(
+        &mut self,
+        ids: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(cards) = self.annotations.cards.clone() else {
+            return false;
+        };
+        let Some(range) = self
+            .annotations
+            .placed
+            .borrow()
+            .iter()
+            .find(|(_, comment)| ids.contains(&comment.id))
+            .map(|(range, _)| range.clone())
+        else {
+            return false;
+        };
+        let target = cards.hover_target(range, ids);
+        self.lattice
+            .update(cx, |lattice, cx| lattice.hold_card(target, window, cx))
+    }
+
+    /// Start a reply to `id` in the card showing the notes `ids`, which stays
+    /// open while it is written.
+    fn reply_in_card(
+        &mut self,
+        id: String,
+        ids: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let same = self
+            .annotations
+            .reply
+            .borrow()
+            .as_ref()
+            .is_some_and(|reply| reply.id == id);
+        if !same {
+            let reply = CardReply::new(id, window, cx, |this: &mut Self, id, body, cx| {
+                let root = this.project_root(cx);
+                let author = store::author(&root, cx);
+                store::store(cx).update(cx, |store, cx| store.reply(&root, id, body, &author, cx));
+            });
+            *self.annotations.reply.borrow_mut() = Some(reply);
+        }
+        self.hold_note_card(ids, window, cx);
     }
 }

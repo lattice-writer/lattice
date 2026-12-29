@@ -274,7 +274,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <Focus aria-hidden="true" />
       </button>
     )}
-    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} data-column={target.inColumns ? "" : undefined} style={place} contentEditable={false}>
+    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} data-column={target.inColumns ? "" : undefined} data-pinned={target.element.querySelector("[data-lx-comment-pin]") ? "" : undefined} style={place} contentEditable={false}>
       <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below (${altKey}-click: above)`} onMouseDown={(event) => event.preventDefault()} onClick={(event) => addBlock(editor, target.position, event.altKey, host.props().onRequestViewportLock)}>
         <Plus aria-hidden="true" />
       </button>

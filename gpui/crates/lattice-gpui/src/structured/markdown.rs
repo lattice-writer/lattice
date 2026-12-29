@@ -110,8 +110,15 @@ pub enum MarkdownEvent {
         indices: Vec<usize>,
         accept: bool,
     },
-    /// An annotation's pin was pressed: open the note.
+    /// An annotation's card: show the note in the Annotations panel.
     OpenAnnotation(String),
+    /// An annotation's card: resolve it.
+    ResolveAnnotation(String),
+    /// An annotation's card: reply to it with `body`.
+    ReplyAnnotation {
+        id: String,
+        body: String,
+    },
     /// The page's note form saved a note on the file: add it, then answer
     /// the page ([`StructuredDocument::annotated`]).
     Annotate(VisualNote),
@@ -489,7 +496,9 @@ impl StructuredDocument {
                 }
             }
             "md:selection" => return self.visual_selection_changed(payload, cx),
-            "md:open-annotation" => return self.open_annotation(payload, cx),
+            "md:open-annotation" | "md:resolve-annotation" | "md:reply-annotation" => {
+                return self.annotation_card(kind, payload, cx);
+            }
             "md:review-action" => return self.review_action(payload, cx),
             "md:table-widths" | "md:list-folds" => {
                 return crate::editor_panel::page_state::changed(

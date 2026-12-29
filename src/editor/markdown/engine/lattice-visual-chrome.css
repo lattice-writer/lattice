@@ -432,29 +432,27 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 
 /* A comment's passage is painted in comment-marks.css, as the source's and
    the PDF's are. */
-/* An annotation's pin before its passage (source-overlays.ts): the source
-   gutter's 14px pin (annotation-gutter.css), centred on the line as the
-   list bullet is. The outer span keeps the passage's type, so 1lh is that
-   line's height and its top is the line's top; the badge centres in it, as
-   the gutter's pin centres in its row. Set on the baseline, the badge's
-   small figure would sit below the middle of the larger text beside it.
-   A press on it opens the note, so it is never selected as text. */
-.lx-md-editor .lx-md-surface .lx-md-annotation-pin {
-  display: inline-grid;
-  place-items: center;
-  height: 1lh;
-  vertical-align: top;
-  margin-inline-end: var(--gap-inline-tight);
-  text-indent: 0;
+/* A local annotation's passage starts at an empty anchor a line tall; its
+   number is drawn level with it in the margin (chrome/annotation-margin.tsx). */
+.lx-md-editor .lx-md-surface .lx-md-annotation-anchor { display: inline-block; width: 0; height: 1lh; vertical-align: top; }
+.lx-md-editor .lx-md-margin-pin {
+  position: absolute;
+  z-index: var(--z-editor-overlay);
+  display: flex;
+  transform: translate(-100%, -50%);
   cursor: pointer;
   user-select: none;
-  -webkit-user-select: none;
 }
-.lx-md-editor .lx-md-surface .lx-md-annotation-pin > .annotation-pin {
+.lx-md-editor .lx-md-margin-pin[data-direction="rtl"] { transform: translateY(-50%); }
+.lx-md-editor .lx-md-margin-pin > .annotation-pin {
   min-width: 14px;
   height: 14px;
   padding-inline: var(--gap-tight);
 }
+.lx-md-editor .lx-md-margin-pin[data-more] > .annotation-pin { box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 3px var(--annotation-pin-ink); }
+/* A block with a numbered line keeps its controls left of the number. */
+.lx-md-editor .lx-md-block-controls[data-pinned] { margin-left: -22px; }
+.lx-md-editor .lx-md-block-controls[data-pinned][data-direction="rtl"] { margin-left: 22px; }
 .lx-md-comment-card { position: fixed; z-index: var(--z-editor-popover); max-width: min(320px, calc(100vw - var(--space-8))); }
 
 /* Tracked changes: their colours and shape are editor/tracked-changes.css. */

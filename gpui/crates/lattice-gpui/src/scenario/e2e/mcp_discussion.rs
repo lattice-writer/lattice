@@ -24,12 +24,7 @@ use gpui::{AppContext as _, AsyncApp};
 use serde_json::{Value, json};
 
 use super::Steps;
-use crate::{
-    annotations::{AnnotationRequest, store},
-    mcp::discussion::agent_id,
-    scenario::Run,
-    shell::mcp_host,
-};
+use crate::{annotations::store, mcp::discussion::agent_id, scenario::Run, shell::mcp_host};
 
 const PASSAGE: &str = "A second line of the introduction.";
 const REPLACEMENT: &str = "A second, sharper line of the introduction.";
@@ -133,12 +128,10 @@ impl Run {
             "wait call reaches the server",
         )
         .await;
-        // The writer replies the way the card's Reply… does: its box opens
-        // in the panel, and the text typed there is sent.
+        // The writer replies from the panel: its box opens there, and the
+        // text typed in it is sent.
         self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.on_annotation_request(&AnnotationRequest::Reply(id.clone()), window, cx)
-            })
+            shell.update(cx, |shell, cx| shell.reply_in_panel(&id, window, cx))
         })?;
         let replied = self.with_window(cx, |_, window, cx| {
             panel.update(cx, |panel, cx| {

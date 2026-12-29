@@ -158,11 +158,13 @@ export type CommentCardMount = {
   comments: EditorComment[];
   /**
    * The card stays when the pointer leaves, until a click outside it, Esc or
-   * `close`: a reply is being written in it.
+   * `close`: its pin was clicked, or a reply is being written in it.
    */
   pinned: boolean;
   /** The thread whose reply field the card opens with. */
   replyingTo: string | null;
+  /** Show a numbered note where the host lists them, and close the card. */
+  open?: (id: string) => void;
   /** Keep the card while a reply to `id` is written; it is drawn again, pinned. */
   pin: (id: string) => void;
   close: () => void;
@@ -207,7 +209,10 @@ export type EditorCommentsExtensionOptions = {
   getDraft?: () => EditorCommentDraft | null;
   /** Where the comment card over a hovered passage is drawn; without it a passage shows no card. */
   cards?: CommentCardHosts;
-  /** A gutter pin was clicked: show its annotation. */
+  /**
+   * Show a note where the host lists them: the button on its card, or without
+   * `cards` a click on its gutter pin.
+   */
   onOpenAnnotation?: (comment: EditorComment) => void;
   /** A gutter pin's label, naming the annotations on its line; English when absent. */
   pinLabel?: (numbers: number[]) => string;
@@ -281,14 +286,19 @@ export function editorCommentsExtension(path: string, options: EditorCommentsExt
     domEventHandlers: {
       mousedown: (view, line, event) => {
         const pin = event.target instanceof Element ? event.target.closest(".cm-annotation-pin") : null;
-        if (!pin || !options.onOpenAnnotation) return false;
-        let hit: EditorComment | undefined;
+        if (!pin || (!cards && !options.onOpenAnnotation)) return false;
+        let hits: readonly EditorComment[] = [];
         view.state.field(field).pins.between(line.from, line.from, (_from, _to, marker) => {
-          hit = (marker as AnnotationPinMarker).comments[0];
+          hits = (marker as AnnotationPinMarker).comments;
         });
-        if (!hit) return false;
+        if (!hits.length) return false;
         event.preventDefault();
-        options.onOpenAnnotation(hit);
+        if (!cards) {
+          options.onOpenAnnotation!(hits[0]!);
+          return true;
+        }
+        pressed = hits.map((hit) => hit.id);
+        activateHover(view, line.from, 1, { tooltip: commentHover });
         return true;
       },
     },
@@ -298,9 +308,17 @@ export function editorCommentsExtension(path: string, options: EditorCommentsExt
   let hovered = { pos: 0, side: 1 as -1 | 1 };
   /** The reply that the next card opens with, pinned; set just before it is drawn again. */
   let pinFor: string | null = null;
+  /** The notes of the pressed pin, which the next card shows, pinned. */
+  let pressed: string[] | null = null;
   const commentHover = hoverTooltip((view, pos, side) => {
     if (!cards) return null;
-    const hits = commentsAtPosition(view.state.doc.toString(), path, view.state.field(field).comments, pos);
+    const ids = pressed;
+    pressed = null;
+    const source = view.state.doc.toString();
+    const { comments } = view.state.field(field);
+    const hits = ids
+      ? anchoredComments(source, path, comments).filter((hit) => ids.includes(hit.comment.id))
+      : commentsAtPosition(source, path, comments, pos);
     if (!hits.length) return null;
     hovered = { pos, side };
     const from = Math.min(pos, ...hits.map((hit) => hit.from));
@@ -333,8 +351,13 @@ export function editorCommentsExtension(path: string, options: EditorCommentsExt
         cards.add({
           host,
           comments: hits.map((hit) => hit.comment),
-          pinned: replyingTo !== null,
+          pinned: ids !== null || replyingTo !== null,
           replyingTo,
+          open: options.onOpenAnnotation && ((id) => {
+            view.dispatch({ effects: closeHoverTooltip(commentHover) });
+            const hit = hits.find((each) => each.comment.id === id);
+            if (hit) options.onOpenAnnotation!(hit.comment);
+          }),
           // A hover card closes once the pointer leaves it, which would lose a
           // reply being typed. Opened again through activateHover, the same
           // card stays (CodeMirror locks a tooltip opened that way) until it

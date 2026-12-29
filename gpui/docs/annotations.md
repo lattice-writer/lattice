@@ -9,11 +9,13 @@ In a project linked to Overleaf, either Annotate starts an Overleaf comment thre
 
 Each open note's passage reads as an amber block with rounded corners, blue while the agent's proposal waits and violet while its question does, with its numbered pin in the gutter over the fold column on the line its passage starts (ringed when more notes start there).
 The stroke is a tint about 1.2 times the height of the type, reaching a tenth of it above and below the letters, with its rule under that, clear of the descenders; the PDF and the visual editor leave the same room.
-The pointer resting on a passage shows its comment card: the pin, the author and the time, the note and its replies, Resolve and Reply….
+The pointer resting on a passage shows its comment card: the pin, the author and the time, the note and its replies, a button that opens the Annotations panel, Resolve and Reply….
+The source, LaTeX Visual, the visual Markdown editor and the PDF show that card, resolve and reply from it, and draw the pin in the same colours and size, which follow a change of appearance at once.
+A press on a pin opens the card of every note on its line where it is and keeps it until Esc or a click outside; the panel opens only from the card's button.
 A note finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
-A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour behind its numbered pin, its card on the pointer.
-The pin there is centred on the passage's first line, as a list's bullet is.
-There a press on a pin opens the note in the Annotations panel, and a click in the passage only places the caret, so the passage is edited as any text.
+A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour, its numbered pin in the margin left of the text (right of right-to-left text) on the passage's first line, taking no room from the words.
+Notes starting on one line share a ringed pin, and a block's add and drag handles stand left of it.
+There a click in the passage only places the caret, so the passage is edited as any text.
 The card there sits over the whole passage and its pin, stays where it is while the pointer moves along them, and stays open while the pointer crosses the gap up to it, closing once the pointer is off that way.
 A passage is annotated there too: Annotate on the visual editor's own selection toolbar, or Annotate selection while the selection is the visual editor's (always in Preview, and in Split while the source has none), opens the same note form in the page beside the passage, with Save (⌘↵) and Save and revise now (⇧⌘↵).
 The app cannot draw over the page, so the page draws the form (`src/editor/comments/annotation-form.tsx`) and the panel saves the note on the file's text as the source's Save does (`editor_panel/annotations/preview.rs`), refusing it with "The selected text changed" when an edit has moved the passage meanwhile.

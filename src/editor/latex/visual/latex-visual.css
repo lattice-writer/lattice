@@ -46,7 +46,7 @@
 .source-editor .cm-editor.cm-latex-visual .cm-activeLine::before { content: none; }
 
 /* Line numbers stay for orientation, quieter. */
-.source-editor .cm-editor.cm-latex-visual .cm-gutters { opacity: 0.6; }
+.source-editor .cm-editor.cm-latex-visual .cm-lineNumbers { opacity: 0.6; }
 
 /* Text styles */
 .cm-latex-visual .lx-tex-bold { font-weight: var(--weight-semibold); }

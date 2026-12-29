@@ -338,12 +338,6 @@ impl Shell {
                 let store = store::store(cx);
                 store.update(cx, |store, cx| store.set_resolved(&root, id, true, cx));
             }
-            AnnotationRequest::Reply(id) => {
-                self.open_local_annotations(window, cx);
-                panel.update(cx, |panel, cx| {
-                    panel.reply_to(root.clone(), id.clone(), window, cx)
-                });
-            }
             AnnotationRequest::Revise(id) => {
                 self.sync_rounds(cx);
                 let ids = vec![id.clone()];
@@ -362,6 +356,21 @@ impl Shell {
             }
             AnnotationRequest::ShareToOverleaf(id) => self.share_annotation(id, window, cx),
         }
+    }
+}
+
+impl Shell {
+    /// The panel's Reply… on note `id`, for scripted checks: the panel opens
+    /// with the note's reply box focused.
+    pub(crate) fn reply_in_panel(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        let panel = self.parts.get::<Annotations>().panel.clone();
+        self.open_local_annotations(window, cx);
+        panel.update(cx, |panel, cx| {
+            panel.reply_to(root, id.to_string(), window, cx)
+        });
     }
 }
 

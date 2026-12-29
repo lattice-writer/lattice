@@ -106,6 +106,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   } = props.navigation.requests;
   const { t } = useLingui();
   const commentAuthor = useMemo(() => ({ id: commentAuthorId, name: commentAuthorName }), [commentAuthorId, commentAuthorName]);
+  const commentActions = { author: commentAuthor, onResolve: props.review.onResolveEditorComment, onReply: props.review.onPostEditorCommentReply };
   // The newest props, current before the editor's own commit reads them.
   const latestRef = useCommittedRef(props);
   const [proofread] = useState(createProofreadBridge);
@@ -820,8 +821,8 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     onLoadAsset: props.bibliography.onLoadReferenceImage,
     assetRevision: props.bibliography.referenceImageGeneration ?? 0,
     activeEditorCommentId: props.review.activeEditorCommentId,
-    // Opens the panel on that thread, like replying from the source editor's tooltip.
     onEditorCommentClick: props.review.onReplyEditorComment,
+    commentActions,
     onSelectionMarkdown: (value: string) => latestRef.current.selection.setSelection(value),
   };
   /** A visual editor's caret moved to 1-based `line` of `path`. */
@@ -1013,12 +1014,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
             annotations={editorComments}
             rounds={props.review.annotationRounds}
           />
-          <EditorCommentCards
-            cards={session.commentCards}
-            author={commentAuthor}
-            onResolve={props.review.onResolveEditorComment}
-            onReply={props.review.onPostEditorCommentReply}
-          />
+          <EditorCommentCards cards={session.commentCards} {...commentActions} />
           {commentComposer && (
             <AnnotationComposer
               draft={commentComposer}

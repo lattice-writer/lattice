@@ -1,7 +1,7 @@
 /**
  * What the visual engine paints from source coordinates (spec R-SRC-2,
  * R-SRC-3, R-SRC-6–8, R-SRC-11): collaborators' carets, comment highlights
- * (with a local annotation's numbered pin) and the comment being written,
+ * (with where a local annotation's numbered pin belongs) and the comment being written,
  * Overleaf's tracked changes, and the source labels a split view scrolls by.
  *
  * The decorations are built from the source map whenever what they show, or
@@ -136,12 +136,10 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       style: commentMarkStyle(comment),
     }, { inclusiveStart: false, inclusiveEnd: false }));
     if (status) {
-      decorations.push(Decoration.widget(from, () => annotationPin(comment.id, number, status), {
-        // Before the passage, outside its highlight, and never the editor's
-        // to handle: a press on it opens the note (review-chrome.tsx).
+      decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status), {
+        // Before the passage, outside its highlight.
         side: -1,
         ignoreSelection: true,
-        stopEvent: () => true,
         key: `pin:${comment.id}:${number}:${status}`,
       }));
     }
@@ -258,26 +256,19 @@ function peerCaret(name: string, color: string): HTMLElement {
 }
 
 /**
- * An annotation's pin: its number in its status colour, as the source's
- * gutter, the PDF and the Annotations panel draw it (annotations.css), so the
- * number follows one note across them. The badge sits in a span a line of
- * the passage's own type tall, which centres it on the line
- * (lattice-visual-chrome.css). It is not text: a press on it leaves the caret
- * and the focus where they were.
+ * Where an annotation's passage starts: an empty box a line of the passage's
+ * type tall, which the pin in the margin is set level with
+ * (chrome/annotation-margin.tsx).
  */
-function annotationPin(id: string, number: number, status: AnnotationStatus): HTMLElement {
-  const pin = document.createElement("span");
-  pin.className = "lx-md-annotation-pin";
-  pin.dataset.lxCommentPin = id;
-  pin.contentEditable = "false";
-  pin.setAttribute("aria-hidden", "true");
-  const badge = document.createElement("span");
-  badge.className = "annotation-pin";
-  badge.dataset.annotationStatus = status;
-  badge.textContent = String(number);
-  pin.append(badge);
-  pin.addEventListener("mousedown", (event) => event.preventDefault());
-  return pin;
+function pinAnchor(id: string, number: number, status: AnnotationStatus): HTMLElement {
+  const anchor = document.createElement("span");
+  anchor.className = "lx-md-annotation-anchor";
+  anchor.dataset.lxCommentPin = id;
+  anchor.dataset.annotationNumber = String(number);
+  anchor.dataset.annotationStatus = status;
+  anchor.contentEditable = "false";
+  anchor.setAttribute("aria-hidden", "true");
+  return anchor;
 }
 
 /** Text a suggestion would remove, shown at its place: it is not in the document. */

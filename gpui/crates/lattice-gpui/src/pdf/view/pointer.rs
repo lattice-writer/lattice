@@ -142,7 +142,12 @@ impl PdfView {
         // being outside the sheet or occluding it) and is not a click on the
         // pages: the column's cards act for themselves, and a click on its
         // ground, head or grip keeps the open card.
-        if collapsed && event.click_count == 1 && !self.on_column(event.position) {
+        if collapsed
+            && event.click_count == 1
+            && !self.on_column(event.position)
+            && !self.on_note_card(event.position)
+            && !self.on_note_preview(event.position)
+        {
             self.click_note(event.position, cx);
         }
     }

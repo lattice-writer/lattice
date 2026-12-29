@@ -36,6 +36,8 @@ use lattice_ui::{
     tokens::{SPACING_4, SPACING_5, SPACING_6},
 };
 
+use lattice_editor::hover::HOVER_GRACE;
+
 use super::{hover_card::CardBounds, *};
 use crate::{
     annotations::card::{self, CardWidth},
@@ -55,7 +57,7 @@ const PAGES_MIN_WIDTH: f32 = 360.;
 const FOLDED_PAGES_MARGIN: f32 = 48.;
 /// The head's height (a drawer's header).
 const HEAD_HEIGHT: f32 = 40.;
-/// How long the pointer rests on a passage before its comment previews.
+/// How long the pointer rests on a passage before its comment card shows.
 const PREVIEW_DELAY: Duration = Duration::from_millis(300);
 /// A card's height before it has drawn.
 const CARD_HEIGHT: f32 = 80.;
@@ -79,7 +81,8 @@ pub(in crate::pdf) struct CommentColumn {
     /// cards.
     slots: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     list: ScrollHandle,
-    /// The comment previewing over its passage, and the rest before it does.
+    /// The note whose card shows over its passage while the pointer rests on
+    /// either, and the wait before it shows or goes.
     preview: Option<String>,
     resting: Option<Task<()>>,
     preview_bounds: CardBounds,
@@ -192,23 +195,26 @@ impl PdfView {
         cx.notify();
     }
 
-    /// The pointer rests on `id`'s passage (`None`: on none): its comment
-    /// previews over it after a short rest, while the column is closed.
+    /// The pointer rests on `id`'s passage (`None`: on none): after a short
+    /// rest its card shows over it, while the column is closed. Off the
+    /// passage and the card, it goes after the grace that lets the pointer
+    /// cross from one to the other.
     pub(in crate::pdf) fn rest_on_note(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         self.column.resting = None;
-        if self.column.preview.take().is_some() {
-            cx.notify();
-        }
-        let Some(id) = id else {
+        if id.is_some() && self.column.preview == id {
             return;
+        }
+        let wait = if id.is_some() {
+            PREVIEW_DELAY
+        } else {
+            HOVER_GRACE
         };
-        let timer = cx.background_executor().timer(PREVIEW_DELAY);
+        let timer = cx.background_executor().timer(wait);
         self.column.resting = Some(cx.spawn(async move |this, cx| {
             timer.await;
             this.update(cx, |this, cx| {
-                if this.note_hovered() == Some(id.as_str()) && this.note_card() != Some(id.as_str())
-                {
-                    this.column.preview = Some(id);
+                if this.note_hovered() == id.as_deref() {
+                    this.column.preview = id.filter(|id| this.note_card() != Some(id.as_str()));
                     cx.notify();
                 }
             })
@@ -216,8 +222,23 @@ impl PdfView {
         }));
     }
 
-    /// The comment previewing over its passage: lines only, never in the
-    /// pointer's way.
+    /// Put away the card the pointer's rest showed.
+    pub(in crate::pdf) fn drop_note_preview(&mut self) {
+        self.column.resting = None;
+        self.column.preview = None;
+    }
+
+    /// Whether a window `position` is on the card the pointer's rest showed.
+    pub(in crate::pdf) fn on_note_preview(&self, position: Point<Pixels>) -> bool {
+        self.column.preview.is_some()
+            && self
+                .column
+                .preview_bounds
+                .get()
+                .is_some_and(|card| card.contains(&position))
+    }
+
+    /// The card over the passage the pointer rests on, or on the card.
     pub(in crate::pdf) fn note_preview_element(
         &mut self,
         window: &mut Window,
@@ -232,20 +253,31 @@ impl PdfView {
             .into_iter()
             .find(|(note, _)| note.id == id)?;
         let about = self.note_passage_on_window(&id)?;
-        let palette = cx.palette().clone();
         let content = div()
-            .rounded(lattice_ui::tokens::RADIUS_SURFACE)
-            .shadow(Elevation::Popover.shadows(&palette))
-            .child(card::comment_preview(
+            .id("pdf-note-rest-card")
+            .occlude()
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if *hovered {
+                    this.column.resting = None;
+                } else {
+                    // Forget the passage too, so coming back to it from the
+                    // card reads as resting on it again.
+                    this.light_note(None, cx);
+                    this.rest_on_note(None, cx);
+                }
+            }))
+            .child(card::comment_card(
                 &[note],
-                CardWidth::Within(px(300.)),
+                self.note_card_action(cx),
+                px(320.),
+                &self.note_card_parts(),
                 cx,
             ));
         let painted = self.column.preview_bounds.clone();
         Some(self.hover_card(
             SharedString::from(format!("pdf-note-preview-{id}")),
             about,
-            px(300.),
+            px(320.),
             painted,
             content,
             window,
@@ -337,7 +369,7 @@ impl PdfView {
                         std::slice::from_ref(note),
                         on.clone(),
                         CardWidth::Filling,
-                        &Default::default(),
+                        &self.note_card_parts(),
                         cx,
                     )
                 } else {
