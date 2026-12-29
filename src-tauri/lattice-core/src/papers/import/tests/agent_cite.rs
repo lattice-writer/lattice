@@ -2,6 +2,7 @@
 //! Lattice's shared literature service has spent its daily budget.
 
 use super::*;
+use crate::papers::test_support::serve_routes;
 
 /// A bibcite whose `add` resolves `10.5555/<name>` (or the published ResNet
 /// record for its DOI), refusing every call routed through the public
@@ -75,8 +76,8 @@ fn a_doi_cite_goes_direct_once_the_shared_service_is_out_of_quota_and_replays_kn
     );
 }
 
-/// cite never rewrites an entry the bibliography has; it says so, and says
-/// what the record it resolved would have changed. (The preprint case, which
+/// A DOI's record never rewrites an entry the bibliography has; cite says so,
+/// and says what the record would have changed. (The preprint case, which
 /// points at upgrade_bibliography, is `notes`' unit test.)
 #[test]
 fn citing_an_already_cited_work_says_it_was_left_unchanged_and_what_differs() {
@@ -95,6 +96,39 @@ fn citing_an_already_cited_work_says_it_was_left_unchanged_and_what_differs() {
     assert!(note.starts_with("'he2016deep' was already in the bibliography, so cite returned its key and left the entry unchanged."), "{note}");
     assert!(note.contains("differs in booktitle;"), "{note}");
     assert!(note.contains("citation review"), "{note}");
+}
+
+/// The reported case: adding a web page again completed its entry, and the
+/// note still said the entry was left unchanged.
+#[test]
+fn citing_a_cited_web_page_again_names_the_fields_it_completed() {
+    let _lock = tool_lock();
+    let page = "<html><head><title>Building Effective Agents</title></head><body><pre>@misc{anthropic2024effective,\n  title = {Building Effective Agents},\n  author = {{Anthropic}},\n  year = {2024}\n}</pre></body></html>";
+    let base = serve_routes(vec![("/research/agents".into(), 200, page.as_bytes().to_vec())]);
+    let url = format!("{base}/research/agents");
+    let project = TestProject::new(&format!(
+        "@misc{{agents,\n  title = {{Building Effective Agents}},\n  url = {{{url}}}\n}}\n"
+    ));
+    let tool = project.parent.join("bibcite");
+    write_test_tool(
+        &tool,
+        r#"#!/bin/sh
+printf '%s\n' "$5" > "$3"
+echo '{"key": "anthropic2024effective", "source": "bibtex", "action": "added"}'
+"#,
+    );
+    let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
+
+    let completed = cite(&project.root, &url).unwrap();
+    assert_eq!(completed.citation_key.as_deref(), Some("agents"));
+    let note = completed.note.unwrap_or_default();
+    assert!(note.starts_with("'agents' was already in the bibliography, so cite returned its key and updated the entry: added author, year"), "{note}");
+    assert!(!note.contains("unchanged") && !note.contains("differs"), "{note}");
+
+    let completed_bibliography = project.bibliography();
+    let again = cite(&project.root, &url).unwrap().note.unwrap_or_default();
+    assert!(again.contains("left the entry unchanged."), "{again}");
+    assert_eq!(project.bibliography(), completed_bibliography);
 }
 
 /// The live repro: the Agent cited the DOI of a preprint's publication, and

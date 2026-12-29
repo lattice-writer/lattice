@@ -261,11 +261,15 @@ pub fn import_reference(
         .ok_or_else(|| "bibcite reported a key absent from its bibliography.".to_string())?;
     let title = super::title_or_key(resolved_entry.title.clone(), &citation_key);
     let existing_note = already_imported
-        .then(|| entry_text(&merged.after, &citation_key))
+        .then(|| {
+            entry_text(&merged.before, &citation_key).zip(entry_text(&merged.after, &citation_key))
+        })
         .flatten()
-        .map(|existing| notes::already_cited(&citation_key, existing, Some(resolution.bibtex())));
-    // An entry already cited was left as it was, so what this lookup left out
-    // of the new record does not apply to it.
+        .map(|(before, after)| {
+            notes::already_cited(&citation_key, before, after, Some(resolution.bibtex()))
+        });
+    // A resolver's record never touches an entry already cited, so what it
+    // left out of the new record does not apply to that entry.
     let held_back = resolution.held_back().filter(|_| !already_imported);
     let note =
         notes::join([existing_note, source_note, held_back, commands::public_service_note()]);
@@ -372,7 +376,7 @@ fn import_existing_arxiv_citation(
         existing_explicit_arxiv_citation(bibliography, query)?;
     let citation_output = import_report(&citation_key, "arxiv", "already-present");
     let note = entry_text(bibliography, &citation_key)
-        .map(|existing| notes::already_cited(&citation_key, existing, None));
+        .map(|existing| notes::already_cited(&citation_key, existing, existing, None));
     let title = super::title_or_key(entry_title, &citation_key);
     if full_text == FullText::Skip {
         return Some(ImportResult {

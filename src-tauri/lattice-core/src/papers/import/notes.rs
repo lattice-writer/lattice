@@ -1,12 +1,14 @@
 //! What a cite tells the Agent in words beyond its key.
 //!
-//! cite never rewrites an entry the bibliography already has (see
-//! `merge_resolved_citation`): the entry may carry the writer's or a
-//! co-author's edits, and a metadata change is a reviewed operation. Before
-//! this note, a cite of an already-cited work answered only
-//! `alreadyImported: true`, so an Agent that asked for a DOI's published
-//! record got the old preprint entry back and could not tell that nothing had
-//! been applied, nor which tool would apply it.
+//! A scholarly record never rewrites an entry the bibliography already has
+//! (see `merge_resolved_citation`): the entry may carry the writer's or a
+//! co-author's edits, and a metadata change is a reviewed operation. A web
+//! page's record does complete its own entry (`merge_supplied_bibtex`), so the
+//! note reads what happened off the entry's text. Before this note, a cite of
+//! an already-cited work answered only `alreadyImported: true`, so an Agent
+//! that asked for a DOI's published record got the old preprint entry back and
+//! could not tell that nothing had been applied, nor which tool would apply
+//! it.
 
 use super::super::upgrade;
 use crate::project;
@@ -15,15 +17,22 @@ use crate::project;
 const COMPARED: [&str; 6] = ["title", "author", "year", "journal", "booktitle", "doi"];
 
 /// The note for a work the bibliography already cites under `key`.
-/// `existing` is that entry's text; `resolved` the record this cite resolved,
-/// or `None` when the arXiv id alone matched the entry and nothing was looked
-/// up.
-pub(super) fn already_cited(key: &str, existing: &str, resolved: Option<&str>) -> String {
-    let mut note = format!(
-        "'{key}' was already in the bibliography, so cite returned its key and left the \
-         entry unchanged."
-    );
-    let differing = resolved.map(|resolved| differing_fields(existing, resolved));
+/// `before` and `existing` are that entry's text before and after this cite;
+/// `resolved` the record this cite resolved, or `None` when the arXiv id alone
+/// matched the entry and nothing was looked up.
+pub(super) fn already_cited(
+    key: &str, before: &str, existing: &str, resolved: Option<&str>,
+) -> String {
+    let changes = changed_fields(before, existing);
+    let outcome = match &changes {
+        Some(changes) => format!("updated the entry: {changes}"),
+        None => "left the entry unchanged".into(),
+    };
+    let mut note =
+        format!("'{key}' was already in the bibliography, so cite returned its key and {outcome}.");
+    // An updated entry has taken the record's values, so none are left to report.
+    let differing =
+        resolved.filter(|_| changes.is_none()).map(|resolved| differing_fields(existing, resolved));
     if let Some(differing) = differing.filter(|fields| !fields.is_empty()) {
         note.push_str(&format!(
             " The record it resolved differs in {}; cite never overwrites an existing entry.",
@@ -51,6 +60,28 @@ fn entry_type(bibtex: &str) -> Option<String> {
     let (_, start, _) = project::bibliography_entry_spans(bibtex).into_iter().next()?;
     let rest = &bibtex[start + 1..];
     Some(rest[..rest.find(['{', '('])?].trim().to_ascii_lowercase())
+}
+
+/// What differs between an entry's two texts ("added url; changed year"), or
+/// `None` when no field or the type does.
+fn changed_fields(before: &str, after: &str) -> Option<String> {
+    let (old, new) = (upgrade::entry_fields(before)?, upgrade::entry_fields(after)?);
+    let added = new.keys().filter(|name| !old.contains_key(*name)).map(String::as_str).collect();
+    let mut changed: Vec<&str> = new
+        .iter()
+        .filter(|(name, value)| old.get(*name).is_some_and(|old| old != *value))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if entry_type(before) != entry_type(after) {
+        changed.push("type");
+    }
+    let removed = old.keys().filter(|name| !new.contains_key(*name)).map(String::as_str).collect();
+    let parts: Vec<String> = [("added", added), ("changed", changed), ("removed", removed)]
+        .into_iter()
+        .filter(|(_, names): &(_, Vec<&str>)| !names.is_empty())
+        .map(|(verb, names)| format!("{verb} {}", names.join(", ")))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("; "))
 }
 
 /// The compared fields `resolved` has a value for that `existing` lacks or
@@ -96,16 +127,16 @@ mod tests {
     #[test]
     fn an_already_cited_preprint_names_what_differs_and_the_tool_that_applies_it() {
         let published = "@inproceedings{he2016deep,\n  title = {Deep residual learning for image recognition},\n  author = {He, Kaiming and Zhang, Xiangyu},\n  booktitle = {CVPR},\n  doi = {10.1109/CVPR.2016.90},\n  year = {2016}\n}\n";
-        let note = already_cited("he2015deep", PREPRINT, Some(published));
+        let note = already_cited("he2015deep", PREPRINT, PREPRINT, Some(published));
         assert!(note.starts_with("'he2015deep' was already in the bibliography"), "{note}");
         // Title case alone is not a difference.
         assert!(note.contains("differs in year, booktitle, doi, type;"), "{note}");
         assert!(note.contains("upgrade_bibliography"), "{note}");
 
         // Nothing resolved (an arXiv id matched), and a published entry.
-        let note = already_cited("he2015deep", PREPRINT, None);
+        let note = already_cited("he2015deep", PREPRINT, PREPRINT, None);
         assert!(!note.contains("differs") && note.contains("upgrade_bibliography"), "{note}");
-        let note = already_cited("he2016deep", published, Some(published));
+        let note = already_cited("he2016deep", published, published, Some(published));
         assert!(!note.contains("differs") && note.contains("citation review"), "{note}");
     }
 
