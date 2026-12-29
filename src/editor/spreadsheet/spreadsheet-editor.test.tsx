@@ -386,9 +386,9 @@ describe("SpreadsheetEditor", () => {
           barSize: 8,
           barBorder: 0,
           thumbMargin: 2,
-          thumbBackgroundColor: "transparent",
-          trackBackgroundColor: "transparent",
-          trackBorderColor: "transparent",
+          thumbBackgroundColor: "rgba(0, 0, 0, 0)",
+          trackBackgroundColor: "rgba(0, 0, 0, 0)",
+          trackBorderColor: "rgba(0, 0, 0, 0)",
         },
       },
       menu: Object.fromEntries([
