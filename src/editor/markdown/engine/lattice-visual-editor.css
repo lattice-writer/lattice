@@ -502,9 +502,9 @@
  * ([data-list-zoom] on the editor's frame). Outside the zoomed item nothing is
  * drawn; the items on the way to it are dissolved so it stands at the top.
  */
-/* !important: what is hidden keeps its own display rule, and several outrank one class (a path item's
-   content div below, a task item's flex row, a table's or a node view's wrapper being such a div). */
-.lx-md-editor .lx-md-surface .lx-zoom-hidden { display: none !important; }
+/* The repeated class outranks what gives a hidden element a display of its own: a path item's content
+   div below (a table's and a node view's wrappers are divs too) and a task item's flex row and box. */
+.lx-md-editor .lx-md-surface .lx-zoom-hidden.lx-zoom-hidden.lx-zoom-hidden { display: none; }
 /* Real boxes, not display: contents: WebKit commits an input method's composition twice when the
    editing host's ancestors have no render box (Pinyin "ABC" + Return gave "ABCABC"). */
 .lx-md-editor .lx-md-surface :is(ul, ol):is(:has(> li.lx-zoom-path), :has(> li.lx-zoom-root)),
@@ -515,9 +515,9 @@
   padding: 0;
   list-style: none;
 }
-.lx-md-editor .lx-md-surface li.lx-zoom-path > label,
+.lx-md-editor .lx-md-surface li.lx-zoom-path.lx-zoom-path.lx-zoom-path > label,
 .lx-md-editor .lx-md-surface li.lx-zoom-path > :is(p, h1, h2, h3, h4, h5, h6):first-child,
-.lx-md-editor .lx-md-surface li.lx-zoom-path > div > :is(p, h1, h2, h3, h4, h5, h6):first-child { display: none !important; }
+.lx-md-editor .lx-md-surface li.lx-zoom-path > div > :is(p, h1, h2, h3, h4, h5, h6):first-child { display: none; }
 .lx-md-editor .lx-md-surface li.lx-zoom-path::before,
 .lx-md-editor .lx-md-surface li.lx-zoom-path::after,
 .lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-path > :is(ul, ol)::before,
