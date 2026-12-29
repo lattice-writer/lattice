@@ -1368,15 +1368,6 @@ button.paper-identity-source:focus-visible { outline: var(--focus-ring-width) so
   .latex-outline-rail-marks { color: var(--text-secondary); }
 }
 
-/* The passage a note is being written on keeps the selection's colour, and
-   does not fade while the keyboard is in the note. */
-.editor-comment-draft {
-  background-color: var(--code-selection-focused);
-  border-radius: 2px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
 /* The visual editor's emoji picker: keep it on the same typography,
    compact-control geometry and neutral surfaces as the Project/PDF tools. */
 [data-testid="emoji-picker-popover"] {

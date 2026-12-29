@@ -47,6 +47,7 @@ mod gutter_column;
 mod overlay;
 mod pointer;
 mod scrollbar;
+mod selection;
 
 use gutter_column::{GutterLayout, GutterPointer};
 pub use gutter_column::{PaintedGutter, PaintedLine};

@@ -120,6 +120,14 @@ applied on `<html>` by `src/settings/use-appearance.ts`:
   code block wears the chosen code theme too; under a one-variant theme in
   the other appearance it keeps Weft & Warp (`--lattice-syntax-*`), made for
   the page's surface.
+- **Text selection** in the editors: one rounded blue block with room around
+  the text, joined across lines and ending where each line's text does (the
+  PDF reader's shape, `src/lib/selection-shape` and
+  `lattice_ui::selection_outline`). The source editors and slide text editing
+  draw it, as the PDF, visual Markdown and LaTeX Visual do. In a source editor
+  the tint is the deepest share of `#3d7af2`, up to 35%, at which every syntax
+  colour of the code theme still reads at 4.5:1, so it is paler under most
+  themes than on a page of plain ink; without focus it fades.
 - **Translucency** (`data-glass`, only while the native window reports
   vibrancy behind it): the window clears its background, the gutters take
   `--surface-shell` and the titlebar the same under its veil, over macOS's

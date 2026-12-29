@@ -115,7 +115,7 @@ impl Default for Prefs {
     }
 }
 
-struct PrefsGlobal(Prefs, Option<PathBuf>);
+pub(super) struct PrefsGlobal(Prefs, Option<PathBuf>);
 
 impl Global for PrefsGlobal {}
 
@@ -181,6 +181,13 @@ pub fn remember(color: &str, cx: &mut App) {
             prefs.custom.truncate(CUSTOM_MAX);
         }
     });
+}
+
+/// Take the meanings the Visual page's palette renamed.
+pub(super) fn set_meanings(meanings: BTreeMap<String, String>, cx: &mut App) {
+    if prefs(cx).meanings != meanings {
+        update(cx, |prefs| prefs.meanings = meanings);
+    }
 }
 
 /// A highlighter's meaning, as renamed or by default.

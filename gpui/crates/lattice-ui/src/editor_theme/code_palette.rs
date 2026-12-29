@@ -46,7 +46,7 @@ pub enum CodeGround {
 /// One variant of a code theme, in one app appearance.
 ///
 /// A variant in the app's own appearance stands on the window's editor
-/// ground, so its current line and selections are a colour at an alpha:
+/// ground, so its current line is a colour at an alpha:
 /// CSS mixes them into `--editor-bg`, and Zed lays them over
 /// `editor.background`, which comes to the same colour. A variant shown in
 /// the other appearance (a dark-only theme in a light app) keeps its own
@@ -128,7 +128,6 @@ pub(super) struct CodePalette {
     pub line_number_contrast: Hsla,
     pub caret: Hsla,
     pub line: Hsla,
-    pub selection: Hsla,
     pub syntax: CodeSyntax<Hsla>,
 }
 
@@ -195,7 +194,6 @@ impl CodePalette {
             line_number_contrast: variant.line_number_contrast.hsla(),
             caret: variant.caret.hsla(),
             line: variant.line.hsla(),
-            selection: variant.selection_focused.hsla(),
             syntax: variant.syntax.hsla(),
         }
     }
@@ -219,7 +217,6 @@ impl CodePalette {
             line_number_contrast: palette.text_secondary,
             caret: palette.text,
             line: palette.current_line,
-            selection: palette.selection,
             syntax: CodeSyntax {
                 keyword: get(COLOR_SYNTAX_KEYWORD),
                 operator: get(COLOR_SYNTAX_OPERATOR),

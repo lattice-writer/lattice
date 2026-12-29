@@ -157,6 +157,7 @@ textarea {
      dimmest tokens (comment, bracket) allow. */
   --selection-mix: 16%;
   --selection-mix-focused: 20%;
+  --selection-mix-source: 21.4%;
   --lattice-syntax-keyword: #3349c4;
   --lattice-syntax-operator: #7d5100;
   --lattice-syntax-function: #4553ad;
@@ -245,6 +246,7 @@ textarea {
   /* As strong as the dimmest token (comment) allows at 4.5:1. */
   --selection-mix: 19%;
   --selection-mix-focused: 24%;
+  --selection-mix-source: 25.7%;
   --lattice-syntax-keyword: #93a6ff;
   --lattice-syntax-operator: #e8b25c;
   --lattice-syntax-function: #aab3ee;

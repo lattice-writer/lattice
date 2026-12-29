@@ -79,3 +79,6 @@ export function gpuiIncludes() {
 export function compileReads(file, includes) {
   return COMPILE_INPUTS.test(file) || includes.some(({ target, prefix }) => (prefix ? file.startsWith(target) : file === target));
 }
+
+/** The slide editor's runtime and what its staging copies in from the app (the selection shape it serves). */
+export const SLIDE_RUNTIME_INPUTS = /^(tools\/open-slide-runtime\/|src\/lib\/selection-shape\/|scripts\/prepare-presentation-runtime\.mjs$)/;

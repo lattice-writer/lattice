@@ -195,6 +195,8 @@ async function preparePresentationRuntime() {
     "preview-capture.mjs",
     "route-match.mjs",
     "slide-pages-patch.mjs",
+    "slide-selection-patch.mjs",
+    "slide-selection.mjs",
     "thumbnail-rail-patch.mjs",
     "toolbar-patch.mjs",
     "update-check-patch.mjs",
@@ -203,6 +205,8 @@ async function preparePresentationRuntime() {
   for (const file of runtimeFiles) {
     cpSync(join(source, file), join(stage, file));
   }
+  // The slide editor's selection is painted with the app's own geometry.
+  cpSync(join(projectRoot, "src/lib/selection-shape"), join(stage, "selection-shape"), { recursive: true });
   // The manifest pins Open Slide to a tarball built from upstream source
   // (tools/open-slide-runtime/vendor/README.md), resolved relative to the manifest.
   cpSync(join(source, "vendor"), join(stage, "vendor"), { recursive: true });

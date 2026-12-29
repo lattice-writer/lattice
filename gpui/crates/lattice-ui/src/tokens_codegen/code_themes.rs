@@ -102,6 +102,11 @@ pub(super) fn generate(json: &str) -> String {
     out
 }
 
+/// The source editor's selection fill on the web. The native editor works out
+/// its own from the same rule (`editor_theme::selection`), so the generated
+/// themes do not carry it.
+const WEB_ONLY: [&str; 2] = ["--code-source-selection", "--code-source-selection-focused"];
+
 fn write_variant(out: &mut String, what: &str, app: &str, variant: &Value) {
     let kind = variant["kind"].as_str().expect("a variant kind");
     let on_window = match variant["ground"].as_str() {
@@ -115,8 +120,12 @@ fn write_variant(out: &mut String, what: &str, app: &str, variant: &Value) {
     // With every known property looked up below, an equal count means no
     // other is set.
     let expected = ROLES.len() + SURFACE.len() + 1;
+    let native = properties
+        .keys()
+        .filter(|name| !WEB_ONLY.contains(&name.as_str()))
+        .count();
     assert_eq!(
-        properties.len(),
+        native,
         expected,
         "{what} sets other properties than tokens_codegen knows: {:?}",
         properties.keys().collect::<Vec<_>>()

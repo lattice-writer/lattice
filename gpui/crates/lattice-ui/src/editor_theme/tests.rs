@@ -155,8 +155,9 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
     assert_eq!(style["editor.background"], "#00000000");
     assert_eq!(style["editor.gutter.background"], "#00000000");
     assert_eq!(style["editor.active_line.background"], "#00000000");
-    // #0969da33, and GitHub's ink at 5% (0.05 × 255 rounds to 0x0d).
-    assert_eq!(style["players"][0]["selection"], "#0969da33");
+    // GitHub's ink at 5% (0.05 × 255 rounds to 0x0d); the adapter paints
+    // the selection.
+    assert_eq!(style["players"][0]["selection"], "#00000000");
     assert_eq!(hex(current_line(CodeTheme::Github, &palette)), "#1f23280d");
     assert_eq!(style["players"][0]["cursor"], "#0969daff");
     assert_eq!(style["editor.line_number"], "#89919bff");
@@ -171,7 +172,7 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
     assert_eq!(style["syntax"]["markup.quote"]["font_style"], "italic");
 
     let dark = style_of(CodeTheme::Github, Appearance::Dark);
-    assert_eq!(dark["players"][0]["selection"], "#388bfd33");
+    assert_eq!(dark["players"][0]["selection"], "#00000000");
     let dark_palette = Palette::new(Appearance::Dark, Tint::Sage, Accent::Graphite);
     assert_eq!(
         hex(current_line(CodeTheme::Github, &dark_palette)),
@@ -182,11 +183,11 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
 #[test]
 fn a_selection_keeps_its_alpha_to_the_byte() {
     // Catppuccin Latte's #7c7f9340: 25.1% in the app's color-mix().
-    let latte = style_of(CodeTheme::Catppuccin, Appearance::Light);
-    assert_eq!(latte["players"][0]["selection"], "#7c7f9340");
+    let palette = Palette::new(Appearance::Light, Tint::Graphite, Accent::Graphite);
+    let drawn = |theme| hex(terminal::TerminalColors::new(theme, &palette).selection);
+    assert_eq!(drawn(CodeTheme::Catppuccin), "#7c7f9340");
     // An opaque selection on the window is the colour at full strength.
-    let one = style_of(CodeTheme::One, Appearance::Light);
-    assert_eq!(one["players"][0]["selection"], "#e5e5e6ff");
+    assert_eq!(drawn(CodeTheme::One), "#e5e5e6ff");
 }
 
 #[test]
@@ -197,7 +198,6 @@ fn a_dark_only_theme_keeps_its_own_ground_in_a_light_app() {
     assert_eq!(theme["appearance"], "light");
     assert_eq!(hex(ground(CodeTheme::Dracula, &palette)), "#282a36ff");
     assert_eq!(hex(current_line(CodeTheme::Dracula, &palette)), "#32343fff");
-    assert_eq!(style["players"][0]["selection"], "#44475aff");
     // Fitted on Dracula's own ground and line only: #6272a4 lightened.
     assert_eq!(style["syntax"]["comment"]["color"], "#899bcfff");
     // The chrome around the buffer stays the light app's.
@@ -244,7 +244,7 @@ fn weft_and_warp_keeps_the_lattice_palette() {
             hex(ground(CodeTheme::WeftAndWarp, &palette)),
             hex(palette.editor)
         );
-        assert_eq!(style["players"][0]["selection"], hex(palette.selection));
+        assert_eq!(style["players"][0]["selection"], "#00000000");
         assert_eq!(
             hex(current_line(CodeTheme::WeftAndWarp, &palette)),
             hex(palette.current_line)
@@ -253,5 +253,61 @@ fn weft_and_warp_keeps_the_lattice_palette() {
             style["syntax"]["keyword"]["color"],
             hex(COLOR_SYNTAX_KEYWORD.hsla(appearance))
         );
+    }
+}
+
+// The ask: source selections take the other surfaces' blue, and every syntax
+// colour reads at 4.5:1 or better over it; where 35% cannot, the deepest share
+// that can.
+#[test]
+fn a_source_selection_is_the_deepest_blue_that_keeps_every_theme_readable() {
+    for theme in CodeTheme::ALL {
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let palette = Palette::new(appearance, Tint::Graphite, Accent::Graphite);
+            let code = CodePalette::new(theme, &palette);
+            let syntax = &code.syntax;
+            let drawn = selection(theme, &palette);
+            assert_eq!(packed(Hsla { a: 1., ..drawn }.into()), 0x3d7af2);
+            let lowest = |alpha: f32| {
+                let tint = gpui::Rgba::from(drawn);
+                let ground = gpui::Rgba::from(code.ground);
+                let over = |above: f32, below: f32| above * alpha + below * (1. - alpha);
+                let mixed = packed(gpui::Rgba {
+                    r: over(tint.r, ground.r),
+                    g: over(tint.g, ground.g),
+                    b: over(tint.b, ground.b),
+                    a: 1.,
+                });
+                [
+                    code.ink,
+                    syntax.keyword,
+                    syntax.operator,
+                    syntax.function,
+                    syntax.type_,
+                    syntax.variable,
+                    syntax.variable_special,
+                    syntax.property,
+                    syntax.attribute,
+                    syntax.string,
+                    syntax.comment,
+                    syntax.comment_doc,
+                    syntax.number,
+                    syntax.constant,
+                    syntax.bracket,
+                    syntax.citation,
+                    syntax.reference,
+                ]
+                .iter()
+                .map(|ink| crate::accent_fit::contrast_ratio(packed((*ink).into()), mixed))
+                .fold(f64::MAX, f64::min)
+            };
+            let name = theme.label();
+            assert!(drawn.a > 0.04, "{name} {appearance:?} {}", drawn.a);
+            assert!(lowest(drawn.a) >= 4.5, "{name} {appearance:?}");
+            assert!(
+                drawn.a >= 0.35 || lowest(drawn.a + 0.01) < 4.5,
+                "{name} {appearance:?} could be deeper"
+            );
+        }
     }
 }

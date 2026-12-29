@@ -254,14 +254,13 @@ body.resizing-panels .resizable-drawer { transition: none; }
 .lit-load-more:hover:not(:disabled) { background: var(--navigation-tree-hover-surface); color: var(--text-secondary); }
 .lit-load-more:disabled { opacity: 0.7; }
 /* A long file name shortens instead of widening the empty state. */
-.source-editor .cm-selectionLayer .cm-selectionBackground,
-.source-editor .cm-selectionBackground {
-  background: var(--code-selection) !important;
-}
-.source-editor .cm-editor.cm-focused .cm-selectionLayer .cm-selectionBackground,
-.source-editor .cm-editor.cm-focused .cm-selectionBackground {
-  background: var(--code-selection-focused) !important;
-}
-.source-editor .cm-content ::selection {
-  background: var(--code-selection-focused);
-}
+/* The selection is the shape selection-layer.ts draws under the text, so the
+   rectangles CodeMirror and the page would paint are clear. */
+.source-editor .cm-selectionBackground { background: transparent !important; }
+.source-editor .cm-content ::selection { background: transparent; }
+.source-editor .cm-lx-selection-shape { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.source-editor .cm-lx-selection-shape path { fill: var(--code-source-selection); }
+.source-editor .cm-editor.cm-focused .cm-lx-selection-shape path,
+.source-editor .cm-editor .cm-lx-selection-shape.cm-lx-selection-kept path { fill: var(--code-source-selection-focused); }
+/* Visual mode reads as the PDF does, at its full strength. */
+.source-editor .cm-editor.cm-latex-visual .cm-lx-selection-shape path { fill: var(--editor-selection-fill); }

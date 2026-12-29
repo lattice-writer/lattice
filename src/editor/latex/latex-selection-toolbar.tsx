@@ -89,6 +89,8 @@ const headingLevels: { command: string; label: MessageDescriptor }[] = [
 type ToolsProps = {
   canComment: boolean;
   commentOnly?: boolean;
+  /** The toolbar's accessible name, where neither of its two usual ones fits. */
+  label?: string;
   /** Offer the agent's proofread, polish and rewrite (an editable LaTeX source with a project). */
   canProofread?: boolean;
   /** The colour of the highlight around the selection (`latex-highlights.ts`), or null outside one. */
@@ -106,7 +108,7 @@ export function LatexSelectionToolbar(props: ToolsProps & {
   onDismiss: () => void;
 }) {
   const { t } = useLingui();
-  const { position, onDismiss, canComment, commentOnly, canProofread, highlight, formats, sample, documentColors, onAction } = props;
+  const { position, onDismiss, label, canComment, commentOnly, canProofread, highlight, formats, sample, documentColors, onAction } = props;
   // It grows from the selection as every popup does and, gone, fades where it stood.
   const anchorRef = useRef<HTMLDivElement | null>(null);
   useExitPicture([anchorRef]);
@@ -134,7 +136,7 @@ export function LatexSelectionToolbar(props: ToolsProps & {
       data-side={position.below ? "bottom" : "top"}
       style={{ left, top: position.top, maxWidth: position.maxWidth }}
       role="toolbar"
-      aria-label={commentOnly ? t`Comment on selected Markdown` : t`Format selected LaTeX`}
+      aria-label={label ?? (commentOnly ? t`Comment on selected Markdown` : t`Format selected LaTeX`)}
       onPointerDown={(event) => {
         if (!(event.target as HTMLElement).closest("input")) event.preventDefault();
       }}

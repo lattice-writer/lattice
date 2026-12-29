@@ -627,6 +627,11 @@
   --lattice-code-line: var(--editor-active-line-surface);
   --lattice-code-selection: var(--editor-selection-surface);
   --lattice-code-selection-focused: var(--editor-selection-surface-active);
+  /* The source editor's selection: the deepest share of the selection's blue
+     that leaves every syntax colour at 4.5:1 (comments would read at 3.8:1 at
+     the 35% other surfaces use); unfocused, three fifths of it. */
+  --lattice-code-source-selection: color-mix(in srgb, var(--editor-selection-tint) calc(var(--selection-mix-source) * 0.6), transparent);
+  --lattice-code-source-selection-focused: color-mix(in srgb, var(--editor-selection-tint) var(--selection-mix-source), transparent);
   --code-ground: var(--lattice-code-ground);
   --code-ink: var(--lattice-code-ink);
   --code-line-number: var(--lattice-code-line-number);
@@ -635,6 +640,8 @@
   --code-line: var(--lattice-code-line);
   --code-selection: var(--lattice-code-selection);
   --code-selection-focused: var(--lattice-code-selection-focused);
+  --code-source-selection: var(--lattice-code-source-selection);
+  --code-source-selection-focused: var(--lattice-code-source-selection-focused);
   --syntax-keyword: var(--lattice-syntax-keyword);
   --syntax-operator: var(--lattice-syntax-operator);
   --syntax-function: var(--lattice-syntax-function);

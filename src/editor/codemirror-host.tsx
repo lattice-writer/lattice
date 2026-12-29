@@ -38,6 +38,7 @@ import { conflictChoices } from "./conflict-choices";
 import { dropCursor } from "./drop-cursor";
 import { baseEditorKeymap } from "./editor-keymap";
 import { nativeSelectAllSelectsDocument } from "./native-select-all";
+import { selectionShape } from "./selection-layer";
 import { noteResumed, parkEditor, resumeParkedEditor } from "./parked-editors";
 import { sourceGutter } from "./source-gutter";
 import { documentText, textChange } from "./text-change";
@@ -95,7 +96,7 @@ function typedOps(update: ViewUpdate): OtOp[] {
 // LaTeX extensions bring their own). Copied per the upstream advice that a
 // configured editor should own this list.
 const baseSetup: Extension = [
-  sourceGutter(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(),
+  sourceGutter(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), selectionShape,
   dropCursor(), EditorState.allowMultipleSelections.of(true), indentOnInput(),
   syntaxHighlighting(defaultHighlightStyle, { fallback: true }), bracketMatching(), closeBrackets(),
   rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(),

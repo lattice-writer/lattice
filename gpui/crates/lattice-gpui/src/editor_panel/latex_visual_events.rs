@@ -37,7 +37,7 @@ use gpui::{Context, Entity, Window};
 use language::{Bias, OffsetUtf16};
 use serde_json::{Value, json};
 
-use super::{EditorPanel, EditorPanelEvent, ReviewAction};
+use super::{EditorPanel, EditorPanelEvent, ReviewAction, highlight_palette};
 use crate::{
     annotations::{AnnotationRequest, store},
     outline::Heading,
@@ -184,6 +184,18 @@ impl EditorPanel {
                 self.open_visual_citation(key, *page, window, cx)
             }
             LatexEvent::SaveReason(reason) => self.save_visual_reason((**reason).clone(), cx),
+            LatexEvent::Highlight {
+                request,
+                from,
+                to,
+                color,
+            } => {
+                let edit = self.visual_highlight(*from, *to, color.as_deref(), cx);
+                document.update(cx, |document, cx| document.highlighted(*request, edit, cx));
+            }
+            LatexEvent::HighlightMeanings(meanings) => {
+                highlight_palette::set_meanings(meanings.clone(), cx)
+            }
             LatexEvent::DeleteReason(id) => self.delete_visual_reason(id, cx),
             LatexEvent::ReplyAnnotation { id, body } => {
                 let root = self.project_root(cx);
@@ -358,6 +370,42 @@ impl EditorPanel {
         };
         island.update(cx, |island, cx| island.focus_page(window, cx));
         true
+    }
+
+    /// The page's pen, worked out on the buffer for the page to apply to its
+    /// own text: `{ changes, anchor, head }` in UTF-16, null when there is
+    /// nothing to change.
+    fn visual_highlight(
+        &mut self,
+        from: usize,
+        to: usize,
+        color: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> Value {
+        if self.drafting(cx) {
+            return Value::Null;
+        }
+        let snapshot = self.buffer.read(cx).snapshot();
+        let byte = |offset: usize| {
+            snapshot
+                .offset_utf16_to_offset(snapshot.clip_offset_utf16(OffsetUtf16(offset), Bias::Left))
+        };
+        let range = byte(from)..byte(to);
+        let text = self.buffer.read(cx).text();
+        let Some(edit) = self.highlight(&text, range, color, cx) else {
+            return Value::Null;
+        };
+        let utf16 = |text: &str, offset: usize| text[..offset].encode_utf16().count();
+        let edited = edit.apply(&text);
+        json!({
+            "changes": edit.changes.iter().map(|change| json!({
+                "from": utf16(&text, change.range.start),
+                "to": utf16(&text, change.range.end),
+                "insert": change.insert,
+            })).collect::<Vec<_>>(),
+            "anchor": utf16(&edited, edit.anchor),
+            "head": utf16(&edited, edit.head),
+        })
     }
 
     /// Put the source's caret at the page's, a UTF-16 `offset`, without

@@ -34,6 +34,7 @@ export type Annotations = {
 export type ViewState = { head: number; top: number };
 
 export type LatexOpen = {
+  highlighters?: import("../../../src/editor/latex/highlighters").Prefs;
   path: string;
   source: string;
   projectRoot: string;

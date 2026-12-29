@@ -146,6 +146,15 @@ pub enum LatexEvent {
     SaveReason(Box<EditorComment>),
     /// Why cited's Remove on the reason with this id.
     DeleteReason(String),
+    /// The page's pen: see `tex:highlight`.
+    Highlight {
+        request: u64,
+        from: usize,
+        to: usize,
+        color: Option<String>,
+    },
+    /// The highlighters were renamed in the page's palette.
+    HighlightMeanings(std::collections::BTreeMap<String, String>),
 }
 
 /// What a `.tex` file's Visual page last had of the project beyond the
@@ -171,6 +180,9 @@ pub(super) struct LatexSession {
     library: Value,
     /// `{ reasons, author }`: the project's citation reasons and who files one.
     reasons: Value,
+    /// `{ meanings, last, custom }`: the writer's highlighters, shared with
+    /// the source's toolbar.
+    highlighters: Value,
     /// `{ point, source }` of a running draft, null without one.
     draft: Value,
     /// Bumped by every read of the unused symbols, so a slow one is dropped.
@@ -278,6 +290,7 @@ impl StructuredDocument {
             overleaf: Value::Null,
             library: Value::Null,
             reasons: Value::Null,
+            highlighters: Value::Null,
             draft: Value::Null,
             unused_generation: 0,
         });
@@ -403,6 +416,54 @@ impl StructuredDocument {
         self.set_latex_value(reasons, "tex:reasons", |session| &mut session.reasons, cx);
     }
 
+    /// The writer's highlighters, as `highlighters.json` holds them.
+    pub fn set_highlighters(&mut self, highlighters: Value, cx: &mut Context<Self>) {
+        self.set_latex_value(
+            highlighters,
+            "tex:highlighters",
+            |session| &mut session.highlighters,
+            cx,
+        );
+    }
+
+    /// The page's requests its panel answers; false when `kind` is not one.
+    pub(super) fn on_panel_request(
+        &mut self,
+        id: u64,
+        kind: &str,
+        payload: &Value,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match kind {
+            "md:annotate" => self.annotate(id, payload, cx),
+            "tex:highlight" => self.highlight_request(id, payload, cx),
+            _ => return false,
+        }
+        true
+    }
+
+    /// `tex:highlight`: the page's pen, over its UTF-16 range `from..to`; a
+    /// null colour takes the highlight off. The panel answers with
+    /// [`StructuredDocument::highlighted`].
+    fn highlight_request(&mut self, request: u64, payload: &Value, cx: &mut Context<Self>) {
+        let offset = |key: &str| payload.get(key).and_then(Value::as_u64).unwrap_or(0) as usize;
+        cx.emit(StructuredEvent::Latex(LatexEvent::Highlight {
+            request,
+            from: offset("from"),
+            to: offset("to"),
+            color: payload
+                .get("color")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+        }));
+    }
+
+    /// The edit for the page to make, `{ changes, anchor, head }`, or null
+    /// when there is none.
+    pub fn highlighted(&mut self, request: u64, edit: Value, cx: &mut Context<Self>) {
+        self.respond(request, Ok(edit), cx);
+    }
+
     /// Keep `payload` in the session slot `slot` picks and post it as
     /// `kind`, when it changed.
     fn set_latex_value(
@@ -517,6 +578,12 @@ impl StructuredDocument {
                 _ => return true,
             },
             "tex:delete-reason" => LatexEvent::DeleteReason(text("id")),
+            "tex:highlight-meanings" => {
+                match payload.get("meanings").cloned().map(serde_json::from_value) {
+                    Some(Ok(meanings)) => LatexEvent::HighlightMeanings(meanings),
+                    _ => return true,
+                }
+            }
             _ => return false,
         };
         cx.emit(StructuredEvent::Latex(event));
@@ -611,6 +678,7 @@ impl StructuredDocument {
         payload["overleaf"] = session.overleaf.clone();
         payload["library"] = session.library.clone();
         payload["reasons"] = session.reasons.clone();
+        payload["highlighters"] = session.highlighters.clone();
         payload["draft"] = session.draft.clone();
         payload["texlab"] = json!(TexlabService::available());
     }

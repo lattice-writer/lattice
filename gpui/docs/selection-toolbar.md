@@ -14,6 +14,11 @@ Its menus and the palette open 8px over the button that opens them, centred on i
 Over a Markdown selection it has the block type menu (text, six heading levels, bulleted, numbered and task lists, quote and code block), then Bold, Italic, Underline, Strikethrough, inline code and Highlight written in Markdown's syntax, Insert link, inline math and Annotate.
 Inside a fenced code block it has only the block menu and Annotate.
 
+A `.tex` file's Visual view shows the same LaTeX toolbar over a selection in the drawn page, the Tauri app's own component in the island (`src/canvas/visual-selection-toolbar.tsx`), with these differences.
+It has no Proofread, Polish or Rewrite, and no Comment on Overleaf.
+A selection that crosses a block or a command, or covers something drawn (maths, a figure, a table, a citation chip), offers only Annotate, whose note form opens in the page.
+The pen and the palette share the source's highlighters: the app makes the edit (`tex:highlight`) and keeps the meanings and colours.
+
 The highlighter palette offers six highlighters by what they mean, each drawn as "Aa" on its tint, applied with a click or its digit key.
 Each meaning can be renamed where it sits, the pen's colour is marked, and the writer's own colours follow, then "+" for a custom colour.
 The custom colour view is the Tauri app's colour picker: the selection set on white paper in the reading serif under the draft colour, as the PDF prints it, then whether black text reads on it, with the ratio, and Lighten when it does not.

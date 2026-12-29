@@ -92,6 +92,11 @@ describe("ci-tier", () => {
     expect(running(["scripts/synara-runtime.json"]).on).toEqual(["vitest", "lint-build", "synara-pin"]);
   });
 
+  // Intent: the slide runtime serves the app's selection shape, so a change to it runs that job.
+  it("checks the slide runtime when the selection shape it serves changes", () => {
+    expect(running(["src/lib/selection-shape/shape.ts"]).on).toContain("open-slide-runtime");
+  });
+
   // Intent: a pull request that moves only the Synara pin and documentation
   // runs the four tests about the pin; with any other file, every test.
   it("runs only the pin's tests for a Synara pin move with documentation", () => {

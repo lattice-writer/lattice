@@ -50,15 +50,15 @@ const SELECT: &str = "JSON.stringify((() => { \
 /// What the page's toolbar shows now: its buttons, whether it is up, and
 /// its geometry (page CSS pixels) for the comparison with the source bar.
 const TOOLBAR: &str = "JSON.stringify((() => { \
-    const bar = document.querySelector('.lx-tex-selection-toolbar'); \
+    const bar = document.querySelector('.latex-selection-toolbar'); \
     if (!bar) return { shown: false, buttons: [] }; \
-    const buttons = [...bar.querySelectorAll('[data-action]')]; \
+    const buttons = [...bar.querySelectorAll('button')]; \
     const rect = bar.getBoundingClientRect(); \
     const cells = buttons.map((button) => button.getBoundingClientRect()); \
     const style = getComputedStyle(bar); \
     const icon = buttons[0] && buttons[0].querySelector('svg'); \
-    return { shown: bar.classList.contains('is-shown'), \
-      buttons: buttons.map((button) => button.dataset.action), \
+    return { shown: true, \
+      buttons: buttons.map((button) => button.getAttribute('aria-label')), \
       rect: [rect.left, rect.top, rect.width, rect.height], \
       pitch: cells.length > 1 ? cells[1].left - cells[0].left : null, \
       cell: cells[0] ? [cells[0].width, cells[0].height] : null, \
@@ -159,13 +159,23 @@ impl Run {
             .await;
         drop(front);
         steps.check(
-            "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
+            "a word selected in the drawn page shows the source editor's toolbar, with Annotate after the formats",
             drawn
                 && caret_in_page
                 && toolbar["shown"] == true
-                && toolbar["buttons"]
-                    .as_array()
-                    .is_some_and(|buttons| buttons.len() == 5),
+                && toolbar["buttons"].as_array().is_some_and(|buttons| {
+                    let names: Vec<&str> = buttons.iter().filter_map(Value::as_str).collect();
+                    names.starts_with(&[
+                        "Bold",
+                        "Italic",
+                        "Underline",
+                        "Strikethrough",
+                        "Quote",
+                        "Annotate",
+                        "Link",
+                        "Heading level",
+                    ])
+                }),
             json!({
                 "drawn": drawn,
                 "caret_in_page": caret_in_page,

@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, CursorStyle, DispatchPhase, Entity, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ObjectFit, ParentElement as _, PathBuilder,
-    Render, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Window, canvas, div, img, point, prelude::FluentBuilder as _, px, rgb,
+    InteractiveElement as _, IntoElement, MouseButton, ObjectFit, ParentElement as _, Render,
+    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _,
+    Window, canvas, div, img, point, prelude::FluentBuilder as _, px, rgb,
 };
 use lattice_i18n::t;
 use lattice_ui::{
@@ -21,6 +21,7 @@ use lattice_ui::{
     components::{Button, EmptyState, ErrorState},
     elevation,
     scrollbar::{FluidScrollbar, ScrollbarFeel},
+    selection_outline,
     tokens::SPACING_4,
 };
 
@@ -614,21 +615,7 @@ fn selection_fill(shape: Vec<Contour>, scale: f32) -> AnyElement {
                     bounds.origin.y + px(y * scale),
                 )
             };
-            let mut path = PathBuilder::fill();
-            for contour in &shape {
-                let Some(first) = contour.first() else {
-                    continue;
-                };
-                path.move_to(at(first.before));
-                for corner in contour {
-                    path.line_to(at(corner.before));
-                    path.curve_to(at(corner.after), at(corner.at));
-                }
-                path.close();
-            }
-            if let Ok(path) = path.build() {
-                window.paint_path(path, Hsla { a: 0.35, ..tint });
-            }
+            selection_outline::paint(&shape, at, Hsla { a: 0.35, ..tint }, window);
         },
     )
     .absolute()

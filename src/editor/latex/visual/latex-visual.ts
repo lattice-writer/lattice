@@ -28,7 +28,7 @@ import { isPointerRelease, pointerSelection } from "../../pointer-selection";
 import { overlaysTouch, sourceOverlays } from "../../source-overlays";
 import { buildReplacements, buildStyles, revealedConstructs, selectionPoints } from "./visual-decorations";
 import { visualDeletion } from "./visual-deletion";
-import { visualSelectionToolbar } from "./visual-selection-toolbar";
+import { widgetCover } from "./visual-format-scope";
 import { visualChipNavigation } from "./visual-hover";
 import { endDocumentOf, environmentEnd, environmentIndex, openEnvironments, preambleOf } from "./visual-environments";
 import { scanConstructs, type Construct, type ScanFrame, type Span } from "./visual-scan";
@@ -323,9 +323,8 @@ export function latexVisual(host: LatexVisualHost): Extension {
     })),
     itemCaretGuard(field),
     visualDeletion((state) => state.field(field, false)),
-    // A selection in the drawn page shows the formats it can take, in the
-    // native app (the classic app draws its own toolbar over the source).
-    host.selectionToolbar ? visualSelectionToolbar(coveredByDrawn) : [],
+    // Which selections the toolbar's formats can wrap.
+    widgetCover.of(coveredByDrawn),
   ];
 }
 

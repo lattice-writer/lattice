@@ -21,7 +21,7 @@ use gpui::{AppContext as _, Context, Entity, Focusable as _, Window};
 use language::Point;
 use lattice_settings::LatexView;
 
-use super::EditorPanel;
+use super::{EditorPanel, highlight_palette};
 use crate::structured::StructuredDocument;
 
 /// The Visual view's island, once shown, and whether the panel is its
@@ -124,7 +124,28 @@ impl EditorPanel {
         self._subscriptions
             .push(cx.observe(&index, |this, _, cx| this.forward_latex_library(true, cx)));
         self.latex.library_sent = None;
+        self.forward_latex_highlighters(&document, cx);
+        self._subscriptions
+            .push(
+                cx.observe_global::<highlight_palette::PrefsGlobal>(|this, cx| {
+                    if let Some(document) = this.latex.document.clone() {
+                        this.forward_latex_highlighters(&document, cx);
+                    }
+                }),
+            );
         document
+    }
+
+    fn forward_latex_highlighters(
+        &self,
+        document: &Entity<StructuredDocument>,
+        cx: &mut Context<Self>,
+    ) {
+        let highlighters = serde_json::to_value(highlight_palette::prefs(cx))
+            .expect("highlighter preferences are plain data");
+        document.update(cx, |document, cx| {
+            document.set_highlighters(highlighters, cx)
+        });
     }
 
     /// Follow the shared choice: make the island the first time Visual

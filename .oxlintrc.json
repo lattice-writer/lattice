@@ -147,6 +147,11 @@
       "env": { "browser": true }
     },
     {
+      // Served to the slide editor's page as it is.
+      "files": ["tools/open-slide-runtime/slide-selection.mjs"],
+      "env": { "browser": true }
+    },
+    {
       // The presenter-bar click-through inspects the bar through Playwright's
       // page, so the functions it hands that page read the page's globals.
       "files": ["scripts/present-bar-e2e.mjs"],

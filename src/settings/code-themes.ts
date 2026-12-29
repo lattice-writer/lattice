@@ -274,6 +274,28 @@ const LINE_ALPHA = 0.05;
 /** An unfocused editor keeps its selection at this share of the focused one. */
 const UNFOCUSED_SELECTION = 0.6;
 
+/** `--editor-selection-tint`, and the share of it the other surfaces select with. */
+const SELECTION_TINT = "#3d7af2";
+const SELECTION_SHARE = 0.35;
+
+/**
+ * The deepest share of the selection's blue, in thousandths up to the other
+ * surfaces' 35%, that leaves every one of `inks` at 4.5:1 on every ground.
+ */
+function sourceSelectionShare(inks: readonly string[], grounds: readonly string[]): number {
+  let [low, high] = [0, SELECTION_SHARE * 1000];
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const readable = grounds.every((ground) => {
+      const selected = compositeHex(SELECTION_TINT, middle / 1000, ground);
+      return inks.every((ink) => contrastRatio(ink, selected) >= 4.5);
+    });
+    if (readable) low = middle;
+    else high = middle - 1;
+  }
+  return low / 1000;
+}
+
 /** `color` at `alpha` over the window's editor ground, as CSS. */
 function overEditorGround(color: string, alpha: number): string {
   return `color-mix(in srgb, ${color} ${+(alpha * 100).toFixed(2)}%, ${EDITOR_GROUND})`;
@@ -282,7 +304,7 @@ function overEditorGround(color: string, alpha: number): string {
 /** Every `--code-*` property codeThemeProperties sets; styles/foundations.css declares each. */
 const CODE_PROPERTIES = [
   "--code-ground", "--code-ink", "--code-line-number", "--code-line-number-contrast", "--code-caret", "--code-line",
-  "--code-selection", "--code-selection-focused",
+  "--code-selection", "--code-selection-focused", "--code-source-selection", "--code-source-selection-focused",
 ] as const;
 
 const cache = new Map<string, Record<string, string>>();
@@ -331,10 +353,16 @@ export function codeThemeProperties(theme: CodeTheme, kind: Theme, appTheme: The
           "--code-selection": compositeHex(selection, alpha * UNFOCUSED_SELECTION, palette.ground),
           "--code-selection-focused": compositeHex(selection, alpha, palette.ground),
         };
+    const tokens = SYNTAX_ROLES.map((role) => fit(palette.tokens[role]));
+    const ink = fit(palette.ink);
+    const share = sourceSelectionShare([ink, ...tokens], grounds);
+    const tinted = (part: number) => `color-mix(in srgb, ${SELECTION_TINT} ${+(part * 100).toFixed(2)}%, transparent)`;
     properties = {
-      ...Object.fromEntries(SYNTAX_ROLES.map((role) => [syntaxProperty(role), fit(palette.tokens[role])])),
+      ...Object.fromEntries(SYNTAX_ROLES.map((role, index) => [syntaxProperty(role), tokens[index]!])),
       ...surface,
-      "--code-ink": fit(palette.ink),
+      "--code-source-selection": tinted(share * UNFOCUSED_SELECTION),
+      "--code-source-selection-focused": tinted(share),
+      "--code-ink": ink,
       // Line numbers are not read as text, so they hold the 3:1 of a UI
       // mark; the More Contrast setting raises them to text's 4.5:1.
       "--code-line-number": fit(palette.lineNumber, 3, grounds),

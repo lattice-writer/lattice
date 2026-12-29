@@ -65,6 +65,7 @@
  *   tex:draft-refused { kind }          a draft made "delete", "cut" or "undo" do nothing
  *   tex:draft-composing { composing }
  *   md:undo, md:redo
+ *   the selection toolbar's own: `selection.ts`
  *   md:caret          { line, column }  1-based, in the file
  *   md:open-path      { path }          an `\input`'s file, or a figure's
  *   md:open-location  { path, line }    a `\ref`'s label
@@ -138,6 +139,10 @@ import {
   INITIAL_STATE, reduce, type LatexOpen, type Locale, type Outline, type ProjectIndex, type Spelling, type Unused,
   type Annotations, type ViewState, type VisualModule,
 } from "./state";
+import { useVisualSelectionToolbar } from "../../../src/canvas/visual-selection-toolbar";
+import { bridgeHighlighters, selectionHost } from "./selection";
+import { seedHighlightPrefs } from "../../../src/editor/latex/highlighters";
+import { compositionEndTracker } from "../../../src/editor/latex/selection-toolbar-placement";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
 
 /** Visual mode's module, as the source editor loads it (`latex-visual-switch.ts`): its own chunk. */
@@ -182,6 +187,10 @@ const replyToAnnotation = (id: string, body: string) => {
   if (thread !== null) void overleafThreadActions.onReply(thread, body);
   else host().post("tex:reply-annotation", { id, body });
 };
+const selection = selectionHost((view, draft) => {
+  editorCommentDraft = draft;
+  view.dispatch({ effects: setEditorCommentDraftEffect.of(draft) });
+});
 /** A jump that arrived before the editor was there, taken once it is. */
 let pendingReveal: number | null = null;
 
@@ -242,15 +251,13 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
   const visualHost: LatexVisualHost = {
     data: () => liveData,
     loadImage,
-    // The native app draws the selection toolbar over the drawn page; the
-    // classic app draws its own over the source.
-    selectionToolbar: true,
     open: openTarget,
     readFile: (filePath) => invoke<string>("read_project_file", { path: filePath, projectRoot: liveData.projectRoot }),
   };
   return [
     drafting.extension,
     sharedHistory,
+    compositionEndTracker,
     latex(),
     visual.latexVisual(visualHost),
     ...latexEditorExtensions({
@@ -423,6 +430,7 @@ function Latex() {
       bridge.on("doc:open", (payload) => {
         const open = payload as LatexOpen;
         pageSource = open.source;
+        if (open.highlighters) seedHighlightPrefs(open.highlighters);
         drafting.open(open.draft ?? null);
         dispatch({ type: "open", open });
         void activateLocale(open.locale).then(() => dispatch({ type: "ready" }));
@@ -487,6 +495,7 @@ function Latex() {
       bridge.on("tex:library", (payload) => dispatch({ type: "library", library: payload as CitationLibrary })),
       bridge.on("tex:paper-drag", (payload) => replayPaperDrag(payload as PaperDragMessage)),
       bridge.on("tex:reasons", (payload) => dispatch({ type: "reasons", reasons: payload as CitationReasons })),
+      ...bridgeHighlighters(),
       bridge.on("md:presence", (payload) => {
         dispatch({ type: "presence", presence: (payload as { cursors: PresenceCursor[] }).cursors });
       }),
@@ -512,6 +521,13 @@ function Latex() {
     drafting.changed(next, base);
     dispatch({ type: "source", source: next });
   }, []);
+
+  const bar = useVisualSelectionToolbar(view, path, selection);
+  const followSelection = bar.onUpdate;
+  const onUpdate = useCallback((update: ViewUpdate) => {
+    reportView(update);
+    followSelection(update);
+  }, [followSelection]);
 
   const saved = opened?.viewState;
   const onCreateEditor = useCallback((editor: EditorView) => {
@@ -544,7 +560,7 @@ function Latex() {
             value={source}
             extensions={extensions}
             onChange={onChange}
-            onUpdate={reportView}
+            onUpdate={onUpdate}
             onCreateEditor={onCreateEditor}
           />
           <CodeMirrorScrollbar view={view} />
@@ -554,6 +570,7 @@ function Latex() {
             onResolve={resolveAnnotation}
             onReply={replyToAnnotation}
           />
+          {bar.elements}
           {view && (
             <VisualMarginReview view={view} path={opened.path} review={overleaf} comments={overleafComments} />
           )}

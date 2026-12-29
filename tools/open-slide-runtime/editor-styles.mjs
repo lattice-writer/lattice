@@ -134,6 +134,26 @@ const LATTICE_EDITOR_STYLES = `
   --color-control-hover: var(--lattice-control-hover);
 }
 
+/* A slide's text being edited is selected as the PDF is: slide-selection.mjs
+   draws the shape, and the webview's square highlight is clear over text that
+   keeps its own colour. */
+[data-slide-editing]::selection,
+[data-slide-editing] ::selection {
+  background: transparent;
+  color: currentcolor;
+}
+svg[data-lattice-selection] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+svg[data-lattice-selection] path {
+  fill: rgb(61 122 242 / 0.35);
+}
+
 /* Match Lattice's quiet, hover-revealed PDF and editor scrollbar. */
 @media (pointer: fine) {
   [data-slot="scroll-area"]:has([data-slot="scroll-area-viewport"] aside)

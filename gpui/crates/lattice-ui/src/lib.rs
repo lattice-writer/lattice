@@ -39,6 +39,7 @@ pub mod parity;
 pub mod regions;
 pub mod reveal;
 pub mod scrollbar;
+pub mod selection_outline;
 pub mod shape;
 pub mod sliding;
 pub mod stroke;

@@ -89,7 +89,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compileIncludes, compileReads, gpuiIncludes } from "./ci-compile-inputs.mjs";
+import { compileIncludes, compileReads, gpuiIncludes, SLIDE_RUNTIME_INPUTS } from "./ci-compile-inputs.mjs";
 import { coveredJobs, macosNeeds, parseTrailer, resolveCover } from "./ci-local-select.mjs";
 import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -302,7 +302,7 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
     if (file === "scripts/synara-runtime.json") on("synara-pin", file);
     if (RESEARCH_ENV_INPUTS.test(file)) on("research-env", file);
     if (file === "rust-toolchain.toml" || file.startsWith("src-tauri/") || rustTargets.some(({ target, prefix }) => (prefix ? file.startsWith(target) : file === target))) on("rust", file);
-    if (file.startsWith("tools/open-slide-runtime/") || file === "scripts/prepare-presentation-runtime.mjs") on("open-slide-runtime", file);
+    if (SLIDE_RUNTIME_INPUTS.test(file)) on("open-slide-runtime", file);
     if (file.startsWith("literature-worker/")) {
       on("literature-worker", file);
       continue;

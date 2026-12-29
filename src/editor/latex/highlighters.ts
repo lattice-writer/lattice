@@ -57,7 +57,7 @@ const LAST_KEY = "lattice.highlight-last.v1";
 const CUSTOM_KEY = "lattice.highlight-custom.v1";
 const CUSTOM_MAX = 4;
 
-type Prefs = {
+export type Prefs = {
   /** Renamed meanings by highlighter hex; a meaning not here is the default, in the current language. */
   meanings: Readonly<Record<string, string>>;
   /** The colour the toolbar's pen applies. */
@@ -108,11 +108,25 @@ export function rememberHighlight(color: string) {
   persistSetting(CUSTOM_KEY, JSON.stringify(custom));
 }
 
+/** Takes the preferences of a host that keeps them itself (the GPUI app, whose islands store none). */
+export function seedHighlightPrefs(next: Prefs) {
+  update(next);
+}
+
+const renameListeners = new Set<(meanings: Prefs["meanings"]) => void>();
+
+/** Hears each rename made on this page, for a host that keeps the meanings. */
+export function onHighlightRename(listener: (meanings: Prefs["meanings"]) => void) {
+  renameListeners.add(listener);
+  return () => { renameListeners.delete(listener); };
+}
+
 /** Rename the highlighters; a blank meaning goes back to the default. */
 export function saveHighlightMeanings(meanings: Readonly<Record<string, string>>) {
   const kept = Object.fromEntries(Object.entries(meanings).map(([hex, meaning]) => [hex, meaning.trim()]).filter(([, meaning]) => meaning));
   update({ meanings: kept });
   persistSetting(MEANINGS_KEY, JSON.stringify(kept));
+  for (const listener of renameListeners) listener(kept);
 }
 
 export type HighlightPrefs = {

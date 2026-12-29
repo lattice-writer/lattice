@@ -6,13 +6,11 @@
 
 use std::ops::Range;
 
-use editor::{
-    DisplayPoint, HighlightedRange, HighlightedRangeLine, display_map::ToDisplayPoint as _,
-};
+use editor::{DisplayPoint, display_map::ToDisplayPoint as _};
 use gpui::{App, Bounds, Context, Hsla, Pixels, Window, point, px, size};
 use language::{BufferSnapshot, ToOffset as _, ToPoint as _};
 
-use super::LatticeEditor;
+use super::{LatticeEditor, selection};
 use crate::{
     decorations::{Band, BandShape},
     geometry::{self, Frame},
@@ -23,16 +21,13 @@ use crate::{
 /// A band anchored to its text, so it moves with edits made after it was
 /// set.
 pub(super) struct AnchoredBand {
-    range: Range<language::Anchor>,
+    pub(super) range: Range<language::Anchor>,
     tint: Hsla,
-    shape: BandShape,
+    pub(super) shape: BandShape,
 }
 
-/// What is painted under the text this frame.
-enum Under {
-    Block(Vec<tracked::Step>, Hsla),
-    Selection(HighlightedRange),
-}
+/// A block painted under the text this frame.
+type Under = (Vec<tracked::Step>, Hsla);
 
 impl LatticeEditor {
     /// Replace `layer`'s bands.
@@ -84,9 +79,6 @@ impl LatticeEditor {
             .values()
             .flatten()
             .any(|anchored| matches!(anchored.item.look, InlineLook::Removed { .. }));
-        if self.bands.is_empty() && !removed {
-            return;
-        }
         let Some(editor_bounds) = self.editor_bounds(bounds) else {
             return;
         };
@@ -98,6 +90,7 @@ impl LatticeEditor {
         if removed {
             under.extend(self.removed_blocks(&frame, &text, editor_bounds, window, cx));
         }
+        let selected = self.selection_shapes(&frame, &text, editor_bounds, window, cx);
         // A block at a line's start reaches left of the text.
         let mask = Bounds {
             origin: point(editor_bounds.left() - tracked::PAD, editor_bounds.top()),
@@ -107,11 +100,12 @@ impl LatticeEditor {
             ),
         };
         window.with_content_mask(Some(gpui::ContentMask { bounds: mask }), |window| {
-            for shape in under {
-                match shape {
-                    Under::Block(steps, color) => paint_outline(&steps, color, window),
-                    Under::Selection(range) => range.paint(true, mask, window),
-                }
+            for (steps, color) in under {
+                paint_outline(&steps, color, window);
+            }
+            // The selection lies over the blocks, as Zed's own does.
+            for (shape, color) in selected {
+                selection::paint(&shape, color, window);
             }
         });
     }
@@ -134,14 +128,6 @@ impl LatticeEditor {
         let style = self
             .editor
             .update(cx, |editor, cx| editor.style(cx).clone());
-        let focused = self.editor.read(cx).is_focused(window);
-        let selection = {
-            use editor::ToOffset as _;
-            let editor = self.editor.read(cx);
-            let snapshot = editor.buffer().read(cx).snapshot(cx);
-            let newest = editor.selections.newest_anchor();
-            newest.start.to_offset(&snapshot).0..newest.end.to_offset(&snapshot).0
-        };
         let display = &frame.display().display_snapshot;
         // The length of the inlays standing at an offset, which a block
         // starting there leaves before it.
@@ -167,18 +153,8 @@ impl LatticeEditor {
                     band.tint
                 }
                 BandShape::Note => band.tint,
-                BandShape::Selection => {
-                    let color = style.local_player.selection;
-                    if selection != range {
-                        color
-                    } else if focused {
-                        continue;
-                    } else {
-                        // Zed draws an unfocused selection at half its
-                        // strength; this makes up the other half under it.
-                        color.opacity(0.5 / (1. - 0.5 * color.a))
-                    }
-                }
+                // Painted with the selection (`selection.rs`).
+                BandShape::Selection => continue,
             };
             let start = range.start.to_point(text);
             let end = range.end.to_point(text);
@@ -227,28 +203,6 @@ impl LatticeEditor {
                     (frame.display_row_top(row.0.row().0), left, right)
                 })
                 .collect();
-            if band.shape == BandShape::Selection {
-                let radius = frame.line_height * 0.15;
-                under.push(Under::Selection(HighlightedRange {
-                    start_y: spans[0].0,
-                    line_height: frame.line_height,
-                    corner_radius: radius,
-                    color,
-                    lines: spans
-                        .iter()
-                        .enumerate()
-                        .map(|(index, &(_, left, right))| HighlightedRangeLine {
-                            start_x: left,
-                            end_x: if index + 1 == count {
-                                right
-                            } else {
-                                right + radius
-                            },
-                        })
-                        .collect(),
-                }));
-                continue;
-            }
             let before = text
                 .reversed_chars_at(range.start)
                 .next()
@@ -290,7 +244,7 @@ impl LatticeEditor {
             under.extend(
                 tracked::outlines(&rows, frame.line_height, text_height, factor)
                     .into_iter()
-                    .map(|steps| Under::Block(steps, color)),
+                    .map(|steps| (steps, color)),
             );
         }
         under
@@ -356,7 +310,7 @@ impl LatticeEditor {
             under.extend(
                 tracked::outlines(&rows, frame.line_height, text_height, tracked::HEIGHT)
                     .into_iter()
-                    .map(|steps| Under::Block(steps, tint)),
+                    .map(|steps| (steps, tint)),
             );
         }
         under

@@ -5,6 +5,7 @@ import {
 } from "@codemirror/view";
 import { i18n } from "../../i18n";
 import { element } from "../dom-utils";
+import { keptSelections } from "../selection-layer";
 import { overlayFrom } from "../source-overlays";
 import { annotationStatus, resolveCommentAnchor, type EditorComment } from "./editor-comment-data";
 import { commentMarkProperties } from "./comment-mark-colors";
@@ -240,7 +241,15 @@ export function editorCommentsExtension(path: string, options: EditorCommentsExt
       if (draft === value.draft && !tr.docChanged) return value;
       return { draft, decorations: draftDecorations(tr.state.doc, draft) };
     },
-    provide: (field) => [EditorView.decorations.from(field, (value) => value.decorations), overlayFrom(field, (value) => value.decorations)],
+    provide: (field) => [
+      EditorView.decorations.from(field, (value) => value.decorations),
+      overlayFrom(field, (value) => value.decorations),
+      keptSelections.from(field, (value) => {
+        const ranges: { from: number; to: number }[] = [];
+        value.decorations.between(0, Number.MAX_SAFE_INTEGER, (from, to) => void ranges.push({ from, to }));
+        return ranges;
+      }),
+    ],
   });
   const pinLabel = (numbers: number[]) => (options.pinLabel ?? defaultPinLabel)(numbers);
   type Anchored = { comments: EditorComment[]; decorations: DecorationSet; pins: RangeSet<GutterMarker> };

@@ -591,8 +591,7 @@ impl StructuredDocument {
             "md:load-asset" => self.load_asset(id, payload, cx),
             "md:import-asset" => self.import_asset(id, payload, cx),
             "md:locate-quote" => self.locate_paper_quote(id, payload, cx),
-            "md:annotate" => self.annotate(id, payload, cx),
-            _ => return false,
+            _ => return self.on_panel_request(id, kind, payload, cx),
         }
         true
     }
