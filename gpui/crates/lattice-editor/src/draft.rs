@@ -27,6 +27,7 @@ use gpui::{
 };
 use language::{Buffer, BufferSnapshot};
 use settings::Settings as _;
+use unicode_normalization::UnicodeNormalization as _;
 
 /// The buffers being drafted. Everything that writes a buffer of its own
 /// accord, not through the editor, asks [`locked`] first.
@@ -515,7 +516,8 @@ impl EntityInputHandler for DraftGate {
                 });
                 let last = self.written.chars().last();
                 if last.is_some_and(|last| {
-                    range.end == point
+                    is_accent(last, &new_text)
+                        && range.end == point
                         && range.len() == last.len_utf8()
                         && text.text_for_range(range.clone()).collect::<String>()
                             == last.to_string()
@@ -663,7 +665,37 @@ pub fn page_insertion<'a>(
         .filter(|(_, units)| *units == at)?
         .0;
     let before = base[..end].strip_suffix(replaced)?;
-    source.strip_prefix(before)?.strip_suffix(&base[end..])
+    let written = source.strip_prefix(before)?.strip_suffix(&base[end..])?;
+    let mut replaced = replaced.chars();
+    match (replaced.next(), replaced.next()) {
+        (None, _) => Some(written),
+        (Some(letter), None) => is_accent(letter, written).then_some(written),
+        _ => None,
+    }
+}
+
+/// Whether `with` is `letter` with what macOS's press-and-hold puts on it, the
+/// one replacement of written text a draft takes (`draft-gate.ts` holds the
+/// same rule for the Visual page).
+fn is_accent(letter: char, with: &str) -> bool {
+    let mut composed = with.nfc();
+    let (Some(accented), None) = (composed.next(), composed.next()) else {
+        return false;
+    };
+    letter.is_ascii_alphabetic()
+        && accented != letter
+        && (std::iter::once(accented).nfd().next() == Some(letter)
+            || matches!(
+                (letter, accented),
+                ('a', 'æ')
+                    | ('A', 'Æ')
+                    | ('o', 'œ' | 'ø')
+                    | ('O', 'Œ' | 'Ø')
+                    | ('s', 'ß' | 'ẞ')
+                    | ('S', 'ẞ')
+                    | ('l', 'ł')
+                    | ('L', 'Ł')
+            ))
 }
 
 /// Painted after the editor, over the same bounds, so these are the handlers
@@ -774,6 +806,10 @@ mod tests {
         // Spec 14: a held key swaps the letter just typed for an accented one.
         assert_eq!(page_insertion("cafe.", "café.", 4, "e"), Some("é"));
         assert_eq!(page_insertion("cafe.", "café.", 4, "f"), None);
+        // Any other letter in its place is not that.
+        assert_eq!(page_insertion("cafe.", "cafx.", 4, "e"), None);
+        assert_eq!(page_insertion("cafe.", "caf.", 4, "e"), None);
+        assert_eq!(page_insertion("os", "oß", 2, "s"), Some("ß"));
         // Inside an emoji's two UTF-16 units is no place in the text.
         assert_eq!(page_insertion("😀", "x😀", 1, ""), None);
     }

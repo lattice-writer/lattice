@@ -126,8 +126,13 @@ impl EditorPanel {
     pub(super) fn close_structured(&mut self, cx: &mut Context<Self>) -> bool {
         // A Markdown file's visual editor, too, once its page has loaded:
         // one never shown holds nothing.
+        // A .tex file's Visual page holds a draft's composition until asked.
         let Some(document) = self.structured.clone().or_else(|| {
             self.markdown_document()
+                .or_else(|| {
+                    self.latex_visual_document()
+                        .filter(|_| self.draft_page_composing())
+                })
                 .filter(|document| document.read(cx).page_ready(cx))
                 .cloned()
         }) else {

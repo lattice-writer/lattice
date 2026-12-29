@@ -85,6 +85,18 @@ const draftField = StateField.define<Draft>({
 
 const lastCharacter = (text: string) => Array.from(text).at(-1) ?? "";
 
+/* eslint-disable lingui/no-unlocalized-strings -- letters of the writer's text and Unicode form names */
+/** The held-key letters Unicode does not build from the plain one. */
+const UNDECOMPOSED: Record<string, string> = { æ: "a", Æ: "A", œ: "o", Œ: "O", ø: "o", Ø: "O", ß: "s", ẞ: "S", ł: "l", Ł: "L" };
+
+/** Whether `text` is `letter` with what macOS's press-and-hold puts on it (`draft.rs` holds the same rule). */
+function isAccent(letter: string, text: string): boolean {
+  const [accented, ...rest] = text.normalize("NFC");
+  return /^[a-z]$/i.test(letter) && accented !== undefined && rest.length === 0 && accented !== letter
+    && (accented.normalize("NFD")[0] === letter || UNDECOMPOSED[accented] === letter);
+}
+/* eslint-enable lingui/no-unlocalized-strings */
+
 export const draftPoint = (state: EditorState): number | null => state.field(draftField, false)?.point ?? null;
 
 /** Start a draft writing at `point`, correct the point, or end the draft with null. */
@@ -177,12 +189,12 @@ export type PageEdit = { source: string; base: string; at?: number; replaced?: s
 
 export function draftOutbox(post: (edit: PageEdit, view: EditorView) => void) {
   let held: string | null = null;
-  const send = (view: EditorView, source: string, base: string) => {
+  const send = (view: EditorView, source: string, base: string, force = false) => {
     const draft = view.state.field(draftField, false);
     if (!draft || draft.point === null) {
       held = null;
       post({ source, base }, view);
-    } else if (draft.composing || view.composing) {
+    } else if (draft.composing || (view.composing && !force)) {
       held ??= base;
     } else {
       const from = held ?? base;
@@ -193,9 +205,9 @@ export function draftOutbox(post: (edit: PageEdit, view: EditorView) => void) {
   };
   return {
     change: send,
-    /** Send what a composition held back, once it is over. */
-    flush(view: EditorView) {
-      if (held !== null) send(view, view.state.doc.toString(), held);
+    /** Send what a composition held back: once it is over, or with `force` as the page hands over. */
+    flush(view: EditorView, force = false) {
+      if (held !== null) send(view, view.state.doc.toString(), held, force);
     },
   };
 }
@@ -204,7 +216,7 @@ export type DraftHost = {
   /** A key did nothing because it would change written text. */
   refused: (kind: DraftRefusal) => void;
   /** A composition started or ended: the draft's time waits for it. */
-  composing: (composing: boolean) => void;
+  composing: (composing: boolean, view: EditorView) => void;
 };
 
 /**
@@ -219,9 +231,20 @@ export function draftGate(host: DraftHost): Extension {
     filter(host.refused),
     EditorView.inputHandler.of((view, from, to, text) => {
       if (draftPoint(view.state) === null || view.composing || view.compositionStarted) return false;
-      const { point, last } = view.state.field(draftField);
+      const { point, last, composing } = view.state.field(draftField);
+      // WebKit's last word of a composition can be read after it has ended.
+      if (composing) {
+        view.dispatch({ changes: { from, to, insert: text }, selection: EditorSelection.cursor(from + text.length), userEvent: "input.type.compose" });
+        return true;
+      }
       // macOS replaces the letter just typed when a held key picks an accented one.
-      const accent = to > from && to === point && view.state.sliceDoc(from, to) === last;
+      const accent = to > from && to === point && view.state.sliceDoc(from, to) === last && isAccent(last, text);
+      // Typing over a selection adds at the point; no other replacement is the writer's.
+      const { main } = view.state.selection;
+      if (!accent && from < to && (!text || from !== main.from || to !== main.to)) {
+        host.refused("delete");
+        return true;
+      }
       writeDraft(view, text, accent ? last : "");
       return true;
     }),
@@ -238,15 +261,38 @@ export function draftGate(host: DraftHost): Extension {
         },
       },
       { key: "Tab", run: (view) => draftPoint(view.state) !== null },
+      // The history commands the host's `history()` binds dispatch past every filter.
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- CodeMirror key names
+      ...["Mod-u", "Mod-Shift-u", "Alt-u"].map((key) => ({
+        key,
+        run: (view: EditorView) => {
+          if (draftPoint(view.state) === null) return false;
+          host.refused("undo");
+          return true;
+        },
+      })),
     ]),
     EditorView.domEventHandlers({
+      // Plain text only; an image is not imported, as that would write a file.
       paste(event, view) {
-        const data = event.clipboardData;
-        // An image goes on to the host's insert, which waits for the draft to end.
-        if (draftPoint(view.state) === null || [...data?.items ?? []].some((item) => item.type.startsWith("image/"))) return false;
+        if (draftPoint(view.state) === null) return false;
         event.preventDefault();
-        const text = data?.getData("text/plain");
+        const text = event.clipboardData?.getData("text/plain");
         if (text) writeDraft(view, text);
+        return true;
+      },
+      // Stopped before CodeMirror writes the clipboard, which a refused cut must leave alone.
+      cut(event, view) {
+        if (draftPoint(view.state) === null) return false;
+        event.preventDefault();
+        host.refused("cut");
+        return true;
+      },
+      // The system's Undo and Redo, which `history()` would take.
+      beforeinput(event, view) {
+        if (draftPoint(view.state) === null || (event.inputType !== "historyUndo" && event.inputType !== "historyRedo")) return false;
+        event.preventDefault();
+        host.refused("undo");
         return true;
       },
       // Text dragged within the page would move written words.
@@ -256,16 +302,25 @@ export function draftGate(host: DraftHost): Extension {
         return true;
       },
       compositionstart(_event, view) {
-        if (draftPoint(view.state) !== null) host.composing(true);
+        if (draftPoint(view.state) === null) return false;
+        // One that ended a moment ago is the writer's before the next begins.
+        settleComposition(view);
+        const point = draftPoint(view.state)!;
+        const { main, ranges } = view.state.selection;
+        // As in the source editor, a composition is written at the point, over no selection.
+        if (ranges.length > 1 || !main.empty || main.head !== point) {
+          view.dispatch({ selection: EditorSelection.cursor(point), scrollIntoView: true });
+        }
+        host.composing(true, view);
         return false;
       },
       compositionend(_event, view) {
         if (draftPoint(view.state) === null) return false;
         // CodeMirror reads the committed text after this event.
         window.setTimeout(() => {
-          if (!view.dom.isConnected || view.composing) return;
+          if (!view.dom.isConnected || view.compositionStarted || draftPoint(view.state) === null) return;
           settleComposition(view);
-          host.composing(false);
+          host.composing(false, view);
         });
         return false;
       },

@@ -376,6 +376,7 @@ export function buildTrackedChangeTooltipDom(changes: TrackedChange[], actions: 
       const button = element("button", "", label);
       button.type = "button";
       button.disabled = !actions.canAct();
+      if (act === actions.onReject) button.className = "cm-tracked-change-reject";
       // Keep the hover tooltip alive: a mousedown outside the range would
       // otherwise dismiss it before the click lands (same fix as editor-comments.ts).
       button.addEventListener("mousedown", (event) => {

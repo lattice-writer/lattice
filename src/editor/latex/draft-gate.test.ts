@@ -1,6 +1,6 @@
-import { deleteCharBackward, deleteLine, undo } from "@codemirror/commands";
+import { deleteCharBackward, deleteLine, history, historyKeymap } from "@codemirror/commands";
 import { EditorSelection, EditorState, type Extension } from "@codemirror/state";
-import { EditorView, runScopeHandlers } from "@codemirror/view";
+import { EditorView, keymap, runScopeHandlers } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { hostExternalChange } from "../host-change";
@@ -21,6 +21,9 @@ function page(doc: string, point: number, sent: PageEdit[] = [], extra: Extensio
       doc,
       selection: { anchor: point },
       extensions: [
+        // As the island's editor has them, under the gate.
+        history(),
+        keymap.of(historyKeymap),
         draftGate({ refused: (kind) => refused.push(kind), composing: () => {} }),
         latex(),
         latexVisual({ data: () => ({ citationKeys: [], citations: [], references: [], unusedLabels: [], unusedCitations: [], localMacros: [], graphicsRoots: [], projectPaths: [], spellingWords: [] }), loadImage: async () => null, open: () => {}, readFile: async () => "" }),
@@ -35,7 +38,13 @@ function page(doc: string, point: number, sent: PageEdit[] = [], extra: Extensio
     }),
   });
   views.push(view);
+  // Something to undo from before the draft: a letter deleted ahead of the point.
+  view.dispatch({ changes: { from: point, insert: "Z" } });
+  view.dispatch({ selection: { anchor: point + 1, head: point }, userEvent: "select" });
+  view.dispatch({ changes: { from: point, to: point + 1 }, userEvent: "delete.backward" });
+  last = doc;
   view.dispatch(setDraft(point));
+  sent.length = 0;
   return { view, outbox };
 }
 
@@ -49,7 +58,32 @@ function compose(view: EditorView, from: number, to: number, insert: string) {
   view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type.compose" });
 }
 
-const press = (view: EditorView, key: string) => runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor");
+const press = (view: EditorView, key: string, init: KeyboardEventInit = {}) =>
+  runScopeHandlers(view, new KeyboardEvent("keydown", { key, ...init }), "editor");
+
+/** The page's clipboard, as a paste or cut event carries it. */
+function clipboard(view: EditorView, type: "paste" | "cut", text: string) {
+  const data: Record<string, string> = { "text/plain": text, "text/html": `<b>${text}</b>` };
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      items: [{ type: "image/png" }, { type: "text/plain" }],
+      getData: (kind: string) => data[kind] ?? "",
+      setData: (kind: string, value: string) => { data[kind] = value; },
+      clearData: () => { for (const kind of Object.keys(data)) delete data[kind]; },
+    },
+  });
+  view.contentDOM.dispatchEvent(event);
+  return data["text/plain"];
+}
+
+/** The history keys and the system's Undo and Redo, `history()`'s two ways in. */
+const HISTORY = [
+  (view: EditorView) => press(view, "u", { ctrlKey: true }),
+  (view: EditorView) => press(view, "u", { altKey: true }),
+  (view: EditorView) => view.contentDOM.dispatchEvent(new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true })),
+  (view: EditorView) => view.contentDOM.dispatchEvent(new InputEvent("beforeinput", { inputType: "historyRedo", bubbles: true, cancelable: true })),
+];
 
 /** A seeded generator, so a failure names a run that can be repeated. */
 function random(seed: number) {
@@ -78,7 +112,7 @@ describe("drafting on the LaTeX page", () => {
         const b = next(length + 1);
         const [from, to] = [Math.min(a, b), Math.max(a, b)];
         const word = WORDS[next(WORDS.length)];
-        const action = next(10);
+        const action = next(12);
         if (action === 0) view.dispatch({ selection: EditorSelection.range(from, to) });
         else if (action === 1) { type(view, word); before += word; }
         else if (action === 2) {
@@ -91,11 +125,24 @@ describe("drafting on the LaTeX page", () => {
           settleComposition(view);
           before += "你";
         } else if (action === 4) view.dispatch({ changes: { from, to }, userEvent: "delete.backward" });
-        else if (action === 5) view.dispatch({ changes: { from, to, insert: word }, userEvent: next(2) ? "input.complete" : "input.paste" });
+        else if (action === 5) view.dispatch({ changes: { from, to, insert: word }, userEvent: "input.complete" });
         else if (action === 6) view.dispatch({ changes: { from, to, insert: word } });
         else if (action === 7) view.dispatch({ changes: { from, to }, userEvent: "delete.cut" });
-        else if (action === 8) { deleteCharBackward(view); deleteLine(view); undo(view); }
-        else {
+        else if (action === 8) { deleteCharBackward(view); deleteLine(view); }
+        else if (action === 9) {
+          // Plain text only, at the point, even with an image on the clipboard.
+          clipboard(view, "paste", word);
+          before += word;
+        } else if (action === 10) {
+          refused.length = 0;
+          if (next(2)) {
+            expect(clipboard(view, "cut", "kept")).toBe("kept");
+            expect(refused).toEqual(["cut"]);
+          } else {
+            HISTORY[next(HISTORY.length)](view);
+            expect(refused).toEqual(["undo"]);
+          }
+        } else {
           // A collaborator or the Agent, at any place outside the point.
           const at = next(before.length + after.length + 1);
           view.dispatch({ changes: { from: at, insert: word }, annotations: hostExternalChange.of(true) });
@@ -122,6 +169,21 @@ describe("drafting on the LaTeX page", () => {
     expect(view.state.doc.toString()).toBe("one two!");
   });
 
+  // Spec 3, 8 and 17: every way into the history, and a cut, leave the text and the clipboard alone.
+  it("refuses each history route and a cut, keeping the text and the clipboard", () => {
+    const { view } = page("one two", 7);
+    for (const route of HISTORY) {
+      refused.length = 0;
+      route(view);
+      expect(refused).toEqual(["undo"]);
+      expect(view.state.doc.toString()).toBe("one two");
+    }
+    refused.length = 0;
+    expect(clipboard(view, "cut", "kept")).toBe("kept");
+    expect(refused).toEqual(["cut"]);
+    expect(view.state.doc.toString()).toBe("one two");
+  });
+
   // Spec 14: the owner sees only finished text, and where it was written.
   it("sends a composition once, as an insertion at the writing point", async () => {
     const sent: PageEdit[] = [];
@@ -144,6 +206,13 @@ describe("drafting on the LaTeX page", () => {
     expect(view.state.doc.toString()).toBe("café.");
     expect(sent.at(-1)).toEqual({ source: "café.", base: "cafe.", at: 4, replaced: "e" });
     type(view, "x", 0, 1);
+    expect(view.state.doc.toString()).toBe("café.");
+    // Typed over a selection of that very letter, another one is added, not swapped in.
+    view.dispatch({ selection: { anchor: 3, head: 4 } });
+    type(view, "x");
     expect(view.state.doc.toString()).toBe("caféx.");
+    view.dispatch({ selection: { anchor: 4, head: 5 } });
+    type(view, "y");
+    expect(view.state.doc.toString()).toBe("caféxy.");
   });
 });

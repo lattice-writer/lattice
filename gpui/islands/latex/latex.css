@@ -46,3 +46,10 @@
 :root[data-code-theme-kind="dark"] .cm-tc * {
   color: var(--tc-dark) !important;
 }
+
+/* While a draft runs (`draft-page.ts`), written text cannot be formatted,
+   replaced or a suggestion rejected: those controls are put away. Find,
+   Accept and comments stay. */
+:root[data-drafting] :is(.lx-tex-selection-toolbar, .overleaf-change-reject, .cm-tracked-change-reject, .cm-search [name^="replace"]) {
+  display: none !important;
+}

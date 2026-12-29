@@ -107,7 +107,8 @@ import { latexVisualDataChanged, type LatexVisualHost } from "../../../src/edito
 import { wrapEnvironment } from "../../../src/editor/latex/latex-edits";
 import { renameEnvironmentAt } from "../../../src/editor/latex/latex-environments";
 import { editAndFocus } from "../../../src/canvas/source-selection-edits";
-import { draftGate, draftOutbox, draftPoint, setDraft, type PageEdit } from "../../../src/editor/latex/draft-gate";
+import type { PageEdit } from "../../../src/editor/latex/draft-gate";
+import { draftPage, type PageDraft } from "../../../src/editor/latex/draft-page";
 import {
   katexMacrosFromSources, mergeReferences, parseGraphicsPaths, parseLocalLabels, parseLocalMacros,
   type DefinitionTarget, type SymbolTarget,
@@ -184,25 +185,7 @@ const replyToAnnotation = (id: string, body: string) => {
 /** A jump that arrived before the editor was there, taken once it is. */
 let pendingReveal: number | null = null;
 
-/** The running draft's writing point, and the length of the file it was given for. */
-type PageDraft = { point: number; length: number };
-let pageDraft: PageDraft | null = null;
-
-/**
- * A point made for another length of text than the editor holds is left: the
- * editor's own, moved with each change, stands until the two agree.
- */
-function applyDraft(): void {
-  if (!editorView) return;
-  const current = draftPoint(editorView.state);
-  if (!pageDraft) {
-    if (current !== null) editorView.dispatch(setDraft(null));
-  } else if (current !== pageDraft.point && (current === null || pageDraft.length === editorView.state.doc.length)) {
-    editorView.dispatch(setDraft(Math.min(pageDraft.point, editorView.state.doc.length)));
-  }
-}
-
-const outbox = draftOutbox((edit) => sendChange(edit));
+const drafting = draftPage((type, payload) => host().post(type, payload), (edit) => sendChange(edit));
 
 /** A figure as the host loads it: its URL, and a PDF page's width in points where the host knows it. */
 type LoadedImage = { url: string; points?: number };
@@ -266,13 +249,7 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
     readFile: (filePath) => invoke<string>("read_project_file", { path: filePath, projectRoot: liveData.projectRoot }),
   };
   return [
-    draftGate({
-      refused: (kind) => host().post("tex:draft-refused", { kind }),
-      composing: (composing) => {
-        host().post("tex:draft-composing", { composing });
-        if (!composing && editorView) outbox.flush(editorView);
-      },
-    }),
+    drafting.extension,
     sharedHistory,
     latex(),
     visual.latexVisual(visualHost),
@@ -332,8 +309,7 @@ function sendChange({ source: next, ...edit }: PageEdit): void {
 }
 
 function reportView(update: ViewUpdate): void {
-  // Outside text the editor just took may be what the writing point was given for.
-  if (update.docChanged && pageDraft) queueMicrotask(applyDraft);
+  drafting.updated(update.docChanged);
   if (!update.selectionSet && !update.docChanged && !update.viewportChanged) return;
   const head = update.state.selection.main.head;
   if (update.selectionSet || update.docChanged) {
@@ -447,7 +423,7 @@ function Latex() {
       bridge.on("doc:open", (payload) => {
         const open = payload as LatexOpen;
         pageSource = open.source;
-        pageDraft = open.draft ?? null;
+        drafting.open(open.draft ?? null);
         dispatch({ type: "open", open });
         void activateLocale(open.locale).then(() => dispatch({ type: "ready" }));
       }),
@@ -457,10 +433,7 @@ function Latex() {
         pageSource = next;
         dispatch({ type: "source", source: next });
       }),
-      bridge.on("tex:draft", (payload) => {
-        pageDraft = payload as PageDraft | null;
-        applyDraft();
-      }),
+      bridge.on("tex:draft", (payload) => drafting.set(payload as PageDraft | null)),
       bridge.on("tex:draft-card", () => {
         if (!editorView) return;
         const { head } = editorView.state.selection.main;
@@ -470,8 +443,8 @@ function Latex() {
       }),
       // A hidden page keeps its document; the owner hides its view.
       bridge.on("doc:active", () => {}),
-      // Every edit is sent as it is made: nothing waits to be flushed.
-      bridge.on("doc:flush", () => bridge.post("doc:flushed")),
+      // Every edit is sent as it is made, but for a draft's composition.
+      bridge.on("doc:flush", () => drafting.flush()),
       bridge.on("doc:locale", (payload) => { void activateLocale((payload as { locale: Locale }).locale); }),
       bridge.on("md:reveal", (payload) => {
         const { line } = payload as { id: string; line: number };
@@ -536,7 +509,7 @@ function Latex() {
   );
 
   const onChange = useCallback((next: string, base: string) => {
-    if (editorView) outbox.change(editorView, next, base);
+    drafting.changed(next, base);
     dispatch({ type: "source", source: next });
   }, []);
 
@@ -545,7 +518,7 @@ function Latex() {
     editorView = editor;
     lastUndoDepth = 0;
     dispatch({ type: "view", view: editor });
-    applyDraft();
+    drafting.attach(editor);
     const pending = pendingReveal;
     pendingReveal = null;
     if (pending !== null) {

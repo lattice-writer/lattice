@@ -71,7 +71,11 @@ impl EditorPanel {
         self.say_refused(refused, cx);
     }
 
-    pub(in crate::editor_panel) fn page_draft_composing(&mut self, composing: bool) {
+    pub(in crate::editor_panel) fn draft_page_composing(&self) -> bool {
+        self.draft_session.page_composing
+    }
+
+    pub(in crate::editor_panel) fn set_page_draft_composing(&mut self, composing: bool) {
         self.draft_session.page_composing = composing;
     }
 

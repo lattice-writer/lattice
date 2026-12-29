@@ -133,7 +133,7 @@ impl EditorPanel {
             }),
             LatexEvent::Caret(offset) => self.mirror_caret(*offset, window, cx),
             LatexEvent::DraftRefused(kind) => self.page_draft_refused(kind, cx),
-            LatexEvent::DraftComposing(composing) => self.page_draft_composing(*composing),
+            LatexEvent::DraftComposing(composing) => self.set_page_draft_composing(*composing),
             LatexEvent::OpenAnnotation(id) => cx.emit(EditorPanelEvent::Annotation(
                 AnnotationRequest::Open(id.clone()),
             )),
