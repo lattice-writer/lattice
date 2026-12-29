@@ -57,6 +57,8 @@
 .lx-md-editor .lx-md-block-controls[data-column]:not([data-clear]) { transform: translateX(-100%); }
 .lx-md-editor .lx-md-block-controls[data-column][data-direction="rtl"]:not([data-clear]) { transform: none; }
 .lx-md-editor .lx-md-block-controls[data-column] .lx-md-block-control:not(.is-grip) { display: none; }
+/* A list there has its focus icon in that space as well, so where lists fold, its column stands further off. */
+.lx-md-editor[data-list-folds] .lx-md-columns > .lx-md-column + .lx-md-column:has(> :is(ul, ol)) { margin-inline-start: calc(var(--space-12) + var(--space-2)); }
 @media print {
   .lx-md-editor .lx-md-columns-bar { display: none; }
 }
