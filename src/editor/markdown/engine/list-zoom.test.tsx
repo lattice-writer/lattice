@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -57,7 +58,37 @@ const item = (text: string) => Array.from(surface().querySelectorAll("li")).find
 const zoomed = () => listZoomKey.getState(surface().editor.state)?.zoomed ?? null;
 const DOC = "- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  document.head.querySelectorAll("style[data-test-sheet]").forEach((style) => style.remove());
+});
+
+/** The stylesheets the editor imports, which jsdom does not load by itself. */
+function addStylesheets() {
+  for (const name of ["./lattice-visual-editor.css", "./lattice-visual-blocks.css", "./lattice-visual-chrome.css", "./columns.css"]) {
+    const style = document.createElement("style");
+    style.dataset.testSheet = "";
+    style.textContent = readFileSync(new URL(name, import.meta.url), "utf8");
+    document.head.append(style);
+  }
+}
+
+/** Every element beside the zoomed item or beside an element it is in: what the zoom must leave undrawn. */
+function outsideZoom() {
+  const outside: HTMLElement[] = [];
+  for (let at = surface().querySelector(".lx-zoom-root")!; at !== surface(); at = at.parentElement!) {
+    outside.push(...Array.from(at.parentElement!.children as HTMLCollectionOf<HTMLElement>).filter((other) => other !== at));
+  }
+  return outside;
+}
+const drawn = (elements: HTMLElement[]) => elements.filter((element) => getComputedStyle(element).display !== "none").map((element) => `${element.tagName}.${element.className}`);
+
+/** One of each kind of block an item can hold beside its nested list, each line indented by `indent`. */
+const blocks = (indent: string) => [
+  "| a | b |", "| - | - |", "| 1 | 2 |", "", "![one](a.png)", "", "![l](a.png) ![r](b.png)", "", "<div>html</div>", "",
+  "```js", "const x = 1;", "```", "", "$$", "x", "$$", "", "```mermaid", "graph LR; A-->B", "```", "", "> [!NOTE]", "> callout", "",
+  "<details>", "<summary>fold</summary>", "", "folded", "", "</details>", "", "> quote", "", "1. numbered", "", "- [ ] check",
+].map((line) => (line ? indent + line : "")).join("\n");
 
 describe("list zoom", () => {
   it("does nothing where the host gave no onZoom", async () => {
@@ -187,6 +218,26 @@ describe("list zoom", () => {
     expect(zoomed()).not.toBeNull();
     expect(editor.state.selection.$from.parent.textContent).toBe("");
     expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
+  });
+
+  // Rule, from a reported bug: a table beside the list zoomed into was still drawn above the title.
+  it.each([
+    ["bulleted", `${blocks("")}\n\n- parent\n\n${blocks("  ")}\n\n  * target\n  * sibling\n`],
+    ["task", "- [ ] parent\n\n  | a |\n  | - |\n  | 1 |\n\n  - [ ] target\n  - [ ] sibling\n- [ ] uncle\n"],
+  ])("draw nothing beside a %s item zoomed into or the items it is in, and all of it again on the way out", async (_, text) => {
+    addStylesheets();
+    const { editor, onChange } = renderEditor(text);
+    await waitFor(() => expect(screen.getByText("target")).toBeTruthy());
+    caret(editor, textEnd(editor, "target"));
+    zoomIn();
+    await waitFor(() => expect(surface().querySelector(".lx-zoom-title")?.textContent).toBe("target"));
+    const outside = outsideZoom();
+    expect(drawn(outside)).toEqual([]);
+    zoomOut();
+    zoomOut();
+    await waitFor(() => expect(surface().querySelector(".lx-zoom-root")).toBeNull());
+    expect(drawn(outside)).toHaveLength(outside.length);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   // Rule, from a reported bug: after Enter at the end of a zoomed title whose item already has children, the list the
