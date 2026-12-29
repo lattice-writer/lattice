@@ -12,7 +12,8 @@
   inset: 0 auto auto 0;
   /* A little narrower than the text of an A4 (657 px) or Letter (680 px)
      page, so it prints at this width, unscaled, and what print-keep.ts
-     measures on screen is what prints. */
+     measures on screen is what prints. A narrower page scales it down
+     (below). */
   width: 640px;
   visibility: hidden;
   pointer-events: none;
@@ -40,7 +41,17 @@
 .lx-md-editor.lx-md-print :is(.lx-md-code-actions, .lx-md-mermaid-controls) { display: none; }
 
 @media print {
+  /* The page's width, for the copy to measure itself against; a media query
+     would read the window's. On the root, which lays out the same with it. */
+  :root:has(> body > .lx-md-print-root) { container-type: inline-size; }
+
   .lx-md-print-root {
+    /* A page narrower than the copy (A5, A6) shrinks it whole. WebKit shrinks
+       what overflows by a third at most, which cuts an A6 page's pictures.
+       `zoom` keeps the width measured on screen, so print-keep.ts's room and
+       the image height cap shrink with it; WebKit holds zoomed text to its
+       minimum font size. `atan2` is how CSS divides two lengths. */
+    zoom: min(1, tan(atan2(100cqi, 640px)));
     position: static;
     margin-inline: auto;
     visibility: visible;
