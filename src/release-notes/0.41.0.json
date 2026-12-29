@@ -1,7 +1,37 @@
 {
   "version": "0.41.0",
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "highlights": [
+    {
+      "title": {
+        "en": "Timed drafting on the Mac",
+        "zh": "Mac 上可以限时起草了"
+      },
+      "body": {
+        "en": "Lock a file so that you can only write forward, for 5 to 90 minutes or with no limit. It works in any text file, and you can stay in the Markdown preview or the LaTeX Visual view while you write. Choose Timed drafting from the editor's menu or the command palette. (#2088, #2094, #2098, #2103)",
+        "zh": "把文件锁成只能往后写，时长 5 到 90 分钟，也可以不限时。任何文本文件都行，写的时候可以留在 Markdown 预览或 LaTeX 可视编辑器里。在编辑器菜单或命令面板里选限时起草。(#2088, #2094, #2098, #2103)"
+      }
+    },
+    {
+      "title": {
+        "en": "Track changes in every text file, with names",
+        "zh": "所有文本文件都能跟踪修订，并标明是谁改的"
+      },
+      "body": {
+        "en": "On the Mac, track changes now covers Markdown, Typst, code and plain text as well as LaTeX, and each change says whether you, the Agent, a connected program or something outside Lattice made it. In Markdown you can accept or reject a change right on the page. (#2105, #2109)",
+        "zh": "在 Mac 上，跟踪修订现在除了 LaTeX，还覆盖 Markdown、Typst、代码和纯文本，每处改动都标明是你、Agent、连接的程序还是 Lattice 之外改的。Markdown 里可以直接在页面上接受或拒绝。(#2105, #2109)"
+      }
+    },
+    {
+      "title": {
+        "en": "Drag any Markdown block, and put blocks side by side",
+        "zh": "Markdown 里任意块都能拖，还能左右分栏"
+      },
+      "body": {
+        "en": "Every paragraph, list row, picture and other block has its own grip. Drag it anywhere, including in and out of lists, or to the side of another block to make two to four columns. Cmd-D duplicates a block. (#2076, #2084, #2093, #2102)",
+        "zh": "每个段落、列表行、图片和其他块都有自己的拖动把手。可以拖到任何位置，包括拖进拖出列表；拖到另一个块的左边或右边，就排成两到四栏。Cmd-D 复制一个块。(#2076, #2084, #2093, #2102)"
+      }
+    },
     {
       "title": {
         "en": "Scroll the source and the PDF together on the Mac",
@@ -44,16 +74,72 @@
     },
     {
       "title": {
-        "en": "Selected text looks the same in more places",
-        "zh": "更多地方的选中效果一致了"
+        "en": "Agents can open your projects",
+        "zh": "Agent 能自己打开项目了"
       },
       "body": {
-        "en": "Markdown and the Agent panel now draw a selection as the rounded blue block you already see in the PDF. (#2040, #2042)",
-        "zh": "Markdown 和 Agent 面板里选中文字，现在和 PDF 里一样是圆角的蓝色色块。(#2040, #2042)"
+        "en": "A connected agent can open a project by name or folder, even while Lattice is closed on your Mac, and the list of connected programs shows where each one came from. (#2052, #2055)",
+        "zh": "连接上的 Agent 可以按名称或文件夹打开项目，Mac 上 Lattice 没开着也行；已连接程序的列表会显示每个程序从哪里连来。(#2052, #2055)"
       }
     }
   ],
   "fixes": [
+    {
+      "en": "Overleaf behind a proxy. Live sync now goes through your proxy, and on the Mac a PAC file and the proxy exceptions list are followed. (#2070, #2077)",
+      "zh": "代理后面的 Overleaf：实时同步现在走代理；Mac 上也会遵循 PAC 文件和代理例外列表。(#2070, #2077)"
+    },
+    {
+      "en": "Exporting Markdown to PDF. Pages keep their size, A5 and A6 fit, tall pictures print whole and stay with their heading, and the extra blank pages are gone. (#2096, #2099, #2101, #2104, #2111)",
+      "zh": "Markdown 导出 PDF：页面不再整页缩小，A5、A6 也放得下，高图完整打印并和标题在一页，多出来的空白页没有了。(#2096, #2099, #2101, #2104, #2111)"
+    },
+    {
+      "en": "Word counts in Chinese. Each Chinese character now counts as one, and text after \\% is counted. (#2072, #2082)",
+      "zh": "中文字数：现在一个汉字算一个字，\\% 后面的文字也计入。(#2072, #2082)"
+    },
+    {
+      "en": "PDFs with unreadable pages. Lattice keeps the pages it can read and tells you which are missing. (#2065)",
+      "zh": "个别页读不出的 PDF：保留能读的页，并说明缺了哪几页。(#2065)"
+    },
+    {
+      "en": "Paper details. Authors and year are read from a linked PDF's first page, two authors who share a name both stay, and Chinese shortens author lists with 等. (#2068, #2075, #2079)",
+      "zh": "论文信息：从链接 PDF 的首页读取作者和年份，同名的两位作者都保留，中文界面里作者缩写用“等”。(#2068, #2075, #2079)"
+    },
+    {
+      "en": "Paper rows. Actions no longer overlap the citation key and venue. (#2064)",
+      "zh": "论文库的行：按钮不再盖住引用名和发表处。(#2064)"
+    },
+    {
+      "en": "One citation card. The PDF, source, Visual and Markdown views now show the same card. (#2108)",
+      "zh": "引用卡片统一：PDF、源码、可视和 Markdown 里现在显示同一种卡片。(#2108)"
+    },
+    {
+      "en": "Open spreadsheets. Changes made by another program now appear and recalculate. (#2063)",
+      "zh": "打开着的表格：其他程序做的修改现在会显示出来并重新计算。(#2063)"
+    },
+    {
+      "en": "Markdown editing. Editing inside a details block leaves other blocks untouched, a list item's HTML block keeps its bullet beside it, and block buttons stay hidden while you type. (#2091, #2095, #2097)",
+      "zh": "Markdown 编辑：改折叠块里的内容不会动到其他块，列表项里的 HTML 块旁边正常显示项目符号，打字时块按钮保持隐藏。(#2091, #2095, #2097)"
+    },
+    {
+      "en": "Tracked changes look clearer. New colours in the editor, the marked PDF and Overleaf suggestions, and long Chinese edits wrap in exported PDFs. (#2074, #2087, #2090)",
+      "zh": "修订更清楚：编辑器、对比 PDF 和 Overleaf 建议换了新配色，导出 PDF 里很长的中文修改会换行。(#2074, #2087, #2090)"
+    },
+    {
+      "en": "Builds that would not end or stop. A build now finishes and can be stopped even when another process gets in the way. (#2071, #2089)",
+      "zh": "编译结束不了或停不下来：即使有别的进程占着，编译现在也能结束、能停止。(#2071, #2089)"
+    },
+    {
+      "en": "Agent panel update. It moves to Synara 2.7.1: long chats use less memory and reconnecting is faster. (#2080)",
+      "zh": "Agent 面板升级到 Synara 2.7.1：长对话占用内存更少，重新连接更快。(#2080)"
+    },
+    {
+      "en": "Dark mode and window size. The slide editor, sheet headers and sample page stay readable, the engine arrow no longer shows a light square, and the window's minimum width follows the layout. (#2085, #2100, #2107)",
+      "zh": "深色模式和窗口：幻灯片编辑区、表格表头和示例网页看得清了，引擎箭头不再有浅色方块，窗口最小宽度跟着布局走。(#2085, #2100, #2107)"
+    },
+    {
+      "en": "Selected text. Markdown and the Agent panel draw a selection as the same rounded blue block as the PDF. (#2040, #2042)",
+      "zh": "选中效果：Markdown 和 Agent 面板里的选中和 PDF 一样，是圆角蓝色色块。(#2040, #2042)"
+    },
     {
       "en": "Outside edits to an open board. A change made to a board by another program or the Agent now shows on the open board and stays there when you keep drawing. (#2057)",
       "zh": "打开着的画板遇到外部改动：其他程序或 Agent 对画板的修改现在会显示出来，继续画也不会丢掉。(#2057)"
