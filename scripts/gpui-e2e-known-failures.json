@@ -428,6 +428,22 @@
       "followup": "pre-release"
     },
     {
+      "step": "PDF: View in references on a citation card goes to the list, and Back returns",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux: failed both tries in run 52543809737 (main at f54834e05) with jumped_to null, no card to click, and passed both tries in run 52557970443 (main at 7aeffc99d plus log lines), where the card opened 424 to 431 ms after the pointer arrived. The step reads the card a fixed 500 ms after the pointer reaches the link; on llvmpipe the main thread spends 0.43 to 0.52 s drawing each frame, so the card's 150 ms delay can end after that read. A test cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "PDF: a project PDF's citation card finds the library's paper by its reference entry",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux: failed both tries in run 52543809737 (main at f54834e05) with card null, and again in run 52557970443 (main at 7aeffc99d plus log lines), where the card opened 517 to 520 ms after the pointer arrived, after the step had read it. The step reads the card a fixed 500 ms after the pointer reaches the link; on llvmpipe the main thread spends 0.43 to 0.52 s drawing each frame, so the card's 150 ms delay can end after that read. A test cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
       "step": "PDF: a citation card closes when the pointer leaves the pages from its link, and on Escape without the PDF's focus",
       "platforms": [
         "linux"
