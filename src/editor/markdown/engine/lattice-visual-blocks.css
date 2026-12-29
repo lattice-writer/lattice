@@ -277,6 +277,12 @@
   background: transparent;
   color-scheme: normal;
 }
+/*
+ * WebKit draws the scrollbar of the page in a frame with the frame element's
+ * ::-webkit-scrollbar rules, over what the page says for itself, so the app's
+ * own 10px bar (theme.css) would take that width from a page fitted to its text.
+ */
+.lx-md-editor .lx-md-html-frame::-webkit-scrollbar { display: none; }
 
 .lx-md-editor .lx-md-mermaid { position: relative; min-height: 64px; }
 /* Pele colours its SVG through these variables. The Lattice tokens already
