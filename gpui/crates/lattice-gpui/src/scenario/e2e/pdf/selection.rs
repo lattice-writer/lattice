@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use gpui::AsyncApp;
+use gpui::{
+    AsyncApp, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point,
+};
 use serde_json::json;
 
 use super::super::Steps;
@@ -54,15 +56,18 @@ impl Run {
         };
         let end = start + sentence.chars().count() - 1;
         let (first, last) = (text.chars[start], text.chars[end]);
+        // The last letter of "Selectable".
+        let word = text.chars[start + "Selectable".len() - 1];
         let points = cx.update(|cx| {
             let view = self.live_view_of(cx);
             let view = view.read(cx);
             (
                 view.window_point(0, first.x0 + 0.5, (first.y0 + first.y1) / 2.),
                 view.window_point(0, last.x1 - 0.5, (last.y0 + last.y1) / 2.),
+                view.window_point(0, word.x1 - 0.5, (word.y0 + word.y1) / 2.),
             )
         });
-        let (Some(from), Some(to)) = points else {
+        let (Some(from), Some(to), Some(word_end)) = points else {
             steps.check(
                 "PDF: a drag selects text and ⌘C / Ctrl+C copies it",
                 false,
@@ -98,6 +103,55 @@ impl Run {
             selected && copied,
             json!({ "selected": selected, "clipboard": clipboard }),
         );
+        // The ask: a Shift-click moves the selection's end, shorter or longer,
+        // and keeps the start the drag gave it.
+        let mut seen = Vec::new();
+        for (point, expected) in [(word_end, "Selectable"), (to, sentence)] {
+            self.shift_click(cx, point)?;
+            self.flushed(cx).await;
+            self.press(cx, 'c', true).await?;
+            let copied = self
+                .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                    cx.read_from_clipboard()
+                        .and_then(|item| item.text())
+                        .is_some_and(|text| text == expected)
+                })
+                .await;
+            let clipboard = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+            seen.push((copied, clipboard));
+        }
+        steps.check(
+            "PDF: a Shift-click shortens or extends the selection from where it started",
+            seen.iter().all(|(copied, _)| *copied),
+            json!({ "clipboards": seen }),
+        );
+        Ok(())
+    }
+
+    fn shift_click(&self, cx: &mut AsyncApp, position: Point<Pixels>) -> Result<()> {
+        let modifiers = Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        };
+        for input in [
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers,
+                click_count: 1,
+                first_mouse: false,
+            }),
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position,
+                modifiers,
+                click_count: 1,
+            }),
+        ] {
+            self.with_window(cx, move |_, window, cx| {
+                window.dispatch_event(input, cx);
+            })?;
+        }
         Ok(())
     }
 }

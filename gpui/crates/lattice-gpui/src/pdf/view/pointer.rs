@@ -1,4 +1,5 @@
-//! The pointer and the keys on the pages: a drag selects text, a click on a
+//! The pointer and the keys on the pages: a drag selects text, a Shift-click
+//! or Shift-drag moves the selection's end and keeps its start, a click on a
 //! link follows it, a double-click asks for the source line (reverse
 //! SyncTeX), ⌘-wheel and a pinch zoom around the pointer, and the keys
 //! scroll, copy the selection and open Find.
@@ -42,12 +43,20 @@ impl PdfView {
         self.dismiss_offer(cx);
         self.compound_press(event, cx);
         let (x, y) = self.sheet_point(event.position);
-        let Some((page, page_x, page_y)) = self.layout.to_page(x, y) else {
+        let extended = self
+            .selection
+            .filter(|selection| event.modifiers.shift && !selection.is_empty());
+        let at = self.layout.to_page(x, y);
+        // A Shift-press beside the pages or between two still has a nearest
+        // caret to extend to.
+        if at.is_none() && extended.is_none() {
             self.selection = None;
             cx.notify();
             return;
-        };
-        if event.click_count == 2 {
+        }
+        if let Some((page, page_x, page_y)) = at
+            && event.click_count == 2
+        {
             // Reverse SyncTeX: the point, in PDF points from the page's
             // top-left corner.
             let round = |value: f32| (f64::from(value) * 1000.).round() / 1000.;
@@ -67,13 +76,18 @@ impl PdfView {
         }
         // A link is followed when the press ends on it, as a click; a drag
         // that starts on one selects its text.
-        self.pressed_link = self
-            .link_at(page, page_x, page_y)
-            .map(|target| (page, target));
-        self.selection = self.caret_at(event.position).map(|caret| Selection {
-            anchor: caret,
-            focus: caret,
-        });
+        self.pressed_link = at.and_then(|(page, x, y)| Some((page, self.link_at(page, x, y)?)));
+        self.pressed_caret = self.caret_at(event.position);
+        self.selection = match (extended, self.pressed_caret) {
+            (Some(selection), caret) => Some(Selection {
+                focus: caret.unwrap_or(selection.focus),
+                ..selection
+            }),
+            (None, caret) => caret.map(|caret| Selection {
+                anchor: caret,
+                focus: caret,
+            }),
+        };
         self.selecting = self.selection.is_some();
         cx.notify();
     }
@@ -115,34 +129,47 @@ impl PdfView {
     ) {
         self.compound_click(event, cx);
         self.selecting = false;
+        let pressed = self.pressed_caret.take();
         let collapsed = self.selection.is_none_or(|selection| selection.is_empty());
-        if collapsed {
+        let unmoved = collapsed
+            || self
+                .selection
+                .is_some_and(|selection| Some(selection.focus) == pressed);
+        // Released on the link it was pressed on, without a drag: a click,
+        // which a Shift held over an earlier selection does not change.
+        let link = self
+            .pressed_link
+            .take()
+            .filter(|(page, target)| {
+                let (x, y) = self.sheet_point(event.position);
+                unmoved
+                    && self.layout.to_page(x, y).is_some_and(|(at, x, y)| {
+                        at == *page && self.link_at(at, x, y).as_ref() == Some(target)
+                    })
+            })
+            .map(|(_, target)| target);
+        // The same holds for a note's highlight or pin.
+        let on_note = unmoved
+            && !collapsed
+            && event.click_count == 1
+            && self.note_at(event.position).is_some();
+        if collapsed || link.is_some() || on_note {
             self.selection = None;
             cx.notify();
         } else {
-            // A drag that selected text offers Annotate.
+            // A drag or a Shift-click that selected text offers Annotate.
             self.offer_annotate(cx);
         }
-        // Released on the link it was pressed on, without a selection made:
-        // a click.
-        if let Some((page, target)) = self.pressed_link.take()
-            && collapsed
-        {
-            let (x, y) = self.sheet_point(event.position);
-            let on_it = self.layout.to_page(x, y).is_some_and(|(at, x, y)| {
-                at == page && self.link_at(at, x, y).as_ref() == Some(&target)
-            });
-            if on_it {
-                self.follow(&target, cx);
-                return;
-            }
+        if let Some(target) = link {
+            self.follow(&target, cx);
+            return;
         }
         // A click on a note's highlight or pin opens its card. A release on
         // the comment column reaches here too (`on_mouse_up_out`, the column
         // being outside the sheet or occluding it) and is not a click on the
         // pages: the column's cards act for themselves, and a click on its
         // ground, head or grip keeps the open card.
-        if collapsed
+        if (collapsed || on_note)
             && event.click_count == 1
             && !self.on_column(event.position)
             && !self.on_note_card(event.position)

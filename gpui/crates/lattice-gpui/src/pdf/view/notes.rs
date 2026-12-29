@@ -342,7 +342,7 @@ impl PdfView {
     }
 
     /// The note whose highlight or pin is at a window `position`.
-    fn note_at(&self, position: Point<Pixels>) -> Option<String> {
+    pub(in crate::pdf) fn note_at(&self, position: Point<Pixels>) -> Option<String> {
         let (x, y) = self.sheet_point(position);
         let (page, page_x, page_y) = self.layout.page_point_near(x, y)?;
         let size = *self.page_sizes().get(page)?;

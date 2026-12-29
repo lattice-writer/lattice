@@ -183,7 +183,11 @@ pub struct PdfView {
     pub(super) zoom_field: DraftField,
     pub(super) selection: Option<Selection>,
     selecting: bool,
-    /// A link pressed on, followed if the press ends on it.
+    /// Where the press on the pages put the selection's end: a release that
+    /// finds it still there is a click, however long the selection a
+    /// Shift-press extended.
+    pressed_caret: Option<(usize, usize)>,
+    /// A link pressed on, followed if the press ends on it as a click.
     pressed_link: Option<(usize, LinkTarget)>,
     back: Vec<ViewPlace>,
     forward: Vec<ViewPlace>,
@@ -334,6 +338,7 @@ impl PdfView {
             },
             selection: None,
             selecting: false,
+            pressed_caret: None,
             pressed_link: None,
             back: Vec::new(),
             forward: Vec::new(),
