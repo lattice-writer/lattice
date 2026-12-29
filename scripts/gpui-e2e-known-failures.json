@@ -89,6 +89,14 @@
       "followup": "pre-release"
     },
     {
+      "step": "past the cap, the least recently used tab closes, and a tab with unsaved changes is never the one closed",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed twice in the whole-scenario dispatch on main (run 52615102019, 2cf8912e1); observed {\"typed\":false}. A test cause: the step posts its key to the GPUI window, and the Markdown page is a WebView2 child window the key never reaches, so the tab is never edited.",
+      "followup": "pre-release"
+    },
+    {
       "step": "a question put up during the import conflict dialog's exit stays up, unanswered",
       "platforms": [
         "macos",

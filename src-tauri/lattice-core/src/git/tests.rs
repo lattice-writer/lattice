@@ -472,7 +472,10 @@ fn reading_a_repository_never_runs_programs_its_config_names() {
     };
     // Signs well enough for git to record the signature. Older git (2.34,
     // Ubuntu 22.04) finds SIG_CREATED only after a newline, so a line leads.
-    let sign = "echo '[GNUPG:] BEGIN_SIGNING' >&2\n\
+    // It reads the payload first: git fails the commit when the signer has
+    // exited before git finishes writing to it.
+    let sign = "cat >/dev/null\n\
+                echo '[GNUPG:] BEGIN_SIGNING' >&2\n\
                 echo '[GNUPG:] SIG_CREATED ' >&2\n\
                 printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n'";
     let first = commit(&root, &[("main.tex", "one\n")], "first");
