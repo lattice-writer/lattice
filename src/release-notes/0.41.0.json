@@ -145,6 +145,10 @@
       "zh": "选中效果：Markdown、Agent 面板、LaTeX 源码和可视化编辑器以及幻灯片文字里的选中和 PDF 一样，是圆角蓝色色块。LaTeX 可视化编辑器的选中工具栏增加了批注、链接、标题级别和高亮。(#2040, #2042, #2110)"
     },
     {
+      "en": "Annotate selection in LaTeX Visual mode. Choosing it in the command menu for a .tex file in Visual mode now opens the note box. (#2114)",
+      "zh": "LaTeX 可视化模式里的“批注选中内容”：.tex 文件在可视化模式下，从命令菜单选它现在会打开批注框。(#2114)"
+    },
+    {
       "en": "Accent color in the Agent panel. The Git, pull request and confirmation buttons, checkboxes, task boxes and the install progress bar now use the accent color. (#2112)",
       "zh": "Agent 面板使用强调色：Git、拉取请求和确认按钮，复选框、任务框和安装进度条现在都用强调色。(#2112)"
     },
