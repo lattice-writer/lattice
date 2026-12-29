@@ -67,7 +67,8 @@ The page lays a copy of the whole document out of sight (`md:print`, `islands/ma
 The copy's HTML frames run their pages too, so they print as drawn.
 It says when all of it has drawn, or after 20 seconds what has (`md:printable`, `print-drawn.ts`), and the island saves the page as WebKit prints it (`Island::print_pdf`, `NSPrintOperation` with no panel), on the paper size the Mac prints on by default with 18 mm margins, its `@media print` rules showing the copy alone.
 The copy is 640 px wide and prints centred.
-A display formula wider than its column is shrunk to it (`print-keep.ts`), since paper cannot scroll; its `\tag` number keeps its size, on a line of its own.
+A display formula wider than its column is shrunk to it (`print-keep.ts`), since paper cannot scroll; its `\tag` number keeps its size, on a line of its own, below the centred formula.
+A table that a formula widens past the column shrinks its widest formulas until it fits.
 WebKit prints a CSS px as 0.8 pt, so an A4 page holds about 616 px of it and a Letter page about 637 px, and the copy is scaled down to the page (to about 96% on A4, hardly at all on Letter).
 On paper with less room than that between its margins (A5, A6) the whole copy shrinks to the page's width rather than being cut at its right edge; WebKit keeps the smallest text at its minimum font size.
 Folded lists and zoomed items print whole, and a dark window's page prints on its tint's light palette in the editor type Settings › Appearance gives it, on light paper: while the copy prints the page takes the light scheme, or its dark canvas would print past the copy's last line and beside its text.
@@ -77,7 +78,8 @@ WebKit breaks a page after a heading whatever `break-after` says, so once the co
 A heading whose room does not fit on the page moves to the next one with what it heads.
 A picture given a width (`<img width="80%">`) is not held to the print's 720 px image height as other pictures are, so one that follows a heading is narrowed to that height, for the two to share a page.
 That holds for a picture an HTML block draws too (`<p align="center"><img width="80%"></p>`).
-A paper's masthead does not print, and a table or equation wider than the page is cut at its edge.
+A paper's masthead does not print.
+A table too wide without its formulas, and an inline formula in running text too long for its line and unable to break, are cut at the page's edge.
 A save that fails says why, and one whose images were still loading says the PDF lacks them.
 The classic Windows and Linux app has no such export.
 The e2e module `markdown_export_pdf.rs` exports a file with two images beside it, a table, maths and a Mermaid diagram from a light and a dark window (`export_pdf_to`, without the save panel) and reads both PDFs: their pages and images, the heading over the last figure on the figure's page, and the dark window's pages drawn on light paper as the light window's are.

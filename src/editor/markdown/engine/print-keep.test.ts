@@ -5,7 +5,7 @@
  * 826 × 1077 figure under a heading.
  */
 import { afterEach, expect, it } from "vitest";
-import { fitFormulas, fitPages, keepWithNext } from "./print-keep";
+import { fitCells, fitFormulas, fitPages, keepWithNext } from "./print-keep";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -102,9 +102,46 @@ it("shrinks only a formula wider than its column, until it is inside it", () => 
   };
   drawn(first, { "": [16, 63.6], "0.752em": [16, 47.75], "0.748em": [16.33, 47.5] });
   drawn(last, { "": [736.4, 87.1], "0.752em": [561.11, 65.44], "0.748em": [558.58, 65.08] });
+  for (const tag of surface.querySelectorAll(".katex-tag")) tag.getBoundingClientRect = () => new DOMRect(0, 0, 37, 20);
 
   fitFormulas(surface);
 
   expect([fitting, first, last].map((part) => part.style.fontSize)).toEqual(["", "0.748em", "0.748em"]);
-  expect([...surface.querySelectorAll<HTMLElement>(".katex-tag")].map((tag) => tag.getAttribute("style"))).toEqual([null, null]);
+  expect([...surface.querySelectorAll<HTMLElement>(".katex-tag")].map((tag) => tag.style.fontSize)).toEqual(["", ""]);
+  // Only the formula that leaves its number no room is marked to stay centred above it.
+  expect([...surface.querySelectorAll(".katex-html")].map((html) => html.classList.contains("lx-number-below"))).toEqual([false, true]);
+});
+
+/**
+ * A formula in a table cell that cannot break widens its column, and an
+ * exported PDF cuts off what the table puts past the page. A table that is too
+ * wide without its formulas keeps them as they are.
+ */
+it.each([
+  { words: 100, shrunk: true },
+  { words: 700, shrunk: false },
+])("shrinks the widest formula of a table only as far as it fits ($words px of words)", ({ words, shrunk }) => {
+  const formula = '<td><span class="lx-md-math"><span class="katex-html"><span class="katex-base"></span></span></span></td>';
+  document.body.innerHTML = `<div><div><table><tr>${formula}${formula}</tr></table></div></div>`;
+  const surface = document.body.firstElementChild as HTMLElement;
+  Object.defineProperty(surface.firstElementChild, "clientWidth", { value: 640 });
+  const parts = [...surface.querySelectorAll<HTMLElement>(".katex-base")];
+  const widths = [700, 200].map((natural, index) => {
+    const width = () => natural * (parseFloat(parts[index].style.fontSize) || 1);
+    parts[index].getBoundingClientRect = () => new DOMRect(0, 0, width(), 20);
+    return width;
+  });
+  const table = surface.querySelector("table")!;
+  const tableWidth = () => words + widths[0]() + widths[1]();
+  table.getBoundingClientRect = () => new DOMRect(0, 0, tableWidth(), 40);
+
+  fitCells(surface);
+
+  expect(parts[1].style.fontSize).toBe("");
+  if (shrunk) {
+    expect(tableWidth()).toBeLessThanOrEqual(641);
+    expect(tableWidth()).toBeGreaterThan(636);
+  } else {
+    expect(parts[0].style.fontSize).toBe("");
+  }
 });

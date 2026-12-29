@@ -71,28 +71,95 @@ export function fitPages(surface: HTMLElement): void {
   }
 }
 
+/** The narrowest a formula in a table cell is shrunk to, in CSS px: about a cell's least width. */
+const NARROWEST = 48;
+
+/** A formula's KaTeX parts, its `\\tag` number aside. */
+function formulaParts(formula: Element): HTMLElement[] {
+  return Array.from(formula.querySelector(".katex-html")?.children ?? [])
+    .filter((part): part is HTMLElement => !part.classList.contains("katex-tag"));
+}
+
 /**
  * Shrink every display formula of `surface` that is wider than its column:
  * paper cannot scroll, so what is past the column is cut off. The `\\tag`
  * number keeps its size, and drops to a line of its own when the two no longer
- * share one (katex-tags.css). The formula is measured by its parts, on screen,
+ * share one, which is marked for the formula to stay centred above it
+ * (katex-tags.css). The formula is measured by its parts, on screen,
  * where it is still one line: KaTeX's own boxes are only as wide as the column.
  */
 export function fitFormulas(surface: HTMLElement): void {
   for (const display of surface.querySelectorAll<HTMLElement>(".katex-display")) {
-    const parts = Array.from(display.querySelector(".katex-html")?.children ?? [])
-      .filter((part): part is HTMLElement => !part.classList.contains("katex-tag"));
+    const parts = formulaParts(display);
     const room = display.clientWidth;
     let size = 1;
+    let width = 0;
     // WebKit's text does not narrow exactly with its font size, so a shrunk formula is measured again.
     for (let tries = 0; tries < 3 && room > 0; tries += 1) {
       const boxes = parts.map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0);
-      const width = Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
+      width = Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
       if (!(width > room + 1)) break;
       // Rounded down, so the last part does not wrap for a fraction of a pixel.
       size = Math.floor(size * room / width * 1000) / 1000;
       for (const part of parts) part.style.fontSize = `${size}em`;
     }
+    const number = display.querySelector<HTMLElement>(".katex-html > .katex-tag");
+    if (!number) continue;
+    // Not flexed, it is as wide as what it says; flexed, it also holds free space.
+    number.style.flex = "none";
+    const needed = number.getBoundingClientRect().width;
+    number.style.flex = "";
+    number.parentElement?.classList.toggle("lx-number-below", width + needed > room);
+  }
+}
+
+/**
+ * Shrink the formulas in the table cells of `surface` as far as their table
+ * needs to fit the page: a formula that cannot break widens its column, and
+ * what a table puts past the page is cut off. The widest shrink first, to one
+ * shared width. A table whose columns the writer sized keeps them, so there
+ * each formula is held to its own cell.
+ */
+export function fitCells(surface: HTMLElement): void {
+  for (const table of surface.querySelectorAll("table")) {
+    const room = table.parentElement?.clientWidth ?? 0;
+    const formulas = Array.from(table.querySelectorAll(".lx-md-math"), (formula) => {
+      const parts = formulaParts(formula);
+      // A formula that can break needs only the width of its widest part.
+      const width = Math.max(0, ...parts.map((part) => part.getBoundingClientRect().width));
+      return { parts, width, cell: formula.closest("th, td") };
+    });
+    const hold = (formula: (typeof formulas)[number], cap: number) => {
+      const size = formula.width > cap ? `${Math.floor(cap / formula.width * 1000) / 1000}em` : "";
+      for (const part of formula.parts) part.style.fontSize = size;
+    };
+    if (table.hasAttribute("data-sized")) {
+      for (const formula of formulas) {
+        if (!formula.cell) continue;
+        const { paddingLeft, paddingRight } = getComputedStyle(formula.cell);
+        const inside = formula.cell.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+        if (inside > 0) hold(formula, inside);
+      }
+      continue;
+    }
+    const fits = (cap: number) => {
+      for (const formula of formulas) hold(formula, cap);
+      return table.getBoundingClientRect().width <= room + 1;
+    };
+    let widest = Math.max(0, ...formulas.map((formula) => formula.width));
+    if (!room || !widest || fits(widest)) continue;
+    let narrowest = NARROWEST;
+    // Too wide for more than its formulas: shrinking them would not save it.
+    if (!fits(narrowest)) {
+      fits(widest);
+      continue;
+    }
+    while (widest - narrowest > 2) {
+      const cap = (widest + narrowest) / 2;
+      if (fits(cap)) narrowest = cap;
+      else widest = cap;
+    }
+    fits(narrowest);
   }
 }
 

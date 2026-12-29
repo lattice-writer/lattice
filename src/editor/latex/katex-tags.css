@@ -40,4 +40,14 @@
     flex-wrap: wrap;
     min-width: 0;
   }
+
+  /* With the number below (print-keep.ts marks it), the space before the
+     formula would take all of the first line and push it to the right. */
+  .katex-display > .katex > .katex-html.lx-number-below:has(> .katex-tag):not(:has(> .katex-newline)) {
+    justify-content: center;
+  }
+
+  .katex-display > .katex > .katex-html.lx-number-below:has(> .katex-tag):not(:has(> .katex-newline))::before {
+    display: none;
+  }
 }
