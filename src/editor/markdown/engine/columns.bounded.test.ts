@@ -6,7 +6,7 @@ import { joinMediaColumns, moveBeside, type Carried } from "./columns-edit";
 import { tidyColumns } from "./columns-tidy";
 import { engineSchema } from "./engine-schema";
 import { isItem, isList } from "./list-fold-model";
-import { openMarkdown, serializeMarkdown } from "./markdown-document";
+import { adoptNodes, openMarkdown, serializeMarkdown } from "./markdown-document";
 import { semanticKey } from "./semantic-key";
 
 // Rules, from LATT-970's goal and plan ("写出去再读回来内容和宽度不变", "移动后每块恰好出现一次", "读回时两到四格、
@@ -210,12 +210,26 @@ describe("a list or callout written again beside a row", () => {
     }
   });
 
-  it("keeps a table's padding in a callout edited before and after a save", () => {
-    const { doc, baseline } = open(`<Callout>\n\nalpha\n\n${ALIGNED}\n\n</Callout>\n\n${row}`);
-    const first = typed(doc, "alpha");
-    const saved = serializeMarkdown(first, baseline);
-    expect(saved.text).toContain(ALIGNED);
-    expect(written(typed(first, "alphas"), saved.baseline)).toContain(`alphass\n\n${ALIGNED}`);
+  it("keeps a table's padding beside a merged table in a quote, and beside an HTML table in a list item's row", () => {
+    const merged = "<!-- lattice-table-layout:v1 {\"spans\":[[0,0,1,2]]} -->\n\n| Group | Group | Metric |\n| --- | --- | --- |\n| A | B | 1 |";
+    const quote = `${merged}\n\n${ALIGNED}\n\nalpha`.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
+    const nested = rowOf([cell(49, "<table>\n<tr>\n<td>\n\none\n\n</td>\n</tr>\n</table>"), cell(49, "two")]);
+    const item = `- alpha\n\n${`${nested}\n\n${ALIGNED}`.split("\n").map((line) => (line ? `  ${line}` : "")).join("\n")}`;
+    for (const text of [`${quote}\n\n${row}`, item]) {
+      const { doc, baseline } = open(text);
+      expect(written(typed(doc, "alpha"), baseline)).toBe(text.replace("alpha", "alphas"));
+    }
+  });
+
+  // A save puts the editor's own nodes in the baseline, and a callout's still carries the body it was first read with.
+  it("keeps the padding of a table moved into a callout, when the callout is typed in after the save", () => {
+    const { doc, baseline } = open(`<Callout>\n\nalpha\n\n</Callout>\n\n${ALIGNED}\n\n${row}`);
+    const state = EditorState.create({ doc });
+    const end = doc.child(0).nodeSize;
+    const moved = state.apply(moveRun(state, runAt(state, end), { kind: "gap", pos: end - 1 })!).doc;
+    const saved = serializeMarkdown(moved, baseline);
+    expect(saved.text).toContain(`${ALIGNED}\n\n</Callout>`);
+    expect(written(typed(moved, "alpha"), adoptNodes(saved.baseline, moved))).toContain(`alphas\n\n${ALIGNED}`);
   });
 });
 

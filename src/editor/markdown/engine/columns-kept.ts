@@ -7,7 +7,9 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { COLUMN, COLUMNS } from "./columns-schema";
+import type { RootContent } from "mdast";
+import { COLUMNS } from "./columns-schema";
+import { columnsRange } from "./columns-source";
 import { isItem, isList } from "./list-fold-model";
 import { parseMarkdownTree } from "./markdown-syntax";
 import { withoutPrefixes, type Positioned } from "./source-slices";
@@ -15,7 +17,7 @@ import { withoutPrefixes, type Positioned } from "./source-slices";
 type Read = { node: PmNode; source: string };
 export type KeptSource = (node: PmNode) => string | null;
 type Parse = (body: string) => readonly Read[];
-type Syntax = Positioned & { type: string; value?: string; children?: Syntax[] };
+type Syntax = Positioned & { type: string; children?: Syntax[] };
 
 const rows = new WeakMap<PmNode, boolean>();
 
@@ -26,9 +28,6 @@ export function holdsRow(node: PmNode): boolean {
   if (found === undefined) rows.set(node, found = node.type.name === COLUMNS || node.content.content.some(holdsRow));
   return found;
 }
-
-/** A row's last tags, which end the syntax nodes it is read from. */
-const ROW_CLOSE = /<\/table>\s*$/;
 
 const walks = (node: PmNode) => isList(node) || isItem(node) || node.type.name === "blockquote";
 
@@ -42,12 +41,12 @@ function walk(node: PmNode, syntax: Syntax, text: string, parse: Parse, found: R
     if (index === 0 && isItem(node) && child.childCount === 0 && parts[0]?.type !== "paragraph") return;
     const first = parts[next];
     if (!first) return;
-    let last = first;
-    next += 1;
-    while (child.type.name === COLUMNS && !(last.type === "html" && ROW_CLOSE.test(last.value ?? "")) && next < parts.length) {
-      last = parts[next]!;
-      next += 1;
-    }
+    // Grouped as the reader groups them: a row is several nodes, and a merged table follows its layout comment.
+    const row = child.type.name === COLUMNS ? columnsRange(parts as unknown as RootContent[], next) : null;
+    const commented = child.type.name === "table" && first.type === "html" && parts[next + 1]?.type === "table";
+    const end = row?.last ?? (commented ? next + 1 : next);
+    const last = parts[end]!;
+    next = end + 1;
     own.push({ child, first, last });
   });
   // Where the two do not pair up, what stands here is written anew.
@@ -68,12 +67,9 @@ function bodies(node: PmNode, source: string, parse: Parse, found: Read[]): void
   const read = parse(source)[0]?.node;
   if (read?.type !== node.type || read.childCount === 0) return;
   const inner = columns ? read.content.content.map((column) => column.attrs.inner as string | null) : [read.attrs.inner as string | null];
-  inner.forEach((body, index) => {
-    if (body === null) return;
-    const holder = columns ? node.maybeChild(index) : node;
-    if (holder?.type.name === COLUMN) found.push({ node: holder, source: body });
-    for (const block of parse(body)) add(block, parse, found);
-  });
+  for (const body of inner) {
+    if (body !== null) for (const block of parse(body)) add(block, parse, found);
+  }
 }
 
 /** A block read on its own, and every block under it. */

@@ -60,7 +60,7 @@ function block(node: PmNode, options: SerializeOptions): MdNode {
 function spaced(node: PmNode, written: MdNode, options: SerializeOptions): MdNode {
   const blankBefore = node.attrs.blankBefore as boolean | null;
   if (blankBefore == null || options.authoredSpacing === false) return written;
-  return { ...written, data: { lattice: { ...written.data?.lattice, blankBefore } } };
+  return { ...written, data: { ...written.data, lattice: { ...written.data?.lattice, blankBefore } } };
 }
 
 function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
