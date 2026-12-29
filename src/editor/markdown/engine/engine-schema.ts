@@ -18,6 +18,7 @@ import Italic from "@tiptap/extension-italic";
 import Highlight from "@tiptap/extension-highlight";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
+import { Column, Columns } from "./columns-schema";
 import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
 import { ItemLead } from "./item-lead";
@@ -73,7 +74,7 @@ const htmlTagSelector = "[data-lattice-html]";
 /** Style attribute names, dropped when two documents are compared for meaning. */
 export const STYLE_ATTRIBUTES = new Set([
   "setext", "bullet", "delimiter", "incrementListMarker", "spread", "blankBefore", "fence", "closeFence", "indented", "markup", "marker", "autolink",
-  "source", "sourceKey", "html", "openTag", "closeTag", "outerMarks", "inner", "propsKey", "bodyKey", "legacy", "layout", "colwidth",
+  "source", "sourceKey", "html", "openTag", "closeTag", "outerMarks", "inner", "propsKey", "bodyKey", "legacy", "layout", "colwidth", "count",
 ]);
 
 export type RawBlockKind =
@@ -356,6 +357,8 @@ export function engineSchemaExtensions(options: EngineSchemaOptions = {}): AnyEx
     InlineMath,
     MathBlock,
     Component,
+    Columns,
+    Column,
     FootnoteReference,
     FootnoteDefinition,
     WikiLink,
@@ -406,7 +409,7 @@ const AuthoredSpacing = Extension.create({
   addGlobalAttributes: () => [{
     types: [
       "listItem", "taskItem", "paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList", "codeBlock",
-      "horizontalRule", "table", "latticeRawBlock", "latticeMathBlock", "latticeComponent", "latticeFootnote",
+      "horizontalRule", "table", "latticeRawBlock", "latticeMathBlock", "latticeComponent", "latticeFootnote", "latticeColumns",
     ],
     attributes: style({ blankBefore: null }),
   }],

@@ -16,6 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
+import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
 import { documentBlocks, rawBlock, type ParseOptions } from "./markdown-to-document";
@@ -177,7 +178,7 @@ function stampComponentBodies(node: PmNode): PmNode {
     children.push(stamped);
   });
   const current = changed ? node.copy(Fragment.fromArray(children)) : node;
-  if (current.type.name !== "latticeComponent") return current;
+  if (current.type.name !== "latticeComponent" && current.type.name !== COLUMN) return current;
   return current.type.create({ ...current.attrs, bodyKey: semanticKey(current.children) }, current.content, current.marks);
 }
 

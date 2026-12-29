@@ -7,6 +7,7 @@
  */
 import type { Mark as PmMark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
+import { CELL_CLOSE, cellOpen } from "./columns-source";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
 import { UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
 import { imageKey, writeImageTag } from "./html-image";
@@ -94,6 +95,8 @@ function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
     }
     case "latticeComponent":
       return component(node, options);
+    case "latticeColumns":
+      return { type: "latticeColumns", children: node.children.map((cell) => column(cell, options)) };
     case "latticeFootnote": {
       const label = String(attrs.label ?? "");
       return { type: "footnoteDefinition", identifier: label.toLowerCase(), label, children: blocks(node.children, options) };
@@ -170,6 +173,14 @@ function component(node: PmNode, options: SerializeOptions): MdNode {
   const lead = inner?.match(/^[ \t]*\n(?:[ \t]*\n)?/)?.[0] ?? "\n\n";
   const trail = inner?.match(/\n(?:[ \t]*\n)?[ \t]*$/)?.[0] ?? "\n\n";
   return { type: "latticeComponent", open: openTag, close: closeTag, lead, trail, children: blocks(node.children, options) };
+}
+
+/** One column as a cell of the row's table: its exact body while that still means the same. */
+function column(node: PmNode, options: SerializeOptions): MdNode {
+  const tags = { type: "latticeComponent", open: cellOpen(Number(node.attrs.width)), close: CELL_CLOSE };
+  const inner = node.attrs.inner as string | null;
+  if (inner != null && node.attrs.bodyKey === semanticKey(node.children)) return { ...tags, inner };
+  return { ...tags, lead: "\n\n", trail: "\n\n", children: blocks(node.children, options) };
 }
 
 /**

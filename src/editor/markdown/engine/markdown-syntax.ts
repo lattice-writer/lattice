@@ -14,6 +14,7 @@ import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import { unified, type Processor } from "unified";
 import { autolinkLiteralSpans } from "./autolink-literal";
+import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
 
 /** Style the parser recorded for one node, carried on `node.data.lattice` through serialization. */
@@ -355,6 +356,11 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       if (component.inner != null) return `${component.open}${component.inner}${component.close}`;
       const body = component.children?.length ? state.containerFlow(node as Parameters<State["containerFlow"]>[0], info) : "";
       return body ? `${component.open}${component.lead}${body}${component.trail}${component.close}` : `${component.open}\n\n${component.close}`;
+    },
+    // A row of columns: its cells one under the other, with no blank line between their tags.
+    latticeColumns(node, _parent, state, info) {
+      const cells = (node as unknown as { children: Parameters<State["handle"]>[0][] }).children;
+      return `${TABLE_OPEN}\n${cells.map((cell) => state.handle(cell, node as never, state, info)).join("\n")}\n${TABLE_CLOSE}`;
     },
     latticeHighlight(node, _parent, state, info) {
       return `==${state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: "=", after: "=" })}==`;

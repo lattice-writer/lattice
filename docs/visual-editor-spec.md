@@ -1435,6 +1435,22 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1246 "keeps a
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2910 "loads %s through the host asset reader"`, `:2478`, `:2953 "expands a Markdown image beyond its rendered editor size"`,
 `:2975`, `:2998`, `:1952 "rests after a final image without selecting it when properties close"`, `:2004 "does not let embed or media components load local files or script schemes"`, `:1215`.
 
+**R-BLK-3b: Any blocks side by side, in columns.**
+A one-row HTML table, `<table><tr>` over two to four `<td valign="top" width="N%">` cells and closed by `</tr></table>`, with each tag on its own line and a blank line on both sides of a cell's Markdown, is a row of columns.
+Only that shape, every cell with a percentage width, is read as one; any other table stays HTML, byte for byte.
+`valign="top"` keeps a short column at the top on GitHub, which draws the table with its borders.
+- Dragging a block (paragraph, heading, list or list items, table, code, formula, quote, callout, fold or HTML) to the left or right edge of another block, or of a column, draws an upright drop line, and the release stands the two side by side or adds a column.
+  A block's middle still means a place above or below.
+  A fifth column does not fit, and a row, a footnote, front matter and a link reference definition stay out of columns.
+- Every block in a column shows its own grip and can be dragged to another column, elsewhere in the row or onto a line of its own.
+  A column left empty goes, and a row left with one column becomes ordinary blocks.
+- Where every column of a row holds only pictures or pages after a move, the row is written as the one line of tags of R-BLK-3a.
+- When a column comes or goes, the widths are laid out evenly, adding up to 100 less 2 for each space.
+  A column moved whole within its row keeps its width, and widths the author wrote stay until then.
+- The same thin line as between pictures stands between two columns, from the top of the tallest to its bottom.
+  Dragging it, or the arrow keys with it focused, shares the width between those two only, none under 15; a double click evens them.
+- Every move, and every resize, is one undo step. A read-only view and a printed or exported page draw the columns side by side without the line.
+
 **R-BLK-3a: Pictures and pages side by side.**
 A block that is two to four `<img>` or `<iframe>` tags, each with a percentage `width`, is a row, drawn side by side with its tops level.
 It is read wherever HTML may stand, on one line or several, in a `<p>` or `<div>` wrapper, and whatever its widths add up to; drawing it changes no byte.

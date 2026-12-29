@@ -9,6 +9,8 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { isFrontmatter, sameListKind, type Drop, type Run } from "../block-move";
+import { columnAt } from "../columns-at";
+import { COLUMN, COLUMNS } from "../columns-schema";
 import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { dropOptions, listRows, rootListPositions, type Destination } from "../list-relocate";
@@ -25,7 +27,9 @@ const SAME_LINE = 8;
 export const isRightToLeft = (view: EditorView): boolean => getComputedStyle(view.dom).direction === "rtl";
 export const startEdge = (rect: { left: number; right: number }, rtl: boolean): number => (rtl ? rect.right : rect.left);
 
-const holdsBlocks = (node: PmNode) => isItem(node) || isContainer(node);
+const holdsBlocks = (node: PmNode) => isItem(node) || isContainer(node) || node.type.name === COLUMN;
+/** How far inside a column its first and last drop lines are drawn. */
+const COLUMN_INSET = 4;
 
 const shownBox = (view: EditorView, pos: number): DOMRect | null => {
   const element = view.nodeDOM(pos);
@@ -39,7 +43,7 @@ const shownBox = (view: EditorView, pos: number): DOMRect | null => {
  * the same kind would make two lists that Markdown reads as one. A page zoomed
  * into an item offers only the gaps inside it.
  */
-export function gapSlots(view: EditorView, moved: Run, list: PmNode | null): Slot[] {
+export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: number): Slot[] {
   const slots: Slot[] = [];
   // Frontmatter has no other place, so its drag shows none.
   if (isFrontmatter(view.state.doc.nodeAt(moved.from))) return slots;
@@ -49,6 +53,13 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null): Slo
 
   const rtl = isRightToLeft(view);
   const beside = (node: PmNode | undefined) => !!list && !!node && isList(node) && sameListKind(node, list);
+
+  // A row of columns cannot stand inside a column.
+  let holdsRow = false;
+  view.state.doc.nodesBetween(moved.from, moved.to, (node, pos) => {
+    holdsRow ||= node.type.name === COLUMNS && pos >= moved.from;
+    return !holdsRow;
+  });
 
   const walk = (node: PmNode, start: number, isPage: boolean) => {
     const children: { node: PmNode; pos: number; box: DOMRect | null }[] = [];
@@ -63,14 +74,20 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null): Slo
         const y = before?.box ? before.box.bottom : after?.box?.top;
         if (y === undefined || (pos > moved.from && pos < moved.to) || (pos === 0 && isFrontmatter(view.state.doc.firstChild))) continue;
         if (beside(before?.node) || beside(after?.node)) continue;
-        slots.push({ y, left: edges.left, right: edges.right, start: startEdge(edges, rtl), drop: { kind: "gap", pos } });
+        // A column's first and last gaps share their height with the gaps around the row; set inside it, both can be aimed at.
+        const inset = node.type.name !== COLUMN ? 0 : !before ? COLUMN_INSET : !after ? -COLUMN_INSET : 0;
+        slots.push({ y: y + inset, left: edges.left, right: edges.right, start: startEdge(edges, rtl), drop: { kind: "gap", pos } });
       }
     }
     for (const child of children) if (child.box) enter(child.node, child.pos);
   };
   const enter = (node: PmNode, pos: number) => {
     if (pos >= moved.from && pos < moved.to) return;
-    if (holdsBlocks(node)) walk(node, pos + 1, false);
+    if (node.type.name === COLUMNS) {
+      // The pointer's sideways place picks the column whose gaps are offered.
+      const column = holdsRow ? null : columnAt(view, node, pos, x);
+      if (column) enter(column.node, column.pos);
+    } else if (holdsBlocks(node)) walk(node, pos + 1, false);
     else if (isList(node)) node.forEach((item, offset) => { if (shownBox(view, pos + 1 + offset)) enter(item, pos + 1 + offset); });
   };
   const zoomed = zoomedPos(view.state);
@@ -80,7 +97,7 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null): Slo
 }
 
 /** The places between list items of every list, at each depth the rows around allow. */
-export function itemSlots(view: EditorView, moved: Run): Slot[] {
+export function itemSlots(view: EditorView, moved: Run, x: number): Slot[] {
   const { doc } = view.state;
   const slots: Slot[] = [];
   const rtl = isRightToLeft(view);
@@ -94,6 +111,8 @@ export function itemSlots(view: EditorView, moved: Run): Slot[] {
     const element = view.nodeDOM(rootPos) as HTMLElement | null;
     const rootRect = element?.getBoundingClientRect();
     if (!rootRect || rootRect.height === 0) continue;
+    // Lists side by side in columns share their heights: only the one the pointer is over offers places.
+    if (element!.closest(".lx-md-column") && (x < rootRect.left - DEFAULT_STEP || x > rootRect.right)) continue;
     const rows = listRows(doc, rootPos);
     const rects = rows.map((row) => shownBox(view, row.pos));
     const nested = rows.findIndex((row, index) => row.depth === 1 && rects[row.parent] && rects[index]);

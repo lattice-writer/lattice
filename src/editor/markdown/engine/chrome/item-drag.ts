@@ -1,8 +1,9 @@
 /**
  * Moving a block or list item by pointer drag (block-controls.tsx's grip,
  * list-folds.ts's bullet, an image, an HTML block's label and a task's box).
- * A picture or page dragged to the side of another joins it in a row, shown by
- * an upright drop line (media-drop.ts).
+ * A picture or page dragged to the side of another joins it in a row
+ * (media-drop.ts), and any block dragged to the side of another stands beside
+ * it in columns (column-drop.ts), shown by an upright drop line.
  * The drag is ProseMirror transactions, not native drag and drop, so it
  * behaves the same in WebKit. Without a move of more than 4 px a press and
  * release is a click, which the caller decides what it means. A block selected
@@ -20,12 +21,14 @@ import type { EditorView } from "@tiptap/pm/view";
 import { dispatchBlocks } from "../block-copy";
 import { chooseBlock } from "../block-keys";
 import { moveInlineImage, moveRun, runAt } from "../block-move";
+import { joinMediaColumns } from "../columns-edit";
 import { BlockSelection, selectedBlocks } from "../block-selection";
 import { edgeScrollStep } from "../edge-scroll";
 import { leaveRestingSource } from "../resting-source";
 import { isItem, isList } from "../list-fold-model";
 import { scrollerOf } from "../viewport-anchor";
 import { dropOutOfRow } from "../media-move";
+import { columnSlot, dropColumnSlot, type ColumnSlot } from "./column-drop";
 import { besideSlot, draggedMedia, dropBesideSlot, ratioIn, type SideSlot } from "./media-drop";
 import { gapSlots, isRightToLeft, itemSlots, pickSlot, startEdge, type Slot } from "./drop-slots";
 
@@ -109,7 +112,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   document.body.append(line);
   let ghost: HTMLElement | null = null;
   let slot: Slot | null = null;
-  let side: SideSlot | "stay" | null = null;
+  let side: SideSlot | ColumnSlot | "stay" | null = null;
   // Every position the drag holds is one in this document; a document changed under it (another writer, the file on
   // disk) would have them name other things.
   const pressed = view.state.doc;
@@ -130,7 +133,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     const media = draggedMedia(view, target);
-    side = media ? besideSlot(view, media, pointer.x, pointer.y, copying) : null;
+    side = (media ? besideSlot(view, media, pointer.x, pointer.y, copying) : null) ?? columnSlot(view, target, pointer.x, pointer.y, copying);
     const beside = side === "stay" ? null : side;
     line.classList.toggle("is-side", beside !== null);
     line.style.height = beside ? `${beside.height}px` : "";
@@ -154,8 +157,8 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
     const list = inside ? null : isList(parent) ? parent : run.first === run.last && node && isList(node) ? node : null;
     // A copy takes nothing out, so no place is ruled out for holding what is carried.
     const moved = inside ? { ...run, from: target.position, to: target.position } : copying ? { ...run, to: run.from } : run;
-    const slots = gapSlots(view, moved, list);
-    if (list) slots.push(...itemSlots(view, moved));
+    const slots = gapSlots(view, moved, list, pointer.x);
+    if (list) slots.push(...itemSlots(view, moved, pointer.x));
     slot = pickSlot(slots, pointer.y, startAt + pointer.x - start.clientX);
     line.hidden = !slot;
     if (!slot) return;
@@ -267,7 +270,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   scroller?.addEventListener("scroll", aim, { passive: true });
 }
 
-function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: SideSlot | null, copy: boolean): void {
+function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: SideSlot | ColumnSlot | null, copy: boolean): void {
   const editor = (view.dom as HTMLElement & { editor?: Editor }).editor!;
   const pressed = view.state.doc;
   const dropped = dispatchBlocks(editor, (state) => {
@@ -275,12 +278,13 @@ function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: Sid
     if (state.doc !== pressed) return null;
     const gap = slot?.drop.kind === "gap" ? slot.drop.pos : null;
     const transaction = side
-      ? dropBesideSlot(view, target, side, copy)
+      ? ("beside" in side ? dropColumnSlot(state, target, side, ratioIn(view), copy) : dropBesideSlot(view, target, side, copy))
       : target.kind === "image"
         ? (gap === null ? null : moveInlineImage(state, target.position, gap, copy))
         : target.kind === "media"
           ? (gap === null ? null : dropOutOfRow(state, { pos: target.position, index: target.index }, gap, ratioIn(view), copy))
           : moveRun(state, runAt(state, target.position), slot!.drop, copy);
+    if (transaction) joinMediaColumns(state, transaction);
     // What landed is selected as blocks, so the arrows go on from it.
     return transaction && chooseBlock(transaction);
   });

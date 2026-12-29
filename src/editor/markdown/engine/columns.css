@@ -1,0 +1,45 @@
+/* A row of columns (columns-view.ts). The widths are the frame's variables, each column's by its place. */
+.lx-md-editor .lx-md-columns-frame { position: relative; margin-block: var(--space-3) var(--lx-md-flow); }
+.lx-md-editor .lx-md-columns { display: flex; align-items: flex-start; column-gap: var(--lx-col-gap, var(--space-6)); }
+.lx-md-editor .lx-md-columns > .lx-md-column { flex: 1 1 0; min-width: 0; }
+.lx-md-editor .lx-md-columns > .lx-md-column:nth-child(1) { flex-grow: var(--lx-col-1); }
+.lx-md-editor .lx-md-columns > .lx-md-column:nth-child(2) { flex-grow: var(--lx-col-2); }
+.lx-md-editor .lx-md-columns > .lx-md-column:nth-child(3) { flex-grow: var(--lx-col-3); }
+.lx-md-editor .lx-md-columns > .lx-md-column:nth-child(4) { flex-grow: var(--lx-col-4); }
+/* A column's first and last blocks sit flush with the row, so the columns' tops line up. */
+.lx-md-editor .lx-md-column > :first-child,
+.lx-md-editor .lx-md-column > :first-child > :first-child { margin-top: 0; }
+.lx-md-editor .lx-md-column > :last-child,
+.lx-md-editor .lx-md-column > :last-child > :last-child { margin-bottom: 0; }
+/* The same thin line as between pictures, from the top of the tallest column to its bottom. */
+.lx-md-editor .lx-md-columns-bar {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc((100% - var(--lx-col-gap, var(--space-6)) * (var(--lx-col-count) - 1)) * var(--lx-col-before) + var(--lx-col-gap, var(--space-6)) * (var(--lx-col-index) - 0.5));
+  width: 14px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.lx-md-editor .lx-md-columns-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--control-active);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fast);
+}
+.lx-md-editor .lx-md-columns-frame:is(:hover, [data-sizing]) > .lx-md-columns-bar::before { opacity: 0.45; }
+.lx-md-editor .lx-md-columns-frame > .lx-md-columns-bar:is(:hover, :focus-visible, [data-active])::before { opacity: 1; }
+.lx-md-editor [contenteditable="false"].ProseMirror .lx-md-columns-bar { display: none; }
+.lx-md-editor .lx-md-columns-frame[data-sizing] iframe { pointer-events: none; }
+/* Beside a column the margin holds only the grip: the space between columns has room for one button. */
+.lx-md-editor .lx-md-block-controls[data-column] .lx-md-block-control:not(.is-grip) { display: none; }
+@media print {
+  .lx-md-editor .lx-md-columns-bar { display: none; }
+}

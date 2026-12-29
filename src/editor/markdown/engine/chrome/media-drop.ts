@@ -79,6 +79,8 @@ export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: num
     const box = element.getBoundingClientRect();
     if (!box.width || y < box.top || y > box.bottom || x < box.left - OUTSIDE || x > box.right + OUTSIDE) continue;
     const own = from.index !== null && place.pos === from.pos;
+    // In a column, another picture's side is the column's: the drop adds a column (column-drop.ts).
+    if (!own && element.closest(".lx-md-column")) continue;
     // Within its own row the whole item counts: its nearer half says which side.
     const inside = own ? box.width / 2 : Math.min(INSIDE, box.width / 3);
     const side = x <= box.left + inside ? "left" : x >= box.right - inside ? "right" : null;

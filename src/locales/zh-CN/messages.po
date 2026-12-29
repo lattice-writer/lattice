@@ -14773,6 +14773,7 @@ msgstr "调整文献列表与详情的宽度"
 msgid "Resize right panel"
 msgstr "调整右侧面板大小"
 
+#: src/editor/markdown/engine/columns-view.ts
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Resize the two beside this line"
 msgstr "调整左右两边的宽度"

@@ -15,6 +15,9 @@ import { EngineKeymap, type ImeGuard } from "./engine-keymap";
 import {
   Component, FootnoteDefinition, FootnoteReference, InlineMath, LatticeCodeBlock, LatticeImage, LatticeTable, MathBlock, RawBlock,
 } from "./engine-schema";
+import { Columns } from "./columns-schema";
+import { ColumnsTidy } from "./columns-tidy";
+import { columnsView } from "./columns-view";
 import { SizedTableView } from "./table-column-widths";
 import { CodeBlockView } from "./views/code-block-view";
 import { ComponentView } from "./views/component-views";
@@ -43,6 +46,8 @@ export function engineNodeViews(options: { ime: ImeGuard }): AnyExtension[] {
     LatticeImage.extend({ addNodeView: () => ReactNodeViewRenderer(ImageView, { as: "span" }) }).configure({ inline: true, allowBase64: true }),
     LatticeCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) }),
     Component.extend({ addNodeView: () => ReactNodeViewRenderer(ComponentView) }),
+    Columns.extend({ addNodeView: () => columnsView }),
+    ColumnsTidy,
     FootnoteReference.extend({ addNodeView: () => ReactNodeViewRenderer(FootnoteReferenceView, { as: "span" }) }),
     FootnoteDefinition.extend({ addNodeView: () => ReactNodeViewRenderer(FootnoteDefinitionView) }),
     RawBlock.extend({ addNodeView: () => ReactNodeViewRenderer(RawBlockView) }),

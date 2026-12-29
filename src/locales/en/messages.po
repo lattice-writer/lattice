@@ -14773,6 +14773,7 @@ msgstr "Resize reference list and details"
 msgid "Resize right panel"
 msgstr "Resize right panel"
 
+#: src/editor/markdown/engine/columns-view.ts
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Resize the two beside this line"
 msgstr "Resize the two beside this line"

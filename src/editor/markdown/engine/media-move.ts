@@ -74,7 +74,7 @@ export function mediaAt(state: EditorState, place: MediaPlace): Media | null {
 const rawRow = (state: EditorState, source: string) => state.schema.nodes.latticeRawBlock!.create({ kind: "html" }, state.schema.text(source));
 
 /** An item on its own: a picture at its own size, a page across the line. */
-function standalone(state: EditorState, media: Media): PmNode {
+export function standalone(state: EditorState, media: Media): PmNode {
   if (media.tag === "iframe") return rawRow(state, resizeIframe(media.source, { width: "100%" }));
   const tag = new DOMParser().parseFromString(media.source, "text/html").body.firstElementChild!;
   const image = state.schema.nodes.image!.create({ src: tag.getAttribute("src"), alt: tag.getAttribute("alt") || null, title: tag.getAttribute("title") });
@@ -117,7 +117,7 @@ function removeBlock(transaction: Transaction, pos: number): void {
 }
 
 /** Take the item at `from` out of the document, evening what stays of its row. */
-function removeMedia(state: EditorState, transaction: Transaction, from: MediaPlace, pos: number, ratioOf: RatioOf): boolean {
+export function removeMedia(state: EditorState, transaction: Transaction, from: MediaPlace, pos: number, ratioOf: RatioOf): boolean {
   const node = transaction.doc.nodeAt(pos);
   if (!node) return false;
   if (from.index === null) {

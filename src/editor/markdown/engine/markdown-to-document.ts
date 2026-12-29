@@ -9,7 +9,7 @@
  * component with everything up to its closing tag, a table-layout comment with
  * the table it describes, a `\[ … \]` display formula that CommonMark
  * reads as a paragraph (or, with a lone `=` line, as a setext heading), and an
- * HTML element whose blank lines split it into several HTML blocks.
+ * HTML element split by blank lines.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -17,6 +17,8 @@ import type { JSONContent } from "@tiptap/core";
 import type { Code, List, ListItem, PhrasingContent, RootContent, Table } from "mdast";
 import { ANCHOR_SOURCE, type RawBlockKind } from "./engine-schema";
 import { detailsRange } from "./html-details";
+import { columnsRange } from "./columns-source";
+import { columnsNode } from "./columns-node";
 import { htmlElementRange, svgParagraph } from "./html-blocks";
 import { htmlImage, imageKey } from "./html-image";
 import { parseRow } from "./media-row";
@@ -87,6 +89,13 @@ export function documentBlocks(children: RootContent[], source: string, limit: n
     if (table) {
       ranges.push({ from, to: table.to, json: table.json });
       index += 1;
+      continue;
+    }
+    // Before htmlElementRange, which would take a row of HTML cells whole.
+    const row = columnsRange(children, index);
+    if (row) {
+      ranges.push({ from, to: row.to, json: columnsNode(row, (cell) => context.parseBody(source.slice(...cell.inner)), source) });
+      index = row.last;
       continue;
     }
     const html = htmlElementRange(children, index, source);
@@ -317,9 +326,10 @@ function nestedBlocks(children: RootContent[], context: Context, previous?: Root
   let before = previous;
   for (let index = 0; index < children.length; index += 1) {
     const first = children[index]!;
-    const table = layoutTableRange(children, index, context);
-    if (table) index += 1;
-    const json = table ? table.json : block(first, context);
+    const row = columnsRange(children, index);
+    const table = row ? null : layoutTableRange(children, index, context);
+    index = row?.last ?? (table ? index + 1 : index);
+    const json = row ? columnsNode(row, (cell) => nestedBlocks(children.slice(cell.first, cell.last), context)) : table?.json ?? block(first, context);
     result.push(before ? spaced(json, authoredBlank(before, first, context)) : json);
     if (previous !== undefined) before = children[index]!;
   }

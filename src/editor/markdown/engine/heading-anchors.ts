@@ -41,6 +41,9 @@ function isGeneratedContentsList(node: PmNode | null | undefined): boolean {
   return generated;
 }
 
+/** The blocks whose headings are the document's own. */
+const HOLDERS = new Set(["latticeComponent", "latticeColumns", "latticeColumn"]);
+
 /** The document's headings in order, with their ids; `paper` marks a generated Contents section. */
 export function documentHeadings(doc: PmNode, paper: boolean): DocumentHeading[] {
   const slug = createHeadingSlugger();
@@ -53,7 +56,7 @@ export function documentHeadings(doc: PmNode, paper: boolean): DocumentHeading[]
         const generatedContents = paper && parent === doc && child.attrs.level === 2 && text.trim() === CONTENTS_TITLE
           && isGeneratedContentsList(parent.maybeChild(index + 1));
         headings.push({ pos, id: slug(text), text, level: child.attrs.level as number, generatedContents });
-      } else if (child.type.name === "latticeComponent") {
+      } else if (HOLDERS.has(child.type.name)) {
         visit(child, pos + 1);
       }
     });
@@ -104,7 +107,7 @@ function anchors(doc: PmNode, marks: readonly AnchorMark[]): DecorationSet {
 }
 
 /** Nodes whose edits can change the headings: headings themselves, and components that hold them. */
-const HEADING_HOLDERS = new Set(["heading", "latticeComponent"]);
+const HEADING_HOLDERS = new Set(["heading", ...HOLDERS]);
 
 /** Whether a transaction could have changed a heading: it replaced or touched one, or a component. */
 function touchesHeadings(transaction: Transaction): boolean {

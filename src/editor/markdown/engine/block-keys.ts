@@ -16,6 +16,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { duplicateSelected } from "./block-copy";
 import { BlockSelection, blockMarqueeKey, selectBlocks, selectedBlocks } from "./block-selection";
+import { COLUMNS } from "./columns-schema";
 import { isContainer } from "./containers";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import { foldedItems, isHidden, isItem, isList } from "./list-fold-model";
@@ -43,6 +44,11 @@ function addBlock(node: PmNode, pos: number, out: number[]): void {
     return;
   }
   out.push(pos);
+  // A row's columns are not blocks of their own; what they hold is.
+  if (node.type.name === COLUMNS) {
+    node.forEach((column, offset) => column.forEach((child, inner) => addBlock(child, pos + 2 + offset + inner, out)));
+    return;
+  }
   if (!isContainer(node)) return;
   // A quote's or callout's first line is the container itself.
   node.forEach((child, offset, index) => {

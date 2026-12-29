@@ -178,7 +178,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         return;
       }
       setTarget((current) => {
-        const next = targetAt(editor, event.clientY);
+        const next = targetAt(editor, event.clientY, event.clientX);
         return current?.element === next?.element && current?.kind === next?.kind && current?.row?.element === next?.row?.element ? current : next;
       });
     };
@@ -272,7 +272,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <Focus aria-hidden="true" />
       </button>
     )}
-    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} style={place} contentEditable={false}>
+    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} data-column={target.inColumns ? "" : undefined} style={place} contentEditable={false}>
       <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below (${altKey}-click: above)`} onMouseDown={(event) => event.preventDefault()} onClick={(event) => addBlock(editor, target.position, event.altKey, host.props().onRequestViewportLock)}>
         <Plus aria-hidden="true" />
       </button>

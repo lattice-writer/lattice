@@ -1,15 +1,18 @@
 /**
- * What the pointer's height points at (block-controls.tsx): the innermost list
+ * What the pointer points at (block-controls.tsx): the innermost list
  * item row, or block inside an item, quote, callout or fold, else the
  * top-level block. The first row of a quote or callout is the container, and
  * the first row of a list that no item holds is the whole list, so every level
- * has a row to be dragged by. Only the height counts: the controls stand in
- * one column left of the outermost block and move vertically.
+ * has a row to be dragged by. The controls stand in one column left of the
+ * outermost block and move vertically, so only the height counts, except over
+ * a row of columns, where the sideways place picks the column.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { COLUMNS } from "../columns-schema";
+import { columnAt } from "../columns-at";
 import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { zoomedPos } from "../list-zoom";
@@ -30,9 +33,11 @@ export type Target = {
   listKind?: string;
   row?: Row;
   column: HTMLElement;
+  /** In a column after the first: the controls stand in the narrow space between columns. */
+  inColumns?: boolean;
 };
 
-type Found = Omit<Target, "column">;
+type Found = Omit<Target, "column"> & { column?: HTMLElement };
 type Box = { node: PmNode; pos: number; element: HTMLElement; rect: DOMRect; index: number };
 
 /** A task item that draws its list's bullet or number (task-markers.ts) is a row of that list's kind; one with only its box is a task row. */
@@ -67,31 +72,43 @@ function itemTarget(item: Box): Found {
 }
 
 /** `nested` is whether an item holds the list: its first row then belongs to that row's item. */
-function inList(editor: Editor, list: PmNode, pos: number, element: HTMLElement, y: number, nested: boolean): Found | null {
+function inList(editor: Editor, list: PmNode, pos: number, element: HTMLElement, y: number, nested: boolean, x: number): Found | null {
   const item = childAt(editor, list, pos, y);
   if (!item) return null;
-  const found = inItem(editor, item, y);
+  const found = inItem(editor, item, y, x);
   if (nested || item.index > 0 || found.position !== item.pos) return found;
   return { element, position: pos, kind: "list", listKind: list.type.name, row: found.row };
 }
 
-function inItem(editor: Editor, item: Box, y: number): Found {
+function inItem(editor: Editor, item: Box, y: number, x: number): Found {
   const child = childAt(editor, item.node, item.pos, y);
   if (!child || child.index === 0) return itemTarget(item);
-  if (isList(child.node)) return inList(editor, child.node, child.pos, child.element, y, true) ?? itemTarget(item);
-  return inBlock(editor, child.node, child.pos, child.element, y);
+  if (isList(child.node)) return inList(editor, child.node, child.pos, child.element, y, true, x) ?? itemTarget(item);
+  return inBlock(editor, child.node, child.pos, child.element, y, x);
 }
 
-function inBlock(editor: Editor, node: PmNode, pos: number, element: HTMLElement, y: number): Found {
+/**
+ * The block at the pointer inside a row of columns: the pointer's sideways
+ * place picks the column, and the controls stand at that block's own edge
+ * (`column` on the result), in the space beside it.
+ */
+function inColumns(editor: Editor, node: PmNode, pos: number, y: number, x: number): Target | null {
+  const column = columnAt(editor.view, node, pos, x);
+  const child = column && childAt(editor, column.node, column.pos, y);
+  return child ? { ...inBlock(editor, child.node, child.pos, child.element, y, x), column: child.element, inColumns: column.index > 0 } : null;
+}
+
+function inBlock(editor: Editor, node: PmNode, pos: number, element: HTMLElement, y: number, x: number): Found {
   const own: Found = { element, position: pos, kind: "block" };
-  if (isList(node)) return inList(editor, node, pos, element, y, false) ?? own;
+  if (isList(node)) return inList(editor, node, pos, element, y, false, x) ?? own;
   if (!isContainer(node)) return own;
   const child = childAt(editor, node, pos, y);
   if (!child) return own;
-  if (child.index > 0) return inBlock(editor, child.node, child.pos, child.element, y);
+  if (child.node.type.name === COLUMNS) return inColumns(editor, child.node, child.pos, y, x) ?? own;
+  if (child.index > 0) return inBlock(editor, child.node, child.pos, child.element, y, x);
   if (!isList(child.node)) return own;
   // A container opening with a list: its first row is that list's first line, every later row is the list's own.
-  const inner = inList(editor, child.node, child.pos, child.element, y, false);
+  const inner = inList(editor, child.node, child.pos, child.element, y, false, x);
   return !inner || inner.kind === "list" ? own : inner;
 }
 
@@ -126,7 +143,7 @@ function topLevelPosition(doc: PmNode, position: number): number | null {
   return offset;
 }
 
-export function targetAt(editor: Editor, y: number): Target | null {
+export function targetAt(editor: Editor, y: number, x: number): Target | null {
   const { doc } = editor.state;
   const zoomed = zoomedPos(editor.state);
   if (zoomed !== null) {
@@ -136,8 +153,8 @@ export function targetAt(editor: Editor, y: number): Target | null {
     const child = item ? childAt(editor, item, zoomed, y) : null;
     if (!child || child.index === 0) return null;
     const found = isList(child.node)
-      ? inList(editor, child.node, child.pos, child.element, y, true)
-      : inBlock(editor, child.node, child.pos, child.element, y);
+      ? inList(editor, child.node, child.pos, child.element, y, true, x)
+      : inBlock(editor, child.node, child.pos, child.element, y, x);
     return found && { ...found, column: child.element };
   }
   const block = topLevelAt(editor.view.dom, y);
@@ -145,5 +162,6 @@ export function targetAt(editor: Editor, y: number): Target | null {
   const position = topLevelPosition(doc, editor.view.posAtDOM(block, 0));
   const node = position === null ? null : doc.nodeAt(position);
   if (position === null || !node || isItem(node)) return null;
-  return { ...inBlock(editor, node, position, block, y), column: block };
+  if (node.type.name === COLUMNS) return inColumns(editor, node, position, y, x);
+  return { column: block, ...inBlock(editor, node, position, block, y, x) };
 }
