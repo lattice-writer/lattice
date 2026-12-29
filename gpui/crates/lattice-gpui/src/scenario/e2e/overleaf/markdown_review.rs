@@ -178,7 +178,7 @@ impl Run {
         }
         let inserted_marked = marks.as_array().is_some_and(|marks| {
             marks.iter().any(|mark| {
-                mark["text"] == INSERTED
+                mark["text"] == INSERTED.trim_end()
                     && mark["insert"] == true
                     && !mark["id"]
                         .as_str()

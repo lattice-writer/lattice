@@ -62,7 +62,7 @@ impl Conn {
         let id = self.next;
         self.next += 1;
         self.line(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;
-        Ok(serde_json::from_str(&self.reply()?)?)
+        answer(|| self.reply())
     }
 
     /// A tool call's answer: whether it was refused, and its text as JSON
@@ -82,6 +82,17 @@ impl Conn {
             result["isError"].as_bool().unwrap_or(true),
             serde_json::from_str(text).unwrap_or_else(|_| json!(text)),
         ))
+    }
+}
+
+/// The next line that is not the host asking whether the client is still
+/// there, which it may do ahead of any answer.
+fn answer(mut line: impl FnMut() -> Result<String>) -> Result<Value> {
+    loop {
+        let message: Value = serde_json::from_str(&line()?)?;
+        if message["method"] != "ping" {
+            return Ok(message);
+        }
     }
 }
 
@@ -116,9 +127,11 @@ impl Bridge {
             json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
         )?;
         self.stdin.flush()?;
-        let mut line = String::new();
-        anyhow::ensure!(self.stdout.read_line(&mut line)? > 0, "the bridge ended");
-        Ok(serde_json::from_str(&line)?)
+        answer(|| {
+            let mut line = String::new();
+            anyhow::ensure!(self.stdout.read_line(&mut line)? > 0, "the bridge ended");
+            Ok(line)
+        })
     }
 }
 
