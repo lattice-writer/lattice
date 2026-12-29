@@ -26,6 +26,7 @@ fn reject_all_edits(base: &str, hunks: &[Hunk]) -> Vec<Edit> {
 }
 
 mod removal;
+mod undo;
 
 #[test]
 fn nothing_when_the_text_is_the_base() {

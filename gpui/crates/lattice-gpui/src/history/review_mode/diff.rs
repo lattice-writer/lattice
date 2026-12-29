@@ -18,7 +18,9 @@ use std::ops::Range;
 
 use similar::{Algorithm, DiffTag, capture_diff_slices};
 
+mod steps;
 mod typing;
+pub use steps::{State, Steps};
 pub use typing::{TypingRun, base_beside};
 
 /// `base[base_from..base_to]` became `current[from..to]`. Either side may be

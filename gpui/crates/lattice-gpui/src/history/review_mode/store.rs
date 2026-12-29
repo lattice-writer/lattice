@@ -79,6 +79,8 @@ struct ProjectReview {
     authors: HashMap<String, Authorship>,
     /// The writer's latest run of typing inside a waiting change.
     typed: HashMap<String, diff::TypingRun>,
+    /// What the writer's edits went through, for their undo.
+    steps: HashMap<String, diff::Steps>,
     /// The files with changes waiting.
     changes: BTreeMap<String, Change>,
     /// Files with a base that for now cannot be read as text: nothing in
@@ -338,6 +340,8 @@ impl ReviewModes {
         review.authors.clear();
         review.blocked.clear();
         review.decided.clear();
+        // An earlier session's originals are not this one's.
+        review.steps.clear();
         review.seen_at.clear();
         review.identities.clear();
         review.rejections.clear();
@@ -767,6 +771,9 @@ impl ReviewModes {
             }
             if let Some(run) = review.typed.remove(&path) {
                 review.typed.insert(moved.clone(), run);
+            }
+            if let Some(steps) = review.steps.remove(&path) {
+                review.steps.insert(moved.clone(), steps);
             }
             if let Some(mut authors) = review.authors.remove(&path) {
                 authors.deleted = None;

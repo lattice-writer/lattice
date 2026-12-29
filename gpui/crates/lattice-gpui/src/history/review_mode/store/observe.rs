@@ -277,13 +277,25 @@ impl ReviewModes {
         // What was typed inside a waiting change stays for review, signed too.
         let mut inside = false;
         let mut run = review.typed.remove(path);
+        // Who wrote where, when the edit brought an earlier state back.
+        let mut back = None;
         if accepted {
             let base = match review.bases.get(path) {
                 Some(base) => {
-                    let (base, touched, typing) =
-                        diff::base_beside(base, &seen, &text, made, run.take());
-                    (inside, run) = (touched, typing);
-                    Some(base)
+                    let from = diff::State {
+                        text: seen.clone(),
+                        base: base.clone(),
+                        run: run.take(),
+                        touches: review
+                            .authors
+                            .get(path)
+                            .map(|authorship| authorship.touches.clone())
+                            .unwrap_or_default(),
+                    };
+                    let steps = review.steps.entry(path.to_string()).or_default();
+                    let stepped = steps.edit(from, &text, made);
+                    (inside, run, back) = (stepped.inside, stepped.run, stepped.touches);
+                    Some(stepped.base)
                 }
                 // A file someone else made waits whole.
                 None if review.changes.get(path) == Some(&Change::New) => {
@@ -312,6 +324,9 @@ impl ReviewModes {
             author.as_ref().filter(|_| !accepted || inside),
             source == Source::Undone,
         );
+        if let Some(touches) = back {
+            authorship.touches = touches;
+        }
         self.save_soon(root, path, accepted, cx);
         self.refresh(root, path, Some(&text), cx);
     }
@@ -385,6 +400,7 @@ impl ReviewModes {
         review.excluded.remove(path);
         review.blocked.remove(path);
         review.identities.remove(path);
+        review.steps.remove(path);
         if !known {
             return;
         }
