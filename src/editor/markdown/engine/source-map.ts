@@ -25,6 +25,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
+import { nestedStart, startCursor } from "./source-block-start";
 import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
@@ -63,9 +64,6 @@ type Block = {
   column: number;
 };
 
-const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const ATX_OPEN = /^ {0,3}#{1,6}(?:[ \t]+|$)/;
-const FOOTNOTE_OPEN = /^ {0,3}\[\^[^\]\n]*\]:[ \t]*/;
 
 const countNewlines = (text: string, from = 0, to = text.length) => {
   let count = 0;
@@ -500,43 +498,6 @@ function referenceAt(source: string, at: number): { value: string; end: number }
     value = code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "\uFFFD";
   }
   return value ? { value, end: at + whole.length } : null;
-}
-
-/** Where a top-level block's content can start in its source: after its own opening syntax. */
-function startCursor(node: PmNode, source: string): number {
-  switch (node.type.name) {
-    case "heading":
-      return node.attrs.setext ? 0 : (ATX_OPEN.exec(source)?.[0].length ?? 0);
-    case "codeBlock":
-      return CODE_FENCE.test(source) ? source.indexOf("\n") + 1 || source.length : 0;
-    case "latticeComponent":
-      return typeof node.attrs.openTag === "string" && source.startsWith(node.attrs.openTag) ? node.attrs.openTag.length : 0;
-    case "latticeFootnote":
-      return FOOTNOTE_OPEN.exec(source)?.[0].length ?? 0;
-    default:
-      return 0;
-  }
-}
-
-/** A nested block's content start, searching from `cursor`. */
-function nestedStart(node: PmNode, source: string, cursor: number): number {
-  if (node.type.name === "codeBlock") {
-    const fence = /(^|\n)[ \t>]*(`{3,}|~{3,})[^\n]*\n/g;
-    fence.lastIndex = cursor;
-    const match = fence.exec(source);
-    return match && source.slice(cursor, match.index).trim() === "" ? match.index + match[0].length : cursor;
-  }
-  if (node.type.name === "heading" && !node.attrs.setext) {
-    const marker = /#{1,6}(?:[ \t]+|$)/g;
-    marker.lastIndex = cursor;
-    const match = marker.exec(source);
-    return match ? match.index + match[0].length : cursor;
-  }
-  if (node.type.name === "latticeComponent" && typeof node.attrs.openTag === "string") {
-    const at = source.indexOf(node.attrs.openTag, cursor);
-    return at >= 0 ? at + node.attrs.openTag.length : cursor;
-  }
-  return cursor;
 }
 
 /** The Markdown an inline atom was written as, when the engine knows it. */
