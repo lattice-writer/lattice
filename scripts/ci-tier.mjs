@@ -11,8 +11,8 @@
  *                       names (a test reading a spec or a manifest)
  *   lint-build          lint, knip, perf evidence, `pnpm build`, notices and
  *                       i18n: what vitest takes, plus the notice inputs
- *                       (manifests, lockfiles, Cargo files) and
- *                       docs/performance*
+ *                       (manifests, lockfiles, Cargo files),
+ *                       docs/performance* and gpui/islands/
  *   perf-bench          the bench page and both engines' benchmarks: what the
  *                       production bundle reads, and the bench harness
  *   rust                the Tauri crates on macOS, Linux and Windows:
@@ -307,9 +307,8 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
       on("literature-worker", file);
       continue;
     }
-    // The lint-and-build job holds the GPUI catalogs to their rules
-    // (`scripts/gpui-catalog.mjs --check`), so a change to one runs it.
-    if (GPUI_CATALOG_FILES.test(file)) on("lint-build", file);
+    // lint-and-build checks the GPUI catalogs and type checks the islands.
+    if (GPUI_CATALOG_FILES.test(file) || file.startsWith("gpui/islands/")) on("lint-build", file);
     // Read by their own jobs above and by nothing the Vitest shards or the
     // lint-and-build job run, unless a test names the file.
     if (file.startsWith("gpui/") || file.startsWith("src-tauri/") || file.startsWith("research-env/") || file === "rust-toolchain.toml") continue;

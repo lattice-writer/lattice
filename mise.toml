@@ -105,6 +105,10 @@ sources = [
   # `tools/` is not a build input, but tsc typechecks it (tsconfig.json
   # `include`), and this stage runs tsc before vite.
   "tools/**",
+  # The island pages, which this stage typechecks.
+  "gpui/islands/**",
+  "!gpui/islands/dist/**",
+  "!gpui/islands/node_modules/**",
   "vite.config.ts",
   # The Timeless font plugin vite.config.ts imports (the fonts themselves live
   # outside the checkout, so a new copy of them does not invalidate this stage).

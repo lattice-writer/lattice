@@ -9,7 +9,8 @@
  *              runs it: a new warning anywhere breaks the cap
  *   knip       unused files, exports and dependencies, always: a moved or
  *              deleted import strands a file anywhere in the tree
- *   typecheck  tsc over the app and the Node config, as `pnpm build` runs it
+ *   typecheck  tsc over the app, the Node config and the island pages, as `pnpm build`
+ *              runs it
  *   i18n       `pnpm i18n:check`, when a source or catalog changed
  *   perf       `pnpm perf:evidence`, when docs/performance* changed
  *   notices    `pnpm notices:check`, when a lockfile, manifest or the notices
@@ -221,9 +222,9 @@ export function gateStages(files) {
     { name: "knip", why: "unused files, exports and dependencies", command: "pnpm", args: ["knip"], timeout: 180_000 },
     {
       name: "typecheck",
-      why: "tsc, app and Node config",
+      why: "tsc, app, Node config and island pages",
       command: "sh",
-      args: ["-c", "pnpm exec tsc && pnpm exec tsc -p tsconfig.node.json --noEmit"],
+      args: ["-c", "pnpm exec tsc && pnpm exec tsc -p tsconfig.node.json --noEmit && pnpm exec tsc -p gpui/islands"],
       timeout: 300_000,
     },
     sources.length

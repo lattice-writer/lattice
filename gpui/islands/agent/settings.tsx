@@ -27,7 +27,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ScrollArea } from "../../../src/components/ui/scroll-area";
 import { EmptyState } from "../../../src/components/ui/empty-state";
 import { SynaraSettingsPane } from "../../../src/settings/synara-settings-pane";
-import { McpHostSection, type McpHostAction, type McpHostState } from "../../../src/settings/mcp-host-section";
+import { McpHostSection, type McpAgent, type McpHostAction, type McpHostState } from "../../../src/settings/mcp-host-section";
 import { useSynaraRuntime } from "../../../src/agent/use-synara-runtime";
 import { synaraFrameUrl } from "../../../src/agent/synara-runtime";
 import { host } from "../shared/host";
@@ -90,10 +90,10 @@ function mcpHostState(payload: unknown): McpHostState | null {
   const value = payload as Record<string, unknown>;
   const text = (key: string) => (typeof value[key] === "string" && value[key] ? value[key] as string : null);
   const agents = Array.isArray(value.agents)
-    ? (value.agents as Record<string, unknown>[]).map((agent) => ({
+    ? (value.agents as Record<string, unknown>[]).map((agent): McpAgent => ({
         id: String(agent.id),
         name: String(agent.name),
-        status: agent.status === "connected" || agent.status === "elsewhere" ? agent.status : "not-connected" as const,
+        status: agent.status === "connected" || agent.status === "elsewhere" ? agent.status : "not-connected",
         restart: agent.restart === true,
         busy: agent.busy === true,
         error: typeof agent.error === "string" ? agent.error : null,
