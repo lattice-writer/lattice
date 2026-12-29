@@ -15,6 +15,7 @@ import { selectedGroup } from "./block-moves";
 import { isList, listFoldsKey, type FoldMeta } from "./list-fold-model";
 import { emptiedRange } from "./containers";
 import { fittingType, relocateItems, widen, type Destination } from "./list-relocate";
+import { readsAt } from "./nested-read";
 
 /** Frontmatter is frontmatter only as the file's first bytes, so it stays there and nothing goes above it. */
 export const isFrontmatter = (node: PmNode | null): boolean => node?.type.name === "latticeRawBlock" && node.attrs.kind === "frontmatter";
@@ -98,6 +99,8 @@ export function moveRun(state: EditorState, run: Run, drop: Drop, copy = false):
   const nodes = childrenOf(parent, run.first, run.last);
   const items = isList(parent);
   if (isFrontmatter(nodes[0]!) || (drop.kind === "gap" && drop.pos === 0 && isFrontmatter(doc.firstChild))) return null;
+  // Items were read inside their list, so they read anywhere; anything else may only read on the page.
+  if (drop.kind === "gap" && !items && !readsAt(doc, nodes, drop.pos)) return null;
   if (copy && drop.kind === "gap") return copyToGap(state, parent, nodes, drop.pos);
   if (drop.kind !== "gap") {
     // A whole list dragged among items joins their level as its own items.

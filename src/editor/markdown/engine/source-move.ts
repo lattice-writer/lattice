@@ -12,12 +12,14 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { pairSyntax, walks } from "./columns-kept";
 import { isItem, isList } from "./list-fold-model";
 import type { MarkdownBaseline } from "./markdown-document";
 import { parseMarkdownTree } from "./markdown-syntax";
 
 type Placed = { first: number; last: number; prefix: string; parent: PmNode | null };
-type Syntax = { position?: { start: { line: number; column: number }; end: { line: number } }; children?: Syntax[] };
+type Point = { line: number; column: number; offset?: number };
+type Syntax = { type: string; position?: { start: Point; end: Point }; children?: Syntax[] };
 /** A line of the body; `item` marks the line holding that list item's marker. */
 type Line = { text: string; item?: PmNode };
 
@@ -35,9 +37,9 @@ function place(placed: Map<PmNode, Placed>, lines: readonly Line[], node: PmNode
   let last = base + position.end.line - 1;
   while (last > first && BLANK.test(lines[last]?.text ?? "")) last -= 1;
   placed.set(node, { first, last, prefix: lines[first]!.text.slice(0, position.start.column - 1), parent });
-  const holds = isList(node) || isItem(node) || node.type.name === "blockquote";
-  if (holds && syntax.children?.length === node.childCount) {
-    node.forEach((child, _offset, index) => place(placed, lines, child, syntax.children![index]!, base, node));
+  if (!walks(node)) return;
+  for (const { child, first: head, last: tail } of pairSyntax(node, syntax.children ?? []) ?? []) {
+    place(placed, lines, child, { type: head.type, position: { start: head.position!.start, end: tail.position!.end }, children: head.children }, base, node);
   }
 }
 
@@ -224,7 +226,12 @@ export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generat
   for (const entry of baseline.entries) {
     line += entry.gapBefore.split("\n").length - 1;
     const syntax = parseMarkdownTree(entry.source).children as unknown as Syntax[];
-    if (syntax.length === 1) place(placed, lines, entry.node, syntax[0]!, line, null);
+    const head = syntax[0];
+    const tail = syntax[syntax.length - 1];
+    // A row of columns, and a table under its layout comment, are one block that reads as several nodes.
+    if (head && (syntax.length === 1 || entry.node.type.name === "latticeColumns" || entry.node.type.name === "table")) {
+      place(placed, lines, entry.node, { type: head.type, position: { start: head.position!.start, end: tail!.position!.end }, children: head.children }, line, null);
+    }
     // A component reads as its two tags with its body's blocks between them.
     else if (entry.node.type.name === "latticeComponent" && syntax.length === entry.node.childCount + 2) {
       entry.node.forEach((child, _offset, index) => place(placed, lines, child, syntax[index + 1]!, line, entry.node));

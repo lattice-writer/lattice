@@ -146,6 +146,27 @@ describe("blocks side by side", () => {
     expect(surface().editor.state.doc.child(0).child(0).textContent).toBe("itemMoved");
   });
 
+  // LATT-1032: "做不到的，编辑器就不提供这种落点". A multi-line formula reads as one only on the page.
+  it("leaves a multi-line formula on the page where a paragraph would go into the list", async () => {
+    const onChange = renderEditor("- item\n\n\\[\nx\n\\]");
+    await waitFor(() => expect(surface().querySelectorAll("li")).toHaveLength(1));
+    place([...surface().children]);
+    setRect(surface().children[0]!, new DOMRect(100, 100, 400, 28));
+    const item = surface().querySelector("li")!;
+    setRect(item, new DOMRect(130, 100, 370, 28));
+    setRect(item.querySelector("p")!, new DOMRect(130, 100, 370, 28));
+    setRect(surface().children[1]!, new DOMRect(100, 140, 400, 28));
+    fireEvent.mouseMove(surface(), { clientX: 300, clientY: 154 });
+    const grip = await screen.findByRole("button", { name: "Select block" });
+    fireEvent.pointerDown(grip, { button: 0, clientX: 60, clientY: 154 });
+    fireEvent.pointerMove(window, { clientX: 125, clientY: 124, buttons: 1 });
+    // The line starts at the page's edge, not the item's.
+    expect(document.querySelector<HTMLElement>(".lx-md-drop-line")!.style.left).toBe("100px");
+    fireEvent.pointerUp(window, { clientX: 125, clientY: 124 });
+    expect(surface().editor.state.doc.child(0).child(0).childCount).toBe(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   // LATT-970: "任何一块…拖到另一块的左右边，就左右分栏", a zoomed page included.
   it("stands two blocks side by side inside the item the page is zoomed into", async () => {
     const onChange = renderEditor("- top\n\n  first\n\n  second", { folds: [], onChange: vi.fn(), onZoom: vi.fn() });

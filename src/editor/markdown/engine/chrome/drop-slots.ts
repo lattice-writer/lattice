@@ -10,11 +10,11 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { isFrontmatter, sameListKind, type Drop, type Run } from "../block-move";
 import { columnAt } from "../columns-at";
-import { insideContainer } from "../columns-edit";
 import { COLUMN, COLUMNS } from "../columns-schema";
 import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { dropOptions, listRows, rootListPositions, type Destination } from "../list-relocate";
+import { readsAt } from "../nested-read";
 import { zoomedPos } from "../list-zoom";
 
 /** `start` is the edge the level begins at: the left one, or the right one in right-to-left text. */
@@ -42,9 +42,10 @@ const shownBox = (view: EditorView, pos: number): DOMRect | null => {
  * The gaps between blocks. `list` is the list whose items, or itself, are
  * moving: those go between items by their own rules, and a gap beside a list of
  * the same kind would make two lists that Markdown reads as one. A page zoomed
- * into an item offers only the gaps inside it.
+ * into an item offers only the gaps inside it, and no gap is offered where
+ * `carried` would open again as something else (nested-read.ts).
  */
-export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: number, keepsOut: boolean, pageOnly: boolean): Slot[] {
+export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: number, keepsOut: boolean, carried: readonly PmNode[]): Slot[] {
   const slots: Slot[] = [];
   // Frontmatter has no other place, so its drag shows none.
   if (isFrontmatter(view.state.doc.nodeAt(moved.from))) return slots;
@@ -67,7 +68,7 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: n
         const pos = after ? after.pos : start + node.content.size;
         const y = before?.box ? before.box.bottom : after?.box?.top;
         if (y === undefined || (pos > moved.from && pos < moved.to) || (pos === 0 && isFrontmatter(view.state.doc.firstChild))) continue;
-        if (beside(before?.node) || beside(after?.node)) continue;
+        if (beside(before?.node) || beside(after?.node) || !readsAt(view.state.doc, carried, pos)) continue;
         // A column's first and last gaps share their height with the gaps around the row; set inside it, both can be aimed at.
         const inset = node.type.name !== COLUMN ? 0 : !before ? COLUMN_INSET : !after ? -COLUMN_INSET : 0;
         slots.push({ y: y + inset, left: edges.left, right: edges.right, start: startEdge(edges, rtl), drop: { kind: "gap", pos } });
@@ -79,7 +80,7 @@ export function gapSlots(view: EditorView, moved: Run, list: PmNode | null, x: n
     if (pos >= moved.from && pos < moved.to) return;
     if (node.type.name === COLUMNS) {
       // The pointer's sideways place picks the column whose gaps are offered.
-      const column = keepsOut || (pageOnly && insideContainer(view.state.doc, pos)) ? null : columnAt(view, node, pos, x);
+      const column = keepsOut ? null : columnAt(view, node, pos, x);
       if (column) enter(column.node, column.pos);
     } else if (holdsBlocks(node)) walk(node, pos + 1, false);
     else if (isList(node)) node.forEach((item, offset) => { if (shownBox(view, pos + 1 + offset)) enter(item, pos + 1 + offset); });

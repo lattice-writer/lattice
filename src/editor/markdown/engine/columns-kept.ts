@@ -29,12 +29,12 @@ export function holdsRow(node: PmNode): boolean {
   return found;
 }
 
-const walks = (node: PmNode) => isList(node) || isItem(node) || node.type.name === "blockquote";
+/** Whether the syntax tree of a block holds its children, one or several nodes to each. */
+export const walks = (node: PmNode) => isList(node) || isItem(node) || node.type.name === "blockquote";
 
-/** The blocks under `node`, each with its own source, walking the document and `syntax` (parsed from `text`) together. */
-function walk(node: PmNode, syntax: Syntax, text: string, parse: Parse, found: Read[]): void {
-  const parts = syntax.children ?? [];
-  const own: { child: PmNode; first: Syntax; last: Syntax }[] = [];
+/** Each child of `node` with the nodes of `parts` it was read from, or null where the two do not pair up. */
+export function pairSyntax<Part extends Positioned & { type: string }>(node: PmNode, parts: readonly Part[]): { child: PmNode; first: Part; last: Part }[] | null {
+  const own: { child: PmNode; first: Part; last: Part }[] = [];
   let next = 0;
   node.forEach((child, _offset, index) => {
     // An item with no text of its own holds an empty paragraph that nothing was read from.
@@ -45,13 +45,16 @@ function walk(node: PmNode, syntax: Syntax, text: string, parse: Parse, found: R
     const row = child.type.name === COLUMNS ? columnsRange(parts as unknown as RootContent[], next) : null;
     const commented = child.type.name === "table" && first.type === "html" && parts[next + 1]?.type === "table";
     const end = row?.last ?? (commented ? next + 1 : next);
-    const last = parts[end]!;
+    own.push({ child, first, last: parts[end]! });
     next = end + 1;
-    own.push({ child, first, last });
   });
+  return next === parts.length ? own : null;
+}
+
+/** The blocks under `node`, each with its own source, walking the document and `syntax` (parsed from `text`) together. */
+function walk(node: PmNode, syntax: Syntax, text: string, parse: Parse, found: Read[]): void {
   // Where the two do not pair up, what stands here is written anew.
-  if (next !== parts.length) return;
-  for (const { child, first, last } of own) {
+  for (const { child, first, last } of pairSyntax(node, syntax.children ?? []) ?? []) {
     const source = withoutPrefixes({ position: { start: first.position!.start, end: last.position!.end } }, { source: text, nested: true });
     found.push({ node: child, source });
     if (walks(child)) walk(child, first, text, parse, found);

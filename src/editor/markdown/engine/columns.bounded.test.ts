@@ -281,13 +281,14 @@ describe("moving blocks beside one another", () => {
     expect(wrong).toEqual([]);
   });
 
-  // "写出去再读回来内容和宽度不变": only the page and a component's body read these whole, so no row inside a list
-  // item takes one.
+  // "写出去再读回来内容和宽度不变": only the page and a component's body read these as they are, so no row inside a
+  // list item takes one.
   it.each([
     ["callout", "<Callout>\n\nwords\n\n</Callout>"],
     ["component the editor does not know", "<Widget />"],
     ["HTML block with a blank line in it", "<div>\n\n<b>words</b>\n\n</div>"],
     ["one-line drawing", '<svg viewBox="0 0 1 1"><rect /></svg>'],
+    ["multi-line formula", "\\[\nx\n\\]"],
   ])("stands a %s beside the page's code, and not beside a list item's", (_name, block) => {
     const { doc } = open(`- item\n\n  \`\`\`\n  inner\n  \`\`\`\n\n\`\`\`\nouter\n\`\`\`\n\n${block}`);
     const state = EditorState.create({ doc });
