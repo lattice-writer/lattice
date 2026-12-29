@@ -291,10 +291,10 @@ fn a_held_copy_outlives_tracking() {
     assert_eq!(fs::read_to_string(&held).unwrap(), "Theirs.\n");
 }
 
-/// What a latexdiff that has not exited yet does to `build/`: nothing in it
-/// can be deleted until this is dropped.
+/// What a program still using `file` does to its folder: the file cannot be
+/// deleted until this is dropped.
 #[cfg(unix)]
-fn busy(build: &std::path::Path) -> impl Drop {
+fn busy(file: &std::path::Path) -> impl Drop {
     use std::os::unix::fs::PermissionsExt;
     struct Release(std::path::PathBuf);
     impl Drop for Release {
@@ -302,14 +302,15 @@ fn busy(build: &std::path::Path) -> impl Drop {
             let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
         }
     }
-    fs::set_permissions(build, fs::Permissions::from_mode(0o555)).unwrap();
-    Release(build.to_path_buf())
+    let folder = file.parent().unwrap();
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+    Release(folder.to_path_buf())
 }
 
 #[cfg(windows)]
-fn busy(build: &std::path::Path) -> fs::File {
+fn busy(file: &std::path::Path) -> fs::File {
     use std::os::windows::fs::OpenOptionsExt;
-    fs::OpenOptions::new().read(true).share_mode(0).open(build.join("main.log")).unwrap()
+    fs::OpenOptions::new().read(true).share_mode(0).open(file).unwrap()
 }
 
 /// Intent: tracking turned off is off, even while the marked PDF's build
@@ -319,7 +320,7 @@ fn stopping_turns_tracking_off_while_the_build_folder_cannot_go() {
     let root = project("tracking-busy-build");
     start_tracking(&root, false).unwrap();
     root.write(".research/review/build/newer/main.log", "busy\n");
-    let _held = busy(&root.join(".research/review/build/newer"));
+    let _held = busy(&root.join(".research/review/build/newer/main.log"));
 
     stop_tracking(&root).unwrap();
     assert!(load_tracking(&root).unwrap().is_none());
@@ -342,4 +343,32 @@ fn tracking_with_no_originals_left_reads_as_off() {
     let empty = TempDir::new("tracking-empty");
     start_tracking(&empty, false).unwrap();
     assert!(load_tracking(&empty).unwrap().is_some());
+}
+
+/// Intent: a stop that fails part way leaves tracking off, never on with its
+/// originals half gone.
+#[test]
+fn a_stop_that_fails_part_way_leaves_tracking_off() {
+    let root = project("tracking-busy-base");
+    start_tracking(&root, false).unwrap();
+    let _held = busy(&root.join(".research/review/base/notes.md"));
+
+    assert!(stop_tracking(&root).is_err());
+    assert!(load_tracking(&root).unwrap().is_none());
+}
+
+/// Intent: Track changes left on by the released app in a project of notes
+/// alone stays on after the update.
+#[test]
+fn tracking_left_on_without_a_base_folder_by_an_older_version_stays_on() {
+    let root = TempDir::new("tracking-notes-only");
+    root.write("notes.md", "# Notes\n");
+    root.write(
+        ".research/review/review.json",
+        "{\n  \"startedAt\": \"2026-12-01T09:00:00+00:00\",\n  \"excluded\": []\n}\n",
+    );
+
+    let loaded = load_tracking(&root).unwrap().expect("still on");
+    assert_eq!(paths(&loaded), ["notes.md"]);
+    assert_eq!(loaded.bases["notes.md"], "# Notes\n");
 }

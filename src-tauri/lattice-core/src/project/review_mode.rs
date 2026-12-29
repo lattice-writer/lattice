@@ -73,8 +73,8 @@ pub fn review_base_directory(root: &Path) -> PathBuf {
     root.join(BASE_DIRECTORY)
 }
 
-/// Review mode on with no base folder at all, as a deletion cut short can
-/// leave it, reads as off: every file would otherwise be one made since, and
+/// Review mode on with no base folder at all, as an older version's deletion
+/// cut short or another program can leave it, reads as off: every file would otherwise be one made since, and
 /// Reject all would take them to the Trash.
 pub(super) fn has_bases(root: &Path) -> bool {
     review_base_directory(root).is_dir()

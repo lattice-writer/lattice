@@ -400,7 +400,13 @@ pub fn load_tracking(root: &Path) -> Result<Option<Tracking>, String> {
         return Ok(None);
     };
     if !has_bases(root) {
-        return Ok(None);
+        // Before tracking covered every text file, a project with no paper
+        // file was left on with no base folder: it starts over from the
+        // present texts, so it stays on and no file reads as new.
+        return match state.tracks_text {
+            true => Ok(None),
+            false => start_tracking(root, state.automatic).map(Some),
+        };
     }
     if !state.tracks_text {
         complete(root, state.automatic)?;
