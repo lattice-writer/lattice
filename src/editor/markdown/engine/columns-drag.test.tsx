@@ -4,7 +4,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { Editor } from "@tiptap/core";
+import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import { zoomTo } from "./list-zoom";
