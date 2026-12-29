@@ -13,7 +13,17 @@ use futures::channel::oneshot;
 pub(in crate::pdf) const LINE_SCROLL: f32 = 40.;
 
 /// The characters a selection covers, page by page.
-type SelectedParts = Vec<(Arc<PageText>, Range<usize>)>;
+pub(super) type SelectedParts = Vec<(usize, Arc<PageText>, Range<usize>)>;
+
+/// The parts as one stretch of text, what Find, notes and annotations match
+/// on.
+pub(super) fn joined(parts: &SelectedParts) -> String {
+    let raw: Vec<String> = parts
+        .iter()
+        .map(|(_, text, range)| text.raw_text(range.clone()))
+        .collect();
+    copied(&raw.join("\n"))
+}
 
 impl PdfView {
     /// The sheet point under a window position.
@@ -317,6 +327,10 @@ impl PdfView {
         let document = self.word_pages_task(cx);
         cx.spawn(async move |_, cx| {
             let (parts, document) = (parts.await, document.await);
+            let parts: Vec<_> = parts
+                .into_iter()
+                .map(|(_, text, range)| (text, range))
+                .collect();
             let text = cx
                 .background_spawn(async move { copy_text(&parts, &document) })
                 .await;
@@ -331,17 +345,13 @@ impl PdfView {
     /// annotations match on.
     pub fn selected_text_task(&mut self, cx: &mut Context<Self>) -> Option<Task<String>> {
         let parts = self.selected_parts_task(cx)?;
-        Some(cx.background_spawn(async move {
-            let raw: Vec<String> = parts
-                .await
-                .into_iter()
-                .map(|(text, range)| text.raw_text(range))
-                .collect();
-            copied(&raw.join("\n"))
-        }))
+        Some(cx.background_spawn(async move { joined(&parts.await) }))
     }
 
-    fn selected_parts_task(&mut self, cx: &mut Context<Self>) -> Option<Task<SelectedParts>> {
+    pub(super) fn selected_parts_task(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<Task<SelectedParts>> {
         let selection = self.selection.filter(|selection| !selection.is_empty())?;
         let engine = self.engine.clone().ok()?;
         let doc = self.doc?;
@@ -356,7 +366,7 @@ impl PdfView {
                     continue;
                 };
                 if let Some(range) = selection.range_on(page, text.chars.len()) {
-                    parts.push((text, range));
+                    parts.push((page, text, range));
                 }
             }
             parts

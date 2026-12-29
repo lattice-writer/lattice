@@ -45,15 +45,25 @@ const COMPOSER_WIDTH: Pixels = px(360.);
 /// (its file and line), and its error.
 pub type ComposerState = (Option<(String, usize)>, Option<String>);
 
-/// Text selected on a page to annotate: its page, its line boxes (PDF
-/// points from the page's top-left), its text, and the point SyncTeX maps
-/// to the source (the first line's start, in PDF points).
+/// Text selected to annotate: its first page, its line boxes there (PDF
+/// points from the page's top-left), its whole text, and the point SyncTeX
+/// maps to the source (the first line's start, in PDF points).
 #[derive(Clone, Debug)]
 struct Selected {
     page: usize,
     rects: Vec<[f32; 4]>,
     text: String,
     point: (f32, f32),
+    /// Over several pages, the page and line at the end the selection was
+    /// just moved to: the first page may be far out of view.
+    far: Option<(usize, [f32; 4])>,
+}
+
+impl Selected {
+    /// The line Annotate stands under.
+    fn offer_line(&self) -> Option<(usize, [f32; 4])> {
+        self.far.or_else(|| Some((self.page, *self.rects.last()?)))
+    }
 }
 
 /// Where the selection was written: the source file, the 1-based line the
@@ -450,13 +460,17 @@ impl PdfView {
     ) -> Option<AnyElement> {
         let note = self.annotating.composing.as_ref()?;
         let selected = &note.selected;
-        let union = selected.rects.iter().fold(
-            (f32::MAX, f32::MAX, f32::MIN, f32::MIN),
-            |(left, top, right, bottom), &[x0, y0, x1, y1]| {
-                (left.min(x0), top.min(y0), right.max(x1), bottom.max(y1))
-            },
-        );
-        let about = self.page_box_on_window(selected.page, union)?;
+        // Over several pages, by the line Annotate stood under.
+        let (on, [x0, y0, x1, y1]) = selected.far.unwrap_or_else(|| {
+            let union = selected.rects.iter().fold(
+                [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
+                |[left, top, right, bottom], &[x0, y0, x1, y1]| {
+                    [left.min(x0), top.min(y0), right.max(x1), bottom.max(y1)]
+                },
+            );
+            (selected.page, union)
+        });
+        let about = self.page_box_on_window(on, (x0, y0, x1, y1))?;
         if !self.viewport.intersects(&about) {
             return None;
         }

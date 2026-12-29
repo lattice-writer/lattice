@@ -1,11 +1,12 @@
 //! The Annotate button: once a drag has selected text on a page, it stands
-//! under the selection's end. A press anywhere else, a scroll, a zoom, a new
+//! under the selection's end (over several pages, under the line at the end
+//! just moved, kept in view). A press anywhere else, a scroll, a zoom, a new
 //! copy of the PDF or Escape takes it away. A PDF that takes no notes offers
 //! the selection to its host instead.
 
 use gpui::{
-    AnyElement, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels, Point,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, Bounds, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
+    Point, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use lattice_i18n::t;
 use lattice_ui::{
@@ -14,7 +15,7 @@ use lattice_ui::{
     tokens::SPACING_4,
 };
 
-use super::{super::*, Selected};
+use super::{super::pointer::joined, super::*, Selected};
 
 /// The offer's gap under the selection's last line.
 const OFFER_GAP: f32 = 4.;
@@ -71,54 +72,65 @@ impl PdfView {
             return;
         };
         let generation = document.info.generation;
-        let ((page, _), _) = selection.ordered();
-        let Some(slot) = self.pages.get(page) else {
+        // Read with the selection's parts: a long selection's first page has
+        // let its text go by now.
+        let Some(reading) = self.selected_parts_task(cx) else {
             return;
         };
-        let Some(text) = slot
-            .text
-            .clone()
-            .filter(|_| slot.text_generation == generation)
-        else {
-            return;
-        };
-        let Some(&(width, _)) = self.page_sizes().get(page) else {
-            return;
-        };
-        let rects = selection
-            .range_on(page, text.chars.len())
-            .map(|range| text.highlight(range))
-            .unwrap_or_default();
-        let Some(&[x0, y0, x1, y1]) = rects.first() else {
-            return;
-        };
-        let Some(reading) = self.selected_text_task(cx) else {
-            return;
-        };
-        let point = (x0 + (x1 - x0).min(0.02 * width), (y0 + y1) / 2.);
-        // The host names the passage by words found once on its page.
-        let page_text = self
-            .offers_to_host()
-            .then(|| text.raw_text(0..text.chars.len()));
         let (scale, scroll) = (self.layout.scale, self.scroll_offset());
         let asked = self.annotating.asked;
         cx.spawn(async move |this, cx| {
-            let text = reading.await;
+            let (parts, text) = cx
+                .background_spawn(async move {
+                    let parts = reading.await;
+                    let text = joined(&parts);
+                    (parts, text)
+                })
+                .await;
             this.update(cx, |this, cx| {
                 let text = text.trim();
                 if this.annotating.asked != asked || text.is_empty() {
                     return;
                 }
-                let end = rects
-                    .last()
-                    .and_then(|&[x0, y0, x1, y1]| this.page_box_on_window(page, (x0, y0, x1, y1)));
+                let Some((page, first, range)) = parts.first() else {
+                    return;
+                };
+                let page = *page;
+                let rects = first.highlight(range.clone());
+                let (Some(&[x0, y0, x1, y1]), Some(&(width, _))) =
+                    (rects.first(), this.page_sizes().get(page))
+                else {
+                    return;
+                };
+                let far = (selection.anchor.0 != selection.focus.0)
+                    .then(|| {
+                        let forward = selection.focus > selection.anchor;
+                        let (page, text, range) = if forward {
+                            parts.last()?
+                        } else {
+                            parts.first()?
+                        };
+                        let rects = text.highlight(range.clone());
+                        let line = if forward { rects.last() } else { rects.first() };
+                        Some((*page, *line?))
+                    })
+                    .flatten();
+                // The host names the passage by words found once on its page.
+                let page_text = this
+                    .offers_to_host()
+                    .then(|| first.raw_text(0..first.chars.len()));
+                let selected = Selected {
+                    page,
+                    rects,
+                    text: text.to_string(),
+                    point: (x0 + (x1 - x0).min(0.02 * width), (y0 + y1) / 2.),
+                    far,
+                };
+                let end = selected.offer_line().and_then(|(page, [x0, y0, x1, y1])| {
+                    this.page_box_on_window(page, (x0, y0, x1, y1))
+                });
                 this.annotating.offer = Some(Offer {
-                    selected: Selected {
-                        page,
-                        rects,
-                        text: text.to_string(),
-                        point,
-                    },
+                    selected,
                     generation,
                     scale,
                     scroll,
@@ -171,19 +183,35 @@ impl PdfView {
         }
     }
 
-    /// Annotate, under the end of the selection on `page`, its right edge
-    /// at the selection's.
+    /// How far Annotate moves from under `line` to stay in the view after a
+    /// selection over several pages; one page's keeps its place.
+    fn offer_shift(&self, selected: &Selected, line: Bounds<Pixels>) -> Point<Pixels> {
+        if selected.far.is_none() {
+            return Point::default();
+        }
+        let top = line.bottom() + px(OFFER_GAP);
+        let kept_top = top
+            .min(self.viewport.bottom() - px(OFFER_HEIGHT + OFFER_GAP))
+            .max(self.viewport.top());
+        let kept_right = line.right().min(self.viewport.right() - px(OFFER_GAP));
+        gpui::point(kept_right - line.right(), kept_top - top)
+    }
+
+    /// Annotate on `page`, under the selection's end, its right edge at the
+    /// line's.
     pub(in crate::pdf) fn annotate_offer(
         &self,
         page: usize,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let offer = self.annotating.offer.as_ref()?;
-        if offer.selected.page != page || self.offers_to_host() {
+        let (at, [x0, y0, x1, y1]) = offer.selected.offer_line()?;
+        if at != page || self.offers_to_host() {
             return None;
         }
         let &(width, _) = self.page_sizes().get(page)?;
-        let &[_, _, x1, y1] = offer.selected.rects.last()?;
+        let line = self.page_box_on_window(page, (x0, y0, x1, y1))?;
+        let shift = self.offer_shift(&offer.selected, line);
         let scale = self.layout.scale;
         let palette = cx.palette().clone();
         let (rest, hovered) = offer_fills(&palette);
@@ -215,8 +243,8 @@ impl PdfView {
         Some(
             div()
                 .absolute()
-                .right(px((width - x1) * scale))
-                .top(px(y1 * scale + OFFER_GAP))
+                .right(px((width - x1) * scale) - shift.x)
+                .top(px(y1 * scale + OFFER_GAP) + shift.y)
                 .child(pop_in("pdf-annotate-offer-in", PopFrom::Above, button))
                 .into_any_element(),
         )
@@ -225,11 +253,12 @@ impl PdfView {
     /// Where Annotate stands on the window, for a scenario.
     pub fn annotate_offer_center(&self) -> Option<Point<Pixels>> {
         let offer = self.annotating.offer.as_ref()?;
-        let &[_, y0, x1, y1] = offer.selected.rects.last()?;
-        let line = self.page_box_on_window(offer.selected.page, (x1, y0, x1, y1))?;
+        let (page, [x0, y0, x1, y1]) = offer.selected.offer_line()?;
+        let line = self.page_box_on_window(page, (x0, y0, x1, y1))?;
+        let shift = self.offer_shift(&offer.selected, line);
         Some(gpui::point(
-            line.right() - px(12.),
-            line.bottom() + px(OFFER_GAP + OFFER_HEIGHT / 2.),
+            line.right() + shift.x - px(12.),
+            line.bottom() + shift.y + px(OFFER_GAP + OFFER_HEIGHT / 2.),
         ))
     }
 

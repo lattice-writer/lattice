@@ -125,6 +125,66 @@ impl Run {
             seen.iter().all(|(copied, _)| *copied),
             json!({ "clipboards": seen }),
         );
+        self.actions_follow_across_pages(cx, steps).await
+    }
+
+    /// The ask: a selection extended onto other pages offers Annotate by the
+    /// end just moved, in view, not on the page it started on. Forward onto
+    /// page 6, far enough that page 1's text is let go, then backward from
+    /// there to page 2.
+    async fn actions_follow_across_pages(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+    ) -> Result<()> {
+        let view = cx.update(|cx| self.live_view_of(cx));
+        let mut seen = Vec::new();
+        let mut near = true;
+        for page in [5, 1] {
+            // Backward needs a start further on than where it ends: a fresh
+            // selection on page 6.
+            if page == 1 {
+                let Some((from, to)) =
+                    cx.update(|cx| view.read(cx).text_span_points(5, "zebracorn"))
+                else {
+                    near = false;
+                    break;
+                };
+                self.select_pdf_words(cx, from, to)?;
+                self.flushed(cx).await;
+            }
+            self.with_view(cx, move |view, _, cx| view.go_to_page(page, cx))?;
+            self.wait_view(cx, 10, move |view, _| view.page_text(page).is_some())
+                .await;
+            self.next_frame(cx).await;
+            let Some((_, at)) = cx.update(|cx| view.read(cx).text_span_points(page, "zebracorn"))
+            else {
+                near = false;
+                break;
+            };
+            self.shift_click(cx, at)?;
+            let offered = self
+                .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                    view.read(cx).offer_shown()
+                })
+                .await;
+            let (center, bounds) = cx.update(|cx| {
+                let view = view.read(cx);
+                (view.annotate_offer_center(), view.viewport_bounds())
+            });
+            let drop = center.map(|center| f32::from(center.y - at.y));
+            near &= offered
+                && center.is_some_and(|center| bounds.contains(&center))
+                && drop.is_some_and(|drop| drop > 0. && drop < 48.);
+            seen.push(json!({ "page": page, "offered": offered, "drop": drop }));
+        }
+        steps.check(
+            "PDF: a selection extended onto other pages offers Annotate by the end just moved",
+            near,
+            json!({ "seen": seen }),
+        );
+        self.with_view(cx, |view, _, cx| view.go_to_page(0, cx))?;
+        self.flushed(cx).await;
         Ok(())
     }
 

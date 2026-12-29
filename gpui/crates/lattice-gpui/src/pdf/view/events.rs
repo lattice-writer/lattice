@@ -85,7 +85,8 @@ pub struct OfferedSelection {
     /// That page's whole text, a line end after each line, to name the
     /// passage by words it holds once.
     pub page_text: String,
-    /// The selection's last line, on the window.
+    /// The line the actions stand under, on the window: the selection's last,
+    /// or over several pages the one at the end just moved.
     pub end: gpui::Bounds<gpui::Pixels>,
 }
 
