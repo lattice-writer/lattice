@@ -208,6 +208,7 @@ impl Island {
             prewarm: false,
             replenish: false,
             sandbox: None,
+            takes_brackets: false,
             frame_script: None,
         };
         let mut island = Self::new(config, window, cx);

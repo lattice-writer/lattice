@@ -16,6 +16,7 @@ use crate::{
         refuse_keyboard_while_hidden, watch_keyboard,
     },
     navigation::{FrameOrigins, navigable_in, origin_of},
+    page_brackets::give_page_brackets,
     protocol::{self, Served},
 };
 
@@ -159,6 +160,9 @@ impl Island {
             token,
         } = built;
         refuse_keyboard_while_hidden(&webview, window);
+        if self.config.takes_brackets {
+            give_page_brackets(&webview);
+        }
         self._keyboard = watch_keyboard(&webview).map(|mut took| {
             cx.spawn(async move |this, cx| {
                 while took.next().await.is_some() {

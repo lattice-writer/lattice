@@ -202,6 +202,7 @@ impl HtmlPreview {
             hibernates: true,
             prewarm: false,
             sandbox: None,
+            takes_brackets: false,
             frame_script: None,
             replenish: false,
         };

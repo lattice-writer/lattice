@@ -393,6 +393,7 @@ impl PluginPanel {
                 policy: policy(&origin, &entry.network),
                 script: Arc::from(PAGE_CLIENT),
             }),
+            takes_brackets: false,
             frame_script: None,
         };
         let island = cx.new(|cx| Island::new(config, window, cx));

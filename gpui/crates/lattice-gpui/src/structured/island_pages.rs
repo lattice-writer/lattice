@@ -26,6 +26,7 @@ impl StructuredKind {
             prewarm: self.is_visual_editor(),
             sandbox: None,
             frame_script: None,
+            takes_brackets: self == StructuredKind::Markdown,
             replenish: self.is_visual_editor(),
         }
     }

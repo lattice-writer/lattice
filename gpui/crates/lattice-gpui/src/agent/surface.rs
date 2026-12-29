@@ -232,6 +232,7 @@ impl SynaraSurface {
                     prewarm: kind == SurfaceKind::Settings,
                     replenish: false,
                     sandbox: None,
+                    takes_brackets: false,
                     frame_script: (kind == SurfaceKind::Agent).then_some(SYNARA_FRAME),
                 };
                 let island = cx.new(|cx| {

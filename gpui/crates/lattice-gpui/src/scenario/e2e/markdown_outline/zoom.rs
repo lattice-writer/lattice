@@ -257,7 +257,7 @@ impl Run {
                 native::send_mouse(native, native::Mouse::Up, point)?;
             }
             self.flushed(cx).await;
-            native::send_chord(native, '[', true, false, false)?;
+            native::send_key_equivalent(native, '[')?;
             self.flushed(cx).await;
             let out = self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root') === null && document.querySelectorAll('.lx-md-surface > ul > li').length").await;
             let front = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
@@ -268,7 +268,7 @@ impl Run {
             );
             // ⌘[ with nothing zoomed is the app's Back: to the file shown before.
             if first.is_some() {
-                native::send_chord(native, '[', true, false, false)?;
+                native::send_key_equivalent(native, '[')?;
                 self.flushed(cx).await;
                 let back = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
                 steps.check(
@@ -289,7 +289,7 @@ impl Run {
                 native::send_mouse(native, native::Mouse::Up, point)?;
             }
             self.flushed(cx).await;
-            native::send_chord(native, ']', true, false, false)?;
+            native::send_key_equivalent(native, ']')?;
             self.flushed(cx).await;
             let title = self
                 .evaluate(
@@ -303,7 +303,7 @@ impl Run {
                 title == "Beta" && list_folds::page_zoom(root, ZOOM_FILE)["text"] == "Beta",
                 json!({ "title": title, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
             );
-            native::send_chord(native, '[', true, false, false)?;
+            native::send_key_equivalent(native, '[')?;
             self.flushed(cx).await;
         }
         self.close_tab(cx, panel)?;

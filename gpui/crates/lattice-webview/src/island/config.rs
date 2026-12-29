@@ -48,6 +48,10 @@ pub struct IslandConfig {
     /// Script run in every frame of the page before the frame's own, for what
     /// the page cannot reach from outside: a frame of another origin.
     pub frame_script: Option<&'static str>,
+    /// The page binds ⌘[ and ⌘] itself and gets them ahead of the app's Back
+    /// and Forward (`page_brackets.rs`); the one it leaves alone
+    /// comes back through its bridge (`keys.rs`), which it must therefore have.
+    pub takes_brackets: bool,
 }
 
 /// What a page that is not Lattice's is served under.

@@ -30,6 +30,7 @@ mod masked;
 mod native;
 mod navigation;
 mod over;
+mod page_brackets;
 pub mod protocol;
 mod registry;
 mod theme;
