@@ -7,7 +7,7 @@
 import "../styles/picture-ground.css";
 
 /** The side of the square a picture is read at: 4096 samples, as the PDF's dark pages take (gpui pdf/dark.rs). */
-export const PICTURE_SAMPLES_SIDE = 64;
+const PICTURE_SAMPLES_SIDE = 64;
 
 /**
  * Whether RGBA samples are of a chart, a drawing or a screenshot on white.
