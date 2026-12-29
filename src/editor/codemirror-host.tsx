@@ -23,7 +23,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Annotation, ChangeSet, Compartment, EditorState, Prec, StateEffect, Transaction, type Extension } from "@codemirror/state";
+import { ChangeSet, Compartment, EditorState, Prec, StateEffect, Transaction, type Extension } from "@codemirror/state";
 import {
   EditorView, crosshairCursor, drawSelection, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, keymap, rectangularSelection, type ViewUpdate,
@@ -41,12 +41,9 @@ import { nativeSelectAllSelectsDocument } from "./native-select-all";
 import { noteResumed, parkEditor, resumeParkedEditor } from "./parked-editors";
 import { sourceGutter } from "./source-gutter";
 import { documentText, textChange } from "./text-change";
+import { hostExternalChange } from "./host-change";
 import { i18n } from "../i18n";
 import { preciseOps, transformBoth, type OtOp } from "../overleaf/ot";
-
-const hostExternalChange = Annotation.define<boolean>();
-/** Whether `transaction` brought in a value from outside, not the writer's editing. */
-export const isHostChange = (transaction: Transaction) => Boolean(transaction.annotation(hostExternalChange));
 
 /** How long after a local keystroke an external value write is deferred. */
 const TYPING_QUIET_MS = 200;

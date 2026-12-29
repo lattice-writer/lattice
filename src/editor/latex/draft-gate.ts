@@ -11,9 +11,9 @@ import {
   type Extension, type TransactionSpec,
 } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
-import { isHostChange } from "../codemirror-host";
+import { isHostChange } from "../host-change";
 
-export type DraftRefusal = "delete" | "cut" | "undo";
+type DraftRefusal = "delete" | "cut" | "undo";
 
 /** The writer's text going in at the writing point; `replaced` is the letter a held key's accent takes the place of. */
 const draftInsert = Annotation.define<{ replaced: string }>();
@@ -106,7 +106,7 @@ function insertion(state: EditorState, text: string, replaced = ""): Transaction
 }
 
 /** Type or paste `text` while a draft runs. */
-export function writeDraft(view: EditorView, text: string, replaced = ""): void {
+function writeDraft(view: EditorView, text: string, replaced = ""): void {
   view.dispatch(insertion(view.state, text.replace(/\r\n?/g, "\n"), replaced));
 }
 

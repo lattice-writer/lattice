@@ -1,12 +1,9 @@
 import { deleteCharBackward, deleteLine, undo } from "@codemirror/commands";
-import { EditorSelection, EditorState, Annotation, type Extension } from "@codemirror/state";
+import { EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-// The host's mark on outside values, which the gate lets through.
-const outside = Annotation.define<boolean>();
-vi.mock("../codemirror-host", () => ({ isHostChange: (tr: import("@codemirror/state").Transaction) => Boolean(tr.annotation(outside)) }));
-
+import { hostExternalChange } from "../host-change";
 import { draftGate, draftOutbox, draftPoint, setDraft, settleComposition, type PageEdit } from "./draft-gate";
 import { latex } from "./latex-language";
 import { latexVisual } from "./visual/latex-visual";
@@ -30,7 +27,7 @@ function page(doc: string, point: number, sent: PageEdit[] = [], extra: Extensio
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           const next = update.state.doc.toString();
-          if (!update.transactions.some((tr) => tr.annotation(outside))) outbox.change(update.view, next, last);
+          if (!update.transactions.some((tr) => tr.annotation(hostExternalChange))) outbox.change(update.view, next, last);
           last = next;
         }),
         ...extra,
@@ -101,7 +98,7 @@ describe("drafting on the LaTeX page", () => {
         else {
           // A collaborator or the Agent, at any place outside the point.
           const at = next(before.length + after.length + 1);
-          view.dispatch({ changes: { from: at, insert: word }, annotations: outside.of(true) });
+          view.dispatch({ changes: { from: at, insert: word }, annotations: hostExternalChange.of(true) });
           if (at <= before.length) before = before.slice(0, at) + word + before.slice(at);
           else after = after.slice(0, at - before.length) + word + after.slice(at - before.length);
         }
