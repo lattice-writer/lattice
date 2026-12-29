@@ -16,7 +16,8 @@
 //!   watcher or the sync hears of it first; a branch switch replaces it;
 //! - with the setting on, a disk change waits while typing beside it or in
 //!   it does not change the original under it; a sentence typed or pasted
-//!   over a change, in the source or the Visual editor, stays with that change.
+//!   over a change, in the source or the Visual editor, stays with that change;
+//!   ⌘Z after taking the Agent's word out puts its change back to wait.
 
 use std::{fs, path::Path, time::Duration};
 
@@ -472,6 +473,49 @@ impl Run {
                 }),
             );
         }
+
+        let added = beside.replace("The cat", "The big cat");
+        fs::write(notes, &added)?;
+        let waits = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
+        let shown = self
+            .wait_for(cx, WAIT, |_, cx| editor.read(cx).text(cx) == added)
+            .await;
+        self.real_time(
+            cx,
+            Duration::from_secs(1),
+            "⌘Z would take the reload back with a deletion made right after it",
+        )
+        .await;
+        if let Some(at) = added.find("big ") {
+            self.with_window(cx, |_, window, cx| {
+                editor.update(cx, |editor, cx| {
+                    editor.replace_range(at, at + "big ".len(), "", at, window, cx);
+                })
+            })?;
+        }
+        let taken = self.waits(cx, root, &[]).await;
+        {
+            let _front = self.focused(cx, "editor").await?;
+            self.press(cx, 'z', true).await?;
+        }
+        let again = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
+        let original = self.tracked_base(cx, root, "notes.md", &beside).await;
+        let save = self.with_window(cx, |_, _, cx| {
+            editor.update(cx, |editor, cx| editor.save(cx))
+        })?;
+        save.await?;
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.review_reject_file(window, cx))
+        })?;
+        let back = self.on_disk(cx, notes, Some(&beside)).await;
+        steps.check(
+            "with the setting on, ⌘Z after taking the Agent's word out puts its change back to wait",
+            waits && shown && taken && again && original && back,
+            json!({
+                "waits": waits, "shown": shown, "taken": taken,
+                "again": again, "original": original, "back": back,
+            }),
+        );
         cx.update(|cx| crate::settings::update(cx, |settings| settings.mark_agent_changes = false));
         Ok(())
     }
