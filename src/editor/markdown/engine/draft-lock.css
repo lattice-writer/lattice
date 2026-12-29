@@ -2,5 +2,5 @@
 .lx-md-editor [data-drafting] .lx-md-resize-handle { display: none; }
 .lx-md-editor .lx-md-surface[data-drafting] li[data-type="taskItem"] > label input { pointer-events: none; opacity: 0.5; }
 .lx-md-editor :is(.lx-md-code-edit, .lx-md-code-pick) { display: contents; }
-.lx-md-editor [data-drafting] :is(.lx-md-image-toolbar, .lx-md-block-actions, .lx-md-code-edit, .lx-md-row-grip, .lx-md-row-tools, .lx-md-row-source) { display: none; }
+.lx-md-editor [data-drafting] :is(.lx-md-image-toolbar, .lx-md-block-actions, .lx-md-code-edit, .lx-md-row-grip, .lx-md-row-tools, .lx-md-row-source, .lx-md-columns-bar) { display: none; }
 .lx-md-editor [data-drafting] .lx-md-code-pick { pointer-events: none; }
