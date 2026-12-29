@@ -101,6 +101,8 @@ The LaTeX Visual page stays up during a draft and holds the same rule itself (`s
 The owner then takes the page's new source only as an insertion at its own writing point (`DraftGate::write_from_page`), and sends the page the buffer's text again otherwise.
 A Markdown file's visual page does the same (`src/editor/markdown/engine/draft-lock.ts`), and its edits go through the same check.
 The session (clock, saving, ending) and its views are in `lattice-gpui/src/editor_panel/draft_session.rs` and the folder beside it.
+The status bar holds the clock and **End**, so a Markdown preview gets one while a draft runs (`editor_panel/views.rs`).
+Giving the page the keyboard takes `Island::focus_page`: GPUI's focus alone leaves AppKit's on the app's view.
 
 A command of the writer's that rewrites a file on disk and reloads it goes past the lock, so it asks `waits_for_draft` (or `drafted_message`) before it writes: rejecting tracked changes and taking a rejection back, restores, conflict resolution, renames of a symbol, figure replacement, the Agent's checkpoint Undo, moves and deletes, and everything that adds to or edits the bibliography or a paper's note.
 Collaborators and the Agent's own edits do not ask.

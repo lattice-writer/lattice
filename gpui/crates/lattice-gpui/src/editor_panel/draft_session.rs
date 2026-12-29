@@ -149,6 +149,9 @@ impl EditorPanel {
         if matches!(self.draft_session.state, State::Choosing { .. }) {
             // A visual view hides the source editor: back to what shows.
             window.focus(&gpui::Focusable::focus_handle(self, cx), cx);
+            if self.drafts_in_page() {
+                self.focus_markdown_page(window, cx);
+            }
         }
         self.draft_session.state = State::Off;
         cx.notify();

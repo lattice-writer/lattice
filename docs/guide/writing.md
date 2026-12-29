@@ -66,7 +66,7 @@ While it runs:
 - Typing, input methods, **Return** and pasting add text at the writing point. You can't delete, cut, undo, replace or change text already there. Reading, selecting, copying and finding work as usual.
 - Completion lists only entries that start with what you have typed, and choosing one adds the rest at the writing point. A command that takes an argument stops after its `{`. Entries that would also edit elsewhere are left out, and brackets are not closed for you.
 - Changes from Overleaf collaborators and the Agent still arrive. Project-wide replace skips the file, and tracked changes can be accepted but not rejected.
-- The status bar shows the time left (or the time written) and the words you have written. A Chinese character, an English word and a number each count as one; punctuation and LaTeX commands don't count.
+- The status bar shows the time left (or the time written) and the words you have written. A Chinese character, an English word and a number each count as one; punctuation and LaTeX commands don't count. It also shows under a Markdown preview, and a narrow column hides its other items to make room.
 - The file is saved every 5 seconds without building, and builds as usual once you stop typing.
 
 In the LaTeX Visual view, typing a bracket, `$`, `\begin` or `\item` adds only what you typed, without pairs or completions, **Tab** does nothing, and text can't be dragged.

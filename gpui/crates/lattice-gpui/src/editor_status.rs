@@ -55,7 +55,7 @@ use crate::{
         sequence, word_count,
     },
     build_panel::{BuildPanel, ChipState},
-    editor_panel::EditorPanel,
+    editor_panel::{DocumentView, EditorPanel},
     shell::{
         Build, BuildCurrentDocument, CleanRebuild,
         commands::{EditRunCommand, RunCurrentFile, StopRun},
@@ -114,8 +114,14 @@ pub fn status_bar(
     let measured = panel.status_width().clone();
     let mut folds = StatusFolds::at(measured.get().map(f32::from));
     let draft = panel.draft_pill(weak.clone(), cx);
-    // The pill needs the room sooner than anything it would push out.
-    if draft.is_some() && measured.get().is_some_and(|width| width <= px(700.)) {
+    // The pill needs the room sooner than anything it would push out; in a
+    // narrow column it gets the bar to itself, or its buttons are clipped.
+    let drafting = draft.is_some();
+    let narrow = |limit| measured.get().is_some_and(|width| width <= px(limit));
+    let pill_alone = drafting && narrow(480.);
+    // Under a preview the caret, counts and words are the hidden source's.
+    let previewing = drafting && panel.document_view() == Some(DocumentView::Preview);
+    if previewing || (drafting && narrow(700.)) {
         folds.counters = true;
         folds.words = true;
     }
@@ -208,7 +214,7 @@ pub fn status_bar(
             .size_full(),
         )
         .when(
-            !crate::interface::is_hidden("status.position", cx),
+            !pill_alone && !previewing && !crate::interface::is_hidden("status.position", cx),
             |this| {
                 this.child(
                     StatusItem::new("caret-position")
@@ -217,13 +223,15 @@ pub fn status_bar(
                 )
             },
         )
-        .when(!crate::interface::is_hidden("status.save", cx), |this| {
-            this.child(save)
-        })
+        .when(
+            !pill_alone && !crate::interface::is_hidden("status.save", cx),
+            |this| this.child(save),
+        )
         .children(draft)
         .child(div().flex_1())
         .when(
-            crate::python_help::is_python_path(panel.relative())
+            !pill_alone
+                && crate::python_help::is_python_path(panel.relative())
                 && !crate::interface::is_hidden("status.python", cx),
             |this| this.child(python::item(panel, weak.clone(), cx)),
         )

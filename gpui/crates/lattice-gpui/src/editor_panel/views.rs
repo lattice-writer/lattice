@@ -451,6 +451,10 @@ impl EditorPanel {
             window.focus(&focus, cx);
         }
         self.bib_view_chosen(view, window, cx);
+        // A draft goes on in the page: the next key is its.
+        if view == DocumentView::Preview && self.draft_running() {
+            self.focus_writing(window, cx);
+        }
         lattice_webview::check_drawn_after_frame(window, cx);
         cx.notify();
     }
@@ -591,20 +595,29 @@ impl EditorPanel {
         bib: Option<AnyElement>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let source = div()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .min_h_0()
-            .h_full()
-            .child(div().flex_1().min_h_0().child(editor))
-            .child(status);
+        let column = |body: AnyElement, status: AnyElement| {
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .min_h_0()
+                .h_full()
+                .child(div().flex_1().min_h_0().child(body))
+                .child(status)
+        };
+        let drafting = self.draft_running();
         let Some(views) = self.views.as_ref() else {
-            return source.size_full().into_any_element();
+            return column(editor, status).size_full().into_any_element();
         };
         let preview = bib.or_else(|| views.preview.as_ref().map(Preview::element));
         match (views.view, preview) {
-            (DocumentView::Source, _) | (_, None) => source.size_full().into_any_element(),
+            (DocumentView::Source, _) | (_, None) => {
+                column(editor, status).size_full().into_any_element()
+            }
+            // The draft's time, words and End are in the status bar.
+            (DocumentView::Preview, Some(preview)) if drafting => {
+                column(preview, status).size_full().into_any_element()
+            }
             (DocumentView::Preview, Some(preview)) => {
                 div().size_full().child(preview).into_any_element()
             }
@@ -618,6 +631,7 @@ impl EditorPanel {
                 let strong = views.divider_hovered || views.dragging;
                 let measured = views.bounds.clone();
                 let panel = cx.entity().downgrade();
+                let source = column(editor, status);
                 div()
                     .id("document-split")
                     .size_full()

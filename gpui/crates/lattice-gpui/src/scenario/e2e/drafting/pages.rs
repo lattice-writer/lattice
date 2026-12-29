@@ -105,6 +105,52 @@ impl Run {
             json!({ "text": split }),
         );
         self.show_view(cx, &panel, DocumentView::Preview)?;
+        // A writer who was in the page: it keeps its DOM focus while the card
+        // has the keyboard.
+        self.with_window(cx, |_, window, cx| {
+            island.update(cx, |island, cx| island.focus_page(window, cx))
+        })?;
+        self.evaluate(
+            cx,
+            &island,
+            "JSON.stringify(document.querySelector('.lx-md-surface').editor.view.focus())",
+        )
+        .await;
+        self.real_time(cx, Duration::from_millis(500), "the page takes focus")
+            .await;
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.open_draft_card(window, cx))
+        })?;
+        self.flushed(cx).await;
+        // Drawn again only if the preview has a status bar.
+        cx.update(|cx| panel.read(cx).status_width().set(None));
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.start_draft(5, window, cx))
+        })?;
+        self.real_time(cx, Duration::from_millis(1000), "the page locks")
+            .await;
+        self.type_text(cx, "Y").await?;
+        self.real_time(cx, Duration::from_millis(1500), "the page publishes")
+            .await;
+        let typed = self.editor_text(cx, &panel);
+        steps.check(
+            "drafting: typing right after Start in the preview writes into the page",
+            typed.matches('Y').count() == 1,
+            json!({ "text": typed }),
+        );
+        let bar = cx.update(|cx| panel.read(cx).status_width().get().is_some());
+        steps.check(
+            "drafting: the preview shows the status bar while drafting",
+            bar,
+            json!({ "bar": bar }),
+        );
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.request_end(false, window, cx))
+        })?;
+        self.wait_for(cx, Duration::from_secs(10), |_, cx| {
+            !panel.read(cx).drafting(cx)
+        })
+        .await;
         self.with_window(cx, |_, window, cx| {
             panel.update(cx, |panel, cx| {
                 panel.open_draft_card(window, cx);
@@ -113,7 +159,8 @@ impl Run {
         })?;
         self.flushed(cx).await;
         let focused = self.with_window(cx, |_, window, cx| {
-            gpui::Focusable::focus_handle(panel.read(cx), cx).is_focused(window)
+            gpui::Focusable::focus_handle(panel.read(cx), cx).contains_focused(window, cx)
+                && island.read(cx).holds_keyboard(cx)
         })?;
         steps.check(
             "drafting: cancelling the start card returns the keyboard to the preview",

@@ -175,6 +175,7 @@ impl EditorPanel {
             .id("draft-pill")
             .role(Role::Status)
             .flex()
+            .flex_none()
             .items_center()
             .h(px(22.))
             .gap(px(6.))

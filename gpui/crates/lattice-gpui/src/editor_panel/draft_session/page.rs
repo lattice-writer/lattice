@@ -32,16 +32,32 @@ impl EditorPanel {
     }
 
     /// The keyboard back where the writer writes.
-    pub(super) fn focus_writing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let page = self
-            .markdown_document()
-            .filter(|_| self.drafts_in_page())
-            .and_then(|document| document.read(cx).focus_handle(cx));
-        if let Some(focus) = page {
-            window.focus(&focus, cx);
+    pub(in crate::editor_panel) fn focus_writing(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.drafts_in_page() {
+            self.focus_markdown_page(window, cx);
         } else if !self.focus_visual_page(window, cx) {
             window.focus(&self.editor.focus_handle(cx), cx);
         }
+    }
+
+    /// GPUI's focus alone leaves AppKit's keyboard on the app's own view, and
+    /// the page cannot take it back itself: it still holds its DOM focus from
+    /// before, so focusing its editor again does nothing.
+    pub(super) fn focus_markdown_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(island) = self
+            .markdown_document()
+            .and_then(|document| document.read(cx).island().cloned())
+        else {
+            return;
+        };
+        island.update(cx, |island, cx| {
+            window.focus(&island.focus_handle(cx), cx);
+            island.focus_page(window, cx);
+        });
     }
 
     /// The writing point in the file, in UTF-16 units, while a draft runs.
