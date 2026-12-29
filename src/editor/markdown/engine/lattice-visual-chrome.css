@@ -449,7 +449,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   height: 14px;
   padding-inline: var(--gap-tight);
 }
-.lx-md-editor .lx-md-margin-pin[data-more] > .annotation-pin { box-shadow: 0 0 0 2px var(--surface-base), 0 0 0 3px var(--annotation-pin-ink); }
+.lx-md-editor .lx-md-margin-pin[data-more] > .annotation-pin { box-shadow: 0 0 0 2px var(--editor-bg), 0 0 0 3px var(--annotation-pin-ink); }
 /* A block with a numbered line keeps its controls left of the number. */
 .lx-md-editor .lx-md-block-controls[data-pinned] { margin-left: -22px; }
 .lx-md-editor .lx-md-block-controls[data-pinned][data-direction="rtl"] { margin-left: 22px; }
