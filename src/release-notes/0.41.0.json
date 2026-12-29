@@ -149,6 +149,14 @@
       "zh": "LaTeX 可视化模式里的“批注选中内容”：.tex 文件在可视化模式下，从命令菜单选它现在会打开批注框。(#2114)"
     },
     {
+      "en": "Tints in the slide editor and sheet headers. Under a tint or an installed theme, the slide editor and a sheet's row and column headers now take its colors. (#2117)",
+      "zh": "幻灯片编辑区和表格表头跟随主题色：使用有色主题或安装的主题时，幻灯片编辑区和表格的行号、列标现在用主题的颜色。(#2117)"
+    },
+    {
+      "en": "Slide selection box. When a side panel narrows the slide, the selection box now moves with it. (#2117)",
+      "zh": "幻灯片选中框：侧栏让幻灯片缩小时，选中框现在跟着移动。(#2117)"
+    },
+    {
       "en": "Accent color in the Agent panel. The Git, pull request and confirmation buttons, checkboxes, task boxes and the install progress bar now use the accent color. (#2112)",
       "zh": "Agent 面板使用强调色：Git、拉取请求和确认按钮，复选框、任务框和安装进度条现在都用强调色。(#2112)"
     },
