@@ -41,7 +41,10 @@ Useful while writing:
 - **Citing papers in a Markdown note**: type `@` in the visual editor and pick a paper from your library, or drag one in from the Papers panel; Lattice writes `@key`.
   In the Mac app, hover the citation to see its title, authors and venue, with **Open paper** and **Copy key**.
 - **Web pages embedded in a Markdown note**: an `<iframe>` naming an HTML page in your project runs inside Preview.
-  Hover over an HTML block that is just one iframe and drag the bar on its left, right or bottom edge to resize it.
+  An HTML block that is just one iframe naming a page in your project is fitted to the page: as wide and tall as its content, with no scroll bar.
+  Hover over it and drag the bar on its left or right edge to change the width, and double-click the bar to fit it again.
+  A page narrower than the line can be aligned left, center or right.
+  An iframe pointing anywhere else keeps the size its source gives it, and also has a bar on its bottom edge for the height.
 - **Pasting and resizing images in a Markdown note**: in the visual editor, paste a screenshot or a copied image with `⌘V`, or drag an image file onto the page, and Lattice saves it in the project's `figures` folder and puts it where the cursor is, on a line of its own.
   In a list item it goes under the item's text, indented with the item; an empty line or an empty list item takes it as its own line; in a table cell it sits in the cell.
   An image you haven't resized is shown small enough to fit on screen whole, however tall the picture is.

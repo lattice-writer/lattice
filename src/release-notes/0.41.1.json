@@ -1,0 +1,94 @@
+{
+  "version": "0.41.1",
+  "date": "2026-12-29",
+  "highlights": [
+    {
+      "title": {
+        "en": "Selecting in Markdown no longer stutters",
+        "zh": "Markdown 里选中内容不卡了"
+      },
+      "body": {
+        "en": "Selecting a long passage or a list item stays smooth, with the block menu open your first click into the text places the cursor, and zooming into a list item shows its whole title right away. (#2128)",
+        "zh": "选中一大段或一个列表项不再越选越卡；块菜单开着时，第一次点正文就能放下光标；进入列表项时一开始就显示完整标题。(#2128)"
+      }
+    },
+    {
+      "title": {
+        "en": "Embedded web pages fit themselves",
+        "zh": "嵌入的网页自动贴合内容"
+      },
+      "body": {
+        "en": "An HTML page in a Markdown note is now as wide and tall as what it holds, with no scroll bar, including in notes you wrote before. Drag a side to change the width, double-click to fit it again, and align a narrow page left, center or right. (#2136)",
+        "zh": "Markdown 笔记里的 HTML 页面现在宽高跟内容一样，不出滚动条，以前写的笔记也一样。拖左右两侧改宽度，双击恢复自动贴合；比一行窄的页面可以左对齐、居中或右对齐。(#2136)"
+      }
+    },
+    {
+      "title": {
+        "en": "Shift-click to extend a PDF selection on the Mac",
+        "zh": "Mac 上可以用 Shift 点按延长 PDF 选区"
+      },
+      "body": {
+        "en": "Shift-click or Shift-drag keeps where the selection starts and moves its end, across lines, columns and pages. (#2142)",
+        "zh": "按住 Shift 点按或拖动，选区起点不动，终点跟着走，跨行、跨栏、跨页都可以。(#2142)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Zooming into a list item shows only that item. Tables, code, formulas and other things beside it no longer come along. (#2123)",
+      "zh": "进入列表项只显示这一项：旁边的表格、代码、公式等内容不再跟着显示。(#2123)"
+    },
+    {
+      "en": "The plus and drag buttons are square again. They had become thin and hard to hit. (#2124)",
+      "zh": "加号和拖动按钮恢复成方形：之前又窄又难点。(#2124)"
+    },
+    {
+      "en": "Copying from a PDF on the Mac. Italic math letters, real hyphens and paragraph breaks now survive the copy. (#2145)",
+      "zh": "Mac 上从 PDF 复制：斜体数学字母、本来就有的连字符和分段现在都能保留。(#2145)"
+    },
+    {
+      "en": "Formulas in Agent replies. Selecting them no longer freezes the panel on the Mac, and copying gives you the TeX. (#2143)",
+      "zh": "Agent 回复里的公式：Mac 上选中公式不再让面板卡死，复制出来是 TeX。(#2143)"
+    },
+    {
+      "en": "Wide formulas in exported PDFs. A formula wider than the page is shrunk to fit, both on its own line and inside a sentence or a table, so nothing gets cut off. (#2140, #2144, #2147)",
+      "zh": "导出 PDF 时的宽公式：比页面宽的公式会缩小到页内，单独成行的、正文里的、表格里的都一样，不再被裁掉。(#2140, #2144, #2147)"
+    },
+    {
+      "en": "Equation numbers on wide formulas. A long numbered equation scrolls sideways and its number no longer sits on top of it. (#2138)",
+      "zh": "宽公式的编号：很长的带编号公式可以横向滚动，编号不再压在公式上。(#2138)"
+    },
+    {
+      "en": "Formulas in arXiv section titles. Newly added papers show them in headings and Contents. A paper you added earlier needs to be fetched again. (#2139)",
+      "zh": "arXiv 章节标题里的公式：新添加的论文在标题和目录里能正常显示公式。之前添加过的论文需要重新抓取。(#2139)"
+    },
+    {
+      "en": "White pictures blend into the note. Figures with a white background take the page's color, and ink drawings stay readable in dark mode while photos stay as they are. (#2146)",
+      "zh": "白底图片融进笔记：白底的图用页面的底色，深色模式下线稿看得清，照片保持原样。(#2146)"
+    },
+    {
+      "en": "PDF selection actions on the Mac. They now appear under the selected text instead of over the toolbar. (#2137)",
+      "zh": "Mac 上 PDF 选中后的操作按钮：现在出现在选中文字下方，不再盖住工具栏。(#2137)"
+    },
+    {
+      "en": "Undoing a rejected change on the Mac. One Cmd-Z brings a rejected new, edited or deleted file back. (#2119)",
+      "zh": "Mac 上撤销拒绝的改动：按一次 Cmd-Z，就能找回被拒绝的新建、修改或删除的文件。(#2119)"
+    },
+    {
+      "en": "Timed drafting in the Markdown preview. The time, word count and End button show up, and you can type right after Start. (#2120)",
+      "zh": "Markdown 预览里的限时起草：时间、字数和结束按钮会显示出来，点开始后直接打字就行。(#2120)"
+    },
+    {
+      "en": "The citation card's edit button. The card stays open when you move onto the pencil. (#2132)",
+      "zh": "引用卡片上的编辑按钮：指针移到铅笔上时卡片不会消失。(#2132)"
+    },
+    {
+      "en": "Citing the same paper again. The result now says which fields of the existing entry changed. (#2131)",
+      "zh": "重复引用同一篇论文：结果里会写明已有条目改了哪些字段。(#2131)"
+    },
+    {
+      "en": "Sheet toolbar under a tint. The sheet toolbar and formula bar now take the theme's color. (#2118)",
+      "zh": "有色主题下的表格工具栏：表格工具栏和公式栏现在跟着主题色走。(#2118)"
+    }
+  ]
+}

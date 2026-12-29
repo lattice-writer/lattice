@@ -37,6 +37,8 @@ Each build updates the PDF panel in place. To move between the two:
 - Click a line number in the source to show that line in the PDF.
 - To scroll the two together, turn on **Sync scrolling** with the link button in the PDF toolbar or from the command palette (`⌘K`). Whichever side you scroll leads and the other follows. It is off until you turn it on and needs one successful build. When you scroll the PDF into another `.tex` or `.typ` file and pause there, the source changes to that file in a preview tab; your other tabs and unsaved changes stay as they are. This is in the Mac app.
 
+In the Mac app, Shift-click or Shift-drag in the PDF to extend the text you have selected: the start stays and the end moves, across lines, columns and pages.
+
 ![After a double-click in the PDF, the editor shows the paragraph that produced it](images/en-synctex.webp)
 
 The PDF can also move to a window of its own for a second screen: **Open the PDF in a separate window** in the command palette (`⌘K`), and **Return the PDF to the workspace** to bring it back.
