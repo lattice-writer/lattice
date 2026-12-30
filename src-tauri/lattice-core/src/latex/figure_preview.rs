@@ -12,8 +12,9 @@
 //! The paper is never touched. TeX runs in the scratch folder under its own
 //! job name, so the preview's `.aux`, `.log` and PDF are its own, the
 //! document's folder is only searched for inputs (`TEXINPUTS`), writes stay
-//! in the scratch folder (`openout_any=p`), there is no shell escape, and the
-//! folder is removed when the preview ends, finished, failed or timed out.
+//! in the scratch folder (`openout_any=p`), shell escape is restricted even
+//! for a trusted project, and the folder is removed when the preview ends,
+//! finished, failed or timed out.
 //!
 //! A preamble that does not typeset here (a package that needs the shell, a
 //! hook that wants the paper's `.aux`) is not the figure's fault, so a build
@@ -22,6 +23,8 @@
 
 use super::build::{abort, run_tracked, ActiveBuild};
 use super::build_log::parse_diagnostics;
+use super::engine_args::RESTRICTED_SHELL;
+use super::eps_figures;
 use super::BuildSteps;
 use super::{default_root, unwrapped_log, venue::strip_comment};
 use crate::{commands, project};
@@ -30,6 +33,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -349,8 +353,6 @@ fn typeset(
     let scratch = Scratch::new()?;
     let tex = scratch.0.join(format!("{JOB}.tex"));
     fs::write(&tex, &source.text).map_err(|error| error.to_string())?;
-    let mut command = commands::command(engine);
-    unwrapped_log(&mut command).current_dir(&scratch.0);
     // The scratch folder first, so the document's folder can hold a file
     // named like the job; the trailing separator keeps TeX's own trees. A
     // folder whose path holds the separator cannot be named in the list.
@@ -360,40 +362,42 @@ fn typeset(
         .filter(|folder| !folder.contains(':'))
         .map(|folder| format!("{folder}:"))
         .collect();
-    command.env("TEXINPUTS", format!(".:{folders}"));
-    command.env("openout_any", "p");
-    command
-        .args([
-            "-interaction=nonstopmode",
-            "-halt-on-error",
-            "-file-line-error",
-            "-no-shell-escape",
-        ])
-        .arg(format!("{JOB}.tex"));
-
-    let active = ActiveBuild::default();
-    let steps = BuildSteps::new(|_, _| {});
-    let (done, finished) = mpsc::channel::<()>();
-    let watchdog = {
-        let active = active.clone();
-        std::thread::spawn(move || {
-            if finished.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
-                let _ = abort(&active);
-            }
-        })
+    let tex_run = || {
+        let mut command = commands::command(engine);
+        unwrapped_log(&mut command).current_dir(&scratch.0);
+        command.env("TEXINPUTS", format!(".:{folders}"));
+        command.env("openout_any", "p");
+        command
+            .args([
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "-file-line-error",
+                RESTRICTED_SHELL,
+            ])
+            .arg(format!("{JOB}.tex"));
+        command
     };
-    let ran = run_tracked(
-        command,
-        &active,
-        &steps,
-        &format!("Could not start {engine}. Install MacTeX or TeX Live. "),
-        &format!("{engine} exited unexpectedly: "),
-    );
-    let _ = done.send(());
-    let _ = watchdog.join();
-    let (output, timed_out) = ran?;
-    let log = fs::read_to_string(scratch.0.join(format!("{JOB}.log")))
-        .unwrap_or_else(|_| commands::combined_output(&output));
+    let start_error = format!("Could not start {engine}. Install MacTeX or TeX Live. ");
+    let wait_error = format!("{engine} exited unexpectedly: ");
+    let active = ActiveBuild::default();
+    // One limit for every run of this attempt.
+    let deadline = Instant::now() + timeout;
+    let run = |command| run_until(command, &active, deadline, &start_error, &wait_error);
+    let mut passes = 0;
+    let (output, timed_out, log) = loop {
+        let (output, mut timed_out) = run(tex_run())?;
+        let log = fs::read_to_string(scratch.0.join(format!("{JOB}.log")))
+            .unwrap_or_else(|_| commands::combined_output(&output));
+        passes += 1;
+        if !timed_out && passes <= eps_figures::PASSES {
+            match eps_figures::convert(&log, &scratch.0, inputs, Some(&scratch.0), run) {
+                eps_figures::Step::Converted => continue,
+                eps_figures::Step::Stopped => timed_out = true,
+                eps_figures::Step::Nothing => {}
+            }
+        }
+        break (output, timed_out, log);
+    };
     let reached_body = log.contains(BODY_MARKER);
     if timed_out {
         return Ok(Attempt {
@@ -425,6 +429,27 @@ fn typeset(
         errors = unlocated_errors(&log);
     }
     Ok(Attempt { warnings: overfull_lines(&log, source), pdf, errors, reached_body, timed_out })
+}
+
+/// [`run_tracked`], stopped if it is still going at `deadline`.
+fn run_until(
+    command: Command, active: &ActiveBuild, deadline: Instant, start_error: &str, wait_error: &str,
+) -> Result<(Output, bool), String> {
+    let steps = BuildSteps::new(|_, _| {});
+    let timeout = deadline.saturating_duration_since(Instant::now());
+    let (done, finished) = mpsc::channel::<()>();
+    let watchdog = {
+        let active = active.clone();
+        std::thread::spawn(move || {
+            if finished.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
+                let _ = abort(&active);
+            }
+        })
+    };
+    let ran = run_tracked(command, active, &steps, start_error, wait_error);
+    let _ = done.send(());
+    let _ = watchdog.join();
+    ran
 }
 
 /// The errors TeX names a line for, each with the source text it stopped at

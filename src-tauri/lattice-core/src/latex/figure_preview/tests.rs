@@ -21,8 +21,9 @@ fn project(main: &str) -> TempDir {
 
 #[test]
 fn only_a_figure_body_is_accepted_as_code() {
-    assert!(validate(&request("\\begin{tikzpicture}\\draw (0,0) -- (1,1);\\end{tikzpicture}"))
-        .is_ok());
+    assert!(
+        validate(&request("\\begin{tikzpicture}\\draw (0,0) -- (1,1);\\end{tikzpicture}")).is_ok()
+    );
     // A commented-out environment is not one.
     assert!(validate(&request("% \\begin{figure}\n\\draw (0,0) circle (1);")).is_ok());
     for (code, says) in [
@@ -44,8 +45,7 @@ fn only_a_figure_body_is_accepted_as_code() {
 fn the_width_is_a_length_or_a_multiple_of_the_paper_s_widths() {
     assert_eq!(line_width(None).unwrap(), "\\columnwidth");
     assert_eq!(line_width(Some(" ")).unwrap(), "\\columnwidth");
-    for width in
-        ["3.25in", "345pt", "8.5 cm", "\\textwidth", "0.48\\linewidth", ".5\\columnwidth"]
+    for width in ["3.25in", "345pt", "8.5 cm", "\\textwidth", "0.48\\linewidth", ".5\\columnwidth"]
     {
         assert_eq!(line_width(Some(width)).unwrap(), width);
     }
@@ -67,23 +67,15 @@ fn the_preamble_ends_where_the_document_begins_and_keeps_its_lines() {
 #[test]
 fn preamble_lines_the_paper_lacks_are_listed_for_it() {
     let extra = "\\usetikzlibrary{arrows.meta}\n\n\\usepackage{tikz} % again\n\\definecolor{accent}{RGB}{200,40,40}";
-    assert_eq!(
-        missing_lines(extra, preamble(PAPER).unwrap()),
-        ["\\usetikzlibrary{arrows.meta}"]
-    );
+    assert_eq!(missing_lines(extra, preamble(PAPER).unwrap()), ["\\usetikzlibrary{arrows.meta}"]);
     assert_eq!(missing_lines("  \\usepackage{pgfplots}  ", ""), ["\\usepackage{pgfplots}"]);
 }
 
 #[test]
 fn a_line_of_the_generated_document_is_named_by_the_part_it_came_from() {
     let head = preamble(PAPER).unwrap();
-    let source = Source::new(
-        head,
-        Some("main.tex"),
-        "\\usetikzlibrary{calc}",
-        "a\nb\nc\n",
-        "\\columnwidth",
-    );
+    let source =
+        Source::new(head, Some("main.tex"), "\\usetikzlibrary{calc}", "a\nb\nc\n", "\\columnwidth");
     let lines: Vec<&str> = source.text.lines().collect();
     assert_eq!(lines[source.extra_line as usize - 1], "\\usetikzlibrary{calc}");
     assert_eq!(
@@ -187,8 +179,7 @@ fn a_figure_is_typeset_with_the_paper_s_preamble_and_leaves_the_project_alone() 
 #[ignore = "requires pdfLaTeX with TikZ"]
 fn errors_name_the_code_line_and_a_broken_preamble_falls_back_to_a_plain_article() {
     let root = project(PAPER);
-    let broken =
-        request("\\begin{tikzpicture}\n\\draw (0,0) -- \\nowhere;\n\\end{tikzpicture}");
+    let broken = request("\\begin{tikzpicture}\n\\draw (0,0) -- \\nowhere;\n\\end{tikzpicture}");
     let preview = preview_figure(&root, &broken).unwrap();
     assert!(preview.pdf.is_none());
     assert!(
@@ -197,10 +188,11 @@ fn errors_name_the_code_line_and_a_broken_preamble_falls_back_to_a_plain_article
         preview.errors
     );
 
-    let root = project(&PAPER.replace(
-        "\\usepackage{tikz}",
-        "\\usepackage{tikz}\n\\usepackage{no-such-package-here}",
-    ));
+    let root =
+        project(&PAPER.replace(
+            "\\usepackage{tikz}",
+            "\\usepackage{tikz}\n\\usepackage{no-such-package-here}",
+        ));
     let mut asked = request("\\begin{tikzpicture}\\draw (0,0) circle (1);\\end{tikzpicture}");
     asked.preamble = Some("\\usepackage{tikz}".to_string());
     let preview = preview_figure(&root, &asked).unwrap();
@@ -213,6 +205,29 @@ fn errors_name_the_code_line_and_a_broken_preamble_falls_back_to_a_plain_article
     let preview = preview_figure(&root, &request(TIKZ)).unwrap();
     assert!(preview.pdf.is_none());
     assert!(preview.errors[0].contains("did not typeset on its own"), "{:?}", preview.errors);
+}
+
+/// `\pdfshellescape` is 2 under restricted shell escape.
+#[test]
+#[ignore = "requires pdfLaTeX with TikZ"]
+fn an_eps_figure_is_previewed_under_restricted_shell_escape_even_when_trusted() {
+    let root = project(PAPER);
+    let mut manifest = project::default_manifest("paper");
+    manifest.trusted = true;
+    project::write_manifest(&root, &manifest).unwrap();
+    root.write(
+        "figs/figure.eps",
+        "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
+         10 10 80 80 rectfill\nshowpage\n%%EOF\n",
+    );
+    let asked = request(
+        "\\includegraphics{figs/figure.eps}\n\
+         \\ifnum\\pdfshellescape=2 \\else\\errmessage{not restricted}\\fi",
+    );
+    let preview = preview_figure(&root, &asked).unwrap();
+    assert!(preview.errors.is_empty(), "{:?}", preview.errors);
+    assert!(preview.pdf.is_some());
+    assert!(!root.join("figs/figure-eps-converted-to.pdf").exists());
 }
 
 #[test]

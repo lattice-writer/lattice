@@ -562,6 +562,54 @@ fn an_eps_figure_reaches_the_pdf_without_shell_escape() {
     }
 }
 
+/// A project written for Overleaf names its figures from the project folder,
+/// also from a main file below it. The second build is of a changed figure,
+/// whose older PDF TeX would otherwise go on using.
+#[test]
+#[ignore = "requires latexmk, pdfLaTeX and LuaLaTeX"]
+fn an_eps_figure_named_from_the_top_reaches_a_subfolder_document() {
+    for engine in ["pdf", "lualatex"] {
+        let root = TempDir::new("eps-subfolder");
+        let mut manifest = project::default_manifest("paper");
+        manifest.engine = engine.to_string();
+        manifest.root_documents[0].path = "paper/main.tex".to_string();
+        project::write_manifest(&root, &manifest).unwrap();
+        root.write(
+            "paper/main.tex",
+            "\\documentclass{article}\n\
+             \\usepackage{graphicx}\n\
+             \\begin{document}\n\
+             \\includegraphics{figs/figure.eps}\n\
+             \\end{document}\n",
+        );
+        let converted = root.join("figs/figure-eps-converted-to.pdf");
+        let mut first = Vec::new();
+        for side in [80, 40] {
+            root.write(
+                "figs/figure.eps",
+                &format!(
+                    "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
+                     10 10 {side} {side} rectfill\nshowpage\n%%EOF\n"
+                ),
+            );
+            let built = build(
+                &root,
+                false,
+                false,
+                &ActiveBuild::default(),
+                None,
+                &BuildSteps::silent(),
+                AuxFiles::Hidden,
+            )
+            .unwrap();
+            assert!(built.success, "{engine}: {}", built.log);
+            let pdf = fs::read(&converted).unwrap();
+            assert_ne!(pdf, first, "{engine}: {}", built.log);
+            first = pdf;
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires latexmk and pdfLaTeX"]
 fn allow_shell_escape_enables_unrestricted_write18() {

@@ -46,6 +46,7 @@ mod compile_root;
 mod diagnostic_paths;
 mod engine_args;
 mod engine_mismatch;
+mod eps_figures;
 mod figure_preview;
 mod missing_tex;
 mod outdated_lineno;

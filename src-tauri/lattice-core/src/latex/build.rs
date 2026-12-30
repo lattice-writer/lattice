@@ -13,7 +13,7 @@ use super::engine_args::set_engine;
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
-    arxiv, bib_log, diagnostic_paths, engine_mismatch, lacks_synctex, latexmk_into,
+    arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_into,
     outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
 };
 use crate::commands;
@@ -363,6 +363,7 @@ fn build_passes(
     // A document written for pdfLaTeX (arXiv's `\pdfoutput=1`) under XeLaTeX
     // or LuaLaTeX. When nothing in the project wants the engine it has, switch
     // and build again now; the note says so and carries the undo.
+    let mut switched = None;
     if let Some(switch) = engine_mismatch::automatic_switch(root, &result) {
         let pdf = project::ManifestSettings {
             engine: Some("pdf".to_string()),
@@ -372,7 +373,7 @@ fn build_passes(
         inputs.engine = "pdf".to_string();
         wide_event::record("engine_switched_from", switch.previous.as_str());
         result = run_latexmk(root, inputs, force, active, steps, layout)?;
-        result.diagnostics.insert(0, switch.note());
+        switched = Some(switch.note());
     }
     // A PDF built by anything else (the agent's own `latexmk -pdf`, say)
     // leaves latexmk with nothing to do, so `-synctex=1` never reaches the
@@ -391,6 +392,23 @@ fn build_passes(
             wide_event::record(reason, true);
             result = run_latexmk(root, inputs, true, active, steps, layout)?;
         }
+    }
+    // A root in a subfolder may name an EPS figure from the project folder,
+    // where TeX's converter cannot reach it (`eps_figures`).
+    for _ in 0..eps_figures::PASSES {
+        match eps_figures::for_build(root, &result, active, steps, layout) {
+            eps_figures::Step::Nothing => break,
+            eps_figures::Step::Converted => {
+                result = run_latexmk(root, inputs, true, active, steps, layout)?;
+            }
+            eps_figures::Step::Stopped => {
+                let stopped = cancelled_build(Instant::now(), &result.log, &result.root_document);
+                return Ok((stopped, layout));
+            }
+        }
+    }
+    if let Some(note) = switched {
+        result.diagnostics.insert(0, note);
     }
     if layout == AuxFiles::Hidden && result.success {
         beside::forget_failure(root, &result.root_document);
