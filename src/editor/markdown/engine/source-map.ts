@@ -346,8 +346,16 @@ function alignContent(node: PmNode, source: string): Segment[] {
         return;
       }
       if (child.isLeaf || child.isAtom) {
-        const piece = leafSource(child);
+        let piece = leafSource(child);
         if (piece == null) return;
+        // Where `$…$` would not read back, as before a digit, the file writes an inline formula as `\(…\)`.
+        if (child.type.name === "latticeMath") {
+          const bracketed = `\\(${String(child.attrs.tex)}\\)`;
+          const first = (form: string) => source.indexOf(form.split("\n")[0]!.trim(), cursor);
+          const at = first(piece);
+          const other = first(bracketed);
+          if (other >= 0 && (at < 0 || other < at)) piece = bracketed;
+        }
         // A block's lines, and an inline formula's, carry their container's prefix in the file, not in their
         // own source. Matching a formula whole first could skip on to a later one written without it.
         if (child.isBlock || (child.type.name === "latticeMath" && piece.includes("\n"))) {
