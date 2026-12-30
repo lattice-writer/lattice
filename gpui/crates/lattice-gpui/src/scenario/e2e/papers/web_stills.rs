@@ -34,19 +34,39 @@ const PAGE: &str = r##"<!doctype html><body>
 <p>Loading the world</p>
 </div>
 <div style="height:1200px"></div>
+<div id="early" style="width:200px">
+<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="black"/><rect width="100" height="100" fill="#1b4332"/></svg>
+</div>
+<div style="height:1200px"></div>
 <script>
 const local = "127.0.0.1:PORT";
-// A loading screen of the page's own, standing still until a while after it is
-// first looked at, then faded out over the finished figure.
+// Calls `then` once, when the element is first looked at.
+function seen(element, then) {
+    new IntersectionObserver((entries, observer) => {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
+        then();
+    }).observe(element);
+}
+// A loading screen of the page's own, standing still for 3 s, then faded out
+// over a figure that goes on drawing, never still, until 9 s: past the time of
+// one figure counted from the start.
 const loader = document.getElementById("loader");
-new IntersectionObserver((entries, observer) => {
-    if (!entries[0].isIntersecting) return;
-    observer.disconnect();
+seen(loader, () => setTimeout(() => {
+    loader.querySelector("p").style.opacity = "0";
+    const rect = loader.querySelector("rect");
+    let width = 0;
+    const drawing = setInterval(() => rect.setAttribute("width", 40 + (width++ % 100)), 50);
     setTimeout(() => {
-        loader.querySelector("rect").setAttribute("fill", "#1b4332");
-        loader.querySelector("p").style.opacity = "0";
-    }, 3000);
-}).observe(loader);
+        clearInterval(drawing);
+        rect.setAttribute("width", 200);
+        rect.setAttribute("fill", "#1b4332");
+    }, 6000);
+}, 3000));
+// One that says it is loading only after it was first looked at, and never
+// finishes.
+const early = document.getElementById("early");
+seen(early, () => setTimeout(() => early.insertAdjacentHTML("beforeend", "<p>Loading</p>"), 100));
 fetch("http://" + local + "/fetch", { mode: "no-cors" }).catch(() => {});
 new Image().src = "http://localhost:PORT/image";
 new WebSocket("ws://" + local + "/socket");
@@ -86,6 +106,7 @@ impl Run {
         let mut sizes = Vec::new();
         let mut kept = Vec::new();
         let mut loaded = Vec::new();
+        let mut unfinished = Vec::new();
         for _ in 0..2 {
             let page = Page::Html {
                 html: &html,
@@ -97,6 +118,7 @@ impl Run {
                 (0, FigureAt::Id("figure".into())),
                 (1, FigureAt::Id("later".into())),
                 (2, FigureAt::Id("loader".into())),
+                (3, FigureAt::Id("early".into())),
             ];
             let captured = capture(page, &figures, cx).await?;
             let picture = captured
@@ -129,7 +151,7 @@ impl Run {
             kept.push(
                 later.is_some_and(|[r, g, b, _]| r < 80 && g > 40 && g < 110 && b < 90 && g > r),
             );
-            // Not its loading screen.
+            // Not its loading screen, nor halfway through drawing.
             let loader = captured
                 .pictures
                 .iter()
@@ -139,6 +161,8 @@ impl Run {
             loaded.push(
                 loader.is_some_and(|[r, g, b, _]| r < 80 && g > 40 && g < 110 && b < 90 && g > r),
             );
+            // Not the picture taken before it said it was loading.
+            unfinished.push(captured.pictures.iter().all(|(number, _)| *number != 3));
             sizes.push(picture.map(|image| image.dimensions()));
             refused.push(captured.refused);
         }
@@ -154,12 +178,14 @@ impl Run {
             drawn == [true, true]
                 && kept == [true, true]
                 && loaded == [true, true]
+                && unfinished == [true, true]
                 && !reached
                 && refused_other_app,
             json!({
                 "drawn": drawn,
                 "kept": kept,
                 "loaded": loaded,
+                "unfinished": unfinished,
                 "reached": reached,
                 "refused": refused,
                 "sizes": sizes,

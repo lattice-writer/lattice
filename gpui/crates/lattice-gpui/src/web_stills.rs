@@ -37,10 +37,12 @@ const LARGEST_SIDE: f64 = 4000.;
 /// Pixels per CSS pixel of a picture.
 const SCALE: f64 = 2.;
 
-/// How long the page has, then each figure, then all of them together.
+/// How long the page has, then each figure, then all of them together. A
+/// figure's time starts over while the page says it is loading, up to twice as
+/// long in all: its own loading screen is not time it had to draw in.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
 const FIGURE_TIMEOUT: Duration = Duration::from_secs(8);
-const PAGE_TIMEOUT: Duration = Duration::from_secs(60);
+const PAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const POLL: Duration = Duration::from_millis(250);
 /// How long one question of the page may take: a script that never yields
 /// answers none.
@@ -253,7 +255,8 @@ const MEASURE: &str = r#"
         || element.getAnimations({ subtree: true }).some(animation =>
             animation.playState === 'running'
             && Number.isFinite(animation.effect?.getComputedTiming().endTime));
-    return JSON.stringify([box.x, box.y, box.width, box.height, drawn && !loading && cut <= 1]);
+    return JSON.stringify([box.x, box.y, box.width, box.height,
+        drawn && !loading && cut <= 1, says]);
 "#;
 
 /// The page to open.
@@ -290,7 +293,7 @@ pub(crate) async fn capture(
         if left.is_zero() {
             break;
         }
-        match picture(&view, at, left.min(FIGURE_TIMEOUT), cx).await {
+        match picture(&view, at, left, cx).await {
             Some(png) => pictures.push((*number, png)),
             None => log::info!("a webpage's figure {at:?} was not drawn in time"),
         }
@@ -410,13 +413,9 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<View> {
 }
 
 /// The figure once two pictures of it in a row are the same, or the last one
-/// taken when the time is up and it is drawn but still moving.
-async fn picture(
-    view: &View,
-    at: &FigureAt,
-    limit: Duration,
-    cx: &mut AsyncApp,
-) -> Option<Vec<u8>> {
+/// taken when the time is up and it is drawn but still moving. One taken before
+/// the figure turned out to be still loading is dropped.
+async fn picture(view: &View, at: &FigureAt, left: Duration, cx: &mut AsyncApp) -> Option<Vec<u8>> {
     let (id, index, total) = match at {
         FigureAt::Id(id) => (id.clone(), 0, 0),
         FigureAt::Nth { index, total } => (String::new(), *index, *total),
@@ -426,17 +425,27 @@ async fn picture(
         ("index", index.to_string()),
         ("total", total.to_string()),
     ];
-    let started = Instant::now();
+    let began = Instant::now();
+    let limit = left.min(FIGURE_TIMEOUT * 2);
+    let mut drawing_since = began;
     let mut last: Option<Vec<u8>> = None;
+    let out_of_time = |since: Instant| since.elapsed() > FIGURE_TIMEOUT || began.elapsed() > limit;
     loop {
         pause(cx).await;
         let asked = offscreen_web::call(&view.webview, World::Isolated, MEASURE, &arguments);
-        let measured = answered(asked, cx)
-            .await
-            .ok()
-            .flatten()
-            .and_then(|json| serde_json::from_str::<(f64, f64, f64, f64, bool)>(&json).ok());
-        if let Some((x, y, width, height, true)) = measured
+        let measured =
+            answered(asked, cx).await.ok().flatten().and_then(|json| {
+                serde_json::from_str::<(f64, f64, f64, f64, bool, bool)>(&json).ok()
+            });
+        if let Some((.., drawn, says)) = measured {
+            if says {
+                drawing_since = Instant::now();
+            }
+            if !drawn {
+                last = None;
+            }
+        }
+        if let Some((x, y, width, height, true, _)) = measured
             && (40. ..=LARGEST_SIDE).contains(&width)
             && (40. ..=LARGEST_SIDE).contains(&height)
         {
@@ -447,7 +456,7 @@ async fn picture(
             let size = view_size(view);
             if needed.width > size.width || needed.height > size.height {
                 resize(view, needed);
-                if started.elapsed() > limit {
+                if out_of_time(drawing_since) {
                     return last;
                 }
                 continue;
@@ -475,7 +484,7 @@ async fn picture(
                 Err(error) => log::info!("a webpage's figure gave no picture: {error:#}"),
             }
         }
-        if started.elapsed() > limit {
+        if out_of_time(drawing_since) {
             return last;
         }
     }
