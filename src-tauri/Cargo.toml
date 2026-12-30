@@ -50,6 +50,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# tests/note_follows_block.rs runs every case up to its bound, which takes CI minutes unoptimized.
+[profile.test.package.lattice-mcp]
+opt-level = 2
+
 [dependencies]
 # Everything but the shell: projects, builds, Overleaf, papers, the sidecars
 # (lattice-core/Cargo.toml lists what it compiles in).
