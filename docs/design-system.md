@@ -386,6 +386,9 @@ role's leading (or on `normal`) is a missing role, not a choice.
     not after a typeset formula, which WebKit can always end a line after).
   - `text-wrap: pretty` is for the exported PDF and a paper being read, never for
     text being typed, whose earlier lines it would move.
+  LaTeX Visual (`latex-visual.css`) takes the same wide-column line height,
+  footnote mark size, link accent and list spacing (there as padding on each
+  `\item` line and its gutter cells, which CodeMirror can measure).
 - **Thin aliases** name a surface's own contract and resolve to a role:
   `--type-tree-*` (caption: Papers metadata, Agent thread titles),
   `--type-project-tree-*` (body on the compact leading: project filenames),

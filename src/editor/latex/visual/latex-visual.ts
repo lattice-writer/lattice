@@ -145,11 +145,18 @@ const WIDE_THEME = EditorView.theme({});
 const NARROW_THEME = EditorView.theme({});
 const wideLineHeight = [
   lineWidthTheme.of(NARROW_THEME),
-  ViewPlugin.define((view) => ({
-    destroy: watchWideMeasure(view.contentDOM, view.dom, (wide) => {
+  ViewPlugin.define((view) => {
+    const stop = watchWideMeasure(view.contentDOM, view.dom, (wide) => {
       view.dispatch({ effects: lineWidthTheme.reconfigure(wide ? WIDE_THEME : NARROW_THEME) });
-    }),
-  })),
+    });
+    return {
+      destroy() {
+        stop();
+        // Left on, the next switch to Visual would start on the narrow theme with a wide mark, and narrowing would not measure.
+        view.dom.removeAttribute("data-wide-measure");
+      },
+    };
+  }),
 ];
 
 export function latexVisual(host: LatexVisualHost): Extension {
