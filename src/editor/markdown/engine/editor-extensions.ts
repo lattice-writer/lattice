@@ -12,6 +12,7 @@ import { CompositionCommit } from "./composition-commit";
 import type { ImeGuard } from "./engine-keymap";
 import { engineNodeViews } from "./engine-node-views";
 import { engineSchemaExtensions, type RawBlockKind } from "./engine-schema";
+import { FormulaParts } from "./formula-part/formula-parts";
 import { HeadingAnchors } from "./heading-anchors";
 import { NumericColumns } from "./numeric-columns";
 import { RevealFlash } from "./reveal-flash";
@@ -35,6 +36,7 @@ export function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, 
   return blockWindow([
     ...readingExtensions(labels, ime),
     ...chromeExtensions(chrome),
+    FormulaParts,
     SourceOverlays,
     RevealFlash,
     HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),

@@ -58,6 +58,18 @@ impl EditorPanel {
         Some(true)
     }
 
+    /// Copy Without LaTeX outside a PDF: the Markdown page copies its own
+    /// selection, if it is the one being worked in.
+    pub(crate) fn copy_without_latex(&mut self, cx: &mut Context<Self>) {
+        let shown = matches!(
+            self.document_view(),
+            Some(DocumentView::Preview | DocumentView::Split)
+        );
+        if let Some(document) = self.markdown_document().cloned().filter(|_| shown) {
+            document.update(cx, |document, cx| document.copy_symbols(cx));
+        }
+    }
+
     /// The page's note form saved `note`: add it on the file, or refuse it
     /// when its range no longer holds the passage the form quoted (an edit
     /// landed meanwhile), and answer the page.

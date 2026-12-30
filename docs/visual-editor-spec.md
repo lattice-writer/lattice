@@ -1539,6 +1539,7 @@ display blocks. A display block is an atomic block: selecting it shows propertie
 controls only, with no separate "edit equation" button. It stays selected after a move.
 Rendering happens without an intermediate source placeholder, and LaTeX 2.09 font macros are
 supported (`{\sc …}` renders upright, `{\sl …}` slanted).
+Part of a display formula is selected by dragging in it, as in an inline one (R-INL-2); double-clicking it opens its field with the symbol under the pointer selected.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1429`, `:2757`, `:2643 "renders complete-editor math before any viewport intersection, with LaTeX 2.09 font compatibility macros"`, `:482`.
 
 **R-BLK-5: Mermaid `[KEEP]`.** A ` ```mermaid ` fence is an ordinary fenced code block:
@@ -1748,6 +1749,23 @@ Underline's saved form is **not pinned** by a test.
 - The formula field previews live while typing but changes nothing until Enter (R-FMT-12).
 - Typing a closing `$` collapses `$x+y$` into an atom.
 - Dollar prices stay prose: `It costs $5 and then $10 more.` contains no math.
+- A click selects the formula and opens its field on release; a drag opens nothing.
+  A double-click opens the field with the number or symbol under the pointer selected.
+- A drag selects part of a formula, from inside it or from the text around it, in the editor and in a paper's full text.
+  The selection holds whole TeX structures: a drag inside a script, a numerator or a root selects inside it, and a drag that crosses out of one selects it all.
+  A script's base without its script can be selected and copied.
+  A formula whose symbols cannot be matched to its TeX is selected whole.
+- A copy gives the selected TeX with its dollars, keeping the fonts around it.
+  ⇧⌘C gives the symbols as plain text.
+  The selection quoted for a comment, a note or "View in source" is exactly the selected TeX; the comment's colour covers the whole formula.
+- Delete and cut remove only the selected piece, in one undo step, and an emptied script goes with its `^` or `_`.
+  Where the rest would not be whole (an empty numerator, a script left without its base), nothing is removed: a cut only copies, and the field opens with the piece selected.
+  A script never moves to the symbol before it.
+- Typing, pasting or composing with an input method over a piece of one formula opens its field with the piece replaced, so Enter keeps it and Escape discards it.
+  No such edit removes the whole formula.
+  A selection that also covers text deletes the pieces and the text together, and the typed text lands there.
+- TeX pasted into a formula field loses one surrounding pair of `$` or `$$`.
+- Not offered: typing inside the drawn formula and moving through it with the keyboard.
 
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2619 "collapses typed $formula$ and [label](url) literals into an inline math atom and a link"`,
 `:2634 "renders inline math without disabling visual editing and visibly selects the atom"`, `:2655 "opens inline math properties only when the atom itself is selected"`,
@@ -1863,6 +1881,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,172
   therefore offers Comment (Annotate, where the host writes notes) as its first entry, for every
   block and list row, and opens the composer once it has closed.
 - In a read-only document only "Comment" is offered.
+- A selection of part of one formula offers only Comment and View in source; one that runs from text into a formula offers no link, footnote or inline-math conversion, which would replace the whole formula.
 - A whole block selected by its grip (R-CHR-5) shows the same toolbar, reduced to what applies to
   the whole block: a text block (a paragraph, heading, quote or list and its items) offers the
   block-type selector, every text style, Comment and View in source, never a link, footnote or
@@ -1958,6 +1977,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,126
   list items and the room a heading keeps above it. A short line does not reach across a wide space.
 - A table or display formula that scrolls sideways is cut to what shows; an inline formula or chip
   counts as its whole box; a selected blank line shows a small piece.
+- A formula the selection takes a piece of is drawn over that piece's symbols only (R-INL-2).
 - It covers every selected character and the middle of none that is not selected.
 
 A whole-node (block) selection draws no

@@ -37,6 +37,7 @@ import { AnnotationForm } from "../../../comments/annotation-form";
 import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-comment-data";
 import { commentDraft, setCommentDraft } from "../source-overlays";
 import { drawnBlock, drawnBox } from "../block-notes";
+import { partOffsets } from "../formula-part/part-offsets";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import type { SourceMap } from "../source-map";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
@@ -249,8 +250,9 @@ function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
   if (draft?.whole ?? editor.state.selection instanceof AllSelection) {
     return { from: 0, to: map.text.length, quote: map.text };
   }
-  const exactFrom = map.positionToOffset(range.from);
-  const exactTo = map.positionToOffset(range.to, "before");
+  const exact = range.selection ? partOffsets(range.selection, map) : null;
+  const exactFrom = exact ? exact.from : map.positionToOffset(range.from);
+  const exactTo = exact ? exact.to : map.positionToOffset(range.to, "before");
   if (exactFrom == null || exactTo == null || exactTo <= exactFrom) return { error: "locate" as const };
   const { doc } = editor.state;
   const { from, to } = doc.resolve(range.from).sameParent(doc.resolve(range.to))

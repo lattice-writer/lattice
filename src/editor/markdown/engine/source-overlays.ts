@@ -11,6 +11,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
+import { isFormula, PartSelection } from "./formula-part/part-selection";
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
@@ -35,11 +36,13 @@ export type OverlayInputs = {
   labels: boolean;
 };
 
-type OverlayState = { decorations: DecorationSet; local: DecorationSet; draft: { from: number; to: number } | null };
+/** `selection` is kept for a passage that takes only a piece of a formula, which its two ends cannot say. */
+type CommentRange = { from: number; to: number; selection?: PartSelection };
+type OverlayState = { decorations: DecorationSet; local: DecorationSet; draft: CommentRange | null };
 
 const sourceOverlaysKey = new PluginKey<OverlayState>("latticeSourceOverlays");
 
-type OverlayMeta = { decorations?: DecorationSet; local?: DecorationSet; draft?: { from: number; to: number } | null };
+type OverlayMeta = { decorations?: DecorationSet; local?: DecorationSet; draft?: CommentRange | null };
 
 /** The plugin that holds the overlays; `setOverlays` and `setCommentDraft` replace them. */
 export const SourceOverlays = Extension.create({
@@ -57,7 +60,8 @@ export const SourceOverlays = Extension.create({
           if (draft) {
             const from = transaction.mapping.map(draft.from, 1);
             const to = transaction.mapping.map(draft.to, -1);
-            draft = to > from ? { from, to } : null;
+            const kept = draft.selection?.map(transaction.doc, transaction.mapping);
+            draft = to > from ? { from, to, selection: kept instanceof PartSelection ? kept : undefined } : null;
           }
         }
         if (meta?.decorations) decorations = meta.decorations;
@@ -86,8 +90,12 @@ export const SourceOverlays = Extension.create({
 export const setOverlays = (transaction: Transaction, decorations: DecorationSet, local: DecorationSet | null) =>
   transaction.setMeta(sourceOverlaysKey, { decorations, ...(local && { local }) } satisfies OverlayMeta).setMeta("addToHistory", false);
 
-export const setCommentDraft = (transaction: Transaction, draft: { from: number; to: number } | null) =>
-  transaction.setMeta(sourceOverlaysKey, { draft } satisfies OverlayMeta).setMeta("addToHistory", false);
+export const setCommentDraft = (transaction: Transaction, range: { from: number; to: number } | null) => {
+  const { selection } = transaction;
+  const part = selection instanceof PartSelection && selection.from === range?.from && selection.to === range.to ? selection : undefined;
+  const draft = range && { from: range.from, to: range.to, selection: part };
+  return transaction.setMeta(sourceOverlaysKey, { draft } satisfies OverlayMeta).setMeta("addToHistory", false);
+};
 
 /** The id of the card that shows comment `id`'s thread. */
 export const commentCardId = (id: string) => `lx-md-comment-card-${id}`;
@@ -120,8 +128,14 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     if (comment.resolved) continue;
     const anchor = resolveCommentAnchor(map.text, comment);
     if (!anchor) continue;
-    const from = map.offsetToPosition(anchor.from, "forward");
-    const to = map.offsetToPosition(anchor.to, "backward");
+    let from = map.offsetToPosition(anchor.from, "forward");
+    let to = map.offsetToPosition(anchor.to, "backward");
+    // A passage that starts or ends inside a formula's TeX colors the whole formula.
+    const before = map.offsetToPosition(anchor.from, "backward");
+    const after = map.offsetToPosition(anchor.to, "forward");
+    const formulaAt = (pos: number) => isFormula(doc.nodeAt(pos)) ? doc.nodeAt(pos)! : null;
+    if (from != null && before != null && before < from && formulaAt(before)) from = before;
+    if (to != null && after != null && after > to && formulaAt(to)) to = after;
     if (from == null || to == null || to <= from) continue;
     // Only a local annotation has a number, a status colour and a pin; an
     // Overleaf thread is marked in its author's colour (commentMarkStyle).
@@ -137,7 +151,9 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const classes = ["lx-md-comment"];
     if (status) classes.push("is-annotation");
     if (comment.id === inputs.activeComment) classes.push("is-active");
-    decorations.push(Decoration.inline(from, to, {
+    const block = formulaAt(from);
+    const paint = block && !block.isInline && to === from + block.nodeSize ? Decoration.node : Decoration.inline;
+    decorations.push(paint(from, to, {
       class: classes.join(" "),
       "data-lx-comment": comment.id,
       // ProseMirror writes an attribute set to undefined as the word "undefined".

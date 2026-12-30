@@ -1,7 +1,8 @@
 /**
- * A press on an inline formula (R-INL-2) in the real editor: it selects the
- * formula and opens its field, with no native selection started inside the
- * atom, and the click that follows leaves the field open.
+ * A press on an inline formula (R-INL-2) in the real editor: no native
+ * selection starts inside the atom, the release without a drag selects the
+ * formula and opens its field, and the click that follows leaves it open. A
+ * drag is a selection and opens nothing.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -32,14 +33,15 @@ afterEach(() => {
 });
 
 describe("pressing an inline formula", () => {
-  it("selects the formula and keeps its field open through the click", async () => {
+  it("opens the field on release and keeps it open through the click", async () => {
     const { editor, position, glyph } = await renderFormula("拆成两件事： `cnt` 字典管次数（$O(1)$） + `arr` 有序列表管大小顺序。");
     // Prevented, so the browser starts no native selection inside the atom.
     expect(fireEvent.mouseDown(glyph, { button: 0 })).toBe(false);
+    expect(formulaField()).not.toBeInTheDocument();
+    fireEvent.mouseUp(glyph, { button: 0 });
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     expect(editor.state.selection.from).toBe(position);
     await waitFor(() => expect(formulaField()).toHaveFocus());
-    fireEvent.mouseUp(glyph, { button: 0 });
     fireEvent.click(glyph, { button: 0 });
     await settle(50);
     expect(formulaField()).toHaveFocus();

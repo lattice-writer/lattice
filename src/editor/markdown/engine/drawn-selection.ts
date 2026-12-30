@@ -27,6 +27,8 @@ import type { EditorView } from "@tiptap/pm/view";
 import { neighbourBox, textLineBoxes } from "../../../lib/selection-shape/measure";
 import { selectionPath, within, type Rect, type SelectedBox } from "../../../lib/selection-shape/shape";
 import { blockMarqueeKey, selectedBlocks } from "./block-selection";
+import { partRects } from "./formula-part/formula-parts";
+import { PartSelection } from "./formula-part/part-selection";
 import { commentDraft } from "./source-overlays";
 
 /** A box on the page, in client pixels. */
@@ -110,6 +112,13 @@ function selectedContent(range: Range, view: EditorView, metrics: (block: Elemen
   const boxes: SelectedBox[] = [];
   const unselected: Rect[] = [];
   const atoms = new Set<Element>();
+  // A formula the selection takes a piece of shows only that piece.
+  const { selection } = view.state;
+  const partial = new Map<Element, ReturnType<typeof partRects>>();
+  for (const part of selection instanceof PartSelection ? selection.parts : []) {
+    const dom = view.nodeDOM(part.pos);
+    if (dom instanceof Element) partial.set(dom, partRects(view, part));
+  }
   const clips = new Map<Element, Box | null>();
   const clipOf = (element: Element): Box | null => {
     if (element === root || !root.contains(element)) return null;
@@ -147,7 +156,15 @@ function selectedContent(range: Range, view: EditorView, metrics: (block: Elemen
         unselected.push(...[...part.getClientRects()].map(boxOf));
       } else if (!atoms.has(atom)) {
         atoms.add(atom);
-        add(boxOf(atom.getBoundingClientRect()), leaf.isInline ? blockOf(atom, root) : atom, clipOf(atom.parentElement ?? root), true);
+        const block = leaf.isInline ? blockOf(atom, root) : atom;
+        const pieces = partial.get(atom);
+        if (!pieces) add(boxOf(atom.getBoundingClientRect()), block, clipOf(atom.parentElement ?? root), true);
+        else {
+          // The drawing itself may scroll sideways (a long display formula); its text also sits in a clipped MathML copy.
+          const clip = clipOf(atom.querySelector(".katex-html")?.closest(".lx-md-math-display") ?? atom.parentElement ?? root);
+          for (const rect of pieces.selected) add(boxOf(rect), block, clip, false);
+          unselected.push(...pieces.clear.map(boxOf));
+        }
       }
       continue;
     }

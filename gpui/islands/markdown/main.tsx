@@ -81,6 +81,7 @@
  * invokes, which the owner answers for that note alone.
  */
 import "../shared/install";
+import "./copy-symbols";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";

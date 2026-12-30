@@ -10,12 +10,11 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 /* eslint-disable react-refresh/only-export-components -- the input rule belongs with the views it feeds */
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { InputRule } from "@tiptap/core";
 import type { NodeType } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -27,6 +26,8 @@ import { Popover, PopoverAnchor, PopoverContent } from "../../../../components/u
 import { Textarea } from "../../../../components/ui/textarea";
 import { deleteNode, setNodeAttrs, useCommitKeys } from "./view-chrome";
 import { drafting } from "../draft-lock";
+import { recordFormula } from "../formula-part/drawn-formula";
+import { fieldRequest, withoutDollars, type FieldRequest } from "../formula-part/formula-parts";
 
 /** KaTeX macros for every formula in the editor (the project's `\newcommand`s). */
 export const MathMacrosContext = createContext<Record<string, string>>({});
@@ -43,13 +44,15 @@ export function Formula({ tex, display }: { tex: string; display: boolean }) {
   const target = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (!target.current) return;
+    const all = { ...COMPATIBILITY_MACROS, ...macros };
+    recordFormula(target.current, { tex, display, macros: all });
     katex.render(tex, target.current, {
       displayMode: display,
       throwOnError: false,
       strict: "ignore",
       trust: false,
       // KaTeX mutates the macro table it is given; keep the shared one pristine.
-      macros: { ...COMPATIBILITY_MACROS, ...macros },
+      macros: { ...all },
     });
   }, [display, macros, tex]);
   return <span ref={target} className="lx-md-formula" />;
@@ -61,7 +64,14 @@ export function Formula({ tex, display }: { tex: string; display: boolean }) {
  */
 function useFormulaDraft(props: NodeViewProps) {
   const tex = String(props.node.attrs.tex ?? "");
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, showDraft] = useState<string | null>(null);
+  // Read by the commit, not the state: leaving the field for the editor counts as a press outside it, in the
+  // same event as Escape, before the state it cleared is drawn.
+  const latest = useRef<string | null>(null);
+  const setDraft = useCallback((next: string | null) => {
+    latest.current = next;
+    showDraft(next);
+  }, []);
   const [dismissed, setDismissed] = useState(false);
   // Leaving the atom resets the field (state adjusted while rendering, not in an effect).
   const [wasSelected, setWasSelected] = useState(props.selected);
@@ -69,12 +79,35 @@ function useFormulaDraft(props: NodeViewProps) {
     setWasSelected(props.selected);
     if (!props.selected) {
       setDismissed(false);
-      setDraft(null);
+      showDraft(null);
     }
   }
+  // A piece of the formula was typed over, pasted over or double-clicked (formula-part/). Heard from the
+  // editor: a node view is not drawn again when nothing but the selection around it changes.
+  const [request, setRequest] = useState<FieldRequest | null>(null);
+  const { editor, getPos, selected } = props;
+  const heard = useRef(0);
+  useEffect(() => {
+    if (!selected) {
+      latest.current = null;
+      return;
+    }
+    const read = () => {
+      const next = fieldRequest(editor.state);
+      if (!next || next.id === heard.current || next.pos !== getPos()) return;
+      heard.current = next.id;
+      setRequest(next);
+      setDismissed(false);
+      setDraft(next.draft === String(editor.state.doc.nodeAt(next.pos)?.attrs.tex) ? null : next.draft);
+    };
+    read();
+    editor.on("transaction", read);
+    return () => void editor.off("transaction", read);
+  }, [editor, getPos, selected, setDraft]);
   const open = props.selected && props.editor.isEditable && !drafting(props.editor.state) && !dismissed;
   const commit = () => {
-    if (draft != null && draft !== tex) setNodeAttrs(props.editor, props.getPos, props.node, { tex: draft });
+    const written = latest.current;
+    if (written != null && written !== tex) setNodeAttrs(props.editor, props.getPos, props.node, { tex: written });
     setDraft(null);
   };
   /** Leave the atom: the caret goes right after it, so the field closes. */
@@ -89,6 +122,7 @@ function useFormulaDraft(props: NodeViewProps) {
   };
   return {
     tex,
+    request,
     shown: draft ?? tex,
     draft: draft ?? tex,
     setDraft,
@@ -109,9 +143,25 @@ function useFormulaDraft(props: NodeViewProps) {
   };
 }
 
+/** The formula field's ref: once the field is there, it takes the keys with the asked-for TeX selected. */
+function useFieldSelection(request: FieldRequest | null) {
+  const [field, setField] = useState<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    if (!field || !request) return;
+    // After the popover has placed the field: focusing it earlier is undone by the press that asked.
+    const frame = requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(request.from, request.to);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [field, request]);
+  return setField;
+}
+
 export function InlineMathView(props: NodeViewProps) {
   const { t } = useLingui();
   const formula = useFormulaDraft(props);
+  const field = useFieldSelection(formula.request);
   const keys = useCommitKeys(formula.commitAndLeave, formula.cancel);
   const source = String(props.node.attrs.source ?? "");
   // `\[…\]` written as a whole paragraph is shown as the display formula it reads as.
@@ -126,6 +176,8 @@ export function InlineMathView(props: NodeViewProps) {
       >
         <Input
           autoFocus
+          ref={field}
+          onPaste={pasteBare}
           controlSize="compact"
           aria-label={t`Formula`}
           className="lx-md-formula-input"
@@ -142,8 +194,14 @@ export function InlineMathView(props: NodeViewProps) {
 export function MathBlockView(props: NodeViewProps) {
   const { t } = useLingui();
   const formula = useFormulaDraft(props);
+  const field = useFieldSelection(formula.request);
   const [editing, setEditing] = useState(false);
   if (editing && !props.selected) setEditing(false);
+  const [asked, setAsked] = useState(0);
+  if (formula.request && formula.request.id !== asked) {
+    setAsked(formula.request.id);
+    setEditing(true);
+  }
   // An empty equation has nothing to show, so selecting it (as the slash menu does) edits it.
   const open = formula.open && (editing || !String(props.node.attrs.tex ?? "").trim());
   const selectSelf = () => {
@@ -173,6 +231,7 @@ export function MathBlockView(props: NodeViewProps) {
         )}
       >
         <DisplayFormulaField
+          fieldRef={field}
           value={formula.draft}
           onChange={formula.setDraft}
           onCommit={() => {
@@ -200,7 +259,8 @@ export function MathBlockView(props: NodeViewProps) {
 }
 
 /** A multi-line TeX field: Enter adds a line, Mod-Enter commits, Escape cancels. */
-function DisplayFormulaField({ value, onChange, onCommit, onCancel }: {
+function DisplayFormulaField({ fieldRef, value, onChange, onCommit, onCancel }: {
+  fieldRef: (element: HTMLTextAreaElement | null) => void;
   value: string;
   onChange: (value: string) => void;
   onCommit: () => void;
@@ -210,6 +270,8 @@ function DisplayFormulaField({ value, onChange, onCommit, onCancel }: {
   return (
     <Textarea
       autoFocus
+      ref={fieldRef}
+      onPaste={pasteBare}
       aria-label={t`Formula`}
       className="lx-md-formula-textarea"
       value={value}
@@ -267,31 +329,15 @@ function FormulaPopover({ open, onOutside, anchor, title, children }: {
   );
 }
 
-/**
- * A press on an inline formula selects it, and its field opens. Left to the
- * browser, the press puts the native selection inside the atom: ProseMirror
- * reads that as the formula selected, so the field opens and takes focus on
- * mousedown, then the click's mouseup selects the node again and focuses the
- * surface, which dismisses the field and leaves the node's DOM range, from
- * the text before the formula through it, as the surface's selection. Shift
- * extends the selection as usual; a press on the formula already selected
- * keeps its field.
- */
-function pressOnFormula(view: EditorView, event: MouseEvent): boolean {
-  if (event.button !== 0 || event.shiftKey || !view.editable) return false;
-  const formula = (event.target as Element | null)?.closest?.(".lx-md-math");
-  if (!formula || !view.dom.contains(formula)) return false;
-  const position = view.posAtDOM(formula, 0);
-  if (view.state.doc.nodeAt(position)?.type.name !== "latticeMath") return false;
+/** A formula copied from the page keeps its dollars; pasted into the field, they come off. */
+function pasteBare(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
+  const text = event.clipboardData.getData("text/plain");
+  const bare = withoutDollars(text);
+  if (bare === text) return;
   event.preventDefault();
-  const { selection } = view.state;
-  if (selection instanceof NodeSelection && selection.from === position) return true;
-  view.focus();
-  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)));
-  return true;
+  // Through the browser's own editing, so the field's undo keeps working.
+  document.execCommand("insertText", false, bare);
 }
-
-export const inlineFormulaPress = () => new Plugin({ props: { handleDOMEvents: { mousedown: pressOnFormula } } });
 
 /** Typing the closing `$` of `$x+y$` turns the formula into a math atom (R-INL-2). */
 export const inlineMathInputRule = (type: NodeType) => new InputRule({

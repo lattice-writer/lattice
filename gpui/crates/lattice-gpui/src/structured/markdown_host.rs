@@ -291,6 +291,12 @@ impl StructuredDocument {
         self.post("md:annotate-selection", Value::Null, cx);
     }
 
+    /// Copy Without LaTeX, in the page: its selection as the symbols shown,
+    /// while the page has the keys.
+    pub fn copy_symbols(&mut self, cx: &mut Context<Self>) {
+        self.post("md:copy-symbols", Value::Null, cx);
+    }
+
     /// The library's papers changed: the `@` menu lists these.
     pub fn set_library_papers(&mut self, papers: Value, cx: &mut Context<Self>) {
         let Some(session) = &mut self.markdown else {

@@ -9,6 +9,7 @@
  */
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { BlockSelection } from "./block-selection";
+import { partOffsets } from "./formula-part/part-offsets";
 import type { SourceMap } from "./source-map";
 
 /**
@@ -24,8 +25,7 @@ export function selectionMarkdown(state: EditorState, mapOf: () => SourceMap | n
     const last = map.blockRange(selection.$to.index(0) - 1);
     if (first && last) return map.text.slice(first.from, last.to);
   }
-  const from = map?.positionToOffset(selection.from);
-  const to = map?.positionToOffset(selection.to, "before");
+  const { from, to } = map ? partOffsets(selection, map) : { from: null, to: null };
   if (map && from != null && to != null && to > from) return map.text.slice(from, to);
   return doc.textBetween(selection.from, selection.to, "\n\n", " ");
 }

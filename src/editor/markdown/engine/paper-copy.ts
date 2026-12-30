@@ -9,9 +9,11 @@
 import { getTextBetween, getTextSerializersFromSchema } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { rawAnchorId } from "./block-anchors";
+import { PartSelection } from "./formula-part/part-selection";
 
 export function textWithoutAnchors(view: EditorView): string {
-  const { doc, schema, selection } = view.state;
+  const { schema, selection } = view.state;
+  const doc = selection instanceof PartSelection ? selection.patched(view.state.doc) : view.state.doc;
   const textSerializers = getTextSerializersFromSchema(schema);
   const parts: string[] = [];
   for (const { $from, $to } of selection.ranges) {

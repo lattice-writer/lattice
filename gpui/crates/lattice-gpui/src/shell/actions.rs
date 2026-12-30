@@ -264,6 +264,14 @@ impl Shell {
                     this.annotate_selection(window, cx)
                 },
             ))
+            // A PDF view answers its own first.
+            .on_action(
+                cx.listener(|this, _: &crate::pdf::CopyWithoutLatex, _, cx| {
+                    if let Some(editor) = this.active_editor() {
+                        editor.update(cx, |editor, cx| editor.copy_without_latex(cx));
+                    }
+                }),
+            )
             .on_action(cx.listener(
                 |this, _: &super::overleaf_collab::MarginReviewAuto, _, cx| {
                     this.set_margin_mode(crate::editor_panel::MarginMode::Auto, cx)

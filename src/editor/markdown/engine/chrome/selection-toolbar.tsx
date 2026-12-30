@@ -19,6 +19,8 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
+import { partOffsets } from "../formula-part/part-offsets";
+import { PartSelection } from "../formula-part/part-selection";
 import { useLayoutEffect, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor, SingleCommands } from "@tiptap/core";
@@ -120,6 +122,13 @@ function takesTextStyle(node: ProseNode): boolean {
 
 /** What the toolbar offers: a text range everything, selected blocks what applies to all of them ("text" or "other"). */
 function scopeOf(editor: Editor): "range" | "text" | "other" {
+  const { selection } = editor.state;
+  // A selection ending inside a formula: converting it to a link, a note or a formula would replace the whole formula.
+  if (selection instanceof PartSelection && selection.parts.length) {
+    const [part] = selection.parts;
+    const alone = selection.from === part!.pos && selection.to === part!.pos + selection.$from.doc.nodeAt(part!.pos)!.nodeSize;
+    return alone ? "other" : "text";
+  }
   const blocks = blocksOf(editor);
   if (!blocks) return "range";
   return blocks.every(takesTextStyle) ? "text" : "other";
@@ -245,8 +254,10 @@ function viewInSource(editor: Editor, host: ChromeHost) {
   const map = host.sourceMap(true);
   if (!map) return;
   const { from } = selectionTextRange(editor);
+  const { selection } = editor.state;
   // Where the selection start has no exact place (inside syntax), its block's start.
-  const offset = map.positionToOffset(from) ?? map.blockRange(editor.state.doc.resolve(from).index(0))?.from;
+  const exact = selection instanceof PartSelection ? partOffsets(selection, map).from : map.positionToOffset(from);
+  const offset = exact ?? map.blockRange(editor.state.doc.resolve(from).index(0))?.from;
   if (offset != null) host.props().onViewInSource?.(offset);
 }
 
