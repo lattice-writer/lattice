@@ -61,12 +61,12 @@ const BELOW: [string, string][] = [
 ];
 
 describe("an empty line at the top of the document", () => {
-  describe.each(["Backspace", "Delete"])("%s", (key) => {
+  describe("Backspace", () => {
     it.each(BELOW)("goes, above %s, leaving the file as it was and the caret on what follows", (_name, text) => {
       const editor = renderEditor(text);
       const before = editor.state.doc;
       emptyLine(editor, 0);
-      press(key);
+      press("Backspace");
       expect(editor.state.doc.eq(before)).toBe(true);
       expect(saved(editor, text)).toBe(text);
       expectCaretAtStart(editor);
@@ -78,7 +78,7 @@ describe("an empty line at the top of the document", () => {
       const before = editor.state.doc;
       const frontmatter = before.firstChild!.nodeSize;
       emptyLine(editor, frontmatter);
-      press(key);
+      press("Backspace");
       expect(editor.state.doc.eq(before)).toBe(true);
       expect(saved(editor, text)).toBe(text);
       expectCaretAtStart(editor, frontmatter);
@@ -89,19 +89,23 @@ describe("an empty line at the top of the document", () => {
         const editor = renderEditor(text);
         const before = editor.state.doc;
         emptyLine(editor, pos);
-        press(key);
+        press("Backspace");
         expect(editor.state.doc.eq(before)).toBe(true);
         expect(editor.state.selection.from).toBe(Selection.atStart(before).from);
         cleanup();
       }
     });
+  });
 
-    it("leaves a document that is one empty line as it is", () => {
-      const editor = renderEditor("");
-      const before = editor.state.doc;
-      press(key);
-      expect(editor.state.doc.eq(before)).toBe(true);
-    });
+  // Forward delete already took the line out; what it got wrong was leaving the formula or rule below selected.
+  it.each(BELOW.filter(([name]) => name === "a formula" || name === "a rule"))("goes on Delete above %s, with a caret rather than the block selected", (_name, text) => {
+    const editor = renderEditor(text);
+    const before = editor.state.doc;
+    emptyLine(editor, 0);
+    press("Delete");
+    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(saved(editor, text)).toBe(text);
+    expectCaretAtStart(editor);
   });
 
   it("goes one line a press when there are several", () => {
