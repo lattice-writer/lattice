@@ -31,6 +31,8 @@ Each row leads with a checkbox, hidden at rest and shown under the pointer and o
 A report with nothing left to act on shows the research desk's reading glass (`REFERENCE_CHECK`), centred in the queue's pane, or under the overview below the queue's width.
 
 A saved webpage's figures that its scripts draw, which its text only links, get a still picture above each link on macOS (`web_stills.rs`, lattice-core's `papers/web_stills.rs`): after the library is listed, each page whose text holds nothing of the writer's is opened in a web view in a window nobody sees (WebKit runs no animation frames otherwise), one page at a time, its figures photographed at twice their size into `paper_assets/`.
+A page that is only the window around one frame is opened at the frame its article is in, by the rule its text was read by.
+Each figure is first scrolled through, so that a chart which draws itself only once seen has drawn; what frames of the page’s own origin show counts as part of the figure, and a picture widens to hold text or graphics that stick out of the figure’s box.
 Stills and the page's own pictures share the 32 MB a paper may hold.
 The view keeps no data, offers the page no message handler, microphone, camera, speech recognition or WebRTC, and blocks requests whose address is on this computer or the local network (not a name that resolves to one) and opens no other app; a page that cannot be reached leaves every file as it was, and a figure that scrolls sideways is opened out first; one still loading (by the browser’s account or its own “Loading …” text), or not drawn in time, keeps only its link.
 

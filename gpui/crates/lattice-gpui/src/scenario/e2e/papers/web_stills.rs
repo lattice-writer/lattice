@@ -4,6 +4,12 @@
 //! local server, tries an address of another app's, and draws its figure in an
 //! animation frame only when it finds no message handler, no cookie left by an
 //! earlier visit and no peer connections.
+//!
+//! Three more figures are built as huggingface.co/spaces/trl-lib/how-we-built-asyncgrpotrainer
+//! and thinkingmachines.ai/blog/taming-reward-seeking build theirs: one drawn
+//! in boxes inside a lazy frame left short; one whose lower chart draws only
+//! once scrolled well into view, under a row set wider than the figure; and one
+//! that settles and then animates over and over, as some on the first page do.
 
 use std::{io::ErrorKind, net::TcpListener};
 
@@ -38,6 +44,24 @@ const PAGE: &str = r##"<!doctype html><body>
 <svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="black"/><rect width="100" height="100" fill="#1b4332"/></svg>
 </div>
 <div style="height:1200px"></div>
+<div id="framed" style="width:300px">
+<iframe loading="lazy" style="display:block;width:100%;height:80px;border:0"
+ srcdoc="<body style='margin:0'><div id='chart'></div><script>setTimeout(() => { chart.innerHTML =
+ '<div style=&quot;height:100px;margin-right:50px;background:#1b4332&quot;></div>'.repeat(3); }, 500);</script>"></iframe>
+</div>
+<div style="height:1200px"></div>
+<div id="low" style="width:300px;margin-left:200px">
+<svg width="300" height="100" style="display:block"><rect width="300" height="100" fill="#1b4332"/></svg>
+<div style="display:flex;justify-content:space-between;width:420px;margin-left:-60px;line-height:20px">
+<span>TML-Honeypot</span><span>CheatBench</span></div>
+<div style="height:1200px"></div>
+<div id="reveal" style="height:200px"></div>
+</div>
+<div style="height:1200px"></div>
+<div id="moving" style="width:200px">
+<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/></svg>
+</div>
+<div style="height:1200px"></div>
 <script>
 const local = "127.0.0.1:PORT";
 // Calls `then` once, when the element is first looked at.
@@ -63,6 +87,26 @@ seen(loader, () => setTimeout(() => {
         rect.setAttribute("fill", "#1b4332");
     }, 6000);
 }, 3000));
+// Never the same twice for 3 s, save for a short rest, then animating for good.
+const moving = document.getElementById("moving");
+seen(moving, () => {
+    const rect = moving.querySelector("rect");
+    let width = 0;
+    const drawing = setInterval(() => rect.setAttribute("width", 40 + (width++ % 100)), 50);
+    setTimeout(() => {
+        clearInterval(drawing);
+        rect.setAttribute("width", 200);
+        setTimeout(() => setInterval(
+            () => rect.animate([{ opacity: 1 }, { opacity: 0.9 }], 400), 200), 600);
+    }, 3000);
+});
+// As a chart that reveals itself does, leaving out the view's lower edge.
+const reveal = document.getElementById("reveal");
+new IntersectionObserver((entries, observer) => {
+    if (!entries[0].isIntersecting) return;
+    observer.disconnect();
+    reveal.style.background = "#1b4332";
+}, { rootMargin: "0px 0px -18% 0px" }).observe(reveal);
 // One that says it is loading only after it was first looked at, and never
 // finishes.
 const early = document.getElementById("early");
@@ -107,6 +151,9 @@ impl Run {
         let mut kept = Vec::new();
         let mut loaded = Vec::new();
         let mut unfinished = Vec::new();
+        let mut framed = Vec::new();
+        let mut revealed = Vec::new();
+        let mut settled = Vec::new();
         for _ in 0..2 {
             let page = Page::Html {
                 html: &html,
@@ -119,6 +166,9 @@ impl Run {
                 (1, FigureAt::Id("later".into())),
                 (2, FigureAt::Id("loader".into())),
                 (3, FigureAt::Id("early".into())),
+                (4, FigureAt::Id("framed".into())),
+                (5, FigureAt::Id("low".into())),
+                (6, FigureAt::Id("moving".into())),
             ];
             let captured = capture(page, &figures, cx).await?;
             let picture = captured
@@ -163,6 +213,27 @@ impl Run {
             );
             // Not the picture taken before it said it was loading.
             unfinished.push(captured.pictures.iter().all(|(number, _)| *number != 3));
+            let numbered = |wanted: usize| {
+                captured
+                    .pictures
+                    .iter()
+                    .find(|(number, _)| *number == wanted)
+                    .and_then(|(_, png)| image::load_from_memory(png).ok())
+                    .map(|image| image.into_rgba8())
+            };
+            let green = |[r, g, b, _]: [u8; 4]| r < 80 && g > 40 && g < 110 && b < 90 && g > r;
+            // All three boxes, past the height the frame was left at.
+            framed.push(numbered(4).is_some_and(|image| {
+                image.height() == image.width() && green(image.get_pixel(20, image.height() - 20).0)
+            }));
+            // Its lower chart drawn, and the wider row whole.
+            revealed.push(numbered(5).is_some_and(|image| {
+                // 420 CSS pixels at two each, where the figure's box is 300.
+                image.width() == 840
+                    && green(image.get_pixel(image.width() / 2, image.height() - 20).0)
+            }));
+            // Kept, though it is animating when its time runs out.
+            settled.push(numbered(6).is_some_and(|image| green(image.get_pixel(20, 20).0)));
             sizes.push(picture.map(|image| image.dimensions()));
             refused.push(captured.refused);
         }
@@ -179,6 +250,9 @@ impl Run {
                 && kept == [true, true]
                 && loaded == [true, true]
                 && unfinished == [true, true]
+                && framed == [true, true]
+                && revealed == [true, true]
+                && settled == [true, true]
                 && !reached
                 && refused_other_app,
             json!({
@@ -186,6 +260,9 @@ impl Run {
                 "kept": kept,
                 "loaded": loaded,
                 "unfinished": unfinished,
+                "framed": framed,
+                "revealed": revealed,
+                "settled": settled,
                 "reached": reached,
                 "refused": refused,
                 "sizes": sizes,

@@ -47,7 +47,7 @@ pub enum FigureAt {
 pub struct StillPlan {
     id: String,
     replaces: String,
-    /// The page to open.
+    /// The page to open: the stored one, or the frame its article is in.
     pub url: String,
     /// Each figure, with the place of its link among the text's links.
     pub figures: Vec<(usize, FigureAt)>,
@@ -172,8 +172,28 @@ pub const LOCAL_ADDRESS_FILTERS: [&str; 18] = [
     r"^[a-z]+://172\.3[01]\.[0-9.]+[:/]",
 ];
 
+/// The script-drawn figures of the page at `url`, and the address of the frame
+/// they are in when the page is only the window around one, by the rule its
+/// text was read by.
+fn drawn_on(
+    download: &dyn Fn(&str) -> Result<Download, DownloadError>, url: &str,
+) -> Result<(Vec<DrawnFigure>, Option<String>), DownloadError> {
+    let article = |page: &Download| web_page::convert(&page.html, &page.url, None);
+    let page = download(url)?;
+    let own = article(&page);
+    if !own.as_ref().is_some_and(web_page::WebPage::has_enough_text) {
+        if let Some(address) = web_page::framed_url(&page.html, &page.url) {
+            let frame = download(&address)?;
+            if let Some(framed) = article(&frame).filter(web_page::WebPage::has_enough_text) {
+                return Ok((framed.figures, Some(frame.url)));
+            }
+        }
+    }
+    Ok((own.map(|page| page.figures).unwrap_or_default(), None))
+}
+
 /// What to photograph for one stored page; `None` when there is nothing to.
-/// The page is downloaded only to place figures that have no id.
+/// The page is downloaded only to place figures its links do not.
 pub fn plan_web_stills(root: &Path, id: &str) -> Result<Option<StillPlan>, String> {
     plan_with(&fetch_public_html, root, id)
 }
@@ -192,45 +212,50 @@ pub(super) fn plan_with(
     let text = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
     let links = links(&text);
     let named = |url: &str| url.split_once('#').map(|(_, id)| id.to_string());
-    let nameless = links.iter().filter(|link| named(link.url).is_none()).count();
+    // An id that several figures share names only the first of them, so those,
+    // like figures without one, are told apart by their place on the page.
+    let by_place =
+        |url: &str| named(url).is_none() || links.iter().filter(|link| link.url == url).count() > 1;
+    let to_place = links.iter().filter(|link| by_place(link.url)).count();
+    // A link that its id does not place, or one on another page than the stored
+    // one (the frame the article was read from), needs the page read again.
+    let unplaced = |url: &str| {
+        by_place(url) || url.split_once('#').is_some_and(|(page, _)| page != metadata.source_url)
+    };
+    let mut open = metadata.source_url.clone();
     let mut places = Vec::new();
-    if links.iter().any(|link| !link.pictured && named(link.url).is_none()) {
+    if links.iter().any(|link| !link.pictured && unplaced(link.url)) {
         // A site that refuses the download still shows its page to the web
         // view, so only the figures that need the download keep their links.
         // Offline, the whole page waits.
-        let drawn = match download(&metadata.source_url) {
-            Ok(page) => web_page::convert(&page.html, &page.url, None)
-                .map(|page| page.figures)
-                .unwrap_or_default(),
+        match drawn_on(download, &metadata.source_url) {
+            Ok((drawn, frame)) => {
+                places = drawn.into_iter().filter(|f: &DrawnFigure| by_place(&f.url)).collect();
+                open = frame.unwrap_or(open);
+            }
             Err(error) if error.offline => return Err(error.message),
-            Err(_) => Vec::new(),
-        };
-        places = drawn.into_iter().filter(|f: &DrawnFigure| named(&f.url).is_none()).collect();
+            Err(_) => {}
+        }
         // A page that has changed its figures gives no way to tell them apart.
-        if places.len() != nameless {
+        if places.len() != to_place {
             places.clear();
         }
     }
     let mut places = places.into_iter();
     let mut figures = Vec::new();
     for (index, link) in links.iter().enumerate() {
-        let at = match named(link.url) {
-            Some(id) => Some(FigureAt::Id(id)),
-            None => places
-                .next()
-                .and_then(|place| place.nth)
-                .map(|(index, total)| FigureAt::Nth { index, total }),
+        let at = if by_place(link.url) {
+            let place = places.next().and_then(|place| place.nth);
+            place.map(|(index, total)| FigureAt::Nth { index, total })
+        } else {
+            named(link.url).map(FigureAt::Id)
         };
         if let Some(at) = at.filter(|_| !link.pictured && figures.len() < MOST_FIGURES) {
             figures.push((index, at));
         }
     }
-    let plan = StillPlan {
-        id: id.to_string(),
-        replaces: metadata.paper_sha256,
-        url: metadata.source_url,
-        figures,
-    };
+    let plan =
+        StillPlan { id: id.to_string(), replaces: metadata.paper_sha256, url: open, figures };
     if plan.figures.is_empty() {
         record_web_stills_tried(root, &plan);
         return Ok(None);

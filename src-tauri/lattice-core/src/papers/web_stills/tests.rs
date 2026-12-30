@@ -8,7 +8,7 @@
 use super::*;
 use crate::papers::bundle::{fetch_web_bundle, web_reference_id, PaperMetadata};
 use crate::papers::test_support::TestProject;
-use crate::papers::web_bundle::Had;
+use crate::papers::web_bundle::{capture, Had, Web};
 use crate::papers::web_pictures::LARGEST_PICTURES;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -276,6 +276,27 @@ fn a_figure_without_an_id_is_found_by_its_place_on_the_page() {
     assert!(plan_with(&|_| served(changed.clone()), root, &id).unwrap().is_none());
 }
 
+/// Found on huggingface.co/spaces/HuggingFaceTB/smol-training-playbook, whose
+/// charts share an id: each caption must get its own chart, not the first one's.
+#[test]
+fn figures_sharing_an_id_are_told_apart_by_place() {
+    let chart = |title: &str| {
+        format!(
+            r#"<figure class="html-embed html-embed--downloadable" id="d3-line-chart"><div class="html-embed__card"><div class="d3-line-chart"></div><canvas width="600" height="300"></canvas></div><figcaption>{title}</figcaption></figure>"#
+        )
+    };
+    let html = article(&[chart("Attention Loss"), chart("Doc Masking Loss")].concat());
+    let (project, id) = stored_page(html.clone());
+    let root = &project.root;
+
+    let plan = plan_with(&|_| served(html.clone()), root, &id).unwrap().unwrap();
+    let nth = |index| FigureAt::Nth { index, total: 2 };
+    assert_eq!(plan.figures, [(0, nth(0)), (1, nth(1))]);
+    // With no way to tell them apart, both keep their links.
+    let refused = |_: &str| Err(DownloadError { message: "403".into(), offline: false });
+    assert!(plan_with(&refused, root, &id).unwrap().is_none());
+}
+
 /// A site may refuse Lattice's own download and still open in a browser; the
 /// figures the text names by id are photographed all the same.
 #[test]
@@ -293,6 +314,51 @@ fn a_refused_download_leaves_the_named_figures_to_photograph() {
         .map(|(n, (name, _))| (n, FigureAt::Id(name.to_string())))
         .collect();
     assert_eq!(plan.figures, named);
+}
+
+/// The captain's ask for huggingface.co/spaces/trl-lib/how-we-built-asyncgrpotrainer:
+/// a page that is only the window around a frame has its figures photographed
+/// in that frame, found by the rule its text was read by.
+#[test]
+fn figures_in_the_frame_a_page_shows_are_photographed_in_the_frame() {
+    let app = "https://trl-lib-how-we-built-asyncgrpotrainer.hf.space/?__theme=system";
+    let wrapper = format!(
+        r#"<html><body><p>Fetching metadata from the HF Docker repository...</p><iframe src="{app}" aria-label="docker space app" class="space-iframe"></iframe></body></html>"#
+    );
+    let embed = |name: &str| {
+        format!(
+            r#"<figure data-embed-src="{name}.html" class="html-embed"><div class="html-embed-container"><iframe srcdoc="<!DOCTYPE html><div></div>"></iframe></div><figcaption><strong>{name}</strong> The rollout process sends requests to vLLM.</figcaption></figure>"#
+        )
+    };
+    let framed = article(&[embed("asyncgrpo-loop"), embed("process-boundary")].concat());
+    let download = |url: &str| {
+        let html = if url == app { framed.clone() } else { wrapper.clone() };
+        Ok(Download { html, url: url.into() })
+    };
+    let project = TestProject::new("");
+    let render = |_: &str| Err("no key".to_string());
+    let picture = |_: &str, _: &str, _: usize| Ok(None);
+    let web = Web { download: &download, linked: &download, picture: &picture, render: &render };
+    let captured = capture(&web, URL, Had::default(), None, &AtomicBool::new(false)).unwrap();
+    let id = web_reference_id(URL);
+    let dir = folder(&project.root, &id);
+    fs::create_dir_all(&dir).unwrap();
+    captured.write(&dir, &id, URL).unwrap().write(&dir).unwrap();
+
+    let plan = plan_with(&download, &project.root, &id).unwrap().unwrap();
+    assert_eq!(plan.url, app);
+    let nth = |index| FigureAt::Nth { index, total: 2 };
+    assert_eq!(plan.figures, [(0, nth(0)), (1, nth(1))]);
+
+    // Offline for the frame, the page waits.
+    let offline = |url: &str| {
+        if url == app {
+            unreachable(url)
+        } else {
+            download(url)
+        }
+    };
+    assert!(plan_with(&offline, &project.root, &id).is_err());
 }
 
 /// The web view asks nothing of this computer or its network by address:

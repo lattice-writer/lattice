@@ -178,18 +178,49 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 }
 
 /// Finds one figure, hides what floats over the page and measures the figure
-/// at the top of the view. The floating bars of a site would otherwise sit
-/// across the picture; one hidden for an earlier figure comes back when it
-/// holds or is part of this one. A figure that scrolls sideways is
-/// opened out, since the picture would end at its edge, and one still loading
+/// at the top of the view. Asked to `reveal`, it first brings each part of a
+/// tall figure past the middle of the view: a chart may draw itself only once it
+/// has been well inside, which a part low in such a figure never is from the
+/// top. A shorter one is left to be seen once, since scrolling it through can set
+/// it playing, and then it is never still for its picture.
+/// What a frame of the page's own origin shows counts as part of the figure.
+/// The floating bars of a site would otherwise sit across the picture; one
+/// hidden for an earlier figure comes back when it holds or is part of this one.
+/// A figure that scrolls sideways is opened out, since the picture would end at its edge, and one still loading
 /// is not yet drawn, whether the browser knows it or the page only says so in
-/// its own words: a loading screen that stands still looks finished.
+/// its own words: a loading screen that stands still looks finished. An
+/// animation is told apart from loading: it holds the next picture back without
+/// undoing the last, since one that repeats may be running whenever time is up.
 const MEASURE: &str = r#"
     const figures = document.querySelectorAll('figure');
     const element = id
         ? document.getElementById(decodeURIComponent(id))
         : figures.length === Number(total) ? figures[Number(index)] : null;
     if (!element) return null;
+    if (reveal && element.getBoundingClientRect().height > innerHeight * 0.7) {
+        const top = element.getBoundingClientRect().top + window.scrollY;
+        const end = top + element.getBoundingClientRect().height - innerHeight * 0.2;
+        let y = top - innerHeight * 0.5;
+        do {
+            window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+            await new Promise(next => requestAnimationFrame(() => setTimeout(next, 50)));
+            y += innerHeight * 0.25;
+        } while (y < end);
+    }
+    // The figure and the bodies of its frames. A frame from another origin
+    // gives no document.
+    const roots = [element];
+    const frames = [];
+    for (let i = 0; i < roots.length; i++) {
+        for (const frame of roots[i].querySelectorAll('iframe')) {
+            const inner = frame.contentDocument;
+            if (inner?.body) {
+                frames.push([frame, inner]);
+                roots.push(inner.body);
+            }
+        }
+    }
+    const within = selector => roots.flatMap(root => [...root.querySelectorAll(selector)]);
     const ours = node => node.contains(element) || element.contains(node);
     window.latticeHidden = (window.latticeHidden ?? []).filter(([node, value, priority]) => {
         if (!ours(node)) return true;
@@ -218,7 +249,18 @@ const MEASURE: &str = r#"
             node.style.setProperty('overflow', 'visible', 'important');
         }
     }
-    const inside = Math.max(...[element, ...element.querySelectorAll('*')].map(excess));
+    // A frame shorter or narrower than what it holds is opened out too.
+    let inside = Math.max(...[element, ...within('*')].map(excess));
+    for (const [frame, inner] of frames) {
+        const held = inner.documentElement;
+        inside = Math.max(inside, held.scrollWidth - held.clientWidth);
+        const short = held.scrollHeight - held.clientHeight;
+        if (short > 1 && held.clientHeight > 0) {
+            cut = Math.max(cut, short);
+            frame.style.setProperty(
+                'height', frame.getBoundingClientRect().height + short + 'px', 'important');
+        }
+    }
     if (inside > 1) {
         cut = Math.max(cut, inside);
         const wide = element.getBoundingClientRect().width + inside + 'px';
@@ -229,9 +271,21 @@ const MEASURE: &str = r#"
     }
     element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
     const box = element.getBoundingClientRect();
-    const drawn = element.querySelector('svg, canvas, img, table') !== null;
+    // A frame's own drawing may be nothing but boxes and labels, and one still
+    // on its way in is an empty document.
+    // A chart may also be laid out in nothing but filled boxes.
+    const painted = node => {
+        const { width, height } = node.getBoundingClientRect();
+        return node.childElementCount === 0 && width >= 4 && height >= 4
+            && !node.closest('button, label, select')
+            && !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(node).backgroundColor);
+    };
+    const drawn = within('svg, canvas, img, table').length > 0
+        || within('*').filter(painted).length >= 3
+        || frames.some(([, inner]) =>
+            inner.readyState === 'complete' && inner.body.innerText.trim() !== '');
     const shown = text => {
-        const range = document.createRange();
+        const range = text.ownerDocument.createRange();
         range.selectNodeContents(text);
         const parent = text.parentElement;
         if ([range, parent].some(of => of.getBoundingClientRect().width <= 1)
@@ -243,20 +297,40 @@ const MEASURE: &str = r#"
         return true;
     };
     let says = false;
-    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    for (let text = texts.nextNode(); text && !says; text = texts.nextNode()) {
-        const words = text.textContent.trim();
-        says = words.length <= 40 && /^(loading\b|正在加载|加载中)/i.test(words) && shown(text);
+    for (const root of roots) {
+        const texts = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text && !says; text = texts.nextNode()) {
+            const words = text.textContent.trim();
+            says = words.length <= 40 && /^(loading\b|正在加载|加载中)/i.test(words) && shown(text);
+        }
     }
+    const moving = roots.flatMap(root => root.getAnimations({ subtree: true })).some(animation =>
+        animation.playState === 'running'
+        && Number.isFinite(animation.effect?.getComputedTiming().endTime));
     const loading = says || element.matches('[aria-busy="true"]')
-        || element.querySelector('[aria-busy="true"]') !== null
-        || [...element.querySelectorAll('img')].some(
-            image => !image.complete && image.getClientRects().length > 0)
-        || element.getAnimations({ subtree: true }).some(animation =>
-            animation.playState === 'running'
-            && Number.isFinite(animation.effect?.getComputedTiming().endTime));
-    return JSON.stringify([box.x, box.y, box.width, box.height,
-        drawn && !loading && cut <= 1, says]);
+        || within('[aria-busy="true"]').length > 0
+        || within('img').some(
+            image => !image.complete && image.getClientRects().length > 0);
+    // What the figure shows may stick out of its box, as an axis label or a
+    // row of tabs set wider than the text column does.
+    let [left, right] = [box.left, box.right];
+    for (const node of element.querySelectorAll('*')) {
+        if (node.childElementCount > 0 || !node.textContent.trim()
+            && !node.matches('img, svg, canvas, video')) continue;
+        const style = getComputedStyle(node);
+        const of = node.getBoundingClientRect();
+        if (style.visibility !== 'visible' || style.opacity === '0'
+            || of.width <= 1 || of.height <= 1 || of.right <= 0 || of.left >= innerWidth) continue;
+        let [from, to] = [Math.max(0, of.left), Math.min(innerWidth, of.right)];
+        for (let up = node.parentElement; up && up !== element; up = up.parentElement) {
+            if (getComputedStyle(up).overflowX === 'visible') continue;
+            const clip = up.getBoundingClientRect();
+            [from, to] = [Math.max(from, clip.left), Math.min(to, clip.right)];
+        }
+        if (to > from) [left, right] = [Math.min(left, from), Math.max(right, to)];
+    }
+    return JSON.stringify([left, box.y, right - left, box.height,
+        drawn && !loading && cut <= 1, says, moving]);
 "#;
 
 /// The page to open.
@@ -420,10 +494,11 @@ async fn picture(view: &View, at: &FigureAt, left: Duration, cx: &mut AsyncApp) 
         FigureAt::Id(id) => (id.clone(), 0, 0),
         FigureAt::Nth { index, total } => (String::new(), *index, *total),
     };
-    let arguments = [
+    let mut arguments = [
         ("id", id),
         ("index", index.to_string()),
         ("total", total.to_string()),
+        ("reveal", "yes".to_string()),
     ];
     let began = Instant::now();
     let limit = left.min(FIGURE_TIMEOUT * 2);
@@ -433,11 +508,12 @@ async fn picture(view: &View, at: &FigureAt, left: Duration, cx: &mut AsyncApp) 
     loop {
         pause(cx).await;
         let asked = offscreen_web::call(&view.webview, World::Isolated, MEASURE, &arguments);
-        let measured =
-            answered(asked, cx).await.ok().flatten().and_then(|json| {
-                serde_json::from_str::<(f64, f64, f64, f64, bool, bool)>(&json).ok()
-            });
-        if let Some((.., drawn, says)) = measured {
+        let measured = answered(asked, cx).await.ok().flatten().and_then(|json| {
+            serde_json::from_str::<(f64, f64, f64, f64, bool, bool, bool)>(&json).ok()
+        });
+        if let Some((.., drawn, says, _)) = measured {
+            // Once is enough; an argument is a string, and only "" is false.
+            arguments[3].1.clear();
             if says {
                 drawing_since = Instant::now();
             }
@@ -445,7 +521,7 @@ async fn picture(view: &View, at: &FigureAt, left: Duration, cx: &mut AsyncApp) 
                 last = None;
             }
         }
-        if let Some((x, y, width, height, true, _)) = measured
+        if let Some((x, y, width, height, true, _, false)) = measured
             && (40. ..=LARGEST_SIDE).contains(&width)
             && (40. ..=LARGEST_SIDE).contains(&height)
         {
