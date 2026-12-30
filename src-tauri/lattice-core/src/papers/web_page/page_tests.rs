@@ -29,10 +29,11 @@ fn a_post_streamed_behind_a_placeholder_is_read_where_it_belongs() {
 /// vllm.ai/blog: a copy button sits beside each listing inside a figure.
 #[test]
 fn a_listing_with_a_copy_button_is_not_an_interactive_figure() {
-    let body = read(
+    let body = read(&[
+        PROSE,
         r#"<figure data-rehype-pretty-code-figure=""><div class="relative group my-4"><button aria-label="Copy code"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8"></rect></svg></button><pre data-language="bash"><code data-language="bash"><span data-line=""><span>$</span><span> pip</span><span> install</span><span> vllm</span></span></code></pre></div></figure>"#,
-    );
-    assert_eq!(body, "```bash\n$ pip install vllm\n```\n");
+    ].concat());
+    assert!(body.ends_with("\n\n```bash\n$ pip install vllm\n```\n"), "{body}");
 }
 
 /// neocognition.io/blog/apprentice-bench: a demo's buttons redraw its table.
