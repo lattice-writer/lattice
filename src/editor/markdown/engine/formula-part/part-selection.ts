@@ -9,7 +9,7 @@
 import type { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type SelectionBookmark, type Transaction } from "@tiptap/pm/state";
 import { Transform, type Mappable } from "@tiptap/pm/transform";
-import { copiedTex, edgeEnd, remainder, type Formula, type Reading } from "./formula-glyphs";
+import { copiedTex, remainder, type Formula, type Reading } from "./formula-glyphs";
 import { pieceBetween, type End, type Piece } from "./tex-piece";
 
 /** A formula a selection ends in, as it was read off the page. */
@@ -24,10 +24,19 @@ export type Point = { pos: number; inside?: ReadFormula & { end: End } | "whole"
 export const isFormula = (node: ProseMirrorNode | null | undefined) =>
   node?.type.name === "latticeMath" || node?.type.name === "latticeMathBlock";
 
-function retex(transform: Transform, pos: number, tex: string) {
-  const node = transform.doc.nodeAt(pos)!;
-  // The authored source no longer says what the formula says.
-  transform.setNodeMarkup(pos, null, { ...node.attrs, tex, source: null });
+function retex(transform: Transform, pos: number, attrs: { tex: string; source?: null }) {
+  transform.setNodeMarkup(pos, null, { ...transform.doc.nodeAt(pos)!.attrs, ...attrs });
+}
+
+/**
+ * The end of a selection that runs out of a formula on one side: its first or last item. Not its first or
+ * last drawn symbol, since a fraction draws its denominator first.
+ */
+function outerEnd(reading: Reading, side: "first" | "last"): End {
+  const { items } = reading.tree.top;
+  const item = items[side === "first" ? 0 : items.length - 1]!;
+  // A drag that enters at a script's base takes the base alone.
+  return { item, onBase: side === "first" && item.kind === "scripted" };
 }
 
 export class PartSelection extends Selection {
@@ -38,7 +47,8 @@ export class PartSelection extends Selection {
   /** The document with each partial formula holding only its selected piece; positions are unchanged. */
   patched(doc: ProseMirrorNode): ProseMirrorNode {
     const transform = new Transform(doc);
-    for (const part of this.parts) retex(transform, part.pos, copiedTex(part.reading, part.piece));
+    // The authored source would say the whole formula.
+    for (const part of this.parts) retex(transform, part.pos, { tex: copiedTex(part.reading, part.piece), source: null });
     return transform.doc;
   }
 
@@ -52,12 +62,14 @@ export class PartSelection extends Selection {
     for (const part of this.parts) {
       const rest = remainder(part.reading, part.piece, part.formula);
       if (rest === null) return null;
-      if (rest !== "all") kept.push({ part, rest });
+      if (rest !== "all") kept.push({ part, rest: rest.tex });
     }
     return kept;
   }
 
   override replace(tr: Transaction, content?: Slice) {
+    // With no formula taken in part, this is a text range like any other.
+    if (!this.parts.length) return void Selection.prototype.replace.call(this, tr, content);
     if (content?.size) {
       // Nothing typed or inserted takes the place of part of an atom: it goes after the selection.
       tr.replace(this.to, this.to, content);
@@ -68,7 +80,8 @@ export class PartSelection extends Selection {
     const steps = tr.steps.length;
     let { from, to } = this;
     for (const { part, rest } of kept) {
-      retex(tr, part.pos, rest);
+      // The source stays: the writer keeps its delimiters (`\[…\]`) around the new TeX.
+      retex(tr, part.pos, { tex: rest });
       if (part.pos === this.from) from = part.pos + 1;
       if (part.pos + 1 === this.to) to = part.pos;
     }
@@ -78,6 +91,7 @@ export class PartSelection extends Selection {
   }
 
   override replaceWith(tr: Transaction, node: ProseMirrorNode) {
+    if (!this.parts.length) return void Selection.prototype.replaceWith.call(this, tr, node);
     tr.insert(this.to, node);
   }
 
@@ -132,15 +146,16 @@ export function selectionBetween(doc: ProseMirrorNode, anchor: Point, head: Poin
     if (!parts.length && !node.isInline) return NodeSelection.create(doc, anchor.pos);
     return made(anchor.pos, anchor.pos + node.nodeSize, parts);
   }
-  const forward = anchor.pos < head.pos || (anchor.pos === head.pos && !head.inside);
+  // A formula and the text right before it share a position; the text comes first.
+  const forward = anchor.pos < head.pos || (anchor.pos === head.pos && !anchor.inside);
   const [left, right] = forward ? [anchor, head] : [head, anchor];
   const parts: Part[] = [];
   const from = left.pos;
   let to = right.pos;
-  if (left.inside && left.inside !== "whole") parts.push(...part(left.pos, left.inside, left.inside.end, edgeEnd(left.inside.reading, "last")));
+  if (left.inside && left.inside !== "whole") parts.push(...part(left.pos, left.inside, left.inside.end, outerEnd(left.inside.reading, "last")));
   if (right.inside) {
     to = right.pos + doc.nodeAt(right.pos)!.nodeSize;
-    if (right.inside !== "whole") parts.push(...part(right.pos, right.inside, edgeEnd(right.inside.reading, "first"), right.inside.end));
+    if (right.inside !== "whole") parts.push(...part(right.pos, right.inside, outerEnd(right.inside.reading, "first"), right.inside.end));
   }
   if (!parts.length && !left.inside && !right.inside) return TextSelection.between(doc.resolve(anchor.pos), doc.resolve(head.pos));
   return made(forward ? from : to, forward ? to : from, parts);

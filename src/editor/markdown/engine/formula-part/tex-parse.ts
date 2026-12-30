@@ -25,7 +25,8 @@ export type Row = {
   owner: Item | null;
 };
 
-type Script = { s: number; e: number; op?: string; row?: Row; prime?: boolean };
+/** A script with a row of its own, or one written as a single mark (`'`, `²`, a command for `^\top`). */
+type Script = { s: number; e: number; op?: string; row?: Row };
 
 export type Item = {
   id: number;
@@ -45,6 +46,8 @@ export type Item = {
   base?: Item;
   scripts?: Script[];
   ctl?: Token[];
+  /** On a scripted item: a script nothing can mark apart from the base, so the two are selected together. */
+  fused?: boolean;
   /** On a base: the scripted item it carries the scripts of. */
   host?: Item;
   command?: string;
@@ -62,6 +65,8 @@ const SWITCH = words("displaystyle textstyle scriptstyle scriptscriptstyle bf rm
 const SPACE = new Set(["\\,", "\\:", "\\;", "\\!", "\\ ", "\\>", "~", "\\quad", "\\qquad", "\\enspace", "\\thinspace", "\\medspace", "\\thickspace", "\\negthinspace", "\\negmedspace", "\\negthickspace", "\\nobreakspace", "\\space", "\\nonumber", "\\notag", "\\allowbreak", "\\nobreak", "\\relax"]);
 const RAW = new Set(["\\hspace", "\\hspace*", "\\label", "\\tag", "\\tag*", "\\mspace", "\\hskip", "\\mkern", "\\kern", "\\mskip"]);
 const BIG = /^\\(?:big|Big|bigg|Bigg)[lrm]?$/;
+/** The characters KaTeX reads as a superscript or subscript by themselves (its `unicodeSupOrSub`). */
+const UNICODE_SCRIPT = /^[²³¹ʰʲ-ʸˡˢˣᴬ-ᵪᶜᶠᶻᶿ⁰-₟ⱼⱽ]/;
 /** Definitions, links and commands whose arguments follow rules of their own. */
 const UNREAD = /^\\(def|newcommand|renewcommand|let|gdef|global|href|url|html\w*|includegraphics|genfrac|raisebox|rule|require|mathchoice|cline|multicolumn|unicode|char)$/;
 const INFIX = ["\\over", "\\choose", "\\atop", "\\above", "\\brace", "\\brack"];
@@ -109,6 +114,12 @@ function parse(tex: string, macros: Readonly<Record<string, string>>): Tree {
     return tokens[at] ?? fail();
   };
   const lastEnd = () => tokens[at - 1]!.e;
+  /** Whether a project command begins with a script, which then belongs to whatever stands before it. */
+  const scriptCommand = (name: string, seen = new Set<string>()): boolean => {
+    if (!Object.hasOwn(macros, name) || seen.has(name)) return false;
+    const first = lex(String(macros[name])).find(({ t }) => !blank(t) && !SPACE.has(t) && !SWITCH.has(t))?.t ?? "";
+    return first === "^" || first === "_" || first === "'" || UNICODE_SCRIPT.test(first) || scriptCommand(first, seen.add(name));
+  };
   /** `{…}` or one token, taken unread. */
   const rawGroup = () => {
     const first = need();
@@ -163,7 +174,9 @@ function parse(tex: string, macros: Readonly<Record<string, string>>): Tree {
         return made;
       }
       if (CLOSERS.includes(token.t) || INFIX.includes(token.t)) fail();
-      const script = !text && (token.t === "^" || token.t === "_" || token.t === "'");
+      const command = !text && scriptCommand(token.t);
+      const mark = !text && (token.t === "'" || UNICODE_SCRIPT.test(token.t) || command);
+      const script = mark || (!text && (token.t === "^" || token.t === "_"));
       const limits = !text && (token.t === "\\limits" || token.t === "\\nolimits");
       if (!script && !limits) {
         made.items.push(item(text));
@@ -182,10 +195,10 @@ function parse(tex: string, macros: Readonly<Record<string, string>>): Tree {
       }
       at += 1;
       if (limits) scripted.ctl!.push(token);
-      else if (token.t === "'") {
-        const primes = scripted.scripts!.find((other) => other.prime && other.e === token.s);
-        if (primes) primes.e = token.e;
-        else scripted.scripts!.push({ prime: true, s: token.s, e: token.e });
+      else if (mark) {
+        for (let index = 0; command && index < (arity.get(token.t) ?? 0); index += 1) rawGroup();
+        scripted.scripts!.push({ s: token.s, e: lastEnd() });
+        scripted.fused = true;
       } else {
         const inner = argument(false);
         scripted.scripts!.push({ s: token.s, e: inner.e, row: inner, op: token.t });

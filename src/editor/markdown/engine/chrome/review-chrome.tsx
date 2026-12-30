@@ -38,6 +38,8 @@ import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-co
 import { commentDraft, setCommentDraft } from "../source-overlays";
 import { drawnBlock, drawnBox } from "../block-notes";
 import { partOffsets } from "../formula-part/part-offsets";
+import type { PartSelection } from "../formula-part/part-selection";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import type { SourceMap } from "../source-map";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
@@ -257,7 +259,7 @@ function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
   const { doc } = editor.state;
   const { from, to } = doc.resolve(range.from).sameParent(doc.resolve(range.to))
     ? { from: exactFrom, to: exactTo }
-    : wholeLines(map, range, exactFrom, exactTo);
+    : wholeLines(map, range, exactFrom, exactTo, doc);
   // A display formula's own lines end with the line ending and the blank lines after it, which are not the formula.
   const block = doc.nodeAt(range.from);
   const formula = block?.type.name === "latticeMathBlock" && range.to === range.from + block.nodeSize;
@@ -297,7 +299,11 @@ function composerAnchor(editor: Editor): { box: DOMRect; placement: "bottom" | "
  * item's syntax and ends inside another's. `range` is the selection in the
  * editor; `from` and `to` are its exact offsets in `map`'s text.
  */
-function wholeLines(map: SourceMap, range: { from: number; to: number }, from: number, to: number) {
+function wholeLines(map: SourceMap, range: { from: number; to: number; selection?: PartSelection }, from: number, to: number, doc: ProseMirrorNode) {
+  // An end inside a formula stays where it is: the line's edge would take the whole formula.
+  const parts = range.selection?.parts ?? [];
+  const startsInside = parts.some((part) => part.pos === range.from);
+  const endsInside = parts.some((part) => part.pos + doc.nodeAt(part.pos)!.nodeSize === range.to);
   const { text } = map;
   let lineStart = text.lastIndexOf("\n", from - 1) + 1;
   if (lineStart === 0 && text.charCodeAt(0) === 0xfeff) lineStart = 1;
@@ -305,8 +311,8 @@ function wholeLines(map: SourceMap, range: { from: number; to: number }, from: n
   if (lineEnd < 0) lineEnd = text.length;
   else if (text[lineEnd - 1] === "\r") lineEnd -= 1;
   return {
-    from: lineStart < from && map.offsetToPosition(lineStart, "forward") === range.from ? lineStart : from,
-    to: lineEnd > to && map.offsetToPosition(lineEnd, "backward") === range.to ? lineEnd : to,
+    from: !startsInside && lineStart < from && map.offsetToPosition(lineStart, "forward") === range.from ? lineStart : from,
+    to: !endsInside && lineEnd > to && map.offsetToPosition(lineEnd, "backward") === range.to ? lineEnd : to,
   };
 }
 

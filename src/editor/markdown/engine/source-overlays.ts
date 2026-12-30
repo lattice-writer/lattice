@@ -136,6 +136,15 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const formulaAt = (pos: number) => isFormula(doc.nodeAt(pos)) ? doc.nodeAt(pos)! : null;
     if (from != null && before != null && before < from && formulaAt(before)) from = before;
     if (to != null && after != null && after > to && formulaAt(to)) to = after;
+    // A display formula at the top level has no text of its own to place an end in: its block says where it is.
+    if (from == null || to == null) {
+      doc.forEach((node, pos, index) => {
+        const block = isFormula(node) ? map.blockRange(index) : null;
+        if (!block) return;
+        if (from == null && anchor.from >= block.from && anchor.from < block.to) from = pos;
+        if (to == null && anchor.to > block.from && anchor.to <= block.to) to = pos + node.nodeSize;
+      });
+    }
     if (from == null || to == null || to <= from) continue;
     // Only a local annotation has a number, a status colour and a pin; an
     // Overleaf thread is marked in its author's colour (commentMarkStyle).

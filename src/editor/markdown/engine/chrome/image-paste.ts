@@ -17,6 +17,7 @@ import { Fragment, type Node as PmNode, type Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { Mappable } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
+import { PartSelection } from "../formula-part/part-selection";
 import { notifyError } from "../../../../telemetry/app-notify";
 import { projectAssetMarkdownHref } from "../../markdown-link-routing";
 import { isItem } from "../list-fold-model";
@@ -276,7 +277,8 @@ export function imagePasteExtension(host: ChromeHost) {
           if (!importAsset || !files.length || carriesWords(slice, files)) return false;
           const { selection } = view.state;
           // Words selected are replaced; a selected image or block stays, with the new ones after it.
-          const replace = selection instanceof TextSelection && !selection.empty;
+          // Part of a formula stays too: replacing its range would take the whole formula.
+          const replace = selection instanceof TextSelection && !selection.empty && !(selection instanceof PartSelection && selection.parts.length);
           importImages(view, host, importAsset, files, replace ? selection.from : selection.to, selection.to);
           return true;
         },

@@ -17,10 +17,33 @@ export function partOffsets(selection: Selection, map: SourceMap): { from: numbe
     const start = map.positionToOffset(part.pos);
     const stop = map.positionToOffset(end, "before");
     // Where the source writes the TeX some other way, the formula counts whole.
-    const at = start != null && stop != null ? map.text.slice(start, stop).indexOf(part.formula.tex) : -1;
-    if (at < 0) continue;
-    if (part.pos === selection.from) from = start! + at + part.piece.from;
-    if (end === selection.to) to = start! + at + part.piece.to;
+    if (start == null || stop == null) continue;
+    const offsetAt = texOffsets(map.text.slice(start, stop), part.formula.tex);
+    if (!offsetAt) continue;
+    if (part.pos === selection.from) from = start + offsetAt(part.piece.from);
+    if (end === selection.to) to = start + offsetAt(part.piece.to);
   }
   return { from, to };
+}
+
+/**
+ * Where each place in `tex` stands in `source`, matched line by line: the source may end its lines with CRLF
+ * or start them with a quote's or a list's marks. Null when a line of the TeX is not there as written.
+ */
+function texOffsets(source: string, tex: string): ((at: number) => number) | null {
+  const lines: { tex: number; source: number }[] = [];
+  let inTex = 0;
+  let inSource = 0;
+  for (const line of tex.split("\n")) {
+    const written = line.replace(/\r$/, "");
+    const found = source.indexOf(written, inSource);
+    if (found < 0) return null;
+    lines.push({ tex: inTex, source: found });
+    inTex += line.length + 1;
+    inSource = found + written.length;
+  }
+  return (at) => {
+    const line = lines.filter((candidate) => candidate.tex <= at).at(-1)!;
+    return line.source + at - line.tex;
+  };
 }

@@ -48,14 +48,14 @@ export function pieceBetween(tree: Tree, a: End, b: End): Piece {
   const last = row.items[hi]!;
   // `x` of `x^2` alone: only when that end of the drag is the base symbol itself.
   const [endPath, end] = i <= j ? [pb, b] : [pa, a];
-  let baseOnly = last.kind === "scripted" && last.base!.kind !== "empty" && endPath.length - 1 === depth && end.onBase
+  let baseOnly = last.kind === "scripted" && !last.fused && last.base!.kind !== "empty" && endPath.length - 1 === depth && end.onBase
     && (lo !== hi || (pa.length - 1 === depth && pb.length - 1 === depth && a.onBase && b.onBase));
   // All that a group or a font holds is the group or font itself.
   while (!baseOnly && row.owner && (row.owner.kind === "group" || row.owner.kind === "wrap") && lo === 0 && hi === row.items.length - 1) {
     const owner: Item = row.owner;
     row = owner.row;
     lo = hi = owner.index;
-    baseOnly = Boolean(owner.host);
+    baseOnly = Boolean(owner.host && !owner.host.fused);
   }
   const whole = row === tree.top && lo === 0 && hi === row.items.length - 1 && !baseOnly;
   return {
@@ -112,7 +112,7 @@ export type Removal = "all" | { tex: string } | null;
 const drawsNothing = (item: Item) => item.kind === "space" || item.kind === "switch";
 
 /** `left` and `right` joined so that a command word does not swallow the letter after it. */
-function join(left: string, right: string): string {
+export function join(left: string, right: string): string {
   return /\\[a-zA-Z@]+$/.test(left) && /^[a-zA-Z@]/.test(right) ? `${left} ${right}` : left + right;
 }
 

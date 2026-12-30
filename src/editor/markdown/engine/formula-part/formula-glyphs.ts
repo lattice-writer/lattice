@@ -9,7 +9,7 @@
 /* eslint-disable lingui/no-unlocalized-strings -- TeX command names and DOM selectors, never shown */
 import katex from "katex";
 import { markedTex, parseTex, type Tree } from "./tex-parse";
-import { pieceTex, removePiece, holds, type End, type Piece } from "./tex-piece";
+import { pieceTex, removePiece, holds, type End, type Piece, type Removal } from "./tex-piece";
 
 export type Formula = { tex: string; display: boolean; macros: Readonly<Record<string, string>> };
 
@@ -59,10 +59,10 @@ function marks(root: Element): Mark[] {
   return found;
 }
 
-/** Renders off the page; only `trust` lets `\htmlData` through, and only the formula's own text is marked. */
-function render(tex: string, formula: Formula, trust: boolean): Element | null {
+/** Renders off the page. A marked rendering lets `\htmlData` through and no other command that reaches outside. */
+function render(tex: string, formula: Formula, marking: boolean): Element | null {
   const target = document.createElement("span");
-  katex.render(tex, target, { displayMode: formula.display, throwOnError: false, strict: "ignore", trust, macros: { ...formula.macros } });
+  katex.render(tex, target, { displayMode: formula.display, throwOnError: false, strict: "ignore", trust: marking && ((context) => context.command === "\\htmlData"), macros: { ...formula.macros } });
   return target.querySelector(".katex-error") ? null : target.querySelector(".katex-html");
 }
 
@@ -128,33 +128,33 @@ export function nearestEnd(reading: Reading, x: number, y: number): End | null {
   return best;
 }
 
-/** The first or last symbol: where a selection running in from outside the formula starts. */
-export function edgeEnd(reading: Reading, side: "first" | "last"): End {
-  const ends = reading.ink.flatMap((ink) => (ink.char && ink.end ? [ink.end] : []));
-  return ends[side === "first" ? 0 : ends.length - 1]!;
+/** The piece's symbols as plain text, spaced as the page spaces them. */
+export const pieceText = (reading: Reading, piece: Piece) => spelled(reading.ink.filter((ink) => isHeld(piece, ink)));
+
+function spelled(all: readonly { char: string; space: boolean }[]): string {
+  let text = "";
+  for (const { char, space } of all) if (char) text += (space && text ? " " : "") + char;
+  return text;
 }
 
-/** The piece's symbols as plain text, spaced as the page spaces them. */
-export function pieceText(reading: Reading, piece: Piece): string {
-  let text = "";
-  for (const ink of reading.ink) {
-    if (ink.char && isHeld(piece, ink)) text += (ink.space && text ? " " : "") + ink.char;
-  }
-  return text;
+/** A whole formula as plain text, from its drawing or else a fresh rendering; null when KaTeX cannot draw it. */
+export function formulaText(formula: Formula, drawn?: Element): string | null {
+  const root = drawn ?? render(formula.tex, formula, false);
+  return root && spelled(marks(root));
 }
 
 const symbols = (all: readonly { char: string }[]) => all.map((entry) => entry.char).join("");
 
 /**
- * The formula's TeX with the piece taken out: `"all"` when nothing visible is
- * left, null when what is left would not draw exactly the other symbols.
+ * The formula with the piece taken out: `"all"` when nothing visible is left,
+ * null when what is left would not draw exactly the other symbols.
  */
-export function remainder(reading: Reading, piece: Piece, formula: Formula): string | null {
+export function remainder(reading: Reading, piece: Piece, formula: Formula): Removal {
   const removal = removePiece(reading.tree, piece);
   if (removal === null || removal === "all") return removal;
   const rendering = render(removal.tex, formula, false);
   if (!rendering) return null;
-  return symbols(marks(rendering)) === symbols(reading.ink.filter((ink) => !isHeld(piece, ink))) ? removal.tex : null;
+  return symbols(marks(rendering)) === symbols(reading.ink.filter((ink) => !isHeld(piece, ink))) ? removal : null;
 }
 
 export const copiedTex = (reading: Reading, piece: Piece) => pieceTex(reading.tree, piece);

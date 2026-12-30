@@ -12,6 +12,12 @@ export function recordFormula(target: Element, formula: Formula) {
   rendered.set(target, formula);
 }
 
+/** The project's macros as the formulas under `surface` were drawn with them. */
+export function pageMacros(surface: Element): Formula["macros"] {
+  const target = surface.querySelector(".lx-md-formula");
+  return (target && rendered.get(target)?.macros) ?? {};
+}
+
 /** The drawing inside a formula's node view, and its source. */
 export function drawnFormula(view: Element): { element: Element; formula: Formula } | null {
   const target = view.querySelector(".lx-md-formula");

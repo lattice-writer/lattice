@@ -13,16 +13,16 @@ import { describe, expect, it } from "vitest";
 import { copiedTex, isHeld, readFormula, remainder, type Formula, type Reading } from "./formula-glyphs";
 import { removePiece, pieceBetween, type End } from "./tex-piece";
 
-const formulaOf = (tex: string, display = false): Formula => ({ tex, display, macros: {} });
+const formulaOf = (tex: string, display = false, macros: Formula["macros"] = {}): Formula => ({ tex, display, macros });
 
-function drawn(tex: string, display: boolean, output: "html" | "mathml" = "html"): Element {
+function drawn(tex: string, display: boolean, output: "html" | "mathml" = "html", macros: Formula["macros"] = {}): Element {
   const target = document.createElement("span");
-  katex.render(tex, target, { displayMode: display, strict: "ignore", output, throwOnError: true });
+  katex.render(tex, target, { displayMode: display, strict: "ignore", output, throwOnError: true, macros: { ...macros } });
   return target;
 }
 
-function read(tex: string, display = false): Reading {
-  const reading = readFormula(drawn(tex, display).querySelector(".katex-html")!, formulaOf(tex, display));
+function read(tex: string, display = false, macros: Formula["macros"] = {}): Reading {
+  const reading = readFormula(drawn(tex, display, "html", macros).querySelector(".katex-html")!, formulaOf(tex, display, macros));
   if (!reading) throw new Error(`not readable: ${tex}`);
   return reading;
 }
@@ -38,10 +38,11 @@ function end(reading: Reading, char: string, which: "first" | "last" = "first"):
 
 const FIT = "L = 1.65 + 117.8\\,C^{-0.0966}";
 
-function between(tex: string, from: [string, ("first" | "last")?], to: [string, ("first" | "last")?]) {
-  const reading = read(tex);
+function between(tex: string, from: [string, ("first" | "last")?], to: [string, ("first" | "last")?], macros: Formula["macros"] = {}) {
+  const reading = read(tex, false, macros);
   const piece = pieceBetween(reading.tree, end(reading, ...from), end(reading, ...to));
-  return { reading, piece, copy: copiedTex(reading, piece), rest: remainder(reading, piece, formulaOf(tex)) };
+  const removal = remainder(reading, piece, formulaOf(tex, false, macros));
+  return { reading, piece, copy: copiedTex(reading, piece), rest: removal && removal !== "all" ? removal.tex : removal };
 }
 
 describe("a piece of a fitted formula", () => {
@@ -73,6 +74,13 @@ describe("a piece of a fitted formula", () => {
     expect(between("x y {}_{k}", ["y"], ["y"]).rest).toBe("x  {}_{k}");
     expect(between("x^{2} + y", ["x"], ["x"]).rest).toBeNull();
   });
+
+  // A script written as one mark cannot be told from its base, so the two go together.
+  it("takes a base with its prime, its unicode script or a command that writes one", () => {
+    expect(between("x' + y", ["x"], ["x"])).toMatchObject({ copy: "x'", rest: "+ y" });
+    expect(between("ba²", ["a"], ["a"])).toMatchObject({ copy: "a²", rest: "b" });
+    expect(between("BA\\T", ["A"], ["A"], { "\\T": "^\\top" })).toMatchObject({ copy: "A\\T", rest: "B" });
+  });
 });
 
 type Draw = (next: () => string) => string;
@@ -82,6 +90,7 @@ const leaf: fc.Arbitrary<Draw> = fc.constantFrom<Draw>(
   (next) => `${next()}\\,${next()}`,
   (next) => `\\text{${next()}${next()}}`,
   (next) => `\\hat{${next()}}`,
+  (next) => `${next()}'`,
   (next) => `\\mathbf{${next()}${next()}}`,
 );
 const { row } = fc.letrec<{ row: Draw; node: Draw }>((tie) => ({
@@ -164,14 +173,16 @@ describe("any piece of any formula", () => {
       if (removal === "all") return void expect(others).toBe("");
       removed += 1;
       expect(symbols(removal.tex, made.display)).toBe(others);
-      const before = scripts(made.tex, made.display);
-      for (const [char, script] of scripts(removal.tex, made.display)) {
-        const original = before.get(char)!;
-        const base = [...original.base].filter((symbol) => !held.includes(symbol)).join("");
+      // Every script that stays is still a script, on what stays of its base, and nothing else became one.
+      const kept = new Map<string, { kind: "sub" | "sup"; base: string }>();
+      for (const [char, script] of scripts(made.tex, made.display)) {
+        if (held.includes(char)) continue;
+        const base = [...script.base].filter((symbol) => !held.includes(symbol)).join("");
         // A script written on nothing (`{}^{i}`) stays on nothing; any other keeps a base.
-        if (original.base) expect(base).not.toBe("");
-        expect(script).toEqual({ kind: original.kind, base });
+        if (script.base) expect(base).not.toBe("");
+        kept.set(char, { kind: script.kind, base });
       }
+      expect(scripts(removal.tex, made.display)).toEqual(kept);
     }), RUNS);
     // A rule that only ever refused would pass the above.
     expect(removed).toBeGreaterThan(100);

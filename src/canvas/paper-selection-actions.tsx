@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
+import { formulaPassageWithin } from "../editor/markdown/engine/formula-part/selected-passage";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Link2, NotebookPen } from "lucide-react";
 import type { PaperSummary } from "../app-types";
@@ -52,8 +53,9 @@ function readMarkdownSelection(root: HTMLElement): { text: string; place: null; 
   if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
   if (!root.contains(range.commonAncestorContainer)) return null;
-  const text = selection.toString().trim();
-  const end = Array.from(range.getClientRects()).at(-1);
+  const part = formulaPassageWithin(root);
+  const text = (part?.text ?? selection.toString()).trim();
+  const end = part?.end ?? Array.from(range.getClientRects()).at(-1);
   return text && end ? { text, place: null, end } : null;
 }
 

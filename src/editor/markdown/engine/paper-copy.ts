@@ -7,28 +7,32 @@
  * targets.
  */
 import { getTextBetween, getTextSerializersFromSchema } from "@tiptap/core";
+import type { Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { rawAnchorId } from "./block-anchors";
 import { PartSelection } from "./formula-part/part-selection";
 
+/** `from`–`to` of `doc` as plain text, without the anchor lines, which are not drawn. */
+export function passageText(doc: ProseMirrorNode, schema: Schema, from: number, to: number): string {
+  const textSerializers = getTextSerializersFromSchema(schema);
+  const parts: string[] = [];
+  // Read around each anchor: a serializer that printed nothing for it would still leave its block gap.
+  let start = from;
+  const take = (end: number) => {
+    if (end > start) parts.push(getTextBetween(doc, { from: start, to: end }, { textSerializers }));
+  };
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name !== "latticeRawBlock" || node.attrs.kind !== "anchor" || !rawAnchorId(node)) return true;
+    take(pos);
+    start = pos + node.nodeSize;
+    return false;
+  });
+  take(to);
+  return parts.filter(Boolean).join("\n\n");
+}
+
 export function textWithoutAnchors(view: EditorView): string {
   const { schema, selection } = view.state;
   const doc = selection instanceof PartSelection ? selection.patched(view.state.doc) : view.state.doc;
-  const textSerializers = getTextSerializersFromSchema(schema);
-  const parts: string[] = [];
-  for (const { $from, $to } of selection.ranges) {
-    // Read around each anchor: a serializer that printed nothing for it would still leave its block gap.
-    let from = $from.pos;
-    const take = (to: number) => {
-      if (to > from) parts.push(getTextBetween(doc, { from, to }, { textSerializers }));
-    };
-    doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if (node.type.name !== "latticeRawBlock" || node.attrs.kind !== "anchor" || !rawAnchorId(node)) return true;
-      take(pos);
-      from = pos + node.nodeSize;
-      return false;
-    });
-    take($to.pos);
-  }
-  return parts.filter(Boolean).join("\n\n");
+  return selection.ranges.map(({ $from, $to }) => passageText(doc, schema, $from.pos, $to.pos)).filter(Boolean).join("\n\n");
 }

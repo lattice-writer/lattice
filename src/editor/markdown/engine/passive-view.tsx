@@ -184,19 +184,21 @@ export function PassiveView({ model, props, reading, onActivate }: ViewProps) {
           onLink={follow}
           onPage={openPage}
           onFold={props.listFolds ? () => onActivate(null) : null}
+          onMath={() => onActivate(null)}
         />
       ))}
     </div>
   );
 }
 
-function PassiveChunkView({ chunk, labels, reading, onLink, onPage, onFold }: {
+function PassiveChunkView({ chunk, labels, reading, onLink, onPage, onFold, onMath }: {
   chunk: PassiveChunk;
   labels: boolean;
   reading: () => AnyExtension[];
   onLink: (href: string) => void;
   onPage: (target: string) => void;
   onFold: (() => void) | null;
+  onMath: () => void;
 }) {
   const { nearViewport, viewportRef } = useNearViewport<HTMLElement>();
   const [section, setSection] = useState<HTMLElement | null>(null);
@@ -222,22 +224,23 @@ function PassiveChunkView({ chunk, labels, reading, onLink, onPage, onFold }: {
       data-visual-chunk-first={chunk.first}
       style={nearViewport ? undefined : { minHeight: `${height}px` }}
     >
-      {nearViewport && <ChunkEditor chunk={chunk} labels={labels} reading={reading} onLink={onLink} onPage={onPage} onFold={onFold} />}
+      {nearViewport && <ChunkEditor chunk={chunk} labels={labels} reading={reading} onLink={onLink} onPage={onPage} onFold={onFold} onMath={onMath} />}
     </section>
   );
 }
 
-function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold }: {
+function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold, onMath }: {
   chunk: PassiveChunk;
   labels: boolean;
   reading: () => AnyExtension[];
   onLink: (href: string) => void;
   onPage: (target: string) => void;
   onFold: (() => void) | null;
+  onMath: () => void;
 }) {
-  const handlers = useRef({ onLink, onPage, onFold });
+  const handlers = useRef({ onLink, onPage, onFold, onMath });
   useLayoutEffect(() => {
-    handlers.current = { onLink, onPage, onFold };
+    handlers.current = { onLink, onPage, onFold, onMath };
   });
   const extensions = useMemo(() => [
     ...reading(),
@@ -257,6 +260,12 @@ function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold }: {
         // bullet of an item with nested lists, or the fold keys, hand over to it (list-folds.ts).
         mousedown: (_view, event) => {
           const target = event.target as HTMLElement | null;
+          // Part of a formula is selected in the complete editor, too.
+          if (event.button === 0 && target?.closest?.(".lx-md-math, .lx-md-math-display")) {
+            event.preventDefault();
+            handlers.current.onMath();
+            return true;
+          }
           if (!handlers.current.onFold || target?.tagName !== "LI" || event.button !== 0) return false;
           // The bullet is in the item's margin, left of its first line (right of it in right-to-left text).
           if (!target.querySelector(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) return false;

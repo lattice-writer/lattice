@@ -6,30 +6,39 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
-import { afterEach, describe, expect, it } from "vitest";
+import type { ComponentProps } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "../lattice-visual-editor";
 import type { EditorComment } from "../../../comments/editor-comment-data";
 import { readAt } from "./formula-parts";
-import { selectionBetween } from "./part-selection";
+import { isFormula, selectionBetween, type Point } from "./part-selection";
+import { formulaPassageWithin } from "./selected-passage";
+
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ writeText: vi.fn(async () => {}) }));
 
 const TEXT = "用 dense 拟合 $L = 1.65 + 117.8\\,C^{-0.0966}$ 算的。";
 const TEX = "L = 1.65 + 117.8\\,C^{-0.0966}";
 
-const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
+type Props = ComponentProps<typeof LatticeVisualMarkdownEditor>;
+const comment = (from: number, quote: string): EditorComment => ({ id: "c1", path: "notes.md", from, to: from + quote.length, quote, prefix: "", suffix: "", body: "why", authorId: "u", authorName: "Reader", resolved: false, replies: [], createdAt: "2026-12-30T09:00:00Z", updatedAt: "2026-12-30T09:00:00Z" });
 const field = () => screen.queryByRole("textbox", { name: "Formula" }) as HTMLInputElement | null;
 
-async function open(comments?: EditorComment[]) {
+async function open(given: Partial<ComponentProps<typeof LatticeVisualMarkdownEditor>> = {}) {
   const changes: string[] = [];
   const quoted: string[] = [];
-  render(<LatticeVisualMarkdownEditor text={TEXT} activePath="notes.md" editorComments={comments} onSelectionMarkdown={(value) => quoted.push(value)}
-    onChangeMarkdown={(next) => { changes.push(next); return true; }} onUndo={() => true} onRedo={() => true} />);
-  await waitFor(() => expect(surface().querySelector(".lx-md-math .katex")).not.toBeNull());
-  const { editor } = surface();
+  const view = (text: string) => <LatticeVisualMarkdownEditor activePath="notes.md" onSelectionMarkdown={(value) => quoted.push(value)}
+    onChangeMarkdown={(next) => { changes.push(next); return true; }} onUndo={() => true} onRedo={() => true} {...given} text={text} />;
+  const { rerender } = render(view(given.text ?? TEXT));
+  await waitFor(() => expect(document.querySelector(".ProseMirror .katex")).not.toBeNull());
+  const { editor } = document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor };
+  const surface = () => editor.view.dom;
+  /** The first formula. */
   let position = -1;
   editor.state.doc.descendants((node, offset) => {
-    if (node.type.name === "latticeMath") position = offset;
+    if (position < 0 && isFormula(node)) position = offset;
   });
   const tex = () => String(editor.state.doc.nodeAt(position)?.attrs.tex);
   /** Select from the first `from` symbol to the first `to` symbol, as a drag between them does. */
@@ -47,7 +56,13 @@ async function open(comments?: EditorComment[]) {
     }));
     return data.get("text/plain");
   };
-  return { editor, tex, select, press, clipboard, changes, quoted };
+  /** The end at the `skip`th `char`, for a drag written out. */
+  const inside = (char: string, skip = 0) => {
+    const read = readAt(editor.view, position)!;
+    return { pos: position, inside: { ...read, end: read.reading.ink.filter((ink) => ink.char === char)[skip]!.end! } };
+  };
+  const drag = (anchor: Point, head: Point) => act(() => editor.view.dispatch(editor.state.tr.setSelection(selectionBetween(editor.state.doc, anchor, head))));
+  return { editor, surface, tex, select, inside, drag, press, clipboard, changes, quoted, position: () => position, replace: (text: string) => rerender(view(text)) };
 }
 
 afterEach(cleanup);
@@ -109,9 +124,133 @@ describe("a selected piece of a formula", () => {
     expect(tex()).toBe("L = \\alpha + 117.8\\,C^{-0.0966}");
   });
 
-  it("colors the whole formula for a note on it", async () => {
-    const from = TEXT.indexOf("117.8");
-    await open([{ id: "c1", path: "notes.md", from, to: from + 5, quote: "117.8", prefix: "", suffix: "", body: "why", authorId: "u", authorName: "Reader", resolved: false, replies: [], createdAt: "2026-12-30T09:00:00Z", updatedAt: "2026-12-30T09:00:00Z" }]);
-    await waitFor(() => expect(surface().querySelector(".lx-md-comment .lx-md-math, .lx-md-math.lx-md-comment")).not.toBeNull());
+  // The ask: a note's position and quote are the selected LaTeX; its color covers the whole formula.
+  it("is where a new comment is placed and what it quotes", async () => {
+    const onCreateComment = vi.fn<NonNullable<Props["onCreateComment"]>>((_from, _to, _body, report) => report(null));
+    const { editor, select } = await open({ onCreateComment });
+    act(() => editor.view.focus());
+    select("+", "C");
+    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+    const composer = await screen.findByRole("dialog", { name: "Add comment" });
+    fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "why" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
+    const from = TEXT.indexOf("+ 117.8");
+    expect(onCreateComment).toHaveBeenCalledWith(from, from + "+ 117.8\\,C".length, "why", expect.any(Function), undefined);
+  });
+
+  it.each([
+    ["an inline formula", TEXT, "117.8", ".lx-md-comment .lx-md-math, .lx-md-math.lx-md-comment"],
+    ["a display formula", "前\n\n$$\na+b\n$$\n\n后", "a+b", ".lx-md-math-block.lx-md-comment, .lx-md-comment .lx-md-math-block"],
+  ])("colors %s whole once a note on a piece of it is saved", async (_name, text, quote, colored) => {
+    const from = text.indexOf(quote);
+    await open({ text, editorComments: [comment(from, quote)] });
+    await waitFor(() => expect(document.querySelector(colored)).not.toBeNull());
+  });
+
+  it("can be dragged again after a deletion, and after its undo", async () => {
+    const { select, press, clipboard, replace, changes } = await open();
+    select("−", "0");
+    press("Backspace");
+    // The host owns history: it keeps the change, and its undo hands the old file back.
+    await waitFor(() => expect(changes).toHaveLength(1));
+    select("+", "C");
+    expect(clipboard("copy")).toBe("$+ 117.8\\,C$");
+    replace(changes[0]!);
+    replace(TEXT);
+    await waitFor(() => expect(document.querySelector(".lx-md-math")!.textContent).toContain("−0.0966"));
+    select("+", "C");
+    expect(clipboard("copy")).toBe("$+ 117.8\\,C$");
+  });
+
+  it("is both sides of a drag from the text right before the formula", async () => {
+    const { inside, drag, position, clipboard } = await open();
+    drag({ pos: position() }, inside("L"));
+    expect(clipboard("copy")).toBe("$L$");
+    drag(inside("L"), { pos: position() });
+    expect(clipboard("copy")).toBe("$L$");
+  });
+
+  it("is the whole fraction when a drag from outside stops in its denominator", async () => {
+    const { inside, drag, clipboard } = await open({ text: "前 $\\frac{a}{b}+c$ 后" });
+    drag({ pos: 1 }, inside("b"));
+    expect(clipboard("copy")).toBe("前 $\\frac{a}{b}$");
+  });
+
+  it("stays on a selected formula when a screenshot is pasted", async () => {
+    const onImportAsset = vi.fn(async () => "assets/shot.png");
+    const { editor, select, tex, surface } = await open({ onImportAsset });
+    select("C", "C");
+    fireEvent.paste(surface(), { clipboardData: { files: [new File(["image"], "shot.png", { type: "image/png" })], items: [], types: ["Files"], getData: () => "" } });
+    await waitFor(() => expect(editor.view.dom.querySelector("img")).not.toBeNull());
+    expect(tex()).toBe(TEX);
+  });
+
+  it("is one symbol, not the formula, where what stays spells all", async () => {
+    const { select, press, tex } = await open({ text: "值 $allx$" });
+    select("x", "x");
+    press("Backspace");
+    expect(tex()).toBe("all");
+  });
+
+  it("leaves a display formula written with \\[ \\] as one", async () => {
+    const { select, press, changes } = await open({ text: "\\[ab\\]\n" });
+    select("b", "b");
+    press("Backspace");
+    await waitFor(() => expect(changes.at(-1)).toBe("\\[a\\]\n"));
+  });
+
+  it("is not all of a display formula that an input method composes over, with no line of text beside it", async () => {
+    const { select, tex, surface, editor } = await open({ text: "$$\na+b\n$$\n" });
+    select("a", "a");
+    act(() => void fireEvent.compositionStart(surface()));
+    act(() => void fireEvent.compositionEnd(surface(), { data: "x" }));
+    await waitFor(() => expect(field()).toHaveValue("x+b"));
+    expect(tex()).toBe("a+b");
+    expect(editor.state.doc.childCount).toBe(1);
+  });
+
+  it("keeps both sides of a pasted command apart from the letters around it", async () => {
+    const { select, clipboard } = await open({ text: "值 $xy$" });
+    select("x", "x");
+    clipboard("paste", "\\alpha");
+    await waitFor(() => expect(field()).toHaveValue("\\alpha y"));
+  });
+
+  // The ask: ⇧⌘C gives words only.
+  it("copies as symbols with Shift and Mod, past a formula with nothing in it", async () => {
+    vi.mocked(writeText).mockClear();
+    const { editor, surface } = await open({ text: "值 $a+b$ 和 $c$" });
+    let last = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (node.type.name === "latticeMath") last = offset;
+    });
+    act(() => editor.view.dispatch(editor.state.tr.setNodeMarkup(last, null, { tex: "", source: null })));
+    act(() => void editor.commands.selectAll());
+    act(() => void fireEvent.keyDown(surface(), { key: "c", metaKey: true, shiftKey: true }));
+    expect(writeText).toHaveBeenLastCalledWith("值 a + b 和 ");
+  });
+
+  // The spec's read-only row: the same selection, and a double-click takes the symbol.
+  it("is selected and copied on a read-only page", async () => {
+    const { inside, drag, clipboard } = await open({ editable: false });
+    drag(inside("1"), inside("5"));
+    expect(clipboard("copy")).toBe("$1.65$");
+    expect(formulaPassageWithin(document.body)!.text).toBe("$1.65$");
+  });
+
+  it("is the whole formula where its symbols cannot be matched", async () => {
+    const { editor, position, drag, clipboard } = await open({ text: "值 $\\def\\a{b}\\a c$" });
+    expect(readAt(editor.view, position())).toBeNull();
+    drag({ pos: position(), inside: "whole" }, { pos: position(), inside: "whole" });
+    expect(clipboard("copy")).toBe("$\\def\\a{b}\\a c$");
+  });
+
+  it("opens the complete editor from a formula in a large read-only paper", async () => {
+    const text = [TEXT, ...Array.from({ length: 130 }, (_value, index) => `第 ${index} 段`)].join("\n\n");
+    render(<LatticeVisualMarkdownEditor text={text} activePath="paper.md" editable={false} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+    const passive = await screen.findByRole("document", { name: "Visual Markdown editor" });
+    await waitFor(() => expect(passive.querySelector(".lx-md-math .katex")).not.toBeNull());
+    fireEvent.mouseDown(passive.querySelector(".lx-md-math .katex")!);
+    await waitFor(() => expect(screen.queryByRole("document", { name: "Visual Markdown editor" })).not.toBeInTheDocument());
   });
 });
