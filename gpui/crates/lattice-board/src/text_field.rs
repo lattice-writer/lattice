@@ -48,9 +48,9 @@ actions!(
 
 const CONTEXT: &str = "BoardTextField";
 
-pub fn bind_keys(cx: &mut App) {
+pub fn key_bindings() -> Vec<KeyBinding> {
     let c = Some(CONTEXT);
-    cx.bind_keys([
+    vec![
         KeyBinding::new("backspace", Backspace, c),
         KeyBinding::new("cmd-backspace", DeleteToHome, c),
         KeyBinding::new("delete", Delete, c),
@@ -79,7 +79,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-tab", ShiftTab, c),
         KeyBinding::new("cmd-z", Swallow, c),
         KeyBinding::new("cmd-shift-z", Swallow, c),
-    ]);
+    ]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

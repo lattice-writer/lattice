@@ -31,8 +31,14 @@ pub fn load_fonts(cx: &gpui::App) {
 
 /// Binds the board's keys (with the app's, whenever those are bound again).
 pub fn bind_keys(cx: &mut gpui::App) {
-    board::bind_keys(cx);
-    text_field::bind_keys(cx);
+    cx.bind_keys(key_bindings());
+}
+
+/// The board's keys, apart from the binding so a test can build them.
+pub fn key_bindings() -> Vec<gpui::KeyBinding> {
+    let mut bindings = board::key_bindings();
+    bindings.extend(text_field::key_bindings());
+    bindings
 }
 
 /// The look the board draws in, as the host's theme has it.

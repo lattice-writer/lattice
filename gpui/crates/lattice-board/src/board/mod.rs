@@ -56,7 +56,7 @@ use std::sync::Arc;
 use types::{Element, FileData};
 use viewport::{Canvas, Viewport};
 
-pub use keys::bind_keys;
+pub use keys::key_bindings;
 
 pub enum BoardEvent {
     /// The elements changed (a committed step): save.

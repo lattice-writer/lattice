@@ -178,11 +178,6 @@ pub const BUILD_SHORTCUT_LABEL: &str = "Ctrl+S";
 
 pub fn bind_keys(cx: &mut App) {
     commands::bind_keys(cx);
-    cx.bind_keys([gpui::KeyBinding::new(
-        "secondary-shift-c",
-        crate::pdf::CopyWithoutLatex,
-        Some("PdfView"),
-    )]);
     lattice_board::bind_keys(cx);
 }
 

@@ -79,6 +79,7 @@ pub fn bind_keys(cx: &mut App) {
 
 fn default_bindings() -> Vec<KeyBinding> {
     let mut bindings = vec![
+        KeyBinding::new(m!("shift-c"), crate::pdf::CopyWithoutLatex, Some("PdfView")),
         KeyBinding::new(m!("o"), OpenFolder, beside_vim("!(vim_mode == insert)")),
         // Run (the chip's, for a code file; a document builds). ⌘R is free in
         // Lattice's keymaps and Zed's Vim and Emacs ones; Ctrl+R is not: it
@@ -730,6 +731,17 @@ mod tests {
             resolve_in_editor(fold, PREVIOUS_TAB_KEYS),
             Some(PreviousTab.name())
         );
+    }
+
+    /// `KeyBinding::new` panics on a keystroke it cannot read (GPUI's
+    /// `secondary-` among them), which at startup takes the app down before a
+    /// window opens. Building every list bound then fails here instead.
+    #[test]
+    fn the_keys_bound_at_startup_parse() {
+        default_bindings();
+        crate::terminal::key_bindings();
+        crate::search::quick_open::citation::key_bindings();
+        lattice_board::key_bindings();
     }
 
     #[test]

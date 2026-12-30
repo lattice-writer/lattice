@@ -83,7 +83,7 @@ actions!(
     ]
 );
 
-pub fn bind_keys(cx: &mut App) {
+pub fn key_bindings() -> Vec<KeyBinding> {
     let c = Some("Board && !BoardTextField");
     let m = if cfg!(target_os = "macos") {
         "cmd"
@@ -91,7 +91,7 @@ pub fn bind_keys(cx: &mut App) {
         "ctrl"
     };
     let k = |s: &str| -> &'static str { Box::leak(s.replace("mod", m).into_boxed_str()) };
-    cx.bind_keys([
+    vec![
         KeyBinding::new("escape", Escape, c),
         KeyBinding::new("enter", Enter, c),
         KeyBinding::new(k("mod-enter"), Enter, c),
@@ -176,7 +176,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-down", NavDown, c),
         // in the text editor
         KeyBinding::new(k("mod-enter"), SubmitText, Some("BoardText")),
-    ]);
+    ]
 }
 
 macro_rules! on {
