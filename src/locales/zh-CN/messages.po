@@ -4673,6 +4673,7 @@ msgstr "\\usepackage 这类命令只能写在 {BEGIN_DOCUMENT} 之前。把这�
 #: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
+#: src/editor/markdown/engine/views/annotate-button.tsx
 msgid "Comment"
 msgstr "评论"
 
