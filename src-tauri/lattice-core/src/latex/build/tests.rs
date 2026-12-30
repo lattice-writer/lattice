@@ -587,7 +587,7 @@ fn an_eps_figure_named_from_the_top_reaches_a_subfolder_document() {
         for side in [80, 40] {
             root.write(
                 "figs/figure.eps",
-                &format!(
+                format!(
                     "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
                      10 10 {side} {side} rectfill\nshowpage\n%%EOF\n"
                 ),
