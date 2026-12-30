@@ -271,7 +271,9 @@ here, with the requirement it rests on.
   offers only its properties and delete. Its multi-line field adds lines on
   Enter and commits on Mod-Enter. Both fields also commit when the reader
   clicks away. An edit never changes the kind of formula the author wrote.
-  An edited inline formula (`$…$` or `\(…\)`) is written `$…$`. A formula
+  An edited inline formula (`$…$` or `\(…\)`) is written `$…$`. One left
+  touching the formula before it, where `$…$$…$` would read back as one, is written
+  `\(…\)` (or after a space when its TeX holds its own `\)`). A formula
   shown as display math is saved as display math. That includes a
   whole-paragraph `\[…\]` on one line. When the new TeX still reads back in
   the formula's own delimiters, they are kept: `\[…\]` stays `\[…\]` and

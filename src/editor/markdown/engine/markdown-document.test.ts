@@ -1,6 +1,7 @@
 /** Clean implementation for Lattice; spec: docs/visual-editor-spec.md */
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
+import { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
@@ -416,6 +417,30 @@ describe("syntax next to an edit (spec R-RT-12)", () => {
     const first = doc.child(0);
     const edited = first.copy(first.content.addToStart(schema.text("Updated ")));
     expect(serializeMarkdown(doc.copy(doc.content.replaceChild(0, edited)), baseline).text).toBe(`Updated ${text}`);
+  });
+});
+
+describe("formulas left touching by a deletion", () => {
+  const formulas = (doc: PmNode) => doc.child(0).children.map((node) => [node.type.name, node.attrs.tex]);
+
+  it.each([
+    ["$ab$ and $cd$\n", "$ab$\\(cd\\)\n"],
+    ["$a$ and $b$ and $c$\n", "$a$\\(b\\)$c$\n"],
+    ["$$ab$$ and $cd$\n", "$$ab$$\\(cd\\)\n"],
+    ["\\(ab\\) and $cd$\n", "\\(ab\\)$cd$\n"],
+    ["$ab$ and $\\text{\\(x\\)}$\n", "$ab$ $\\text{\\(x\\)}$\n"],
+  ])("reads back the same formulas after the words between go: %j", (text, expected) => {
+    const { doc, baseline } = open(text);
+    const transform = new Transform(doc);
+    const between: [number, number][] = [];
+    doc.child(0).forEach((node, offset) => {
+      if (node.isText) between.push([offset + 1, offset + 1 + node.nodeSize]);
+    });
+    for (const [from, to] of between.reverse()) transform.delete(from, to);
+    const written = serializeMarkdown(transform.doc, baseline);
+    expect(written.text).toBe(expected);
+    const tex = (nodes: PmNode) => formulas(nodes).filter(([type]) => type === "latticeMath");
+    expect(tex(open(written.text).doc)).toEqual(tex(doc));
   });
 });
 

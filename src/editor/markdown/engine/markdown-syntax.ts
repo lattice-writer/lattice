@@ -335,7 +335,15 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     },
     inlineMath(node, parent, state, info) {
       const source = styleOf(node)?.source;
-      return literal && source ? source : stock.inlineMath!(node, parent, state, info);
+      const written = literal && source ? source : stock.inlineMath!(node, parent, state, info);
+      // Dollars that touch the formula before make one run, which closes neither: `$ab$$cd$` reads back as the
+      // single formula `ab$$cd`. `\(…\)` keeps both and adds no text. TeX holding its own `\)` would end that
+      // early, so it is set off by a space instead.
+      const siblings = (parent as Parent | undefined)?.children as readonly unknown[] | undefined;
+      const previous = siblings?.[siblings.indexOf(node) - 1] as { type: string } | undefined;
+      if (previous?.type !== "inlineMath" || info.before !== "$" || !written.startsWith("$")) return written;
+      const tex = (node as unknown as { value: string }).value;
+      return /(?<!\\)(?:\\\\)*\\\)/.test(tex) ? ` ${written}` : `\\(${tex}\\)`;
     },
     math(node, parent, state, info) {
       const source = styleOf(node)?.source;
