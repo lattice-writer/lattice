@@ -194,7 +194,7 @@ mod tests {
             read("ABCDEF+CMEX10", &[0, 1, 13, 16, 19, 20, 26]),
             "()‖()[{"
         );
-        assert_eq!(read("CMEX10", &[b'"', b'#', b'X', b'p']), "[]∑√");
+        assert_eq!(read("CMEX10", b"\"#Xp"), "[]∑√");
         assert_eq!(read("CMSY10", &[0, b'0', b'k', b'!', b'6']), "−′‖→\u{338}");
     }
 
