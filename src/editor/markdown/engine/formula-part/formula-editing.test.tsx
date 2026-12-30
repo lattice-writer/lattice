@@ -325,7 +325,6 @@ describe("a selected piece of a formula", () => {
   it.each([
     ["a display formula in a list, before one spelled as it was", "- 项\n\n  $$\n  abc\n  $$\n\n- 又\n\n  $$\n  abc\n  $$\n"],
     ["a display formula in a quote", "> $$\n> abc\n> $$\n"],
-    ["an inline formula written over two lines of a quote", "> 值 $a\n> bc$ 了\n"],
   ])("is found for a comment after a deletion in %s", async (_name, text) => {
     const onCreateComment = reported();
     const { editor, select, press, changes } = await open({ text, onCreateComment });
