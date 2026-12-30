@@ -123,7 +123,6 @@ const UNTRANSLATED: Record<string, string> = {
   "flashtex_preview/": "the developer-only FlashTeX preview never shows its errors; it falls back to the normal build",
   "ipc/flashtex_preview.rs": "the developer-only FlashTeX preview never shows its errors; it falls back to the normal build",
   "linux_release_notice.rs": "background release checks discard errors and retry silently",
-  "project/agent_folder.rs": "the native app offers only folders above the project it may give the Agent, so no person reaches these",
   "research_env.rs": "the research environment answers the agent, never the interface",
   // The MCP host's write tool (lattice#1454): the answer goes to the CLI's model, which reads it and tries another way; the interface never shows it.
   "project/write.rs": "answers the MCP host's write_file tool; the CLI's model reads it, never the interface",
