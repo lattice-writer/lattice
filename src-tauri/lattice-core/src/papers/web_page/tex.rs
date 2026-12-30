@@ -5,8 +5,8 @@ use super::{config::balanced, regex, squash, text::escape, Converter};
 /// The environments MathJax numbers; their starred forms are not among them.
 const NUMBERED: [&str; 6] = ["equation", "align", "gather", "multline", "eqnarray", "alignat"];
 
-/// Tags naming tags are followed this far.
-const DEEPEST_TAG: usize = 4;
+/// No tag a reference repeats is longer than this, in characters.
+const LONGEST_TAG: usize = 200;
 
 /// What a reference to an equation shows.
 pub(super) enum Label {
@@ -24,36 +24,47 @@ pub(super) struct Held {
     typed: String,
 }
 
-impl Label {
-    fn shown(&self, bracketed: bool, in_formula: bool) -> String {
-        let wrap = |text: &str| match bracketed {
-            true => format!("({text})"),
-            false => text.to_string(),
-        };
-        match self {
-            Label::Number(number) => wrap(&number.to_string()),
-            // A tag is words, which a formula would set as italic letters and
-            // minus signs.
-            Label::Tag(tag) if in_formula => format!("\\text{{{}}}", without_dollars(&wrap(tag))),
-            // Its own `$…$` stay formulas; the rest is the page's text.
-            Label::Tag(tag) => {
-                let parts: Vec<&str> = tag.split('$').collect();
-                let paired = parts.len() % 2 == 1;
-                let written: Vec<String> = match paired {
-                    true => parts
-                        .iter()
-                        .enumerate()
-                        .map(|(at, part)| match at % 2 {
-                            0 => escape(part, Some('(')),
-                            _ => part.to_string(),
-                        })
-                        .collect(),
-                    false => vec![escape(tag, Some('('))],
-                };
-                wrap(&written.join("$"))
-            }
-        }
+/// A tag written where a reference names it.
+fn written_tag(tag: &str, bracketed: bool, in_formula: bool) -> String {
+    // A tag is words, which a formula would set as italic letters and minus
+    // signs.
+    if in_formula {
+        return format!("\\text{{{}}}", without_dollars(&wrapped(tag, bracketed)));
     }
+    // Its own `$…$` stay formulas; the rest is the page's text.
+    let parts: Vec<&str> = tag.split('$').collect();
+    let paired = parts.len() % 2 == 1;
+    let written: Vec<String> = match paired {
+        true => parts
+            .iter()
+            .enumerate()
+            .map(|(at, part)| match at % 2 {
+                0 => escape(part, Some('(')),
+                _ => part.to_string(),
+            })
+            .collect(),
+        false => vec![escape(tag, Some('('))],
+    };
+    wrapped(&written.join("$"), bracketed)
+}
+
+fn wrapped(text: &str, bracketed: bool) -> String {
+    match bracketed {
+        true => format!("({text})"),
+        false => text.to_string(),
+    }
+}
+
+/// `text` with each held reference written by `write`.
+fn replace_held(text: &str, held: &[Held], write: impl Fn(&Held) -> String) -> String {
+    regex!("\u{3}([0-9]+)\u{3}")
+        .replace_all(text, |found: &regex::Captures| {
+            match found[1].parse::<usize>().ok().and_then(|at| held.get(at)) {
+                Some(held) => write(held),
+                None => found[0].to_string(),
+            }
+        })
+        .into_owned()
 }
 
 impl Converter {
@@ -159,16 +170,12 @@ impl Converter {
         }
         regex!(r"\\(eq)?ref\{([^}]+)\}")
             .replace_all(text, |found: &regex::Captures| {
-                let typed = match in_formula {
-                    true => found[0].to_string(),
-                    false => escape(&found[0], None),
-                };
                 let mut held = self.held.borrow_mut();
                 held.push(Held {
                     bracketed: found.get(1).is_some(),
                     in_formula,
                     label: found[2].to_string(),
-                    typed,
+                    typed: found[0].to_string(),
                 });
                 format!("\u{3}{}\u{3}", held.len() - 1)
             })
@@ -176,29 +183,32 @@ impl Converter {
     }
 
     /// The held references as the numbers or tags their equations were given.
+    /// A reference inside a tag shows only the other equation's number, and a
+    /// long tag is not repeated, so tags naming tags cannot grow without end.
     pub(super) fn fill_references(&self, body: &str) -> String {
-        self.fill(body, None, 0)
-    }
-
-    /// An author's tag may itself refer to an equation, and is then filled for
-    /// the place the tag is named in; one that names itself stops at `depth`.
-    fn fill(&self, text: &str, place: Option<bool>, depth: usize) -> String {
         let (held, labels) = (self.held.borrow(), self.labels.borrow());
-        regex!("\u{3}([0-9]+)\u{3}")
-            .replace_all(text, |found: &regex::Captures| {
-                let Some(held) = found[1].parse::<usize>().ok().and_then(|at| held.get(at)) else {
-                    return found[0].to_string();
-                };
-                let in_formula = place.unwrap_or(held.in_formula);
-                match labels.get(&held.label) {
-                    Some(label) if depth < DEEPEST_TAG => {
-                        let shown = label.shown(held.bracketed, in_formula);
-                        self.fill(&shown, Some(in_formula), depth + 1)
-                    }
-                    _ => held.typed.clone(),
+        replace_held(body, &held, |reference| {
+            let written = match labels.get(&reference.label) {
+                Some(Label::Number(number)) => {
+                    Some(wrapped(&number.to_string(), reference.bracketed))
                 }
+                Some(Label::Tag(tag)) => {
+                    let tag = replace_held(tag, &held, |inner| match labels.get(&inner.label) {
+                        Some(Label::Number(number)) => {
+                            wrapped(&number.to_string(), inner.bracketed)
+                        }
+                        _ => inner.typed.clone(),
+                    });
+                    (tag.chars().count() <= LONGEST_TAG)
+                        .then(|| written_tag(&tag, reference.bracketed, reference.in_formula))
+                }
+                None => None,
+            };
+            written.unwrap_or_else(|| match reference.in_formula {
+                true => reference.typed.clone(),
+                false => escape(&reference.typed, None),
             })
-            .into_owned()
+        })
     }
 }
 

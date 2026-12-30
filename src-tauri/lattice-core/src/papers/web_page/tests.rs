@@ -343,3 +343,28 @@ x = 3
     assert!(body.starts_with("By (1$'$), $\\text{(1\\('\\))}$ and ("), "{body}");
     assert!(!body.contains('\u{3}'), "{body}");
 }
+
+/// A hostile page: a tag that names itself many times, and one naming a label
+/// that is not there.
+#[test]
+fn a_tag_naming_itself_or_nothing_stays_small_and_escaped() {
+    let again = r"\ref{a}".repeat(50);
+    let equations = format!(
+        r"\[\begin{{equation}}
+\tag{{{again}}}
+\label{{a}}
+x = 1
+\end{{equation}}\]\[\begin{{equation}}
+\tag{{\ref{{&lt;b&gt;}}}}
+\label{{lost}}
+x = 2
+\end{{equation}}\]"
+    );
+    let body = read(
+        FLOW_HEAD,
+        &format!(r"<p>By \eqref{{a}}, \eqref{{a}} and \eqref{{lost}}.</p>{equations}"),
+    );
+    assert!(body.len() < 4000, "{}", body.len());
+    let sentence = body.lines().next().unwrap();
+    assert!(sentence.contains(r"\<b>") && !sentence.contains("{<b>"), "{sentence}");
+}
