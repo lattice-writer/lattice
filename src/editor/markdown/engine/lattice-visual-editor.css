@@ -246,7 +246,7 @@
 /* A link out of the page takes the accent. In-page targets, citations, wiki links and footnote marks keep their own look;
    :where() keeps this at the base rule's weight, so their own rules still win. */
 .lx-md-editor .lx-md-surface a:where([href]:not([href^="#"], .lx-md-citation, .lx-md-wiki-link, .lx-md-footnote-ref-link, .lx-md-footnote-backref)) {
-  color: var(--accent);
+  color: var(--control-active);
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
 }
 /* A saved paper links its own figures and references by their full arXiv address. */
