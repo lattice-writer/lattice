@@ -316,24 +316,31 @@ here, with the requirement it rests on.
   changes reconcile silently, as required. A dropped component such as Embed
   may show an unsafe URL as source text, but never gives it to the DOM as a
   link or source (R-BLK-18).
-- **An HTML block that is one `<iframe>` (R-BLK-3, R-BLK-16).** A new width or
-  height goes into the iframe's own `width` and `height`, attributes or
-  declarations in its `style`, in pixels, or `100%` for a box as wide as its
-  line, and every other byte stays. A side bar changes the width alone and the
-  bottom bar the height alone. The block is one `<iframe>` and nothing else; a
-  `min-` or `max-` size in its `style` other than `100%` leaves it without bars.
-- **A project `.html` page in such a block (R-BLK-16).** It is fitted to its
-  content (`views/fitted-page.tsx`), and opening a file writes nothing. Its
-  width is the smallest of the written width, the content's width and the line;
-  content over 94% of the line takes the line. Its height follows the content,
-  so the written height is only for readers that do not measure. A page as
-  tall as its window, or taller than 1600 px, is drawn at the written height,
-  keeps the bottom bar, and fades at its lower edge while there is more below.
-  A page too wide to wrap is drawn smaller, down to 40%. No scrollbar is drawn.
-  A double-click on a side bar writes `width="100%"`, which fits the page
-  again. A box narrower than the line has Align left, center and right, written
-  as an image's `align`, centered being no attribute. Any other address cannot
-  be measured and keeps the written size.
+- **An HTML block that is one `<iframe>` (R-BLK-3, R-BLK-16).**
+  The page is laid out at a width in its own pixels and drawn whole at a scale (`views/fit-box.ts`), so its words, lines and pictures grow and shrink together and the height follows.
+  A side bar changes the scale and never lays the page out again: down to 40% of the page's own width, but no narrower than 160 px or the page itself, and up to the line, past the page's own width.
+  A page nobody has resized is drawn at the note's text size over 14 px, the default one, or at the line where that is less.
+  Changing the text size in Settings changes it in an open note at once and writes nothing; a page resized by hand keeps its size.
+  A side bar writes two things in the iframe, and every other byte stays.
+  Its own `width`, an attribute or a declaration in its `style`, takes the width drawn, in pixels, or `100%` for a box as wide as its line; `data-page-width` takes the width the page was laid out at, in its own pixels, and the scale is the one over the other.
+  Without `data-page-width` a page was not resized by hand: a `width` alone, from an author or an older file, says only how wide the page may be laid out.
+  A written `height` is always in the page's own pixels, and the bottom bar, where there is one, changes it alone.
+  A double-click on a side bar takes `data-page-width` out.
+  The block is one `<iframe>` and nothing else; a `min-` or `max-` size in its `style` other than `100%` leaves it without bars.
+- **A project `.html` page in such a block (R-BLK-16).**
+  It is fitted to its content (`views/page-box.tsx`), and opening a file writes nothing.
+  Until it is resized it is laid out at the smallest of the written width, the content's width and the line; content over 94% of the line takes the line.
+  Its height follows the content, so the written height, which a side bar writes too, is only for readers that do not measure.
+  A page as tall as its window, or taller than 1600 px, is drawn at the written height, keeps the bottom bar, and fades at its lower edge while there is more below.
+  A page too wide to wrap is drawn smaller, down to 40%.
+  No scrollbar is drawn.
+  A double-click on a side bar also writes `width="100%"`, which fits the page again.
+  A box narrower than the line has Align left, center and right, written as an image's `align`, centered being no attribute.
+  Any other address cannot be measured: it is laid out at the written size and always has the bottom bar, and a double-click gives it back the width it was laid out at.
+- **HTML that runs beside other markup (R-BLK-16).** A block with a script, or
+  an `<iframe>` beside other markup, takes the whole line and is scaled inside
+  it as a page nobody has resized. It has no bars, since its source has no
+  place for a size.
 - **The ground under a page (R-BLK-16).** A page on a white or near-white
   ground, or none, is multiplied onto the note's ground, with 8 px of padding
   in place of its body's margin; in the dark theme it is inverted with its hues
@@ -1310,6 +1317,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1532 "round-t
 **R-FMT-9: HTML preview fence meta `[DROP→RAW]`.** The slash HTML item writes an
 ` ```html preview ` fence with starter content ("Hello, world!"). Resizing its preview writes
 `w=<n>px` and never `h=`. Alignment writes `align=right` (unquoted).
+*Now:* a rendered `html` fence is fitted and resized as a project page is (R-BLK-16), its size in the info string: `w=<n>px` is the width drawn, left out at the whole line, and `page=<n>px` the width the page was laid out at, there only once it was resized by hand.
+A double-click on a side bar takes both out.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1829 "inserts … HTML starters as sandboxed preview code blocks"`.
 *New engine:* the live preview is dropped. The meta tokens (`preview`, `w=`, `h=`, `align=`,
 `title=`) must still round-trip byte-exact as part of the info string.
@@ -1484,6 +1493,7 @@ Only that shape, every cell with a percentage width, is read as one; any other t
 - The same thin line as between pictures stands between two columns, from the top of the tallest to its bottom.
   Dragging it, or the arrow keys with it focused, shares the width between those two only, none under 15; a double click evens them.
   While it is dragged both widths show in percent, and "Same width" where it snaps level.
+  An embedded page or a rendered `html` fence in one of them is scaled with its column where it would otherwise be laid out again, and the size that keeps it so goes into its source (R-BLK-16) in the same undo step.
 - Every move, and every resize, is one undo step. A read-only view and a printed or exported page draw the columns side by side without the line.
 
 **R-BLK-3a: Pictures and pages side by side.**
@@ -1491,7 +1501,7 @@ A block that is two to four `<img>` or `<iframe>` tags, each with a percentage `
 It is read wherever HTML may stand, on one line or several, in a `<p>` or `<div>` wrapper, and whatever its widths add up to; drawing it changes no byte.
 Lattice writes one line with one space between the tags and whole widths that add up to 100 less 2 for each space, none under 15, so the same file lines up on GitHub.
 A row that opens with a picture and holds a tag written over several lines is wrapped in `<p>`.
-A project page in a row is as wide as its share or its content, whichever is less, and as tall as its content; a page without a height of its own keeps the bottom bar.
+A project page in a row is scaled with the note's text as one on its own is, up to its share, and as tall as its content; a page without a height of its own keeps the bottom bar.
 - Dragging a picture, or a page by its "HTML" tag, to the left or right edge of another draws an upright drop line, and the release puts the two in one row, or adds it to that row.
   A fifth does not fit; a linked picture and anything beside a picture in a table cell cannot join.
   A picture in a table cell can be dragged out of it into a row.
@@ -1504,6 +1514,7 @@ A project page in a row is as wide as its share or its content, whichever is les
   A row left with one item stops being a row.
 - A thin line as tall as the row stands between two items.
   Dragging it shares the width between those two only, showing both percentages; near the place where they are level it snaps there, and a double click returns to it.
+  A page beside it is scaled with its share, as a picture is, and `data-page-width` (R-BLK-16) is then its share over that scale; the double click takes it out, so the page fits itself again.
   In a row whose widths do not fill the line, or with one under 15, the first resize brings the whole row to fit in proportion; drawing it writes nothing.
 - A picture in a row has its properties button and no alignment or resize bars; a page keeps its bottom resize bar, which changes its height.
   Where no item has an "Edit HTML" button (pictures alone, or a read-only view), the row has one.
@@ -1513,7 +1524,7 @@ A project page in a row is as wide as its share or its content, whichever is les
 - A drag given up because the document changed under it moves nothing.
 - With ⌥ held at the release (R-CHR-5) the source stays and a copy joins a row, lands in another place of its own or stands alone; a row of four takes no copy.
 - Each drop, drag of a line and resize is one undo step.
-- Only `width` changes in an item's source when it is resized or moved.
+- Only `width`, and in a page `data-page-width`, changes in an item's source when it is resized or moved; a page that joins or leaves a row fits itself again.
 
 **R-BLK-4: Display math `[KEEP]`.** `$$\n…\n$$` and multi-line `\[\n…\n\]` render as KaTeX
 display blocks. A display block is an atomic block: selecting it shows properties and delete
@@ -2231,7 +2242,7 @@ Cite: `src/editor/markdown/visual-markdown-editor.test.tsx:2478,2455,1774,1801,2
 **11.6 Code fences with metadata (E/T).**
 - Backtick and tilde fences, of 3 or more characters, with open and close lengths preserved.
 - The info string is `<lang>` then optional tokens: `title="…"`, and for previews `preview`,
-  `w=<n>px`, `h=<n>px` and unquoted `align=<left|center|right>`.
+  `w=<n>px`, `page=<n>px`, `h=<n>px` and unquoted `align=<left|center|right>`.
 - Language casing is preserved (`MerMaid`).
 ```json
 "```python title=\"Scaled dot-product attention in NumPy\"\n…\n```"

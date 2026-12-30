@@ -8,6 +8,8 @@ export const HTML_PREVIEW_SET_SCROLL_TOP = "lattice:html-preview-set-scroll-top"
 export const HTML_PREVIEW_SET_ZOOM = "lattice:html-preview-set-zoom";
 /** A frame's report of its page's size and ground, and the app's theme and line width going back. */
 export const HTML_EMBED_FIT = "lattice:html-embed-fit";
+/** On an iframe in a note: how wide its page was laid out, in the page's own pixels, when the reader resized it. */
+export const EMBED_PAGE_WIDTH = "data-page-width";
 /** The room left around an embedded page's content, in CSS pixels. */
 const HTML_EMBED_PADDING = 8;
 
@@ -151,6 +153,7 @@ export function buildPreviewDocument(
     const frame = document.querySelector("iframe")!;
     frame.removeAttribute("width");
     frame.removeAttribute("height");
+    frame.removeAttribute(EMBED_PAGE_WIDTH);
     // Written over its own style, which would beat a stylesheet and could place it anywhere.
     Object.assign(frame.style, { position: "fixed", inset: "0", width: "100%", height: "100%", margin: "0", boxSizing: "border-box" });
   }

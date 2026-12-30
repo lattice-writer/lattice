@@ -30,17 +30,23 @@ Deleting a document from the tree runs the same check for its images, and its co
 A format the project does not keep (TIFF, GIF, HEIC, SVG) is saved as a PNG, a clipboard that holds words besides its image (cells from a spreadsheet, a page from Word) pastes as words, and a save the owner refuses shows its reason in a toast.
 An image without a width in the file (a pasted or dropped one, or `![](…)`) is drawn at its own size but no taller than 70% of the page's height (`--lx-md-image-max-height` in `lattice-visual-blocks.css`; the page is its own web view, so that is the visible height of the editor), narrowed to keep its proportions, so a tall screenshot stays in view with both its resize bars in reach.
 Hovering an image shows a bar on its left and right edges, in the accent with a ring of the raised surface so it stands out on a light or dark image, widening under the pointer and while it is dragged; dragging one resizes the image as in Notion, both sides at once for a centered image, up to the width of the line it is on (a list item's or a quote's is narrower than the page), and the width is written into the file as `<img src="…" width={N} />`, after which the image is drawn at that width.
-A project `.html` page that an HTML block's one `<iframe>` embeds is fitted to its content, in a file written before too and without changing it (`views/fitted-page.tsx`, both apps): as wide as the least of the written width, the content and the line, and as tall as the content, with no scrollbar.
+A project `.html` page that an HTML block's one `<iframe>` embeds is fitted to its content, in a file written before too and without changing it (`views/fitted-page.tsx`, `views/page-box.tsx`, both apps): laid out as wide as the least of the written width, the content and the line, and as tall as the content, with no scrollbar.
+It is then drawn whole at a scale (`views/fit-box.ts`), a CSS transform on the frame, so its words, lines and pictures keep their proportions and the pointer lands where the page is drawn.
+Until it is resized the scale is the prose font size over the default 14 px, up to the line, and follows Settings in an open note without writing the file; an exported PDF takes its own prose font size (`views/page-line.ts`).
 A page too wide to wrap is drawn smaller, down to 40%; one as tall as its window, or taller than 1600 px, keeps the written height and a bar on its bottom edge, and fades there while there is more below.
-A side bar (`views/edge-resize.tsx`) changes the width alone, the page wraps to it and the height follows; a double-click writes `width="100%"`, which fits it again.
+A side bar (`views/edge-resize.tsx`) changes the scale, down to 40% of the page's own width (160 px at the least) and up to the line, and the height follows; the page does not wrap again.
+The file then holds the width drawn in `width` and the width the page was laid out at, in its own pixels, in `data-page-width`, which is what marks a page resized by hand; a note with a written `width` alone shows as one nobody has resized.
+A double-click takes `data-page-width` out and writes `width="100%"`, which fits the page again.
 A box narrower than its line has Align left, center and right beside its Edit HTML button, written as an image's `align`.
 A page on a white ground, or none, lies on the note's own ground with 8 px around its content; in the dark theme it is inverted with its hues kept, its pictures inverted back, while a colored ground stays as written and a PDF keeps white paper.
-The same ground rule holds for a ```` ```html ```` preview.
-Any other iframe address cannot be measured: it is drawn at the size its source gives it, a side bar changing the width and the bottom bar the height.
+The same ground rule and the same scaling hold for a ```` ```html ```` preview, whose size is `w=<n>px` and `page=<n>px` in its info string.
+In a row, and in columns, dragging the line between two scales the pages beside it with their share and writes the same mark.
+WebKit draws a page that has a layer of its own at its own size and stretches it, so a page that scrolls in its box, or draws on a `<canvas>`, is a little soft when enlarged; `html-fit-bridge.js` therefore gives a page its layer hint only once it has scrolled.
+Any other iframe address cannot be measured: it is laid out at the size its source gives it and scaled the same way (`views/sized-frame.tsx`), its bottom bar changing the height.
 The page keeps running through every drag.
-The new size replaces the iframe's own `width` and `height` wherever its author wrote them, as attributes or in its `style` (`iframe-source.ts`), and no other byte: in pixels, or `width="100%"` once it is as wide as its line.
+The new size replaces the iframe's own `width` and `height` wherever its author wrote them, as attributes or in its `style` (`iframe-source.ts`), and `data-page-width`, and no other byte: in pixels, or `width="100%"` once it is as wide as its line.
 The pixels are plain HTML (`width="480"`), never the `width={480}` an image takes, which a browser does not read on an iframe.
-An iframe beside other markup in its block, or whose style sets a minimum or maximum size, has no bars and is drawn as before.
+An iframe beside other markup in its block, or whose style sets a minimum or maximum size, has no bars; its block takes the line and is scaled with the text inside it.
 After any of these drags ⌘Z takes the resize back, wherever the focus was, and the block stays drawn.
 A click on an image opens it larger over the page, on the page's own ground, and a click on it or around it, its close button (a cross in the top right corner), Escape or a scroll closes it; the zoom's stylesheet comes with the image view (`views/image-view.tsx`), so this page has it as the Tauri app does.
 

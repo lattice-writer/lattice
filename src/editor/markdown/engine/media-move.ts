@@ -26,12 +26,12 @@ export type RatioOf = (place: MediaPlace) => number | null;
 
 const rowAt = (node: PmNode | null): MediaRow | null => (node?.type.name === "latticeRawBlock" && node.attrs.kind === "html" ? parseRow(node.textContent) : null);
 
-/** A raw block that is one closed iframe, which can stand in a row's line. */
+/** A raw block that is one closed iframe, which can stand in a row's line; there the page sizes itself to its share. */
 function frameSource(node: PmNode): string | null {
   if (node.type.name !== "latticeRawBlock" || node.attrs.kind !== "html") return null;
   const source = node.textContent.trim();
   // A blank line would end the row's block in the middle of the tag.
-  return iframeSize(source) && /<\/iframe\s*>$/i.test(source) && !/\n[ \t]*\n/.test(source) ? source : null;
+  return iframeSize(source) && /<\/iframe\s*>$/i.test(source) && !/\n[ \t]*\n/.test(source) ? resizeIframe(source, { pageWidth: null }) : null;
 }
 
 /**
@@ -73,9 +73,9 @@ export function mediaAt(doc: PmNode, place: MediaPlace): Media | null {
 
 const rawRow = (state: EditorState, source: string) => state.schema.nodes.latticeRawBlock!.create({ kind: "html" }, state.schema.text(source));
 
-/** An item on its own: a picture at its own size, a page across the line. */
+/** An item on its own: a picture and a page at their own size, no wider than the line. */
 export function standalone(state: EditorState, media: Media): PmNode {
-  if (media.tag === "iframe") return rawRow(state, resizeIframe(media.source, { width: "100%" }));
+  if (media.tag === "iframe") return rawRow(state, resizeIframe(media.source, { width: "100%", pageWidth: null }));
   const tag = new DOMParser().parseFromString(media.source, "text/html").body.firstElementChild!;
   const image = state.schema.nodes.image!.create({ src: tag.getAttribute("src"), alt: tag.getAttribute("alt") || null, title: tag.getAttribute("title") });
   return state.schema.nodes.paragraph!.create(null, image);

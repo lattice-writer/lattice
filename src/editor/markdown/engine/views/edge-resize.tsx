@@ -8,13 +8,14 @@
 /* eslint-disable react-refresh/only-export-components -- the drag and the bars that start it belong together */
 import { useReducer, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { Editor } from "@tiptap/react";
+import { flushPendingEdit } from "../host-history";
 import { leaveRestingSource } from "../resting-source";
 import "./edge-resize.css";
 
 type ResizeEdge = "left" | "right" | "bottom";
 
-/** A size in whole CSS pixels, and the edge it is dragged by; `fullLine` once the box is as wide as its line allows. */
-type DraggedSize = { edge: ResizeEdge; width: number; height: number; fullLine: boolean };
+/** A size in whole CSS pixels, the edge it is dragged by and the width it started from; `fullLine` once the box is as wide as its line. */
+type DraggedSize = { edge: ResizeEdge; width: number; height: number; from: number; fullLine: boolean };
 
 const MIN_HEIGHT = 48;
 
@@ -38,6 +39,14 @@ export function takeFocus(editor: Editor) {
   if (editor.view.hasFocus()) return;
   leaveRestingSource(editor.view);
   editor.view.focus();
+}
+
+/** Publish a finished gesture on its own, so one undo takes back just it; `write` says whether it went in. */
+export function commitGesture(editor: Editor, write: () => boolean): void {
+  flushPendingEdit(editor);
+  if (!write()) return;
+  flushPendingEdit(editor);
+  takeFocus(editor);
 }
 
 /**
@@ -68,17 +77,13 @@ export function followResize(event: ReactPointerEvent<HTMLElement>, axis: "width
 
 /**
  * The size `box` is being dragged to (null when it is not), and the press that
- * starts a drag. A side edge scales the height with the width, unless the
- * content wraps to whatever width it has (`reflows`), when it changes the width
- * alone; the bottom edge changes the height alone.
+ * starts a drag. A side edge scales the height with the width; the bottom edge
+ * changes the height alone.
  */
-export function useEdgeResize({ editor, box, minWidth, maxWidth = Number.POSITIVE_INFINITY, centered, reflows = false, onResize }: {
+export function useEdgeResize({ editor, box, minWidth, centered, onResize }: {
   editor: Editor;
   box: RefObject<HTMLElement | null>;
   minWidth: number;
-  /** The widest the content is, where that is less than the line. */
-  maxWidth?: number;
-  reflows?: boolean;
   /** A centered box grows at both sides at once, so the edge stays under the pointer. */
   centered: boolean;
   onResize: (size: DraggedSize) => void;
@@ -89,13 +94,13 @@ export function useEdgeResize({ editor, box, minWidth, maxWidth = Number.POSITIV
     if (!element || event.button !== 0) return;
     const { clientX: startX, clientY: startY } = event;
     const start = element.getBoundingClientRect();
-    const available = Math.min(maxWidth, lineWidth(element));
+    const available = lineWidth(element);
     let latest: DraggedSize | null = null;
     followResize(event, edge === "bottom" ? "height" : "width", (moveEvent) => {
       const outward = (moveEvent.clientX - startX) * (edge === "left" ? -1 : 1) * (centered ? 2 : 1);
       const width = edge === "bottom" ? start.width : Math.min(available, Math.max(minWidth, start.width + outward));
-      const height = edge === "bottom" ? start.height + moveEvent.clientY - startY : reflows ? start.height : start.height * (width / start.width);
-      latest = { edge, width: Math.round(width), height: Math.round(Math.max(MIN_HEIGHT, height)), fullLine: width >= available };
+      const height = edge === "bottom" ? start.height + moveEvent.clientY - startY : start.height * (width / start.width);
+      latest = { edge, width: Math.round(width), height: Math.round(Math.max(MIN_HEIGHT, height)), from: start.width, fullLine: width >= available };
       setDragged(latest);
     }, (released) => {
       setDragged(null);

@@ -59,6 +59,24 @@ describe("blocks side by side", () => {
     expect(screen.getAllByRole("separator", { name: "Resize the two beside this line" })).toHaveLength(1);
   });
 
+  // The captain on an embedded page: "我觉得缩放肯定是等比例缩放，不应该允许只进行横轴的缩放", in a column too.
+  it("scales the page in a column with it, both widths and the page's size one change", async () => {
+    // jsdom lays nothing out: a page's line is its column, whose share of the row's 400 px the frame's variables say.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      const frame = this.classList.contains("lx-md-fit") ? this.closest<HTMLElement>(".lx-md-columns-frame") : null;
+      return frame ? 4 * Number(frame.style.getPropertyValue("--lx-col-2")) : 400;
+    });
+    const page = '<iframe src="p.html" width="100%" height="140"></iframe>';
+    const onChange = renderEditor(rowOf("left", page));
+    await waitFor(() => expect(surface().querySelectorAll(".lx-md-iframe")).toHaveLength(1));
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    setRect(surface().querySelector(".lx-md-columns")!, new DOMRect(100, 100, 400, 100));
+    drag(screen.getByRole("separator", { name: "Resize the two beside this line" }), [300, 150], [341, 150]);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    // 41 of 400 px is ten hundredths of the line.
+    expect(onChange.mock.lastCall![0]).toBe(rowOf("left", page.replace("></iframe>", ' data-page-width="196"></iframe>')).replace('"49%"', '"59%"').replace('"49%"', '"39%"'));
+  });
+
   // The approved plan: a list's first item "只能拖数字或圆点" (or its box), up and down within its list.
   it("reorders a list by a task's box without standing the item beside the list", async () => {
     const onChange = renderEditor("- [ ] one\n- [ ] two");

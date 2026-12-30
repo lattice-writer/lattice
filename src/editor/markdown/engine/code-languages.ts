@@ -107,6 +107,7 @@ export function rendersHtml(attrs: { language?: unknown; fence?: unknown; closeF
 
 const TITLE = /(^|\s)title=(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))/;
 const WIDTH = /(^|\s)w=(\d+)px(?=\s|$)/;
+const PAGE = /(^|\s)page=(\d+)px(?=\s|$)/;
 
 /** The `title="…"` of an info string's metadata. */
 export function metaTitle(meta: string | null | undefined): string {
@@ -122,16 +123,23 @@ export function withMetaTitle(meta: string | null | undefined, title: string): s
   return replaceToken(meta, TITLE, token);
 }
 
-/** The `w=<n>px` preview width of an info string's metadata, or null. */
-export function metaWidth(meta: string | null | undefined): number | null {
-  const match = meta?.match(WIDTH);
-  return match ? Number(match[2]) : null;
-}
+const metaPixels = (meta: string | null | undefined, token: RegExp) => Number(meta?.match(token)?.[2]) || null;
 
-/** `meta` with its preview width replaced (or added, or removed when null). Height is never written. */
-export function withMetaWidth(meta: string | null | undefined, width: number | null): string | null {
+/** The `w=<n>px` preview width of an info string's metadata, or null. */
+export const metaWidth = (meta: string | null | undefined): number | null => metaPixels(meta, WIDTH);
+
+/** The `page=<n>px` width an html preview's page was laid out at when it was resized by hand, or null. */
+export const metaPageWidth = (meta: string | null | undefined): number | null => metaPixels(meta, PAGE);
+
+/**
+ * `meta` with its preview's size replaced: `w=` is how wide it is drawn, `page=` how wide an html page in it was laid
+ * out, and null leaves the token out. Height is never written.
+ */
+export function withPreviewSize(meta: string | null | undefined, { width, pageWidth }: { width: number | null; pageWidth: number | null }): string | null {
   // eslint-disable-next-line lingui/no-unlocalized-strings -- info-string syntax
-  return replaceToken(meta, WIDTH, width ? `w=${Math.round(width)}px` : "");
+  const drawn = replaceToken(meta, WIDTH, width ? `w=${Math.round(width)}px` : "");
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- info-string syntax
+  return replaceToken(drawn, PAGE, pageWidth ? `page=${Math.round(pageWidth)}px` : "");
 }
 
 function replaceToken(meta: string | null | undefined, pattern: RegExp, token: string): string | null {

@@ -9,7 +9,9 @@ import { dragBar, evenWidths, parseRow, setWidths, writeRow, type MediaTag } fro
 
 // Rules, from LATT-968's brief ("任何情况下成立的规则"): a row's widths and spaces add up to the whole line; dragging a
 // bar changes only the two beside it; what is written reads back as the same items at the same widths; no other byte
-// of an iframe's source changes. And from its goal: at most four to a row, none narrower than 15%.
+// of an iframe's source changes. And from its goal: at most four to a row, none narrower than 15%. From the ask that a
+// page is resized whole: a size given by hand is for the place it was given in, so a page that joins or leaves a row
+// drops it and sizes itself.
 
 const COUNTS = [2, 3, 4];
 /** Every list of `length` entries of `values`. */
@@ -153,7 +155,7 @@ const FILE = [
   "",
   'Text ![inline](inline.png) around.',
   "",
-  '<iframe src="fifth.html" width="600" height="140"></iframe>',
+  '<iframe src="fifth.html" width="600" height="140" data-page-width="800"></iframe>',
   "",
   '<img src="sixth.png" width="24%" /> <img src="seventh.png" width="24%" /> <img src="eighth.png" width="23%" /> <img src="ninth.png" width="23%" />',
   "",
@@ -199,7 +201,7 @@ function faults(state: EditorState, baseline: Parameters<typeof serializeMarkdow
     if (widths.reduce((a, b) => a + b, 0) !== share(widths.length) || widths.some((width) => width < 15)) found.push(`widths ${widths}`);
   }
   const pages = text.match(/<iframe[^>]*fifth\.html[\s\S]*?<\/iframe>/g) ?? [];
-  if (pages.some((page) => !/^<iframe src="fifth\.html" width="(?:600|\d+%)" height="140"><\/iframe>$/.test(page))) found.push("the page's source changed");
+  if (pages.some((page) => !/^<iframe src="fifth\.html" width="(?:600" height="140" data-page-width="800"|\d+%" height="140")><\/iframe>$/.test(page))) found.push("the page's source changed");
   return found.length ? [...found, text] : [];
 }
 

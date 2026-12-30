@@ -25,6 +25,7 @@
   let sentAt = 0;
   let coupled = 0;
   let hostResized = false;
+  let scrolled = false;
   let timer = 0;
   let settle = 0;
   let width = innerWidth;
@@ -58,8 +59,9 @@
   const restyle = () => {
     // WebKit leaves a frame blank, until something scrolls it, when it grows again while the page is scrolled far down
     // (a height drag undone, then a note switch). A layer hint on the root prevents it, and unlike a transform one
-    // it does not move the page's fixed elements.
-    let css = "html{will-change:opacity}";
+    // it does not move the page's fixed elements. Only once the page has scrolled: a layer is drawn at the page's own
+    // size and then stretched, so the hint would blur the words of a page the note draws larger.
+    let css = scrolled ? "html{will-change:opacity}" : "";
     if (ground !== "own") {
       // A dark page stays on its own ground in a light note.
       if (ground !== "dark" || dark) css += "html,body{background:transparent!important}";
@@ -212,7 +214,13 @@
     }, 120);
     schedule();
   }, { passive: true });
-  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("scroll", () => {
+    if (!scrolled) {
+      scrolled = true;
+      if (natural !== null) restyle();
+    }
+    schedule();
+  }, { passive: true });
   if (document.readyState === "complete") start();
   else addEventListener("load", start);
 })

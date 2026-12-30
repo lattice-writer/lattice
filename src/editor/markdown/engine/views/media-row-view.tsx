@@ -16,13 +16,14 @@ import { useNearViewport } from "../../use-near-viewport";
 import { beginItemDrag } from "../chrome/item-drag";
 import { flushPendingEdit } from "../host-history";
 import { drawableSource } from "../html-image";
-import { iframeSize, resizeIframe } from "../iframe-source";
+import { iframeSize } from "../iframe-source";
 import { dragBar, element, fitWidths, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
-import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-resize";
+import { followResize, takeFocus } from "./edge-resize";
 import { fittedPagePath } from "./fit-box";
 import { FittedPage } from "./fitted-page";
-import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { ImageProperties, ImageZoom, onPictureLoad, reservedBox, unread } from "./image-view";
+import { holdPages, PAGE_LINE } from "./page-line";
+import { SizedFrame } from "./sized-frame";
 import { onLiveNode } from "./view-chrome";
 
 type Editor = NodeViewProps["editor"];
@@ -100,30 +101,8 @@ export function RowImage({ item, editable, sized = true, onChange }: { item: Row
 function RowPage({ item, editor, onChange }: { item: RowItem; editor: Editor; onChange: (source: string) => boolean }) {
   const { activePath, loadAsset } = useProjectAssetHost();
   const path = loadAsset && iframeSize(item.source) ? fittedPagePath(item.source, activePath) : null;
-  const frame = <RowFrame item={item} editor={editor} onChange={onChange} />;
+  const frame = <SizedFrame share source={item.source} editor={editor} onChange={onChange} />;
   return path ? <FittedPage share source={item.source} path={path} editor={editor} onChange={onChange} fallback={frame} /> : frame;
-}
-
-function RowFrame({ item, editor, onChange }: { item: RowItem; editor: Editor; onChange: (source: string) => boolean }) {
-  const box = useRef<HTMLDivElement>(null);
-  const size = iframeSize(item.source);
-  const { dragged, grab } = useEdgeResize({
-    editor,
-    box,
-    minWidth: 0,
-    centered: false,
-    onResize: ({ height }) => {
-      // Published on its own, or the next gesture inside the publication delay would share its undo step.
-      flushPendingEdit(editor);
-      if (onChange(resizeIframe(item.source, { height }))) flushPendingEdit(editor);
-    },
-  });
-  return (
-    <div ref={box} className="lx-md-iframe" data-resizing={dragged ? "" : undefined}>
-      <HtmlSandboxFrame source={item.source} size={dragged ? { height: dragged.height } : { height: size?.height, aspectRatio: size?.aspectRatio }} />
-      {editor.isEditable && <ResizeHandles onGrab={grab} bottom sides={false} />}
-    </div>
-  );
 }
 
 export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<NodeViewProps, "node" | "editor" | "getPos"> & { row: MediaRow; onEditSource: () => void }) {
@@ -151,6 +130,9 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
   const grabBar = (bar: number, event: ReactPointerEvent<HTMLElement>) => {
     const available = line.current?.getBoundingClientRect().width;
     if (event.button !== 0 || !available) return;
+    // A page beside the bar is scaled with its share, as a picture is, and does not lay itself out again.
+    const held = holdPages(line.current!);
+    const pages = itemElements().map((item) => held.kept.get(item.querySelector(`.${PAGE_LINE}`)!)?.pageWidth);
     // A press alone writes nothing; the first move fits a row that does not fill the line.
     const written = row.items.map((item) => item.width);
     const start = fitWidths(written);
@@ -164,7 +146,8 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
       setSizing(latest);
     }, (released) => {
       setSizing(null);
-      if (released && commit(setWidths(row, latest.widths))) takeFocus(editor);
+      if (released && commit(setWidths(row, latest.widths, pages))) takeFocus(editor);
+      held.release();
     });
   };
 
@@ -200,7 +183,9 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
                   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => grabBar(index - 1, event),
                   onDoubleClick: () => {
                     const level = levelOf(index - 1).left;
-                    if (commit(setWidths(row, dragBar(widths, index - 1, level)))) takeFocus(editor);
+                    // The pages of a row have no side bars of their own, so this is also how the two fit themselves again.
+                    const pages = row.items.map((_, at) => (at === index - 1 || at === index ? null : undefined));
+                    if (commit(setWidths(row, dragBar(widths, index - 1, level), pages))) takeFocus(editor);
                   },
                 })}
               >

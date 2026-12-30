@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignIframe, iframeAlign, iframeSize, resizeIframe } from "./iframe-source";
+import { alignIframe, iframeAlign, iframeSize, pageWidth, resizeIframe } from "./iframe-source";
 
 // Rule, from the ask that an embedded page resizes like an image and its new size goes into the file: setting a size on
 // an iframe's source changes the width and height written there and no other byte, a browser reads exactly the size set
@@ -103,6 +103,49 @@ describe("the size in an iframe's source", () => {
       }
     }
     expect(checked).toBe(CASES);
+  });
+});
+
+// Rule, from the ask that a side bar scales a page whole and that a page nobody resized follows the note's text size: how
+// wide the page was laid out goes into the iframe's `data-page-width` and reads back, a page that sizes itself again has
+// none, the width drawn goes where the rule above says, and no other byte changes. Bounded check: each spelling of a
+// `data-page-width` already there or none, with each spelling of the width, every ending, and every kind of resize.
+type PageWidth = { before: string; reads: number | null; after: (width: number) => string };
+const PAGE_WIDTHS: PageWidth[] = [
+  { before: "", reads: null, after: () => "" },
+  { before: ' data-page-width="712"', reads: 712, after: (width) => ` data-page-width="${width}"` },
+  { before: "\n  DATA-PAGE-WIDTH = '712'", reads: 712, after: (width) => `\n  DATA-PAGE-WIDTH = "${width}"` },
+  { before: " data-page-width=712", reads: 712, after: (width) => ` data-page-width="${width}"` },
+  { before: " data-page-width", reads: null, after: (width) => ` data-page-width="${width}"` },
+  { before: ' data-page-width="wide"', reads: null, after: (width) => ` data-page-width="${width}"` },
+  // The first of two attributes with one name counts, so taking only that one out would leave the other to.
+  { before: ' data-page-width="712" data-page-width="9"', reads: 712, after: (width) => ` data-page-width="${width}" data-page-width="9"` },
+];
+const RESIZES = [{ width: 480, pageWidth: 576 }, { width: "100%", pageWidth: 576 }, { width: "100%", pageWidth: null }, { pageWidth: 576 }, { width: 480 }] as const;
+const PAGE_CASES = PAGE_WIDTHS.length * WIDTHS.length * ENDINGS.length * RESIZES.length;
+
+describe("the width a page was laid out at, in an iframe's source", () => {
+  it(`is the one set and nothing else changes, in each of ${PAGE_CASES} cases`, () => {
+    let checked = 0;
+    for (const page of PAGE_WIDTHS) for (const width of WIDTHS) for (const ending of ENDINGS) {
+      const tag = (pageAttribute: string, size?: string, added = "") => {
+        const attribute = (size === undefined ? width.attribute?.before : width.attribute?.after(size.replace("px", ""))) ?? "";
+        const declaration = size === undefined ? width.declaration?.before : width.declaration?.after(size);
+        return `<iframe src="figures/cka-null.html?data-page-width=1" data-page-width-note="3"${pageAttribute}${attribute} title=' data-page-width="2"' style="border:0${declaration ? `;${declaration}` : ""}"${added}${ending}`;
+      };
+      const before = tag(page.before);
+      expect(pageWidth(before), before).toBe(page.reads);
+      for (const resize of RESIZES) {
+        const size = "width" in resize ? (resize.width === "100%" ? "100%" : `${resize.width}px`) : undefined;
+        const set = "pageWidth" in resize ? resize.pageWidth : undefined;
+        const after = resizeIframe(before, resize);
+        const added = `${size && !width.attribute && !width.declaration ? ` width="${size.replace("px", "")}"` : ""}${set && !page.before ? ` data-page-width="${set}"` : ""}`;
+        expect(after, before).toBe(tag(set === undefined ? page.before : set === null ? "" : page.after(set), size, added));
+        expect(pageWidth(after), after).toBe(set === undefined ? page.reads : set);
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(PAGE_CASES);
   });
 });
 

@@ -1,11 +1,13 @@
 /**
  * An HTML block that is one `<iframe>`: the size and place its source gives it,
- * and the same source with others (R-BLK-16). Only width, height and align change;
- * every other byte is the author's. A size is written where the author's is
- * read from: a `style` that sets it wins over the attribute, as in a browser.
+ * and the same source with others (R-BLK-16). Only width, height, align and
+ * data-page-width change; every other byte is the author's. A size is written
+ * where the author's is read from: a `style` that sets it wins over the
+ * attribute, as in a browser.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
+import { EMBED_PAGE_WIDTH } from "../../../canvas/html-sandbox-document";
 
 type Side = "width" | "height";
 /** An attribute's value as written, quotes included, from `from` to `to`; empty when it has none (`allowfullscreen`). */
@@ -13,9 +15,12 @@ type Attribute = { value: string; from: number; to: number };
 export type OpenTag = { attributes: Map<string, Attribute>; attributesEnd: number; end: number };
 
 /** CSS values, as a browser reads them from the source; `height` may be left to `aspectRatio`. */
-export type IframeSize = { width: string; height: string; aspectRatio?: string };
-/** Whole pixels, or a width of the whole line, whatever that is where the file is read. */
-type NewIframeSize = { width?: number | `${number}%`; height?: number };
+type IframeSize = { width: string; height: string; aspectRatio?: string };
+/**
+ * Whole pixels, or a width of the whole line, whatever that is where the file is read. `pageWidth` is how wide the page
+ * was laid out in its own pixels, which are drawn to fill `width`; null for a page that sizes itself.
+ */
+export type NewIframeSize = { width?: number | `${number}%`; height?: number; pageWidth?: number | null };
 
 /** A browser's own width for an iframe that sets none. */
 const DEFAULT_WIDTH = "300px";
@@ -85,27 +90,38 @@ export function writtenSize(source: string, side: Side): string | null {
   return value === "auto" ? null : value;
 }
 
+const unquoted = (value: string) => value.replace(/^["']|["']$/g, "");
+
+/** `source` with the tag's `name` set to `value`, or without it for null. */
+function setOption(source: string, name: string, value: string | null): string {
+  const tag = openTag(source);
+  if (!tag) return source;
+  const attribute = tag.attributes.get(name);
+  if (value === null) {
+    if (!attribute) return source;
+    const without = source.slice(0, attribute.from).replace(new RegExp(`\\s+${name}(?:\\s*=\\s*)?$`, "i"), "") + source.slice(attribute.to);
+    // A second attribute of the name, which a browser ignored, would count from here on.
+    return setOption(without, name, null);
+  }
+  if (!attribute) return `${source.slice(0, tag.attributesEnd)} ${name}="${value}"${source.slice(tag.attributesEnd)}`;
+  return source.slice(0, attribute.from) + (attribute.value ? `"${value}"` : `="${value}"`) + source.slice(attribute.to);
+}
+
+/** How wide the page was laid out, in its own pixels, when it was resized by hand; null for a page nobody has resized. */
+export function pageWidth(source: string): number | null {
+  const value = unquoted(openTag(source)?.attributes.get(EMBED_PAGE_WIDTH)?.value ?? "");
+  return /^\d+$/.test(value) && Number(value) > 0 ? Number(value) : null;
+}
+
 export type IframeAlign = "left" | "center" | "right";
 
 export function iframeAlign(source: string): IframeAlign {
-  const value = openTag(source)?.attributes.get("align")?.value.replace(/^["']|["']$/g, "").toLowerCase();
+  const value = unquoted(openTag(source)?.attributes.get("align")?.value ?? "").toLowerCase();
   return value === "left" || value === "right" ? value : "center";
 }
 
 /** `source` with its `align` written as an image's is: centered, the usual place, is no attribute at all. */
-export function alignIframe(source: string, align: IframeAlign): string {
-  const tag = openTag(source);
-  if (!tag) return source;
-  const attribute = tag.attributes.get("align");
-  if (align === "center") {
-    if (!attribute) return source;
-    return source.slice(0, attribute.from).replace(/\s+align(?:\s*=\s*)?$/i, "") + source.slice(attribute.to);
-  }
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- markup, not words anyone reads
-  if (!attribute) return `${source.slice(0, tag.attributesEnd)} align="${align}"${source.slice(tag.attributesEnd)}`;
-  const value = attribute.value ? `"${align}"` : `="${align}"`;
-  return source.slice(0, attribute.from) + value + source.slice(attribute.to);
-}
+export const alignIframe = (source: string, align: IframeAlign): string => setOption(source, "align", align === "center" ? null : align);
 
 /**
  * The size of a `source` that is one iframe and nothing else. Null for any
@@ -138,8 +154,9 @@ function setSide(source: string, side: Side, value: number | string): string {
   return replace({ from: tag.attributesEnd, to: tag.attributesEnd }, ` ${side}="${value}"`);
 }
 
-/** `source`, one iframe, with the sides `size` names set to it. */
-export function resizeIframe(source: string, { width, height }: NewIframeSize): string {
-  const widened = width === undefined ? source : setSide(source, "width", width);
-  return height === undefined ? widened : setSide(widened, "height", height);
+/** `source`, one iframe, with what `size` names set to it. */
+export function resizeIframe(source: string, { width, height, pageWidth: page }: NewIframeSize): string {
+  let next = width === undefined ? source : setSide(source, "width", width);
+  if (height !== undefined) next = setSide(next, "height", height);
+  return page === undefined ? next : setOption(next, EMBED_PAGE_WIDTH, page === null ? null : String(page));
 }

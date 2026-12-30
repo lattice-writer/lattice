@@ -218,6 +218,21 @@ describe("pictures side by side", () => {
     expect(await written(onChange, 2)).toBe(rowOf(["a", 32], ["b", 32], ["c", 32]));
   });
 
+  // The captain on an embedded page: "我觉得缩放肯定是等比例缩放，不应该允许只进行横轴的缩放", in a row too.
+  it("scales the page beside a dragged bar with its share, and lets it fit itself on a double click", async () => {
+    // jsdom lays nothing out: the page's share of the 400 px line.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(196);
+    const onChange = renderEditor(`<iframe src="p.html" width="49%" height="140"></iframe> ${tag("a", 49)}`);
+    await place(2);
+    const bar = () => screen.getByRole("separator", { name: "Resize the two beside this line" });
+    fireEvent.pointerDown(bar(), { button: 0, clientX: 300, clientY: 150 });
+    fireEvent.pointerMove(window, { clientX: 340, clientY: 150, buttons: 1 });
+    fireEvent.pointerUp(window, { clientX: 340, clientY: 150 });
+    expect(await written(onChange, 1)).toBe(`<iframe src="p.html" width="59%" height="140" data-page-width="196"></iframe> ${tag("a", 39)}`);
+    fireEvent.doubleClick(bar());
+    expect(await written(onChange, 2)).toBe(`<iframe src="p.html" width="49%" height="140"></iframe> ${tag("a", 49)}`);
+  });
+
   // The brief: "把图片或 HTML iframe 拖到另一张图片或 iframe 的左右边"; a page keeps its height and its other bytes.
   it("joins a page to a picture and another page to that one, one change a drop", async () => {
     const onChange = renderEditor('<iframe src="p.html" width="640" height="140"></iframe>\n\n![a](a.png)\n\n<iframe title="q" src="q.html" height="200"></iframe>');

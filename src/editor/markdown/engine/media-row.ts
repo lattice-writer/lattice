@@ -3,7 +3,8 @@
  * `<img>` or `<iframe>` tags with percentage widths, read, drawn (media-row-view.tsx)
  * and rewritten. The widths written add up, with 2 for each space between, to
  * the whole line, so the same file lines up on GitHub. Laying a row out changes
- * only width attributes in an item's source; every other byte is the author's.
+ * only an item's width, and how wide a page in it was laid out; every other
+ * byte is the author's.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -108,9 +109,21 @@ function withWidth(tag: MediaTag, source: string, width: number): string {
   return tag === "iframe" ? resizeIframe(source, { width: `${width}%` }) : setAttribute(source, "width", `${width}%`);
 }
 
-/** The row's source with its items at `widths`, everything else as it was. */
-export function setWidths(row: MediaRow, widths: readonly number[]): string {
-  return replaceItems(row, row.items.map((item, index) => (widths[index] === item.width ? item.source : withWidth(item.tag, item.source, widths[index]!))));
+/**
+ * The row's source with its items at `widths`, everything else as it was. `pages` names, for each page, the width it
+ * was laid out at when its share changes with it whole, or null for one that sizes itself again.
+ */
+export function setWidths(row: MediaRow, widths: readonly number[], pages: readonly (number | null | undefined)[] = []): string {
+  return replaceItems(row, row.items.map((item, index) => {
+    const same = widths[index] === item.width;
+    const source = same ? item.source : withWidth(item.tag, item.source, widths[index]!);
+    return item.tag === "img" || (same && pages[index] !== null) ? source : resizeIframe(source, { pageWidth: pages[index] });
+  }));
+}
+
+/** The row's source with its pages kept laid out as wide as `pages` names, their shares as they are. */
+export function keepPages(row: MediaRow, pages: readonly (number | undefined)[]): string {
+  return replaceItems(row, row.items.map((item, index) => (pages[index] ? resizeIframe(item.source, { pageWidth: pages[index] }) : item.source)));
 }
 
 /** The row's source with item `index` written as `source`. */

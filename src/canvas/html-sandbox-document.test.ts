@@ -31,7 +31,7 @@ describe("runnable HTML in Markdown", () => {
   it("builds the same document for one iframe at any size, without the size in it", () => {
     const build = (iframe: string) => buildPreviewDocument(iframe, "notes/a.md", new Map(), "no links", "iframe");
     const html = build('<iframe src="https://example.com/plot" style="border: 0" width="640" height="380"></iframe>');
-    expect(build('<iframe src="https://example.com/plot" style="border: 0" width="100%" height="212"></iframe>')).toBe(html);
+    expect(build('<iframe src="https://example.com/plot" style="border: 0" width="100%" height="212" data-page-width="640"></iframe>')).toBe(html);
     const frame = new DOMParser().parseFromString(html, "text/html").querySelector("iframe")!;
     expect([frame.hasAttribute("width"), frame.hasAttribute("height")]).toEqual([false, false]);
     expect(frame.getAttribute("style")).toContain("border: 0");

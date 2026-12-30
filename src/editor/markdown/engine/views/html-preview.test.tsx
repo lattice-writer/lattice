@@ -4,16 +4,17 @@
  * A block holding a script runs in the sandboxed frame an .html file previews
  * in instead (LATT-574, item 6). A block that is one iframe resizes from its
  * edges, its new size goes into the source, and one undo takes the resize back,
- * as asked for embedded pages. A project page is fitted to its content, a side
- * edge changes its width alone, and it can be placed left, center or right
- * (LATT-1069).
+ * as asked for embedded pages. A project page is fitted to its content and can
+ * be placed left, center or right (LATT-1069). A side edge scales the whole page
+ * up to the line: "拖动横轴的时候，应该是等比例往大放或者往小放"; one nobody has
+ * resized follows the note's text size: "跟正文字号走，正文调大图也变大".
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "../lattice-visual-editor";
 
@@ -172,18 +173,18 @@ After.
   }
 
   it.each([
-    // Centered, so 50 px at one edge is 100 px of width; the height is not the side edge's to change.
-    ["the right edge", "right", -50, 30, 'width="400" height="380"'],
-    ["the left edge", "left", 50, 0, 'width="400" height="380"'],
-    ["the bottom edge", "bottom", 40, -80, 'width="500" height="300"'],
-  ] as const)("writes the new size into the source from %s", async (_name, side, dx, dy, size) => {
+    // Centered, so 50 px at one edge is 100 px of width. The page stays laid out 500 px wide, its height in its own pixels.
+    ["the right edge", "right", -50, 30, 'width="400" height="380" style="border:0" data-page-width="500"'],
+    ["the left edge", "left", 50, 0, 'width="400" height="380" style="border:0" data-page-width="500"'],
+    ["the bottom edge", "bottom", 40, -80, 'width="500" height="300" style="border:0"'],
+  ] as const)("writes the new size into the source from %s", async (_name, side, dx, dy, tag) => {
     const { onChange } = renderEditor(PAGE);
     await screen.findByTitle("HTML preview");
     expect(bars()).toEqual(["left", "right", "bottom"]);
     const page = frame().getAttribute("srcdoc");
     drag(side, dx, dy);
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.map(([text]) => text)).toEqual([PAGE.replace('width="500" height="380"', size)]);
+    expect(onChange.mock.calls.map(([text]) => text)).toEqual([PAGE.replace('width="500" height="380" style="border:0"', tag)]);
     // The page in the frame goes on running: it is not loaded again at its new size.
     expect(frame().getAttribute("srcdoc")).toBe(page);
   });
@@ -197,7 +198,7 @@ After.
     await screen.findByTitle("HTML preview");
     drag("right", 400, 0, { drawn: [300, 200], line: 450 });
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"'));
+    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("width=300", 'width="100%"').replace("></iframe>", ' data-page-width="300"></iframe>'));
   });
 
   it.each([
@@ -214,6 +215,8 @@ After.
     await waitFor(() => expect(props.onChangeMarkdown).toHaveBeenCalledTimes(1));
     view.rerender(<LatticeVisualMarkdownEditor text={props.onChangeMarkdown.mock.lastCall![0]} {...props} />);
     await waitFor(() => expect(box().style.width).toBe("400px"));
+    // Drawn whole at 400/500 of its size: the box follows, and the page in it is still 500 px wide.
+    expect([box().style.height, frame().style.width, frame().style.transform]).toEqual(["304px", "500px", "scale(0.8)"]);
 
     fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
     expect(onUndo).toHaveBeenCalledTimes(1);
@@ -274,6 +277,21 @@ After.
   const PAGE = `data:text/html;base64,${btoa('<!doctype html><svg width="560" height="420"></svg>')}`;
   const box = () => document.querySelector<HTMLElement>(".lx-md-fit-box")!;
   const frame = () => screen.getByTitle<HTMLIFrameElement>("HTML preview");
+  const sheet = document.createElement("style");
+
+  /** The note's text at `size` px, as Settings sets it in an open note: the style first, then a resize of the window. */
+  function setTextSize(size: number) {
+    sheet.textContent = `.lx-md-surface { font-size: ${size}px }`;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+  }
+
+  /** Drag a side bar of the box, drawn as `drawn` in the 800 px line, outward by `dx` at that side. */
+  function dragSide(side: "left" | "right" | "bottom", dx: number, dy: number, drawn: [number, number]) {
+    vi.spyOn(box(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, ...drawn));
+    fireEvent.pointerDown(box().querySelector(`[data-side="${side}"]`)!, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+  }
 
   /** What the frame's script reports for the page above in a frame `measureAt` wide. */
   function report(height: number, more: Partial<Record<string, unknown>> = {}) {
@@ -292,7 +310,15 @@ After.
     return rendered;
   }
 
-  afterEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    document.head.append(sheet);
+    // The text size of a note nobody has set another for.
+    setTextSize(14);
+  });
+  afterEach(() => {
+    sheet.remove();
+    vi.restoreAllMocks();
+  });
 
   it("is as wide as the chart and as tall as its content, and opening it writes nothing", async () => {
     const { onChange } = await open();
@@ -320,12 +346,101 @@ After.
     expect(screen.queryByRole("button", { name: "Align left" })).toBeNull();
   });
 
-  it("goes back to fitting itself on a double-click of a side bar", async () => {
+  it("grows whole past its own width when its side is dragged out, and stops at the line", async () => {
     const { onChange } = await open();
+    report(436);
+    // Centered, so 50 px at one side is 100 px of width.
+    dragSide("right", 50, 0, [576, 436]);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    const resized = (width: string) => NOTE.replace('width="712" height="380" style="border:0"', `width="${width}" height="436" style="border:0" data-page-width="576"`);
+    expect(onChange.mock.lastCall?.[0]).toBe(resized("676"));
+    await waitFor(() => expect(box().style.width).toBe("676px"));
+    // 436 px of the page at 676/576 is 511.7 px.
+    expect(box().style.height).toBe("512px");
+    expect([frame().style.width, frame().style.height, frame().style.transform]).toEqual(["576px", "436px", `scale(${676 / 576})`]);
+
+    dragSide("left", -400, 0, [676, 512]);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+    expect(onChange.mock.lastCall?.[0]).toBe(resized("100%"));
+    await waitFor(() => expect(box().style.width).toBe("800px"));
+    expect(frame().style.transform).toBe(`scale(${800 / 576})`);
+  });
+
+  it("stops at 40% of its own width when its side is dragged in", async () => {
+    const { onChange } = await open();
+    report(436);
+    dragSide("right", -400, 0, [576, 436]);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    // 40% of 576 px is 230.4 px.
+    expect(onChange.mock.lastCall?.[0]).toContain('width="230" height="436" style="border:0" data-page-width="576"');
+  });
+
+  // The width alone is what an author writes, and what a drag wrote before it wrote both.
+  it.each([
+    ["as written by its author", NOTE, { natural: 576, measureAt: 712 }, [[14, 576], [18, 741], [28, 800], [10, 411]]],
+    ["with a narrower width in the file", NOTE.replace("712", "400"), { natural: 400, measureAt: 400 }, [[14, 400], [18, 514], [28, 800], [10, 286]]],
+    ["resized by hand", NOTE.replace('width="712"', 'width="400" data-page-width="576"'), { natural: 576, measureAt: 576 }, [[14, 400], [18, 400], [28, 400], [10, 400]]],
+  ] as const)("follows the note's text size only until it is resized, writing nothing: %s", async (_name, text, measured, widths) => {
+    const { onChange } = await open(text);
+    report(436, measured);
+    for (const [size, width] of widths) {
+      setTextSize(size);
+      expect(box().style.width, `${size} px`).toBe(`${width}px`);
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["only a width is written", NOTE],
+    ["it was resized", NOTE.replace('width="712"', 'width="400"').replace('style="border:0"', 'style="border:0" data-page-width="576"')],
+  ])("goes back to fitting itself on a double-click of a side bar when %s", async (_name, text) => {
+    const { onChange } = await open(text);
     report(436);
     fireEvent.doubleClick(box().querySelector('[data-side="right"]')!);
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.lastCall?.[0]).toBe(NOTE.replace('width="712"', 'width="100%"'));
+  });
+
+  it("writes the height dragged in the page's own pixels while it is drawn at half its size", async () => {
+    const { onChange } = await open(NOTE.replace('width="712"', 'width="356"').replace('style="border:0"', 'style="border:0" data-page-width="712"'));
+    report(381, { natural: 712, fills: true });
+    expect(box().style.height).toBe("190px");
+    dragSide("bottom", 0, 50, [356, 190]);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toContain('width="356" height="480" style="border:0" data-page-width="712"');
+  });
+
+  it("scales markup with a script inside the whole line it takes", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const { onChange } = renderEditor('<div><svg width="560" height="420"></svg><script>draw()</script></div>\n');
+    await screen.findByTitle("HTML preview");
+    report(436, { measureAt: 800 });
+    expect([box().style.width, frame().style.transform]).toEqual(["800px", ""]);
+    setTextSize(18);
+    // 800 px at 18/14 holds 622 px of the page.
+    expect([box().style.width, frame().style.width, frame().style.transform]).toEqual(["800px", "622px", `scale(${800 / 622})`]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("scales an html code preview the same way, its size in the info string", async () => {
+    const text = "```html\n<svg width=\"560\" height=\"420\"></svg>\n```\n";
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const { onChange } = renderEditor(text);
+    fireEvent.click(await screen.findByRole("button", { name: "Show HTML preview" }));
+    await screen.findByTitle("HTML preview");
+    report(436, { measureAt: 800 });
+    setTextSize(18);
+    expect(box().style.width).toBe("741px");
+    expect(onChange).not.toHaveBeenCalled();
+
+    dragSide("right", -50, 0, [741, 561]);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(text.replace("```html", "```html w=641px page=576px"));
+    await waitFor(() => expect(frame().style.transform).toBe(`scale(${641 / 576})`));
+    fireEvent.doubleClick(box().querySelector('[data-side="right"]')!);
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+    expect(onChange.mock.lastCall?.[0]).toBe(text);
+    await waitFor(() => expect(box().style.width).toBe("741px"));
   });
 
   it.each([

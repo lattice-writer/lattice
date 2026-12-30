@@ -12,8 +12,8 @@
  *
  * A block that is one iframe embedding a project page is fitted to the page
  * (fitted-page.tsx). Any other lone iframe is drawn at the size its source
- * gives it and resized from its edges (R-BLK-3). Either way the new size goes
- * back into the source's own width and height.
+ * gives it (sized-frame.tsx). Either way a side edge scales the whole page, and
+ * the new size goes back into the source.
  *
  * A block that is a row of pictures and pages is drawn side by side
  * (media-row-view.tsx).
@@ -28,13 +28,13 @@ import { Code, Eye } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
 import { markPaper, markPaperDrawing } from "../../../../lib/picture-ground";
 import { useProjectAssetHost, useProjectImageReader } from "../../project-image-host";
-import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
+import { iframeSize } from "../iframe-source";
 import { parseRow } from "../media-row";
-import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { FittedPage } from "./fitted-page";
-import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { fittedPagePath } from "./fit-box";
 import { MediaRowView, RowImage } from "./media-row-view";
+import { PageBox } from "./page-box";
+import { SizedFrame } from "./sized-frame";
 import { htmlImage } from "../html-image";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
@@ -45,6 +45,8 @@ import { onLiveNode } from "./view-chrome";
  * project page) or a script. It runs in a sandboxed frame instead.
  */
 const RUNNABLE_HTML = /<(?:iframe|script)[\s>/]/i;
+
+const NO_SIZE = { width: null, height: null, pageWidth: null };
 
 /**
  * Inside the shadow root: wide drawings scale down to the column instead of overflowing it. The last two rules are
@@ -92,31 +94,6 @@ function HtmlSurface({ source, emptyLabel, tooComplexLabel }: { source: string; 
   return <div ref={host} className="lx-md-html-surface" data-lattice-html-preview="" />;
 }
 
-const MIN_IFRAME_WIDTH = 160;
-
-function ResizableIframe({ node, editor, getPos, size }: Pick<NodeViewProps, "node" | "editor" | "getPos"> & { size: IframeSize }) {
-  const source = node.textContent;
-  const box = useRef<HTMLDivElement>(null);
-  const { dragged, grab } = useEdgeResize({
-    editor,
-    box,
-    minWidth: MIN_IFRAME_WIDTH,
-    centered: true,
-    reflows: true,
-    onResize: ({ edge, width, height, fullLine }) => onLiveNode(editor, getPos, node, (position, transaction) => {
-      // A box dragged to the whole line keeps to it as the window changes, as `100%` says.
-      const resized = resizeIframe(source, edge === "bottom" ? { height } : { width: fullLine ? "100%" : width });
-      return transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(resized));
-    }),
-  });
-  return (
-    <div ref={box} className="lx-md-iframe" style={{ width: dragged?.width ?? size.width }} data-resizing={dragged ? "" : undefined}>
-      <HtmlSandboxFrame source={source} size={dragged ? { height: dragged.height } : { height: size.height, aspectRatio: size.aspectRatio }} />
-      {editor.isEditable && <ResizeHandles onGrab={grab} bottom />}
-    </div>
-  );
-}
-
 export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   const { t } = useLingui();
   const editable = editor.isEditable;
@@ -144,6 +121,8 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   });
   const sourceShown = !source.trim() || (editable ? caretInside : readOnlySource);
 
+  /** Put `next` in the block; true when it went in. */
+  const write = (next: string) => onLiveNode(editor, getPos, node, (position, transaction) => transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(next)));
   const editSource = () => {
     if (!editable) {
       setReadOnlySource(true);
@@ -221,16 +200,16 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
                 source={source}
                 path={page}
                 editor={editor}
-                onChange={(next) => onLiveNode(editor, getPos, node, (position, transaction) => transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(next)))}
+                onChange={write}
                 onEditSource={editSource}
                 onDragLabel={dragBlock}
-                fallback={<ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe!} />}
+                fallback={<SizedFrame source={source} editor={editor} onChange={write} />}
               />
             )
             : iframe
-            ? <ResizableIframe node={node} editor={editor} getPos={getPos} size={iframe} />
+            ? <SizedFrame source={source} editor={editor} onChange={write} />
             : RUNNABLE_HTML.test(source)
-              ? <HtmlSandboxFrame source={source} />
+              ? <PageBox html={source} editor={editor} written={NO_SIZE} whole unsized />
               : <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />}
         </div>
       )}

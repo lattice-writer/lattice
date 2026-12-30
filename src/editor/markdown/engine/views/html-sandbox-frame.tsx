@@ -1,10 +1,9 @@
 /**
  * Runnable HTML inside a Markdown document: the same opaque-origin sandboxed
  * frame an .html file previews in (scripts allowed, no access to the app or
- * the project), with project images and project .html pages inlined, sized to
- * its content, to `size` when the source is one iframe (iframe-source.ts), or
- * as `fit` says when its host fits it to the page (fitted-page.tsx). Used by
- * ```html code blocks and by HTML blocks that hold an iframe or a script.
+ * the project), with project images and project .html pages inlined. Its host
+ * draws it: at the size a source that is one iframe gives it (sized-frame.tsx),
+ * or at the one the page reports (page-box.tsx).
  */
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type CSSProperties } from "react";
 import { useLingui } from "@lingui/react/macro";
@@ -13,10 +12,8 @@ import { buildPreviewDocument, externalUrlFromFrameMessage, HTML_EMBED_FIT, page
 import { useProjectAssetHost } from "../../project-image-host";
 import { useDarkPage } from "./use-dark-page";
 
-// An odd number of pixels, so a page that is simply 96 tall is not taken for one as tall as its frame.
-const INITIAL_HEIGHT = 97;
-/** Taller pages scroll inside the frame; an unbounded frame would push the rest of the document away. */
-const MAX_HEIGHT = 1600;
+/** The least room for the line saying a page could not be read. An odd number, so the line is not taken for one as tall as its frame. */
+const NOTICE_HEIGHT = 97;
 
 /** `dataUrl` is null for a file that could not be read. */
 type LoadedResource = { projectPath: string; dataUrl: string | null };
@@ -49,9 +46,10 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
   source: string;
   /** The file `source` is, when it is not the document itself; its links and pictures are read from there. */
   path?: string;
-  size?: Pick<CSSProperties, "height" | "aspectRatio">;
-  /** A host that sizes the frame to the page itself: it hears each report and gives the height and line. */
-  fit?: { height: number; line: number | null; onFit: (next: FrameFit) => void };
+  /** How a source that is one iframe is drawn. */
+  size?: CSSProperties;
+  /** A host that sizes the frame to the page itself: it hears each report, draws the frame, and gives the width to measure at. */
+  fit?: { style: CSSProperties; line: number | null; onFit: (next: FrameFit) => void };
 }) {
   const { t } = useLingui();
   const { activePath, loadAsset, revision } = useProjectAssetHost();
@@ -121,9 +119,6 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
   // Export PDF waits for this (print-drawn.ts).
   const loading = Boolean(loadAsset && referenced.some((projectPath) => !resources.has(projectPath))) || loadedHtml !== html
     || Boolean(fit && page?.natural == null);
-  // A page as tall as its window would grow with every height it was given.
-  const own = page ? (page.fills ? Math.round(page.measureAt * 0.6) : page.height) : 0;
-  const height = fit?.height ?? Math.min(MAX_HEIGHT, Math.max(INITIAL_HEIGHT, Math.ceil(own)));
 
   return (
     <iframe
@@ -137,7 +132,7 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
       data-unreadable={unreadable || undefined}
       data-ground={iframe ? undefined : page?.ground}
       onLoad={() => setLoadedHtml(html)}
-      style={iframe ?? { height }}
+      style={iframe ?? fit?.style ?? { height: Math.max(NOTICE_HEIGHT, page?.height ?? 0) }}
     />
   );
 }

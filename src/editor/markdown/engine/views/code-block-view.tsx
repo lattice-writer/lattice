@@ -17,11 +17,11 @@ import { IconButton } from "../../../../components/ui/icon-button";
 import { Input } from "../../../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/ui/popover";
 import {
-  CODE_LANGUAGES, codeLanguageLabel, metaTitle, metaWidth, rendersHtml, rendersMermaid, resolveCodeLanguage, withMetaTitle, withMetaWidth,
+  CODE_LANGUAGES, codeLanguageLabel, metaPageWidth, metaTitle, metaWidth, rendersHtml, rendersMermaid, resolveCodeLanguage, withMetaTitle, withPreviewSize,
 } from "../code-languages";
-import { ResizeHandles, useEdgeResize } from "./edge-resize";
-import { HtmlSandboxFrame } from "./html-sandbox-frame";
+import { commitGesture, ResizeHandles, useEdgeResize } from "./edge-resize";
 import { MermaidDiagram } from "./mermaid-preview";
+import { PageBox } from "./page-box";
 import { deleteNode, Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
 const MIN_PREVIEW_WIDTH = 160;
@@ -40,6 +40,8 @@ export function CodeBlockView(props: NodeViewProps) {
   const language = node.attrs.language as string | null;
   const meta = node.attrs.meta as string | null;
   const title = metaTitle(meta);
+  const width = metaWidth(meta);
+  const pageWidth = metaPageWidth(meta);
   const mermaid = rendersMermaid(node.attrs);
   const html = rendersHtml(node.attrs);
   // HTML can run scripts, so a block starts as code (it is often documentation) and runs on request.
@@ -101,14 +103,25 @@ export function CodeBlockView(props: NodeViewProps) {
           )}
         </span>
       </div>
-      {preview && (
-        <PreviewSurface
-          editor={editor}
-          title={title}
-          width={metaWidth(meta)}
-          onResize={(width) => setMeta(withMetaWidth(meta, width))}
-        >
-          {html ? <HtmlSandboxFrame source={code} /> : <MermaidDiagram chart={code} />}
+      {preview && html && (
+        <div className="lx-md-code-page" contentEditable={false}>
+          {title && <div className="lx-md-code-preview-title">{title}</div>}
+          <PageBox
+            html={code}
+            editor={editor}
+            written={{ width: width === null ? null : `${width}px`, height: null, pageWidth }}
+            unsized
+            // `w=` holds pixels only, so a page as wide as the line writes none.
+            onResize={(size) => commitGesture(editor, () => setMeta(withPreviewSize(meta, {
+              width: typeof size.width === "number" ? size.width : null,
+              pageWidth: size.pageWidth ?? null,
+            })))}
+          />
+        </div>
+      )}
+      {preview && mermaid && (
+        <PreviewSurface editor={editor} title={title} width={width} onResize={(next) => setMeta(withPreviewSize(meta, { width: next, pageWidth }))}>
+          <MermaidDiagram chart={code} />
         </PreviewSurface>
       )}
       <pre className="lx-md-code-pre" hidden={preview} spellCheck={false}>
@@ -254,7 +267,7 @@ function CodeSettings({ title, onCommit }: { title: string; onCommit: (title: st
 }
 
 /**
- * A rendered preview with its title attached, `w=<n>px` wide, resizable from
+ * A rendered diagram with its title attached, `w=<n>px` wide, resizable from
  * its left and right edges only; the new width is written when the drag ends.
  */
 function PreviewSurface({ editor, title, width, onResize, children }: {
