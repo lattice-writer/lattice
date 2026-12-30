@@ -165,12 +165,12 @@ mod tests {
         let dir = project();
         std::fs::write(dir.path().join("notes.md"), "# Runs\n\n![Loss](figures/loss-v2.svg)\n")
             .unwrap();
+        let mut note = comment("c1", 1, "notes.md", "![Loss](loss.svg)", 8, false);
+        note["prefix"] = json!("# Runs\n\n");
+        note["suffix"] = json!("\n");
         std::fs::write(
             dir.path().join(".research/annotations.json"),
-            json!({ "schemaVersion": 2, "annotations": [
-                comment("c1", 1, "notes.md", "![Loss](loss.svg)", 8, false),
-            ], "rounds": [] })
-            .to_string(),
+            json!({ "schemaVersion": 2, "annotations": [note], "rounds": [] }).to_string(),
         )
         .unwrap();
         let listed = listing(dir.path(), AnnotationFilter::Open, None, &|_| None).unwrap();

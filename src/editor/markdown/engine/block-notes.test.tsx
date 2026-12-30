@@ -120,3 +120,10 @@ describe("Annotate on a picture's or a page's buttons", () => {
     expect(text.slice(from, to)).toBe(source);
   });
 });
+
+// LATT-1117: one action has one name in the block menu and on the block's buttons.
+it("calls a picture's button Comment where the host has no note form", async () => {
+  renderEditor({ text: "![Loss](figures/loss.svg)", onCreateComment: vi.fn() });
+  expect(await screen.findByRole("button", { name: "Comment" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Annotate" })).toBeNull();
+});

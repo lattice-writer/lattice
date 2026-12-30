@@ -7,6 +7,7 @@
  */
 import type { Mark as PmMark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
+import type { Root } from "mdast";
 import type { KeptSource } from "./columns-kept";
 import { CELL_CLOSE, cellOpen } from "./columns-source";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
@@ -329,13 +330,6 @@ function leaves(parent: PmNode): Leaf[] {
  * `<img>` once it has a width or alignment (or was written as HTML), else a
  * Markdown image.
  */
-/** An image node as the file would write it now, which is not `attrs.source` once it is resized, aligned or re-pathed. */
-export function imageSource(attrs: Record<string, unknown>): string {
-  const node = image(attrs);
-  if (node.type === "latticeRaw") return String(node.value);
-  return stringifyMarkdownTree({ type: "root", children: [{ type: "paragraph", children: [node] }] }, "literal");
-}
-
 function image(attrs: Record<string, unknown>): MdNode {
   if (typeof attrs.source === "string" && attrs.sourceKey === imageKey(attrs)) return { type: "latticeRaw", value: attrs.source };
   const width = typeof attrs.width === "number" && attrs.width > 0 ? Math.round(attrs.width)
@@ -349,6 +343,14 @@ function image(attrs: Record<string, unknown>): MdNode {
   if (width != null) props.push(typeof width === "number" ? { name: "width", kind: "number", value: width } : { name: "width", kind: "string", value: width });
   if (attrs.align) props.push({ name: "align", kind: "string", value: String(attrs.align) });
   return { type: "latticeRaw", value: writeImageTag(props) };
+}
+
+/** An image node as the file would write it now, which is not `attrs.source` once it is resized, aligned or re-pathed. */
+export function imageSource(attrs: Record<string, unknown>): string {
+  const node = image(attrs);
+  if (node.type === "latticeRaw") return String(node.value);
+  const tree: MdNode = { type: "root", children: [{ type: "paragraph", children: [node] }] };
+  return stringifyMarkdownTree(tree as unknown as Root, "literal");
 }
 
 /**

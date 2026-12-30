@@ -1,4 +1,4 @@
-/** Annotate on a picture's or a page's own buttons, which the node views draw without the page's chrome. */
+/** Annotate, or Comment, on a picture's or a page's own buttons, which the node views draw without the page's chrome. */
 /* eslint-disable react-refresh/only-export-components -- the button, its context and its event belong together */
 import { createContext, useContext } from "react";
 import { useLingui } from "@lingui/react/macro";
@@ -7,8 +7,8 @@ import type { Editor } from "@tiptap/react";
 import { MessageSquareText } from "lucide-react";
 import { IconButton } from "../../../../components/ui/icon-button";
 
-/** Whether the host takes notes (`onCreateComment`). */
-export const Annotatable = createContext(false);
+/** What the host calls its notes, as the block menu names them; null where it takes none. */
+export const Annotatable = createContext<"annotate" | "comment" | null>(null);
 
 const ASK = "lx-annotate";
 
@@ -27,11 +27,12 @@ export function AnnotateButton({ editor, getPos }: { editor: Editor; getPos: () 
   const { t } = useLingui();
   const annotatable = useContext(Annotatable);
   if (!annotatable) return null;
+  const label = annotatable === "annotate" ? t`Annotate` : t`Comment`;
   return (
     <IconButton
       size="compact"
       tooltip={false}
-      label={t`Annotate`}
+      label={label}
       onClick={() => {
         const position = getPos();
         if (typeof position === "number") editor.view.dom.dispatchEvent(new CustomEvent(ASK, { detail: position }));

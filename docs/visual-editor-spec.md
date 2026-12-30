@@ -1470,6 +1470,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1246 "keeps a
 - Clicking zooms to larger than the rendered size.
 - Alignment controls live in a hover toolbar (default center), not in the selection bubble; the
   image properties panel has no advanced or align section.
+- A picture's and an HTML page's own buttons hold Annotate (Comment where the host has no note form) while the host takes notes.
+  A picture in a row has no such button; its own grip's ⠿ menu (R-BLK-3a) holds the same entry.
 - Closing the properties of a final image leaves a gap cursor *after* it, and adds no paragraph.
 - Unsafe schemes (`javascript:`, `file:`) never reach the DOM.
 

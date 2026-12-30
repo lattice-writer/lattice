@@ -1,5 +1,5 @@
 //! LATT-1117's approved rules for a note on one picture or page, on every case
-//! up to the bounds below:
+//! of the documents below:
 //! 1. it lands on the same block or is not found, never on other content;
 //! 2. `resolve_anchor` and `resolveCommentAnchor` give one answer;
 //! 3. a note on text is placed as before.
@@ -17,7 +17,7 @@ use lattice_mcp::{
 };
 
 const ITEMS: usize = 4;
-const DIGEST: u32 = 626_361_835;
+const DIGEST: u32 = 647_760_260;
 const FRAGMENT_DIGEST: u32 = 1_638_743_920;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -34,6 +34,7 @@ enum Name {
     Resize,
     Align,
     Repath,
+    Reword,
     Move,
     Copy,
     Insert,
@@ -60,19 +61,23 @@ fn file_of(item: &Item) -> String {
 
 fn written(item: &Item) -> String {
     match item.kind {
+        // `moved` is a new file for a block and new words for text.
+        't' if item.moved => return format!("Now, words 🙂 {}!", item.id),
         't' => return format!("Words 🙂 {}.", item.id),
-        'c' => return "```\n![a](a.png)\n```".into(),
+        'r' if item.moved => return "Say what that picture shows now.".into(),
+        'r' => return "Prompt: what is in this picture?".into(),
+        'c' => return "```\n![x](a.png)\n```".into(),
         _ => {}
     }
     let width = if item.sized { " width=\"300\"" } else { "" };
     let align = if item.aligned { " align=\"left\"" } else { "" };
-    let (file, kind) = (file_of(item), item.kind);
-    if kind == 'p' {
+    let file = file_of(item);
+    if item.kind == 'p' {
         format!("<iframe src=\"{file}\"{width}{align}></iframe>")
     } else if item.sized || item.aligned {
-        format!("<img src=\"{file}\" alt=\"{kind}\"{width}{align}>")
+        format!("<img src=\"{file}\" alt=\"x\"{width}{align}>")
     } else {
-        format!("![{kind}]({file})")
+        format!("![x]({file})")
     }
 }
 
@@ -103,6 +108,9 @@ fn edits(doc: &[Item]) -> Vec<Edit> {
                 all.push(edit(name, at, 0));
             }
         }
+        if matches!(item.kind, 't' | 'r') {
+            all.push(edit(Name::Reword, at, 0));
+        }
         all.push(edit(Name::Delete, at, 0));
         for to in (0..doc.len()).filter(|to| *to != at) {
             all.push(edit(Name::Move, at, to));
@@ -120,7 +128,7 @@ fn apply(doc: &[Item], edit: Edit, fresh: u32, before: &[Item]) -> Vec<Item> {
         Name::Undo => return before.to_vec(),
         Name::Resize => next[edit.at].sized ^= true,
         Name::Align => next[edit.at].aligned ^= true,
-        Name::Repath => next[edit.at].moved ^= true,
+        Name::Repath | Name::Reword => next[edit.at].moved ^= true,
         Name::Copy => next.insert(edit.at + 1, Item { id: fresh, ..next[edit.at] }),
         Name::Delete => {
             next.remove(edit.at);
@@ -149,6 +157,13 @@ fn note_on(text: &str, range: Range<usize>) -> EditorComment {
     .unwrap()
 }
 
+fn document(list: &[char]) -> Vec<Item> {
+    list.iter()
+        .enumerate()
+        .map(|(id, &kind)| Item { id: id as u32, kind, sized: false, aligned: false, moved: false })
+        .collect()
+}
+
 fn documents() -> Vec<Vec<Item>> {
     let mut level: Vec<Vec<char>> = vec![Vec::new()];
     let mut all = Vec::new();
@@ -163,18 +178,13 @@ fn documents() -> Vec<Vec<Item>> {
                 })
             })
             .collect();
-        all.extend(level.iter().map(|list| {
-            list.iter()
-                .enumerate()
-                .map(|(id, &kind)| Item {
-                    id: id as u32,
-                    kind,
-                    sized: false,
-                    aligned: false,
-                    moved: false,
-                })
-                .collect()
-        }));
+        all.extend(level.iter().map(|list| document(list)));
+    }
+    // Two pictures between the same words, further apart than the bounds reach.
+    for one in ['a', 'b', 'p'] {
+        for two in ['a', 'b', 'p'] {
+            all.push(document(&['r', one, 'r', 'r', two, 'r']));
+        }
     }
     all
 }
@@ -270,20 +280,31 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
 
                     let steps = [one, two];
                     let before = [&start, &middle];
-                    for (doc, at, got, count) in
-                        [(&middle, &second, &found, 1), (&last, &third, &landed, 2)]
+                    // `stored` is the note as it was saved when that document was read.
+                    for (doc, at, got, count, stored) in
+                        [(&middle, &second, &found, 1, &made), (&last, &third, &landed, 2, &kept)]
                     {
                         let landed_on = got.as_ref().and_then(|got| {
                             doc.iter().find(|item| at.spans.get(&item.id) == Some(got))
                         });
-                        // Another picture that stands exactly where a deleted
-                        // one stood reads as the deleted one re-pathed.
+                        // Another picture that stands exactly where the noted
+                        // one was last saved reads as the noted one re-pathed; with the
+                        // noted one still shown elsewhere, only when no second
+                        // block shows its file.
                         let own = at.spans.contains_key(&noted.id);
-                        let replaced = !own
+                        let shown_once = landed_on.is_some_and(|landed| {
+                            doc.iter()
+                                .filter(|item| {
+                                    is_block(item.kind) && file_of(item) == file_of(landed)
+                                })
+                                .count()
+                                == 1
+                        });
+                        let replaced = (!own || shown_once)
                             && got.as_ref().is_some_and(|got| {
-                                Utf16::new(&at.text).to_units(got.start) == made.from as usize
-                                    && at.text[..got.start].ends_with(&made.prefix)
-                                    && at.text[got.end..].starts_with(&made.suffix)
+                                Utf16::new(&at.text).to_units(got.start) == stored.from as usize
+                                    && at.text[..got.start].ends_with(&stored.prefix)
+                                    && at.text[got.end..].starts_with(&stored.suffix)
                             });
                         // Copies of one picture read alike, so which of them a
                         // note is on is only asked while its own size,
@@ -301,11 +322,22 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
                             matches!(edit.name, Name::Resize | Name::Align | Name::Repath)
                                 && before[index][edit.at].id == noted.id
                         });
+                        // Words written beside the noted block leave it where it was.
+                        let held = at.spans.get(&noted.id).is_some_and(|own| {
+                            Utf16::new(&at.text).to_units(own.start) == made.from as usize
+                                && steps[..count].iter().all(|edit| edit.name == Name::Reword)
+                                && (at.text[..own.start].ends_with(&made.prefix)
+                                    || at.text[own.end..].starts_with(&made.suffix))
+                        });
                         if own
-                            && (alone || (in_place && distinct))
+                            && (alone || held || (in_place && distinct))
                             && landed_on.map(|item| item.id) != Some(noted.id)
                         {
                             lost.push(format!("{:?} -> {:?}", first.text, at.text));
+                        }
+                        // The note is saved on that other picture now, and follows it.
+                        if replaced && landed_on.map(|item| item.kind) != Some(noted.kind) {
+                            break;
                         }
                     }
                 }
@@ -332,13 +364,41 @@ fn a_note_on_text_is_placed_as_before() {
         let mut passages = Vec::new();
         for (at, item) in start.iter().enumerate() {
             let span = first.spans[&item.id].clone();
-            if item.kind == 't' {
+            if matches!(item.kind, 't' | 'r') {
                 passages.push(span.clone());
             }
             if let Some(next) = start.get(at + 1) {
                 let next = first.spans[&next.id].clone();
                 passages.push(span.start + 2..next.end - 2);
                 passages.push(span.start..next.end);
+            }
+        }
+        // A sample of a picture's source keeps its note while the words around it stand.
+        for item in start.iter().filter(|item| item.kind == 'c') {
+            let span = first.spans[&item.id].clone();
+            let made = note_on(&first.text, span.start + 4..span.end - 4);
+            let needle = format!("{}{}{}", made.prefix, made.quote, made.suffix);
+            for one in edits(&start) {
+                let text = render(&apply(&start, one, 10, &start)).text;
+                let units = Utf16::new(&text);
+                let stored = (made.from as usize)
+                    .checked_sub(made.prefix.encode_utf16().count())
+                    .and_then(|at| units.to_byte(at))
+                    .filter(|at| text[*at..].starts_with(&needle));
+                // Every start, overlapping ones too, as `indexOf` counts them.
+                let once: Vec<usize> = text
+                    .char_indices()
+                    .filter(|(at, _)| text[*at..].starts_with(&needle))
+                    .map(|(at, _)| at)
+                    .collect();
+                let Some(at) = stored.or_else(|| (once.len() == 1).then(|| once[0])) else {
+                    continue;
+                };
+                cases += 1;
+                let start = at + made.prefix.len();
+                if anchor_of(&text, &made) != Some(start..start + made.quote.len()) {
+                    changed.push((made.quote.clone(), text));
+                }
             }
         }
         for passage in passages {
@@ -361,6 +421,22 @@ fn a_note_on_text_is_placed_as_before() {
         &changed[..changed.len().min(5)]
     );
     assert!(cases > 10_000);
+}
+
+// Each new source is what the editor writes for the picture under another
+// file, as `drawn-blocks.test.ts` asserts of its serializer.
+#[test]
+fn a_note_stays_when_the_editor_writes_its_picture_anew_under_another_file() {
+    for (old, written) in [
+        ("![label](<figures/loss curve.png>)", "![label](figures/new.png)"),
+        ("<img src=\"a.png\" width=\"300\">", "<img src=\"b.png\" width=\"300\" />"),
+        ("![figures/a.png](figures/a.png)", "![figures/a.png](figures/b.png)"),
+        ("![A &amp; B](a.png 'Run')", "![A & B](b.png \"Run\")"),
+    ] {
+        let around = |block: &str| format!("Before.\n\n{block}\n\nAfter.");
+        let made = note_on(&around(old), 9..9 + old.len());
+        assert_eq!(anchor_of(&around(written), &made), Some(9..9 + written.len()), "{old}");
+    }
 }
 
 #[test]

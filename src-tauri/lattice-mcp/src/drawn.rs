@@ -3,7 +3,7 @@
 //! the same rules for the editor: the two must give the same answer on every
 //! text, or an agent edits another picture than the one the writer sees marked.
 
-use std::ops::Range;
+use std::{collections::BTreeMap, ops::Range};
 
 /// How much text on either side of a passage a note keeps (UTF-16 units in
 /// the editor), and how much of it makes a place distinctive.
@@ -17,6 +17,9 @@ pub struct DrawnBlock {
     pub page: bool,
     /// What its source or `src` names.
     pub file: String,
+    /// What it says besides its file, read rather than as written, so that the
+    /// editor writing it anew under another file leaves it equal.
+    pub rest: Vec<String>,
 }
 
 impl DrawnBlock {
@@ -105,6 +108,13 @@ fn unescape(value: &str) -> String {
     out
 }
 
+fn unescaped(value: &str) -> String {
+    decode_entities(&unescape(value))
+}
+
+/// What a picture can say besides its file, in every way it is written.
+const PICTURE_SAYS: [&str; 4] = ["alt", "title", "width", "align"];
+
 /// `![alt](destination "title")` at `from`.
 fn markdown_image(source: &str, from: usize) -> Option<DrawnBlock> {
     let text = source.as_bytes();
@@ -124,6 +134,8 @@ fn markdown_image(source: &str, from: usize) -> Option<DrawnBlock> {
     if text.get(at + 1) != Some(&b'(') {
         return None;
     }
+    let alt = unescaped(&source[from + 2..at]);
+    let mut title = String::new();
     at = skip_space(text, at + 2);
     let destination = if text.get(at) == Some(&b'<') {
         let close = find(text, at + 1, b">")?;
@@ -155,30 +167,34 @@ fn markdown_image(source: &str, from: usize) -> Option<DrawnBlock> {
     if let Some(&open @ (b'"' | b'\'' | b'(')) = text.get(at) {
         let close = if open == b'(' { b')' } else { open };
         at += 1;
+        let start = at;
         while text.get(at).is_some_and(|byte| *byte != close) {
             if text[at] == b'\\' {
                 at += 1;
             }
             at += 1;
         }
+        title = unescaped(source.get(start..at.min(text.len()))?);
         at = skip_space(text, at + 1);
     }
     (text.get(at) == Some(&b')')).then(|| DrawnBlock {
         range: from..at + 1,
         page: false,
-        file: decode_entities(&unescape(destination)),
+        file: unescaped(destination),
+        rest: vec![alt, title, String::new(), String::new()],
     })
 }
 
-/// The opening tag whose name ends at `at`: where it ends and what its `src` says.
-fn open_tag(source: &str, mut at: usize) -> Option<(usize, String)> {
+/// The opening tag whose name ends at `at`: where it ends and what its
+/// attributes say.
+fn open_tag(source: &str, mut at: usize) -> Option<(usize, BTreeMap<String, String>)> {
     let text = source.as_bytes();
-    let mut src: Option<String> = None;
+    let mut attributes = BTreeMap::new();
     loop {
         at = skip_space(text, at);
         match *text.get(at)? {
             b'<' => return None,
-            b'>' => return Some((at + 1, src.unwrap_or_default())),
+            b'>' => return Some((at + 1, attributes)),
             b'/' => {
                 at += 1;
                 continue;
@@ -207,9 +223,9 @@ fn open_tag(source: &str, mut at: usize) -> Option<(usize, String)> {
                 value = &source[from..at];
             }
         }
-        if name.eq_ignore_ascii_case(b"src") && src.is_none() {
-            src = Some(decode_entities(value));
-        }
+        attributes
+            .entry(source[start..start + name.len()].to_lowercase())
+            .or_insert_with(|| decode_entities(value));
     }
 }
 
@@ -223,7 +239,18 @@ fn html_block(source: &str, from: usize) -> Option<DrawnBlock> {
                     .get(from + name.len())
                     .is_some_and(|byte| is_space(*byte) || b"/>".contains(byte))
         })?;
-    let (mut to, file) = open_tag(source, from + name.len())?;
+    let (mut to, attributes) = open_tag(source, from + name.len())?;
+    let said = |key: &str| attributes.get(key).cloned().unwrap_or_default();
+    let file = said("src");
+    let rest = if page {
+        attributes
+            .iter()
+            .filter(|(key, _)| *key != "src")
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect()
+    } else {
+        PICTURE_SAYS.map(said).to_vec()
+    };
     if page {
         let close = skip_space(text, to);
         if !text.get(close..close + 9)?.eq_ignore_ascii_case(b"</iframe>") {
@@ -231,7 +258,7 @@ fn html_block(source: &str, from: usize) -> Option<DrawnBlock> {
         }
         to = close + 9;
     }
-    Some(DrawnBlock { range: from..to, page, file })
+    Some(DrawnBlock { range: from..to, page, file, rest })
 }
 
 fn line_end(text: &[u8], at: usize) -> usize {
@@ -382,15 +409,15 @@ pub fn context_around(text: &str, range: &Range<usize>) -> (String, String) {
     (before.into_iter().rev().collect(), after.into_iter().collect())
 }
 
-/// Whether `block` stands between `prefix` and `suffix`. A side shorter than a
-/// note keeps reached that end of the file, and has to reach it still: an empty
-/// side would otherwise match beside any block.
-pub fn stands_between(text: &str, block: &Range<usize>, prefix: &str, suffix: &str) -> bool {
-    if !text[..block.start].ends_with(prefix) || !text[block.end..].starts_with(suffix) {
-        return false;
-    }
+/// Whether `prefix` still stands before `block` and `suffix` after it. A side
+/// shorter than a note keeps reached that end of the file, and has to reach it
+/// still: an empty side would otherwise match beside any block (`sidesBeside`).
+pub fn sides_beside(text: &str, block: &Range<usize>, prefix: &str, suffix: &str) -> [bool; 2] {
     // A side one unit short may have left out half a character, not reached an end.
     let short = |side: &str| side.encode_utf16().count() < CONTEXT_UNITS - 1;
-    (!short(prefix) || block.start == prefix.len())
-        && (!short(suffix) || text.len() - block.end == suffix.len())
+    [
+        text[..block.start].ends_with(prefix) && (!short(prefix) || block.start == prefix.len()),
+        text[block.end..].starts_with(suffix)
+            && (!short(suffix) || text.len() - block.end == suffix.len()),
+    ]
 }

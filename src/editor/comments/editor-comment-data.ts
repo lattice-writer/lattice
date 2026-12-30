@@ -1,6 +1,6 @@
 import type { PeerColor } from "../../components/ui/collab-colors";
 import { sharedSetting } from "../../settings/shared-setting";
-import { COMMENT_CONTEXT, contextAround, drawnBlocks, quotedBlock, standsBetween, type DrawnBlock } from "./drawn-blocks";
+import { COMMENT_CONTEXT, contextAround, drawnBlocks, quotedBlock, sidesBeside, type DrawnBlock } from "./drawn-blocks";
 
 const AUTHOR_ID_KEY = "lattice.editor-comment-author-id.v1";
 
@@ -276,22 +276,35 @@ export function resolveCommentAnchor(source: string, comment: Anchor): { from: n
 function resolveBlock(source: string, comment: Anchor, noted: DrawnBlock): { from: number; to: number } | null {
   const blocks = drawnBlocks(source);
   const span = ({ from, to }: DrawnBlock) => ({ from, to });
+  const passage = (from: number) => ({ from, to: from + comment.quote.length });
+  const drawnAt = (from: number) => blocks.some((block) => block.from === from);
+  const sides = (range: { from: number; to: number }) => sidesBeside(source, range, comment.prefix, comment.suffix);
+  // A note on a sample of a picture's source is a note on words.
+  const words = comment.from - comment.prefix.length;
+  if (words >= 0 && source.startsWith(`${comment.prefix}${comment.quote}${comment.suffix}`, words) && !drawnAt(comment.from)) {
+    return passage(comment.from);
+  }
   const unchanged = blocks.filter((block) => source.slice(block.from, block.to) === comment.quote);
-  // Another file is the noted one re-pathed only if the rest of it is written
-  // as the noted one was; otherwise it is a neighbour that moved into its
-  // place, as when the noted one is deleted.
-  const unfiled = (written: string, file: string) => (file ? written.split(file).join("\0") : written);
+  // Another file is the noted one re-pathed only where it starts where the
+  // noted one did and says the same besides. While the noted one is still shown
+  // somewhere, a file shown twice is a neighbour that moved into its place.
+  const onlyOne = (file: string) => blocks.filter((block) => block.file === file).length === 1;
   const couldBeIt = (block: DrawnBlock) => block.file === noted.file
-    || unfiled(source.slice(block.from, block.to), block.file) === unfiled(comment.quote, noted.file);
-  // The place comes before the words: with two copies of one picture, the
-  // other still reads as the note's did once the noted one is resized, and
-  // text written above can bring that other one to the note's offsets.
-  const inPlace = blocks.filter((block) => standsBetween(source, block, comment.prefix, comment.suffix) && couldBeIt(block));
+    || (block.from === comment.from && block.kind === noted.kind && block.rest === noted.rest && (!unchanged.length || onlyOne(block.file)));
+  const inPlace = blocks.filter((block) => sides(block).every(Boolean) && couldBeIt(block));
+  // Words written beside the noted block leave it at its offsets with one side
+  // changed, while a copy elsewhere may still read as it did. With both copies
+  // in place, text written above can bring the other one to those offsets.
   const stayed = unchanged.find((block) => block.from === comment.from);
-  if (stayed && (!inPlace.length || inPlace.includes(stayed))) return span(stayed);
+  if (stayed && (!inPlace.length || inPlace.includes(stayed) || sides(stayed).some(Boolean))) return span(stayed);
   const exact = inPlace.filter((block) => unchanged.includes(block));
   if (exact.length) return exact.length === 1 ? span(exact[0]!) : null;
   if (inPlace.length) return inPlace.length === 1 ? span(inPlace[0]!) : null;
+  if (comment.prefix || comment.suffix) {
+    const needle = `${comment.prefix}${comment.quote}${comment.suffix}`;
+    const at = source.indexOf(needle);
+    if (at >= 0 && source.indexOf(needle, at + 1) < 0 && !drawnAt(at + comment.prefix.length)) return passage(at + comment.prefix.length);
+  }
   if (unchanged.length === 1) return span(unchanged[0]!);
   const sameFile = noted.file ? blocks.filter((block) => block.file === noted.file) : [];
   return sameFile.length === 1 ? span(sameFile[0]!) : null;
@@ -312,8 +325,11 @@ export function blockReanchor(source: string, comment: Anchor): Anchor | null {
     quote: source.slice(range.from, range.to),
     ...contextAround(source, range.from, range.to),
   };
-  // Offsets alone are not stored: the context still finds the block.
-  return next.quote === comment.quote && next.prefix === comment.prefix && next.suffix === comment.suffix ? null : next;
+  // The offsets are kept too: they are what tells a re-pathed block from
+  // another that moved in, and a block left in place from its copy.
+  return next.from === comment.from && next.quote === comment.quote && next.prefix === comment.prefix && next.suffix === comment.suffix
+    ? null
+    : next;
 }
 
 /**

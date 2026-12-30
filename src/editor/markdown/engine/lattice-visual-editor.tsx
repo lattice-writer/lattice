@@ -692,7 +692,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
               />
               {/* Before the article, so the sticky find bar stays in view over its whole length. */}
               {editor && <EngineFindBar editor={editor} chrome={chrome} />}
-              <Annotatable.Provider value={Boolean(props.onCreateComment)}>
+              <Annotatable.Provider value={props.onCreateComment ? (props.annotationComposer ? "annotate" : "comment") : null}>
                 <EditorContent editor={instance} />
               </Annotatable.Provider>
               {editor && <TableControls editor={editor} layer={layer} paperMode={openOptions(props).paperSpans ?? false} />}

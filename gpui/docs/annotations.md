@@ -14,10 +14,13 @@ The source, LaTeX Visual, the visual Markdown editor and the PDF show that card,
 A press on a pin opens the card of every note on its line where it is and keeps it until Esc or a click outside; the panel opens only from the card's button.
 A note on text finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
 A note on one picture or one HTML page (`![…](…)`, `<img>` or `<iframe>`) stays on it through a new size, alignment or file, a move, a copy, and a delete that is undone (`resolveCommentAnchor` in `src/editor/comments/editor-comment-data.ts`, `resolve_anchor` in `src-tauri/lattice-mcp/src/notes.rs`, which answer alike).
-It is found where it was, else between the same text before and after, else by its own source, else as the only picture or page showing the same file, and never in code or a comment; when none of these names one block, it is left unplaced.
-A block showing another file counts as the noted one re-pathed only if the rest of its source is written as the noted one's was, and a note that finds its block changed saves the block's current source, so `list_annotations` names the current path.
+It is found at its stored offsets while the text on at least one side of it still matches, else between the same text before and after, else by its own source, else as the only picture or page showing the same file, and never as a copy of its source in code or a comment; when none of these names one block, it is left unplaced.
+A block showing another file counts as the noted one re-pathed only if it starts where the noted one did, stands between the same text, and says the same besides its file (description, title, width and alignment, however they are written); while the noted one is still shown elsewhere, its file must also be shown only once.
+A note that finds its block changed or moved saves the block's current source and place, so `list_annotations` names the current path.
+A note written on a sample of a picture's source, in code or a comment, is a note on text.
 Copies of one picture read alike: moving one of two can leave the note on the other, and deleting the noted one moves the note to the one left.
-A deleted picture whose exact place another one takes, between the same words and written the same way, reads as the deleted one with a new path, and takes the note.
+A picture moved or deleted whose exact place another one takes, between the same words and saying the same besides its file, can read as the noted one with a new path, and take the note.
+Renaming a folder leaves unplaced a note whose picture stands within 32 characters of another picture from that folder.
 A picture's or page's own buttons hold Annotate; its composer and its card in the panel call it by its file ("Picture · plot.png", "HTML page · demo.html"), and offer no intent chips, which rework words.
 A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour, its numbered pin in the margin left of the text (right of right-to-left text) on the passage's first line, taking no room from the words.
 Notes starting on one line share a ringed pin, and a block's add and drag handles stand left of it.

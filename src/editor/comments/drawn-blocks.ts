@@ -5,7 +5,11 @@
  * text, or an agent edits another picture than the one the writer sees marked.
  */
 
-export type DrawnBlock = { from: number; to: number; kind: "picture" | "page"; file: string };
+/**
+ * `rest` is what the block says besides its file, read rather than as written,
+ * so that the editor writing it anew under another file leaves it equal.
+ */
+export type DrawnBlock = { from: number; to: number; kind: "picture" | "page"; file: string; rest: string };
 
 /** How much text on either side of a passage a note keeps, and how much of it makes a place distinctive. */
 export const COMMENT_CONTEXT = 32;
@@ -26,6 +30,11 @@ const skipSpace = (text: string, at: number) => {
   return at;
 };
 
+const unescaped = (value: string) => decodeEntities(value.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+
+/** What a picture can say besides its file, in every way it is written. */
+const PICTURE_SAYS = ["alt", "title", "width", "align"];
+
 /** `![alt](destination "title")` at `from`. */
 function markdownImage(text: string, from: number): DrawnBlock | null {
   let at = from + 2;
@@ -40,6 +49,8 @@ function markdownImage(text: string, from: number): DrawnBlock | null {
     }
   }
   if (text[at + 1] !== "(") return null;
+  const alt = unescaped(text.slice(from + 2, at));
+  let title = "";
   at = skipSpace(text, at + 2);
   let destination: string;
   if (text[at] === "<") {
@@ -62,22 +73,23 @@ function markdownImage(text: string, from: number): DrawnBlock | null {
   const open = text[at];
   if (open === "\"" || open === "'" || open === "(") {
     const close = open === "(" ? ")" : open;
+    const start = at + 1;
     for (at += 1; at < text.length && text[at] !== close; at += 1) if (text[at] === "\\") at += 1;
+    title = unescaped(text.slice(start, at));
     at = skipSpace(text, at + 1);
   }
   if (text[at] !== ")") return null;
-  const file = decodeEntities(destination.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
-  return { from, to: at + 1, kind: "picture", file };
+  return { from, to: at + 1, kind: "picture", file: unescaped(destination), rest: [alt, title, "", ""].join("\0") };
 }
 
-/** The opening tag at `from`, whose name ends at `at`: where it ends and what its `src` says. */
-function openTag(text: string, at: number): { to: number; src: string } | null {
-  let src: string | null = null;
+/** The opening tag at `from`, whose name ends at `at`: where it ends and what its attributes say. */
+function openTag(text: string, at: number): { to: number; attributes: Map<string, string> } | null {
+  const attributes = new Map<string, string>();
   for (;;) {
     at = skipSpace(text, at);
     const char = text[at];
     if (char === undefined || char === "<") return null;
-    if (char === ">") return { to: at + 1, src: src ?? "" };
+    if (char === ">") return { to: at + 1, attributes };
     if (char === "/") {
       at += 1;
       continue;
@@ -101,7 +113,7 @@ function openTag(text: string, at: number): { to: number; src: string } | null {
         value = text.slice(from, at);
       }
     }
-    if (name === "src" && src === null) src = decodeEntities(value);
+    if (!attributes.has(name)) attributes.set(name, decodeEntities(value));
   }
 }
 
@@ -111,9 +123,15 @@ function htmlBlock(text: string, from: number): DrawnBlock | null {
   if (!name) return null;
   const tag = openTag(text, from + name[0].length);
   if (!tag) return null;
-  if (name[1]!.toLowerCase() === "img") return { from, to: tag.to, kind: "picture", file: tag.src };
+  const file = tag.attributes.get("src") ?? "";
+  if (name[1]!.toLowerCase() === "img") {
+    const rest = PICTURE_SAYS.map((key) => tag.attributes.get(key) ?? "").join("\0");
+    return { from, to: tag.to, kind: "picture", file, rest };
+  }
   const close = skipSpace(text, tag.to);
-  return text.slice(close, close + 9).toLowerCase() === "</iframe>" ? { from, to: close + 9, kind: "page", file: tag.src } : null;
+  if (text.slice(close, close + 9).toLowerCase() !== "</iframe>") return null;
+  const rest = [...tag.attributes].filter(([key]) => key !== "src").map(([key, value]) => `${key}=${value}`).sort().join("\0");
+  return { from, to: close + 9, kind: "page", file, rest };
 }
 
 /** A line's text after the markers of the quotes and list items around it, when it opens or closes a code fence. */
@@ -200,15 +218,17 @@ export function contextAround(text: string, from: number, to: number): { prefix:
 }
 
 /**
- * Whether `block` stands between `prefix` and `suffix`. A side shorter than a
- * note keeps reached that end of the file, and has to reach it still: an empty
- * side would otherwise match beside any block.
+ * Whether `prefix` still stands before `block` and `suffix` after it. A side
+ * shorter than a note keeps reached that end of the file, and has to reach it
+ * still: an empty side would otherwise match beside any block.
  */
-export function standsBetween(text: string, block: DrawnBlock, prefix: string, suffix: string): boolean {
-  if (block.from < prefix.length || !text.startsWith(prefix, block.from - prefix.length) || !text.startsWith(suffix, block.to)) return false;
+export function sidesBeside(text: string, block: { from: number; to: number }, prefix: string, suffix: string): [boolean, boolean] {
   // A side one unit short may have left out half a character, not reached an end.
-  return (prefix.length >= COMMENT_CONTEXT - 1 || block.from === prefix.length)
-    && (suffix.length >= COMMENT_CONTEXT - 1 || text.length - block.to === suffix.length);
+  return [
+    block.from >= prefix.length && text.startsWith(prefix, block.from - prefix.length)
+      && (prefix.length >= COMMENT_CONTEXT - 1 || block.from === prefix.length),
+    text.startsWith(suffix, block.to) && (suffix.length >= COMMENT_CONTEXT - 1 || text.length - block.to === suffix.length),
+  ];
 }
 
 /** What a note's passage is called where it is one picture or page: its file's name, without the path. */

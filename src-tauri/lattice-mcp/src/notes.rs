@@ -7,7 +7,7 @@
 
 use lattice_core::project::{AnnotationRevision, EditorComment};
 
-use crate::drawn::{DrawnBlock, context_around, drawn_blocks, quoted_block, stands_between};
+use crate::drawn::{DrawnBlock, context_around, drawn_blocks, quoted_block, sides_beside};
 
 /// How many characters of context a note keeps on either side of its quote.
 pub const CONTEXT: usize = 32;
@@ -192,28 +192,37 @@ fn resolve_block(
         let first = found.next()?;
         found.next().is_none().then(|| first.range.clone())
     };
-    // Another file is the noted one re-pathed only if the rest of it is written
-    // as the noted one was; otherwise it is a neighbour that moved into its
-    // place, as when the noted one is deleted.
-    let unfiled = |source: &str, file: &str| match file {
-        "" => source.to_string(),
-        file => source.replace(file, "\0"),
-    };
+    let drawn_at = |start: usize| blocks.iter().any(|block| block.range.start == start);
+    let sides = |range: &std::ops::Range<usize>| sides_beside(text, range, prefix, suffix);
+    // A note on a sample of a picture's source is a note on words.
+    if let Some(start) = from
+        && !drawn_at(start)
+        && let Some(at) = start.checked_sub(prefix.len())
+        && text.get(at..).is_some_and(|rest| rest.starts_with(&format!("{prefix}{quote}{suffix}")))
+    {
+        return Some(start..start + quote.len());
+    }
+    let unchanged = |block: &DrawnBlock| written(block) == quote;
+    let kept = blocks.iter().any(unchanged);
+    // Another file is the noted one re-pathed only where it starts where the
+    // noted one did and says the same besides. While the noted one is still shown
+    // somewhere, a file shown twice is a neighbour that moved into its place.
+    let only_one = |file: &str| blocks.iter().filter(|block| block.file == file).count() == 1;
     let could_be_it = |block: &DrawnBlock| {
         block.file == noted.file
-            || unfiled(written(block), &block.file) == unfiled(quote, &noted.file)
+            || (Some(block.range.start) == from
+                && block.page == noted.page
+                && block.rest == noted.rest
+                && (!kept || only_one(&block.file)))
     };
-    // The place comes before the words: with two copies of one picture, the
-    // other still reads as the note's did once the noted one is resized, and
-    // text written above can bring that other one to the note's offsets.
-    let in_place = |block: &DrawnBlock| {
-        stands_between(text, &block.range, prefix, suffix) && could_be_it(block)
-    };
-    let unchanged = |block: &DrawnBlock| written(block) == quote;
+    let in_place = |block: &DrawnBlock| sides(&block.range) == [true, true] && could_be_it(block);
     let placed = blocks.iter().any(in_place);
+    // Words written beside the noted block leave it at its offsets with one side
+    // changed, while a copy elsewhere may still read as it did. With both copies
+    // in place, text written above can bring the other one to those offsets.
     if let Some(stayed) =
         blocks.iter().find(|block| Some(block.range.start) == from && unchanged(block))
-        && (!placed || in_place(stayed))
+        && (!placed || in_place(stayed) || sides(&stayed.range).contains(&true))
     {
         return Some(stayed.range.clone());
     }
@@ -223,6 +232,16 @@ fn resolve_block(
     }
     if placed {
         return only(&in_place);
+    }
+    if !prefix.is_empty() || !suffix.is_empty() {
+        let needle = format!("{prefix}{quote}{suffix}");
+        if let Some(at) = text.find(&needle)
+            && !occurs_after(text, &needle, at)
+            && !drawn_at(at + prefix.len())
+        {
+            let start = at + prefix.len();
+            return Some(start..start + quote.len());
+        }
     }
     only(&unchanged).or_else(|| only(&|block| !noted.file.is_empty() && block.file == noted.file))
 }
@@ -239,18 +258,18 @@ pub fn block_reanchor(text: &str, comment: &EditorComment) -> Option<Reanchor> {
     }
     let (prefix, suffix) = context_around(text, &range);
     let quote = text[range.clone()].to_string();
-    // Offsets alone are not stored: the context still finds the block.
-    if quote == comment.quote && prefix == comment.prefix && suffix == comment.suffix {
+    let units = Utf16::new(text);
+    let from = units.to_units(range.start) as u32;
+    // The offsets are kept too: they are what tells a re-pathed block from
+    // another that moved in, and a block left in place from its copy.
+    if from == comment.from
+        && quote == comment.quote
+        && prefix == comment.prefix
+        && suffix == comment.suffix
+    {
         return None;
     }
-    let units = Utf16::new(text);
-    Some(Reanchor {
-        from: units.to_units(range.start) as u32,
-        to: units.to_units(range.end) as u32,
-        quote,
-        prefix,
-        suffix,
-    })
+    Some(Reanchor { from, to: units.to_units(range.end) as u32, quote, prefix, suffix })
 }
 
 /// A note's anchor as stored, in UTF-16 units.
