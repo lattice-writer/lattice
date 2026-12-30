@@ -83,3 +83,54 @@ fn stop_on_first_error_reports_one_and_the_pdf_on_screen_still_answers_synctex()
     let target = super::super::forward_search(&root, "main.tex", 6, 1).unwrap().unwrap();
     assert_eq!(target.page, 2);
 }
+
+/// The paper's side of #2162: a build stopped while TeX writes
+/// leaves an `.aux` cut mid-command, and with stop on first error TeX halts on
+/// it at `\begin{document}` in every later run, forced ones too.
+#[test]
+#[ignore = "requires latexmk and pdfLaTeX"]
+fn a_build_stopped_while_tex_writes_does_not_break_the_next() {
+    let root = TempDir::new("latex-stopped");
+    let mut manifest = project::default_manifest("paper");
+    manifest.stop_on_first_error = true;
+    project::write_manifest(&root, &manifest).unwrap();
+    let paper = |body: &str| {
+        format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
+    };
+    let build_with = |active: &ActiveBuild| {
+        build(&root, false, false, active, None, &BuildSteps::silent(), AuxFiles::Beside).unwrap()
+    };
+    // Labels past one block of the .aux, then a loop until it is stopped.
+    let label =
+        "\\immediate\\write\\@auxout{\\string\\newlabel{a-long-label-\\number\\count255}{{1}{1}}}";
+    let endless = format!("\\makeatletter\\count255=0\n\\loop{label}\\advance\\count255 by 1 \\ifnum\\count255<500\\repeat\n\\def\\forever{{\\forever}}\\forever");
+    root.write("main.tex", paper(&endless));
+    // The writer's own, as in a paper downloaded from arXiv.
+    root.write("main.bbl", "shipped");
+    root.write("main-notes.aux", "mine");
+
+    let active = ActiveBuild::default();
+    let aux = root.join("main.aux");
+    std::thread::scope(|scope| {
+        let stopped = scope.spawn(|| build_with(&active));
+        let written = (0..1500).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            fs::metadata(&aux).is_ok_and(|meta| meta.len() > 4096)
+        });
+        abort(&active).unwrap();
+        assert_eq!(stopped.join().unwrap().diagnostics[0].code, Some("build-cancelled"));
+        assert!(written, "TeX never wrote its .aux");
+    });
+    assert!(!fs::read(&aux).unwrap().ends_with(b"\n"), "the .aux was not cut mid-line");
+
+    root.write("main.tex", paper("The next edit."));
+    let next = build_with(&ActiveBuild::default());
+    assert!(next.success, "{}", next.log);
+    assert_eq!(fs::read_to_string(root.join("main.bbl")).unwrap(), "shipped");
+    assert_eq!(fs::read_to_string(root.join("main-notes.aux")).unwrap(), "mine");
+
+    // A LaTeX error is not an interruption: the next build keeps latexmk's state.
+    root.write("main.tex", paper("\\undefined"));
+    assert!(!build_with(&ActiveBuild::default()).success);
+    assert!(!root.join(".research/build/main.unfinished").exists());
+}

@@ -29,6 +29,7 @@ use std::time::{Instant, SystemTime};
 mod active;
 mod beside;
 mod current;
+mod discard;
 pub(super) mod engine_choice;
 mod pipes;
 mod unchanged;
@@ -36,6 +37,7 @@ pub(crate) use active::begin_active;
 pub use active::{abort, is_running, ActiveBuild};
 use active::{finish_active, stop_stalled, terminate, was_stalled, BuildSession};
 pub use current::current_build;
+use discard::retire_other_layout;
 use pipes::RunEnd;
 
 /// Run `command` as this project's build and capture its output, reporting
@@ -169,48 +171,6 @@ fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String,
     Ok(log)
 }
 
-/// Before a build of `document` in `layout`: remove what a build in the
-/// other layout left, so its `.log` or SyncTeX map is never read as this
-/// build's (`aux_files`). latexmk's state goes with it, so this build
-/// typesets in full, once.
-///
-/// The other layout's SyncTeX map goes even when nothing else of that build
-/// is left: latexmk's clean keeps it, as a final output, and readers would
-/// take it for this build's. So does the hidden folder's bibliography, which
-/// that clean keeps too and which only a build put there. latexmk's clean
-/// leaves two more kinds of file behind, removed here: each `\include`d
-/// chapter's `.aux`, which the recorder names, and the bibliography BibTeX or
-/// biber made beside the document, which its `.blg` beside it shows. A
-/// `.bbl` with no `.blg` there is the writer's own, as in a paper downloaded
-/// from arXiv, and stays.
-fn retire_other_layout(root: &Path, document: &str, layout: AuxFiles) {
-    let other = aux_files::other(layout);
-    aux_files::remove_synctex_in(root, document, other);
-    if other == AuxFiles::Hidden {
-        remove_bibliography(root, document, other);
-    }
-    if !aux_files::has_build(root, document, other) {
-        return;
-    }
-    wide_event::record("aux_files_moved", true);
-    let recorder = aux_files::in_layout(root, document, "fls", other);
-    let written = arxiv::written_by_recorder(root, &recorder);
-    let bibliography = aux_files::in_layout(root, document, "blg", other).is_file();
-    let _ = clean_layout(root, document, other);
-    for chapter in written.iter().filter(|path| path.ends_with(".aux")) {
-        let _ = fs::remove_file(root.join(chapter));
-    }
-    if bibliography {
-        remove_bibliography(root, document, other);
-    }
-}
-
-fn remove_bibliography(root: &Path, document: &str, layout: AuxFiles) {
-    for extension in ["bbl", "blg"] {
-        let _ = fs::remove_file(aux_files::in_layout(root, document, extension, layout));
-    }
-}
-
 /// What a build error (not a document error: those are a finished build's
 /// diagnostics) means for whoever reads the log.
 pub fn classify_build_error(error: &str) -> Failure {
@@ -252,8 +212,10 @@ pub fn build<'a>(
 ) -> Result<BuildResult, String> {
     let session = BuildSession::open(active);
     let mut inputs = admit(root, target.into())?;
-    let (mut result, layout) =
-        build_passes(root, force, unattended, active, &mut inputs, steps, layout)?;
+    let note = discard::begin(root, &inputs.document, active);
+    let built = build_passes(root, force, unattended, active, &mut inputs, steps, layout);
+    discard::finished(note, active);
+    let (mut result, layout) = built?;
     drop(session);
     engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);

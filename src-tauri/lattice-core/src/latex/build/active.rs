@@ -84,6 +84,16 @@ pub(super) fn finish_active(active: &ActiveBuild) -> bool {
     }
 }
 
+/// Whether this is the project's one `build` call under way.
+pub(super) fn is_only_build(active: &ActiveBuild) -> bool {
+    state(active).builds == 1
+}
+
+/// Whether the build under way was stopped, read before its session ends.
+pub(super) fn was_stopped(active: &ActiveBuild) -> bool {
+    state(active).cancelled
+}
+
 /// Stops a run that made no progress, for the build to report as a stall.
 pub(super) fn stop_stalled(active: &ActiveBuild) {
     let mut guard = state(active);
