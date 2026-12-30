@@ -30,10 +30,10 @@ use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use crate::offscreen_web::{self, World};
 
-/// The page's viewport. A figure taller than it is given a taller one.
+/// The page's viewport. A figure that does not fit is given a larger one.
 const VIEWPORT: (f64, f64) = (1100., 900.);
-/// A figure taller than this is not one picture.
-const TALLEST: f64 = 4000.;
+/// A figure taller or wider than this is not one picture.
+const LARGEST_SIDE: f64 = 4000.;
 /// Pixels per CSS pixel of a picture.
 const SCALE: f64 = 2.;
 
@@ -177,7 +177,10 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 
 /// Finds one figure, hides what floats over the page and measures the figure
 /// at the top of the view. The floating bars of a site would otherwise sit
-/// across the picture.
+/// across the picture, but another figure's own parts are left alone: what is
+/// hidden stays hidden when its turn comes. A figure that scrolls sideways is
+/// opened out, since the picture would end at its edge, and one still loading
+/// is not yet drawn.
 const MEASURE: &str = r#"
     const figures = document.querySelectorAll('figure');
     const element = id
@@ -187,14 +190,44 @@ const MEASURE: &str = r#"
     for (const other of document.querySelectorAll('body *')) {
         const position = getComputedStyle(other).position;
         if ((position === 'fixed' || position === 'sticky')
-            && !other.contains(element) && !element.contains(other)) {
+            && !other.contains(element) && !element.contains(other)
+            && !other.closest('figure')) {
             other.style.setProperty('visibility', 'hidden', 'important');
         }
+    }
+    const excess = node => {
+        const flow = getComputedStyle(node).overflowX;
+        return (flow === 'auto' || flow === 'scroll') && node.clientWidth > 0
+            ? node.scrollWidth - node.clientWidth : 0;
+    };
+    let cut = 0;
+    for (let node = element.parentElement; node && node !== document.body
+        && node !== document.documentElement; node = node.parentElement) {
+        if (excess(node) > 1) {
+            cut = Math.max(cut, excess(node));
+            node.style.setProperty('overflow', 'visible', 'important');
+        }
+    }
+    const inside = Math.max(...[element, ...element.querySelectorAll('*')].map(excess));
+    if (inside > 1) {
+        cut = Math.max(cut, inside);
+        const wide = element.getBoundingClientRect().width + inside + 'px';
+        element.style.setProperty('box-sizing', 'border-box', 'important');
+        element.style.setProperty('width', wide, 'important');
+        element.style.setProperty('min-width', wide, 'important');
+        element.style.setProperty('max-width', 'none', 'important');
     }
     element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
     const box = element.getBoundingClientRect();
     const drawn = element.querySelector('svg, canvas, img, table') !== null;
-    return JSON.stringify([box.x, box.y, box.width, box.height, drawn]);
+    const loading = element.matches('[aria-busy="true"]')
+        || element.querySelector('[aria-busy="true"]') !== null
+        || [...element.querySelectorAll('img')].some(
+            image => !image.complete && image.getClientRects().length > 0)
+        || element.getAnimations({ subtree: true }).some(animation =>
+            animation.playState === 'running'
+            && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    return JSON.stringify([box.x, box.y, box.width, box.height, drawn && !loading && cut <= 1]);
 "#;
 
 /// The page to open.
@@ -378,14 +411,15 @@ async fn picture(
             .flatten()
             .and_then(|json| serde_json::from_str::<(f64, f64, f64, f64, bool)>(&json).ok());
         if let Some((x, y, width, height, true)) = measured
-            && width >= 40.
-            && (40. ..=TALLEST).contains(&height)
+            && (40. ..=LARGEST_SIDE).contains(&width)
+            && (40. ..=LARGEST_SIDE).contains(&height)
         {
             // A page's scroll padding can hold the figure below the top, and
             // what lies under the view's edge is not drawn: make room, and
             // photograph it once it has been laid out again.
-            let needed = y.max(0.) + height;
-            if needed > view_height(view) {
+            let needed = NSSize::new(x.max(0.) + width, y.max(0.) + height);
+            let size = view_size(view);
+            if needed.width > size.width || needed.height > size.height {
                 resize(view, needed);
                 if started.elapsed() > limit {
                     return last;
@@ -421,14 +455,20 @@ async fn picture(
     }
 }
 
-fn view_height(view: &View) -> f64 {
+fn view_size(view: &View) -> NSSize {
     // SAFETY: on the main thread, on a live view.
     let frame: NSRect = unsafe { msg_send![&*view.webview, frame] };
-    frame.size.height
+    frame.size
 }
 
-fn resize(view: &View, height: f64) {
-    let size = NSSize::new(VIEWPORT.0, height.ceil() + 40.);
+/// Grows the view to hold `needed`; it never shrinks, so one figure's room
+/// does not relay the page out under the next.
+fn resize(view: &View, needed: NSSize) {
+    let held = view_size(view);
+    let size = NSSize::new(
+        needed.width.ceil().max(held.width),
+        (needed.height.ceil() + 40.).max(held.height),
+    );
     // SAFETY: on the main thread, on a live view and its window.
     unsafe {
         let _: () = msg_send![&*view.window, setContentSize: size];
