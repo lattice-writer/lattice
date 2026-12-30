@@ -1,0 +1,320 @@
+//! Which part of the page is the article, and what inside it to leave out.
+
+use super::{ancestors, element_text, is_heading, math, named, squash};
+use ego_tree::NodeId;
+use regex::Regex;
+use scraper::{ElementRef, Html};
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
+use url::Url;
+
+pub(super) struct Article<'a> {
+    /// The elements to read, in order: a title block, the body, appendices.
+    pub(super) roots: Vec<ElementRef<'a>>,
+    pub(super) dropped: HashSet<NodeId>,
+}
+
+/// Class and id words that mark page furniture.
+static FURNITURE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:^|[_-])(toc|breadcrumbs?|shar(?:e|ing)|social|respond|newsletter",
+        r"|subscri(?:be|ption)|related(?:-posts)?|sidebar|pagination|pager|cookie|navbar",
+        r"|navigation|entrynavigation|byline|author-list|author-note",
+        r"|(?:post|entry|article|blog|essay|page)-?meta|publish-metadata|date-wrap|submitted",
+        r"|eyebrow|table-of-contents|article-outline|sr-only|visually-hidden",
+        r"|screen-reader-text|headerlink|copy-?(?:button|btn|code)|edit-link|donate|reward",
+        r"|pay|d-hover-box|crumbs|post-end|postfoot|upvotes?|margin-toggle|sidenote-number)",
+        r"(?:$|[_-])"
+    ))
+    .unwrap()
+});
+
+static COMMENT_SECTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)^(?:comments|comment-?(?:list|section|area|respond)|commentlist|disqus\w*|giscus|utterances)$",
+    )
+    .unwrap()
+});
+
+/// Elements that are never part of an article's text.
+const NEVER: &[&str] = &[
+    "script",
+    "style",
+    "template",
+    "nav",
+    "button",
+    "form",
+    "input",
+    "select",
+    "textarea",
+    "dialog",
+    "object",
+    "d-contents",
+    "d-front-matter",
+    "d-byline",
+    "d-bibliography",
+    "d-citation-list",
+    "d-footnote-list",
+    "d-hover-box",
+    "distill-header",
+    "distill-footer",
+    "footer",
+    "link",
+    "meta",
+    "time",
+];
+
+/// The language asked for by the address, else the page's own.
+fn language(document: &Html, url: &Url) -> String {
+    url.query_pairs()
+        .find(|pair| matches!(pair.0.as_ref(), "lang" | "hl" | "locale"))
+        .map(|pair| pair.1.to_string())
+        .or_else(|| document.root_element().attr("lang").map(str::to_string))
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+/// The same article written in several languages side by side: all but the
+/// asked-for one are dropped, and that one is kept though the page hides it.
+fn pick_language(body: ElementRef, want: &str, dropped: &mut HashSet<NodeId>) -> HashSet<NodeId> {
+    let mut kept = HashSet::new();
+    for parent in body.descendent_elements() {
+        let mut by_tag: HashMap<&str, Vec<(String, ElementRef)>> = HashMap::new();
+        for child in parent.child_elements() {
+            if let Some(lang) =
+                child.attr("lang").or(child.attr("data-l")).or(child.attr("data-lang"))
+            {
+                by_tag.entry(child.value().name()).or_default().push((lang.to_lowercase(), child));
+            }
+        }
+        for versions in by_tag.values() {
+            let distinct: HashSet<&str> = versions.iter().map(|v| v.0.as_str()).collect();
+            if distinct.len() < 2 || versions.len() > 8 || !versions.iter().all(|v| v.0.len() <= 7)
+            {
+                continue;
+            }
+            let pick = versions
+                .iter()
+                .find(|v| v.0 == want)
+                .or_else(|| {
+                    versions
+                        .iter()
+                        .find(|v| want.get(..2).is_some_and(|short| v.0.starts_with(short)))
+                })
+                .or_else(|| versions.iter().find(|v| v.1.attr("hidden").is_none()))
+                .map(|v| v.0.clone())
+                .unwrap_or_default();
+            for (lang, element) in versions {
+                if *lang == pick {
+                    kept.insert(element.id());
+                } else {
+                    dropped.insert(element.id());
+                }
+            }
+        }
+    }
+    kept
+}
+
+pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
+    let root = document.root_element();
+    let body = root.child_elements().find(|e| e.value().name() == "body").unwrap_or(root);
+    let mut dropped = HashSet::new();
+    let kept = pick_language(body, &language(document, url), &mut dropped);
+
+    let bare = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let titles: String = root
+        .descendent_elements()
+        .filter(|e| {
+            e.value().name() == "title"
+                || (e.value().name() == "meta" && e.attr("property") == Some("og:title"))
+        })
+        .map(|e| bare(&(element_text(e) + e.attr("content").unwrap_or(""))) + "|")
+        .collect();
+    // The page's own title heading: it goes to the front matter, not the body.
+    let title_heading = body
+        .descendent_elements()
+        .find(|e| e.value().name() == "h1" && titles.contains(&bare(&element_text(*e))))
+        .map(|e| e.id());
+    let whole = weight(body, &dropped).max(1);
+
+    for element in body.descendent_elements() {
+        let name = element.value().name();
+        if dropped.contains(&element.id()) || element.ancestors().any(|a| dropped.contains(&a.id()))
+        {
+            continue;
+        }
+        let inside_math = || ancestors(&element).any(|a| math::is_math(&a));
+        if math::is_math(&element)
+            || inside_math()
+            || matches!(name, "html" | "body" | "main" | "article" | "d-article")
+                && !kept.contains(&element.id())
+                && element.attr("hidden").is_none()
+        {
+            continue;
+        }
+        let style = element.attr("style").unwrap_or("").replace(' ', "");
+        // An id is often a section's own title ("related-work"), so it must
+        // match whole.
+        let labelled = |pattern: &Regex| {
+            element
+                .attr("id")
+                .is_some_and(|id| pattern.find(id).is_some_and(|found| found.as_str() == id))
+                || element
+                    .value()
+                    .classes()
+                    .any(|class| !class.contains([':', '[', '(']) && pattern.is_match(class))
+        };
+        let hidden = name == "noscript" && !is_script_figure(&element)
+            || (element.attr("hidden").is_some() || style.contains("display:none"))
+                && !kept.contains(&element.id())
+            || element.attr("aria-hidden") == Some("true")
+                && !element
+                    .descendent_elements()
+                    .any(|x| math::is_math(&x) || x.value().name() == "img");
+        let comments = || {
+            labelled(&COMMENT_SECTION)
+                && !element.descendent_elements().any(|x| named(&x, &["h1", "article"]))
+        };
+        let furniture = || {
+            labelled(&FURNITURE)
+                && (weight(element, &dropped) * 8 < whole && !is_section_heading(&element))
+                // A heading's own link wraps its words.
+                && !(name == "a"
+                    && !element_text(element).trim().is_empty()
+                    && element
+                        .parent()
+                        .and_then(ElementRef::wrap)
+                        .is_some_and(|parent| is_heading(&parent)))
+        };
+        // Around the title, only a sentence of its own (a summary) is kept.
+        let beside_title = || {
+            ancestors(&element).any(|a| {
+                named(&a, &["d-title", "header"])
+                    && a.descendent_elements().any(|x| x.value().name() == "h1")
+            }) && !matches!(name, "h1" | "h2")
+                && !element.descendent_elements().any(|x| is_lead(&x))
+                && !ancestors(&element).any(|a| is_lead(&a))
+        };
+        let repeated_title = || name == "h1" && Some(element.id()) == title_heading;
+        if NEVER.contains(&name)
+            || hidden
+            || beside_title()
+            || comments()
+            || furniture()
+            || repeated_title()
+            || is_contents_list(element)
+        {
+            // A code block's own buttons go; the block itself never does.
+            let holds_code = name != "button"
+                && !named(&element, &["nav", "script", "template", "footer", "noscript"])
+                && element.descendent_elements().any(|x| x.value().name() == "pre");
+            if !holds_code {
+                dropped.insert(element.id());
+            }
+        }
+    }
+
+    // The smallest element still holding almost all of the running text.
+    let all = weight(body, &dropped).max(1);
+    let mut main = body;
+    while let Some(child) = main
+        .child_elements()
+        .find(|c| !dropped.contains(&c.id()) && weight(*c, &dropped) * 100 >= all * 85)
+    {
+        if named(&child, &["p", "ul", "ol", "table", "pre", "blockquote"]) {
+            break;
+        }
+        main = child;
+    }
+    let inside_main =
+        |id: NodeId| main.id() == id || main.descendent_elements().any(|x| x.id() == id);
+    let mut roots = Vec::new();
+    let title_block = title_heading.and_then(|id| document.tree.get(id)).and_then(|heading| {
+        heading.ancestors().filter_map(ElementRef::wrap).find(|a| named(a, &["d-title", "header"]))
+    });
+    if let Some(block) = title_block.filter(|block| !inside_main(block.id())) {
+        roots.push(block);
+    }
+    roots.push(main);
+    for appendix in body.descendent_elements().filter(|x| x.value().name() == "d-appendix") {
+        if !inside_main(appendix.id()) {
+            roots.push(appendix);
+        }
+    }
+    Article { roots, dropped }
+}
+
+/// A list of links into the page itself.
+fn is_contents_list(element: ElementRef) -> bool {
+    if !named(&element, &["ul", "ol", "div", "aside", "details", "section"]) {
+        return false;
+    }
+    let links: Vec<ElementRef> =
+        element.descendent_elements().filter(|x| x.value().name() == "a").collect();
+    let into_page = |link: &ElementRef| {
+        link.attr("href").is_some_and(|h| h.contains('#') && h.len() > 1 && !h.contains("fn"))
+    };
+    if links.len() < 3 || !links.iter().all(into_page) {
+        return false;
+    }
+    let text = squash(&element_text(element)).len();
+    let linked: usize = links.iter().map(|link| squash(&element_text(*link)).len()).sum();
+    linked * 10 >= text * 8
+}
+
+/// A figure drawn by script leaves only a line asking for JavaScript.
+pub(super) fn is_script_figure(element: &ElementRef) -> bool {
+    if element.value().name() != "noscript" {
+        return false;
+    }
+    let text = element_text(*element);
+    text.to_lowercase().contains("javascript")
+        && !text.contains('<')
+        && text.len() < 300
+        && element.parent().and_then(ElementRef::wrap).is_some_and(|parent| {
+            parent.value().name() != "body"
+                && squash(&element_text(parent)).len() <= squash(&text).len() + 2
+        })
+}
+
+/// A paragraph long enough, or finished enough, to be a summary of its own.
+pub(super) fn is_lead(element: &ElementRef) -> bool {
+    if element.value().name() != "p" {
+        return false;
+    }
+    let text = squash(&element_text(*element));
+    let length = text.chars().count();
+    length >= 40 && (text.ends_with(['.', '!', '?', '。', ':']) || length > 120)
+}
+
+fn is_section_heading(element: &ElementRef) -> bool {
+    named(element, &["h2", "h3", "h4", "h5", "h6"])
+}
+
+/// How much running text an element holds, links and dropped parts left out.
+fn weight(element: ElementRef, dropped: &HashSet<NodeId>) -> usize {
+    let mut total = 0;
+    let mut pending = vec![*element];
+    while let Some(node) = pending.pop() {
+        if dropped.contains(&node.id()) {
+            continue;
+        }
+        if let Some(text) = node.value().as_text() {
+            total += text.split_whitespace().map(|w| w.chars().count() + 1).sum::<usize>();
+            continue;
+        }
+        if let Some(element) = ElementRef::wrap(node) {
+            if named(&element, &["a", "script", "style", "svg", "noscript", "template"]) {
+                continue;
+            }
+        }
+        pending.extend(node.children());
+    }
+    total
+}

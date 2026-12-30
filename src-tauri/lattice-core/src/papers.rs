@@ -60,7 +60,12 @@ mod sources_tests;
 #[cfg(test)]
 mod test_support;
 mod upgrade;
+mod web_bundle;
 mod web_citation;
+mod web_drift;
+mod web_fetch;
+mod web_page;
+mod web_update;
 
 pub use agent_library::list_library;
 pub use attach::attach_pdf_file;
@@ -89,6 +94,7 @@ pub(crate) use sources::remember_rewrite;
 pub(crate) use upgrade::is_preprint;
 pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;
+pub use web_update::{prepare_web_update, refetch_web_paper, web_papers_to_update, WebUpdate};
 
 /// How Lattice identifies itself to arXiv, alphaXiv and cited webpages.
 pub(crate) const LITERATURE_USER_AGENT: &str =

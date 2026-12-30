@@ -17,9 +17,7 @@
 use super::bibliography::{
     bibcite_report_field, commit_merged, run_bibcite_input, HistoryMode, MergedText,
 };
-use super::bundle::{
-    fetch_arxiv_bundle, fetch_web_bundle, is_pdf_url, may_serve_pdf, record_citation,
-};
+use super::bundle::{fetch_arxiv_bundle, is_pdf_url, may_serve_pdf, record_citation};
 use super::citation::{
     official_arxiv_citation, resolve_arxiv_title, unused_key, validate_resolved_identity,
     verify_title_citation,
@@ -33,10 +31,12 @@ use super::is_web_url;
 use super::page_reading::{Bibcite, Reading};
 use super::reference_search;
 use super::sources::Source;
+use super::web_bundle::{Had, Web};
 use super::web_citation::{
     alphaxiv_bibtex, complete_by_address, merge_supplied_bibtex, resolve_web_citation,
     PageCitation, WebCitation,
 };
+use super::web_update::add_web_page;
 use crate::papers::ImportResult;
 use crate::ttl_cache::{TtlCache, DOI_RECORD_TTL};
 use crate::util::err;
@@ -205,11 +205,11 @@ pub fn import_reference(
     if cancel.load(Ordering::Acquire) {
         return Ok(cancelled(query));
     }
-    let mut rendered_page = None;
+    let mut had = Had::default();
     let resolution = if let Some(resolution) = repository_resolution {
         resolution
     } else if let Some(citation) = supplied {
-        rendered_page = citation.page;
+        had = citation.had;
         Resolved::Supplied(citation.reading)
     } else {
         // A publication's page is cited by its DOI's record; bibcite reads
@@ -337,7 +337,7 @@ pub fn import_reference(
             let entry_url = resolved_entry.url.as_deref().filter(|url| is_web_url(url));
             entry_url.or(Some(query).filter(|typed| is_web_url(typed))).map(|page_url| {
                 progress("fulltext");
-                fetch_web_bundle(root, page_url, rendered_page, cancel)
+                add_web_page(&Web::live(), root, page_url, had, cancel)
             })
         }
         None => None,

@@ -4,6 +4,7 @@ use crate::papers::library::read_paper;
 #[cfg(unix)]
 use crate::papers::test_support::{fake_raw_bibcite, tool_lock, ToolOverride};
 use crate::papers::test_support::{serve_once, TestProject};
+use crate::papers::web_fetch::{Download, DownloadError};
 #[cfg(unix)]
 use crate::test_support::TempDir;
 use std::path::Path;
@@ -221,6 +222,14 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
     assert!(embedded.contains("year={2025}"));
 }
 
+fn served(html: &str, url: &str) -> Result<Download, DownloadError> {
+    Ok(Download { html: html.into(), url: url.into() })
+}
+
+fn refused(message: &str) -> Result<Download, DownloadError> {
+    Err(DownloadError { message: message.into(), offline: false })
+}
+
 fn read(citation: Result<PageCitation, String>) -> WebCitation {
     match citation {
         Ok(PageCitation::Read(citation)) => citation,
@@ -236,7 +245,7 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
     let markdown =
         "# Rendered study\n\n".to_string() + &"Actual captured research content. ".repeat(15);
     let unread = Bibcite::default;
-    let app_shell = Ok("<div id='root'></div>".into());
+    let app_shell = served("<div id='root'></div>", url);
     // What bibcite reads in the page as served: the site's name, and no date.
     let of_the_shell = || {
         let report = r#"{"evidence": {"source": "webpage", "fields": {"title": {"value": "Example Lab", "from": "original"}, "doi": {"checked": [{"place": "the page's metadata", "result": "none"}]}}}}"#;
@@ -256,7 +265,7 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
     assert!(result.reading.bibtex.contains("year = {2026}"));
     let project = TestProject::new("");
     let root = &project.root;
-    let fetched = fetch_web_bundle(root, url, result.page, &AtomicBool::new(false)).unwrap();
+    let fetched = fetch_web_bundle(root, url, result.had, &AtomicBool::new(false)).unwrap();
     assert!(read_paper(root, &fetched.arxiv_id)
         .unwrap()
         .contains("Actual captured research content."));
@@ -268,11 +277,11 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
             .reused
     );
 
-    let static_page = resolve_web_citation_with(url, Ok(html.into()), unread, |_| {
+    let static_page = resolve_web_citation_with(url, served(html, url), unread, |_| {
         panic!("static metadata must not spend a scrape")
     });
-    assert!(read(static_page).page.is_none());
-    let failure = resolve_web_citation_with(url, Err("HTTP 567".into()), unread, |_| {
+    assert!(read(static_page).had.rendered.is_none());
+    let failure = resolve_web_citation_with(url, refused("HTTP 567"), unread, |_| {
         Err("blocked after rendering".into())
     })
     .err()
@@ -280,7 +289,7 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
     assert!(failure.contains("HTTP 567"));
     assert!(failure.contains("blocked after rendering"));
     let doi_page = "<meta name='citation_doi' content='doi:10.1038/nature14539'><title>Deep learning | Nature</title>";
-    let doi = resolve_web_citation_with(url, Ok(doi_page.into()), unread, |_| {
+    let doi = resolve_web_citation_with(url, served(doi_page, url), unread, |_| {
         panic!("DOI resolution must not scrape")
     });
     let Ok(PageCitation::Doi(Some(doi))) = doi else { panic!("a publication's page") };
@@ -342,7 +351,7 @@ fn webpage_citation_live_requested_url() {
     if std::env::var_os("LATTICE_TEST_FULL_WEB_IMPORT").is_some() {
         let project = TestProject::new("");
         let fetched =
-            fetch_web_bundle(&project.root, &url, result.page, &AtomicBool::new(false)).unwrap();
+            fetch_web_bundle(&project.root, &url, result.had, &AtomicBool::new(false)).unwrap();
         let markdown = read_paper(&project.root, &fetched.arxiv_id).unwrap();
         assert!(markdown.len() > 1000, "captured article is unexpectedly short");
         assert!(

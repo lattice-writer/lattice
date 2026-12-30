@@ -10,8 +10,9 @@ use super::markdown::{
     prefixed_line,
 };
 use super::pdf_text::{pdf_text, TextGap};
+use super::web_bundle::{capture, Had, Web, WEB_CONVERTER};
+use super::web_update::record_tried;
 use super::{check_cancelled, is_web_url};
-use crate::firecrawl::ScrapedPage;
 use crate::util::err;
 use crate::util::{sha256_hex, swap_in_dir, DirSwapError};
 use crate::{alphaxiv, commands, project};
@@ -37,12 +38,13 @@ const ANYDOC_CONVERTER: &str = "anydoc@0.1.9/pdf-inspector@1.17.0";
 /// by API generation, not by crate: the scrape output changes when the
 /// service's endpoint does.
 pub(super) const FIRECRAWL_CONVERTER: &str = "firecrawl-v2";
-pub(super) const KNOWN_CONVERTERS: [&str; 5] = [
+pub(super) const KNOWN_CONVERTERS: [&str; 6] = [
     commands::ARXIV2MD.requirement,
     commands::ARXIV_SOURCE2MD.requirement,
     PDF_CONVERTER,
     ANYDOC_CONVERTER,
     FIRECRAWL_CONVERTER,
+    WEB_CONVERTER,
 ];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -330,15 +332,15 @@ pub(super) fn may_serve_pdf(url: &str) -> bool {
 pub fn fetch_web_reference(
     root: &Path, url: &str, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    fetch_web_bundle(root, url, None, cancel)
+    fetch_web_bundle(root, url, Had::default(), cancel)
 }
 
-/// `page` is a capture the citation resolver already rendered, so the page is
-/// not scraped twice.
+/// `had` is what the citation resolver already got, so the page is not asked
+/// for twice.
 pub(super) fn fetch_web_bundle(
-    root: &Path, url: &str, page: Option<ScrapedPage>, cancel: &AtomicBool,
+    root: &Path, url: &str, had: Had, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    fetch_bundle(root, url, page, None, cancel)
+    fetch_bundle(root, url, had, None, cancel)
 }
 
 /// A bundle for a link already known to serve a PDF, whatever its address
@@ -346,12 +348,12 @@ pub(super) fn fetch_web_bundle(
 pub(super) fn fetch_pdf_bundle(
     root: &Path, url: &str, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    fetch_bundle(root, url, None, Some(true), cancel)
+    fetch_bundle(root, url, Had::default(), Some(true), cancel)
 }
 
 /// `known_pdf` is `None` when the address alone has to say, then the server.
 fn fetch_bundle(
-    root: &Path, url: &str, page: Option<ScrapedPage>, known_pdf: Option<bool>, cancel: &AtomicBool,
+    root: &Path, url: &str, had: Had, known_pdf: Option<bool>, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
     check_cancelled(cancel)?;
     let canonical_url = alphaxiv::paper_id_from_url(url.trim())
@@ -376,8 +378,22 @@ fn fetch_bundle(
                 || (m.text_gap.is_some() && dir.join(super::attach::ORIGINAL_PDF).is_file()))
             && validate_paper_bundle(&dir, m).is_ok()
     });
-    if reusable {
+    // A stored webpage is the writer's, edited or not; only `web_update`
+    // replaces its text.
+    let stored_page = cached.as_ref().is_some_and(|m| {
+        m.source == "web" && m.source_url == url && file_has_body(&dir.join("paper.md"))
+    });
+    if reusable || stored_page {
         return Ok(bundle_result(&id, &dir, true));
+    }
+    let alphaxiv_id = alphaxiv::paper_id_from_url(url);
+    let is_pdf = alphaxiv_id.is_none()
+        && known_pdf.unwrap_or_else(|| {
+            let unread = had.rendered.is_none() && !matches!(had.download, Some(Ok(_)));
+            is_pdf_url(url) || (unread && may_serve_pdf(url) && serves_pdf(url))
+        });
+    if alphaxiv_id.is_none() && !is_pdf {
+        return fetch_page(root, &id, &dir, url, had, cached, cancel);
     }
     build_in_scratch(root, |output_dir| {
         let mut blog = None;
@@ -386,8 +402,8 @@ fn fetch_bundle(
         // scraper. Reuse its URL-keyed bundle so readers and bibliography joins
         // keep the same contract, without pretending the PDF is an arXiv work.
         let mut gap = None;
-        let (title, body, from_pdf) = if let Some(paper_id) = alphaxiv::paper_id_from_url(url) {
-            let paper = alphaxiv::resolve_paper(&paper_id)?
+        let (title, body) = if let Some(paper_id) = &alphaxiv_id {
+            let paper = alphaxiv::resolve_paper(paper_id)?
                 .ok_or_else(|| "The alphaXiv paper was not found.".to_string())?;
             blog = fs::read_to_string(dir.join("blog.md"))
                 .ok()
@@ -413,10 +429,8 @@ fn fetch_bundle(
                 Err(error) => return Err(error),
                 Ok(_) => return Err("The alphaXiv PDF has no readable text.".into()),
             };
-            (paper.title, body, true)
-        } else if known_pdf.unwrap_or_else(|| {
-            is_pdf_url(url) || (page.is_none() && may_serve_pdf(url) && serves_pdf(url))
-        }) {
+            (paper.title, body)
+        } else {
             let bytes = download_pdf_bytes(url)?;
             let text = pdf_text(&bytes)?;
             original_pdf = Some(bytes);
@@ -427,25 +441,14 @@ fn fetch_bundle(
             let title = prefixed_line(&text.body, "# ").unwrap_or_else(file_name);
             let body = text.marked_body();
             gap = text.gap;
-            (title, body, true)
-        } else {
-            let page = match page {
-                Some(page) => page,
-                None => crate::firecrawl::scrape(url)?,
-            };
-            let title = page.title.filter(|title| !title.trim().is_empty());
-            (title.unwrap_or_else(|| url.to_string()), page.markdown, false)
+            (title, body)
         };
         check_cancelled(cancel)?;
-        let (source, converter, fidelity) = if from_pdf {
-            ("pdf-text-layer", PDF_CONVERTER, pdf_fidelity(gap.as_ref()))
-        } else {
-            ("web", FIRECRAWL_CONVERTER, String::new())
-        };
         let markdown = normalize_imported_markdown(&format!(
-            "---\ntitle: {}\nurl: {}\nsource: \"{source}\"\n{fidelity}---\n\n{body}",
+            "---\ntitle: {}\nurl: {}\nsource: \"pdf-text-layer\"\n{}---\n\n{body}",
             serde_json::to_string(&title).map_err(err)?,
             serde_json::to_string(url).map_err(err)?,
+            pdf_fidelity(gap.as_ref()),
         ));
         fs::write(output_dir.join("paper.md"), &markdown).map_err(err)?;
         if let Some(blog) = blog {
@@ -460,15 +463,39 @@ fn fetch_bundle(
         let metadata = PaperMetadata {
             complete: markdown_has_body(&body) || gap.is_some(),
             text_gap: gap,
-            citation_key: cached.map(|m| m.citation_key).unwrap_or_default(),
-            ..PaperMetadata::new(&id, &id, title, converter, source, url, &markdown)
+            citation_key: cached.as_ref().map(|m| m.citation_key.clone()).unwrap_or_default(),
+            ..PaperMetadata::new(&id, &id, title, PDF_CONVERTER, "pdf-text-layer", url, &markdown)
         };
+        keep_manual_versions(&dir, output_dir, cached.as_ref())?;
         validate_paper_bundle(output_dir, &metadata)?;
         metadata.write(output_dir)?;
         check_cancelled(cancel)?;
         swap_in_bundle(output_dir, &dir)
     })?;
     Ok(bundle_result(&id, &dir, false))
+}
+
+fn fetch_page(
+    root: &Path, id: &str, dir: &Path, url: &str, had: Had, cached: Option<PaperMetadata>,
+    cancel: &AtomicBool,
+) -> Result<FetchResult, String> {
+    let captured = capture(&Web::live(), url, had, None, cancel)?;
+    check_cancelled(cancel)?;
+    build_in_scratch(root, |output_dir| {
+        let mut metadata = captured.write(output_dir, id, url)?;
+        metadata.citation_key = cached.as_ref().map(|m| m.citation_key.clone()).unwrap_or_default();
+        validate_paper_bundle(output_dir, &metadata)?;
+        metadata.write(output_dir)?;
+        keep_manual_versions(dir, output_dir, cached.as_ref())?;
+        check_cancelled(cancel)?;
+        swap_in_bundle(output_dir, dir)
+    })?;
+    // The service's Markdown was the best there was; the update on project
+    // open need not ask again.
+    if captured.converter != WEB_CONVERTER {
+        record_tried(root, id);
+    }
+    Ok(bundle_result(id, dir, false))
 }
 
 /// The frontmatter line saying what a PDF's text can be trusted for.

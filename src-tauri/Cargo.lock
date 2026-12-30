@@ -4788,6 +4788,7 @@ dependencies = [
  "cc",
  "chrono",
  "diffy",
+ "ego-tree",
  "flate2",
  "fuser",
  "futures-util",

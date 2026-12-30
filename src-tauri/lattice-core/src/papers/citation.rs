@@ -4,7 +4,7 @@
 //! that two works are the same.
 
 use super::ids::{arxiv_base_id, explicit_arxiv_id, parse_arxiv_id, same_arxiv_work};
-use super::web_citation::fetch_web_html;
+use super::web_fetch::fetch_web_html;
 use super::{http_client, is_web_url, send_checked};
 use crate::citation_audit::{entry_fields, single_entry_key};
 use crate::models::CitationInfo;
@@ -22,7 +22,7 @@ pub(crate) fn official_arxiv_citation(query: &str) -> Result<Option<String>, Str
     let Some(id) = explicit_arxiv_id(query) else {
         return Ok(None);
     };
-    let html = fetch_web_html(&format!("https://arxiv.org/abs/{id}"))?;
+    let html = fetch_web_html(&format!("https://arxiv.org/abs/{id}"))?.html;
     arxiv_citation_from_html(&id, &html).map(Some)
 }
 

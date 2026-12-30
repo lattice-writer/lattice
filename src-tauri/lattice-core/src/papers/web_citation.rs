@@ -10,15 +10,17 @@ use super::citation::{
 };
 use super::entry_fill::{fill, is_preprint_of};
 use super::ids::same_arxiv_work;
+use super::is_web_url;
 use super::page_reading::{join, Bibcite, Own, Place, Reading};
 use super::pdf_byline::Byline;
-use super::{http_client, is_web_url, read_capped};
+use super::web_bundle::Had;
+use super::web_fetch::{fetch_web_html, Download, DownloadError};
 use crate::citation_audit::entry_fields;
 use crate::citation_format::{reorder_names, NameOrder};
 use crate::firecrawl::ScrapedPage;
 use crate::models::CitationInfo;
 use crate::project;
-use crate::util::{collapse_whitespace, err};
+use crate::util::collapse_whitespace;
 use crate::web_metadata::{self, bib_text, bib_url, stated_doi};
 use regex::Regex;
 use scraper::{Html, Selector};
@@ -27,9 +29,8 @@ use std::sync::atomic::AtomicBool;
 
 pub(super) struct WebCitation {
     pub(super) reading: Reading,
-    /// The browser-rendered capture, when resolving needed one; the bundle
-    /// reuses it instead of scraping again.
-    pub(super) page: Option<ScrapedPage>,
+    /// What resolving already got of the page, for its bundle.
+    pub(super) had: Had,
 }
 
 pub(super) enum PageCitation {
@@ -52,16 +53,17 @@ impl WebCitation {
     pub(super) fn alphaxiv(bibtex: String) -> Self {
         let url = entry_fields(&bibtex).remove("url").unwrap_or_default();
         let source = "alphaXiv's suggested citation";
-        Self { reading: Reading::supplied(bibtex, "elsewhere", source, &url), page: None }
+        Self { reading: Reading::supplied(bibtex, "elsewhere", source, &url), had: Had::default() }
     }
 }
 
 /// The page's own HTML and bibcite's reading of it are tried first; only a
 /// page neither could read for certain spends a scrape.
 fn resolve_web_citation_with(
-    url: &str, html: Result<String, String>, bibcite: impl FnOnce() -> Bibcite,
+    url: &str, download: Result<Download, DownloadError>, bibcite: impl FnOnce() -> Bibcite,
     render: impl FnOnce(&str) -> Result<ScrapedPage, String>,
 ) -> Result<PageCitation, String> {
+    let html = download.as_ref().map(|page| &page.html).map_err(|error| error.message.clone());
     let own = html.as_ref().ok().and_then(|html| own_reading(html, url));
     if let Some(doi) =
         html.as_ref().ok().filter(|_| own.is_none()).and_then(|html| stated_doi(html))
@@ -69,16 +71,19 @@ fn resolve_web_citation_with(
         return Ok(PageCitation::Doi(project::normalize_doi(&doi)));
     }
     let bibcite = bibcite();
-    let read = |own: Option<&Own>, bibcite: &Bibcite, page| -> Result<PageCitation, String> {
+    let read = |own: Option<&Own>, bibcite: &Bibcite, had| -> Result<PageCitation, String> {
         let reading = join(own, bibcite, url).ok_or("The page has no title.")?;
-        Ok(PageCitation::Read(WebCitation { reading, page }))
+        Ok(PageCitation::Read(WebCitation { reading, had }))
     };
     if own.is_some() || bibcite.is_whole() {
-        return read(own.as_ref(), &bibcite, None);
+        let had = Had { download: Some(download), rendered: None };
+        return read(own.as_ref(), &bibcite, had);
     }
     let mut page = match render(url) {
         Ok(page) => page,
-        Err(_) if bibcite.is_a_document() => return read(None, &bibcite, None),
+        Err(_) if bibcite.is_a_document() => {
+            return read(None, &bibcite, Had { download: Some(download), rendered: None })
+        }
         Err(error) => {
             let reason = html.err().unwrap_or_else(|| {
                 "The page has no readable citation metadata; it may require JavaScript.".into()
@@ -93,7 +98,7 @@ fn resolve_web_citation_with(
         .or_else(|| page_metadata(&page.html, url));
     let Some(own) = own else {
         return match bibcite.is_a_document() {
-            true => read(None, &bibcite, Some(page)),
+            true => read(None, &bibcite, Had { download: Some(download), rendered: Some(page) }),
             false => Err("The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.".to_string()),
         };
     };
@@ -102,7 +107,7 @@ fn resolve_web_citation_with(
     let of_the_page = title.as_deref().is_some_and(|it| paper_titles_match(it, bibcite.title()));
     let bibcite = if of_the_page { bibcite } else { bibcite.without_values() };
     page.title = title.or(page.title);
-    read(Some(&own), &bibcite, Some(page))
+    read(Some(&own), &bibcite, Had { download: Some(download), rendered: Some(page) })
 }
 
 /// The page's own citation block, else a citation built from its metadata.
@@ -116,20 +121,6 @@ fn page_metadata(html: &str, url: &str) -> Option<Own> {
     let page = web_metadata::citation(html, url)?;
     let place = Place::Metadata { author_stands_in: page.author_stands_in };
     Some(Own { bibtex: page.bibtex, place })
-}
-
-pub(super) fn fetch_web_html(url: &str) -> Result<String, String> {
-    let response = http_client(15)
-        .map_err(err)?
-        .get(url)
-        .send()
-        .map_err(err)?
-        .error_for_status()
-        .map_err(err)?;
-    let bytes = read_capped(response, 4 * 1024 * 1024)
-        .map_err(err)?
-        .ok_or("The webpage HTML exceeds the 4 MB citation extraction limit.")?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn same_citation_url(left: &str, right: &str) -> bool {
@@ -217,7 +208,7 @@ fn supplied_web_bibtex(html: &str, url: &str) -> Option<String> {
 }
 
 fn fetch_supplied_web_bibtex(url: &str) -> Option<String> {
-    let raw = supplied_web_bibtex(&fetch_web_html(url).ok()?, url)?;
+    let raw = supplied_web_bibtex(&fetch_web_html(url).ok()?.html, url)?;
     Some(supplied_bibtex_with_source(raw, url))
 }
 
