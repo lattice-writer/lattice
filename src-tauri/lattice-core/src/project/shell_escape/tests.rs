@@ -107,48 +107,33 @@ const EVENTS: [Event; 10] = [
 ];
 
 /// What the rules say, kept apart from how the code stores it: an answer per
-/// project id of the one folder, and whether it still waits to be opened as a
-/// recent project from before the update.
+/// project id of the one folder.
 #[derive(Default)]
 struct Rules {
     answers: [Option<bool>; 2],
     project: usize,
     file_on: bool,
     listed: bool,
-    waiting: bool,
 }
 
 impl Rules {
-    fn open(&mut self) {
-        if std::mem::take(&mut self.waiting) && self.file_on && self.answers[self.project].is_none()
-        {
-            self.answers[self.project] = Some(true);
-        }
-    }
-
     fn apply(&mut self, event: Event) {
         match event {
-            Event::Read => self.open(),
+            Event::Read | Event::AppWrites | Event::Rename | Event::LateAnswer => {}
             Event::SwitchOn | Event::SwitchOff => {
-                self.open();
                 self.answers[self.project] = Some(event == Event::SwitchOn);
                 self.file_on &= event == Event::SwitchOn;
             }
             Event::FileOn => self.file_on = true,
-            Event::AppWrites => {}
-            Event::Rename => self.waiting = false,
             Event::OtherProject => self.project = 1 - self.project,
             Event::ListedAsRecent => {
-                if !std::mem::replace(&mut self.listed, true) {
-                    self.waiting = self.file_on;
+                let first = !std::mem::replace(&mut self.listed, true);
+                if first && self.file_on {
+                    self.answers[self.project].get_or_insert(true);
                 }
             }
-            Event::LateAnswer => {}
             // The handover stays spent.
-            Event::LoseAnswers => {
-                self.answers = [None, None];
-                self.waiting = false;
-            }
+            Event::LoseAnswers => self.answers = [None, None],
         }
     }
 }
@@ -220,7 +205,6 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
             }
             rules.apply(*event);
         }
-        rules.open();
         let expected = rules.answers[rules.project] == Some(true);
         assert_eq!(on(&root), expected, "{sequence:?}");
         assert_eq!(file_says(&root), rules.file_on, "the file after {sequence:?}");
@@ -266,16 +250,35 @@ fn a_copy_left_where_a_renamed_project_was_starts_off() {
 }
 
 #[test]
-fn another_folder_put_where_a_recent_project_was_asks() {
-    let fixture = scene("shell-escape-replaced");
+fn a_project_on_before_the_update_stays_on_however_it_is_found_again() {
+    let fixture = scene("shell-escape-before-update");
+    let renamed_before_opening = &fixture.root;
+    let replaced_in_place = fixture.parent.join("other");
+    copy(renamed_before_opening, &replaced_in_place);
+    file_says_on(renamed_before_opening);
+    file_says_on(&replaced_in_place);
+    let listed = [renamed_before_opening.clone(), replaced_in_place.clone()];
+    remember_projects_from_before_update("native", &listed).unwrap();
+
+    let renamed = fixture.parent.join("renamed");
+    fs::rename(renamed_before_opening, &renamed).unwrap();
+    assert!(on(&renamed));
+    // A remounted disk gives the same path another file identity.
+    let aside = fixture.parent.join("aside");
+    fs::rename(&replaced_in_place, &aside).unwrap();
+    copy(&aside, &replaced_in_place);
+    assert!(on(&replaced_in_place));
+}
+
+#[test]
+fn a_second_apps_handover_leaves_an_answer_as_it_was_given() {
+    let fixture = scene("shell-escape-second-handover");
     let root = &fixture.root;
     file_says_on(root);
-    remember_projects_from_before_update("native", std::slice::from_ref(root)).unwrap();
-    let old = fixture.parent.join("old");
-    fs::rename(root, &old).unwrap();
-    copy(&old, root);
+    answer_shell_escape(root, &project_id(root), false).unwrap();
+    hand_over("classic", root).unwrap();
     assert!(!on(root));
-    assert!(shell_escape_question(root));
+    assert!(!shell_escape_question(root));
 }
 
 #[test]
@@ -344,19 +347,6 @@ fn answering_one_folder_keeps_the_other_folders_answer() {
 }
 
 #[test]
-fn a_listing_from_both_apps_is_spent_by_one_look() {
-    let fixture = scene("shell-escape-two-apps");
-    let root = &fixture.root;
-    file_says_on(root);
-    hand_over("native", root).unwrap();
-    hand_over("classic", root).unwrap();
-    assert!(on(root));
-    set_project_id(root, "another");
-    assert!(!on(root));
-    assert!(shell_escape_question(root));
-}
-
-#[test]
 fn every_change_to_the_answers_takes_the_operating_systems_lock() {
     let fixture = scene("shell-escape-lock");
     let root = &fixture.root;
@@ -393,21 +383,4 @@ fn a_read_only_project_file_cannot_keep_shell_escape_on() {
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
     assert!(result.is_err());
     assert!(!on(root));
-}
-
-/// A listing that cannot be marked spent could be spent again, on whatever
-/// the file says by then, so it allows nothing.
-#[cfg(unix)]
-#[test]
-fn a_listing_that_cannot_be_saved_allows_nothing() {
-    use std::os::unix::fs::PermissionsExt;
-    let fixture = scene("shell-escape-unsaved");
-    let root = &fixture.root;
-    file_says_on(root);
-    hand_over("native", root).unwrap();
-    let support = super::file().unwrap().parent().unwrap().to_path_buf();
-    fs::set_permissions(&support, fs::Permissions::from_mode(0o500)).unwrap();
-    let allowed = on(root);
-    fs::set_permissions(&support, fs::Permissions::from_mode(0o700)).unwrap();
-    assert!(!allowed);
 }

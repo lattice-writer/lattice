@@ -51,6 +51,31 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Choose a folder name whose parts are not empty and do not start with a dot.", &[]),
     },
     Entry {
+        file: "project/shell_escape.rs",
+        literal: "This folder now holds a different project. Open it again to choose.",
+        text: Text::Message("This folder now holds a different project. Open it again to choose.", &[]),
+    },
+    Entry {
+        file: "project/shell_escape.rs",
+        literal: "Lattice can't find its Application Support folder.",
+        text: Text::Message("Lattice can't find its Application Support folder.", &[]),
+    },
+    Entry {
+        file: "project/shell_escape.rs",
+        literal: "Could not create {}: {error}",
+        text: Text::Message("Could not create {file}: {error}", &[("file", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "project/shell_escape.rs",
+        literal: "Could not lock {}: {error}",
+        text: Text::Message("Could not lock {file}: {error}", &[("file", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "project/shell_escape.rs",
+        literal: "Could not read {}: {error}. Fix or delete that file.",
+        text: Text::Message("Could not read {file}: {error}. Fix or delete that file.", &[("file", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
         file: "project/agent_folder.rs",
         literal: "The Agent's folder must be a folder above the project.",
         text: Text::Message("The Agent's folder must be a folder above the project.", &[]),

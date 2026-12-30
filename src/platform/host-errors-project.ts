@@ -53,7 +53,10 @@ export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["project/manuscript.rs", "Choose a folder name whose parts are not empty and do not start with a dot.", () => t`Choose a folder name whose parts are not empty and do not start with a dot.`],
   // This computer's shell escape answers (project/shell_escape.rs)
   ["project/shell_escape.rs", "This folder now holds a different project. Open it again to choose.", () => t`This folder now holds a different project. Open it again to choose.`],
+  ["project/shell_escape.rs", "Lattice can't find its Application Support folder.", () => t`Lattice can't find its Application Support folder.`],
   ["project/shell_escape.rs", "Could not create {}: {error}", ([file, error]) => t`Could not create ${file}: ${error}`],
+  ["project/shell_escape.rs", "Could not lock {}: {error}", ([file, error]) => t`Could not lock ${file}: ${error}`],
+  ["project/shell_escape.rs", "Could not read {}: {error}. Fix or delete that file.", ([file, error]) => t`Could not read ${file}: ${error}. Fix or delete that file.`],
   // The Agent's folder above a project (project/agent_folder.rs)
   ["project/agent_folder.rs", "The Agent's folder must be a folder above the project.", () => t`The Agent's folder must be a folder above the project.`],
   ["project/agent_folder.rs", "The Agent can only be given a folder at least three levels deep.", () => t`The Agent can only be given a folder at least three levels deep.`],

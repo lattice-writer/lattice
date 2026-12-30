@@ -29,8 +29,8 @@ use std::{
 use gpui::{
     AnyElement, App, Context, DispatchPhase, Entity, InteractiveElement as _, IntoElement,
     KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point,
-    Render, StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, actions, canvas, div,
-    point, prelude::FluentBuilder as _, px, scaled,
+    Render, StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, WindowId, actions,
+    canvas, div, point, prelude::FluentBuilder as _, px, scaled,
 };
 use lattice_settings::ToastPosition;
 use lattice_ui::{
@@ -305,16 +305,17 @@ impl Leaving {
     }
 }
 
+fn any_shows_in(cards: &[Shown], window: WindowId) -> bool {
+    cards.iter().any(|card| card.notice.shows_in(window))
+}
+
 impl NoticeStack {
     /// F6: take keyboard focus into the stack, keeping what held it to give
     /// back. False when no card shows, the window doesn't draw the stack, or
     /// the stack holds focus already.
     fn reach(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let window_id = window.window_handle().window_id();
-        if !self
-            .shown
-            .iter()
-            .any(|card| card.notice.shows_in(window_id))
+        if !any_shows_in(&self.shown, window_id)
             || !self.windows.contains_key(&window_id)
             || self.focus.contains_focused(window, cx)
         {
@@ -355,7 +356,7 @@ impl NoticeStack {
         if let Some(front) = here.next().map(|shown| shown.id) {
             self.take_down(front, Takedown::Dismissed, cx);
         }
-        if self.shown.is_empty() {
+        if !any_shows_in(&self.shown, window_id) {
             self.leave_focus(window, cx);
         }
     }

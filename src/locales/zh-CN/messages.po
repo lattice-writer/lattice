@@ -5314,6 +5314,10 @@ msgstr "在 Overleaf 上找不到 {path}，无法同步它的移动。没有删�
 msgid "Could not locate your macOS Application Support folder."
 msgstr "找不到 macOS 的“Application Support”文件夹"
 
+#: src/platform/host-errors-project.ts
+msgid "Could not lock {file}: {error}"
+msgstr "无法锁定 {file}：{error}"
+
 #: src/app/open-linked-file.ts
 msgid "Could not open {name}. {message}"
 msgstr "无法打开 {name}。{message}"
@@ -5406,6 +5410,10 @@ msgstr "无法连接 Overleaf：{error}"
 #: src/build/tex-setup.ts
 msgid "Could not reach the TeX Live package repository. Check the network connection, then try again."
 msgstr "无法连接 TeX Live 组件仓库。请检查网络连接后重试。"
+
+#: src/platform/host-errors-project.ts
+msgid "Could not read {file}: {error}. Fix or delete that file."
+msgstr "无法读取 {file}：{error}。请修复或删除该文件。"
 
 #: src/editor/markdown/engine/views/html-sandbox-frame.tsx
 msgid "Could not read {path}"
@@ -9661,6 +9669,10 @@ msgstr "Lattice 用这台 Mac 上的 LaTeX 编译 PDF，BasicTeX 约 1 GB。"
 #: src/onboarding/get-started-steps.ts
 msgid "Lattice builds your PDF with the TeX Live on this computer. Install it from your distribution’s packages, then choose Recheck."
 msgstr "Lattice 用这台电脑上的 TeX Live 编译 PDF，请从发行版的软件源安装，然后选择“重新检测”。"
+
+#: src/platform/host-errors-project.ts
+msgid "Lattice can't find its Application Support folder."
+msgstr "Lattice 找不到它的“Application Support”文件夹。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Lattice can't save files in that folder. Choose another one."

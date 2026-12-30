@@ -5314,6 +5314,10 @@ msgstr "Could not locate {path} on Overleaf to sync its move. No files were dele
 msgid "Could not locate your macOS Application Support folder."
 msgstr "Could not locate your macOS Application Support folder."
 
+#: src/platform/host-errors-project.ts
+msgid "Could not lock {file}: {error}"
+msgstr "Could not lock {file}: {error}"
+
 #: src/app/open-linked-file.ts
 msgid "Could not open {name}. {message}"
 msgstr "Could not open {name}. {message}"
@@ -5406,6 +5410,10 @@ msgstr "Could not reach Overleaf: {error}"
 #: src/build/tex-setup.ts
 msgid "Could not reach the TeX Live package repository. Check the network connection, then try again."
 msgstr "Could not reach the TeX Live package repository. Check the network connection, then try again."
+
+#: src/platform/host-errors-project.ts
+msgid "Could not read {file}: {error}. Fix or delete that file."
+msgstr "Could not read {file}: {error}. Fix or delete that file."
 
 #: src/editor/markdown/engine/views/html-sandbox-frame.tsx
 msgid "Could not read {path}"
@@ -9661,6 +9669,10 @@ msgstr "Lattice builds your PDF with the LaTeX on this Mac, and BasicTeX is abou
 #: src/onboarding/get-started-steps.ts
 msgid "Lattice builds your PDF with the TeX Live on this computer. Install it from your distribution’s packages, then choose Recheck."
 msgstr "Lattice builds your PDF with the TeX Live on this computer. Install it from your distribution’s packages, then choose Recheck."
+
+#: src/platform/host-errors-project.ts
+msgid "Lattice can't find its Application Support folder."
+msgstr "Lattice can't find its Application Support folder."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Lattice can't save files in that folder. Choose another one."

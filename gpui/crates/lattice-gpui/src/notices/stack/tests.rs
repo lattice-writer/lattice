@@ -75,3 +75,15 @@ fn a_pull_the_card_may_not_travel_is_damped() {
     assert_eq!(damp(16.), 4.);
     assert_eq!(damp(-25.), -5.);
 }
+
+/// Another window's question neither shows here nor keeps the keyboard in an
+/// otherwise empty stack.
+#[test]
+fn a_card_for_another_window_leaves_this_windows_stack_empty() {
+    let (own, other) = (gpui::WindowId::from(1), gpui::WindowId::from(2));
+    let mut card = card_pulled_toward_the_edge(0., Instant::now());
+    card.notice = card.notice.only_in(other);
+    let cards = [card];
+    assert!(!any_shows_in(&cards, own));
+    assert!(any_shows_in(&cards, other));
+}
