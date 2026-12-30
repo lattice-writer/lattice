@@ -337,7 +337,7 @@ fn merge_entry(source: &str, proposal: &str) -> Option<(String, Vec<String>)> {
 /// The type name and body of `@type{key, body}`, as byte ranges. The entry
 /// must end with its own closing delimiter and balance its braces, or an
 /// unterminated entry's last value would be mistaken for its end.
-fn entry_parts(entry: &str) -> Option<(Range<usize>, Range<usize>)> {
+pub(super) fn entry_parts(entry: &str) -> Option<(Range<usize>, Range<usize>)> {
     let type_end = 1 + entry.get(1..)?.find(|c: char| !c.is_ascii_alphabetic())?;
     let opening = type_end + entry[type_end..].find(['{', '('])?;
     let closing = if entry.as_bytes()[opening] == b'{' { '}' } else { ')' };

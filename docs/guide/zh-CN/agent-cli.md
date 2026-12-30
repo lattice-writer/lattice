@@ -75,6 +75,7 @@ Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; �
 - `compile_status`——上一次编译的结果, 以及每个问题的文件、行号、级别和说明。
 - `pdf_position`——屏幕上编译出的 PDF 的页码和总页数。
 - `search_literature`、`cite`、`upgrade_bibliography`——和 AI 助手面板里同样的文献检索与参考文献改动: 引用由 Lattice 解析和核实, `upgrade_bibliography` 把预印本换成正式发表记录。
+  引用网页或 PDF 时, `cite` 还会写明每个字段从哪里读到、哪些字段没有来源、网页和已有条目哪里不一致, 以及下一步怎么做。
 
 写入:
 

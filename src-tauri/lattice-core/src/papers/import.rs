@@ -24,15 +24,18 @@ use super::citation::{
     official_arxiv_citation, resolve_arxiv_title, unused_key, validate_resolved_identity,
     verify_title_citation,
 };
+use super::citation_report::{CitationReport, Sources};
 use super::github_citation::{self, RepositoryCitation};
 use super::ids::{
     arxiv_base_id, explicit_arxiv_id, parse_arxiv_id, same_arxiv_work, validate_arxiv_id,
 };
 use super::is_web_url;
+use super::page_reading::{Bibcite, Reading};
 use super::reference_search;
 use super::sources::Source;
 use super::web_citation::{
-    alphaxiv_bibtex, merge_supplied_bibtex, resolve_web_citation, WebCitation,
+    alphaxiv_bibtex, complete_by_address, merge_supplied_bibtex, resolve_web_citation,
+    PageCitation, WebCitation,
 };
 use crate::papers::ImportResult;
 use crate::ttl_cache::{TtlCache, DOI_RECORD_TTL};
@@ -46,6 +49,7 @@ use std::sync::LazyLock;
 use uuid::Uuid;
 
 mod notes;
+pub(super) use notes::already_cited;
 
 /// What cite resolved for recently cited DOIs (`ttl_cache` says why a DOI
 /// may be replayed): an Agent that cites the same DOI again, or retries after
@@ -69,6 +73,7 @@ pub(super) fn cancelled(title: &str) -> ImportResult {
         fetch_error: None,
         cancelled: true,
         note: None,
+        report: None,
         text_gap: None,
     }
 }
@@ -152,7 +157,10 @@ pub fn import_reference(
             let citation = github_citation::resolve(repository)?;
             source_note = Some(citation.note(repository));
             Some(match citation {
-                RepositoryCitation::Supplied { bibtex, .. } => Resolved::Supplied(bibtex),
+                RepositoryCitation::Supplied { bibtex, .. } => {
+                    let source = "the repository's own citation";
+                    Resolved::Supplied(Reading::supplied(bibtex, "original", source, query))
+                }
                 RepositoryCitation::Built { bibtex, key, .. } => Resolved::Entry {
                     report: json!({"key": key, "source": "github", "action": "added"}),
                     raw: bibtex,
@@ -168,6 +176,7 @@ pub fn import_reference(
     // Sources that supply their own citation: a webpage's citation block or
     // metadata, or alphaXiv's suggested entry for an exact title.
     let mut web_error = None;
+    let mut page_doi = None;
     let supplied = if repository_resolution.is_some()
         || preferred_arxiv.is_some()
         || project::normalize_doi(query).is_some()
@@ -175,14 +184,21 @@ pub fn import_reference(
     {
         None
     } else if is_web_url(query) {
-        resolve_web_citation(query).unwrap_or_else(|error| {
-            web_error = Some(error);
-            None
-        })
+        match resolve_web_citation(query, cancel) {
+            Ok(PageCitation::Read(citation)) => Some(citation),
+            Ok(PageCitation::Doi(doi)) => {
+                page_doi = doi;
+                None
+            }
+            Err(error) => {
+                web_error = Some(error);
+                None
+            }
+        }
     } else if query.split_whitespace().count() >= 3 {
         let paper = alphaxiv::resolve_title(query).ok().flatten();
         let bibtex = paper.and_then(|paper| alphaxiv_bibtex(&paper).ok());
-        bibtex.map(|bibtex| WebCitation { bibtex, page: None })
+        bibtex.map(WebCitation::alphaxiv)
     } else {
         None
     };
@@ -194,9 +210,13 @@ pub fn import_reference(
         resolution
     } else if let Some(citation) = supplied {
         rendered_page = citation.page;
-        Resolved::Supplied(citation.bibtex)
+        Resolved::Supplied(citation.reading)
     } else {
-        let resolution = match resolve_citation(&bibcite_query, cancel) {
+        // A publication's page is cited by its DOI's record; bibcite reads
+        // the page itself when the DOI has none.
+        let published = page_doi.and_then(|doi| resolve_citation(&doi, cancel).ok());
+        let resolved = published.map_or_else(|| resolve_citation(&bibcite_query, cancel), Ok);
+        let resolution = match resolved {
             Ok(resolution) => resolution,
             Err(_) if cancel.load(Ordering::Acquire) => return Ok(cancelled(query)),
             // A title search reads a reference's authors and year as part of
@@ -260,14 +280,14 @@ pub fn import_reference(
         .find(|entry| entry.key.eq_ignore_ascii_case(&citation_key))
         .ok_or_else(|| "bibcite reported a key absent from its bibliography.".to_string())?;
     let title = super::title_or_key(resolved_entry.title.clone(), &citation_key);
-    let existing_note = already_imported
-        .then(|| {
-            entry_text(&merged.before, &citation_key).zip(entry_text(&merged.after, &citation_key))
-        })
-        .flatten()
-        .map(|(before, after)| {
-            notes::already_cited(&citation_key, before, after, Some(resolution.bibtex()))
-        });
+    let before = entry_text(&merged.before, &citation_key).filter(|_| already_imported);
+    let entry = entry_text(&merged.after, &citation_key).unwrap_or_default();
+    let record = resolution.bibtex();
+    let report = resolution
+        .page_sources()
+        .and_then(|sources| CitationReport::new(before, entry, record, &sources));
+    let existing_note = before
+        .map(|before| already_cited(&citation_key, before, entry, Some(record), report.as_ref()));
     // A resolver's record never touches an entry already cited, so what it
     // left out of the new record does not apply to that entry.
     let held_back = resolution.held_back().filter(|_| !already_imported);
@@ -293,6 +313,7 @@ pub fn import_reference(
         already_imported,
         cancelled: false,
         note,
+        report,
         ..cancelled(&title)
     };
     let resolved = ImportResult { citation_key: Some(citation_key), ..resolved };
@@ -376,7 +397,7 @@ fn import_existing_arxiv_citation(
         existing_explicit_arxiv_citation(bibliography, query)?;
     let citation_output = import_report(&citation_key, "arxiv", "already-present");
     let note = entry_text(bibliography, &citation_key)
-        .map(|existing| notes::already_cited(&citation_key, existing, existing, None));
+        .map(|existing| already_cited(&citation_key, existing, existing, None, None));
     let title = super::title_or_key(entry_title, &citation_key);
     if full_text == FullText::Skip {
         return Some(ImportResult {
@@ -406,12 +427,13 @@ fn import_existing_arxiv_citation(
         fetch_error: fetched.err(),
         cancelled: cancel.load(Ordering::Acquire),
         note,
+        report: None,
         text_gap: None,
     })
 }
 
 /// The text of the entry under `key` (any case).
-fn entry_text<'a>(bibliography: &'a str, key: &str) -> Option<&'a str> {
+pub(super) fn entry_text<'a>(bibliography: &'a str, key: &str) -> Option<&'a str> {
     project::bibliography_entry_spans(bibliography)
         .into_iter()
         .find(|(candidate, _, _)| candidate.eq_ignore_ascii_case(key))
@@ -458,7 +480,7 @@ fn bibcite_query_for_input(
 #[derive(Clone)]
 enum Resolved {
     /// A webpage's or alphaXiv's own entry, kept field for field.
-    Supplied(String),
+    Supplied(Reading),
     /// The one entry a resolver (or a supplied snapshot) gave, its key, the
     /// report it came with, and the note for a published version it left out.
     Entry { raw: String, key: String, report: Value, held_back: Option<String> },
@@ -468,16 +490,39 @@ impl Resolved {
     /// The merged bibliography, the entry's key, and whether it already existed.
     fn merge(&self, root: &Path, before: &str) -> Result<MergedText, String> {
         match self {
-            Self::Supplied(bibtex) => merge_supplied_bibtex(root, before, bibtex),
-            Self::Entry { raw, key, .. } => merge_resolved_citation(before, raw, key),
+            Self::Supplied(reading) => merge_supplied_bibtex(root, before, &reading.bibtex),
+            // A value found later for a page already cited completes its entry.
+            Self::Entry { raw, key, .. } => self
+                .page_sources()
+                .and_then(|_| complete_by_address(root, before, raw))
+                .map_or_else(|| merge_resolved_citation(before, raw, key), Ok),
         }
     }
 
     /// The resolved record as BibTeX.
     fn bibtex(&self) -> &str {
         match self {
-            Self::Supplied(bibtex) | Self::Entry { raw: bibtex, .. } => bibtex,
+            Self::Supplied(Reading { bibtex, .. }) | Self::Entry { raw: bibtex, .. } => bibtex,
         }
+    }
+
+    /// Where the values of a web page's or PDF's record were read. `None` for
+    /// a work an identifier names, whose record is its publication's.
+    fn page_sources(&self) -> Option<Sources> {
+        let (raw, report) = match self {
+            Self::Supplied(reading) => return Some(reading.sources.clone()),
+            Self::Entry { raw, report, .. } => (raw, report),
+        };
+        let record = project::parse_bibliography(raw).into_iter().next()?;
+        if self.source() != Some("webpage") || record.arxiv_id.is_some() || record.doi.is_some() {
+            return None;
+        }
+        let read = Bibcite::parse(report.to_string().as_bytes()).fields;
+        if !read.is_empty() {
+            return Some(read);
+        }
+        let (source, url) = ("the BibTeX it was cited with", record.url.unwrap_or_default());
+        Some(Reading::supplied(raw.clone(), "given", source, &url).sources)
     }
 
     /// Why a published version found for it was not merged.

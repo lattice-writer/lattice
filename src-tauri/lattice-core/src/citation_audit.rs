@@ -46,7 +46,7 @@ pub use bibtex::{content_fingerprint, is_preprint_venue};
 pub(crate) use bibtex::{fields as entry_fields, single_entry_key};
 pub use check::check_entry;
 pub(crate) use check::{prepare_import, prepare_import_noting};
-pub(crate) use identity::metadata_identity_matches;
+pub(crate) use identity::{decode_accents, metadata_identity_matches};
 pub(crate) use proposal::protect_bibtex;
 
 /// A record handed over whole (pasted, from Zotero, a chosen candidate or the

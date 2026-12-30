@@ -174,7 +174,7 @@ pub(super) fn renamed_paper(before: &str, after: &str) -> bool {
 
 /// Conventional TeX accents as Unicode combining marks (`R{\'e}` as `Ré`), for
 /// comparison only. Unknown commands are kept as written.
-pub(super) fn decode_accents(text: &str) -> String {
+pub(crate) fn decode_accents(text: &str) -> String {
     static ACCENT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(
             r#"\\([`'"^~=.uvHckrbd])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z])|([A-Za-z]))"#,

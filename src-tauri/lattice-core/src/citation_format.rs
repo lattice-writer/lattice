@@ -9,7 +9,7 @@
 mod names;
 mod tidy;
 
-pub(crate) use names::closes_at_end;
+pub(crate) use names::{closes_at_end, split as split_names};
 pub use names::{reorder as reorder_names, NameOrder};
 pub use tidy::TidyUnavailable;
 

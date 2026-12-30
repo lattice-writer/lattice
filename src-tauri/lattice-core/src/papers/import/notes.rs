@@ -3,13 +3,14 @@
 //! A scholarly record never rewrites an entry the bibliography already has
 //! (see `merge_resolved_citation`): the entry may carry the writer's or a
 //! co-author's edits, and a metadata change is a reviewed operation. A web
-//! page's record does complete its own entry (`merge_supplied_bibtex`), so the
+//! page's record does fill its own entry's empty fields (`entry_fill`), so the
 //! note reads what happened off the entry's text. Before this note, a cite of
 //! an already-cited work answered only `alreadyImported: true`, so an Agent
 //! that asked for a DOI's published record got the old preprint entry back and
 //! could not tell that nothing had been applied, nor which tool would apply
 //! it.
 
+use super::super::citation_report::CitationReport;
 use super::super::upgrade;
 use crate::project;
 
@@ -19,9 +20,11 @@ const COMPARED: [&str; 6] = ["title", "author", "year", "journal", "booktitle", 
 /// The note for a work the bibliography already cites under `key`.
 /// `before` and `existing` are that entry's text before and after this cite;
 /// `resolved` the record this cite resolved, or `None` when the arXiv id alone
-/// matched the entry and nothing was looked up.
-pub(super) fn already_cited(
+/// matched the entry and nothing was looked up; `report` what reading a page
+/// or PDF found.
+pub(in crate::papers) fn already_cited(
     key: &str, before: &str, existing: &str, resolved: Option<&str>,
+    report: Option<&CitationReport>,
 ) -> String {
     let changes = changed_fields(before, existing);
     let outcome = match &changes {
@@ -30,17 +33,23 @@ pub(super) fn already_cited(
     };
     let mut note =
         format!("'{key}' was already in the bibliography, so cite returned its key and {outcome}.");
-    // An updated entry has taken the record's values, so none are left to report.
-    let differing =
-        resolved.filter(|_| changes.is_none()).map(|resolved| differing_fields(existing, resolved));
-    if let Some(differing) = differing.filter(|fields| !fields.is_empty()) {
+    let differing = match report {
+        Some(report) => {
+            Some(report.conflicts.iter().map(|conflict| conflict.field.clone()).collect())
+        }
+        None => resolved.map(|resolved| differing_fields(existing, resolved)),
+    };
+    if let Some(differing) = differing.filter(|fields: &Vec<String>| !fields.is_empty()) {
         note.push_str(&format!(
             " The record it resolved differs in {}; cite never overwrites an existing entry.",
             differing.join(", ")
         ));
     }
-    let preprint =
-        upgrade::entry_fields(existing).is_some_and(|fields| upgrade::is_preprint(&fields));
+    // A page or report without an arXiv number has no published version.
+    let preprint = upgrade::entry_fields(existing).is_some_and(|fields| {
+        upgrade::is_preprint(&fields)
+            && (report.is_none() || project::bibliography_arxiv_id(&fields).is_some())
+    });
     note.push_str(if preprint {
         " The entry is a preprint: upgrade_bibliography replaces it with its published version, \
           keeping the key and every field already in it."
@@ -127,16 +136,16 @@ mod tests {
     #[test]
     fn an_already_cited_preprint_names_what_differs_and_the_tool_that_applies_it() {
         let published = "@inproceedings{he2016deep,\n  title = {Deep residual learning for image recognition},\n  author = {He, Kaiming and Zhang, Xiangyu},\n  booktitle = {CVPR},\n  doi = {10.1109/CVPR.2016.90},\n  year = {2016}\n}\n";
-        let note = already_cited("he2015deep", PREPRINT, PREPRINT, Some(published));
+        let note = already_cited("he2015deep", PREPRINT, PREPRINT, Some(published), None);
         assert!(note.starts_with("'he2015deep' was already in the bibliography"), "{note}");
         // Title case alone is not a difference.
         assert!(note.contains("differs in year, booktitle, doi, type;"), "{note}");
         assert!(note.contains("upgrade_bibliography"), "{note}");
 
         // Nothing resolved (an arXiv id matched), and a published entry.
-        let note = already_cited("he2015deep", PREPRINT, PREPRINT, None);
+        let note = already_cited("he2015deep", PREPRINT, PREPRINT, None, None);
         assert!(!note.contains("differs") && note.contains("upgrade_bibliography"), "{note}");
-        let note = already_cited("he2016deep", published, published, Some(published));
+        let note = already_cited("he2016deep", published, published, Some(published), None);
         assert!(!note.contains("differs") && note.contains("citation review"), "{note}");
     }
 

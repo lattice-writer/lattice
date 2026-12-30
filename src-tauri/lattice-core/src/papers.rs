@@ -7,6 +7,10 @@
 //! - `import` turns what the user typed (arXiv id, DOI, URL, title, BibTeX)
 //!   into a citation and attaches full text; `citation` resolves and checks the
 //!   records it commits; `ids` is the arXiv identifier grammar.
+//! - `web_citation` and `import_pdf` cite a page or PDF: `page_reading` joins
+//!   what bibcite and Lattice read of it, `entry_fill` completes the entry it
+//!   already has without changing a value, and `citation_report` says what is
+//!   missing, what differs and where each value was read.
 //! - `bundle` builds, validates and reuses bundles; `convert` turns an arXiv
 //!   paper into markdown; `markdown` cleans the converters' output.
 //! - `library` lists and reads what the bibliography cites, `library_join`
@@ -32,7 +36,9 @@ mod bibliography;
 mod bundle;
 mod bundle_assets;
 mod citation;
+mod citation_report;
 mod convert;
+mod entry_fill;
 mod github_citation;
 mod github_pdf;
 mod ids;
@@ -43,6 +49,7 @@ mod library_join;
 mod library_search;
 mod local_pdf;
 mod markdown;
+mod page_reading;
 mod pdf_byline;
 mod pdf_text;
 mod reference_search;
@@ -65,6 +72,7 @@ pub use bundle::{fetch_paper, fetch_web_reference, FetchResult};
 pub(crate) use citation::{
     official_arxiv_citation, validate_resolved_identity, verify_title_citation,
 };
+pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};
 pub use import::{import_reference, FullText};
 pub use library::{
@@ -192,6 +200,11 @@ pub struct ImportResult {
     /// it, or that lookups went around an exhausted shared service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// For a web page or PDF: the fields no source gave, those the entry has
+    /// differently, and where each was read. Its fields stand beside the rest,
+    /// as in bibcite's own report.
+    #[serde(flatten)]
+    pub report: Option<CitationReport>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

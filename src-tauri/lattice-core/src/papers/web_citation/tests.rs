@@ -10,6 +10,10 @@ use std::path::Path;
 
 const SUPPLIED_BLOG: &str = "@misc{mirros2026sspace,\n title={S-Space: Exploring Spatial Workspace in Multimodal Models},\n author={{MirroS Team}},\n year={2026},\n month={September},\n url={https://mirros.ai/blog/s-space},\n note={Blog post}\n}";
 
+fn webpage_bibtex(html: &str, url: &str) -> Option<String> {
+    own_reading(html, url).map(|own| own.bibtex)
+}
+
 /// The citation of a PDF whose first page gave no byline.
 fn unread_pdf_citation(markdown: &str, title: &str, author: Option<&str>, url: &str) -> String {
     pdf_citation_bibtex(markdown, title, author, url, &Byline::default()).bibtex
@@ -155,19 +159,16 @@ fn supplied_citations_keep_existing_keys_and_do_not_merge_report_with_blog() {
     let (repaired, key, existing) = merge_supplied_bibtex(Path::new(""), old, raw).unwrap();
     assert!(existing);
     assert_eq!(key, "keepMyKey");
-    for kept in ["author = {{User Team}}", "year = {2024}", "keywords = {keep this}"] {
-        assert!(repaired.contains(kept), "{kept}");
-    }
-    assert!(!repaired.contains("needs review"));
+    // Only the note Lattice itself once printed goes.
+    assert_eq!(
+        repaired,
+        old.replace(",note={Imported from PDF; bibliographic metadata needs review}", "")
+    );
     let old = "@misc{keep,title={Study},url={https://example.org/macro},month=jul,journal=publisher,howpublished=\"Blog\"}";
     let update = "@misc{new,title={Study},url={https://example.org/macro},year={2026}}";
     let (merged, key, _) = merge_supplied_bibtex(Path::new(""), old, update).unwrap();
     assert_eq!(key, "keep");
-    for kept in
-        ["month = jul,", "journal = publisher,", "howpublished = \"Blog\",", "year = {2026}"]
-    {
-        assert!(merged.contains(kept), "{kept}");
-    }
+    assert_eq!(merged, old.replace("\"Blog\"}", "\"Blog\",year={2026}}"));
 }
 
 #[test]
@@ -220,24 +221,32 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
     assert!(embedded.contains("year={2025}"));
 }
 
+fn read(citation: Result<PageCitation, String>) -> WebCitation {
+    match citation {
+        Ok(PageCitation::Read(citation)) => citation,
+        Ok(PageCitation::Doi(doi)) => panic!("read as the page of {doi:?}"),
+        Err(error) => panic!("{error}"),
+    }
+}
+
 #[test]
 fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
     let url = "https://example.org/js-page";
     let html = "<meta property='og:title' content='Rendered study'><meta name='authors' content='Ada One,Bea Two'><meta property='article:published_time' content='2026-09-02'>";
     let markdown =
         "# Rendered study\n\n".to_string() + &"Actual captured research content. ".repeat(15);
-    let result = resolve_web_citation_with(url, Ok("<div id='root'></div>".into()), |requested| {
+    let unread = Bibcite::default;
+    let app_shell = Ok("<div id='root'></div>".into());
+    let result = read(resolve_web_citation_with(url, app_shell, unread, |requested| {
         assert_eq!(requested, url);
         Ok(ScrapedPage {
             html: html.into(),
             title: Some("Rendered study".into()),
             markdown: markdown.clone(),
         })
-    })
-    .unwrap()
-    .unwrap();
-    assert!(result.bibtex.contains("Ada One and Bea Two"));
-    assert!(result.bibtex.contains("year = {2026}"));
+    }));
+    assert!(result.reading.bibtex.contains("Ada One and Bea Two"));
+    assert!(result.reading.bibtex.contains("year = {2026}"));
     let project = TestProject::new("");
     let root = &project.root;
     let fetched = fetch_web_bundle(root, url, result.page, &AtomicBool::new(false)).unwrap();
@@ -252,22 +261,23 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
             .reused
     );
 
-    let static_page = resolve_web_citation_with(url, Ok(html.into()), |_| {
+    let static_page = resolve_web_citation_with(url, Ok(html.into()), unread, |_| {
         panic!("static metadata must not spend a scrape")
     });
-    assert!(static_page.unwrap().unwrap().page.is_none());
-    let failure = resolve_web_citation_with(url, Err("HTTP 567".into()), |_| {
+    assert!(read(static_page).page.is_none());
+    let failure = resolve_web_citation_with(url, Err("HTTP 567".into()), unread, |_| {
         Err("blocked after rendering".into())
     })
     .err()
     .unwrap();
     assert!(failure.contains("HTTP 567"));
     assert!(failure.contains("blocked after rendering"));
-    let doi_page = "<meta name='citation_doi' content='10.1/example'><title>Publication</title>";
-    let doi = resolve_web_citation_with(url, Ok(doi_page.into()), |_| {
+    let doi_page = "<meta name='citation_doi' content='doi:10.1038/nature14539'><title>Deep learning | Nature</title>";
+    let doi = resolve_web_citation_with(url, Ok(doi_page.into()), unread, |_| {
         panic!("DOI resolution must not scrape")
     });
-    assert!(doi.unwrap().is_none());
+    let Ok(PageCitation::Doi(Some(doi))) = doi else { panic!("a publication's page") };
+    assert_eq!(doi, "10.1038/nature14539");
 }
 
 #[test]
@@ -319,8 +329,8 @@ fn supplied_web_citations_live_workspace_and_atlas() {
 #[ignore = "requires network access and bibcite; set LATTICE_TEST_CITATION_URL"]
 fn webpage_citation_live_requested_url() {
     let url = std::env::var("LATTICE_TEST_CITATION_URL").unwrap();
-    let result = resolve_web_citation(&url).unwrap().unwrap();
-    let (bib, _, _) = merge_supplied_bibtex(Path::new(""), "", &result.bibtex).unwrap();
+    let result = read(resolve_web_citation(&url, &AtomicBool::new(false)));
+    let (bib, _, _) = merge_supplied_bibtex(Path::new(""), "", &result.reading.bibtex).unwrap();
     eprintln!("{bib}");
     if std::env::var_os("LATTICE_TEST_FULL_WEB_IMPORT").is_some() {
         let project = TestProject::new("");
@@ -388,15 +398,17 @@ fn citing_a_page_again_completes_its_entry_and_never_adds_a_second() {
     let atlas = webpage_bibtex(ATLAS_PAGE, ATLAS_URL).unwrap();
     let neo_url = "https://neocognition.io/blog/apprentice-bench";
     let neo = format!("@misc{{neocognition2026apprenticebench,\n  author = {{{{NeoCognition}}}},\n  title = {{{{ApprenticeBench}}}},\n  year = {{2026}},\n  month = sep,\n  howpublished = {{NeoCognition blog}},\n  url = {{{neo_url}}}\n}}");
-    // (entry in the file, key it must keep, page record, url, title, author after)
+    // (entry in the file, key it must keep, page record, url, title, author after).
+    // The site's name an earlier read left as the author may be the writer's
+    // choice by now: it stays, and the cite reports the page's authors.
     let cases = [
         (
             format!("@misc{{labs2026atlas,\n  author = {{World Labs}},\n  title = {{{ATLAS_TITLE}}},\n  year = {{2026}},\n}}"),
-            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "{Atlas Team}",
+            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "author = {World Labs}",
         ),
         (
             format!("@misc{{labs2026atlas,\n  author = {{Labs, World}},\n  title = {{{ATLAS_TITLE}}},\n  year = {{2026}},\n}}"),
-            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "{Atlas Team}",
+            "labs2026atlas", &atlas, ATLAS_URL, ATLAS_TITLE, "author = {Labs, World}",
         ),
         (
             // As added now: an arXiv work, so the Common setting drops its url.
@@ -498,10 +510,7 @@ fn a_first_page_byline_completes_a_pdf_entry_without_overwriting_it() {
         year: Some("2026".into()),
     };
     let cited = pdf_citation_bibtex("# Debates", "Debates", None, url, &byline);
-    let merge = |before: &str| {
-        merge_supplied_bibtex_filling(Path::new(""), before, &cited.bibtex, &cited.page_fields)
-            .unwrap()
-    };
+    let merge = |before: &str| merge_supplied_bibtex(Path::new(""), before, &cited.bibtex).unwrap();
     let (added, key, _) = merge("");
     assert_eq!(key, "wang2026debates", "{added}");
 

@@ -15,13 +15,15 @@
 use super::attach::attach_converted_pdf;
 use super::bibliography::{commit_merged, HistoryMode, Merged};
 use super::citation::normalized_paper_title;
+use super::citation_report::{CitationReport, Sources};
 use super::convert::download_pdf_bytes;
 use super::github_citation::{self, cff_bibtex, readme_bibtex_entries, Endpoints, Repository};
-use super::import::{cancelled, import_report};
+use super::import::{cancelled, entry_text, import_report};
 use super::markdown::prefixed_line;
+use super::page_reading::{join, Bibcite, Reading};
 use super::pdf_byline::first_page_byline;
 use super::pdf_text::pdf_text;
-use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
+use super::web_citation::{complete_entry, merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
 use std::path::Path;
@@ -151,7 +153,8 @@ pub(super) fn pick_citation(
 
 /// Commit the repository's entry `raw`. The authors' entry may carry no url
 /// to recognise it by, so the paper already cited (through the repository
-/// link, this link before, or the PDF itself) is found by its title.
+/// link, this link before, or the PDF itself) is found by its title. Only the
+/// author or year it lacks is filled in.
 pub(super) fn commit_by_title(
     root: &Path, bibliography: &str, history: HistoryMode, raw: &str,
 ) -> Result<Merged, String> {
@@ -163,7 +166,7 @@ pub(super) fn commit_by_title(
                 .find(|entry| same_title(&entry.title, wanted))
         });
         match existing {
-            Some(entry) => Ok((base.to_string(), entry.key, true)),
+            Some(entry) => Ok((complete_entry(base, &entry.key, raw, true), entry.key, true)),
             None => merge_supplied_bibtex(root, base, raw),
         }
     })
@@ -235,6 +238,7 @@ pub(super) fn import_github_pdf(
         prefixed_line(&text.body, "# ").or_else(|| pdf.file_stem()).unwrap_or_else(|| page.clone());
     progress("resolving");
     let material = github_citation::material(&pdf.repository, endpoints)?;
+    let mut sources = Sources::new();
     let (raw, note) = match pick_citation(
         &title,
         material.cff.as_deref(),
@@ -243,27 +247,35 @@ pub(super) fn import_github_pdf(
     ) {
         Some((raw, origin)) => {
             let Repository { owner, name } = &pdf.repository;
+            let source = format!("the repository's {origin}");
+            sources = Reading::supplied(raw.clone(), "original", &source, &page).sources;
             (raw, format!("The citation is the one {owner}/{name} gives in its {origin}."))
         }
-        None => (
-            pdf_citation_bibtex(
-                &text.body,
-                &title,
-                None,
-                &page,
-                &first_page_byline(&bytes, &[&title]),
-            )
-            .bibtex,
-            format!(
+        None => {
+            let byline = first_page_byline(&bytes, &[&title]);
+            let own = pdf_citation_bibtex(&text.body, &title, None, &page, &byline);
+            let bibcite = Bibcite::read(&pdf.download_url(endpoints), cancel);
+            let raw = match join(Some(&own), &bibcite, &page) {
+                Some(reading) => {
+                    sources = reading.sources;
+                    reading.bibtex
+                }
+                None => own.bibtex,
+            };
+            let note = format!(
                 "{}/{} gives no citation for this PDF, so the entry was written from the PDF itself.",
                 pdf.repository.owner, pdf.repository.name
-            ),
-        ),
+            );
+            (raw, note)
+        }
     };
     if cancel.load(Ordering::Acquire) {
         return Ok(cancelled(&title));
     }
     let merged = commit_by_title(root, bibliography, history, &raw)?;
+    let before = entry_text(&merged.before, &merged.key).filter(|_| merged.existed);
+    let report = entry_text(&merged.after, &merged.key)
+        .and_then(|entry| CitationReport::new(before, entry, &raw, &sources));
     let entry_title = project::parse_bibliography(&merged.after)
         .into_iter()
         .find(|entry| entry.key.eq_ignore_ascii_case(&merged.key))
@@ -283,6 +295,7 @@ pub(super) fn import_github_pdf(
         citation_key: Some(merged.key),
         already_imported: merged.existed,
         note: Some(note),
+        report,
         cancelled: false,
         ..cancelled(&entry_title)
     })

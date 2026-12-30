@@ -255,12 +255,13 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "cite",
-        description: "Add a paper to the project's bibliography from a DOI, \
-            arXiv id, title or URL, verified by Lattice. The entry goes into \
-            the project's own citations bibliography.",
+        description: "Add a paper, web page or report to the project's \
+            bibliography from a DOI, arXiv id, title, URL or BibTeX, verified \
+            by Lattice. The entry goes into the project's own citations \
+            bibliography. An answer with a nextStep is not finished: take it.",
         schema: || {
             schema(
-                json!({ "query": { "type": "string", "description": "A DOI, arXiv id, title, or URL of the paper to cite." } }),
+                json!({ "query": { "type": "string", "description": "A DOI, arXiv id, title, URL or BibTeX entry of the work to cite." } }),
                 &["query"],
             )
         },

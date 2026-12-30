@@ -687,6 +687,7 @@ mod tests {
             fetch_error: None,
             cancelled: false,
             note: None,
+            report: None,
             text_gap: None,
         };
         edit(&mut result);

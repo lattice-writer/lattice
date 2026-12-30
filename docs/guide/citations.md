@@ -48,6 +48,12 @@ When you paste a DOI, arXiv ID, title, URL, GitHub PDF link or local PDF into **
 3. **Title lookup across literature indexes** — searches alphaXiv, arXiv, Crossref and OpenAlex to match the paper's exact title and authors.
 4. **Local PDF metadata fallback** — if no public record exists, writes an entry from the PDF's own title and authors, leaves unknown fields blank and marks the card **Local only · no public record** (local file paths are never written into `.bib`).
 
+A blog post, a report or another page on the web has no record in these indexes, so `bibcite` reads the document itself: the BibTeX it gives for itself, then its metadata, its byline and date, and then the site's feed and the page that announces it.
+A field no source gives is left blank.
+Adding the same link again only fills the fields your entry leaves blank; a value you typed or checked stays as it is.
+When the Agent cites a link, its answer also says where each field was read, which of title, author and year no source gave, and where the page says something else than your entry, so you can choose.
+For a page that leaves out its author or date, `bibcite` may also look up the page's address in Hacker News's public search.
+
 A preprint's published version is merged into the entry only when its title and author list match the record that was found.
 When they differ, even only in how an author's name is written (a proceedings record listing "Dan Fu" where arXiv lists "Daniel Y. Fu"), the paper is still added as the record that was found, and **Check references** shows the published version beside it for you to compare.
 

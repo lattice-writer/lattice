@@ -265,9 +265,16 @@ fn header_authors(heading: ElementRef) -> Vec<String> {
     }
 }
 
+/// A page's citation as its metadata and header give it.
+pub(crate) struct PageMetadata {
+    pub(crate) bibtex: String,
+    /// The page names no author, and the site's name is given in its place.
+    pub(crate) author_stands_in: bool,
+}
+
 /// None means that a scholarly resolver owns the page (DOI), or that there
 /// is no usable title and the caller must try browser-rendered extraction.
-pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
+pub(crate) fn citation(html: &str, url: &str) -> Option<PageMetadata> {
     let document = Html::parse_document(html);
     let meta = meta_values(&document, &["name", "property"]);
     // Do not downgrade a journal publication into an unverified blog citation.
@@ -338,7 +345,7 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
             })
             .or_else(|| suffix.clone())
     };
-    let authors = listed
+    let named = listed
         .filter(non_empty)
         .or_else(|| Some(vec![bib_text(&first(&["author"])?)]))
         .or_else(|| {
@@ -349,7 +356,9 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
             let names = Selector::parse("b, strong, [rel='author']").unwrap();
             let names = byline?.select(&names).map(element_text).filter(|name| !name.is_empty());
             Some(names.map(|name| bib_text(&name)).collect()).filter(non_empty)
-        })
+        });
+    let author_stands_in = named.is_none();
+    let authors = named
         .or_else(|| Some(vec![format!("{{{}}}", bib_text(&publisher()?))]))
         .unwrap_or_default();
     let authors: Vec<String> = authors.into_iter().map(whole_organisation).collect();
@@ -419,27 +428,30 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<String> {
         fields.push(format!("  year = {{{year}}}"));
     }
     fields.push(format!("  url = {{{}}}", bib_url(url)));
-    Some(format!(
+    let bibtex = format!(
         "@misc{{{}{},\n{}\n}}",
         if key.is_empty() { "webpage" } else { &key },
         published.unwrap_or_default(),
         fields.join(",\n")
-    ))
+    );
+    Some(PageMetadata { bibtex, author_stands_in })
 }
 
-pub(crate) fn has_doi(html: &str) -> bool {
-    Html::parse_document(html)
-        .select(
-            &Selector::parse("meta[name='citation_doi' i], meta[property='citation_doi' i]")
-                .unwrap(),
-        )
-        .next()
-        .is_some()
+/// The DOI a publication's page names, as the page writes it.
+pub(crate) fn stated_doi(html: &str) -> Option<String> {
+    let named = Selector::parse("meta[name='citation_doi' i], meta[property='citation_doi' i]");
+    let document = Html::parse_document(html);
+    let doi = document.select(&named.unwrap()).next()?.value().attr("content");
+    Some(doi.unwrap_or_default().to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn citation(html: &str, url: &str) -> Option<String> {
+        super::citation(html, url).map(|page| page.bibtex)
+    }
 
     #[test]
     fn visual_byline_supplies_authors_and_year_without_affiliations_or_related_posts() {

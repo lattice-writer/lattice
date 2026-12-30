@@ -3,79 +3,119 @@
 //! failing those — the page's own metadata. Supplied records keep the
 //! publisher's field values and bypass bibcite's resolution.
 
-use super::bibliography::{run_bibcite_input, ScratchBibliography};
+use super::bibliography::{run_bibcite_input, MergedText, ScratchBibliography};
 use super::bundle::{web_reference_id, PaperMetadata};
 use super::citation::{
     normalized_paper_title, paper_titles_match, supplied_citation_key, unused_key,
 };
+use super::entry_fill::{fill, is_preprint_of};
 use super::ids::same_arxiv_work;
+use super::page_reading::{join, Bibcite, Own, Place, Reading};
 use super::pdf_byline::Byline;
 use super::{http_client, is_web_url, read_capped};
 use crate::citation_audit::entry_fields;
-use crate::citation_format::{closes_at_end, reorder_names, NameOrder};
+use crate::citation_format::{reorder_names, NameOrder};
 use crate::firecrawl::ScrapedPage;
 use crate::models::CitationInfo;
 use crate::project;
 use crate::util::{collapse_whitespace, err};
-use crate::web_metadata::{self, bib_text, bib_url};
+use crate::web_metadata::{self, bib_text, bib_url, stated_doi};
 use regex::Regex;
 use scraper::{Html, Selector};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 pub(super) struct WebCitation {
-    pub(super) bibtex: String,
+    pub(super) reading: Reading,
     /// The browser-rendered capture, when resolving needed one; the bundle
     /// reuses it instead of scraping again.
     pub(super) page: Option<ScrapedPage>,
 }
 
-pub(super) fn resolve_web_citation(url: &str) -> Result<Option<WebCitation>, String> {
+pub(super) enum PageCitation {
+    Read(WebCitation),
+    /// The page is a publication's: its DOI has the published record.
+    Doi(Option<String>),
+}
+
+pub(super) fn resolve_web_citation(url: &str, cancel: &AtomicBool) -> Result<PageCitation, String> {
     if let Some(id) = crate::alphaxiv::paper_id_from_url(url) {
         let paper = crate::alphaxiv::resolve_paper(&id)?
             .ok_or_else(|| "The alphaXiv paper was not found.".to_string())?;
-        return Ok(Some(WebCitation { bibtex: alphaxiv_bibtex(&paper)?, page: None }));
+        return Ok(PageCitation::Read(WebCitation::alphaxiv(alphaxiv_bibtex(&paper)?)));
     }
-    resolve_web_citation_with(url, fetch_web_html(url), crate::firecrawl::scrape)
+    let bibcite = || Bibcite::read(url, cancel);
+    resolve_web_citation_with(url, fetch_web_html(url), bibcite, crate::firecrawl::scrape)
 }
 
-/// `None` when the page names a DOI, which bibcite resolves better. Static
-/// HTML is tried first; only a page without usable metadata spends a scrape.
-fn resolve_web_citation_with(
-    url: &str, html: Result<String, String>,
-    render: impl FnOnce(&str) -> Result<ScrapedPage, String>,
-) -> Result<Option<WebCitation>, String> {
-    let reason = match html {
-        Ok(html) => {
-            if let Some(bibtex) = webpage_bibtex(&html, url) {
-                return Ok(Some(WebCitation { bibtex, page: None }));
-            }
-            if web_metadata::has_doi(&html) {
-                return Ok(None);
-            }
-            "The page has no readable citation metadata; it may require JavaScript.".to_string()
-        }
-        Err(error) => error,
-    };
-    let mut page = render(url)
-        .map_err(|error| format!("{reason}\nBrowser-rendered extraction failed: {error}"))?;
-    let title = page.title.as_deref().unwrap_or_default();
-    let bibtex = supplied_web_bibtex(&page.html, url)
-        .or_else(|| matching_supplied_bibtex(&page.markdown, url, title))
-        .map(|raw| supplied_bibtex_with_source(raw, url))
-        .or_else(|| web_metadata::citation(&page.html, url))
-        .ok_or_else(|| "The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.".to_string())?;
-    if let Some(entry) = project::parse_bibliography(&bibtex).first() {
-        page.title = Some(entry.title.clone());
+impl WebCitation {
+    pub(super) fn alphaxiv(bibtex: String) -> Self {
+        let url = entry_fields(&bibtex).remove("url").unwrap_or_default();
+        let source = "alphaXiv's suggested citation";
+        Self { reading: Reading::supplied(bibtex, "elsewhere", source, &url), page: None }
     }
-    Ok(Some(WebCitation { bibtex, page: Some(page) }))
+}
+
+/// The page's own HTML and bibcite's reading of it are tried first; only a
+/// page neither could read for certain spends a scrape.
+fn resolve_web_citation_with(
+    url: &str, html: Result<String, String>, bibcite: impl FnOnce() -> Bibcite,
+    render: impl FnOnce(&str) -> Result<ScrapedPage, String>,
+) -> Result<PageCitation, String> {
+    let own = html.as_ref().ok().and_then(|html| own_reading(html, url));
+    if let Some(doi) =
+        html.as_ref().ok().filter(|_| own.is_none()).and_then(|html| stated_doi(html))
+    {
+        return Ok(PageCitation::Doi(project::normalize_doi(&doi)));
+    }
+    let bibcite = bibcite();
+    let read = |own: Option<&Own>, bibcite: &Bibcite, page| -> Result<PageCitation, String> {
+        let reading = join(own, bibcite, url).ok_or("The page has no title.")?;
+        Ok(PageCitation::Read(WebCitation { reading, page }))
+    };
+    if own.is_some() || bibcite.is_whole() {
+        return read(own.as_ref(), &bibcite, None);
+    }
+    let mut page = match render(url) {
+        Ok(page) => page,
+        Err(_) if bibcite.is_a_document() => return read(None, &bibcite, None),
+        Err(error) => {
+            let reason = html.err().unwrap_or_else(|| {
+                "The page has no readable citation metadata; it may require JavaScript.".into()
+            });
+            return Err(format!("{reason}\nBrowser-rendered extraction failed: {error}"));
+        }
+    };
+    let title = page.title.as_deref().unwrap_or_default();
+    let own = supplied_web_bibtex(&page.html, url)
+        .or_else(|| matching_supplied_bibtex(&page.markdown, url, title))
+        .map(|raw| Own { bibtex: supplied_bibtex_with_source(raw, url), place: Place::Bibtex })
+        .or_else(|| page_metadata(&page.html, url));
+    let Some(own) = own else {
+        return match bibcite.is_a_document() {
+            true => read(None, &bibcite, Some(page)),
+            false => Err("The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.".to_string()),
+        };
+    };
+    let title = project::parse_bibliography(&own.bibtex).first().map(|entry| entry.title.clone());
+    // What bibcite read before the page was rendered may be the site's.
+    let of_the_page = title.as_deref().is_some_and(|it| paper_titles_match(it, bibcite.title()));
+    let bibcite = if of_the_page { bibcite } else { Bibcite::default() };
+    page.title = title.or(page.title);
+    read(Some(&own), &bibcite, Some(page))
 }
 
 /// The page's own citation block, else a citation built from its metadata.
-fn webpage_bibtex(html: &str, url: &str) -> Option<String> {
+fn own_reading(html: &str, url: &str) -> Option<Own> {
     supplied_web_bibtex(html, url)
-        .map(|raw| supplied_bibtex_with_source(raw, url))
-        .or_else(|| web_metadata::citation(html, url))
+        .map(|raw| Own { bibtex: supplied_bibtex_with_source(raw, url), place: Place::Bibtex })
+        .or_else(|| page_metadata(html, url))
+}
+
+fn page_metadata(html: &str, url: &str) -> Option<Own> {
+    let page = web_metadata::citation(html, url)?;
+    let place = Place::Metadata { author_stands_in: page.author_stands_in };
+    Some(Own { bibtex: page.bibtex, place })
 }
 
 pub(super) fn fetch_web_html(url: &str) -> Result<String, String> {
@@ -190,19 +230,12 @@ fn supplied_bibtex_with_source(raw: String, url: &str) -> String {
     format!("{},\n  url = {{{}}}\n{close}", body.trim_end().trim_end_matches(','), bib_url(url))
 }
 
-pub(super) struct PdfCitation {
-    pub(super) bibtex: String,
-    /// The fields read off the first page. They may complete an entry but
-    /// never replace what it already says (`merge_supplied_bibtex_filling`).
-    pub(super) page_fields: Vec<&'static str>,
-}
-
 /// The citation for a PDF: one it embeds, else its official landing page's
 /// with the PDF as the source, else only what is known for certain.
 pub(super) fn pdf_citation_bibtex(
     markdown: &str, title: &str, author: Option<&str>, url: &str, byline: &Byline,
-) -> PdfCitation {
-    let supplied = |bibtex| PdfCitation { bibtex, page_fields: Vec::new() };
+) -> Own {
+    let supplied = |bibtex| Own { bibtex, place: Place::Bibtex };
     if let Some(raw) = matching_supplied_bibtex(markdown, url, title) {
         return supplied(supplied_bibtex_with_source(raw, url));
     }
@@ -246,7 +279,6 @@ pub(super) fn pdf_citation_bibtex(
         let names = names.map(|name| web_metadata::whole_organisation(bib_text(name)));
         names.collect::<Vec<_>>().join(" and ")
     };
-    let mut page_fields = Vec::new();
     let mut fields = format!("  title = {{{}}},\n", bib_text(title));
     if let Some(author) = author {
         let mut people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
@@ -254,20 +286,12 @@ pub(super) fn pdf_citation_bibtex(
     } else if !byline.authors.is_empty() {
         let mut people = byline.authors.iter().map(String::as_str);
         fields += &format!("  author = {{{}}},\n", joined(&mut people));
-        page_fields.push("author");
     }
     if let Some(year) = &byline.year {
         fields += &format!("  year = {{{year}}},\n");
-        page_fields.push("year");
     }
     let bibtex = format!("@misc{{{key}pdf,\n{fields}  url = {{{url}}}\n}}\n");
-    PdfCitation { bibtex, page_fields }
-}
-
-/// The field list of one raw BibTeX entry, between its key's comma and the
-/// closing delimiter.
-fn entry_body(raw: &str) -> Option<&str> {
-    Some(&raw[raw.find(',')? + 1..raw.len() - 1])
+    Own { bibtex, place: Place::Pdf }
 }
 
 pub(crate) fn alphaxiv_bibtex(paper: &crate::alphaxiv::Paper) -> Result<String, String> {
@@ -354,141 +378,106 @@ fn left_without_a_link(entry: &CitationInfo, record: &CitationInfo, before: &str
             || name == letters(&reorder_names(&record.authors, NameOrder::FirstLast)))
 }
 
-/// Whether two values of the field `name` say the same thing. Braces round a
-/// whole name make it an organisation, so for names they count.
-fn same_value(name: &str, old: &str, new: &str) -> bool {
-    let bare = |value: &str| {
-        let value = value.trim();
-        let inner = value
-            .strip_prefix('{')
-            .and_then(|value| value.strip_suffix('}'))
-            .or_else(|| value.strip_prefix('"').and_then(|value| value.strip_suffix('"')))
-            .unwrap_or(value);
-        collapse_whitespace(inner)
-    };
-    let (mut old, mut new) = (bare(old), bare(new));
-    if matches!(name, "author" | "editor") {
-        return reorder_names(&old, NameOrder::LastFirst)
-            == reorder_names(&new, NameOrder::LastFirst);
-    }
-    for value in [&mut old, &mut new] {
-        if value.starts_with('{') && closes_at_end(value) {
-            *value = value[1..value.len() - 1].to_string();
-        }
-    }
-    old == new
-}
-
 /// Let bibcite validate/normalize the supplied record without tidying the
 /// user's bibliography. Merge by URL here: bibcite's title-only dedupe would
 /// otherwise collapse a report and its identically titled blog into one entry.
+/// An entry already there is completed, never overwritten (`entry_fill`).
 /// Returns the new bibliography, the entry's key, and whether it already existed.
 pub(super) fn merge_supplied_bibtex(
     root: &Path, before: &str, raw: &str,
-) -> Result<(String, String, bool), String> {
-    merge_supplied_bibtex_filling(root, before, raw, &[])
-}
-
-/// `merge_supplied_bibtex`, where a field named in `fill_only` is added to an
-/// existing entry that lacks it and never replaces one the entry has.
-pub(super) fn merge_supplied_bibtex_filling(
-    root: &Path, before: &str, raw: &str, fill_only: &[&str],
-) -> Result<(String, String, bool), String> {
+) -> Result<MergedText, String> {
     let scratch = ScratchBibliography::new("lattice-supplied-cite", None)?;
     run_bibcite_input(&scratch.path, raw, true, &AtomicBool::new(false))?;
-    let validated = project::parse_bibliography(&scratch.read()?)
+    if project::parse_bibliography(&scratch.read()?).is_empty() {
+        return Err("bibcite did not return a citation.".to_string());
+    }
+    // Even --no-tidy drops fields such as month during bibcite's internal
+    // record conversion. Use it to validate the entry, but keep the
+    // publisher's original field values rather than that lossy output.
+    let (_, start, end) = project::bibliography_entry_spans(raw)
         .into_iter()
         .next()
-        .ok_or_else(|| "bibcite did not return a citation.".to_string())?;
-    // Even --no-tidy drops fields such as month during bibcite's internal
-    // record conversion. Use it to validate the entry and key, but keep
-    // the publisher's original field values rather than that lossy output.
-    let mut entries = project::parse_bibliography(before);
-    // An entry whose url the citation format dropped still names it here.
-    super::sources::restore(root, &mut entries);
-    let record = project::parse_bibliography(raw).into_iter().next();
-    if let Some(record) = &record {
-        link_from_saved_text(root, record, &mut entries);
+        .ok_or_else(|| "The page's citation is not a BibTeX entry.".to_string())?;
+    let raw = &raw[start..end];
+    let cited = cited_entry(root, before, raw);
+    // The same identifier and title may be cited from a better source than
+    // this page, so only its missing title, author or year is filled.
+    if let Some((key, Match::Work)) = &cited {
+        return Ok((complete_entry(before, key, raw, true), key.clone(), true));
     }
-    let same_url = entries.iter().find(|item| {
-        validated
-            .url
-            .as_deref()
-            .zip(item.url.as_deref())
-            .is_some_and(|(a, b)| same_citation_url(a, b))
-    });
-    if same_url.is_none() {
-        // The same identifier and title is the work already cited, perhaps
-        // from a better source than this page: leave it as it is.
-        let cited = record
-            .as_ref()
-            .and_then(|record| entries.iter().find(|item| same_identified_work(item, record)));
-        if let Some(item) = cited {
-            return Ok((before.to_string(), item.key.clone(), true));
-        }
-    }
-    let existing = same_url.or_else(|| {
-        let record = record.as_ref()?;
-        entries.iter().find(|item| left_without_a_link(item, record, before))
-    });
-    let key = match existing {
-        Some(item) => item.key.clone(),
-        None => unused_key(&entries, &supplied_citation_key(raw)),
-    };
-    let (_, start, end) = project::bibliography_entry_spans(raw).into_iter().next().unwrap();
     // A webpage's record gets the check's own lookup and cleanup, like any
     // other added record, so Check citations has nothing to add to it.
-    let prepared = crate::citation_audit::prepare_supplied(&raw[start..end]);
-    let protected = crate::citation_audit::protect_bibtex(&prepared);
-    let supplied = protected.as_str();
+    let prepared = crate::citation_audit::prepare_supplied(raw);
+    let supplied = crate::citation_audit::protect_bibtex(&prepared);
+    if let Some((key, Match::Address)) = cited {
+        return Ok((complete_entry(before, &key, &supplied, false), key, true));
+    }
+    let key = unused_key(&project::parse_bibliography(before), &supplied_citation_key(raw));
     let opening = supplied.find(['{', '(']).unwrap();
     let comma = supplied.find(',').unwrap();
     let head = &supplied[..opening + 1];
-    let old_span = existing.and_then(|item| {
-        project::bibliography_entry_spans(before)
-            .into_iter()
-            .find(|(key, _, _)| key.eq_ignore_ascii_case(&item.key))
-    });
-    let Some((_, start, end)) = old_span else {
-        let bibliography = format!("{before}\n{head}{key}{}\n", &supplied[comma..]);
-        return Ok((bibliography, key, existing.is_some()));
+    Ok((format!("{before}\n{head}{key}{}\n", &supplied[comma..]), key, false))
+}
+
+/// How an entry was recognised as the one that cites a record's document.
+enum Match {
+    /// By the document's address, or as an entry for it that lost its link.
+    Address,
+    /// By an identifier and title: the same work, perhaps read elsewhere.
+    Work,
+}
+
+/// The key of the entry that already cites the document of `record`.
+fn cited_entry(root: &Path, before: &str, record: &str) -> Option<(String, Match)> {
+    let record = project::parse_bibliography(record).into_iter().next()?;
+    let mut entries = project::parse_bibliography(before);
+    // An entry whose url the citation format dropped still names it here.
+    super::sources::restore(root, &mut entries);
+    link_from_saved_text(root, &record, &mut entries);
+    let same_url = |item: &&CitationInfo| {
+        record.url.as_deref().zip(item.url.as_deref()).is_some_and(|(a, b)| same_citation_url(a, b))
     };
-    // Re-import may enrich fields, but missing metadata must not erase
-    // information the user already supplied. Remove only our old internal
-    // note, not legitimate publisher/user notes.
-    let mut fields =
-        project::parse_bibliography_fields_syntax(entry_body(&before[start..end]).unwrap());
-    if fields.get("note").is_some_and(|note| {
-        note.trim_matches(['{', '}', '"'])
-            == "Imported from PDF; bibliographic metadata needs review"
-    }) {
-        fields.remove("note");
+    let found = |item: &CitationInfo, how| Some((item.key.clone(), how));
+    if let Some(item) = entries.iter().find(same_url) {
+        return found(item, Match::Address);
     }
+    if let Some(item) = entries.iter().find(|item| same_identified_work(item, &record)) {
+        return found(item, Match::Work);
+    }
+    let unlinked = entries.iter().find(|item| left_without_a_link(item, &record, before))?;
+    found(unlinked, Match::Address)
+}
+
+/// `before` with the empty fields of its entry `key` filled from `record`. An
+/// entry that cannot be edited safely stays as it is.
+pub(super) fn complete_entry(before: &str, key: &str, record: &str, facts_only: bool) -> String {
+    let span = project::bibliography_entry_spans(before)
+        .into_iter()
+        .find(|(found, _, _)| found.eq_ignore_ascii_case(key));
+    let Some((_, start, end)) = span else { return before.to_string() };
+    let entry = &before[start..end];
     // A published version the writer upgraded to is not undone by the page's
     // preprint record.
-    if crate::papers::upgrade::publishes(supplied, &before[start..end]) {
-        return Ok((before.to_string(), key, true));
+    let facts_only = facts_only || is_preprint_of(record, entry);
+    let record = crate::citation_format::in_writers_order(record);
+    match fill(entry, &record, facts_only) {
+        Some(completed) => format!("{}{completed}{}", &before[..start], &before[end..]),
+        None => before.to_string(),
     }
-    let unchanged = fields.clone();
-    let ordered = crate::citation_format::in_writers_order(supplied);
-    for (name, value) in project::parse_bibliography_fields_syntax(entry_body(&ordered).unwrap()) {
-        let kept =
-            |old: &String| fill_only.contains(&name.as_str()) || same_value(&name, old, &value);
-        if !fields.get(&name).is_some_and(kept) {
-            fields.insert(name, value);
-        }
-    }
-    if fields == unchanged {
-        // Nothing to enrich: keep the entry exactly as it is written.
-        return Ok((before.to_string(), key, true));
-    }
-    let body = fields
-        .iter()
-        .map(|(name, value)| format!("  {name} = {value}"))
-        .collect::<Vec<_>>()
-        .join(",\n");
-    let replacement = format!("{head}{key},\n{body}\n{}", &supplied[supplied.len() - 1..]);
-    Ok((format!("{}{replacement}{}", &before[..start], &before[end..]), key, true))
+}
+
+/// Complete the entry that cites the web page or PDF `record` names, or `None`
+/// when no entry has its address and title. A record someone wrote may give an
+/// address many works share, such as its proceedings' page.
+pub(super) fn complete_by_address(root: &Path, before: &str, record: &str) -> Option<MergedText> {
+    let (key, Match::Address) = cited_entry(root, before, record)? else { return None };
+    let title = |bibtex: &str, key: Option<&str>| {
+        let entries = project::parse_bibliography(bibtex);
+        entries.into_iter().find(|entry| key.is_none_or(|key| entry.key == key)).map(|it| it.title)
+    };
+    let (held, found) = (title(before, Some(&key))?, title(record, None)?);
+    (held.trim().is_empty() || paper_titles_match(&held, &found))
+        .then(|| (complete_entry(before, &key, record, false), key, true))
 }
 
 #[cfg(test)]

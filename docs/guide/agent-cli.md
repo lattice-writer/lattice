@@ -75,6 +75,7 @@ Reading:
 - `compile_status` — how the last build ended, with each problem's file, line, severity and message.
 - `pdf_position` — the page of the compiled PDF on screen and how many pages it has.
 - `search_literature`, `cite`, `upgrade_bibliography` — the same literature lookup and bibliography changes the Agent's panel has: a citation is resolved and verified by Lattice, and `upgrade_bibliography` replaces preprints with their published records.
+  For a web page or PDF, `cite` also answers with where each field was read, what no source gave, where the page differs from the entry you have, and what to do next.
 
 Writing:
 

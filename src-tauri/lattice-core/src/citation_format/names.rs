@@ -23,11 +23,13 @@ pub fn reorder(names: &str, order: NameOrder) -> String {
     if order == NameOrder::AsWritten {
         return names.to_string();
     }
-    split_top_level(names, |rest| word_at(rest, "and"))
-        .into_iter()
-        .map(|name| reorder_one(name.trim(), order))
-        .collect::<Vec<_>>()
-        .join(" and ")
+    split(names).into_iter().map(|name| reorder_one(name, order)).collect::<Vec<_>>().join(" and ")
+}
+
+/// The names of an `author` list, each as written. An "and" inside braces
+/// belongs to the name.
+pub(crate) fn split(names: &str) -> Vec<&str> {
+    split_top_level(names, |rest| word_at(rest, "and")).into_iter().map(str::trim).collect()
 }
 
 fn reorder_one(name: &str, order: NameOrder) -> String {

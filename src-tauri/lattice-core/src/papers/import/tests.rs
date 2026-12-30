@@ -10,6 +10,8 @@ use crate::papers::test_support::{fake_bibcite, tool_lock, write_test_tool, Tool
 
 #[cfg(unix)]
 mod agent_cite;
+#[cfg(unix)]
+mod page_report;
 
 fn import(root: &Path, input: &str) -> Result<ImportResult, String> {
     import_reference(

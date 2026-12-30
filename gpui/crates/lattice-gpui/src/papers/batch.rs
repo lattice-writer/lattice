@@ -258,6 +258,7 @@ fn import_one(
             fetch_error: None,
             cancelled: false,
             note: None,
+            report: None,
             text_gap: None,
         }),
         None => core_papers::import_reference(

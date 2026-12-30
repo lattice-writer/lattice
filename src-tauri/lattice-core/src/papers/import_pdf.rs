@@ -5,11 +5,13 @@
 use super::attach::ORIGINAL_PDF;
 use super::bibliography::{commit_merged, HistoryMode};
 use super::bundle::{fetch_pdf_bundle, record_citation, PaperMetadata};
-use super::import::{cancelled, import_report};
+use super::citation_report::CitationReport;
+use super::import::{already_cited, cancelled, entry_text, import_report};
 use super::local_pdf::pdf_info;
+use super::page_reading::{join, Bibcite, Reading};
 use super::pdf_byline::first_page_byline;
 use super::sources::Source;
-use super::web_citation::{merge_supplied_bibtex_filling, pdf_citation_bibtex};
+use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
 use crate::util::err;
@@ -53,7 +55,9 @@ pub(super) fn import_pdf_citation(
     let (info_title, info_author) = pdf_info(&bytes);
     let title = info_title.as_deref().unwrap_or(&metadata.title);
     let byline = first_page_byline(&bytes, &[title, &metadata.title]);
-    let cited = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url, &byline);
+    let own = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url, &byline);
+    let Reading { bibtex, sources } = join(Some(&own), &Bibcite::read(&url, cancel), &url)
+        .unwrap_or_else(|| Reading { bibtex: own.bibtex, ..Default::default() });
     let captured = ImportResult {
         arxiv_id: fetched.arxiv_id,
         paper_path: fetched.paper_path,
@@ -67,9 +71,14 @@ pub(super) fn import_pdf_citation(
     // meanwhile: merge into the file as it is now, never as it was when the
     // import began (`commit_merged`).
     let merged = commit_merged(root, bibliography, history, &|base| {
-        merge_supplied_bibtex_filling(root, base, &cited.bibtex, &cited.page_fields)
+        merge_supplied_bibtex(root, base, &bibtex)
     })?;
     let (key, already_imported) = (merged.key, merged.existed);
+    let before = entry_text(&merged.before, &key).filter(|_| already_imported);
+    let entry = entry_text(&merged.after, &key).unwrap_or_default();
+    let report = CitationReport::new(before, entry, &bibtex, &sources);
+    let note =
+        before.map(|before| already_cited(&key, before, entry, Some(&bibtex), report.as_ref()));
     record_citation(root, &captured.arxiv_id, &key);
     let written = project::parse_bibliography(&merged.after);
     if let Some(entry) = written.into_iter().find(|entry| entry.key == key) {
@@ -85,6 +94,8 @@ pub(super) fn import_pdf_citation(
         citation_key: Some(key),
         already_imported,
         cancelled: false,
+        note,
+        report,
         ..captured
     })
 }
