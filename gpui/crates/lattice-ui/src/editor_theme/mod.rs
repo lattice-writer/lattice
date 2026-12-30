@@ -159,12 +159,6 @@ pub fn selection(palette: &Palette) -> Hsla {
     }
 }
 
-/// `0xRRGGBB`.
-fn packed(color: gpui::Rgba) -> u32 {
-    let channel = |value: f32| (value * 255.).round() as u32;
-    channel(color.r) << 16 | channel(color.g) << 8 | channel(color.b)
-}
-
 /// The caret's colour in `theme` (`--code-caret`).
 pub fn caret(theme: CodeTheme, palette: &Palette) -> Hsla {
     CodePalette::new(theme, palette).caret

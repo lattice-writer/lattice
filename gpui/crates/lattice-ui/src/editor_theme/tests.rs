@@ -5,6 +5,12 @@
 
 use super::*;
 
+/// `0xRRGGBB`.
+fn packed(color: gpui::Rgba) -> u32 {
+    let channel = |value: f32| (value * 255.).round() as u32;
+    channel(color.r) << 16 | channel(color.g) << 8 | channel(color.b)
+}
+
 /// The Zed theme's style for `theme` in a Graphite app.
 fn style_of(theme: CodeTheme, appearance: Appearance) -> Value {
     let palette = Palette::new(appearance, Tint::Graphite, Accent::Graphite);
