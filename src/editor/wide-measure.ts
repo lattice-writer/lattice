@@ -9,16 +9,17 @@ const WIDE_EMS = 60;
 export function watchWideMeasure(text: Element, frame: Element): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
   let next: number | null = null;
-  const observer = new ResizeObserver(([entry]) => {
-    const { width } = entry!.contentRect;
+  const observer = new ResizeObserver(() => {
     if (next !== null) cancelAnimationFrame(next);
-    // A hidden pane measures zero; it keeps its mark until it is shown.
-    if (!width) return;
     // A frame later: changing the line height changes the observed box's height, which a change made
     // during the observation would report as a ResizeObserver loop.
     next = requestAnimationFrame(() => {
       next = null;
-      const wide = width >= WIDE_EMS * Number.parseFloat(getComputedStyle(text).fontSize);
+      const style = getComputedStyle(text);
+      const width = text.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+      // A hidden pane measures nothing; it keeps its mark until it is shown.
+      if (!(width > 0)) return;
+      const wide = width >= WIDE_EMS * Number.parseFloat(style.fontSize);
       if (wide === frame.hasAttribute("data-wide-measure")) return;
       frame.toggleAttribute("data-wide-measure", wide);
       // Editors keep the line heights they measured and measure again on a resize.
