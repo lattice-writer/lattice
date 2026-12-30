@@ -71,6 +71,8 @@
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 0.22em;
 }
+/* A `\url`'s address is highlighted as source inside the mark; it is the link's text here. */
+.cm-latex-visual .lx-tex-link span:not([class*="lx-tex-"]) { color: inherit; }
 .cm-latex-visual .lx-tex-footnote { color: var(--text-secondary); font-size: 0.9em; }
 .cm-latex-visual .lx-tex-small { font-size: 0.88em; }
 .cm-latex-visual .lx-tex-large { font-size: 1.15em; }

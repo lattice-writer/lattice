@@ -5,8 +5,8 @@
  */
 const WIDE_EMS = 60;
 
-/** Keep `frame` marked while `text`'s content box is wide; returns how to stop. */
-export function watchWideMeasure(text: Element, frame: Element): () => void {
+/** Keep `frame` marked while `text`'s content box is wide, telling `changed` when the mark flips; returns how to stop. */
+export function watchWideMeasure(text: Element, frame: Element, changed?: (wide: boolean) => void): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
   let next: number | null = null;
   const observer = new ResizeObserver(() => {
@@ -22,6 +22,7 @@ export function watchWideMeasure(text: Element, frame: Element): () => void {
       const wide = width >= WIDE_EMS * Number.parseFloat(style.fontSize);
       if (wide === frame.hasAttribute("data-wide-measure")) return;
       frame.toggleAttribute("data-wide-measure", wide);
+      changed?.(wide);
       // Editors keep the line heights they measured and measure again on a resize.
       window.dispatchEvent(new Event("resize"));
     });
