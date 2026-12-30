@@ -186,10 +186,9 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const paperFullTextActive = Boolean(props.document.activePaper) && activeFile.replace(/\\/g, "/").toLocaleLowerCase().endsWith("/paper.md");
   const paperAuthors = props.document.activePaper ? paperAuthorNames(props.document.activePaper).join(", ") : "";
   const { paperVisualEligibilityReason, reportPaperVisualEligibility } = usePaperVisualEligibility(paperFullTextActive, activeFile, settledPreviewText);
-  const markdownPreviewLineOffset = props.document.source.slice(0, markdownPreviewStart).split("\n").length - 1;
-  const { markdownVisualCursors, markdownVisualChanges, markdownVisualComments } = usePreviewMarks({
+  const { markdownVisualCursors, markdownVisualChanges, markdownVisualComments, markdownPreviewLineOffset } = usePreviewMarks({
     review: props.review, comments: commentsForActiveFile,
-    start: markdownPreviewStart, end: markdownPreviewEnd, lineOffset: markdownPreviewLineOffset,
+    source: editorSource, start: markdownPreviewStart, end: markdownPreviewEnd,
   });
   const markdownPreviewViewportRef = useRef<HTMLDivElement | null>(null);
   // Weak for the same reason as the source session's view: a retained render
@@ -875,6 +874,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
           overleafChanges={markdownVisualChanges}
           overleafTrackChangeActions={props.review.overleafTrackChangeActions}
           editorComments={markdownVisualComments}
+          frontMatter={props.document.source.slice(0, markdownPreviewStart)}
           onCreateComment={(from, to, body, report) => annotateSelection(props.review, {
             path: activeFile, source: props.document.source, from: markdownPreviewStart + from, to: markdownPreviewStart + to, body,
           }, report)}

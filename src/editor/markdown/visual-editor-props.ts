@@ -99,6 +99,8 @@ export type VisualMarkdownEditorProps = {
    * in the margin beside its passage, in its status colour.
    */
   editorComments?: EditorComment[];
+  /** What the file has before `text`; a note on a picture or a page is found with it. */
+  frontMatter?: string;
   activeEditorCommentId?: string | null;
   /** A click on a comment's highlight, or on an annotation's pin unless `onOpenAnnotation` is given. */
   onEditorCommentClick?: (id: string) => void;

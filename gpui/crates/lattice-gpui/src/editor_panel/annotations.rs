@@ -21,7 +21,7 @@
 //! (`model::resolve_anchor`); the marks are set again after a pause in
 //! typing, and the adapter keeps them on their text in between.
 
-use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
+use std::{cell::Cell, ops::Range, path::Path, rc::Rc, time::Duration};
 
 use editor::ToOffset as _;
 use gpui::{
@@ -200,7 +200,7 @@ impl EditorPanel {
         let Some(store) = store::try_store(cx) else {
             return;
         };
-        let notes: Vec<EditorComment> = store
+        let mut notes: Vec<EditorComment> = store
             .read(cx)
             .annotations(&root)
             .into_iter()
@@ -208,6 +208,7 @@ impl EditorPanel {
             .cloned()
             .collect();
         let text = self.buffer.read(cx).text();
+        keep_block_quotes(&store, &root, &text, &mut notes, cx);
         let mut placed: Vec<(Range<usize>, EditorComment)> = notes
             .into_iter()
             .filter_map(|comment| Some((model::anchor_of(&text, &comment)?, comment)))
@@ -798,4 +799,45 @@ impl EditorPanel {
         }
         self.hold_note_card(ids, window, cx);
     }
+}
+
+/// Store what a note on a picture or a page quotes now, so the agent's tools
+/// and the panel name its current source.
+fn keep_block_quotes(
+    store: &Entity<store::AnnotationStore>,
+    root: &Path,
+    text: &str,
+    notes: &mut [EditorComment],
+    cx: &mut App,
+) {
+    let mut moved = Vec::new();
+    for comment in notes {
+        if let Some(next) = model::block_reanchor(text, comment) {
+            next.apply(comment);
+            moved.push(comment.clone());
+        }
+    }
+    if moved.is_empty() {
+        return;
+    }
+    // The note itself did not change, so neither does its updatedAt.
+    store.update(cx, |store, cx| {
+        store.commit(
+            root,
+            |notes| {
+                for next in &moved {
+                    if let Some(item) = notes.annotations.iter_mut().find(|item| item.id == next.id)
+                    {
+                        item.from = next.from;
+                        item.to = next.to;
+                        item.quote = next.quote.clone();
+                        item.prefix = next.prefix.clone();
+                        item.suffix = next.suffix.clone();
+                    }
+                }
+                true
+            },
+            cx,
+        )
+    });
 }

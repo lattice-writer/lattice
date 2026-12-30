@@ -592,6 +592,7 @@ function Markdown() {
           overleafTrackChangeActions={overleafTrackChangeActions}
           localReview={localReview}
           {...annotations}
+          frontMatter={source.slice(0, start)}
           onCreateComment={annotate?.onCreateComment}
           annotationComposer={annotate?.composer}
           onSelectionMarkdown={onSelectionMarkdown}

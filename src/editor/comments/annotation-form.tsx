@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { comboText, parseKeyName } from "../../app/key-combos";
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
+import { blockName } from "./block-name";
 import { ANNOTATION_INTENTS, type AnnotationIntent } from "./editor-comment-data";
 import "./annotations.css";
 import { useIntentLabels } from "./use-intent-labels";
@@ -43,6 +44,7 @@ export function AnnotationForm(props: {
   const { t } = useLingui();
   const labels = useIntentLabels();
   const ready = props.ready !== false;
+  const block = blockName(props.quote);
   const saveable = ready && Boolean(props.body.trim() || (!props.overleaf && props.intent));
   return (
     <div
@@ -59,7 +61,7 @@ export function AnnotationForm(props: {
       }}
     >
       <blockquote className="annotation-quote">
-        <span className="annotation-quote-text">{props.quote.trim() || t`(empty span)`}</span>
+        <span className="annotation-quote-text">{block ?? (props.quote.trim() || t`(empty span)`)}</span>
         <span className="annotation-quote-location">{props.location}</span>
       </blockquote>
       <Textarea
@@ -71,7 +73,8 @@ export function AnnotationForm(props: {
         value={props.body}
         onChange={(event) => props.onBodyChange(event.target.value)}
       />
-      {!props.overleaf && <div className="annotation-intents" role="group" aria-label={t`What the agent should do`}>
+      {/* The intents rework words, which a picture or a page has none of. */}
+      {!props.overleaf && !block && <div className="annotation-intents" role="group" aria-label={t`What the agent should do`}>
         {ANNOTATION_INTENTS.map((intent) => (
           <button
             type="button"

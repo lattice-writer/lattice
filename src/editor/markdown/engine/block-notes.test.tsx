@@ -93,3 +93,30 @@ describe("a note on a whole block (R-SRC-5, R-SRC-7)", () => {
     expect(surface().querySelectorAll("[data-lx-comment-pin]")).toHaveLength(1);
   });
 });
+
+// LATT-1117: the picture's and the page's own buttons hold Annotate, the note
+// names the file, and offers none of the intents, which rework words.
+describe("Annotate on a picture's or a page's buttons", () => {
+  const annotationComposer = { location: () => "notes.md:1", canRevise: true };
+
+  it.each([
+    ['![Loss](figures/loss.svg)', "Picture · loss.svg"],
+    ['<iframe src="figures/page.html" width="100%" height="120"></iframe>', "HTML page · page.html"],
+  ])("opens the note on %j, called %j", async (source, name) => {
+    const onCreateComment = vi.fn<NonNullable<Props["onCreateComment"]>>((_from, _to, _body, report) => report(null));
+    const text = `Words before.\n\n${source}\n\nWords after.`;
+    renderEditor({ text, onCreateComment, annotationComposer });
+    fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+    const composer = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(".annotation-form");
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(composer.querySelector(".annotation-quote-text")).toHaveTextContent(name);
+    expect(within(composer).queryByRole("button", { name: "Rewrite" })).toBeNull();
+    fireEvent.change(within(composer).getByRole("textbox", { name: "Annotation" }), { target: { value: "Bigger labels." } });
+    fireEvent.click(within(composer).getByRole("button", { name: /^Save(?! and)/ }));
+    const [from, to] = onCreateComment.mock.calls[0]!;
+    expect(text.slice(from, to)).toBe(source);
+  });
+});

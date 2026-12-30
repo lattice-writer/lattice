@@ -1,17 +1,17 @@
 import { useMemo } from "react";
-import type { EditorComment } from "../editor/comments/editor-comment-data";
+import { commentsInBody, type EditorComment } from "../editor/comments/editor-comment-data";
 import type { DocumentCanvasProps } from "./canvas-model";
-import { rangesWithinPreview } from "./markdown-preview-sync";
 
 // The preview may render a slice of the file and reads every mark against the
 // text it was given, so cursors, tracked changes and comments are rebased here.
-export function usePreviewMarks({ review, comments, start, end, lineOffset }: {
+export function usePreviewMarks({ review, comments, source, start, end }: {
   review: DocumentCanvasProps["review"];
   comments: EditorComment[];
+  source: string;
   start: number;
   end: number;
-  lineOffset: number;
 }) {
+  const lineOffset = source.slice(0, start).split("\n").length - 1;
   const markdownVisualCursors = useMemo(
     () => review.overleafPresenceCursors
       .filter((cursor) => cursor.row >= lineOffset)
@@ -24,6 +24,6 @@ export function usePreviewMarks({ review, comments, start, end, lineOffset }: {
       ? []
       : [{ ...change, position: change.position - start }];
   }), [end, start, review.overleafChanges]);
-  const markdownVisualComments = useMemo(() => rangesWithinPreview(comments, start, end), [comments, end, start]);
-  return { markdownVisualCursors, markdownVisualChanges, markdownVisualComments };
+  const markdownVisualComments = useMemo(() => commentsInBody(comments, start, end), [comments, end, start]);
+  return { markdownVisualCursors, markdownVisualChanges, markdownVisualComments, markdownPreviewLineOffset: lineOffset };
 }

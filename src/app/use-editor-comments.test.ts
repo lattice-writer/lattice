@@ -399,7 +399,7 @@ it("drops, without an error, an editor's last anchor save that arrives after the
   const saves = saved().length;
   // Switching projects lets the old annotations go before the old editor is torn down and flushes.
   act(() => view.result.current.reset());
-  act(() => view.result.current.reanchorCitationReasons(new Map([[reason.id, { from: 12, to: 21, quote: "smith2020", prefix: "x", suffix: "y" }]])));
+  act(() => view.result.current.reanchorNotes(new Map([[reason.id, { from: 12, to: 21, quote: "smith2020", prefix: "x", suffix: "y" }]])));
   expect(showError).not.toHaveBeenCalled();
   expect(saved().length).toBe(saves);
 });

@@ -1,5 +1,6 @@
 import type { PeerColor } from "../../components/ui/collab-colors";
 import { sharedSetting } from "../../settings/shared-setting";
+import { COMMENT_CONTEXT, contextAround, drawnBlocks, quotedBlock, standsBetween, type DrawnBlock } from "./drawn-blocks";
 
 const AUTHOR_ID_KEY = "lattice.editor-comment-author-id.v1";
 
@@ -199,8 +200,8 @@ export function createEditorComment(options: Authored & {
     from,
     to,
     quote,
-    prefix: options.source.slice(Math.max(0, from - 32), from),
-    suffix: options.source.slice(to, to + 32),
+    prefix: options.source.slice(Math.max(0, from - COMMENT_CONTEXT), from),
+    suffix: options.source.slice(to, to + COMMENT_CONTEXT),
     body: options.body.trim(),
     ...options.intent ? { intent: options.intent } : {},
     ...options.pdf ? { pdf: options.pdf } : {},
@@ -227,10 +228,17 @@ export function createEditorCommentReply(options: Authored): EditorCommentReply 
   };
 }
 
-export function resolveCommentAnchor(
-  source: string,
-  comment: Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">,
-): { from: number; to: number } | null {
+type Anchor = Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">;
+
+/**
+ * Where a note's passage is in `source` now. A note on one picture or page
+ * follows rules of its own (`resolveBlock`). `resolve_anchor`
+ * (src-tauri/lattice-mcp/src/notes.rs) is the same rules.
+ */
+export function resolveCommentAnchor(source: string, comment: Anchor): { from: number; to: number } | null {
+  const noted = quotedBlock(comment.quote);
+  if (noted) return resolveBlock(source, comment, noted);
+
   if (
     comment.from >= 0
     && comment.to <= source.length
@@ -258,4 +266,75 @@ export function resolveCommentAnchor(
   // unrelated text after the document changed while its composer was open.
   if (source.indexOf(comment.quote, direct + 1) >= 0) return null;
   return { from: direct, to: direct + comment.quote.length };
+}
+
+/**
+ * A note on a picture or page, which only ever lands on one the text shows
+ * (a sample of its source in code is not the picture), and keeps to it through
+ * a new size, alignment or file.
+ */
+function resolveBlock(source: string, comment: Anchor, noted: DrawnBlock): { from: number; to: number } | null {
+  const blocks = drawnBlocks(source);
+  const span = ({ from, to }: DrawnBlock) => ({ from, to });
+  const unchanged = blocks.filter((block) => source.slice(block.from, block.to) === comment.quote);
+  // Another file is the noted one re-pathed only if the rest of it is written
+  // as the noted one was; otherwise it is a neighbour that moved into its
+  // place, as when the noted one is deleted.
+  const unfiled = (written: string, file: string) => (file ? written.split(file).join("\0") : written);
+  const couldBeIt = (block: DrawnBlock) => block.file === noted.file
+    || unfiled(source.slice(block.from, block.to), block.file) === unfiled(comment.quote, noted.file);
+  // The place comes before the words: with two copies of one picture, the
+  // other still reads as the note's did once the noted one is resized, and
+  // text written above can bring that other one to the note's offsets.
+  const inPlace = blocks.filter((block) => standsBetween(source, block, comment.prefix, comment.suffix) && couldBeIt(block));
+  const stayed = unchanged.find((block) => block.from === comment.from);
+  if (stayed && (!inPlace.length || inPlace.includes(stayed))) return span(stayed);
+  const exact = inPlace.filter((block) => unchanged.includes(block));
+  if (exact.length) return exact.length === 1 ? span(exact[0]!) : null;
+  if (inPlace.length) return inPlace.length === 1 ? span(inPlace[0]!) : null;
+  if (unchanged.length === 1) return span(unchanged[0]!);
+  const sameFile = noted.file ? blocks.filter((block) => block.file === noted.file) : [];
+  return sameFile.length === 1 ? span(sameFile[0]!) : null;
+}
+
+/**
+ * The anchor to store for a note on a picture or page whose block or
+ * surroundings have changed, so that the next change starts from them and
+ * programs reading the file of annotations see the block as it is written now;
+ * null for a text note, and where nothing changed.
+ */
+export function blockReanchor(source: string, comment: Anchor): Anchor | null {
+  if (!quotedBlock(comment.quote)) return null;
+  const range = resolveCommentAnchor(source, comment);
+  if (!range || !drawnBlocks(source).some((block) => block.from === range.from && block.to === range.to)) return null;
+  const next = {
+    ...range,
+    quote: source.slice(range.from, range.to),
+    ...contextAround(source, range.from, range.to),
+  };
+  // Offsets alone are not stored: the context still finds the block.
+  return next.quote === comment.quote && next.prefix === comment.prefix && next.suffix === comment.suffix ? null : next;
+}
+
+/**
+ * The notes as an editor of the body sees them, without the `start`
+ * characters of front matter before it (and nothing past `end`).
+ */
+export function commentsInBody(comments: readonly EditorComment[], start: number, end = Number.POSITIVE_INFINITY): EditorComment[] {
+  return comments.flatMap((comment) => (
+    // A picture's note may have moved anywhere since its offsets were stored.
+    quotedBlock(comment.quote) || (comment.from >= start && comment.to <= end)
+      ? [{ ...comment, from: comment.from - start, to: comment.to - start }]
+      : []
+  ));
+}
+
+/** `resolveCommentAnchor` for a note from `commentsInBody`, on the body after `frontMatter`. */
+export function resolveBodyAnchor(frontMatter: string, body: string, comment: Anchor): { from: number; to: number } | null {
+  // Text notes are found in the body alone, as they were made to be.
+  if (!quotedBlock(comment.quote)) return resolveCommentAnchor(body, comment);
+  // A block's context is the file's, so it is found in the file, as the tools find it.
+  const start = frontMatter.length;
+  const range = resolveCommentAnchor(frontMatter + body, { ...comment, from: comment.from + start, to: comment.to + start });
+  return range && range.from >= start ? { from: range.from - start, to: range.to - start } : null;
 }

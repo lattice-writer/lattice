@@ -15,8 +15,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
-import { rangesWithinPreview } from "../../../src/canvas/markdown-preview-sync";
-import type { EditorComment } from "../../../src/editor/comments/editor-comment-data";
+import { commentsInBody, type EditorComment } from "../../../src/editor/comments/editor-comment-data";
 import type { VisualAnnotationComposer, VisualMarkdownEditorProps } from "../../../src/editor/markdown/visual-editor-props";
 import { baseName } from "../../../src/lib/base-name";
 import { host } from "../shared/host";
@@ -55,7 +54,7 @@ export function useAnnotations(start: number) {
   const { comments, author } = annotations;
   const rebased = useMemo(() => {
     if (comments.length === 0) return NO_ANNOTATIONS;
-    return rangesWithinPreview(comments, start, Number.POSITIVE_INFINITY);
+    return commentsInBody(comments, start);
   }, [comments, start]);
   const commentActions = useMemo<NonNullable<VisualMarkdownEditorProps["commentActions"]>>(() => ({
     author,

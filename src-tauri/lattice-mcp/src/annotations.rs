@@ -43,12 +43,13 @@ pub(crate) fn state(status: Status) -> &'static str {
 fn entry(
     root: &Path, comment: &EditorComment, intent_label: &dyn Fn(&str) -> Option<String>,
 ) -> Value {
+    let passage = passage_of(root, comment);
     let mut value = json!({
         "id": comment.id,
         "number": comment.number,
         "path": comment.path,
-        "line": line_of(root, comment),
-        "quote": comment.quote,
+        "line": passage.as_ref().map(|passage| passage.line),
+        "quote": passage.and_then(|passage| passage.quote).unwrap_or_else(|| comment.quote.clone()),
         "note": notes::note_text(comment, intent_label),
         "intent": comment.intent,
         "status": state(Status::of(comment)),
@@ -89,17 +90,28 @@ fn entry(
     value
 }
 
-/// The 1-based line the annotation's passage is on now, found again by its
-/// quote and context the way the editor places its pin; `None` when the file
-/// is gone, the passage is, or the stored path leaves the project.
-fn line_of(root: &Path, comment: &EditorComment) -> Option<usize> {
+struct Passage {
+    /// 1-based.
+    line: usize,
+    /// The block as it is written now, for a note on a picture or page whose
+    /// source changed since the note was last stored.
+    quote: Option<String>,
+}
+
+/// Where the annotation's passage is now, found again by its quote and context
+/// the way the editor places its pin; `None` when the file is gone, the
+/// passage is, or the stored path leaves the project.
+fn passage_of(root: &Path, comment: &EditorComment) -> Option<Passage> {
     let relative = Path::new(&comment.path);
     if relative.components().any(|part| !matches!(part, Component::Normal(_))) {
         return None;
     }
     let text = std::fs::read_to_string(root.join(relative)).ok()?;
     let start = notes::anchor_of(&text, comment)?.start;
-    Some(text[..start].bytes().filter(|byte| *byte == b'\n').count() + 1)
+    Some(Passage {
+        line: text[..start].bytes().filter(|byte| *byte == b'\n').count() + 1,
+        quote: notes::block_reanchor(&text, comment).map(|next| next.quote),
+    })
 }
 
 #[cfg(test)]
@@ -145,6 +157,28 @@ mod tests {
         assert_eq!((note["id"].clone(), note["line"].clone()), (json!("c1"), json!(3)));
         assert_eq!(note["status"], "open");
         assert_eq!(note["replies"][0]["author"], "Bo");
+    }
+
+    // LATT-1117: programs outside the editor read a picture's current path.
+    #[test]
+    fn a_note_on_a_picture_quotes_it_as_the_file_writes_it_now() {
+        let dir = project();
+        std::fs::write(dir.path().join("notes.md"), "# Runs\n\n![Loss](figures/loss-v2.svg)\n")
+            .unwrap();
+        std::fs::write(
+            dir.path().join(".research/annotations.json"),
+            json!({ "schemaVersion": 2, "annotations": [
+                comment("c1", 1, "notes.md", "![Loss](loss.svg)", 8, false),
+            ], "rounds": [] })
+            .to_string(),
+        )
+        .unwrap();
+        let listed = listing(dir.path(), AnnotationFilter::Open, None, &|_| None).unwrap();
+        let note = &listed["annotations"][0];
+        assert_eq!(
+            (note["quote"].clone(), note["line"].clone()),
+            (json!("![Loss](figures/loss-v2.svg)"), json!(3))
+        );
     }
 
     #[test]

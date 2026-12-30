@@ -399,6 +399,7 @@ impl AnnotationsPanel {
                     || [
                         comment.body.as_str(),
                         comment.quote.as_str(),
+                        &model::block_name(&comment.quote).unwrap_or_default(),
                         comment.path.as_str(),
                         &model::author_display(&comment.author_name),
                     ]

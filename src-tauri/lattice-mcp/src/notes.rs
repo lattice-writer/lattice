@@ -7,6 +7,8 @@
 
 use lattice_core::project::{AnnotationRevision, EditorComment};
 
+use crate::drawn::{DrawnBlock, context_around, drawn_blocks, quoted_block, stands_between};
+
 /// How many characters of context a note keeps on either side of its quote.
 pub const CONTEXT: usize = 32;
 
@@ -138,11 +140,17 @@ impl<'a> Utf16<'a> {
 /// (`resolveCommentAnchor`): at its stored offsets when the quote is still
 /// there; else by its quote with the context around it, when that occurs
 /// once; else by its quote alone, when that occurs once. A quote that
-/// repeats without its context cannot be placed safely, so it is not.
+/// repeats without its context cannot be placed safely, so it is not. A note
+/// on one picture or page also stays with it through a new size, alignment or
+/// file (`resolve_block`).
 pub fn resolve_anchor(
     text: &str, from: u32, to: u32, quote: &str, prefix: &str, suffix: &str,
 ) -> Option<std::ops::Range<usize>> {
     let units = Utf16::new(text);
+    if let Some(noted) = quoted_block(quote) {
+        let at = units.to_byte(from as usize);
+        return resolve_block(text, at, quote, prefix, suffix, &noted);
+    }
     if to > from
         && let (Some(start), Some(end)) = (units.to_byte(from as usize), units.to_byte(to as usize))
         && text.get(start..end) == Some(quote)
@@ -168,6 +176,101 @@ pub fn resolve_anchor(
         return None;
     }
     Some(at..at + quote.len())
+}
+
+/// A note on a picture or page, which only ever lands on one the text shows
+/// (a sample of its source in code is not the picture), and keeps to it through
+/// a new size, alignment or file (`resolveBlock`). `from` is its stored offset
+/// in bytes, `None` when the text no longer has one.
+fn resolve_block(
+    text: &str, from: Option<usize>, quote: &str, prefix: &str, suffix: &str, noted: &DrawnBlock,
+) -> Option<std::ops::Range<usize>> {
+    let blocks = drawn_blocks(text);
+    let written = |block: &DrawnBlock| &text[block.range.clone()];
+    let only = |wanted: &dyn Fn(&DrawnBlock) -> bool| {
+        let mut found = blocks.iter().filter(|block| wanted(block));
+        let first = found.next()?;
+        found.next().is_none().then(|| first.range.clone())
+    };
+    // Another file is the noted one re-pathed only if the rest of it is written
+    // as the noted one was; otherwise it is a neighbour that moved into its
+    // place, as when the noted one is deleted.
+    let unfiled = |source: &str, file: &str| match file {
+        "" => source.to_string(),
+        file => source.replace(file, "\0"),
+    };
+    let could_be_it = |block: &DrawnBlock| {
+        block.file == noted.file
+            || unfiled(written(block), &block.file) == unfiled(quote, &noted.file)
+    };
+    // The place comes before the words: with two copies of one picture, the
+    // other still reads as the note's did once the noted one is resized, and
+    // text written above can bring that other one to the note's offsets.
+    let in_place = |block: &DrawnBlock| {
+        stands_between(text, &block.range, prefix, suffix) && could_be_it(block)
+    };
+    let unchanged = |block: &DrawnBlock| written(block) == quote;
+    let placed = blocks.iter().any(in_place);
+    if let Some(stayed) =
+        blocks.iter().find(|block| Some(block.range.start) == from && unchanged(block))
+        && (!placed || in_place(stayed))
+    {
+        return Some(stayed.range.clone());
+    }
+    let exact = |block: &DrawnBlock| in_place(block) && unchanged(block);
+    if blocks.iter().any(exact) {
+        return only(&exact);
+    }
+    if placed {
+        return only(&in_place);
+    }
+    only(&unchanged).or_else(|| only(&|block| !noted.file.is_empty() && block.file == noted.file))
+}
+
+/// What to store for a note on a picture or page whose block or surroundings
+/// have changed, so that the next change starts from them and programs reading
+/// the file of annotations see the block as it is written now; `None` for a
+/// text note, and where nothing changed (`blockReanchor`).
+pub fn block_reanchor(text: &str, comment: &EditorComment) -> Option<Reanchor> {
+    quoted_block(&comment.quote)?;
+    let range = anchor_of(text, comment)?;
+    if !drawn_blocks(text).iter().any(|block| block.range == range) {
+        return None;
+    }
+    let (prefix, suffix) = context_around(text, &range);
+    let quote = text[range.clone()].to_string();
+    // Offsets alone are not stored: the context still finds the block.
+    if quote == comment.quote && prefix == comment.prefix && suffix == comment.suffix {
+        return None;
+    }
+    let units = Utf16::new(text);
+    Some(Reanchor {
+        from: units.to_units(range.start) as u32,
+        to: units.to_units(range.end) as u32,
+        quote,
+        prefix,
+        suffix,
+    })
+}
+
+/// A note's anchor as stored, in UTF-16 units.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reanchor {
+    pub from: u32,
+    pub to: u32,
+    pub quote: String,
+    pub prefix: String,
+    pub suffix: String,
+}
+
+impl Reanchor {
+    pub fn apply(self, comment: &mut EditorComment) {
+        comment.from = self.from;
+        comment.to = self.to;
+        comment.quote = self.quote;
+        comment.prefix = self.prefix;
+        comment.suffix = self.suffix;
+    }
 }
 
 /// Whether `needle` occurs again in `text` after its occurrence at byte `at`

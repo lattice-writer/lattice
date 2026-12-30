@@ -20,7 +20,7 @@ import type { PresenceCursor } from "../../../overleaf/overleaf-editor-extension
 import { presenceCursorColor } from "../../../overleaf/overleaf-editor-extensions";
 import { changeWords } from "../../tracked-changes";
 import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
-import { annotationStatus, resolveCommentAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
+import { annotationStatus, resolveBodyAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
 import type { SourceMap } from "./source-map";
 import { drawnBlock } from "./block-notes";
@@ -30,6 +30,7 @@ import { t as tGlobal } from "@lingui/core/macro";
 export type OverlayInputs = {
   cursors: readonly PresenceCursor[];
   comments: readonly EditorComment[];
+  frontMatter: string;
   activeComment: string | null;
   changes: readonly TrackedChange[];
   /** Label every top-level block with its source line and range (split-view scroll sync). */
@@ -141,7 +142,7 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
   };
   for (const comment of inputs.comments) {
     if (comment.resolved) continue;
-    const anchor = resolveCommentAnchor(map.text, comment);
+    const anchor = resolveBodyAnchor(inputs.frontMatter, map.text, comment);
     if (!anchor) continue;
     let from = map.offsetToPosition(anchor.from, "forward");
     let to = map.offsetToPosition(anchor.to, "backward");

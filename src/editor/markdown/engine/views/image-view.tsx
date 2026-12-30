@@ -38,6 +38,7 @@ import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
 import { NETWORK_SRC, RASTER_DATA_URL } from "../html-image";
 import { beginItemDrag, imageDragTarget } from "../chrome/item-drag";
+import { AnnotateButton } from "./annotate-button";
 import { leaveRestingSource } from "../resting-source";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
@@ -214,6 +215,7 @@ export function ImageView(props: NodeViewProps) {
                   <AlignRight aria-hidden="true" />
                 </IconButton>
               </span>
+              <AnnotateButton editor={editor} getPos={getPos} />
               <NodeProperties {...props} />
             </span>
             <ResizeHandles onGrab={grab} />

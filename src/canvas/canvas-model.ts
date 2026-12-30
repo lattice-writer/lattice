@@ -199,6 +199,8 @@ type CanvasReview = Readonly<{
   onOpenEditorComments: () => void;
   /** Resolve from a comment's card on the document, which offers it back in a toast. */
   onResolveEditorComment: (id: string) => void;
+  /** Store where notes now sit and what they quote there. */
+  onReanchorEditorNotes?: (moves: ReadonlyMap<string, Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">>) => void;
   /** Open the comments panel at this comment's reply (a click on a comment in the visual Markdown editor). */
   onReplyEditorComment: (commentId: string) => void;
   /** Post a reply written in a comment's card on the document. */

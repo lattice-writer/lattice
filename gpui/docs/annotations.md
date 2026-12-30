@@ -12,7 +12,13 @@ The stroke is a tint about 1.2 times the height of the type, reaching a tenth of
 The pointer resting on a passage shows its comment card: the pin, the author and the time, the note and its replies, a button that opens the Annotations panel, Resolve and Reply….
 The source, LaTeX Visual, the visual Markdown editor and the PDF show that card, resolve and reply from it, and draw the pin in the same colours and size, which follow a change of appearance at once.
 A press on a pin opens the card of every note on its line where it is and keeps it until Esc or a click outside; the panel opens only from the card's button.
-A note finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
+A note on text finds its passage again after edits by its quote and the text around it, and is left unplaced when that text has gone or repeats.
+A note on one picture or one HTML page (`![…](…)`, `<img>` or `<iframe>`) stays on it through a new size, alignment or file, a move, a copy, and a delete that is undone (`resolveCommentAnchor` in `src/editor/comments/editor-comment-data.ts`, `resolve_anchor` in `src-tauri/lattice-mcp/src/notes.rs`, which answer alike).
+It is found where it was, else between the same text before and after, else by its own source, else as the only picture or page showing the same file, and never in code or a comment; when none of these names one block, it is left unplaced.
+A block showing another file counts as the noted one re-pathed only if the rest of its source is written as the noted one's was, and a note that finds its block changed saves the block's current source, so `list_annotations` names the current path.
+Copies of one picture read alike: moving one of two can leave the note on the other, and deleting the noted one moves the note to the one left.
+A deleted picture whose exact place another one takes, between the same words and written the same way, reads as the deleted one with a new path, and takes the note.
+A picture's or page's own buttons hold Annotate; its composer and its card in the panel call it by its file ("Picture · plot.png", "HTML page · demo.html"), and offer no intent chips, which rework words.
 A Markdown file's Split and Preview mark the same notes in the visual editor, whichever view they were written in: each passage in its status colour, its numbered pin in the margin left of the text (right of right-to-left text) on the passage's first line, taking no room from the words.
 Notes starting on one line share a ringed pin, and a block's add and drag handles stand left of it.
 A note on a whole picture, row of pictures, HTML page or block, Mermaid diagram or display formula frames that block in its status colour instead, lays nothing over it, and puts the number in the margin beside its top.

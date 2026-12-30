@@ -26,6 +26,7 @@ import { setOverleafCursorsEffect } from "../overleaf/overleaf-editor-extensions
 import { isHarperProseFilePath } from "../app-utils";
 import { useCommittedRef } from "../hooks/use-latest-ref";
 import { useAnnotationDraft } from "./use-annotation-draft";
+import { useBlockQuotes } from "./use-block-quotes";
 import type { DocumentCanvasProps } from "./canvas-model";
 import { isLatexSourcePath, useOptionalKeymapExtensions, useTextLanguageExtensions } from "./editor-extensions";
 import type { OtOp } from "../overleaf/ot";
@@ -78,6 +79,7 @@ export function useSourceSession(props: DocumentCanvasProps, options: SourceSess
 
   const comments = useMemo(() => editorComments.filter((comment) => comment.path === path), [editorComments, path]);
   const commentsRef = useCommittedRef(comments);
+  useBlockQuotes(props.document.source, comments, props.review.onReanchorEditorNotes);
 
   const [live] = useState<SourceSessionLive>(() => ({
     props: () => latestRef.current,

@@ -4,7 +4,7 @@
  */
 import type { Editor } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
-import { resolveCommentAnchor } from "../../comments/editor-comment-data";
+import { resolveBodyAnchor } from "../../comments/editor-comment-data";
 import { focusWhenShown } from "../../focus-when-shown";
 import type { VisualMarkdownEditorProps, VisualRevealTarget } from "../visual-editor-props";
 import { revealPosition } from "./block-window";
@@ -14,7 +14,7 @@ import type { SourceMap } from "./source-map";
 /** What a jump reads of the editor's host. */
 export type RevealHost = {
   editor: Editor | null;
-  props: Pick<VisualMarkdownEditorProps, "editorComments">;
+  props: Pick<VisualMarkdownEditorProps, "editorComments" | "frontMatter">;
   /** Clears the mark the last jump left. */
   revealTimer: ReturnType<typeof setTimeout> | null;
 };
@@ -38,7 +38,7 @@ function lineOffset(text: string, line: number): number {
 function targetRange(host: RevealHost, map: SourceMap, target: VisualRevealTarget): { from: number; to: number } | null {
   if ("commentId" in target) {
     const comment = host.props.editorComments?.find((item) => item.id === target.commentId);
-    const anchor = comment && resolveCommentAnchor(map.text, comment);
+    const anchor = comment && resolveBodyAnchor(host.props.frontMatter ?? "", map.text, comment);
     if (!anchor) return null;
     const from = map.offsetToPosition(anchor.from, "forward");
     const to = map.offsetToPosition(anchor.to, "backward");

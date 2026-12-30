@@ -18,7 +18,10 @@ use lattice_ui::{
     tokens::SPACING_4,
 };
 
-use super::{colors, model::Intent};
+use super::{
+    colors,
+    model::{self, Intent},
+};
 
 /// What the note shows.
 pub struct NoteForm<'a> {
@@ -62,7 +65,10 @@ pub fn note_form<T: 'static>(
     let saveable = form.ready && (!body.trim().is_empty() || (!overleaf && form.intent.is_some()));
     // The passage is marked where it stands, so its words stay quiet here:
     // joined, so a line break does not spend one of the two lines.
-    let quote_text = form.quote.split_whitespace().collect::<Vec<_>>().join(" ");
+    let block = model::block_name(form.quote);
+    let quote_text = block
+        .clone()
+        .unwrap_or_else(|| form.quote.split_whitespace().collect::<Vec<_>>().join(" "));
     let quote = div()
         .flex()
         .items_start()
@@ -193,7 +199,8 @@ pub fn note_form<T: 'static>(
         .min_w_0()
         .child(quote)
         .child(Textarea::new(form.field).grows())
-        .when(!overleaf, |form| form.child(chips))
+        // The intents rework words, which a picture or a page has none of.
+        .when(!overleaf && block.is_none(), |form| form.child(chips))
         .children(form.error.map(|error| {
             div()
                 .text_role(TextRole::Caption, cx)

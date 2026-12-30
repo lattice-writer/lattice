@@ -24,7 +24,7 @@ const replaceLoaded = (_: Loaded, next: Loaded) => next;
 // Decoded here: the classic app's policy lets no script fetch a data URL.
 const pageText = async (url: string) => htmlSourceFromDataUrl(await pageDataUrl(url));
 
-export function FittedPage({ source, path, editor, share = false, onChange, onEditSource, onDragLabel, fallback }: {
+export function FittedPage({ source, path, editor, share = false, onChange, onEditSource, onDragLabel, annotate, fallback }: {
   source: string;
   /** The page's path in the project. */
   path: string;
@@ -35,6 +35,7 @@ export function FittedPage({ source, path, editor, share = false, onChange, onEd
   onChange: (next: string) => boolean;
   onEditSource?: () => void;
   onDragLabel?: (event: ReactPointerEvent<HTMLElement>) => void;
+  annotate?: ReactNode;
   /** Drawn instead where the page cannot be read, so it says so as any other frame does. */
   fallback: ReactNode;
 }) {
@@ -97,6 +98,7 @@ export function FittedPage({ source, path, editor, share = false, onChange, onEd
             </span>
           )}
           {editable && <span className="lx-md-row-tag" data-drag="" onPointerDown={onDragLabel}>{t`HTML`}</span>}
+          {annotate}
           <IconButton size="compact" tooltip={false} label={t`Edit HTML`} onClick={onEditSource}>
             <Code aria-hidden="true" />
           </IconButton>

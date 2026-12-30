@@ -85,16 +85,6 @@ export function minimalTextChange(previous: string, next: string, offset: number
 }
 
 /**
- * Ranges rebased into a preview that renders `[start, end)` of the file. A range
- * straddling the slice boundary is dropped rather than mispainted.
- */
-export function rangesWithinPreview<T extends { from: number; to: number }>(items: readonly T[], start: number, end: number): T[] {
-  return items.flatMap((item) => (
-    item.from < start || item.to > end ? [] : [{ ...item, from: item.from - start, to: item.to - start }]
-  ));
-}
-
-/**
  * Map `value` from one pane's scroll space into the other's through the
  * monotonic anchor `pairs`, interpolating linearly between neighbouring anchors
  * and the two ends of each range.

@@ -144,10 +144,10 @@ impl AnnotationsPanel {
                             .text_size(px(13.))
                             .line_height(px(18.))
                             .text_color(palette.text_secondary)
-                            .child(if quote.is_empty() {
-                                t!("(empty span)").to_string()
-                            } else {
-                                card::quote_text(quote)
+                            .child(match model::block_name(quote) {
+                                Some(name) => name,
+                                None if quote.is_empty() => t!("(empty span)").to_string(),
+                                None => card::quote_text(quote),
                             }),
                     )
                     .when(!note.is_empty(), |this| {

@@ -34,6 +34,7 @@
 pub mod agents;
 pub mod annotations;
 pub mod discussion;
+pub mod drawn;
 // The bridge includes this file by path as well; only the classic app reads it.
 #[allow(dead_code)]
 pub mod hostfile;

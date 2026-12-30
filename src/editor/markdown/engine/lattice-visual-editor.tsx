@@ -54,6 +54,7 @@ import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
 import "./fitted-page.css";
 import "./lattice-visual-chrome.css";
+import { Annotatable } from "./views/annotate-button";
 
 const EMPTY_MACROS: Record<string, string> = {};
 
@@ -124,6 +125,7 @@ function refreshOverlays(host: Host) {
   const inputs = {
     cursors: props.presenceCursors ?? [],
     comments: props.editorComments ?? [],
+    frontMatter: props.frontMatter ?? "",
     activeComment: props.activeEditorCommentId ?? null,
     changes: props.overleafChanges ?? [],
     labels: Boolean(props.synchronizeSourceScroll),
@@ -631,7 +633,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
   }, [chrome]);
 
   // New carets, comments or changes from the host repaint, outside React's commit.
-  const { presenceCursors, editorComments, activeEditorCommentId, overleafChanges, localReview, synchronizeSourceScroll } = props;
+  const { presenceCursors, editorComments, frontMatter, activeEditorCommentId, overleafChanges, localReview, synchronizeSourceScroll } = props;
   useEffect(() => {
     if (!editor) return;
     let live = true;
@@ -641,7 +643,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
     return () => {
       live = false;
     };
-  }, [activeEditorCommentId, editor, editorComments, localReview, overleafChanges, presenceCursors, synchronizeSourceScroll]);
+  }, [activeEditorCommentId, editor, editorComments, frontMatter, localReview, overleafChanges, presenceCursors, synchronizeSourceScroll]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -690,7 +692,9 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
               />
               {/* Before the article, so the sticky find bar stays in view over its whole length. */}
               {editor && <EngineFindBar editor={editor} chrome={chrome} />}
-              <EditorContent editor={instance} />
+              <Annotatable.Provider value={Boolean(props.onCreateComment)}>
+                <EditorContent editor={instance} />
+              </Annotatable.Provider>
               {editor && <TableControls editor={editor} layer={layer} paperMode={openOptions(props).paperSpans ?? false} />}
               {editor && <EngineChrome editor={editor} chrome={chrome} layer={layer} />}
             </>

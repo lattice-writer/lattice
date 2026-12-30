@@ -210,17 +210,18 @@ export function useEditorComments({
   }, [commit]);
 
   /**
-   * Store where citation reasons now sit, as the editor found them after an
-   * edit; the reason itself did not change, so neither does its updatedAt.
+   * Store where notes and citation reasons now sit, as an editor found them
+   * after an edit; the note itself did not change, so neither does its
+   * updatedAt.
    * An editor torn down after a project switch still flushes its last save
    * here, into a store that was reset or holds another project: that save is
    * dropped silently, before `commit` would toast "still being read".
    */
-  const reanchorCitationReasons = useCallback((moves: ReadonlyMap<string, Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">>) => {
+  const reanchorNotes = useCallback((moves: ReadonlyMap<string, Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">>) => {
     if (!stateRef.current.annotations.some((item) => moves.has(item.id))) return;
     commit(withAnnotations((current) => current.map((item) => {
       const move = moves.get(item.id);
-      return move && item.citation ? { ...item, ...move } : item;
+      return move ? { ...item, ...move } : item;
     })));
   }, [commit]);
 
@@ -475,7 +476,7 @@ export function useEditorComments({
   }, [agentOptionsRef, openSources, overleafComments.anchors, overleafComments.threads, overleafDocPaths, overleafLink, project, projectRootRef]);
 
   return {
-    comments, citationReasons, saveCitationReason, reanchorCitationReasons, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
+    comments, citationReasons, saveCitationReason, reanchorNotes, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
     // A thread on a file the live channel does not hold, which the backend
     // joins on its own; the PDF composer, loaded with the PDF, addresses it.
     docIdOf, createInDocument: overleafComments.createInDocument, toggleResolved, resolve, reply, reset, load, openComment,

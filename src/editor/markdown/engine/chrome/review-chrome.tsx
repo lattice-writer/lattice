@@ -34,12 +34,14 @@ import { formatCommentTimestamp } from "../../../comments/editor-comments";
 import { changeDot, changeWords } from "../../../tracked-changes";
 import { Textarea } from "../../../../components/ui/textarea";
 import { AnnotationForm } from "../../../comments/annotation-form";
+import { blockName } from "../../../comments/block-name";
 import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-comment-data";
 import { commentDraft, setCommentDraft } from "../source-overlays";
 import { drawnBlock, drawnBox } from "../block-notes";
 import { partOffsets } from "../formula-part/part-offsets";
 import type { PartSelection } from "../formula-part/part-selection";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { onAnnotateAsked } from "../views/annotate-button";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import type { SourceMap } from "../source-map";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
@@ -354,6 +356,8 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
     if (!editor.state.selection.empty) requestComment(host);
   });
 
+  useEffect(() => onAnnotateAsked(editor, () => requestComment(host)), [editor, host]);
+
   // A comment request marks the selection and opens the composer for it.
   useEffect(() => {
     if (request?.kind !== "comment" || savingRef.current) return;
@@ -477,7 +481,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
         dismiss(true);
       }}
     >
-      {draft.quote && <blockquote className="lx-md-comment-quote">{draft.quote}</blockquote>}
+      {draft.quote && <blockquote className="lx-md-comment-quote">{blockName(draft.quote) ?? draft.quote}</blockquote>}
       {message && <p className="lx-md-comment-error" role="alert">{message}</p>}
       {progress?.error && <p className="lx-md-comment-error" role="alert">{progress.error}</p>}
       {progress?.saving && <p className="lx-md-comment-status" role="status">{progress.saving}</p>}

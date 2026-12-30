@@ -13,7 +13,22 @@ use lattice_core::project::{EditorComment, EditorCommentReply};
 use lattice_i18n::{Locale, t, tc};
 // What the MCP host reads the list by lives in the shared crate; the words
 // stay here.
-pub use lattice_mcp::notes::{Utf16, anchor_of, answered, context, is_note, resolve_anchor};
+pub use lattice_mcp::notes::{
+    Utf16, anchor_of, answered, block_reanchor, context, is_note, resolve_anchor,
+};
+
+/// What a note on one picture or page calls its passage, by its file
+/// (`block-name.ts`); `None` for a note on text.
+pub fn block_name(quote: &str) -> Option<String> {
+    let block = lattice_mcp::drawn::quoted_block(quote)?;
+    let name = block.file_name();
+    Some(match (block.page, name.is_empty()) {
+        (true, false) => t!("HTML page · {name}", name = name).to_string(),
+        (true, true) => t!("HTML page").to_string(),
+        (false, false) => t!("Picture · {name}", name = name).to_string(),
+        (false, true) => t!("Picture").to_string(),
+    })
+}
 
 /// What the writer asks of the agent on a note, stored as these words
 /// (`ANNOTATION_INTENTS`).

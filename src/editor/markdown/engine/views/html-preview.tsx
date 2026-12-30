@@ -39,6 +39,7 @@ import { htmlImage } from "../html-image";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
 import { onLiveNode } from "./view-chrome";
+import { AnnotateButton } from "./annotate-button";
 
 /**
  * Markup the drawing path would strip but that is meant to run: an iframe (a
@@ -175,6 +176,7 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
             {sourceShown ? <Eye aria-hidden="true" /> : <Code aria-hidden="true" />}
           </IconButton>
         )}
+        {!sourceShown && <AnnotateButton editor={editor} getPos={getPos} />}
       </span>}
       {!sourceShown && row && <MediaRowView node={node} editor={editor} getPos={getPos} row={row} onEditSource={editSource} />}
       {!sourceShown && !row && (
@@ -203,6 +205,7 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
                 onChange={write}
                 onEditSource={editSource}
                 onDragLabel={dragBlock}
+                annotate={<AnnotateButton editor={editor} getPos={getPos} />}
                 fallback={<SizedFrame source={source} editor={editor} onChange={write} />}
               />
             )

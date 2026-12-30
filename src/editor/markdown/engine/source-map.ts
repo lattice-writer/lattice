@@ -32,7 +32,7 @@ import { decodeNamedCharacterReference } from "decode-named-character-reference"
 import type { MarkdownBaseline } from "./markdown-document";
 import { escapeRegExp } from "../../../lib/escape-regexp";
 import { colorSourceOffsets } from "./color-source-offsets";
-import { formulaSource } from "./document-to-markdown";
+import { formulaSource, imageSource } from "./document-to-markdown";
 import { tableRows, type TableRows } from "./table-rows";
 
 /** How an offset that falls between aligned content resolves: only exactly, or to the next or previous aligned position. */
@@ -532,6 +532,8 @@ function leafSource(node: PmNode): string | null {
   // writer wrote instead.
   if (node.type.name === "latticeMath") return formulaSource(attrs, String(attrs.tex)) ?? `$${String(attrs.tex)}$`;
   if (node.type.name === "latticeMathBlock") return formulaSource(attrs, String(attrs.tex)) ?? `$$\n${String(attrs.tex)}\n$$`;
+  // An image's kept source is stale once its attributes change.
+  if (node.type.name === "image") return imageSource(attrs);
   if (typeof attrs.source === "string" && attrs.source) return attrs.source;
   switch (node.type.name) {
     case "latticeSoftBreak":

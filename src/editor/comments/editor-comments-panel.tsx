@@ -17,6 +17,7 @@ import { SearchField } from "../../components/ui/search-field";
 import { Textarea } from "../../components/ui/textarea";
 import { AnnotationPin } from "./annotation-pin";
 import { AnnotationQuote } from "./annotation-quote";
+import { blockName } from "./block-name";
 import {
   annotationStatus,
   editorCommentAuthorDisplayName,
@@ -149,6 +150,7 @@ export function EditorCommentsPanel(props: {
     const matches = (comment: EditorComment) => !needle || [
       comment.body,
       comment.quote,
+      blockName(comment.quote) ?? "",
       comment.path,
       editorCommentAuthorDisplayName(comment.authorName, anonymousAuthor),
     ].some((text) => text.toLocaleLowerCase().includes(needle));
@@ -396,7 +398,7 @@ export function EditorCommentsPanel(props: {
           aria-label={[
             pin ? t`Annotation ${pin}` : author,
             note,
-            `“${comment.quote.trim()}”`,
+            blockName(comment.quote) ?? `“${comment.quote.trim()}”`,
             status === null ? t`Revising…` : status === "open" ? null : statusLabels[status],
             location,
           ].filter(Boolean).join(". ")}
@@ -405,7 +407,7 @@ export function EditorCommentsPanel(props: {
           {pin
             ? <AnnotationPin number={pin} status={status ?? "open"} />
             : <span className="annotation-card-author-dot" aria-hidden />}
-          <span className="annotation-card-quote">{comment.quote.trim() ? <AnnotationQuote text={comment.quote.trim()} /> : t`(empty span)`}</span>
+          <span className="annotation-card-quote">{blockName(comment.quote) ?? (comment.quote.trim() ? <AnnotationQuote text={comment.quote.trim()} /> : t`(empty span)`)}</span>
           {note && <span className="annotation-card-note">{note}</span>}
           <span className="annotation-card-meta">
             {status === null ? (

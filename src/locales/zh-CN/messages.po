@@ -2495,6 +2495,7 @@ msgstr "角"
 #: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
+#: src/editor/markdown/engine/views/annotate-button.tsx
 #: src/pdf/pdf-annotations.tsx
 msgid "Annotate"
 msgstr "批注"
@@ -8317,6 +8318,14 @@ msgstr "HTML"
 msgid "HTML document"
 msgstr "HTML 文档"
 
+#: src/editor/comments/block-name.ts
+msgid "HTML page"
+msgstr "HTML 页面"
+
+#: src/editor/comments/block-name.ts
+msgid "HTML page · {name}"
+msgstr "HTML 页面 · {name}"
+
 #: src/editor/markdown/engine/views/html-sandbox-frame.tsx
 msgid "HTML preview"
 msgstr "HTML 预览"
@@ -13397,6 +13406,14 @@ msgstr "屏幕取色"
 #: src/settings/theme-settings.tsx
 msgid "Picked"
 msgstr "所选"
+
+#: src/editor/comments/block-name.ts
+msgid "Picture"
+msgstr "图片"
+
+#: src/editor/comments/block-name.ts
+msgid "Picture · {name}"
+msgstr "图片 · {name}"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Piecewise definition"
