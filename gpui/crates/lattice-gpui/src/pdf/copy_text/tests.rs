@@ -48,6 +48,14 @@ fn whole(pages: &[&Arc<PageText>], document: &[&Arc<PageText>]) -> Vec<String> {
         .collect()
 }
 
+/// Which paragraph holds `words`.
+fn paragraph(copied: &[String], words: &str) -> usize {
+    copied
+        .iter()
+        .position(|paragraph| paragraph.contains(words))
+        .unwrap_or_else(|| panic!("{words:?} is in no paragraph of {copied:#?}"))
+}
+
 // The ask: headings stand alone, paragraphs are apart, "time-varying"
 // keeps the hyphen its line ended on (the paper writes it so on page 2),
 // γ and ρ are there, and a word the line break cut is whole.
@@ -127,6 +135,57 @@ fn a_paragraph_runs_on_past_the_page_number() {
     );
 }
 
+// The ask: a paragraph that a figure at the top of the next page cut in
+// two is one, and the figure follows it.
+#[test]
+fn a_paragraph_runs_on_under_a_figure_that_opens_the_next_page() {
+    let foot = read(include_str!("attention_float_foot.tsv"));
+    let turn = read(include_str!("attention_float_turn.tsv"));
+    let copied = whole(&[&foot, &turn], &[]);
+    let joined = paragraph(&copied, "computed as a weighted sum of the values, where");
+    let caption = paragraph(&copied, "Figure 2: (left) Scaled Dot-Product Attention.");
+    assert!(joined < caption, "{copied:#?}");
+}
+
+// The ask, where the figure has the page to itself: the paragraph runs on
+// on the page after it, and neither the footer nor the running head lands
+// inside.
+#[test]
+fn a_paragraph_runs_on_past_a_page_that_is_all_figure() {
+    let first = read(include_str!("robot_first.tsv"));
+    let figure = read(include_str!("robot_figure.tsv"));
+    let third = read(include_str!("robot_third.tsv"));
+    let copied = whole(&[&first, &figure, &third], &[]);
+    let joined = paragraph(
+        &copied,
+        "BeyondMimic was trained without uneven ground (34).",
+    );
+    let caption = paragraph(&copied, "Fig. 1. Whole-body loco-manipulation in the wild.");
+    assert!(joined < caption, "{copied:#?}");
+}
+
+// The ask: a page's foot does not land in the middle of a paragraph,
+// here one that stands little more than a line under the text.
+#[test]
+fn a_footer_close_under_the_text_stays_out_of_the_paragraph() {
+    let foot = read(include_str!("disturbance_foot.tsv"));
+    let turn = read(include_str!("disturbance_turn.tsv"));
+    let copied = whole(&[&foot, &turn], &[]);
+    paragraph(&copied, "with respect to a small residual set");
+}
+
+// The ask keeps what already copied right: a paragraph that ends on a
+// footnote mark stays apart from the next page's.
+#[test]
+fn a_footnote_mark_after_the_stop_still_ends_a_paragraph() {
+    let foot = read(include_str!("bandit_foot.tsv"));
+    let turn = read(include_str!("bandit_turn.tsv"));
+    let copied = whole(&[&foot, &turn], &[]);
+    let ended = paragraph(&copied, "the source of our improvement.1");
+    let next = paragraph(&copied, "To apply Proposition 6 in a bandit");
+    assert!(ended < next, "{copied:#?}");
+}
+
 // textglide's `isSuspended`, `keepsHyphen` and `COMPOUND_RE`.
 #[test]
 fn a_line_end_hyphen_is_read_as_textglide_reads_it() {
@@ -166,6 +225,11 @@ fn any_selection_copies_every_character_it_holds() {
         include_str!("diffusion_background.tsv"),
         include_str!("diffusion_foot.tsv"),
         include_str!("diffusion_turn.tsv"),
+        include_str!("attention_float_foot.tsv"),
+        include_str!("attention_float_turn.tsv"),
+        include_str!("robot_first.tsv"),
+        include_str!("robot_figure.tsv"),
+        include_str!("robot_third.tsv"),
     ]
     .map(read);
     let hyphen = |ch: char| matches!(ch, '-' | '\u{2}' | '\u{2010}' | '\u{ad}');

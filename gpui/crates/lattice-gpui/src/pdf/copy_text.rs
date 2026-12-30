@@ -27,6 +27,8 @@ struct Row {
     base: f32,
     /// The font size most of its glyphs are set in.
     size: f32,
+    /// The widest space between two of its glyphs, as between a table's cells.
+    gap: f32,
 }
 
 impl Row {
@@ -55,8 +57,21 @@ impl Row {
                 .filter(|ch| (ch.size - size).abs() < 0.5)
                 .map(|ch| baseline(ch)),
         )?;
+        let mut spans: Vec<(f32, f32)> = glyphs.iter().map(|ch| (ch.x0, ch.x1)).collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut reached = f32::MAX;
+        let gap = spans.into_iter().fold(0., |gap: f32, (x0, x1)| {
+            let gap = gap.max(x0 - reached);
+            reached = if reached == f32::MAX {
+                x1
+            } else {
+                reached.max(x1)
+            };
+            gap
+        });
         Some(Self {
             page,
+            gap,
             text: chars.iter().map(|ch| ch.ch).collect(),
             out,
             left: glyphs.iter().map(|ch| ch.x0).fold(f32::MAX, f32::min),
@@ -130,6 +145,7 @@ fn rows(page: usize, text: &PageText, range: Range<usize>, formulas: &Replacemen
             right: 0.,
             base: first.base,
             size: first.size,
+            gap: 0.,
         });
     }
     rows
@@ -186,8 +202,13 @@ impl Setting {
 }
 
 fn ends_sentence(text: &str) -> bool {
-    text.trim_end()
-        .ends_with(['.', '!', '?', ':', '"', '\'', ')', ']', '”', '’'])
+    let text = text.trim_end();
+    // A footnote's mark after the stop: "improvement.1", but not "Section 3.1".
+    let unmarked = text.trim_end_matches(|ch: char| ch.is_ascii_digit());
+    let marked = unmarked
+        .strip_suffix(['.', '!', '?'])
+        .is_some_and(|before| before.ends_with(char::is_alphabetic));
+    marked || text.ends_with(['.', '!', '?', ':', '"', '\'', ')', ']', '”', '’'])
 }
 
 /// Ends as a paragraph does. A formula ends with a bracket, so one counts
@@ -256,20 +277,46 @@ fn brief(rows: &[Row]) -> bool {
         && !rows.iter().any(|row| ends_paragraph(&row.text))
 }
 
+/// What a row says and where, but for its numbers: a running head is the
+/// same on page after page.
+fn head_key(row: &Row) -> (String, i32) {
+    let letters = row.text.chars().filter(|ch| ch.is_alphabetic()).collect();
+    (letters, row.base.round() as i32)
+}
+
+/// The first rows that open three pages or more of the document.
+fn running_heads(pages: &[Vec<Row>]) -> Vec<(String, i32)> {
+    let mut seen: HashMap<(String, i32), usize> = HashMap::new();
+    for row in pages.iter().filter_map(|rows| rows.first()) {
+        *seen.entry(head_key(row)).or_default() += 1;
+    }
+    seen.into_iter()
+        .filter(|((letters, _), pages)| *pages >= 3 && letters.chars().count() >= 8)
+        .map(|(key, _)| key)
+        .collect()
+}
+
 /// A page's running head, foot and footnotes: what stands off the text at
 /// its top and bottom. A paragraph that runs on to another page goes on past
 /// them, and they follow it.
-fn furniture(setting: &Setting, rows: &[Row]) -> (Range<usize>, Range<usize>) {
+fn furniture(
+    setting: &Setting,
+    heads: &[(String, i32)],
+    rows: &[Row],
+) -> (Range<usize>, Range<usize>) {
     let apart = |above: &Row, below: &Row| {
         let drop = below.base - above.base;
-        drop > 1.6 * setting.leading || (setting.small(below) && drop > 1.4 * setting.leading)
+        drop > 1.6 * setting.leading || (setting.small(below) && drop > 1.35 * setting.leading)
     };
+    // A head larger than the text is told by its repeating.
+    let repeated =
+        rows.len() > 1 && apart(&rows[0], &rows[1]) && heads.contains(&head_key(&rows[0]));
     let head = (1..rows.len().min(3))
         .find(|&at| apart(&rows[at - 1], &rows[at]))
         .filter(|&at| {
             rows[..at].iter().all(|row| row.size <= 1.06 * setting.body) && brief(&rows[..at])
         })
-        .unwrap_or(0);
+        .unwrap_or(usize::from(repeated));
     let mut foot = rows.len();
     // A margin stamp, read a letter or two a row.
     while foot > head && rows[foot - 1].text.trim().chars().count() <= 2 {
@@ -286,6 +333,41 @@ fn furniture(setting: &Setting, rows: &[Row]) -> (Range<usize>, Range<usize>) {
         }
     }
     (0..head, foot..rows.len())
+}
+
+static CAPTION: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"^\s*(?:Figure|Fig\.|Table|Algorithm|Box|Listing)\s*S?\d+\s*[:.|]")
+        .expect("a valid pattern")
+});
+
+/// Where the text goes on below the figures and tables that open the page of
+/// `rows`, when `last` was cut off in mid-sentence; 0 when that is not
+/// certain. It takes a caption above, and a line of running text in lower
+/// case that stands off what is over it. A page with a caption and nothing in
+/// the text's size holds floats alone: all its rows are passed over.
+fn past_floats(setting: &Setting, last_page: &[Row], last: &Row, rows: &[Row]) -> usize {
+    let (from, to) = setting.margins(last_page, last);
+    // A line of running text: set as `last` is, filling its column, with no
+    // space as wide as a table's between its cells.
+    let running = |row: &Row| {
+        (row.size - last.size).abs() < 0.5
+            && row.right - row.left > 0.85 * (to - from)
+            && row.gap < 2. * row.size
+    };
+    if setting.small(last) || ends_sentence(&last.text) || !running(last) {
+        return 0;
+    }
+    let captioned = |rows: &[Row]| rows.iter().any(|row| CAPTION.is_match(&row.text));
+    if rows.iter().all(|row| (row.size - last.size).abs() >= 0.5) && captioned(rows) {
+        return rows.len();
+    }
+    let stands_off = |at: usize| (rows[at].base - rows[at - 1].base).abs() > 1.35 * setting.leading;
+    (1..rows.len())
+        .find(|&at| running(&rows[at]) && stands_off(at) && !CAPTION.is_match(&rows[at].text))
+        .filter(|&at| {
+            rows[at].text.trim_start().starts_with(char::is_lowercase) && captioned(&rows[..at])
+        })
+        .unwrap_or(0)
 }
 
 /// The paragraphs of the selected ranges, in reading order. `document` is the
@@ -312,22 +394,17 @@ pub fn copy_text(
         .enumerate()
         .map(|(page, (text, _))| rows(page, text, 0..text.chars.len(), &none))
         .collect();
-    let words = Words::of(
-        &document
-            .iter()
-            .map(|text| rows(0, text, 0..text.chars.len(), &none))
-            .collect::<Vec<_>>(),
-    );
+    let document: Vec<Vec<Row>> = document
+        .iter()
+        .map(|text| rows(0, text, 0..text.chars.len(), &none))
+        .collect();
+    let words = Words::of(&document);
+    let heads = running_heads(&document);
 
-    let mut paragraphs: Vec<String> = Vec::new();
-    let mut paragraph = String::new();
-    // Furniture waiting for the running paragraph to end.
-    let mut aside: Vec<String> = Vec::new();
-    let mut last: Option<&Row> = None;
-    let mut floor = 0.;
+    let mut flow = Flow::default();
     for (number, rows) in pages.iter().enumerate() {
         let (head, foot) = if pages.len() > 1 {
-            furniture(&setting, rows)
+            furniture(&setting, &heads, rows)
         } else {
             (0..0, rows.len()..rows.len())
         };
@@ -337,30 +414,33 @@ pub fn copy_text(
         } else {
             rows.len()..rows.len()
         };
-        aside.extend(line_of(&rows[head.clone()]));
-        for row in &rows[head.end..foot.start] {
-            match last {
-                Some(last) if !breaks(&setting, &whole[row.page], last, row, floor) => {
-                    join(&mut paragraph, &row.out, &words);
-                    if last.page != row.page || row.base < last.base - 1.5 * setting.leading {
-                        floor = row.base;
-                    } else if !setting.small(row) {
-                        floor = floor.max(row.base);
-                    }
-                }
-                _ => {
-                    paragraphs.push(std::mem::take(&mut paragraph));
-                    paragraphs.append(&mut aside);
-                    paragraph.push_str(&row.out);
-                    floor = row.base;
-                }
+        flow.aside.extend(line_of(&rows[head.clone()]));
+        let body = &rows[head.end..foot.start];
+        let skip = match flow.last {
+            Some(last) if last.page != number => {
+                past_floats(&setting, &whole[last.page], last, body)
             }
-            last = Some(row);
-        }
-        aside.extend(line_of(&rows[foot]));
+            _ => 0,
+        };
+        // The floats are set out as paragraphs of their own, which wait for
+        // the running paragraph to end, as the page's furniture does.
+        let (floats, body) = body.split_at(skip);
+        let mut floating = Flow::default();
+        floating.take(floats, &setting, &whole[number], &words);
+        flow.aside.extend(floating.finish());
+        // Text found below floats carries on whatever `breaks` would make of
+        // it: a figure's own words move the margins it reads.
+        let body = match body.split_first() {
+            Some((first, rest)) if skip > 0 => {
+                flow.carry_on(first, &words);
+                rest
+            }
+            _ => body,
+        };
+        flow.take(body, &setting, &whole[number], &words);
+        flow.aside.extend(line_of(&rows[foot]));
     }
-    paragraphs.push(paragraph);
-    paragraphs.append(&mut aside);
+    let paragraphs = flow.finish();
     let paragraphs = paragraphs
         .iter()
         .flat_map(|paragraph| {
@@ -382,6 +462,55 @@ pub fn copy_text(
         .collect::<Vec<_>>()
         .join("\n\n");
     Copied::of(&paragraphs)
+}
+
+/// The paragraphs being put together, row by row.
+#[derive(Default)]
+struct Flow<'a> {
+    paragraphs: Vec<String>,
+    paragraph: String,
+    /// Furniture and floats waiting for the running paragraph to end.
+    aside: Vec<String>,
+    last: Option<&'a Row>,
+    floor: f32,
+}
+
+impl<'a> Flow<'a> {
+    fn take(&mut self, rows: &'a [Row], setting: &Setting, page: &[Row], words: &Words) {
+        for row in rows {
+            match self.last {
+                Some(last) if !breaks(setting, page, last, row, self.floor) => {
+                    join(&mut self.paragraph, &row.out, words);
+                    if last.page != row.page || row.base < last.base - 1.5 * setting.leading {
+                        self.floor = row.base;
+                    } else if !setting.small(row) {
+                        self.floor = self.floor.max(row.base);
+                    }
+                }
+                _ => {
+                    self.paragraphs.push(std::mem::take(&mut self.paragraph));
+                    self.paragraphs.append(&mut self.aside);
+                    self.paragraph.push_str(&row.out);
+                    self.floor = row.base;
+                }
+            }
+            self.last = Some(row);
+        }
+    }
+
+    /// Puts `row`, at the top of a new column or page, on the running
+    /// paragraph.
+    fn carry_on(&mut self, row: &'a Row, words: &Words) {
+        join(&mut self.paragraph, &row.out, words);
+        self.floor = row.base;
+        self.last = Some(row);
+    }
+
+    fn finish(mut self) -> Vec<String> {
+        self.paragraphs.push(self.paragraph);
+        self.paragraphs.append(&mut self.aside);
+        self.paragraphs
+    }
 }
 
 /// The rows as one line; `None` for no rows.
