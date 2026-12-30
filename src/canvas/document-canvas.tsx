@@ -61,7 +61,7 @@ import { isPythonPath } from "../editor/python/python-help";
 import { isLatexSourcePath } from "./editor-extensions";
 import { HtmlPreview } from "./html-preview";
 import {
-  capturePreviewViewport, keepPreviewAnchorOnResize, minimalTextChange, rangesWithinPreview, restorePreviewViewport, restoreViewport,
+  capturePreviewViewport, keepPreviewAnchorOnResize, minimalTextChange, restorePreviewViewport, restoreViewport,
   spliceMarkdownBody, useSettledPreviewText,
 } from "./markdown-preview-sync";
 import { PaperReader } from "./paper-reader";
@@ -75,6 +75,7 @@ import { useBibUnreadable } from "./use-bib-readability";
 import { useMarkdownModeHandoff } from "./use-markdown-mode-handoff";
 import { useMarkdownSplitScroll } from "./use-markdown-split-scroll";
 import { useSourceSession } from "./use-source-session";
+import { usePreviewMarks } from "./use-preview-marks";
 import { useSelectionToolbar, useSelectionToolbarOnScreen } from "./use-selection-toolbar";
 import { usePaperPdf } from "./use-paper-pdf";
 import { followPaperSourceLink } from "./paper-source-link-click";
@@ -194,18 +195,10 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const paperVisualEligibilityReason = paperFullTextActive && paperVisualEligibility?.path === activeFile
     && paperVisualEligibility.text === settledPreviewText ? paperVisualEligibility.reason : null;
   const markdownPreviewLineOffset = props.document.source.slice(0, markdownPreviewStart).split("\n").length - 1;
-  const markdownVisualCursors = useMemo(
-    () => props.review.overleafPresenceCursors
-      .filter((cursor) => cursor.row >= markdownPreviewLineOffset)
-      .map((cursor) => ({ ...cursor, row: cursor.row - markdownPreviewLineOffset })),
-    [markdownPreviewLineOffset, props.review.overleafPresenceCursors],
-  );
-  const markdownVisualChanges = useMemo(() => props.review.overleafChanges.flatMap((change) => {
-    const changeEnd = change.deletion ? change.position : change.position + change.text.length;
-    return change.position < markdownPreviewStart || changeEnd > markdownPreviewEnd
-      ? []
-      : [{ ...change, position: change.position - markdownPreviewStart }];
-  }), [markdownPreviewEnd, markdownPreviewStart, props.review.overleafChanges]);
+  const { markdownVisualCursors, markdownVisualChanges, markdownVisualComments } = usePreviewMarks({
+    review: props.review, comments: commentsForActiveFile,
+    start: markdownPreviewStart, end: markdownPreviewEnd, lineOffset: markdownPreviewLineOffset,
+  });
   const markdownPreviewViewportRef = useRef<HTMLDivElement | null>(null);
   // Weak for the same reason as the source session's view: a retained render
   // scope must not pin a replaced preview and its whole rendered document.
@@ -275,13 +268,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   }, [activeFile, commentFocusPath, commentFocusRequest, editorNavigation, markdownDocument, markdownPreviewLineOffset, props.document.mode]);
   const visualRevealRef = useLatestRef(visualReveal);
   const documentColors = useMemo(() => toolbarShown ? documentHighlightColors(settledSource) : [], [toolbarShown, settledSource]);
-
-  // Comments rebased into the preview's own coordinates: it may render a slice
-  // of the file, and resolves anchors against the text it was given.
-  const markdownVisualComments = useMemo(
-    () => rangesWithinPreview(commentsForActiveFile, markdownPreviewStart, markdownPreviewEnd),
-    [commentsForActiveFile, markdownPreviewEnd, markdownPreviewStart],
-  );
 
   const mountSourceRef = useRef(props.document.source);
   const visualSourceHistoryRef = useRef<{ path: string; undo: string[]; redo: string[] }>({ path: activeFile, undo: [], redo: [] });
