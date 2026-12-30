@@ -116,6 +116,30 @@ impl RecentProjects {
         }
     }
 
+    /// On the first launch of a version that keeps shell escape per computer,
+    /// lattice-core takes these as the projects whose setting is the
+    /// writer's own. A run whose list lives only in memory says nothing: it
+    /// would spend the one handover on an empty list.
+    pub fn hand_over_before_update(cx: &App) {
+        let Some(recents) = cx
+            .try_global::<Self>()
+            .filter(|recents| recents.dir.is_some())
+        else {
+            return;
+        };
+        let paths: Vec<PathBuf> = recents
+            .list
+            .iter()
+            .map(|recent| recent.path.clone())
+            .collect();
+        if let Err(error) = lattice_core::project::remember_projects_from_before_update(
+            crate::flavor::current().name,
+            &paths,
+        ) {
+            log::warn!("{error}");
+        }
+    }
+
     pub fn list(cx: &App) -> &[RecentProject] {
         cx.try_global::<Self>()
             .map(|recents| recents.list.as_slice())

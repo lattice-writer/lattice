@@ -193,8 +193,10 @@ imported paper content, project chat, or comments matters here because
   configured, skills you authored, and LaTeX you compile. `latexmk` runs your
   TeX distribution with your TeX configuration. Builds use TeX's restricted
   shell escape, which runs only the programs your distribution lists as safe,
-  unless you allow shell escape for the project. The agent's figure preview
-  always uses the restricted one.
+  unless you allow shell escape for that project on that computer. The agent's
+  figure preview always uses the restricted one.
+  A project folder that turns shell escape on without that answer is a
+  vulnerability.
 - **Dev-only and unofficial builds**: `VITE_SYNARA_EMBED_URL` (debug builds
   only, hard-disabled in release), ad-hoc-signed local or fork builds, and
   Gatekeeper quarantine behavior for unsigned builds.

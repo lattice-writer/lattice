@@ -520,13 +520,7 @@ mod refused_drawings {
 /// collaborator's, so a change nobody here asked for waits for a click.
 mod unattended {
     use super::*;
-    use crate::project::manifest::{read_manifest, write_manifest};
-
-    fn trust(root: &Path) {
-        let mut manifest = read_manifest(root).unwrap();
-        manifest.trusted = true;
-        write_manifest(root, &manifest).unwrap();
-    }
+    use crate::project::allow_shell_escape as trust;
 
     /// A figure as a collaborator's push leaves it: a drawing and an entry
     /// naming it, neither of them rendered here.

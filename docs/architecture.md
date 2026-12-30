@@ -469,7 +469,7 @@ creates it.
 
 | Path | Owner | Contents |
 | --- | --- | --- |
-| `.research/project.json` | `project/manifest.rs` (`MANIFEST_PATH`) | project manifest: name, venue, root documents, spelling words, ignored grammar rules and sentences, submission checklist items |
+| `.research/project.json` | `project/manifest.rs` (`MANIFEST_PATH`), read and written by `project/manifest_file.rs` | project manifest: name, venue, root documents, spelling words, ignored grammar rules and sentences, submission checklist items; its `trusted` (shell escape) is only a request, which this computer answers (below) |
 | `.research/brief.md` | `project/create.rs` | the project brief shown in the sidebar |
 | `.research/papers/<arxivId>/` | `papers/` | imported papers: `paper.md`, `blog.md`, `metadata.json`, `paper_assets/`; a cited webpage's `paper.md` is converted from its own HTML (`papers/web_page.rs`), or from the one frame it is only a window around, and replacing one keeps the old text as `paper.legacy.md` (`papers/web_update.rs`). Its pictures are downloaded into `paper_assets/` (`papers/web_pictures.rs`), up to 8 MB each and 32 MB a paper; one that is larger, fails or is not a PNG, JPEG, GIF, WebP or SVG stays a web link, and the manifest records each downloaded file's address. A stored page that was never edited or annotated gets its pictures the same way, with only their addresses changed; the native Mac app adds a still picture above each link to a script-drawn figure (`papers/web_stills.rs`) |
 | `.research/papers-added.json` | `papers/added.rs` | when the library first listed each citation key (lowercased), for the Papers list's Date added sort and groups; `null` for a key already there when the file was made |
@@ -495,6 +495,13 @@ The Overleaf session cookie is **not** in the project — it lives in app data
 known to hold a linked copy (`overleaf-local-copies.json`,
 `overleaf/local_copies.rs`); each entry is checked against the folder's own
 `.research/overleaf.json` before use.
+
+Whether a project may use shell escape is kept in app data too
+(`shell-escape.json`, `project/shell_escape.rs`), so that a folder received
+from someone else cannot bring the permission with it.
+An answer holds for a `projectId` together with the folder's path or file identity, and `read_manifest` puts it in the manifest's `trusted`, which is what builds and figure converters read.
+`write_manifest` keeps the file's own `trusted`; only the Allow shell escape switch changes it, and only to take the request back when turned off.
+On its first launch each app hands lattice-core its recent projects, whose setting stays the writer's own without a question.
 
 Two gitignore files are written at project creation (`project/create.rs`):
 `.research/.gitignore` contains `history/ sessions/ checkpoints/ cache/ review/ build/`

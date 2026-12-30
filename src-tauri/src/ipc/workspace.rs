@@ -3,7 +3,7 @@
 use super::{current_root, pinned_root, run_blocking, run_quietly};
 use crate::app_state::AppState;
 use crate::models::{ProjectDeadline, ProjectManifest, ProjectSnapshot, SubmissionItem};
-use crate::{fs_watch, latex, project, wide_event};
+use crate::{app_identity, fs_watch, latex, project, wide_event};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use tauri::{AppHandle, Manager, State, Window};
@@ -102,8 +102,17 @@ pub async fn open_tutorial_project(
 #[tauri::command]
 pub async fn initial_project(
     state: State<'_, AppState>, open_requests: State<'_, crate::open_request::OpenRequests>,
-    window: Window,
+    window: Window, recent_projects: Option<Vec<PathBuf>>,
 ) -> Result<Option<ProjectSnapshot>, String> {
+    if let Some(recent) = recent_projects {
+        let remembered = run_blocking("Recent project handover", move || {
+            project::remember_projects_from_before_update(app_identity::identifier(), &recent)
+        });
+        // Failing only means those projects are asked about once.
+        if let Err(error) = remembered.await {
+            log::warn!("{error}");
+        }
+    }
     // Both the window the app launches with (bound from LATTICE_PROJECT or a
     // double-clicked file) and a window opened for a specific project (bound
     // before it loads) find their project here, so the frontend startup path is
@@ -281,6 +290,16 @@ pub async fn update_project_manifest(
         project::update_manifest_settings(&root, settings)
     })
     .await
+}
+
+/// The writer's answer to the question an opening project asked.
+#[tauri::command]
+pub async fn answer_shell_escape(
+    state: State<'_, AppState>, window: Window, project_root: String, allow: bool,
+) -> Result<ProjectManifest, String> {
+    let root = pinned_root(&state, &window, &project_root, "shell escape could be allowed")?;
+    run_blocking("Project settings update", move || project::answer_shell_escape(&root, allow))
+        .await
 }
 
 /// Set as main document: the .tex file builds compile from now on.

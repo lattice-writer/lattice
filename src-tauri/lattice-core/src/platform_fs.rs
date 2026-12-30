@@ -33,6 +33,25 @@ pub(crate) fn path_identity(path: &Path) -> io::Result<(u64, u64)> {
     identity(&open_resolved(path)?)
 }
 
+/// [`path_identity`] for a folder, which Windows opens only with backup
+/// semantics and Unix need not open at all.
+pub(crate) fn directory_identity(path: &Path) -> io::Result<(u64, u64)> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+        let mut options = OpenOptions::new();
+        options.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+        identity(&options.open(path)?)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let metadata = std::fs::metadata(path)?;
+        Ok((metadata.dev(), metadata.ino()))
+    }
+}
+
 pub(crate) fn open_resolved(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);

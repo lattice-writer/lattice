@@ -183,8 +183,8 @@ A drawing can come from anywhere, so the program runs on it with limits:
   characters, which would reach the entry. A drawing pasted or dropped from
   elsewhere is renamed to fit.
 - A drawing renders again on its own, when it changes, only in a project
-  marked trusted (the setting that also allows shell escape) and only when
-  someone at this computer made that figure. Otherwise a drawing that changed
+  trusted on this computer (the setting that also allows shell escape) and
+  only when someone at this computer made that figure. Otherwise a drawing that changed
   — one an Overleaf collaborator pushed, say — waits behind **Update figure**
   in the notice it raises, so no drawing program reads it unasked.
 - Inkscape embeds the images an SVG links to in the PDF it writes, so an SVG

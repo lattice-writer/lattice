@@ -21,6 +21,8 @@ import type { useOverleafWorkspace } from "./use-overleaf-workspace";
 import type { SettingsWindow } from "./use-settings-window";
 import type { SynaraHost } from "./use-synara-host";
 import type { TexSetup } from "./use-tex-setup";
+import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
+import { SHELL_ESCAPE_QUESTION } from "./shell-escape-question";
 
 /**
  * Settings over the welcome screen or a project. Closed, it does not
@@ -113,6 +115,8 @@ export const AppSettingsDialog = memo(function AppSettingsDialog({
             : grammarIgnores
               ? await invoke<ProjectManifest>("set_project_grammar_ignores", grammarIgnores)
               : await invoke<ProjectManifest>("update_project_manifest", patch);
+          // Setting the switch answers the question a notice may still be asking.
+          if (patch.trusted != null) dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
           setProject((current) => current ? { ...current, manifest } : current);
         })}
         returnFocus={entry.returnFocus}

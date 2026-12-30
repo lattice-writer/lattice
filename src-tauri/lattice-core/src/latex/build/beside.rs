@@ -303,9 +303,11 @@ mod tests {
     }
 
     fn set_trusted(root: &Path, trusted: bool) {
-        let mut manifest = project::read_manifest(root).unwrap();
-        manifest.trusted = trusted;
-        project::write_manifest(root, &manifest).unwrap();
+        let settings = project::ManifestSettings {
+            trusted: Some(trusted),
+            ..project::ManifestSettings::default()
+        };
+        project::update_manifest_settings(root, settings).unwrap();
     }
 
     #[test]

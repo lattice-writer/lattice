@@ -193,6 +193,8 @@ export type ProjectSnapshot = {
   root: string;
   manifest: ProjectManifest;
   files: FileNode[];
+  /** Its file asks for shell escape and this computer has no answer yet. */
+  asksShellEscape?: boolean;
   /** Relative path to show in front when opened from a specific file. */
   initialFile?: string;
 };

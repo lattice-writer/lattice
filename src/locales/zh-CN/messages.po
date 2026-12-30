@@ -901,6 +901,10 @@ msgstr "{name} {edition} 作者回复（Rebuttal）"
 msgid "{name} {version} is blocked: {reason}"
 msgstr "{name} {version} 已被屏蔽：{reason}"
 
+#: src/app/shell-escape-question.ts
+msgid "{name} asks to allow shell escape"
+msgstr "{name} 请求允许 shell escape"
+
 #: src/papers/linked-library.ts
 msgid "{name} can't be read. {reason}"
 msgstr "无法读取 {name}。{reason}"
@@ -2374,6 +2378,10 @@ msgstr "允许并更新"
 msgid "Allow external commands"
 msgstr "外部程序"
 
+#: src/app/shell-escape-question.ts
+msgid "Allow on this computer"
+msgstr "在这台电脑上允许"
+
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
 msgid "Allow shell escape"
@@ -2649,6 +2657,10 @@ msgstr "已应用"
 #: src/papers/bibliography-audit.tsx
 msgid "Applied. The entry now matches the verified record."
 msgstr "已应用，条目现在与核实记录一致。"
+
+#: src/settings/settings-dialog.tsx
+msgid "Applies only on this computer. A copy of the project asks again."
+msgstr "只在这台电脑上生效。项目的副本需要重新打开。"
 
 #: src/settings/citation-format-settings.tsx
 msgid "Applies to an entry when it is written. A preprint always keeps its arXiv id."
@@ -3392,6 +3404,7 @@ msgstr "编译，再修好一个错误"
 msgid "Building…"
 msgstr "正在编译…"
 
+#: src/app/shell-escape-question.ts
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
 msgid "Builds"
@@ -5519,6 +5532,10 @@ msgstr "项目没保存成功"
 #: src/papers/bibliography-audit.tsx
 msgid "Could not save the report on this device. Keep this window open to retain the results."
 msgstr "报告没能保存，请别关窗口以保留结果"
+
+#: src/app/shell-escape-question.ts
+msgid "Could not save the setting"
+msgstr "设置没保存成功"
 
 #: src/platform/host-errors-themes.ts
 msgid "Could not save the theme list: {error}"
@@ -9179,6 +9196,10 @@ msgstr "斜体文本"
 msgid "Item"
 msgstr "事项"
 
+#: src/app/shell-escape-question.ts
+msgid "Its builds could then run any program on this computer. Allow it only if you trust where the project came from."
+msgstr "允许后，编译时可以在这台电脑上运行任意程序。只有信任项目来源时才允许。"
+
 #: src/plugins/plugin-settings.tsx
 msgid "Its commands leave the palette, and its data and saved secrets are deleted."
 msgstr "它的命令会从命令面板中移除，其数据和已保存的密钥也会被删除。"
@@ -9303,6 +9324,10 @@ msgstr "保留我的"
 #: src/papers/bib-entry-dialog.tsx
 msgid "Keep my fields"
 msgstr "用我填的"
+
+#: src/app/shell-escape-question.ts
+msgid "Keep off"
+msgstr "保持关闭"
 
 #: src/trellis/trellis-document-tabs.tsx
 msgid "Keep open"

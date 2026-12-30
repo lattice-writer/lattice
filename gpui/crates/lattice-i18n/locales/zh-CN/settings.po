@@ -79,10 +79,6 @@ msgstr "无法更改这个项目的同步方式"
 msgid "Could not save the Overleaf git token"
 msgstr "无法保存 Overleaf Git 令牌"
 
-#: lattice-gpui/src/settings/editor_pane.rs
-msgid "Could not save the setting"
-msgstr "设置没保存成功"
-
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Create one in Overleaf under Account Settings → Git integration. Git access needs a plan that includes it"
 msgstr "请在 Overleaf 的“账户设置 → Git 集成”中创建。使用 Git 需要包含该功能的套餐"

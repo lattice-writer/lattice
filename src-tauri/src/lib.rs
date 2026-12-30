@@ -298,6 +298,7 @@ pub fn run() {
             ipc::workspace::export_journal_figures,
             ipc::workspace::refresh_project,
             ipc::workspace::update_project_manifest,
+            ipc::workspace::answer_shell_escape,
             ipc::workspace::set_root_document,
             ipc::workspace::set_project_deadline,
             ipc::workspace::set_project_spelling_words,

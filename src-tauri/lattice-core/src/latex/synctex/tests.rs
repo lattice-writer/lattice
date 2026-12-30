@@ -699,9 +699,7 @@ fn a_named_document_searches_its_own_pdf() {
 fn a_click_on_minted_code_lands_on_its_line_in_the_source() {
     let parent = TempDir::new("synctex-minted");
     let root = project::create(&parent, "Minted").unwrap();
-    let mut manifest = project::read_manifest(&root).unwrap();
-    manifest.trusted = true;
-    project::write_manifest(&root, &manifest).unwrap();
+    project::allow_shell_escape(&root);
     fs::write(
         root.join(".latexmkrc"),
         "$pdf_mode = 1;\n$pdflatex = 'pdflatex -shell-escape %O %S';\n",

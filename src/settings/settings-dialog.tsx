@@ -521,7 +521,7 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
             <SwitchField
               data-setting="shell-escape"
               label={t`Allow shell escape`}
-              description={t`Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command.`}
+              description={t`Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again.`}
               checked={props.project.manifest.trusted}
               onChange={(trusted) => props.onUpdateManifest({ trusted })}
             />

@@ -167,6 +167,7 @@ impl Shell {
         self.file_tree
             .update(cx, |tree, cx| tree.set_project(project.clone(), cx));
         self.set_window_title(window, cx);
+        self.ask_shell_escape(root.clone(), cx);
         let restored = self.restore_layout(&root, main.as_deref(), window, cx);
         if terminal_moved {
             self.terminal_follows_layout(window, cx);

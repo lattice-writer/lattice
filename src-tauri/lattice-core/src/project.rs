@@ -3,6 +3,8 @@
 //! - [`create`] — new projects from venue templates and the tutorial.
 //! - [`manifest`] — opening a folder, `.research/project.json`, root documents,
 //!   and compile roots.
+//! - [`shell_escape`] — which projects may run programs from a build, kept on
+//!   this computer.
 //! - [`document_engine`] — the engine chosen for one main document, kept on
 //!   this computer.
 //! - [`annotations`] — local annotations, their revision rounds and the
@@ -60,6 +62,7 @@ mod linked_file;
 #[cfg(test)]
 mod linked_sources_tests;
 mod manifest;
+mod manifest_file;
 #[cfg(test)]
 mod manifest_reopen_tests;
 mod manifest_settings;
@@ -72,6 +75,7 @@ mod pdf_copy;
 mod references;
 mod review_mode;
 mod search;
+mod shell_escape;
 mod symbols;
 pub mod templates;
 #[cfg(test)]
@@ -194,6 +198,11 @@ pub use search::{
     replace_in_project_except, search_files, todos_in_text,
 };
 pub use search::{ReplacePreview, ReplaceResult, TodoHit};
+#[cfg(test)]
+pub(crate) use shell_escape::tests::allow_shell_escape;
+pub use shell_escape::{
+    answer_shell_escape, remember_projects_from_before_update, shell_escape_question,
+};
 pub(crate) use symbols::remove_citation_usages;
 pub use symbols::{
     citation_note_page, citation_sites, citation_usages, find_citation_usages, unused_symbols,

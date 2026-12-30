@@ -157,6 +157,10 @@ pub struct ProjectSnapshot {
     pub root: String,
     pub manifest: ProjectManifest,
     pub files: Vec<FileNode>,
+    /// The project's file asks for shell escape and this computer has no
+    /// answer yet (`shell_escape_question`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks_shell_escape: bool,
     /// File to show in front when a window was opened for a specific file
     /// (double-click, CLI argument, or single-instance handoff).
     #[serde(default, skip_serializing_if = "Option::is_none")]

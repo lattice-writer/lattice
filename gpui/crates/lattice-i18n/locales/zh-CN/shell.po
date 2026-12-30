@@ -1,3 +1,7 @@
+#: lattice-gpui/src/shell/shell_escape.rs
+msgid "Allow on this Mac"
+msgstr "在这台 Mac 上允许"
+
 #: lattice-gpui/src/shell/commands/projects.rs
 msgid "Annotate selection"
 msgstr "评论所选内容"

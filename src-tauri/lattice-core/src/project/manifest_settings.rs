@@ -32,12 +32,15 @@ pub fn update_manifest_settings(
         manifest.engine = normalized;
     }
     manifest.keep_engine = settings.keep_engine.unwrap_or(manifest.keep_engine);
-    manifest.trusted = settings.trusted.unwrap_or(manifest.trusted);
     manifest.stop_on_first_error =
         settings.stop_on_first_error.unwrap_or(manifest.stop_on_first_error);
     manifest.word_budget = settings.word_budget.unwrap_or(manifest.word_budget);
     manifest.page_budget = settings.page_budget.unwrap_or(manifest.page_budget);
     write_manifest(root, &manifest)?;
+    if let Some(on) = settings.trusted {
+        super::shell_escape::switch(root, on)?;
+        manifest.trusted = on;
+    }
     Ok(manifest)
 }
 

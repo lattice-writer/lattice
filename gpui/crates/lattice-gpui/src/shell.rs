@@ -93,6 +93,7 @@ mod rounds_sheet_flow;
 mod saving;
 mod scroll_sync;
 mod settings_flow;
+pub(crate) mod shell_escape;
 mod shortcut_groups;
 mod shortcut_sheet;
 mod skin;

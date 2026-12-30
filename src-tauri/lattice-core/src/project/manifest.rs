@@ -6,6 +6,7 @@ use super::create::{default_brief, default_manifest, RESEARCH_GITIGNORE};
 use super::history::{
     prune_conversation_checkpoints, MAX_CHECKPOINTS_PER_SESSION, MAX_CHECKPOINT_BYTES,
 };
+pub use super::manifest_file::{read_manifest, write_manifest};
 use super::paths::safe_path;
 use super::tree::{build_artifact_ignore_lines, scan_tree, TreeView};
 use super::typst_root::{detect_typst_root, is_typst_path, resolve_typst_root};
@@ -92,6 +93,7 @@ pub fn open(root: &Path) -> Result<ProjectSnapshot, String> {
         root: root.to_string_lossy().to_string(),
         manifest,
         files,
+        asks_shell_escape: super::shell_escape_question(&root),
         initial_file: None,
     })
 }
@@ -156,14 +158,6 @@ pub(crate) fn ensure_ignore_line(path: &Path, line: &str) -> Result<(), String> 
     }
     let separator = if current.is_empty() || current.ends_with('\n') { "" } else { "\n" };
     fs::write(path, format!("{current}{separator}{line}\n")).map_err(err)
-}
-
-pub fn read_manifest(root: &Path) -> Result<ProjectManifest, String> {
-    serde_json::from_str(&fs::read_to_string(root.join(MANIFEST_PATH)).map_err(err)?).map_err(err)
-}
-
-pub fn write_manifest(root: &Path, manifest: &ProjectManifest) -> Result<(), String> {
-    write_pretty_json(&root.join(MANIFEST_PATH), manifest)
 }
 
 /// Pretty JSON plus a trailing newline — the shape of every `.research` file.

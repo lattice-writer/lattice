@@ -235,9 +235,7 @@ const INDEXED: &str = "\\documentclass{article}\n\
 
 fn trusted_paper(main: &str) -> (TempDir, PathBuf) {
     let (parent, root) = paper();
-    let mut manifest = project::read_manifest(&root).unwrap();
-    manifest.trusted = true;
-    project::write_manifest(&root, &manifest).unwrap();
+    project::allow_shell_escape(&root);
     fs::write(root.join("paper/main.tex"), main).unwrap();
     (parent, root)
 }

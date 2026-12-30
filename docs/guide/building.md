@@ -21,6 +21,11 @@ This holds for a project someone else sent you too.
 On, a document can run any command, which packages such as minted 2 and TikZ externalization need, so turn it on only for projects you trust.
 A `latexmkrc` in the project is a script that runs with your builds whichever way the switch is set.
 
+Turning it on applies only on the computer where you did it.
+Renaming the project folder or moving it on the same disk keeps it on; a copy, a move to another disk and another computer start with it off.
+A project that arrives with it already set, such as one a coauthor sent you, builds with it off and asks once with a notice: **Allow on this Mac** (**Allow on this computer** on Windows and Linux) or **Keep off**, and closing the notice keeps it off.
+Nothing inside the project folder can turn it on.
+
 ### One document with its own engine
 
 A document that needs another engine, such as a Chinese edition that loads xeCJK beside an English paper built with pdfLaTeX, can keep its own.

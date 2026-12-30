@@ -159,6 +159,8 @@ pub fn init(scripted: bool, cx: &mut App) {
     load_keymaps(cx);
     crate::shell::workspaces::Workspaces::init(scripted, cx);
     crate::recents::RecentProjects::init(scripted, cx);
+    // Before any window opens a project.
+    crate::recents::RecentProjects::hand_over_before_update(cx);
     crate::shell::init_recent_commands(scripted, cx);
     crate::first_pages::FirstPages::init(scripted, cx);
     crate::shell::menus::install(cx);

@@ -300,9 +300,9 @@ impl Shell {
         }
     }
 
-    /// A build the writer asks for that typesets even when nothing changed,
-    /// for a scenario: the project's build on opening leaves latexmk
-    /// nothing to do in the next.
+    /// A build that typesets even when nothing changed, which the project's
+    /// build on opening would otherwise leave latexmk nothing to do in: for
+    /// shell escape just allowed, and for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn build_forced(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut request = BuildRequest::requested();

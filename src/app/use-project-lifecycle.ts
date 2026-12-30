@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import type { PendingOpenConfirmation, ProjectSnapshot } from "../app-types";
+import type { ProjectSnapshot } from "../app-types";
 import { hostErrorMessage, toMessage } from "../app-utils";
 import { mentionsAny } from "../platform/ipc-error-phrases";
 import { useOpenFolderConfirm } from "./use-open-folder-confirm";
@@ -23,7 +23,9 @@ import { requestBibliographyIndex, type useProjectLibrary } from "./use-project-
 import type { ProjectState } from "./use-project-state";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { markGetStartedStep, TUTORIAL_VENUE } from "../onboarding/get-started-progress";
-import { loadWindowProjectGroup, windowProjects } from "./window-projects";
+import { windowProjects } from "./window-projects";
+import { useInitialProject, type InitialProject } from "./use-initial-project";
+import { askShellEscape } from "./shell-escape-question";
 import { useProjectTabTransfer } from "./project-tab-transfer";
 import { NEW_WINDOW_FAILURE_PREFIX, OPEN_IN_ANOTHER_WINDOW, type OpenedProjectWindow } from "./project-window-replies";
 
@@ -202,6 +204,11 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     setProject(snapshot);
     const ownsProject = captureProjectScope();
     rememberProject(snapshot);
+    askShellEscape(snapshot, (manifest) => {
+      if (projectRef.current?.root !== snapshot.root) return;
+      setProject((current) => current && { ...current, manifest });
+      void depsRef.current.build.runBuild(true, { requested: true });
+    });
     setProjectMenuOpen(false);
     depsRef.current.resetProjectUi();
     resetForProject(snapshot.root);
@@ -439,9 +446,8 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   // last wins — since startProjectTransition became async, the recent-project
   // reopen could land after the backend's choice and silently clobber it.
   const [initialProjectProbe] = useState(() => {
-    type Result = "project" | "empty" | "closed" | "failed";
-    let resolve!: (result: Result) => void;
-    const promise = new Promise<Result>((r) => { resolve = r; });
+    let resolve!: (result: InitialProject) => void;
+    const promise = new Promise<InitialProject>((r) => { resolve = r; });
     return { promise, resolve };
   });
   const didRouteStartupRef = useRef(false);
@@ -499,41 +505,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     openInThisWindow,
   });
 
-  useEffect(() => {
-    let active = true;
-    // Boot once. Depending on `enterProject` re-ran this whenever that callback
-    // identity churned (after every build/load), which cleared the PDF and
-    // restarted compile → endless “Rendering PDF…”.
-    const savedTabs = loadWindowProjectGroup();
-    void invoke<ProjectSnapshot | null>("initial_project")
-      .then(async (snapshot) => {
-        const group = await savedTabs;
-        if (!snapshot) {
-          const pending = await invoke<PendingOpenConfirmation | null>("take_pending_open_confirmation")
-            .catch(() => null);
-          if (pending) {
-            initialProjectProbe.resolve("closed");
-            if (active) setPendingOpenConfirm(pending);
-            return;
-          }
-        }
-        initialProjectProbe.resolve(snapshot ? "project" : group?.activeRoot === null ? "closed" : "empty");
-        if (!active || !snapshot) return;
-        if (group?.activeRoot === snapshot.root) windowProjects.restore(group.projects);
-        await enterProjectRef.current(snapshot);
-        // The website's demo opens on the tutorial: its visitors start with the checklist.
-        if (import.meta.env.LATTICE_WEB_DEMO && active) depsRef.current.showGetStarted();
-      })
-      .catch((reason) => {
-        initialProjectProbe.resolve("failed");
-        if (active) showError(toMessage(reason));
-      });
-    return () => {
-      active = false;
-    };
-    // All three are stable (a useState value and refs) — listed to satisfy the
-    // lint without changing the boot-once behavior.
-  }, [depsRef, enterProjectRef, initialProjectProbe, setPendingOpenConfirm]);
+  useInitialProject({ probe: initialProjectProbe, enterProjectRef, depsRef, setPendingOpenConfirm });
 
   const importOverleafZip = useCallback(async () => {
     const zipPath = await open({
