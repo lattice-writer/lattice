@@ -36,6 +36,7 @@ import { Textarea } from "../../../../components/ui/textarea";
 import { AnnotationForm } from "../../../comments/annotation-form";
 import type { AnnotationIntent, NoteProgress } from "../../../comments/editor-comment-data";
 import { commentDraft, setCommentDraft } from "../source-overlays";
+import { drawnBlock, drawnBox } from "../block-notes";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import type { SourceMap } from "../source-map";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
@@ -255,9 +256,33 @@ function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
   const { from, to } = doc.resolve(range.from).sameParent(doc.resolve(range.to))
     ? { from: exactFrom, to: exactTo }
     : wholeLines(map, range, exactFrom, exactTo);
-  const quote = map.text.slice(from, to);
+  // A display formula's own lines end with the line ending and the blank lines after it, which are not the formula.
+  const block = doc.nodeAt(range.from);
+  const formula = block?.type.name === "latticeMathBlock" && range.to === range.from + block.nodeSize;
+  const end = formula ? from + map.text.slice(from, to).replace(/[\r\n]+$/, "").length : to;
+  const quote = map.text.slice(from, end);
   if (draft && quote !== draft.quote) return { error: "changed" as const };
-  return { from, to, quote };
+  return { from, to: end, quote };
+}
+
+/**
+ * Where the composer opens: under a picture or a block taken whole, else
+ * under the line its passage starts on. A drawn block has no text on the
+ * page to measure: its positions give the window's corner.
+ */
+function composerAnchor(editor: Editor): { box: DOMRect; placement: "bottom" | "bottom-start" } {
+  const { selection, doc } = editor.state;
+  const range = commentDraft(editor.state);
+  const at = (range && drawnBlock(doc, range.from, range.to)?.from) ?? (selection instanceof NodeSelection ? selection.from : null);
+  const element = at == null ? null : editor.view.nodeDOM(at);
+  if (element instanceof Element) {
+    const box = drawnBox(element).getBoundingClientRect();
+    // Under a block taller than half the window the composer would be out of sight: it stays over the block's lower part.
+    const bottom = box.height > window.innerHeight / 2 ? Math.min(box.bottom, window.innerHeight / 2) : box.bottom;
+    return { box: new DOMRect(box.left, box.top, box.width, Math.max(bottom - box.top, 0)), placement: "bottom-start" };
+  }
+  const line = editor.view.coordsAtPos(range?.from ?? selection.from);
+  return { box: new DOMRect(line.left, line.top, 1, line.bottom - line.top), placement: "bottom" };
 }
 
 /**
@@ -349,9 +374,8 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
 
   useLayoutEffect(() => {
     if (!dialog || !draft) return;
-    const range = commentDraft(editor.state);
-    const at = editor.view.coordsAtPos(range?.from ?? editor.state.selection.from);
-    place(dialog, { getBoundingClientRect: () => new DOMRect(at.left, at.top, 1, at.bottom - at.top) }, "bottom");
+    const { box, placement } = composerAnchor(editor);
+    place(dialog, { getBoundingClientRect: () => box }, placement);
   }, [dialog, draft, editor]);
 
   const close = (refocus: boolean) => {

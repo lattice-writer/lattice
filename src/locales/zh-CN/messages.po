@@ -2492,6 +2492,7 @@ msgstr "角"
 #: src/canvas/markdown-source-toolbar.tsx
 #: src/canvas/visual-selection-toolbar.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 #: src/pdf/pdf-annotations.tsx
@@ -4668,6 +4669,7 @@ msgid "Commands such as \\usepackage only work before {BEGIN_DOCUMENT}. Move thi
 msgstr "\\usepackage 这类命令只能写在 {BEGIN_DOCUMENT} 之前。把这一行移到导言区。"
 
 #: src/editor/comments/comment-card.tsx
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 msgid "Comment"

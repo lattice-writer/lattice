@@ -130,7 +130,7 @@ function refreshOverlays(host: Host) {
   };
   const local = props.localReview?.changes.length ? props.localReview : null;
   const empty = !inputs.cursors.length && !inputs.comments.length && !inputs.changes.length && !inputs.labels && !local;
-  if (empty && !editor.view.dom.querySelector("[data-source-line], [data-lx-comment], [data-lx-change], .lx-md-peer-caret")) return;
+  if (empty && !editor.view.dom.querySelector("[data-source-line], [data-lx-comment], [data-lx-comment-block], [data-lx-change], .lx-md-peer-caret")) return;
   const map = empty ? null : sourceMapOf(host);
   editor.view.dispatch(setOverlays(editor.state.tr, buildOverlays(editor.state.doc, map, inputs), buildLocalOverlays(editor.state.doc, map, local)));
 }

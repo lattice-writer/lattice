@@ -4,8 +4,9 @@
  */
 import { useEffect, useEffectEvent } from "react";
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
+import { drawnBox } from "../block-notes";
 
-export function place(element: HTMLElement, anchor: { getBoundingClientRect: () => DOMRect }, placement: "top" | "bottom" = "top") {
+export function place(element: HTMLElement, anchor: { getBoundingClientRect: () => DOMRect }, placement: "top" | "bottom" | "bottom-start" = "top") {
   void computePosition(anchor, element, {
     placement,
     strategy: "fixed",
@@ -73,8 +74,8 @@ export const layerOf = (surface: HTMLElement) => surface.closest<HTMLElement>(".
  */
 export function passageBox(surface: HTMLElement, id: string): DOMRect | null {
   const key = CSS.escape(id);
-  const rects = [...layerOf(surface).querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin~="${key}"]`)]
-    .map((piece) => piece.getBoundingClientRect())
+  const rects = [...layerOf(surface).querySelectorAll(`[data-lx-comment="${key}"], [data-lx-comment-pin~="${key}"], [data-lx-comment-block~="${key}"]`)]
+    .map((piece) => (piece.hasAttribute("data-lx-comment-block") ? drawnBox(piece) : piece).getBoundingClientRect())
     // A piece with no box is not laid out; its zero rect would stretch the box to the window's corner.
     .filter((rect) => rect.width > 0 || rect.height > 0);
   return rects.length ? around(rects) : null;

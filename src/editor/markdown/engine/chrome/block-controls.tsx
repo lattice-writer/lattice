@@ -35,6 +35,9 @@ import { rowKind, targetAt, type Target } from "./block-targets";
 import { beginItemDrag, isItemDragging } from "./item-drag";
 import { drafting } from "../draft-lock";
 
+/** What puts a numbered pin beside a block: a note's passage in it, or its own frame. */
+const PINNED = "[data-lx-comment-pin], [data-lx-comment-block]";
+
 export const BlockMoveKeymap = Extension.create({
   name: "latticeBlockMoves",
   addKeyboardShortcuts: () => ({
@@ -214,7 +217,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   }, [editor]);
 
   if (!layer) return null;
-  const blockMenu = menu && <BlockMenu editor={editor} position={menu.position} anchor={menu.anchor} container={layer} onClose={() => setMenu(null)} />;
+  const blockMenu = menu && <BlockMenu editor={editor} position={menu.position} anchor={menu.anchor} container={layer} host={host} onClose={() => setMenu(null)} />;
   if (!target || !target.element.isConnected || !target.column.isConnected || drafting(editor.state)) return blockMenu;
   const origin = layer.getBoundingClientRect();
   const row = target.row?.element.isConnected ? target.row : undefined;
@@ -275,7 +278,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <Focus aria-hidden="true" />
       </button>
     )}
-    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} data-column={target.inColumns ? "" : undefined} data-pinned={target.element.querySelector("[data-lx-comment-pin]") ? "" : undefined} style={place} contentEditable={false}>
+    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} data-column={target.inColumns ? "" : undefined} data-pinned={target.element.matches(PINNED) || target.element.querySelector(PINNED) ? "" : undefined} style={place} contentEditable={false}>
       <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below (${altKey}-click: above)`} onMouseDown={(event) => event.preventDefault()} onClick={(event) => addBlock(editor, target.position, event.altKey, host.props().onRequestViewportLock)}>
         <Plus aria-hidden="true" />
       </button>

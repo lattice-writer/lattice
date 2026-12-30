@@ -1854,13 +1854,16 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,172
   Markdown. It has no Undo.
 - The block-type menu has 12 entries (including Text, Heading 1–6 and Task list), with 3
   separators and a check on the active entry.
-- The toolbar hides on blur.
+- The toolbar hides on blur, so also while a grip's menu has the focus. That menu (R-CHR-5)
+  therefore offers Comment (Annotate, where the host writes notes) as its first entry, for every
+  block and list row, and opens the composer once it has closed.
 - In a read-only document only "Comment" is offered.
 - A whole block selected by its grip (R-CHR-5) shows the same toolbar, reduced to what applies to
   the whole block: a text block (a paragraph, heading, quote or list and its items) offers the
   block-type selector, every text style, Comment and View in source, never a link, footnote or
   inline-math conversion; a block that is not text (code, a table, a formula) offers only Comment
-  and View in source, and nothing when neither applies. Choosing a block type or a text style acts
+  and View in source, and nothing when neither applies. A paragraph that holds only pictures is not
+  text: it offers only Comment and View in source. Choosing a block type or a text style acts
   on the whole block's text; the selection then covers everything the change produced: the single
   resulting block, still a NodeSelection, when it stayed one block (or was joined into another),
   and a text selection over all of it when it dissolved into several sibling blocks.
@@ -2021,12 +2024,16 @@ same with \r\n → same substring semantics in CRLF offsets
 select all → (0, text.length), quote = entire text; no publication
 ```
 
+A display formula taken as a block is quoted without the line ending and blank lines after it.
+
 **R-SRC-6: Comment composer.** The "Comment" action opens "Add comment" showing the quote. The
 selection stays highlighted while composing. If the document changes while composing, the range is
 remapped (inserting "New " at the start shifts `(0,5)` to `(4,9)`). Cancel and Escape leave nothing
 behind. Two failure messages exist: "Cannot precisely locate this selection in Markdown source.
 Switch to Source view to add a comment." and "The selected text changed. Select it again before
 commenting."
+The composer opens under the passage's first line; for a block that is drawn (R-SRC-7), under the
+box the block paints, never at the window's corner.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:786`; `src/locales/en/messages.po`.
 
 **R-SRC-7: Comment display.** Unresolved comments highlight exactly their quoted text; resolved
@@ -2035,6 +2042,15 @@ over the whole passage with its pin. Opened by hovering, it stays where it is wh
 anywhere on the passage, and open while the pointer crosses the gap to it; it closes once the
 pointer is outside the box around the passage and the tooltip, or leaves the page. Escape, scroll,
 click and unmount close it. A click opens the thread.
+
+A passage that takes in a whole drawn block is framed instead of highlighted, with nothing laid
+over its colours: a picture, a paragraph of pictures alone, a block of HTML (an embedded page, a row
+of pictures or pages, hand-written HTML), a Mermaid diagram and a display formula. The frame is a 2px
+ring in the note's status colour, 4px outside what the block paints. The number stands in the margin
+beside the block's top, and the block's controls stand left of it. Only the number opens the card:
+the pointer on the block shows none, and a click on it does what it did without a note (a picture
+zooms, a page takes the pointer). A selected block keeps the selection's blue. Text, tables, code and
+callouts are marked as before.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:673`;
 `src/editor/markdown/engine/lattice-visual-review-marks.test.tsx:138 "keeps an annotation's card while the pointer crosses the gap from the passage to it, and closes it off that way"`.
 

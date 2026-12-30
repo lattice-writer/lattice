@@ -63,6 +63,25 @@
 .lx-md-editor .lx-md-surface .lx-md-comment.is-annotation { padding-block: 0.1em; }
 .lx-md-editor .lx-md-surface .lx-md-comment.is-active { --lx-md-comment-ring: 0 0 0 1px var(--highlight-match-current-border); }
 
+/* A block drawn as a picture (block-notes.ts) takes a ring round what is
+   drawn: a tint would lie over the picture. */
+.lx-md-comment-block { --comment-mark-ink: var(--annotation-ink); }
+.lx-md-comment-block[data-annotation-status="proposed"] { --comment-mark-ink: var(--annotation-proposed-ink); }
+.lx-md-comment-block[data-annotation-status="asked"] { --comment-mark-ink: var(--annotation-asked-ink); }
+.lx-md-editor .lx-md-surface .lx-md-comment-block.node-image .lx-md-image-frame,
+.lx-md-editor .lx-md-surface .lx-md-comment-block :is(.lx-md-fit-box, .lx-md-lone-picture .lx-md-image-frame),
+.lx-md-editor .lx-md-surface .lx-md-comment-block:not(.node-image, :has(.lx-md-fit-box, .lx-md-lone-picture)) {
+  outline: 2px solid color-mix(in srgb, var(--comment-mark-ink) 70%, transparent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+/* The thread open in the panel: its ring is drawn solid. */
+.lx-md-editor .lx-md-surface .lx-md-comment-block.is-active.node-image .lx-md-image-frame,
+.lx-md-editor .lx-md-surface .lx-md-comment-block.is-active :is(.lx-md-fit-box, .lx-md-lone-picture .lx-md-image-frame),
+.lx-md-editor .lx-md-surface .lx-md-comment-block.is-active:not(.node-image, :has(.lx-md-fit-box, .lx-md-lone-picture)) {
+  outline-color: var(--comment-mark-ink);
+}
+
 /* --- On the PDF ----------------------------------------------------------- */
 .pdf-annotation-mark { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 /* One band per line, the height of the line's type, its rule along the

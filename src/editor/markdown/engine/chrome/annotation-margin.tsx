@@ -6,23 +6,27 @@
  * They are drawn in the editor's layer, not in the document: a pin before its
  * passage would push the words along, and one drawn inside a table or a code
  * block would be clipped by it. The document holds only an empty anchor where
- * each passage starts (source-overlays.ts).
+ * each passage starts, or marks the block drawn in its place
+ * (source-overlays.ts).
  */
 import { useEffect, useReducer } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import type { AnnotationStatus } from "../../../comments/editor-comment-data";
+import { drawnBox } from "../block-notes";
 
 type Pin = { ids: string[]; number: string; status: AnnotationStatus; top: number; left: number; rtl: boolean };
 
 /** The pin's distance from the text; a list's stands clear of the focus icon left of its bullets (list-zoom.ts). */
 const PIN_GAP = 6;
 const LIST_PIN_GAP = 22;
+/** A framed block's pin hangs by its top edge: this far down is the middle of a line of text set there. */
+const BLOCK_PIN_CENTER = 11;
 
 function measure(surface: HTMLElement, layer: HTMLElement): Pin[] {
   const origin = layer.getBoundingClientRect();
   const pins: Pin[] = [];
-  for (const anchor of surface.querySelectorAll<HTMLElement>("[data-lx-comment-pin]")) {
+  for (const anchor of surface.querySelectorAll<HTMLElement>("[data-lx-comment-pin], [data-lx-comment-block]")) {
     const column = anchor.closest<HTMLElement>(".lx-md-column") ?? surface;
     const style = getComputedStyle(anchor);
     const rtl = style.direction === "rtl";
@@ -30,13 +34,14 @@ function measure(surface: HTMLElement, layer: HTMLElement): Pin[] {
     const padding = getComputedStyle(column);
     const edge = rtl ? box.right - parseFloat(padding.paddingRight || "0") : box.left + parseFloat(padding.paddingLeft || "0");
     const gap = anchor.closest("ul, ol") ? LIST_PIN_GAP : PIN_GAP;
-    const line = anchor.getBoundingClientRect();
-    const top = Math.round(line.top + line.height / 2 - origin.top);
+    const { lxCommentBlock: block, lxCommentPin: passage, annotationNumber: number, annotationStatus: status } = anchor.dataset;
+    const line = block ? drawnBox(anchor).getBoundingClientRect() : anchor.getBoundingClientRect();
+    const top = Math.round(line.top + (block ? BLOCK_PIN_CENTER : line.height / 2) - origin.top);
     const left = Math.round(edge + (rtl ? gap : -gap) - origin.left);
-    const { lxCommentPin: id, annotationNumber: number, annotationStatus: status } = anchor.dataset;
+    const ids = (block ?? passage)!.split(" ");
     const same = pins.find((pin) => pin.left === left && Math.abs(pin.top - top) <= line.height / 2);
-    if (same) same.ids.push(id!);
-    else pins.push({ ids: [id!], number: number!, status: status as AnnotationStatus, top, left, rtl });
+    if (same) same.ids.push(...ids);
+    else pins.push({ ids, number: number!, status: status as AnnotationStatus, top, left, rtl });
   }
   return pins;
 }

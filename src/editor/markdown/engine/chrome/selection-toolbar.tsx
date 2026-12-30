@@ -39,6 +39,7 @@ import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 import { BlockTypeMenu, ToolbarButton, ToolbarDivider } from "./selection-toolbar-parts";
 import { TOOLBAR_BLOCK_TYPES, TOOLBAR_MARKS } from "./selection-toolbar-items";
 import { drafting } from "../draft-lock";
+import { picturesOnly } from "../block-notes";
 
 type BlockCommand = { active: (editor: Editor) => boolean; apply: (editor: Editor) => void };
 
@@ -114,7 +115,7 @@ function blocksOf(editor: Editor): ProseNode[] | null {
 
 /** Whether the block's text can take a style: not code, a table, a formula or an image. */
 function takesTextStyle(node: ProseNode): boolean {
-  return TEXT_CONTAINERS.has(node.type.name) || (node.isTextblock && !node.type.spec.code);
+  return TEXT_CONTAINERS.has(node.type.name) || (node.isTextblock && !node.type.spec.code && !picturesOnly(node));
 }
 
 /** What the toolbar offers: a text range everything, selected blocks what applies to all of them ("text" or "other"). */

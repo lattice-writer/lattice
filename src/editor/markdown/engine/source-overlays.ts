@@ -22,6 +22,7 @@ import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
 import { annotationStatus, resolveCommentAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
 import type { SourceMap } from "./source-map";
+import { drawnBlock } from "./block-notes";
 import { localId, placeLocalChanges, textHash, type LocalReview } from "./local-changes";
 import { t as tGlobal } from "@lingui/core/macro";
 
@@ -113,6 +114,8 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
+  // One decoration to a block: a second one's attributes would replace the first's.
+  const framed = new Map<number, { to: number; comments: EditorComment[] }>();
   for (const comment of inputs.comments) {
     if (comment.resolved) continue;
     const anchor = resolveCommentAnchor(map.text, comment);
@@ -124,6 +127,13 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     // Overleaf thread is marked in its author's colour (commentMarkStyle).
     const number = comment.number ?? 0;
     const status = number > 0 ? annotationStatus(comment) : null;
+    const block = status ? drawnBlock(doc, from, to) : null;
+    if (block) {
+      const notes = framed.get(block.from) ?? { to: block.to, comments: [] };
+      notes.comments.push(comment);
+      framed.set(block.from, notes);
+      continue;
+    }
     const classes = ["lx-md-comment"];
     if (status) classes.push("is-annotation");
     if (comment.id === inputs.activeComment) classes.push("is-active");
@@ -143,6 +153,17 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
         key: `pin:${comment.id}:${number}:${status}`,
       }));
     }
+  }
+  for (const [from, { to, comments }] of framed) {
+    const first = comments[0]!;
+    decorations.push(Decoration.node(from, to, {
+      class: comments.some((comment) => comment.id === inputs.activeComment) ? "lx-md-comment-block is-active" : "lx-md-comment-block",
+      // Not data-lx-comment: the pointer over the picture opens no card, its number does.
+      "data-lx-comment-block": comments.map((comment) => comment.id).join(" "),
+      "data-annotation-number": String(first.number),
+      "data-annotation-status": annotationStatus(first),
+      style: commentMarkStyle(first),
+    }));
   }
   const removedAt = new Set(inputs.changes.filter((change) => change.deletion).map((change) => change.position));
   const insertedAt = new Set(inputs.changes.filter((change) => !change.deletion).map((change) => change.position));

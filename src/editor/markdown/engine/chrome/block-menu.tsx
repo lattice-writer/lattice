@@ -1,12 +1,13 @@
 /**
  * The menu a click on a grip opens (block-controls.tsx), for the block or item
- * the click selected: duplicate it, turn it into another type, select the list
+ * the click selected: note on it, duplicate it, turn it into another type, select the list
  * around it, delete it.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { useReducer, useRef } from "react";
 import { useLingui } from "@lingui/react/macro";
+import { MessageSquareText } from "lucide-react";
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
@@ -17,6 +18,8 @@ import { emptiedRange, isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { TOOLBAR_BLOCK_TYPES } from "./selection-toolbar-items";
 import { turnBlockInto } from "./selection-toolbar";
+import { requestComment } from "./review-chrome";
+import type { ChromeHost } from "./chrome-host";
 
 /** The list of types replaces the focused item, and nothing else in a non-modal menu takes the focus. */
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
@@ -58,8 +61,9 @@ function changesType(node: PmNode): boolean {
   return isItem(node) || isList(node) || ["heading", "blockquote", "codeBlock"].includes(node.type.name);
 }
 
-export function BlockMenu({ editor, position, anchor, container, onClose }: {
+export function BlockMenu({ editor, position, anchor, container, host, onClose }: {
   editor: Editor;
+  host: ChromeHost;
   position: number;
   /** Where in the controls' layer the menu hangs: the grip that was clicked. */
   anchor: { left: number; top: number };
@@ -69,6 +73,7 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
   const { t, i18n } = useLingui();
   const [types, showTypes] = useReducer(() => true, false);
   const pressedText = useRef(false);
+  const annotating = useRef(false);
   const node = editor.state.doc.nodeAt(position);
   const list = listAround(editor.state.doc, position);
   if (!node) return null;
@@ -100,7 +105,10 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!editor.isDestroyed && !pressedText.current) editor.view.focus();
+          if (editor.isDestroyed || pressedText.current) return;
+          // Asked for once the menu is gone, or its closing would take the focus from the composer's field.
+          if (annotating.current) requestComment(host);
+          else editor.view.focus();
         }}
       >
         {types
@@ -109,6 +117,14 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
           ))
           : (
             <>
+              {host.props().onCreateComment && (
+                <>
+                  <DropdownMenuItem onSelect={() => { annotating.current = true; }}>
+                    <MessageSquareText size={14} aria-hidden="true" />{host.props().annotationComposer ? t`Annotate` : t`Comment`}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               {!isFrontmatter(node) && <DropdownMenuItem onSelect={() => dispatchBlocks(editor, (state) => duplicateRun(state, runAt(state, position)))}>{t`Duplicate`}</DropdownMenuItem>}
               {changesType(node) && (
                 <DropdownMenuItem

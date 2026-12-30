@@ -290,6 +290,8 @@ function alignBlock(node: PmNode, source: string): Segment[] {
     const visible = colorSourceOffsets(source);
     return visible.restore(alignContent(node, visible.text));
   }
+  // A display formula is a leaf: it has no pieces to align, only its two ends.
+  if (node.type.name === "latticeMathBlock") return [{ pmFrom: 0, pmTo: node.nodeSize, from: 0, to: source.trimEnd().length, exact: false }];
   return alignContent(node, source);
 }
 
@@ -344,7 +346,19 @@ function alignContent(node: PmNode, source: string): Segment[] {
       }
       if (child.isLeaf || child.isAtom) {
         const piece = leafSource(child);
-        if (piece != null) find(piece, pos, pos + child.nodeSize, false);
+        // A block's lines carry their container's prefix in the file, not in its own source.
+        if (piece != null && child.isBlock) {
+          let from = -1;
+          let to = cursor;
+          for (const line of piece.trimEnd().split("\n").map((each) => each.trim())) {
+            const at = source.indexOf(line, to);
+            if (at < 0) return;
+            if (from < 0) from = at;
+            to = at + line.length;
+          }
+          segments.push({ pmFrom: pos, pmTo: pos + child.nodeSize, from, to, exact: false });
+          cursor = to;
+        } else if (piece != null) find(piece, pos, pos + child.nodeSize, false);
         return;
       }
       // A nested block: its own syntax comes first.
