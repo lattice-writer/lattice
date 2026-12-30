@@ -611,6 +611,14 @@
       ],
       "reason": "Linux: failed on both tries in the whole-scenario dispatch on main (run 51822321121, 16d6a0d4e); observed {\"moved\":true,\"front\":\"dest/mv-a.tex\",\"notice\":\"▶ Build: #b0e917\"}. A test cause: the app logged \"Could not move it\" and the tab followed, then the automatic build of the moved file added a newer app-log entry, and the step reads only the newest one",
       "followup": "pre-release"
+    },
+    {
+      "step": "a block's grip menu has Annotate first, and its note is saved with the block's Markdown as the quote",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: on main cb36f3abd it failed in the pre-release gate on the Mac mini and again on its module's rerun, for both blocks, each time reading no quote. A test cause: the step reads the saved notes under \"comments\", while the app writes them under \"annotations\". With only that reading corrected, the whole module passed on the same commit, each note holding its block's Markdown. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
