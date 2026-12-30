@@ -144,7 +144,7 @@ impl Converter {
                     let parent = element.parent().and_then(ElementRef::wrap);
                     let id =
                         parent.and_then(|p| p.descendent_elements().find_map(|e| e.attr("id")));
-                    out.push(self.interactive(id));
+                    out.push(self.interactive(id, None));
                 }
             }
             "video" | "iframe" => {
@@ -242,13 +242,18 @@ impl Converter {
     }
 
     /// A figure its scripts draw: the page is linked in its place.
-    fn interactive(&self, id: Option<&str>) -> String {
+    fn interactive(&self, id: Option<&str>, figure: Option<ElementRef>) -> String {
         let mut url = self.base.clone();
         url.set_fragment(id);
-        match self.url(url.as_str()) {
-            Some(url) => format!("[Interactive figure on the web page]({url})"),
-            None => String::new(),
-        }
+        let Some(url) = self.url(url.as_str()) else {
+            return String::new();
+        };
+        let nth = figure
+            .and_then(|f| self.all_figures.iter().position(|other| *other == f.id()))
+            .map(|index| (index, self.all_figures.len()));
+        let line = format!("[{}]({url})", super::DRAWN_FIGURE);
+        self.drawn.borrow_mut().push(super::DrawnFigure { url, nth });
+        line
     }
 
     fn figure(&self, figure: ElementRef, out: &mut Vec<String>) {
@@ -289,7 +294,7 @@ impl Converter {
                 captions.push(element);
             }
         }
-        out.push(self.interactive(figure.attr("id")));
+        out.push(self.interactive(figure.attr("id"), Some(figure)));
         for caption in captions {
             out.extend(self.caption(caption));
         }

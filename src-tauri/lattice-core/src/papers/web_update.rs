@@ -15,6 +15,7 @@ use super::bundle_assets::validate_paper_bundle;
 use super::web_bundle::{capture, write_assets, Capture, Had, Web, WEB_CONVERTER};
 use super::web_drift::same_article;
 use super::web_pictures::{self, has_web_pictures, Kept};
+use super::web_stills::forget_web_stills;
 use super::{check_cancelled, is_web_url};
 use crate::project;
 use crate::util::{err, sha256_hex};
@@ -44,7 +45,7 @@ fn bundle_dir(root: &Path, id: &str) -> Option<PathBuf> {
     project::safe_path(root, &format!(".research/papers/{id}")).ok()
 }
 
-fn stored(root: &Path, id: &str) -> Option<(PathBuf, PaperMetadata)> {
+pub(super) fn stored(root: &Path, id: &str) -> Option<(PathBuf, PaperMetadata)> {
     let dir = bundle_dir(root, id)?;
     let metadata = PaperMetadata::read(&dir)?;
     let page = metadata.source == "web" && is_web_url(&metadata.source_url);
@@ -88,7 +89,7 @@ fn write_tried(root: &Path, record: &BTreeMap<String, String>) {
 
 /// Whether nothing of the writer's is in the stored text: it is as it was
 /// saved and no annotation is on it. Anything unreadable counts as theirs.
-fn is_untouched(root: &Path, id: &str, dir: &Path, metadata: &PaperMetadata) -> bool {
+pub(super) fn is_untouched(root: &Path, id: &str, dir: &Path, metadata: &PaperMetadata) -> bool {
     let unedited = !metadata.paper_sha256.is_empty()
         && fs::read(dir.join("paper.md"))
             .is_ok_and(|bytes| sha256_hex(bytes) == metadata.paper_sha256);
@@ -336,7 +337,7 @@ fn write_pictures(
     })
 }
 
-fn copy_files(from: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn copy_files(from: &Path, to: &Path) -> Result<(), String> {
     for entry in fs::read_dir(from).map_err(err)? {
         let entry = entry.map_err(err)?;
         let kind = entry.file_type().map_err(err)?;
@@ -369,6 +370,7 @@ pub(super) fn refetch_with(
     check_cancelled(cancel)?;
     replace(root, id, &dir, &metadata, &captured)?;
     record_tried(root, id);
+    forget_web_stills(root, id);
     Ok(bundle_result(id, &dir, false))
 }
 

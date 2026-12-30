@@ -52,6 +52,8 @@ mod native;
 #[path = "native_linux.rs"]
 mod native;
 mod notices;
+#[cfg(target_os = "macos")]
+mod offscreen_web;
 mod open_request;
 mod opener;
 mod outline;
@@ -85,6 +87,8 @@ mod terminal;
 mod titlebar;
 mod typst;
 mod updater;
+#[cfg(target_os = "macos")]
+mod web_stills;
 mod welcome;
 mod window_material;
 mod window_place;

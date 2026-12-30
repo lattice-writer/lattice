@@ -119,6 +119,8 @@ pub enum PapersEvent {
     /// Remove a paper's entry: the window saves what its editors hold
     /// first, then hands it back to `remove_saved`.
     Remove(Box<PaperSummary>),
+    /// The library was read again: a download, an import or a removal ends so.
+    Listed,
     /// A removal may have rewritten the manuscript's files.
     Removed,
     /// Refresh entry rewrote the bibliography.
@@ -571,6 +573,7 @@ impl PapersPanel {
                         this.papers = papers;
                         this.list_revision += 1;
                         this.load = Load::Ready;
+                        cx.emit(PapersEvent::Listed);
                     }
                     Err(error) => this.load = Load::Failed(error),
                 }

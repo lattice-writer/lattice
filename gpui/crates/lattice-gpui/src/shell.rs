@@ -211,6 +211,8 @@ pub struct Shell {
     panel_dragging: bool,
     file_tree: Entity<FileTreePanel>,
     papers: Entity<PapersPanel>,
+    #[cfg(target_os = "macos")]
+    web_stills: papers::web_stills::Stills,
     /// The Agent and its Git workspace (`agent_flow`).
     pub(crate) agent: agent_flow::AgentWindow,
     pdf: Entity<PdfPanel>,
@@ -499,6 +501,8 @@ impl Shell {
             panel_dragging: false,
             file_tree,
             papers,
+            #[cfg(target_os = "macos")]
+            web_stills: Default::default(),
             agent,
             pdf,
             live_preview,

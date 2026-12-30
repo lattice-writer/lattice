@@ -31,6 +31,8 @@ mod reader;
 mod rows;
 #[cfg(target_os = "macos")]
 mod selection_actions;
+#[cfg(target_os = "macos")]
+mod web_stills;
 
 const BUNDLE: &str = ".research/papers/1706.03762";
 const ENTRY: &str = "\n@article{vaswani2017attention,\n  title = {Attention Is All You Need},\n  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},\n  journal = {NeurIPS},\n  year = {2017},\n  eprint = {1706.03762}\n}\n";
@@ -51,6 +53,8 @@ impl Run {
         // above the list, moving the rows between a measure and its click.
         #[cfg(target_os = "macos")]
         self.paper_rows(cx, steps, root).await?;
+        #[cfg(target_os = "macos")]
+        self.papers_web_stills(cx, steps).await?;
         std::fs::write(&bibliography, "")?;
         let first = self.first_paper(cx, steps, &papers).await;
         std::fs::create_dir_all(root.join(BUNDLE))?;

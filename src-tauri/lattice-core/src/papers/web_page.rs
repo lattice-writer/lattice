@@ -56,6 +56,21 @@ pub(super) struct WebPage {
     pub(super) title: Option<String>,
     pub(super) body: String,
     pub(super) assets: Vec<Asset>,
+    /// One per link written in a script-drawn figure's place, in order.
+    pub(super) figures: Vec<DrawnFigure>,
+}
+
+/// The words of that link, which `web_stills` finds in a stored page.
+pub(super) const DRAWN_FIGURE: &str = "Interactive figure on the web page";
+
+/// Where a figure the page's scripts draw is on the page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct DrawnFigure {
+    /// The address the link names; its fragment is the element's id.
+    pub(super) url: String,
+    /// The element's place among the page's `figure` elements, and how many
+    /// there are: all that names one without an id.
+    pub(super) nth: Option<(usize, usize)>,
 }
 
 /// Fewer letters and digits than this is a shell page, a bot wall or a page
@@ -214,6 +229,9 @@ struct Converter {
     captioning: Cell<bool>,
     note_depth: Cell<usize>,
     assets: RefCell<Vec<Asset>>,
+    /// The page's `figure` elements in document order.
+    all_figures: Vec<NodeId>,
+    drawn: RefCell<Vec<DrawnFigure>>,
 }
 
 /// `html`, as fetched from `url`, as Markdown; `bibliography` is the text of
@@ -266,6 +284,13 @@ fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
         captioning: Cell::new(false),
         note_depth: Cell::new(0),
         assets: RefCell::default(),
+        all_figures: document
+            .root_element()
+            .descendent_elements()
+            .filter(|e| e.value().name() == "figure")
+            .map(|e| e.id())
+            .collect(),
+        drawn: RefCell::default(),
     };
     converter.prepare(&document, &article.roots);
     converter.drop_note_lists(&document);
@@ -292,5 +317,10 @@ fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
     let mut body = regex!(r"[ \t]+\n").replace_all(&out.join("\n\n"), "\n").into_owned();
     body.push('\n');
     let body = converter.fill_references(&body);
-    Some(WebPage { title: page_title(&document), body, assets: converter.assets.into_inner() })
+    Some(WebPage {
+        title: page_title(&document),
+        body,
+        assets: converter.assets.into_inner(),
+        figures: converter.drawn.into_inner(),
+    })
 }

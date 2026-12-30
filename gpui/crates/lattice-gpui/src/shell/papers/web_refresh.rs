@@ -83,24 +83,32 @@ impl Shell {
     /// Writes on this thread, so no edit can begin between the look at the
     /// editors and the write.
     fn apply_web_update(&mut self, root: &Path, update: WebUpdate, cx: &mut Context<Self>) {
-        let path = root.join(update.paper_path());
-        let editors = self.open_editors();
-        let held = editors.iter().any(|editor| {
-            let editor = editor.read(cx);
-            editor.path() == path && editor.is_dirty(cx)
-        });
-        if held || lattice_editor::draft::locked_files(cx).contains(&path) {
+        if self.holds_edits(&root.join(update.paper_path()), cx) {
             return;
         }
         match update.apply(root) {
-            Ok(true) => {
-                for editor in editors {
-                    editor.update(cx, |editor, cx| editor.check_disk(cx));
-                }
-                self.papers.update(cx, |papers, cx| papers.reload(cx));
-            }
+            Ok(true) => self.reread_stored_pages(cx),
             Ok(false) => {}
             Err(error) => log::warn!("could not update a stored webpage: {error}"),
         }
+    }
+
+    /// Whether writing `path` would lose edits an editor or a draft holds.
+    pub(super) fn holds_edits(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
+        let held = self.open_editors().iter().any(|editor| {
+            let editor = editor.read(cx);
+            editor.path() == path && editor.is_dirty(cx)
+        });
+        held || lattice_editor::draft::locked_files(cx)
+            .iter()
+            .any(|file| file == path)
+    }
+
+    /// Shows a stored page's new text.
+    pub(super) fn reread_stored_pages(&mut self, cx: &mut Context<Self>) {
+        for editor in self.open_editors() {
+            editor.update(cx, |editor, cx| editor.check_disk(cx));
+        }
+        self.papers.update(cx, |papers, cx| papers.reload(cx));
     }
 }

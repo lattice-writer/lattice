@@ -17,6 +17,8 @@ use super::Shell;
 mod add_reference;
 pub(super) mod prewarm;
 mod web_refresh;
+#[cfg(target_os = "macos")]
+pub(super) mod web_stills;
 mod writes;
 use crate::papers::{
     PapersEvent, PapersPanel,
@@ -76,6 +78,10 @@ impl Shell {
                 self.refresh_entry(root.clone(), key.clone(), cx)
             }
             PapersEvent::Refetch(paper) => self.refetch_web_page((**paper).clone(), cx),
+            PapersEvent::Listed => {
+                #[cfg(target_os = "macos")]
+                self.capture_web_stills(cx);
+            }
             PapersEvent::Removed | PapersEvent::Rewritten => {
                 for editor in self.open_editors() {
                     editor.update(cx, |editor, cx| editor.check_disk(cx));

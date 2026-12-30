@@ -1,0 +1,276 @@
+//! What adding still pictures may change in a stored webpage.
+//!
+//! The rules come from the task of showing script-drawn blog figures: a page
+//! that was edited or annotated is never changed, the pictures are all that is
+//! added to the text, and with no picture (offline, or out of time) every file
+//! stays as it was.
+
+use super::*;
+use crate::papers::bundle::{fetch_web_bundle, web_reference_id, PaperMetadata};
+use crate::papers::test_support::TestProject;
+use crate::papers::web_bundle::Had;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+const URL: &str = "https://goombalab.github.io/blog/2026/compute-efficiency/";
+
+// Of the page at `URL`: its opening paragraphs and its three figures.
+const PROSE: [&str; 4] = [
+    "For months now, I've started to notice that many industry practices for architecture and modeling research have not really percolated into academia.",
+    "There has been a host of very informative tech report releases this fall, and many of the pretraining recipes, notably scaling methodology, were aspects I had picked up during my summer internship.",
+    "Compute efficiency, one metric crucial to scaling progress in industry, has really molded how I think about pretraining and architecture research recently, and I would like to see it more prevalent in academic papers.",
+    "Hopefully by the end of this blog, you will be able to understand how even small-scale research, done right, can predictably lead to large-scale improvements.",
+];
+const FIGURES: [(&str, &str); 3] = [
+    (
+        "ripple-blog-fit",
+        "Enable JavaScript to explore the fitted baseline and its reported observations.",
+    ),
+    (
+        "ripple-blog-efficiency",
+        "Enable JavaScript to explore compute efficiency across the Ripple recipes.",
+    ),
+    ("mamba-conv-efficiency", "Enable JavaScript to compare the Mamba-2 convolution experiments."),
+];
+
+fn scripted(id: &str, words: &str) -> String {
+    format!(
+        r#"<div class="ripple-blog"> <div id="{id}"></div> <noscript>{words}</noscript> </div>"#
+    )
+}
+
+fn article(figures: &str) -> String {
+    let prose: String = PROSE.iter().map(|p| format!("<p>{p}</p>")).collect();
+    format!("<html><head><title>Compute efficiency</title></head><body><article>{prose}{figures}</article></body></html>")
+}
+
+fn ripple_page() -> String {
+    article(&FIGURES.map(|(id, words)| scripted(id, words)).concat())
+}
+
+fn served(html: String) -> Result<Download, DownloadError> {
+    Ok(Download { html, url: URL.into() })
+}
+
+fn unreachable(_: &str) -> Result<Download, DownloadError> {
+    Err(DownloadError { message: "offline".into(), offline: true })
+}
+
+/// A project holding `html` as the current conversion stores it.
+fn stored_page(html: String) -> (TestProject, String) {
+    let project = TestProject::new("");
+    let had = Had { download: Some(served(html)), rendered: None };
+    fetch_web_bundle(&project.root, URL, had, &AtomicBool::new(false)).unwrap();
+    (project, web_reference_id(URL))
+}
+
+fn folder(root: &Path, id: &str) -> PathBuf {
+    root.join(".research/papers").join(id)
+}
+
+fn text(root: &Path, id: &str) -> String {
+    fs::read_to_string(folder(root, id).join("paper.md")).unwrap()
+}
+
+/// Every file of the library with its bytes.
+fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(dir: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                walk(&entry.path(), files);
+            } else {
+                files.insert(entry.path(), fs::read(entry.path()).unwrap());
+            }
+        }
+    }
+    let mut files = BTreeMap::new();
+    walk(&root.join(".research/papers"), &mut files);
+    files
+}
+
+fn png(n: u8) -> Vec<u8> {
+    vec![0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', n]
+}
+
+/// The pictures of the figures whose bit is set in `which`.
+fn pictures(which: u8) -> Vec<(usize, Vec<u8>)> {
+    (0..3).filter(|n| which & (1 << n) != 0).map(|n| (n as usize, png(n))).collect()
+}
+
+/// `markdown` without the picture lines and the blank line after each.
+fn without_pictures(markdown: &str) -> String {
+    let mut lines = markdown.split('\n').collect::<Vec<_>>();
+    while let Some(at) = lines.iter().position(|l| l.contains("](paper_assets/still-")) {
+        lines.drain(at..at + 2);
+    }
+    lines.join("\n")
+}
+
+/// Every subset of the three figures captured, in each place the converter
+/// writes a link: on its own line, quoted, quoted twice and in a list item.
+#[test]
+fn pictures_are_all_that_is_added_to_a_text() {
+    for prefix in ["", "> ", "> > ", "  "] {
+        let blank = prefix.trim_end();
+        let link = |id: &str| format!("{prefix}[{DRAWN_FIGURE}]({URL}#{id})");
+        let old = format!(
+            "Before.\n{blank}\n{}\n{blank}\n{}\n{blank}\n{}\n{blank}\n{prefix}*A caption.*\n",
+            link("a"),
+            link("b"),
+            link("c"),
+        );
+        for which in 0u8..8 {
+            let names: BTreeMap<usize, String> = pictures(which)
+                .into_iter()
+                .map(|(n, _)| (n, format!("paper_assets/still-{n}.png")))
+                .collect();
+            let new = with_pictures(&old, &names);
+            let case = format!("{prefix:?} {which}");
+            assert_eq!(without_pictures(&new), old, "{case}");
+            for n in names.keys() {
+                let at =
+                    new.find(&format!("![Figure from the web page](paper_assets/still-{n}.png)"));
+                let id = ["a", "b", "c"][*n];
+                let expected = format!(
+                    "{prefix}![Figure from the web page](paper_assets/still-{n}.png)\n{blank}\n{}",
+                    link(id)
+                );
+                assert!(at.is_some() && new.contains(&expected), "{case}: {new}");
+            }
+            assert_eq!(links(&new).iter().filter(|l| l.pictured).count(), names.len(), "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_stored_page_gains_a_picture_above_each_link_it_was_photographed_for() {
+    for which in 0u8..8 {
+        let (project, id) = stored_page(ripple_page());
+        let root = &project.root;
+        let old = text(root, &id);
+        let before = snapshot(root);
+        let listed: Vec<String> =
+            web_papers_needing_stills(root).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(listed, std::slice::from_ref(&id));
+        let plan = plan_with(&unreachable, root, &id).unwrap().unwrap();
+        let expected: Vec<(usize, FigureAt)> = FIGURES
+            .iter()
+            .enumerate()
+            .map(|(n, (name, _))| (n, FigureAt::Id(name.to_string())))
+            .collect();
+        assert_eq!(plan.figures, expected);
+
+        let written = apply_web_stills(root, &plan, pictures(which)).unwrap();
+
+        assert_eq!(written, which != 0, "{which}");
+        if which == 0 {
+            assert_eq!(snapshot(root), before);
+        } else {
+            assert_eq!(without_pictures(&text(root, &id)), old, "{which}");
+            let dir = folder(root, &id);
+            let metadata = PaperMetadata::read(&dir).unwrap();
+            validate_paper_bundle(&dir, &metadata).unwrap();
+            let kept: BTreeSet<Vec<u8>> = snapshot(root)
+                .into_iter()
+                .filter(|(path, _)| path.extension().is_some_and(|e| e == "png"))
+                .map(|(_, bytes)| bytes)
+                .collect();
+            assert_eq!(kept, pictures(which).into_iter().map(|(_, b)| b).collect(), "{which}");
+        }
+        // Not photographed again while the text stands.
+        assert!(web_papers_needing_stills(root).is_empty(), "{which}");
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Writer {
+    Edited,
+    Annotated,
+    AnnotatedWithDotPath,
+    AnnotationResolved,
+    AnnotationsUnreadable,
+    NoHashRecorded,
+}
+
+impl Writer {
+    fn act(self, root: &Path, id: &str) {
+        let dir = folder(root, id);
+        let path = format!(".research/papers/{id}/paper.md");
+        let annotate = |path: &str, resolved: bool| {
+            let comment = serde_json::json!({
+                "id": "a1", "path": path, "from": 0, "to": 6, "quote": "months",
+                "body": "check this", "authorId": "me", "authorName": "Me",
+                "resolved": resolved, "createdAt": "2026-12-30", "updatedAt": "2026-12-30",
+            });
+            let all = serde_json::json!({ "annotations": [comment] });
+            fs::create_dir_all(root.join(".research")).unwrap();
+            fs::write(root.join(".research/annotations.json"), all.to_string()).unwrap();
+        };
+        match self {
+            Writer::Edited => {
+                let old = text(root, id);
+                fs::write(dir.join("paper.md"), old + "\nMy note.\n").unwrap();
+            }
+            Writer::Annotated => annotate(&path, false),
+            Writer::AnnotatedWithDotPath => annotate(&format!("./{path}"), false),
+            Writer::AnnotationResolved => annotate(&path, true),
+            Writer::AnnotationsUnreadable => {
+                fs::create_dir_all(root.join(".research")).unwrap();
+                fs::write(root.join(".research/annotations.json"), "{").unwrap();
+            }
+            Writer::NoHashRecorded => {
+                let mut metadata = PaperMetadata::read(&dir).unwrap();
+                metadata.paper_sha256.clear();
+                metadata.write(&dir).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_text_holding_something_of_the_writers_is_never_changed() {
+    let writers = [
+        Writer::Edited,
+        Writer::Annotated,
+        Writer::AnnotatedWithDotPath,
+        Writer::AnnotationResolved,
+        Writer::AnnotationsUnreadable,
+        Writer::NoHashRecorded,
+    ];
+    for writer in writers {
+        // Before the page is looked at, and while it is being photographed.
+        for midway in [false, true] {
+            let case = format!("{writer:?} midway {midway}");
+            let (project, id) = stored_page(ripple_page());
+            let root = &project.root;
+            let early = plan_with(&unreachable, root, &id).unwrap().unwrap();
+            writer.act(root, &id);
+            let before = snapshot(root);
+            if !midway {
+                assert!(web_papers_needing_stills(root).is_empty(), "{case}");
+                assert!(plan_with(&unreachable, root, &id).unwrap().is_none(), "{case}");
+            }
+            assert!(!apply_web_stills(root, &early, pictures(7)).unwrap(), "{case}");
+            assert_eq!(snapshot(root), before, "{case}");
+        }
+    }
+}
+
+/// A figure without an id is named by its place among the page's figures,
+/// which needs the page; without it, or once the page has changed, it keeps
+/// its link.
+#[test]
+fn a_figure_without_an_id_is_found_by_its_place_on_the_page() {
+    let canvas = r#"<figure><canvas width="600" height="300"></canvas><figcaption>Drag the slider to change the momentum.</figcaption></figure>"#;
+    let photo = r#"<figure><img src="/assets/img/goomba.png" alt="a goomba"></figure>"#;
+    let html = article(&format!("{photo}{canvas}"));
+    let (project, id) = stored_page(html.clone());
+    let root = &project.root;
+
+    assert!(plan_with(&unreachable, root, &id).is_err());
+    let plan = plan_with(&|_| served(html.clone()), root, &id).unwrap().unwrap();
+    assert_eq!(plan.figures, [(0, FigureAt::Nth { index: 1, total: 2 })]);
+    let changed = article(&format!("{canvas}{canvas}"));
+    assert!(plan_with(&|_| served(changed.clone()), root, &id).unwrap().is_none());
+}

@@ -23,10 +23,9 @@
 //! the card's cache, keyed by the formula, its size, ink and macros
 //! (`lattice_editor::latex::previews`).
 
-use std::{cell::Cell, path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use anyhow::{Context as _, Result, anyhow, bail};
-use block2::RcBlock;
+use anyhow::{Context as _, Result, bail};
 use futures::{
     FutureExt as _, StreamExt as _,
     channel::{mpsc, oneshot},
@@ -40,6 +39,8 @@ use objc2::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use serde_json::json;
+
+use crate::offscreen_web::{self, World};
 
 /// How long an unused page is kept.
 const IDLE: Duration = Duration::from_secs(60);
@@ -250,84 +251,14 @@ impl Page {
     /// Run `body` as an async function of `arguments` (each a string) in the
     /// page; its result, when it is a string or a number.
     async fn call(&self, body: &str, arguments: &[(&str, String)]) -> Result<Option<String>> {
-        let (sender, receiver) = oneshot::channel::<Result<Option<String>>>();
-        let sender = Cell::new(Some(sender));
-        let done = RcBlock::new(move |value: *mut AnyObject, error: *mut AnyObject| {
-            let Some(sender) = sender.take() else { return };
-            // SAFETY: WebKit calls this once, on the main thread, with
-            // objects that live for the call.
-            let result = unsafe {
-                if !error.is_null() {
-                    let description: Retained<NSString> = msg_send![error, localizedDescription];
-                    Err(anyhow!("{description}"))
-                } else {
-                    Ok(describe(value))
-                }
-            };
-            sender.send(result).ok();
-        });
-        // SAFETY: on the main thread; the block is retained by WebKit until
-        // it has run.
-        unsafe {
-            let keys: Vec<Retained<NSString>> = arguments
-                .iter()
-                .map(|(key, _)| NSString::from_str(key))
-                .collect();
-            let values: Vec<Retained<NSString>> = arguments
-                .iter()
-                .map(|(_, value)| NSString::from_str(value))
-                .collect();
-            let object = |string: &Retained<NSString>| Retained::as_ptr(string) as *mut AnyObject;
-            let key_pointers: Vec<*mut AnyObject> = keys.iter().map(object).collect();
-            let value_pointers: Vec<*mut AnyObject> = values.iter().map(object).collect();
-            let dictionary: Retained<AnyObject> = msg_send![
-                class!(NSDictionary),
-                dictionaryWithObjects: value_pointers.as_ptr(),
-                forKeys: key_pointers.as_ptr(),
-                count: arguments.len()
-            ];
-            let world: Retained<AnyObject> = msg_send![class!(WKContentWorld), pageWorld];
-            let frame: *mut AnyObject = std::ptr::null_mut();
-            let _: () = msg_send![
-                &*self.webview,
-                callAsyncJavaScript: &*NSString::from_str(body),
-                arguments: &*dictionary,
-                inFrame: frame,
-                inContentWorld: &*world,
-                completionHandler: &*done
-            ];
-        }
-        receiver.await.context("WebKit dropped the call")?
+        offscreen_web::call(&self.webview, World::Page, body, arguments).await
     }
 
     /// WebKit's picture of the page's box at `x, y`, `width` by `height`
     /// CSS pixels, as PNG bytes at the screen's scale.
     async fn snapshot(&self, x: f64, y: f64, width: f64, height: f64) -> Result<Vec<u8>> {
-        let (sender, receiver) = oneshot::channel::<Result<Vec<u8>>>();
-        let sender = Cell::new(Some(sender));
-        let done = RcBlock::new(move |image: *mut AnyObject, error: *mut AnyObject| {
-            let Some(sender) = sender.take() else { return };
-            // SAFETY: as in `call`.
-            let result = unsafe { png_of(image, error) };
-            sender.send(result).ok();
-        });
-        // SAFETY: on the main thread; the block is retained by WebKit until
-        // it has run.
-        unsafe {
-            let configuration: Retained<AnyObject> =
-                msg_send![class!(WKSnapshotConfiguration), new];
-            let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
-            let _: () = msg_send![&*configuration, setRect: rect];
-            let pixels: Retained<AnyObject> =
-                msg_send![class!(NSNumber), numberWithDouble: width * self.scale];
-            let _: () = msg_send![&*configuration, setSnapshotWidth: &*pixels];
-            let _: () = msg_send![
-                &*self.webview,
-                takeSnapshotWithConfiguration: &*configuration,
-                completionHandler: &*done
-            ];
-        }
-        receiver.await.context("WebKit dropped the snapshot")?
+        let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
+        offscreen_web::snapshot(&self.webview, rect, width * self.scale).await
     }
 }
 
@@ -341,65 +272,6 @@ fn decode(png: &[u8]) -> Result<Arc<RenderImage>> {
     Ok(Arc::new(RenderImage::new(smallvec::smallvec![
         image::Frame::new(pixels)
     ])))
-}
-
-/// A script's result as text: a string as it is, a number or boolean as
-/// its description; `None` for anything else.
-///
-/// # Safety
-/// On the main thread, with `value` null or a live object.
-unsafe fn describe(value: *mut AnyObject) -> Option<String> {
-    if value.is_null() {
-        return None;
-    }
-    // SAFETY: `value` is a live object (the caller's promise).
-    unsafe {
-        let is_string: Bool = msg_send![value, isKindOfClass: class!(NSString)];
-        let is_number: Bool = msg_send![value, isKindOfClass: class!(NSNumber)];
-        if !is_string.as_bool() && !is_number.as_bool() {
-            return None;
-        }
-        let text: Retained<NSString> = msg_send![value, description];
-        Some(text.to_string())
-    }
-}
-
-/// The snapshot `image` (an `NSImage`) as PNG bytes.
-///
-/// # Safety
-/// On the main thread, with each argument null or a live object.
-unsafe fn png_of(image: *mut AnyObject, error: *mut AnyObject) -> Result<Vec<u8>> {
-    // SAFETY: each object is live (the caller's promise) and checked.
-    unsafe {
-        if !error.is_null() {
-            let description: Retained<NSString> = msg_send![error, localizedDescription];
-            bail!("{description}");
-        }
-        if image.is_null() {
-            bail!("WebKit took no snapshot");
-        }
-        let tiff: *mut AnyObject = msg_send![image, TIFFRepresentation];
-        if tiff.is_null() {
-            bail!("the snapshot has no bitmap");
-        }
-        let bitmap: *mut AnyObject = msg_send![class!(NSBitmapImageRep), imageRepWithData: tiff];
-        if bitmap.is_null() {
-            bail!("the snapshot's bitmap could not be read");
-        }
-        let properties: Retained<AnyObject> = msg_send![class!(NSDictionary), dictionary];
-        // NSBitmapImageFileTypePNG.
-        let png: *mut AnyObject =
-            msg_send![bitmap, representationUsingType: 4usize, properties: &*properties];
-        if png.is_null() {
-            bail!("the snapshot could not be written as PNG");
-        }
-        let length: usize = msg_send![png, length];
-        let bytes: *const std::ffi::c_void = msg_send![png, bytes];
-        if bytes.is_null() || length == 0 {
-            bail!("the snapshot's PNG is empty");
-        }
-        Ok(std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec())
-    }
 }
 
 #[cfg(test)]

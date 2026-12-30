@@ -66,6 +66,7 @@ mod web_drift;
 mod web_fetch;
 mod web_page;
 mod web_pictures;
+mod web_stills;
 mod web_update;
 
 pub use agent_library::list_library;
@@ -95,6 +96,10 @@ pub(crate) use sources::remember_rewrite;
 pub(crate) use upgrade::is_preprint;
 pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;
+pub use web_stills::{
+    apply_web_stills, plan_web_stills, record_web_stills_tried, web_papers_needing_stills,
+    FigureAt, StillPlan,
+};
 pub use web_update::{
     can_refetch_web_page, prepare_web_update, refetch_web_paper, web_papers_to_update, WebUpdate,
 };
