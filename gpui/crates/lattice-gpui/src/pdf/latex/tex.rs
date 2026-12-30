@@ -149,11 +149,7 @@ pub(super) fn same_letters<'a>(tex: &str, shown: impl Iterator<Item = &'a TextCh
 /// letter only full size can set, or "x_1 = 21" would borrow its index's "1"
 /// for the "x = 12" on the line. A script's glyph stands lowered or raised as
 /// `tex` writes it, or "x_2^1" would pass for "x_1^2".
-fn in_order(
-    in_tex: &[(char, Setting)],
-    stacked: &[(String, String)],
-    shown: Vec<&TextChar>,
-) -> bool {
+fn in_order(in_tex: &[(char, Setting)], stacked: &[(Part, Part)], shown: Vec<&TextChar>) -> bool {
     let full = 0.85 * shown.iter().map(|ch| ch.size).fold(0., f32::max);
     let has = |script| in_tex.iter().any(|&(_, setting)| setting == script);
     // Where only one kind is written, none can pass for the other.
@@ -257,8 +253,35 @@ fn in_order(
         }
         runs
     };
-    lines && stacks_in_order(in_tex, stacked, &shown, runs, |ch| both && ch.size <= full)
+    // `part`, glyphs of one baseline, with the scripts hung from them.
+    let scripted = |part: &[&TextChar]| {
+        let in_part = |ch: &TextChar| part.iter().any(|&one| std::ptr::eq(one, ch));
+        let mut read: Scripted = chains
+            .iter()
+            .filter_map(|(ch, chain)| {
+                let script = if in_part(ch) {
+                    None
+                } else if chain.iter().any(|&(of, _)| in_part(of)) {
+                    chain.first().map(|&(_, script)| script)
+                } else {
+                    return None;
+                };
+                Some(letters_of(std::iter::once(ch.ch)).map(move |letter| (letter, script)))
+            })
+            .flatten()
+            .collect();
+        read.sort_unstable();
+        read
+    };
+    let script = |ch: &TextChar| both && ch.size <= full;
+    lines && stacks_in_order(in_tex, stacked, &shown, runs, scripted, script)
 }
+
+/// The letters of one part of what `tex` stacks, as `tex` writes them.
+type Part = Vec<(char, Setting)>;
+
+/// Letters in no order, each with the side its script stands on.
+type Scripted = Vec<(char, Option<Setting>)>;
 
 /// Whether `part`'s letters come in `whole` in that order.
 fn follows(part: &str, mut whole: impl Iterator<Item = char>) -> bool {
@@ -267,7 +290,7 @@ fn follows(part: &str, mut whole: impl Iterator<Item = char>) -> bool {
 }
 
 /// What `tex` sets one over the other, the letters of each part.
-fn stacked_parts(tex: &str) -> Vec<(String, String)> {
+fn stacked_parts(tex: &str) -> Vec<(Part, Part)> {
     let tokens: Vec<Token> = tokens(tex).collect();
     let mut parts = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
@@ -296,9 +319,6 @@ fn stacked_parts(tex: &str) -> Vec<(String, String)> {
                     }
                 }
                 letters_of_tex(&source)
-                    .into_iter()
-                    .map(|(letter, _)| letter)
-                    .collect::<String>()
             };
             let over = argument();
             parts.push((over, argument()));
@@ -322,33 +342,52 @@ fn within<'a>(line: &[&'a TextChar], left: f32, right: f32) -> Vec<&'a TextChar>
 /// before its denominator: each line by itself reads the same with the two
 /// swapped. A letter's two scripts stand in either order. What would be one
 /// of `stacked`'s pairs the other way up is taken for that, whatever else in
-/// the formula has its letters.
+/// the formula has its letters. Parts with the same letters, as "x_2" and
+/// "x^2", are told apart by the side their scripts stand on.
 fn stacks_in_order(
     in_tex: &[(char, Setting)],
-    stacked: &[(String, String)],
+    stacked: &[(Part, Part)],
     shown: &[&TextChar],
     runs: impl Fn(&[&TextChar]) -> Vec<(f32, f32, String)>,
+    scripted: impl Fn(&[&TextChar]) -> Scripted,
     script: impl Fn(&TextChar) -> bool,
 ) -> bool {
     let mut shown = shown.to_vec();
     shown.sort_by(|a, b| a.base.total_cmp(&b.base));
     let lines: Vec<&[&TextChar]> = shown.chunk_by(|a, b| b.base - a.base < 0.5).collect();
     let runs: Vec<_> = lines.iter().map(|line| runs(line)).collect();
+    let letters = |part: &Part| part.iter().map(|&(letter, _)| letter).collect::<String>();
     // In any order: a letter's two scripts stand one over the other.
     let sorted = |text: &str| {
         let mut letters: Vec<char> = text.chars().collect();
         letters.sort_unstable();
         letters
     };
+    let reaching = |line: usize, left: f32, right: f32| {
+        runs[line]
+            .iter()
+            .filter(move |run| run.0 < right && run.1 > left)
+    };
     // What the runs that reach between `left` and `right` read.
     let whole = |line: usize, left: f32, right: f32| {
-        let reaching = runs[line]
-            .iter()
-            .filter(|run| run.0 < right && run.1 > left);
-        sorted(&reaching.map(|run| run.2.as_str()).collect::<String>())
+        sorted(
+            &reaching(line, left, right)
+                .map(|run| run.2.as_str())
+                .collect::<String>(),
+        )
+    };
+    // The same runs, with the side each script stands on. Their whole width,
+    // since a sign spaced apart can split a part into two spans.
+    let whole_scripted = |line: usize, left: f32, right: f32| {
+        let (left, right) = reaching(line, left, right)
+            .fold((left, right), |(left, right), run| {
+                (left.min(run.0), right.max(run.1))
+            });
+        scripted(&within(lines[line], left, right))
     };
     // The whole parts found one over the other, anywhere in the formula.
     let mut over_under: Vec<(Vec<char>, Vec<char>)> = Vec::new();
+    let mut scripted_over_under: Vec<(Scripted, Scripted)> = Vec::new();
     let each_pair = lines.iter().enumerate().all(|(at, upper)| {
         (at + 1..lines.len()).all(|below| {
             let lower = lines[below];
@@ -388,6 +427,12 @@ fn stacks_in_order(
                     .iter()
                     .map(|&(left, right, _)| (whole(at, left, right), whole(below, left, right))),
             );
+            scripted_over_under.extend(spans.iter().map(|&(left, right, _)| {
+                (
+                    whole_scripted(at, left, right),
+                    whole_scripted(below, left, right),
+                )
+            }));
             spans.iter().all(|&(left, right, _)| {
                 let (upper, lower) = (within(upper, left, right), within(lower, left, right));
                 let read = |part: &[&TextChar]| {
@@ -399,7 +444,7 @@ fn stacks_in_order(
                     && !bottom.is_empty()
                     && stacked
                         .iter()
-                        .any(|(over, under)| top == *under && bottom == *over);
+                        .any(|(over, under)| top == letters(under) && bottom == letters(over));
                 let part = [upper, lower].concat();
                 !swapped
                     && (part.iter().all(|ch| script(ch))
@@ -407,8 +452,6 @@ fn stacks_in_order(
             })
         })
     });
-    let found =
-        |over: &[char], under: &[char]| over_under.iter().any(|(a, b)| a == over && b == under);
     // A line's letters alone leave their scripts out, so that "x_1" over "x_2"
     // reads "x" over "x" either way up: each of `stacked`'s pairs is looked for
     // with its scripts too. One also found the right way up is not the wrong
@@ -416,13 +459,34 @@ fn stacks_in_order(
     // formulas.
     each_pair
         && !stacked.iter().any(|(over, under)| {
-            let (over, under) = (sorted(over), sorted(under));
-            over != under
-                && !over.is_empty()
-                && !under.is_empty()
-                && found(&under, &over)
-                && !found(&over, &under)
+            if over.is_empty() || under.is_empty() {
+                return false;
+            }
+            let (top, bottom) = (sorted(&letters(over)), sorted(&letters(under)));
+            if top != bottom {
+                return upside_down(&over_under, &top, &bottom);
+            }
+            let sides = |part: &Part| {
+                let mut read: Scripted = part
+                    .iter()
+                    .map(|&(letter, setting)| {
+                        let script = matches!(setting, Setting::Sub | Setting::Sup);
+                        (letter, script.then_some(setting))
+                    })
+                    .collect();
+                read.sort_unstable();
+                read
+            };
+            let (top, bottom) = (sides(over), sides(under));
+            top != bottom && upside_down(&scripted_over_under, &top, &bottom)
         })
+}
+
+/// Whether `found`, parts one over the other on the page, has `under` over
+/// `over` and nowhere the right way up.
+fn upside_down<T: PartialEq>(found: &[(T, T)], over: &T, under: &T) -> bool {
+    let has = |top: &T, bottom: &T| found.iter().any(|(a, b)| a == top && b == bottom);
+    has(under, over) && !has(over, under)
 }
 
 /// The sizes TeX may set a letter in, by what it is written inside.

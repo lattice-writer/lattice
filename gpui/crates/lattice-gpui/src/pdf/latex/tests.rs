@@ -3,7 +3,8 @@
 //! that). `pages.json` holds the lines around formulas of arXiv papers, as
 //! PDFium read them, with what textglide made of them.
 //! `stacked.pdf` is `stacked.tex` compiled: formulas of arXiv papers that the
-//! order checks once refused, then fractions of six parts in every pair.
+//! order checks once refused, fractions of six parts in every pair, then
+//! fractions whose parts differ only in their scripts.
 
 use std::sync::Arc;
 
@@ -691,14 +692,9 @@ fn a_formula_read_right_passes_the_order_checks() {
 // The ask: nor is a fraction written upside down where the two parts differ
 // only in their scripts, or where letters beside it could stand in for them.
 // Every ordered pair of six parts, alone and with something beside it, set full
-// size and small. "x_2" and "x^2" have the same letters and are not told apart.
+// size and small.
 #[test]
 fn a_fraction_whose_parts_carry_scripts_is_not_written_upside_down() {
-    let letters = |part: &str| {
-        let mut letters: Vec<char> = part.chars().filter(char::is_ascii_alphanumeric).collect();
-        letters.sort_unstable();
-        letters
-    };
     let (mut checked, mut written) = (0, Vec::new());
     // The pages before the pairs are the formulas of the test above.
     for (tex, chars) in stacked().into_iter().skip(9) {
@@ -711,15 +707,12 @@ fn a_fraction_whose_parts_carry_scripts_is_not_written_upside_down() {
         let Some((under, after)) = rest.split_once('}') else {
             continue;
         };
-        if letters(over) == letters(under) {
-            continue;
-        }
         let swapped = format!(r"{before}\frac{{{under}}}{{{over}}}{after}");
         checked += 1;
         if same_letters(&swapped, chars.iter()) {
             written.push(swapped);
         }
     }
-    assert_eq!(checked, 168);
+    assert_eq!(checked, 190);
     assert!(written.is_empty(), "{written:#?}");
 }
