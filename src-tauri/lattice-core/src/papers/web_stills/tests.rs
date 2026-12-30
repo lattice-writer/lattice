@@ -297,6 +297,64 @@ fn figures_sharing_an_id_are_told_apart_by_place() {
     assert!(plan_with(&refused, root, &id).unwrap().is_none());
 }
 
+/// The ask to show each figure's still above its own link, on every page of up
+/// to four figures whatever ids they carry or share: what is planned for a link
+/// is that link's figure, and one that cannot be singled out is left alone.
+#[test]
+fn every_planned_figure_is_the_one_its_link_stands_for() {
+    const IDS: [Option<&str>; 3] = [None, Some("a"), Some("b")];
+    for count in 1..=4u32 {
+        for case in 0..IDS.len().pow(count) {
+            let ids: Vec<Option<&str>> =
+                (0..count).map(|n| IDS[case / IDS.len().pow(n) % IDS.len()]).collect();
+            let figures: String = ids
+                .iter()
+                .enumerate()
+                .map(|(n, id)| {
+                    let id = id.map(|id| format!(r#" id="{id}""#)).unwrap_or_default();
+                    format!(r#"<figure{id}><canvas width="600" height="300"></canvas><figcaption>Momentum curve number {n}.</figcaption></figure>"#)
+                })
+                .collect();
+            let html = article(&figures);
+            let (project, id) = stored_page(html.clone());
+            for downloads in [true, false] {
+                let download = |_: &str| match downloads {
+                    true => served(html.clone()),
+                    false => Err(DownloadError { message: "403".into(), offline: false }),
+                };
+                let planned = plan_with(&download, &project.root, &id)
+                    .unwrap()
+                    .map(|plan| plan.figures)
+                    .unwrap_or_default();
+                // The figure the web view would find, by its own two lookups.
+                let shown: Vec<(usize, usize)> = planned
+                    .into_iter()
+                    .map(|(link, at)| {
+                        let figure = match at {
+                            FigureAt::Nth { index, .. } => index,
+                            FigureAt::Id(name) => {
+                                ids.iter().position(|id| *id == Some(name.as_str())).unwrap()
+                            }
+                        };
+                        (link, figure)
+                    })
+                    .collect();
+                // With the page in hand every figure is found; without it, those
+                // whose id is theirs alone.
+                let expected: Vec<(usize, usize)> = (0..ids.len())
+                    .filter(|&n| {
+                        downloads
+                            || ids[n].is_some()
+                                && ids.iter().filter(|id| **id == ids[n]).count() == 1
+                    })
+                    .map(|n| (n, n))
+                    .collect();
+                assert_eq!(shown, expected, "{ids:?}, downloads: {downloads}");
+            }
+        }
+    }
+}
+
 /// A site may refuse Lattice's own download and still open in a browser; the
 /// figures the text names by id are photographed all the same.
 #[test]

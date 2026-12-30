@@ -10,6 +10,8 @@
 //! in boxes inside a lazy frame left short; one whose lower chart draws only
 //! once scrolled well into view, under a row set wider than the figure; and one
 //! that settles and then animates over and over, as some on the first page do.
+//! One of its parts repeats its id, as huggingface.co's smol-training-playbook
+//! does, and two other elements share an id that therefore names neither.
 
 use std::{io::ErrorKind, net::TcpListener};
 
@@ -59,7 +61,15 @@ const PAGE: &str = r##"<!doctype html><body>
 </div>
 <div style="height:1200px"></div>
 <div id="moving" style="width:200px">
-<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/></svg>
+<svg id="moving" width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/></svg>
+</div>
+<div style="height:1200px"></div>
+<div id="twin" style="width:200px">
+<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#9b2226"/><rect width="100" height="100" fill="black"/></svg>
+</div>
+<div style="height:1200px"></div>
+<div id="twin" style="width:200px">
+<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/><rect width="100" height="100" fill="black"/></svg>
 </div>
 <div style="height:1200px"></div>
 <script>
@@ -154,6 +164,7 @@ impl Run {
         let mut framed = Vec::new();
         let mut revealed = Vec::new();
         let mut settled = Vec::new();
+        let mut unnamed = Vec::new();
         for _ in 0..2 {
             let page = Page::Html {
                 html: &html,
@@ -169,6 +180,7 @@ impl Run {
                 (4, FigureAt::Id("framed".into())),
                 (5, FigureAt::Id("low".into())),
                 (6, FigureAt::Id("moving".into())),
+                (7, FigureAt::Id("twin".into())),
             ];
             let captured = capture(page, &figures, cx).await?;
             let picture = captured
@@ -234,6 +246,7 @@ impl Run {
             }));
             // Kept, though it is animating when its time runs out.
             settled.push(numbered(6).is_some_and(|image| green(image.get_pixel(20, 20).0)));
+            unnamed.push(captured.pictures.iter().all(|(number, _)| *number != 7));
             sizes.push(picture.map(|image| image.dimensions()));
             refused.push(captured.refused);
         }
@@ -253,6 +266,7 @@ impl Run {
                 && framed == [true, true]
                 && revealed == [true, true]
                 && settled == [true, true]
+                && unnamed == [true, true]
                 && !reached
                 && refused_other_app,
             json!({
@@ -263,6 +277,7 @@ impl Run {
                 "framed": framed,
                 "revealed": revealed,
                 "settled": settled,
+                "unnamed": unnamed,
                 "reached": reached,
                 "refused": refused,
                 "sizes": sizes,

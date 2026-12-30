@@ -186,6 +186,8 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 /// What a frame of the page's own origin shows counts as part of the figure.
 /// The floating bars of a site would otherwise sit across the picture; one
 /// hidden for an earlier figure comes back when it holds or is part of this one.
+/// An id that two separate elements carry names neither: the browser would give
+/// the first, which may not be the figure the link stands for.
 /// A figure that scrolls sideways is opened out, since the picture would end at its edge, and one still loading
 /// is not yet drawn, whether the browser knows it or the page only says so in
 /// its own words: a loading screen that stands still looks finished. An
@@ -193,8 +195,11 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 /// undoing the last, since one that repeats may be running whenever time is up.
 const MEASURE: &str = r#"
     const figures = document.querySelectorAll('figure');
+    const named = id
+        ? [...document.querySelectorAll('[id="' + CSS.escape(decodeURIComponent(id)) + '"]')]
+        : [];
     const element = id
-        ? document.getElementById(decodeURIComponent(id))
+        ? named.every(other => named[0].contains(other)) ? named[0] : null
         : figures.length === Number(total) ? figures[Number(index)] : null;
     if (!element) return null;
     if (reveal && element.getBoundingClientRect().height > innerHeight * 0.7) {
