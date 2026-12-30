@@ -180,8 +180,12 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
             labelled(&COMMENT_SECTION)
                 && !element.descendent_elements().any(|x| named(&x, &["h1", "article"]))
         };
+        // WordPress marks a sidebar box with this class alone; page builders
+        // prefix theirs (elementor-widget) and put the article in them.
+        let sidebar_box =
+            || element.value().classes().any(|c| matches!(c, "widget" | "widgets" | "widget-area"));
         let furniture = || {
-            labelled(&FURNITURE)
+            (labelled(&FURNITURE) || sidebar_box())
                 && (weight(element, &dropped) * 8 < whole && !is_section_heading(&element))
                 // A heading's own link wraps its words.
                 && !(name == "a"

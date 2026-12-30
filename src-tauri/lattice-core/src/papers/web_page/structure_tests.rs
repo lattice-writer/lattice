@@ -114,3 +114,19 @@ fn a_tables_date_stays() {
     );
     assert!(body.contains("| Quarto 1.4 | Jan 24, 2026 |"), "{body}");
 }
+
+/// terrytao.wordpress.com: the sidebar sits beside the post, outside any
+/// element named for it, with enough words of its own to stay part of the page.
+#[test]
+fn a_blogs_sidebar_boxes_are_left_out() {
+    let sidebar = r#"<div id="secondary"><div class="widgets"><div id="recent-comments-2" class="widget widget_recent_comments"><h3>Recent Comments</h3><table class="recentcommentsavatar"><tr><td class="recentcommentstexttop">Anonymous on <a href="https://terrytao.wordpress.com/2026/12/20/ai-and-the-infinite-beach-of-mathematics/comment-page-1/#comment-700754">AI and the Infinite Beach of&hellip;</a></td></tr><tr><td class="recentcommentstexttop">Anonymous on <a href="https://terrytao.wordpress.com/2026/12/13/more-posts-repositories/comment-page-1/#comment-700752">More posts, repositories,&hellip;</a></td></tr><tr><td class="recentcommentstexttop">Anonymous on <a href="https://terrytao.wordpress.com/2026/10/10/math-2-0/comment-page-1/#comment-700750">Math 2.0</a></td></tr><tr><td class="recentcommentstexttop">Anonymous on <a href="https://terrytao.wordpress.com/2026/10/10/math-2-0/comment-page-1/#comment-700749">Math 2.0</a></td></tr></table></div><div id="archives-2" class="widget widget_archive"><h3>Archives</h3><ul><li><a href='https://terrytao.wordpress.com/2026/12/'>December 2026</a>&nbsp;(9)</li><li><a href='https://terrytao.wordpress.com/2026/11/'>November 2026</a>&nbsp;(19)</li><li><a href='https://terrytao.wordpress.com/2026/10/'>October 2026</a>&nbsp;(43)</li><li><a href='https://terrytao.wordpress.com/2026/09/'>September 2026</a>&nbsp;(39)</li><li><a href='https://terrytao.wordpress.com/2026/08/'>August 2026</a>&nbsp;(6)</li><li><a href='https://terrytao.wordpress.com/2026/07/'>July 2026</a>&nbsp;(9)</li><li><a href='https://terrytao.wordpress.com/2026/06/'>June 2026</a>&nbsp;(3)</li><li><a href='https://terrytao.wordpress.com/2026/05/'>May 2026</a>&nbsp;(1)</li><li><a href='https://terrytao.wordpress.com/2026/03/'>March 2026</a>&nbsp;(4)</li><li><a href='https://terrytao.wordpress.com/2026/02/'>February 2026</a>&nbsp;(3)</li><li><a href='https://terrytao.wordpress.com/2026/01/'>January 2026</a>&nbsp;(4)</li><li><a href='https://terrytao.wordpress.com/2025/12/'>December 2025</a>&nbsp;(5)</li></ul></div></div></div>"#;
+    let html = format!(
+        "<html><body><div id=\"primary\">{}</div>{sidebar}</body></html>",
+        FILLER.repeat(2)
+    );
+    let body = convert(&html, "https://example.org/post/", None).expect("an article").body;
+    assert!(body.contains("navigational breadcrumbs"), "{body}");
+    for junk in ["Recent Comments", "Anonymous on", "Archives", "December 2026"] {
+        assert!(!body.contains(junk), "{junk}: {body}");
+    }
+}
