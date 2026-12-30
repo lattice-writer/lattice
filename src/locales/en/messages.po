@@ -2658,10 +2658,6 @@ msgstr "Applied"
 msgid "Applied. The entry now matches the verified record."
 msgstr "Applied. The entry now matches the verified record."
 
-#: src/settings/settings-dialog.tsx
-msgid "Applies only on this computer. A copy of the project asks again."
-msgstr "Applies only on this computer. A copy of the project asks again."
-
 #: src/settings/citation-format-settings.tsx
 msgid "Applies to an entry when it is written. A preprint always keeps its arXiv id."
 msgstr "Applies to an entry when it is written. A preprint always keeps its arXiv id."
@@ -12001,8 +11997,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
 #: src/settings/settings-dialog.tsx
-msgid "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command."
-msgstr "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command."
+msgid "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again."
+msgstr "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again."
 
 #: src/settings/mcp-host-section.tsx
 msgid "Off. Connecting an agent turns it on; until then Lattice listens for no one."
