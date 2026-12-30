@@ -177,8 +177,8 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 
 /// Finds one figure, hides what floats over the page and measures the figure
 /// at the top of the view. The floating bars of a site would otherwise sit
-/// across the picture, but another figure's own parts are left alone: what is
-/// hidden stays hidden when its turn comes. A figure that scrolls sideways is
+/// across the picture; one hidden for an earlier figure comes back when it
+/// holds or is part of this one. A figure that scrolls sideways is
 /// opened out, since the picture would end at its edge, and one still loading
 /// is not yet drawn.
 const MEASURE: &str = r#"
@@ -187,11 +187,18 @@ const MEASURE: &str = r#"
         ? document.getElementById(decodeURIComponent(id))
         : figures.length === Number(total) ? figures[Number(index)] : null;
     if (!element) return null;
+    const ours = node => node.contains(element) || element.contains(node);
+    window.latticeHidden = (window.latticeHidden ?? []).filter(([node, value, priority]) => {
+        if (!ours(node)) return true;
+        node.style.setProperty('visibility', value, priority);
+        return false;
+    });
     for (const other of document.querySelectorAll('body *')) {
         const position = getComputedStyle(other).position;
-        if ((position === 'fixed' || position === 'sticky')
-            && !other.contains(element) && !element.contains(other)
-            && !other.closest('figure')) {
+        if ((position === 'fixed' || position === 'sticky') && !ours(other)
+            && other.style.visibility !== 'hidden') {
+            window.latticeHidden.push([other, other.style.getPropertyValue('visibility'),
+                other.style.getPropertyPriority('visibility')]);
             other.style.setProperty('visibility', 'hidden', 'important');
         }
     }

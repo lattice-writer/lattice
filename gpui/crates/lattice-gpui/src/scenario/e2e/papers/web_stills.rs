@@ -24,10 +24,10 @@ const PAGE: &str = r##"<!doctype html><body>
 <style>html { scroll-padding-top: 300px; }</style>
 <div id="figure" style="width:400px;height:700px;overflow-x:auto" aria-busy="true"></div>
 <div style="height:1200px"></div>
-<figure id="later" style="margin:0;width:200px">
+<div id="later" style="width:200px">
 <div style="position:sticky;top:0"><svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/></svg></div>
 <div style="height:100px;background:black"></div>
-</figure>
+</div>
 <script>
 const local = "127.0.0.1:PORT";
 fetch("http://" + local + "/fetch", { mode: "no-cors" }).catch(() => {});
