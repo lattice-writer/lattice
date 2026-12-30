@@ -61,6 +61,13 @@ fn supplied_keys_follow_bibcite_arxiv_policy() {
         ),
         // Reported 2026-12: World Labs is one name, not Labs, World.
         ("{World Labs}", "2026", "Atlas", "worldlabs2026atlas"),
+        // Asked 2026-12: arXiv:2607.18966 lost the ø of its first author.
+        (
+            "Højmark, Axel and Scheurer, Jérémy",
+            "2026",
+            "Measuring Reward-Seeking via Contrastive Belief Updates",
+            "hojmark2026measuring",
+        ),
         ("", "2026", "GLM-5.3: Frontier Coding", "anonymous2026glm53"),
         ("", "", "The and a", "anonymousXXXXthe"),
         ("李", "2024", "研究", "anon2024paper"),

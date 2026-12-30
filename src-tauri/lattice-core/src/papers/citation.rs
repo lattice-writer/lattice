@@ -195,24 +195,76 @@ pub(crate) fn verify_title_citation(query: &str, raw: &str) -> Result<(), String
     Ok(())
 }
 
-/// Same key policy as bibcite-cli 0.6.11's normalize.make_key / _finalize,
+/// Every struck or hooked Latin letter, under the letter Unicode names it
+/// after: NFKD finds no letter and accent to split them into. bibcite reads the
+/// same names (`normalize._MARKED_LETTER`); Rust has none without a new crate.
+const MARKED_LETTERS: [(char, &str); 26] = [
+    ('a', "Ⱥᶏⱥ"),
+    ('b', "ƀƁƂƃɃɓᵬᶀꞖꞗ"),
+    ('c', "ƇƈȻȼɕꞒꞓꞔꟄ𝼝"),
+    ('d', "ĐđƊƋƌȡɖɗᵭᶁᶑꟇꟈ𝼥"),
+    ('e', "Ɇɇᶒⱸꬴ"),
+    ('f', "ƑƒᵮᶂꞘꞙ"),
+    ('g', "ƓǤǥɠᶃꞠꞡ"),
+    ('h', "ĦħɦⱧⱨꞕꞪ"),
+    ('i', "Ɨɨᶖ𝼚"),
+    ('j', "ɈɉʝꞲ"),
+    ('k', "ƘƙᶄⱩⱪꝀꝁꝂꝃꝄꝅꞢꞣ"),
+    ('l', "ŁłƚȴȽɫɬɭᶅⱠⱡⱢꝈꝉꞎꞭꬷꬸꬹ𝼑𝼓𝼦"),
+    ('m', "ɱᵯᶆⱮꬺ"),
+    ('n', "ƝƞȠȵɲɳᵰᶇꞐꞑꞤꞥꬻ𝼧"),
+    ('o', "ØøƟⱺꝊꝋꝌꝍ𝼛"),
+    ('p', "ƤƥᵱᵽᶈⱣꝐꝑꝒꝓꝔꝕ"),
+    ('q', "ɋʠꝖꝗꝘꝙ"),
+    ('r', "ɌɍɼɽɾᵲᵳᶉⱤꞦꞧꭉ𝼖𝼨"),
+    ('s', "ȿʂᵴᶊⱾꞨꞩꟅꟉꟊ𝼞𝼩"),
+    ('t', "ŦŧƫƬƭƮȶȾʈᵵⱦ𝼉𝼪"),
+    ('u', "ᶙꞸꞹꭎꭒ"),
+    ('v', "ƲʋᶌⱱⱴꝞꝟ"),
+    ('w', "Ⱳⱳ"),
+    ('x', "ᶍꭖꭗꭘꭙ"),
+    ('y', "ƳƴɎɏỾỿꭚ"),
+    ('z', "ƵƶȤȥɀʐʑᵶᶎⱫⱬⱿꟆ"),
+];
+
+/// `value` as bibcite-cli's `normalize.mini_hash` spells it in a key: Latin
+/// letters in lowercase ASCII (é as e, ø as o, ß as ss), and nothing else but
+/// digits and `_`.
+fn key_letters(value: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let mut letters = String::new();
+    for ch in value.nfkd() {
+        match ch {
+            'ß' | 'ẞ' => letters.push_str("ss"),
+            'æ' | 'Æ' => letters.push_str("ae"),
+            'œ' | 'Œ' => letters.push_str("oe"),
+            'þ' | 'Þ' => letters.push_str("th"),
+            'ŋ' | 'Ŋ' => letters.push_str("ng"),
+            'ð' | 'Ð' => letters.push('d'),
+            'ı' => letters.push('i'),
+            'ĸ' => letters.push('k'),
+            _ if ch.is_ascii_alphanumeric() || ch == '_' => letters.push(ch.to_ascii_lowercase()),
+            _ if ch.is_ascii() => {}
+            _ => letters.extend(
+                MARKED_LETTERS
+                    .iter()
+                    .find(|(_, marked)| marked.contains(ch))
+                    .map(|(plain, _)| plain),
+            ),
+        }
+    }
+    letters
+}
+
+/// Same key policy as bibcite-cli's normalize.make_key / _finalize,
 /// except that a braced organisation is one name: bibcite would key
 /// `{World Labs}` as `labs`.
 /// Supplied BibTeX bypasses that policy upstream, so apply it here without
 /// round-tripping publisher fields through bibcite's lossy normalization.
 pub(super) fn supplied_citation_key(raw: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
     const STOPWORDS: &str = "i me my myself we our ours ourselves you your yours yourself yourselves he him his himself she her hers herself it its itself they them their theirs themselves what which who whom this that these those am is are was were be been being have has had having do does did doing a an the and but if or because as until while of at by for with about against between into through during before after above below to from up down in out on off over under again further then once here there when where why how all any both each few more most other some such no nor not only own same so than too very s t can will just don should now";
     let (_, start, end) = project::bibliography_entry_spans(raw).into_iter().next().unwrap();
     let fields = entry_fields(&raw[start..end]);
-    let hash = |value: &str| -> String {
-        value
-            .nfkd()
-            .filter(char::is_ascii)
-            .flat_map(char::to_lowercase)
-            .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
-            .collect()
-    };
     let field = |name: &str| fields.get(name).map(String::as_str).filter(|value| !value.is_empty());
     let separator = Regex::new(r"(?i)\s+and\s+").unwrap();
     let author = field("author").unwrap_or("anonymous");
@@ -224,14 +276,14 @@ pub(super) fn supplied_citation_key(raw: &str) -> String {
         Some((last, _)) => last,
         None => first.split_whitespace().last().unwrap_or("anon"),
     };
-    let surname = hash(surname);
+    let surname = key_letters(surname);
     let year = field("year").unwrap_or("XXXX");
     let words: Vec<String> = fields
         .get("title")
         .map(String::as_str)
         .unwrap_or_default()
         .split_whitespace()
-        .map(hash)
+        .map(key_letters)
         .filter(|word| !word.is_empty())
         .collect();
     let word = words
@@ -287,6 +339,25 @@ mod tests {
         let raw = arxiv_citation_from_html("2612.38896", html).unwrap();
         let entry = project::parse_bibliography(&raw).remove(0);
         assert_eq!(entry.authors, "Intellect, Prime and Dunas, Konstantin");
+    }
+
+    /// Asked 2026-12: keys spell ø and its like as bibcite does since its pull
+    /// request 17, so one paper is not `hjmark` here and `hojmark` there. The
+    /// expected string is what bibcite's `normalize.mini_hash` printed for this
+    /// same range.
+    #[test]
+    fn keys_spell_every_latin_letter_from_c0_to_24f_as_bibcite_does() {
+        let letters: String = ('\u{c0}'..='\u{24f}').collect();
+        assert_eq!(
+            key_letters(&letters),
+            concat!(
+                "aaaaaaaeceeeeiiiidnoooooouuuuythssaaaaaaaeceeeeiiiidnoooooouuuuythyaaaaaaccccccc",
+                "cddddeeeeeeeeeegggggggghhhhiiiiiiiiiiijijjjkkkllllllllllnnnnnnnnngngoooooooeoerr",
+                "rrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzsbbbbccdddffgikklnnoooppttttuuvyyzzdzdz",
+                "dzljljljnjnjnjaaiioouuuuuuuuuuaaaaaeaeggggkkoooojdzdzdzggnnaaaeaeooaaaaeeeeiiiio",
+                "ooorrrruuuusstthhndzzaaeeooooooooyylntaccltszbeejjqrryy",
+            )
+        );
     }
 
     #[test]

@@ -74,7 +74,12 @@ fn article_nodes<'a>(value: &'a Value, nodes: &mut Vec<&'a Value>) {
     let is_article = |kind: &str| {
         matches!(
             kind,
-            "Article" | "NewsArticle" | "BlogPosting" | "TechArticle" | "ScholarlyArticle"
+            "Article"
+                | "NewsArticle"
+                | "BlogPosting"
+                | "TechArticle"
+                | "ScholarlyArticle"
+                | "SocialMediaPosting"
         )
     };
     if value.get("@type").is_some_and(|kind| {
@@ -377,6 +382,10 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<PageMetadata> {
         article.as_ref().and_then(|a| a.get("datePublished")).and_then(Value::as_str).and_then(year)
     })
     .or_else(|| {
+        let items = meta_values(&document, &["itemprop"]);
+        items.get("datepublished")?.iter().find_map(|value| year(value))
+    })
+    .or_else(|| {
         document
             .select(&Selector::parse("time, [class*='date'], [class*='Date']").unwrap())
             .find_map(|element| {
@@ -449,6 +458,28 @@ pub(crate) fn stated_doi(html: &str) -> Option<String> {
 mod tests {
     fn citation(html: &str, url: &str) -> Option<String> {
         super::citation(html, url).map(|page| page.bibtex)
+    }
+
+    /// Asked 2026-12: https://thinkingmachines.ai/blog/taming-reward-seeking/
+    /// had no year. The head as served on 2026-12-30: its only dates are
+    /// `itemprop` ones.
+    #[test]
+    fn an_itemprop_publication_date_gives_the_year() {
+        let html = r#"<head><meta name="author" content="Thinking Machines Lab"><meta itemprop="name" content="Taming Reward Seeking in Inkling 2 Small and Mini"><meta itemprop="datePublished" content="2026-12-23T00:00:00+00:00"><meta itemprop="dateModified" content="2026-12-23T15:32:45-08:00"><meta property="og:title" content="Taming Reward Seeking in Inkling 2 Small and Mini"><meta property="og:site_name" content="Thinking Machines Lab"></head>"#;
+        let bib =
+            citation(html, "https://thinkingmachines.ai/blog/taming-reward-seeking/").unwrap();
+        assert!(bib.contains("year = {2026}"), "{bib}");
+    }
+
+    /// Asked 2026-12: https://huggingface.co/blog/huggingface/tito was cited
+    /// to Hugging Face. Its JSON-LD as served on 2026-12-30, cut to the fields
+    /// read here.
+    #[test]
+    fn a_social_media_posting_names_its_authors() {
+        let url = "https://huggingface.co/blog/huggingface/tito";
+        let html = r#"<head><meta property="og:title" content="Agentic RL: Token-In, Token-Out Done Right"><script type="application/ld+json">{"@context":"https:\/\/schema.org","@type":"SocialMediaPosting","url":"https:\/\/huggingface.co\/blog\/huggingface\/tito","headline":"Agentic RL: Token-In, Token-Out Done Right","author":[{"@type":"Person","name":"Quentin Gallouédec"},{"@type":"Person","name":"Kashif Rasul"}],"publisher":{"@type":"Organization","name":"Hugging Face"},"datePublished":"2026-05-29T17:29:11.451Z"}</script></head>"#;
+        let bib = citation(html, url).unwrap();
+        assert!(bib.contains("author = {Quentin Gallouédec and Kashif Rasul}"), "{bib}");
     }
 
     #[test]
