@@ -12,9 +12,10 @@ import { describe, expect, it } from "vitest";
 import { imageSource } from "../markdown/engine/document-to-markdown";
 import { blockReanchor, resolveCommentAnchor } from "./comment-anchor";
 import { contextAround, drawnBlocks } from "./drawn-blocks";
+import { createEditorComment } from "./editor-comment-data";
 
 const ITEMS = 4;
-const DIGEST = 525_590_284;
+const DIGEST = 4_194_067_415;
 const FRAGMENT_DIGEST = 1_638_743_920;
 
 /** Text of its own, the same text wherever it stands, two pictures, a page and a sample of a picture's source. */
@@ -24,13 +25,15 @@ type Edit = { name: "resize" | "align" | "repath" | "point" | "reword" | "move" 
 type Note = { from: number; to: number; quote: string; prefix: string; suffix: string };
 
 const isBlock = (kind: Kind) => kind === "a" || kind === "b" || kind === "p";
-const fileOf = (item: Item) => `${item.shows}${item.moved ? "-new" : ""}.${item.kind === "p" ? "html" : "png"}`;
+// Long enough that the 32 units a note keeps end before a neighbour's name.
+const FOLDER = "figures/of-the-experiment/";
+const fileOf = (item: Item) => `${FOLDER}${item.shows}${item.moved ? "-new" : ""}.${item.kind === "p" ? "html" : "png"}`;
 
 function write(item: Item): string {
   // `moved` is a new file for a block and new words for text.
   if (item.kind === "t") return item.moved ? `Now, words 🙂 ${item.id}!` : `Words 🙂 ${item.id}.`;
   if (item.kind === "r") return item.moved ? "Say what that picture shows now." : "Prompt: what is in this picture?";
-  if (item.kind === "c") return "```\n![x](a.png)\n```";
+  if (item.kind === "c") return `\`\`\`\n![x](${FOLDER}a.png)\n\`\`\``;
   const size = `${item.sized ? " width=\"300\"" : ""}${item.aligned ? " align=\"left\"" : ""}`;
   if (item.kind === "p") return `<iframe src="${fileOf(item)}"${size}></iframe>`;
   return size ? `<img src="${fileOf(item)}" alt="x"${size}>` : `![x](${fileOf(item)})`;
@@ -87,6 +90,15 @@ const noteOn = (text: string, from: number, to: number): Note => ({
   to,
   quote: text.slice(from, to),
   ...contextAround(text, from, to),
+});
+
+/** A note on words keeps what stands around it, however that is cut. */
+const textNote = (text: string, from: number, to: number): Note => ({
+  from,
+  to,
+  quote: text.slice(from, to),
+  prefix: text.slice(Math.max(0, from - 32), from).replace(/^[\udc00-\udfff]/, ""),
+  suffix: text.slice(to, to + 32).replace(/[\ud800-\udbff]$/, ""),
 });
 
 const document = (list: Kind[]): Item[] => list.map((kind, id) => ({ id, kind, shows: kind, sized: false, aligned: false, moved: false }));
@@ -173,7 +185,10 @@ describe("a note on a picture or a page", () => {
               const own = at.spans.get(noted.id);
               const mine = doc.find((item) => item.id === noted.id);
               const saved = stored === made ? start : middle;
-              const inSaved = saved.findIndex((item) => item.id === noted.id);
+              // The block the note was saved on, which among copies need not be
+              // the noted one; past the end where there is none.
+              const savedAt = (saved === start ? first : second).spans;
+              const inSaved = saved.findIndex((item) => savedAt.get(item.id)!.from === stored.from);
               const place = inSaved < 0 ? saved.length + 1 : inSaved;
               const beside = landedOn && [saved[place - 1], saved[place + 1]].some((item) => item && write(item) === write(landedOn));
               // Pointed at its neighbour's file while a copy of it stays, it
@@ -189,13 +204,20 @@ describe("a note on a picture or a page", () => {
                 const other = noteOn(read.text, from, to);
                 return other.quote === stored.quote && other.prefix === stored.prefix && other.suffix === stored.suffix;
               }).length > 1;
-              const replaced = (!own || !beside) && got && got.from === stored.from
+              // The noted one gone and its neighbour copied into its place reads
+              // exactly as the noted one pointed at that neighbour's file.
+              const repointed = beside && landedOn
+                && render(saved.map((item) => (item.id === noted.id ? { ...item, shows: landedOn.shows, moved: landedOn.moved } : item))).text === at.text;
+              // With the neighbour written twice, saved or now, one of the two
+              // in the noted one's place is followed by what followed that one.
+              const doubled = beside && [saved, doc].some((list) => list.filter((item) => write(item) === write(landedOn!)).length > 1);
+              const replaced = (!beside || repointed || doubled) && got && got.from === stored.from
                 && at.text.slice(0, got.from).endsWith(stored.prefix) && at.text.slice(got.to).startsWith(stored.suffix);
               // Copies of one picture read alike, so which of them a note is on
               // is only asked while its own size, alignment or file changes.
               const last = mine ?? middle.find((item) => item.id === noted.id) ?? noted;
               const copy = landedOn && (write(landedOn) === stored.quote || write(landedOn) === write(last)
-                || landedOn.kind === noted.kind);
+                || landedOn.kind === noted.kind || fileOf(landedOn) === fileOf(last));
               const alone = !steps.some((edit) => edit.name === "point")
                 && ![start, middle, doc].some((list) => list.filter((item) => item.kind === noted.kind).length > 1);
               const inPlace = steps.every((edit, index) => (
@@ -240,7 +262,7 @@ describe("a note on a picture or a page", () => {
       // A sample of a picture's source keeps its note while the words around it stand.
       for (const item of start.filter((one) => one.kind === "c")) {
         const span = first.spans.get(item.id)!;
-        const made = noteOn(first.text, span.from + 4, span.to - 4);
+        const made = textNote(first.text, span.from + 4, span.to - 4);
         for (const one of edits(start)) {
           const { text } = render(apply(start, one, 10, start));
           const needle = made.prefix + made.quote + made.suffix;
@@ -263,7 +285,7 @@ describe("a note on a picture or a page", () => {
         }
       }
       for (const { from, to } of passages) {
-        const made = noteOn(first.text, from, to);
+        const made = textNote(first.text, from, to);
         for (const one of edits(start)) {
           const { text } = render(apply(start, one, 10, start));
           cases += 1;
@@ -276,6 +298,18 @@ describe("a note on a picture or a page", () => {
     expect({ changed: changed.length, first: changed.slice(0, 5) }).toEqual({ changed: 0, first: [] });
     expect(cases).toBeGreaterThan(10_000);
   }, 60_000);
+
+  // LATT-1117's approved table: a deleted picture's note is unplaced, and undo
+  // brings it back. The note is as the editor makes it, then as it is saved
+  // once the text has settled.
+  it("is unplaced when its page is deleted from a row of alike ones in one folder", () => {
+    const [one, two, three] = ["a", "b", "c"].map((name) => `<iframe src="demo/experiments/${name}.html" width="100%"></iframe>`);
+    const source = `${one}\n\n${two}\n\n${three}`;
+    const made = createEditorComment({ path: "notes.md", source, from: 0, to: one!.length, body: "Check", authorId: "me", authorName: "Me" })!;
+    const saved = blockReanchor(source, made) ?? made;
+    expect(resolveCommentAnchor(`${two}\n\n${three}`, saved)).toBeNull();
+    expect(resolveCommentAnchor(source, saved)).toEqual({ from: 0, to: one!.length });
+  });
 
   // Each new source is what the editor writes for the picture under another file.
   it.each([

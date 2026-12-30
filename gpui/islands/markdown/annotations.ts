@@ -15,7 +15,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
-import { commentsInBody, type EditorComment } from "../../../src/editor/comments/editor-comment-data";
+import { commentsInBody } from "../../../src/editor/comments/comment-anchor";
+import type { EditorComment } from "../../../src/editor/comments/editor-comment-data";
 import type { VisualAnnotationComposer, VisualMarkdownEditorProps } from "../../../src/editor/markdown/visual-editor-props";
 import { baseName } from "../../../src/lib/base-name";
 import { host } from "../shared/host";

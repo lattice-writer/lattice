@@ -5,14 +5,13 @@
  * text, or an agent edits another picture than the one the writer sees marked.
  */
 
+import { COMMENT_CONTEXT } from "./editor-comment-data";
+
 /**
  * `rest` is what the block says besides its file, read rather than as written,
  * so that the editor writing it anew under another file leaves it equal.
  */
 export type DrawnBlock = { from: number; to: number; kind: "picture" | "page"; file: string; rest: string };
-
-/** How much text on either side of a passage a note keeps, and how much of it makes a place distinctive. */
-export const COMMENT_CONTEXT = 32;
 
 const SPACE = /[ \t\n\r\f]/;
 
@@ -214,15 +213,26 @@ export function quotedBlock(quote: string): DrawnBlock | null {
   return block && block.to === quote.length ? block : null;
 }
 
+/** The longest picture or page a side is stretched over: an inlined `data:` one is not worth saving. */
+const STRETCH = 1024;
+
 /**
- * The text a note keeps on either side of `[from, to)`: up to 32 units, in
- * whole characters, since the file of annotations is also read by programs
- * that refuse half of one.
+ * The text a note on a picture or page keeps on either side of `[from, to)`:
+ * 32 units, stretched over a neighbouring picture or page it would cut, whose
+ * file may only be named after the cut; in whole characters, since the file of
+ * annotations is also read by programs that refuse half of one.
  */
 export function contextAround(text: string, from: number, to: number): { prefix: string; suffix: string } {
+  let start = Math.max(0, from - COMMENT_CONTEXT);
+  let end = Math.min(text.length, to + COMMENT_CONTEXT);
+  for (const block of drawnBlocks(text)) {
+    if (block.to - block.from > STRETCH) continue;
+    if (block.from < start && start <= block.to) start = block.from;
+    if (block.from <= end && end < block.to) end = block.to;
+  }
   return {
-    prefix: text.slice(Math.max(0, from - COMMENT_CONTEXT), from).replace(/^[\udc00-\udfff]/, ""),
-    suffix: text.slice(to, to + COMMENT_CONTEXT).replace(/[\ud800-\udbff]$/, ""),
+    prefix: text.slice(start, from).replace(/^[\udc00-\udfff]/, ""),
+    suffix: text.slice(to, end).replace(/[\ud800-\udbff]$/, ""),
   };
 }
 

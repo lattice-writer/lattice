@@ -267,9 +267,7 @@ fn html_block(source: &str, from: usize) -> Option<DrawnBlock> {
             .map(|(key, value)| format!("{key}={value}"))
             .collect()
     } else {
-        PICTURE_SAYS
-            .map(|key| if key == "alt" { words(&said(key)) } else { said(key) })
-            .to_vec()
+        PICTURE_SAYS.map(|key| if key == "alt" { words(&said(key)) } else { said(key) }).to_vec()
     };
     if page {
         let close = skip_space(text, to);
@@ -412,8 +410,14 @@ pub fn quoted_block(quote: &str) -> Option<DrawnBlock> {
     block.filter(|block| block.range.end == quote.len())
 }
 
-/// The text a note keeps on either side of the bytes `range`: up to 32 UTF-16
-/// units, in whole characters (`contextAround`).
+/// The longest picture or page a side is stretched over, in UTF-16 units: an
+/// inlined `data:` one is not worth saving.
+const STRETCH: usize = 1024;
+
+/// The text a note on a picture or page keeps on either side of the bytes
+/// `range`: 32 UTF-16 units in whole characters, stretched over a neighbouring
+/// picture or page it would cut, whose file may only be named after the cut
+/// (`contextAround`).
 pub fn context_around(text: &str, range: &Range<usize>) -> (String, String) {
     fn fitting(chars: impl Iterator<Item = char>) -> Vec<char> {
         let mut units = 0;
@@ -426,7 +430,21 @@ pub fn context_around(text: &str, range: &Range<usize>) -> (String, String) {
     }
     let before = fitting(text[..range.start].chars().rev());
     let after = fitting(text[range.end..].chars());
-    (before.into_iter().rev().collect(), after.into_iter().collect())
+    let mut start = range.start - before.iter().map(|found| found.len_utf8()).sum::<usize>();
+    let mut end = range.end + after.iter().map(|found| found.len_utf8()).sum::<usize>();
+    for block in drawn_blocks(text) {
+        let block = block.range;
+        if text[block.clone()].encode_utf16().count() > STRETCH {
+            continue;
+        }
+        if block.start < start && start <= block.end {
+            start = block.start;
+        }
+        if block.start <= end && end < block.end {
+            end = block.end;
+        }
+    }
+    (text[start..range.start].to_string(), text[range.end..end].to_string())
 }
 
 /// Whether `prefix` still stands before `block` and `suffix` after it. A side

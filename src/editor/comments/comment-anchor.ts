@@ -4,8 +4,8 @@
  * the scanner for pictures and pages: nothing startup imports may import this
  * statically.
  */
-import type { EditorComment } from "./editor-comment-data";
-import { COMMENT_CONTEXT, contextAround, drawnBlocks, quotedBlock, sidesBeside, type DrawnBlock } from "./drawn-blocks";
+import { COMMENT_CONTEXT, type EditorComment } from "./editor-comment-data";
+import { contextAround, drawnBlocks, quotedBlock, sidesBeside, type DrawnBlock } from "./drawn-blocks";
 
 type Anchor = Pick<EditorComment, "from" | "to" | "quote" | "prefix" | "suffix">;
 

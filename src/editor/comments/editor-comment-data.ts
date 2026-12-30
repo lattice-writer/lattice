@@ -1,6 +1,9 @@
 import type { PeerColor } from "../../components/ui/collab-colors";
 import { sharedSetting } from "../../settings/shared-setting";
 
+/** How much text on either side of a passage a note keeps, and how much of it makes a place distinctive. */
+export const COMMENT_CONTEXT = 32;
+
 const AUTHOR_ID_KEY = "lattice.editor-comment-author-id.v1";
 
 export type EditorCommentReply = {

@@ -220,8 +220,7 @@ fn resolve_block(
     let cut = |side: &str| side.encode_utf16().count() >= CONTEXT - 1;
     let was_beside = |block: &DrawnBlock| {
         let text = written(block);
-        (!before.is_empty()
-            && (before.ends_with(text) || (cut(prefix) && text.ends_with(before))))
+        (!before.is_empty() && (before.ends_with(text) || (cut(prefix) && text.ends_with(before))))
             || (!after.is_empty()
                 && (after.starts_with(text) || (cut(suffix) && text.starts_with(after))))
     };
