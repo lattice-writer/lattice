@@ -102,12 +102,18 @@ function press(view: EditorView, event: MouseEvent): boolean {
 }
 
 /** A drag that starts in text is the browser's, until it runs onto a formula. */
-function pressText(view: EditorView, event: MouseEvent) {
-  const anchor = view.posAtCoords?.({ left: event.clientX, top: event.clientY });
-  if (!anchor) return;
-  const drag: Drag = { anchor: { pos: anchor.pos }, selection: null };
-  drags.set(view, drag);
+function pressText(view: EditorView, press: MouseEvent) {
+  let drag: Drag | null = null;
   follow(view, (next) => {
+    // Folding, zooming and resizing take their presses by preventing them, after this handler has seen them.
+    if (press.defaultPrevented) return;
+    if (!drag) {
+      // Asked at the first move, before the page can have scrolled.
+      const anchor = view.posAtCoords({ left: press.clientX, top: press.clientY });
+      if (!anchor) return;
+      drag = { anchor: { pos: anchor.pos }, selection: null };
+      drags.set(view, drag);
+    }
     const head = pointAt(view, next);
     if (!head) return;
     if (!head.inside && !drag.selection) return;
