@@ -178,7 +178,10 @@ struct Converter {
     /// Anchor ids of headings, to the slug the reader gives that heading.
     slugs: HashMap<String, String>,
     equation: Cell<usize>,
-    labels: HashMap<String, usize>,
+    /// Each equation label, to the number or tag a reference to it shows.
+    labels: RefCell<HashMap<String, String>>,
+    /// References waiting for those: in brackets, the label, as typed.
+    held: RefCell<Vec<(bool, String, String)>>,
     captioning: Cell<bool>,
     note_depth: Cell<usize>,
     assets: RefCell<Vec<Asset>>,
@@ -228,7 +231,8 @@ fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
         linked: HashSet::new(),
         slugs: HashMap::new(),
         equation: Cell::new(0),
-        labels: HashMap::new(),
+        labels: RefCell::default(),
+        held: RefCell::default(),
         captioning: Cell::new(false),
         note_depth: Cell::new(0),
         assets: RefCell::default(),
@@ -253,5 +257,6 @@ fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
     }
     let mut body = regex!(r"[ \t]+\n").replace_all(&out.join("\n\n"), "\n").into_owned();
     body.push('\n');
+    let body = converter.fill_references(&body);
     Some(WebPage { title: page_title(&document), body, assets: converter.assets.into_inner() })
 }

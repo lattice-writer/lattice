@@ -1,6 +1,6 @@
 //! Which part of the page is the article, and what inside it to leave out.
 
-use super::{ancestors, element_text, is_heading, math, named, squash};
+use super::{ancestors, element_text, is_heading, math, named, regex, squash};
 use ego_tree::NodeId;
 use regex::Regex;
 use scraper::{ElementRef, Html};
@@ -305,21 +305,28 @@ fn is_titled_section(element: &ElementRef, id: &str) -> bool {
     };
     let section = element.value().name() == "section"
         || element.value().classes().any(|c| c == "section" || c.starts_with("level"));
+    let titled = |heading: ElementRef| {
+        let text = element_text(heading);
+        // Quarto and Pandoc can number a heading and not the id made from it.
+        let number = regex!(r"^\s*(?:\d+(?:\.\d+)*|[A-Z](?:\.\d+)+)\.?\s+");
+        let (whole, unnumbered) = (bare(&text), bare(&number.replace(&text, "")));
+        let id = bare(id);
+        whole == id || unnumbered == id || id == "related" && unnumbered == "relatedwork"
+    };
     section
-        && element
-            .child_elements()
-            .next()
-            .is_some_and(|first| is_heading(&first) && bare(&element_text(first)) == bare(id))
+        && element.child_elements().next().is_some_and(|first| is_heading(&first) && titled(first))
 }
 
 /// A date written into running text, unlike a byline's.
 fn is_in_sentence(time: &ElementRef) -> bool {
-    ancestors(time)
-        .find(|a| named(a, &["p", "li", "td", "dd", "blockquote", "figcaption"]))
-        .is_some_and(|block| {
-            let around = squash(&element_text(block)).chars().count();
-            around.saturating_sub(squash(&element_text(*time)).chars().count()) >= 40
-        })
+    // A table's cell may hold nothing but its date.
+    ancestors(time).any(|a| named(&a, &["td", "th"]))
+        || ancestors(time)
+            .find(|a| named(a, &["p", "li", "dd", "blockquote", "figcaption"]))
+            .is_some_and(|block| {
+                let around = squash(&element_text(block)).chars().count();
+                around.saturating_sub(squash(&element_text(*time)).chars().count()) >= 40
+            })
 }
 
 fn is_section_heading(element: &ElementRef) -> bool {

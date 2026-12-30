@@ -157,7 +157,7 @@ fn decode(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// The review's finding on reading pages: decode what the page declares.
+    /// A page is decoded in the character set it declares.
     #[test]
     fn a_page_is_read_in_the_encoding_it_declares() {
         // From scottaaronson.com/writings/bignumbers.html, which is windows-1252.

@@ -20,6 +20,8 @@ pub(super) struct Config {
     dollar: bool,
     /// Display environments are numbered.
     pub(super) numbered: bool,
+    /// Every display formula is, `tags: 'all'`.
+    pub(super) every: bool,
     /// Name to argument count and body.
     macros: HashMap<String, (usize, String)>,
 }
@@ -83,10 +85,10 @@ impl Config {
             if text.contains("'$'") || text.contains("\"$\"") {
                 config.dollar = true;
             }
-            if regex!(r#"tags\s*:\s*["'](ams|all)|autoNumber\s*:\s*\[?\s*["'](AMS|all)"#)
-                .is_match(&text)
-            {
+            let tags = regex!(r#"(?:tags|autoNumber)\s*:\s*\[?\s*["'](ams|AMS|all)["']"#);
+            if let Some(found) = tags.captures(&text) {
                 config.numbered = true;
+                config.every |= &found[1] == "all";
             }
             config.read_macros(&text);
         }
@@ -281,7 +283,7 @@ impl Config {
                 }
                 j += 1;
             }
-            if j > 1 && j < bytes.len() {
+            if j > 1 && bytes.get(j) == Some(&b'$') {
                 return Some((1, j, j + 1, false));
             }
         }

@@ -132,7 +132,7 @@ notify = "8"
 scraper = "0.27"
 # Already in the tree through scraper; direct to name its node types.
 ego-tree = "0.11"
-# Already in the tree through scraper's parser; direct to read a page in the
+# Already in the tree through lopdf; direct to read a page in the
 # encoding it declares (papers/web_fetch.rs).
 encoding_rs = "0.8"
 spellbook = { version = "0.4.2", optional = true }

@@ -215,8 +215,9 @@ impl Converter {
                     out.push_str(&self.tex(&tex.replace('\u{2}', " "), display));
                 }
                 Piece::Words(words) => {
-                    let words = self.references_to_equations(words);
-                    let escaped = escape(&words, out.chars().last());
+                    let last = out.chars().last();
+                    let words = self.hold_references(words, |as_typed| escape(as_typed, None));
+                    let escaped = escape(&words, last);
                     out.push_str(&escaped.replace('\u{2}', "  \n"));
                 }
             }

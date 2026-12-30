@@ -325,8 +325,8 @@ fn a_page_is_offered_an_update_once_unless_no_server_was_reached() {
     }
 }
 
-/// The review's finding on fetching again: `paper.legacy.md` must still show
-/// the pictures the page carried inside its HTML.
+/// `paper.legacy.md` must still show the pictures the page carried inside its
+/// HTML.
 #[test]
 fn a_kept_text_keeps_its_pictures() {
     use base64::Engine;
@@ -365,4 +365,37 @@ fn a_kept_text_keeps_its_pictures() {
     assert_eq!(shown, 3);
     let metadata = PaperMetadata::read(&dir).unwrap();
     validate_paper_bundle(&dir, &metadata).unwrap();
+}
+
+#[test]
+fn an_update_prepared_but_not_written_is_offered_again() {
+    let (project, id) = stored_project();
+    let root = &project.root;
+    let download = |_: &str| served(article());
+    let render = |_: &str| Err("no key".to_string());
+    let web = Web { download: &download, linked: &download, render: &render };
+    let cancel = AtomicBool::new(false);
+    // The window closed, or the file had unsaved edits, before `apply`.
+    assert!(prepare_with(&web, root, &id, Had::default(), &cancel).unwrap().is_some());
+    assert_eq!(web_papers_to_update(root), [id.as_str()]);
+}
+
+/// A project's files may name any address; nothing asks this computer or its
+/// network on their word.
+#[test]
+fn an_unasked_update_never_connects_to_the_local_network() {
+    use crate::papers::web_fetch::fetch_public_html;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let local = format!("http://{}/post", listener.local_addr().unwrap());
+    let (project, id) = stored_project();
+    let root = &project.root;
+    let dir = bundle_dir(root, &id).unwrap();
+    let mut metadata = PaperMetadata::read(&dir).unwrap();
+    metadata.source_url = local.clone();
+    metadata.write(&dir).unwrap();
+    assert!(fetch_public_html(&local).is_err());
+    assert!(prepare_web_update(root, &id, &AtomicBool::new(false)).is_err());
+    // A connection made above would be waiting in the queue by now.
+    listener.set_nonblocking(true).unwrap();
+    assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
 }

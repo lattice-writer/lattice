@@ -91,3 +91,26 @@ fn notes_citing_notes_stop_nesting_instead_of_overflowing() {
     let body = read("", &format!(r#"<p>start {}</p><ol class="footnotes">{notes}</ol>"#, link(1)));
     assert!(body.starts_with("start [^1]"), "{}", &body[..200.min(body.len())]);
 }
+
+/// Quarto numbers a heading but not the id it makes from it, and "Related
+/// work" is often given the id `related`.
+#[test]
+fn a_numbered_or_related_work_section_is_kept() {
+    for (id, heading) in [("navigation", "1.1 Navigation"), ("related", "Related work")] {
+        let section = format!(
+            r#"<section id="{id}" class="level2"><h2>{heading}</h2><p>You can add a navigation bar to the top of a website.</p></section>{}"#,
+            FILLER.repeat(12)
+        );
+        let body = read("", &section);
+        assert!(body.contains(&format!("## {heading}\n\nYou can add")), "{body}");
+    }
+}
+
+#[test]
+fn a_tables_date_stays() {
+    let body = read(
+        "",
+        r#"<table><tr><th>Release</th><th>Date</th></tr><tr><td>Quarto 1.4</td><td><time datetime="2026-01-24">Jan 24, 2026</time></td></tr></table>"#,
+    );
+    assert!(body.contains("| Quarto 1.4 | Jan 24, 2026 |"), "{body}");
+}

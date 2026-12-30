@@ -260,3 +260,42 @@ fn tex_written_as_the_text_of_math_is_the_source() {
     let body = read("", r"<p>so <math>e^{i 2 \pi \xi_0 x}</math> holds</p>");
     assert_eq!(body, "so $e^{i 2 \\pi \\xi_0 x}$ holds\n");
 }
+
+/// A money amount is not an opening delimiter when nothing closes it nearby.
+#[test]
+fn a_lone_dollar_stays_text_however_long_the_paragraph() {
+    for sentence in [
+        "Many of the pretraining recipes were aspects I had picked up during my internship. ",
+        "这一版模型的训练成本远低于上一代，推理速度也快了很多。",
+    ] {
+        let rest = sentence.repeat(60);
+        let body = read(FLOW_HEAD, &format!("<p>It cost $50 million. {rest}</p>"));
+        assert_eq!(body, format!("It cost \\$50 million. {}\n", rest.trim_end()));
+    }
+}
+
+/// The same page's `split` equation tagged by its author, and a display formula
+/// outside any environment, which `tags: 'all'` numbers. The expected numbers
+/// are MathJax 3.2's for this order of formulas.
+#[test]
+fn tags_and_numbers_follow_the_pages_math_program() {
+    let tagged = r"\[\begin{equation}
+\tag{G-to-G}
+\label{eq:g2g}
+\begin{split}
+p_0 = \mathcal{N}([-\mu, 0], I) \quad &amp; \text{and} \quad p_1 = \mathcal{N}([+\mu, 0], I)
+\end{split}
+\end{equation}\]";
+    let body = read(
+        FLOW_HEAD,
+        &format!(
+            r"<p>See $\eqref{{eq:changevar}}$, $\eqref{{eq:g2g}}$ and $\eqref{{eq:nowhere}}$.</p>\[\begin{{equation*}}
+x \sim q_0
+\end{{equation*}}\]{FLOW_ALIGN}\[\phi(x) = ax+b\]{tagged}\[p = \mathcal{{N}}(\mu, \sigma^2).\]"
+        ),
+    );
+    assert!(body.starts_with("See $(1)$, $(G-to-G)$ and $\\eqref{eq:nowhere}$."), "{body}");
+    assert!(body.contains("ax+b \\tag{3}"), "{body}");
+    assert!(body.contains("\\sigma^2). \\tag{4}"), "{body}");
+    assert_eq!(body.matches("\\tag{").count(), 5, "{body}");
+}

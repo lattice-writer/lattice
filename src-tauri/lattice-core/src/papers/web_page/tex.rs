@@ -2,18 +2,19 @@
 
 use super::{config::balanced, regex, squash, Converter};
 
+/// The environments MathJax numbers; their starred forms are not among them.
+const NUMBERED: [&str; 6] = ["equation", "align", "gather", "multline", "eqnarray", "alignat"];
+
 impl Converter {
     pub(super) fn tex(&self, source: &str, display: bool) -> String {
         let tex = self.config.borrow_mut().learn(source);
         let tex = self.config.borrow().expand(&tex);
-        let mut tex = self.references_to_equations(tex.trim());
+        let mut tex = self.hold_references(tex.trim(), str::to_string);
         if tex.is_empty() {
             return String::new();
         }
-        if display && self.config.borrow().numbered {
-            for kind in ["equation", "align", "gather"] {
-                tex = self.number(&tex, kind);
-            }
+        if display {
+            tex = self.number(&tex);
         }
         let dropped = regex!(
             r"\\label\{[^}]*\}|\\require\{[^}]*\}|\\(?:up|left)root\{[^}]*\}|\\(?:begin|end)\{equation\*?\}"
@@ -39,43 +40,95 @@ impl Converter {
         }
     }
 
-    fn number(&self, tex: &str, kind: &str) -> String {
-        let (open, close) = (format!("\\begin{{{kind}}}"), format!("\\end{{{kind}}}"));
-        let (Some(start), Some(end)) = (tex.find(&open), tex.find(&close)) else {
-            return tex.to_string();
+    /// `tex`, one display formula, numbered as the page's math program numbered
+    /// it, each label remembered as what a reference to it shows. A row the
+    /// author tagged keeps that tag and takes no number.
+    fn number(&self, tex: &str) -> String {
+        let (numbered, every) = {
+            let config = self.config.borrow();
+            (config.numbered, config.every)
         };
-        let Some(body) = tex.get(start + open.len()..end) else {
-            return tex.to_string();
+        let environment = NUMBERED.iter().find_map(|kind| {
+            let (open, close) = (format!("\\begin{{{kind}}}"), format!("\\end{{{kind}}}"));
+            let start = tex.find(&open)?;
+            let end = tex.rfind(&close).filter(|end| *end >= start + open.len())?;
+            Some((*kind, start, start + open.len(), end, end + close.len()))
+        });
+        let Some((kind, start, inside, end, after)) = environment else {
+            let starred = regex!(r"^\\begin\{\w+\*\}").is_match(tex);
+            return self.row(tex, every && !starred);
         };
-        let rows: Vec<String> = rows(kind, body)
-            .iter()
-            .map(|row| {
-                if !takes_number(row) {
-                    return row.to_string();
-                }
-                self.equation.set(self.equation.get() + 1);
-                format!("{} \\tag{{{}}}", row.trim_end(), self.equation.get())
-            })
-            .collect();
+        let body = &tex[inside..end];
+        // One number for the whole of it, and KaTeX takes its tag outside.
+        if kind == "multline" {
+            return self.row(tex, numbered);
+        }
+        let rows: Vec<String> =
+            rows(kind, body).iter().map(|row| self.row(row, numbered)).collect();
         let separator = if kind == "equation" { "" } else { "\\\\" };
+        // `eqnarray` is drawn as `aligned`, which takes no tag on each row.
+        let drawn = if kind == "eqnarray" && numbered { "align" } else { kind };
         format!(
-            "{}{open}{}{close}{}",
+            "{}\\begin{{{drawn}}}{}\\end{{{drawn}}}{}",
             &tex[..start],
             rows.join(separator),
-            &tex[end + close.len()..]
+            &tex[after..]
         )
     }
 
-    /// `\ref` and `\eqref` as the number the label's equation was given.
-    pub(super) fn references_to_equations(&self, text: &str) -> String {
+    /// One row of a display formula, with its number when it takes one.
+    fn row(&self, row: &str, numbers: bool) -> String {
+        let written = regex!(r"\\tag\*?\s*\{").find(row).and_then(|found| {
+            let group = balanced(&row[found.end() - 1..])?;
+            Some(group[1..group.len() - 1].to_string())
+        });
+        let bare = regex!(r"\\(?:require|label)\{[^}]*\}").replace_all(row, "");
+        let mut out = row.to_string();
+        let shown = match written {
+            Some(tag) => tag,
+            None if numbers && takes_number(&bare) => {
+                self.equation.set(self.equation.get() + 1);
+                out = format!("{} \\tag{{{}}}", row.trim_end(), self.equation.get());
+                self.equation.get().to_string()
+            }
+            None => return out,
+        };
+        if let Some(label) = regex!(r"\\label\{([^}]+)\}").captures(row) {
+            self.labels.borrow_mut().insert(label[1].to_string(), shown);
+        }
+        out
+    }
+
+    /// `\ref` and `\eqref` held back until every equation has its number: a
+    /// page may refer to one further down. `keep` writes one that names none.
+    pub(super) fn hold_references(&self, text: &str, keep: impl Fn(&str) -> String) -> String {
         if !text.contains("ref{") {
             return text.to_string();
         }
         regex!(r"\\(eq)?ref\{([^}]+)\}")
-            .replace_all(text, |found: &regex::Captures| match self.labels.get(&found[2]) {
-                Some(number) if found.get(1).is_some() => format!("({number})"),
-                Some(number) => number.to_string(),
-                None => found[0].to_string(),
+            .replace_all(text, |found: &regex::Captures| {
+                let mut held = self.held.borrow_mut();
+                held.push((found.get(1).is_some(), found[2].to_string(), keep(&found[0])));
+                format!("\u{3}{}\u{3}", held.len() - 1)
+            })
+            .into_owned()
+    }
+
+    /// The held references as the numbers or tags their equations were given.
+    pub(super) fn fill_references(&self, body: &str) -> String {
+        let (held, labels) = (self.held.borrow(), self.labels.borrow());
+        regex!("\u{3}([0-9]+)\u{3}")
+            .replace_all(body, |found: &regex::Captures| {
+                let Some((bracketed, label, written)) =
+                    found[1].parse::<usize>().ok().and_then(|at| held.get(at))
+                else {
+                    return found[0].to_string();
+                };
+                match labels.get(label) {
+                    Some(number) if *bracketed => format!("({number})"),
+                    Some(number) => number.clone(),
+                    None => written.clone(),
+                }
             })
             .into_owned()
     }
@@ -131,12 +184,12 @@ fn without_dollars(tex: &str) -> String {
     out
 }
 
-pub(super) fn takes_number(row: &str) -> bool {
+fn takes_number(row: &str) -> bool {
     !(row.trim().is_empty() || row.contains("\\notag") || row.contains("\\nonumber"))
 }
 
 /// The rows of an environment: `\\` outside any inner environment ends one.
-pub(super) fn rows<'a>(kind: &str, body: &'a str) -> Vec<&'a str> {
+fn rows<'a>(kind: &str, body: &'a str) -> Vec<&'a str> {
     if kind == "equation" {
         return vec![body];
     }

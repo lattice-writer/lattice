@@ -144,7 +144,7 @@ impl WebUpdate {
 
 /// The update an untouched stored page would get without being asked for;
 /// `None` when it should be left as it is. Changes nothing but the record of
-/// the attempt.
+/// the attempt, which stands only where there is nothing more to try.
 pub fn prepare_web_update(
     root: &Path, id: &str, cancel: &AtomicBool,
 ) -> Result<Option<WebUpdate>, String> {
@@ -162,20 +162,34 @@ pub(super) fn prepare_with(
     }
     let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
     let title = Some(metadata.title.clone());
+    let direct = had.download.unwrap_or_else(|| (web.download)(&metadata.source_url));
+    check_cancelled(cancel)?;
     // Recorded before the page is read, so one that brings the app down is not
-    // read again at the next project open.
+    // read again at the next project open; taken back while waiting on the
+    // network, where quitting says nothing about the page.
     record_tried(root, id);
-    let captured = capture(web, &metadata.source_url, had, title, cancel).map_err(|error| {
-        if error.offline {
-            forget_tried(root, id);
-        }
-        error.message
-    })?;
+    let render = |url: &str| {
+        forget_tried(root, id);
+        let rendered = (web.render)(url);
+        record_tried(root, id);
+        rendered
+    };
+    let watched = Web { download: web.download, linked: web.linked, render: &render };
+    let had = Had { download: Some(direct), rendered: had.rendered };
+    let captured =
+        capture(&watched, &metadata.source_url, had, title, cancel).map_err(|error| {
+            if error.offline {
+                forget_tried(root, id);
+            }
+            error.message
+        })?;
     check_cancelled(cancel).inspect_err(|_| forget_tried(root, id))?;
     // The service's own Markdown is what the stored text already is.
     if captured.converter != WEB_CONVERTER || !same_article(&old, &captured.markdown) {
         return Ok(None);
     }
+    // Written or not is for `apply` to record: the window may close first.
+    forget_tried(root, id);
     let update =
         WebUpdate { id: id.to_string(), capture: captured, replaces: metadata.paper_sha256 };
     Ok(Some(update))
