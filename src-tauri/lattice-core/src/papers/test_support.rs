@@ -155,6 +155,52 @@ pub(super) fn fake_raw_bibcite(parent: &Path) -> PathBuf {
     path
 }
 
+/// A bibcite that a site refuses, as microsoft.ai refuses 0.6.14: `get` reads
+/// `url` only from a `--pdf` file holding `pdf`. Supplied BibTeX is written
+/// back as it is.
+#[cfg(unix)]
+pub(super) fn refused_bibcite(project: &TestProject, url: &str, pdf: &[u8]) -> PathBuf {
+    let fields = serde_json::json!({
+        "author": {"status": "read", "value": "{The Microsoft AI Team}", "from": "original",
+            "source": "BibTeX printed in the PDF", "url": url},
+        "year": {"status": "read", "value": "2026", "from": "original",
+            "source": "BibTeX printed in the PDF", "url": url},
+    });
+    let read = serde_json::json!({"action": "resolved", "source": "webpage",
+        "evidence": {"source": "webpage", "document": "PDF", "url": url, "fields": fields}});
+    let reason = format!("could not read {url}: the page answered 403");
+    let refused = serde_json::json!({"action": "failed", "query": url, "reason": reason,
+        "exit_code": 2});
+    let read = project.parent.write("read.json", read.to_string());
+    let refused = project.parent.write("refused.json", refused.to_string());
+    let expected = project.parent.write("expected.pdf", pdf);
+    let path = project.parent.join("bibcite-refused");
+    write_test_tool(
+        &path,
+        &format!(
+            r#"#!/bin/sh
+set -eu
+if [ "$1" = get ]; then
+  if [ "$3" = '{url}' ] && [ "${{4-}}" = --pdf ] && cmp -s "$5" '{expected}'; then
+    cat '{read}'
+  else
+    cat '{refused}'
+    exit 2
+  fi
+else
+  [ "$4" = --bibtex ] || exit 23
+  printf '%s\n' "$5" > "$3"
+  echo '{{"key": "fixture"}}'
+fi
+"#,
+            expected = expected.display(),
+            read = read.display(),
+            refused = refused.display(),
+        ),
+    );
+    path
+}
+
 /// Serve `body` as a PDF to exactly one request, at a `.PDF` URL with a query
 /// string.
 pub(super) fn serve_once(body: Vec<u8>) -> (String, JoinHandle<()>) {

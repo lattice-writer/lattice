@@ -10,6 +10,7 @@ use super::upgrade::entry_fields;
 use crate::commands;
 use crate::web_metadata::bib_url;
 use serde::Deserialize;
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -61,14 +62,19 @@ impl Reading {
 }
 
 impl Bibcite {
-    /// Read `url`. A document bibcite cannot read, or a bibcite that cannot
-    /// run, leaves Lattice's own reading to stand alone. A site may refuse
-    /// bibcite and serve Lattice, so the fields say which it was: not read is
-    /// not the same as not stated.
-    pub(super) fn read(url: &str, cancel: &AtomicBool) -> Self {
+    /// Read `url`, from `copy` when its PDF is already downloaded: a site that
+    /// serves Lattice may refuse bibcite. A document bibcite cannot read, or a
+    /// bibcite that cannot run, leaves Lattice's own reading to stand alone, and the fields say which
+    /// it was: not read is not the same as not stated.
+    pub(super) fn read(url: &str, copy: Option<&Path>, cancel: &AtomicBool) -> Self {
         let build = || {
             let mut command = commands::BIBCITE.command()?;
             command.args(["get", "--json", url]);
+            // bibcite refuses a copy for an address it reads as a DOI or arXiv
+            // id and prints no report, which reads as that record would: nothing.
+            if let Some(copy) = copy {
+                command.arg("--pdf").arg(copy);
+            }
             Ok(command)
         };
         match commands::bibcite_output_routed(&build, READ_LIMIT, cancel) {

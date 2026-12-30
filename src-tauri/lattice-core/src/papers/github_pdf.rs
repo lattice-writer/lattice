@@ -13,7 +13,7 @@
 //! the raw link or the repository replaces one bundle and adds no entry.
 
 use super::attach::attach_converted_pdf;
-use super::bibliography::{commit_merged, HistoryMode, Merged};
+use super::bibliography::{commit_merged, HistoryMode, Merged, ScratchBibliography};
 use super::citation::normalized_paper_title;
 use super::citation_report::{CitationReport, Sources};
 use super::convert::download_pdf_bytes;
@@ -26,6 +26,7 @@ use super::pdf_text::pdf_text;
 use super::web_citation::{complete_entry, merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
+use crate::util::err;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -254,7 +255,11 @@ pub(super) fn import_github_pdf(
         None => {
             let byline = first_page_byline(&bytes, &[&title]);
             let own = pdf_citation_bibtex(&text.body, &title, None, &page, &byline);
-            let bibcite = Bibcite::read(&pdf.download_url(endpoints), cancel);
+            // The PDF is attached only once it is cited, so bibcite gets its own file.
+            let scratch = ScratchBibliography::new("lattice-github-pdf", None)?;
+            let copy = scratch.dir.join("paper.pdf");
+            std::fs::write(&copy, &bytes).map_err(err)?;
+            let bibcite = Bibcite::read(&pdf.download_url(endpoints), Some(&copy), cancel);
             let raw = match join(Some(&own), &bibcite, &page) {
                 Some(reading) => {
                     sources = reading.sources;
@@ -309,7 +314,8 @@ mod tests {
         commands,
         papers::library::list_papers,
         papers::test_support::{
-            fake_raw_bibcite, one_page_pdf, serve_routes, tool_lock, TestProject, ToolOverride,
+            fake_raw_bibcite, one_page_pdf, refused_bibcite, serve_routes, tool_lock, TestProject,
+            ToolOverride,
         },
     };
 
@@ -509,6 +515,25 @@ mod tests {
             Some("https://github.com/QwenLM/Qwen-SVG/blob/main/report.pdf")
         );
         assert!(added.note.unwrap().contains("written from the PDF itself"));
+    }
+
+    /// Requested 2026-12: a repository PDF with no citation of its own is read
+    /// by bibcite from the bytes already downloaded.
+    #[cfg(unix)]
+    #[test]
+    fn bibcite_reads_the_downloaded_copy_of_a_repository_pdf() {
+        let _lock = tool_lock();
+        let (endpoints, project) = setup(None, one_page_pdf());
+        let raw = format!("{}/QwenLM/Qwen-SVG/main/report.pdf", endpoints.raw);
+        let bibcite = refused_bibcite(&project, &raw, &one_page_pdf());
+        let _bibcite = ToolOverride::set(&commands::BIBCITE, &bibcite);
+        let added = add(&project, &endpoints).unwrap();
+        let entry = project::parse_bibliography(&project.bibliography())
+            .into_iter()
+            .find(|entry| Some(&entry.key) == added.citation_key.as_ref())
+            .unwrap();
+        assert!(entry.authors.contains("The Microsoft AI Team"), "{}", entry.authors);
+        assert_eq!(entry.year, "2026");
     }
 
     #[cfg(unix)]

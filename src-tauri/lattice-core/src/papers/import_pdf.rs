@@ -47,16 +47,16 @@ pub(super) fn import_pdf_citation(
     // The PDF's own information dictionary, when it states a title and
     // authors, beats the text for the fallback citation; the first page
     // supplies what it leaves out.
-    let bytes = fs::read(project::safe_path(
-        root,
-        &format!(".research/papers/{}/{ORIGINAL_PDF}", fetched.arxiv_id),
-    )?)
-    .unwrap_or_default();
+    let original =
+        project::safe_path(root, &format!(".research/papers/{}/{ORIGINAL_PDF}", fetched.arxiv_id))?;
+    let bytes = fs::read(&original).unwrap_or_default();
+    // A bundle captured before PDFs were kept has no file to hand over.
+    let copy = (!bytes.is_empty()).then_some(original.as_path());
     let (info_title, info_author) = pdf_info(&bytes);
     let title = info_title.as_deref().unwrap_or(&metadata.title);
     let byline = first_page_byline(&bytes, &[title, &metadata.title]);
     let own = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url, &byline);
-    let Reading { bibtex, sources } = join(Some(&own), &Bibcite::read(&url, cancel), &url)
+    let Reading { bibtex, sources } = join(Some(&own), &Bibcite::read(&url, copy, cancel), &url)
         .unwrap_or_else(|| Reading { bibtex: own.bibtex, ..Default::default() });
     let captured = ImportResult {
         arxiv_id: fetched.arxiv_id,
@@ -112,7 +112,7 @@ mod tests {
     use crate::{
         commands,
         papers::test_support::{
-            fake_raw_bibcite, one_page_pdf, pdf_lines, tool_lock, ToolOverride,
+            fake_raw_bibcite, one_page_pdf, pdf_lines, refused_bibcite, tool_lock, ToolOverride,
         },
     };
 
@@ -200,6 +200,24 @@ mod tests {
         let entry = project::parse_bibliography(&project.bibliography()).remove(0);
         assert_eq!(entry.authors, "Ada Lovelace and Alan Turing");
         assert_eq!(entry.year, "2026");
+    }
+
+    /// Requested 2026-12: the PDF Lattice downloaded is handed to bibcite, so a
+    /// site that refuses bibcite's own download costs no author or year.
+    #[cfg(unix)]
+    #[test]
+    fn a_site_that_refuses_bibcite_still_gives_the_pdfs_author_and_year() {
+        let _lock = tool_lock();
+        let (url, server) = serve_once(one_page_pdf());
+        let project = TestProject::new("");
+        let bibcite = refused_bibcite(&project, &url, &one_page_pdf());
+        let _bibcite = ToolOverride::set(&commands::BIBCITE, &bibcite);
+        let imported = import(&project.root, &url).unwrap();
+        server.join().unwrap();
+        let entry = project::parse_bibliography(&project.bibliography()).remove(0);
+        assert!(entry.authors.contains("The Microsoft AI Team"), "{}", entry.authors);
+        assert_eq!(entry.year, "2026");
+        assert_eq!(imported.report.unwrap().missing, Vec::<String>::new());
     }
 
     /// The download can take a minute; an entry the writer, Overleaf or the

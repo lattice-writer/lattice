@@ -44,7 +44,7 @@ pub(super) fn resolve_web_citation(url: &str, cancel: &AtomicBool) -> Result<Pag
             .ok_or_else(|| "The alphaXiv paper was not found.".to_string())?;
         return Ok(PageCitation::Read(WebCitation::alphaxiv(alphaxiv_bibtex(&paper)?)));
     }
-    let bibcite = || Bibcite::read(url, cancel);
+    let bibcite = || Bibcite::read(url, None, cancel);
     resolve_web_citation_with(url, fetch_web_html(url), bibcite, crate::firecrawl::scrape)
 }
 

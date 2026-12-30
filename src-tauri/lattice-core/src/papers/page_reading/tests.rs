@@ -1,7 +1,7 @@
 //! Requested 2026-12: adding a blog or PDF by its address reads title, author
 //! and year through bibcite, without losing what Lattice already read right.
 //! The bibcite reports are what 0.6.13 answered for these addresses on
-//! 2026-12-29, cut to the fields read here.
+//! 2026-12-29, cut to the fields read here; Tencent's is 0.6.14's.
 
 use super::*;
 
@@ -29,8 +29,8 @@ const RIPPLE: &str = r#"{"action":"resolved","source":"webpage","evidence":{"sou
 "author":{"status":"read","value":"{Ricursive Intelligence}","from":"original","source":"the site's name; the page names no author","url":"https://www.ricursive.com/ripple","stand_in":true},
 "year":{"status":"read","value":"2026","from":"inferred","source":"dated records before and after its publication"}}}}"#;
 
-const TENCENT: &str = r#"{"action":"resolved","source":"webpage","evidence":{"source":"webpage","document":"web page","url":"https://hy.tencent.ai/research/hy4-preview","fields":{
-"title":{"status":"read","value":"Tencent Hy","from":"original","source":"<title> tag","url":"https://hy.tencent.ai/research/hy4-preview"},
+const TENCENT: &str = r#"{"action":"failed","query":"https://hy.tencent.ai/research/hy4-preview","reason":"No title found for https://hy.tencent.ai/research/hy4-preview","exit_code":2,"evidence":{"source":"webpage","document":"web page","url":"https://hy.tencent.ai/research/hy4-preview","fields":{
+"title":{"status":"not_read","checked":[{"place":"<title> tag","result":"“Tencent Hy”, on a page that shows no text without running scripts","url":"https://hy.tencent.ai/research/hy4-preview"}]},
 "author":{"status":"not_read","checked":[{"place":"the site's feed","result":"the site has none at the usual addresses","url":"https://hy.tencent.ai/"}]},
 "year":{"status":"not_read","checked":[{"place":"the page's address","result":"no date in it","url":"https://hy.tencent.ai/research/hy4-preview"}],"clues":["2026-08-28: first submitted to Hacker News (https://news.ycombinator.com/item?id=49475015)"]}}}}"#;
 
@@ -102,10 +102,10 @@ fn what_the_document_says_beats_a_site_name_and_an_inferred_date() {
     }
 }
 
-/// A page only a browser renders answers bibcite with the site's name. It is
-/// no document yet, so the caller renders the page; no field is made up.
+/// bibcite makes no entry from a page only a browser renders, so the caller
+/// renders it; the entry made from that says where bibcite looked for the rest.
 #[test]
-fn a_site_name_alone_is_not_taken_for_the_document() {
+fn a_page_only_a_browser_renders_is_added_with_its_missing_fields_explained() {
     let tencent = Bibcite::parse(TENCENT.as_bytes());
     assert!(!tencent.is_a_document() && !tencent.is_whole());
     let goomba = Bibcite::parse(GOOMBA.as_bytes());
@@ -113,11 +113,18 @@ fn a_site_name_alone_is_not_taken_for_the_document() {
     let ripple = Bibcite::parse(RIPPLE.as_bytes());
     assert!(!ripple.is_a_document(), "a stand-in and an inferred year state nothing");
 
-    let reading = join(None, &tencent, "https://hy.tencent.ai/research/hy4-preview").unwrap();
+    let url = "https://hy.tencent.ai/research/hy4-preview";
+    assert!(join(None, &tencent, url).is_none());
+    let rendered = own(
+        Place::Metadata { author_stands_in: false },
+        "@misc{Introducing,\n  title = {Introducing Hy4 preview},\n  url = {https://hy.tencent.ai/research/hy4-preview}\n}\n",
+    );
+    let reading = join(rendered.as_ref(), &tencent, url).unwrap();
     let fields = entry_fields(&reading.bibtex).unwrap();
     assert_eq!(fields.keys().map(String::as_str).collect::<Vec<_>>(), ["title", "url"]);
     // Where it was looked for, and the hint, reach whoever asked.
     let year = &reading.sources["year"];
+    assert_eq!(year.value, None);
     assert_eq!(year.checked[0].place, "the page's address");
     assert!(year.clues[0].starts_with("2026-08-28"));
 }

@@ -53,6 +53,7 @@ A field no source gives is left blank.
 Adding the same link again only fills the fields your entry leaves blank; a value you typed or checked stays as it is.
 When the Agent cites a link, its answer also says where each field was read, which of title, author and year no source gave, and where the page says something else than your entry, so you can choose.
 For a page that leaves out its author or date, `bibcite` may also look up the page's address in Hacker News's public search.
+When Lattice has already downloaded a PDF you added by its address, `bibcite` reads that copy, so a site that refuses `bibcite` itself costs no author or year.
 
 A preprint's published version is merged into the entry only when its title and author list match the record that was found.
 When they differ, even only in how an author's name is written (a proceedings record listing "Dan Fu" where arXiv lists "Daniel Y. Fu"), the paper is still added as the record that was found, and **Check references** shows the published version beside it for you to compare.
