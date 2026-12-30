@@ -4,11 +4,12 @@
 //!
 //! The page is a stranger's and its scripts run, so the view shares nothing
 //! with the app: a data store of its own that is never written to disk, no
-//! message handler, no URL scheme and no file access. It goes nowhere but the
-//! web, so it cannot open other apps, and requests whose address is on this
-//! computer or the local network are blocked. A name that resolves to such an
-//! address, and WebRTC, are not caught. The app's own scripts run in a
-//! separate world the page's cannot reach.
+//! message handler, no URL scheme, no file access, and no microphone, camera,
+//! speech recognition or WebRTC. It goes nowhere but the web, so it cannot
+//! open other apps, and requests whose address is on this computer or the
+//! local network are blocked; a name that resolves to such an address is not
+//! caught. The app's own scripts run in a separate world the page's cannot
+//! reach.
 
 use std::{
     cell::RefCell,
@@ -84,6 +85,34 @@ impl Navigation {
     }
 }
 
+/// Takes the microphone, camera, speech recognition and peer connections
+/// from a page. A page on show may otherwise make macOS ask the writer for
+/// the microphone, before any delegate of the app's is asked. An error, and so
+/// no page, when WebKit no longer has a switch.
+///
+/// # Safety
+/// On the main thread, with `preferences` a live WKPreferences.
+unsafe fn take_devices(preferences: &AnyObject) -> Result<()> {
+    macro_rules! off {
+        ($switch:ident) => {
+            let selector = objc2::sel!($switch:);
+            // SAFETY: `preferences` is live (the caller's promise), and the
+            // private switch is checked before it is sent.
+            unsafe {
+                let responds: Bool = msg_send![preferences, respondsToSelector: selector];
+                if !responds.as_bool() {
+                    bail!("WebKit has no {}", stringify!($switch));
+                }
+                let _: () = msg_send![preferences, $switch: Bool::NO];
+            }
+        };
+    }
+    off!(_setMediaDevicesEnabled);
+    off!(_setSpeechRecognitionEnabled);
+    off!(_setPeerConnectionEnabled);
+    Ok(())
+}
+
 /// The web view in its window, both gone when this is dropped.
 struct View {
     webview: Retained<AnyObject>,
@@ -130,6 +159,8 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
         let _: () = msg_send![&*window, setAlphaValue: 0f64];
         let _: () = msg_send![&*window, setIgnoresMouseEvents: Bool::YES];
         let _: () = msg_send![&*window, setExcludedFromWindowsMenu: Bool::YES];
+        // Hiding the app would take the window, and the page's frames, with it.
+        let _: () = msg_send![&*window, setCanHide: Bool::NO];
         // Stationary and ignored by window cycling.
         let _: () = msg_send![&*window, setCollectionBehavior: (1usize << 4) | (1usize << 6)];
         let selector = objc2::sel!(_setWindowOcclusionDetectionEnabled:);
@@ -246,6 +277,8 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<View> {
         let _: () = msg_send![&*config, setWebsiteDataStore: &*store];
         // WKAudiovisualMediaTypeAll: nothing plays unasked.
         let _: () = msg_send![&*config, setMediaTypesRequiringUserActionForPlayback: usize::MAX];
+        let preferences: Retained<AnyObject> = msg_send![&*config, preferences];
+        take_devices(&preferences)?;
         let content: Retained<AnyObject> = msg_send![&*config, userContentController];
         let _: () = msg_send![&*content, addContentRuleList: &*rules];
         let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(VIEWPORT.0, VIEWPORT.1));

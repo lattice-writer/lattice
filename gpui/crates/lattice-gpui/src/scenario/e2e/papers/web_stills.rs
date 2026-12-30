@@ -2,8 +2,8 @@
 //! page's scripts run, so it is given nothing of the app, reaches nothing on
 //! this computer and opens no other app. The page here is hostile: it calls a
 //! local server, tries an address of another app's, and draws its figure in an
-//! animation frame only when it finds no message handler and no cookie left by
-//! an earlier visit.
+//! animation frame only when it finds no message handler, no cookie left by an
+//! earlier visit and no peer connections.
 
 use std::{io::ErrorKind, net::TcpListener};
 
@@ -31,7 +31,7 @@ const handlers = window.webkit && window.webkit.messageHandlers;
 const before = document.cookie;
 document.cookie = "visited=1; max-age=60";
 location.href = "lattice-e2e-other-app:open";
-if (!handlers && before === "") {
+if (!handlers && before === "" && !window.RTCPeerConnection) {
     setTimeout(() => requestAnimationFrame(() => {
         document.getElementById("figure").innerHTML =
             '<svg width="400" height="200"><rect width="200" height="200" fill="#1b4332"/></svg>';
