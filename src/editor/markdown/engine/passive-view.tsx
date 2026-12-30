@@ -32,6 +32,7 @@ import { openMarkdown, type MarkdownBaseline } from "./markdown-document";
 import { NumericColumns } from "./numeric-columns";
 import { openOptions } from "./open-options";
 import { placements } from "./source-map";
+import { WideLineHeight } from "./wide-line-height";
 
 /** A read-only document of at least this many blocks (or this much text) opens passive. */
 const PASSIVE_MIN_BLOCKS = 120;
@@ -242,6 +243,7 @@ function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold }: {
   const extensions = useMemo(() => [
     ...reading(),
     HeadingAnchors.configure({ marks: () => chunk.marks }),
+    WideLineHeight,
     ...(labels ? [chunkLabels(chunk.labels)] : []),
   ], [chunk, labels, reading]);
   const editor = useEditor({

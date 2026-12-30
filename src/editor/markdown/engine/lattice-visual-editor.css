@@ -44,6 +44,8 @@
 }
 
 .lx-md-editor.is-reading { --lx-md-line-height: var(--prose-reading-line-height); }
+/* A line of 60 characters or more gets a looser one (../../wide-measure.ts marks the frame). After the reading rule, to win over it. */
+.lx-md-editor[data-wide-measure] { --lx-md-line-height: var(--prose-wide-line-height); }
 
 .lx-md-eligibility {
   max-width: var(--lx-md-measure);
@@ -100,6 +102,8 @@
 .lx-md-editor .lx-cjk-space { margin-inline-end: 0.125em; }
 .lx-md-editor .lx-cjk-trim-end { margin-inline-end: -0.5em; }
 .lx-md-editor .lx-cjk-trim-start { margin-inline-start: -0.5em; }
+/* `pre`, not `nowrap`: the surface keeps spaces as typed. */
+.lx-md-editor .lx-cjk-nowrap { white-space: pre; }
 
 /* The drawn caret (drawn-caret.ts) stands in for the native one while it
    shows. WebKit takes caret-color from the text the caret is in, so the
@@ -209,6 +213,8 @@
 
 /* Prose */
 .lx-md-editor .lx-md-surface p { margin: 0 0 var(--lx-md-flow); }
+/* A paper being read, never one being written: rebalancing would move the lines above while someone types. */
+.lx-md-editor.is-reading .lx-md-surface[contenteditable="false"] p { text-wrap: pretty; }
 .lx-md-editor .lx-md-surface :is(li, td, th, blockquote) > p:last-child { margin-bottom: 0; }
 
 .lx-md-editor .lx-md-surface :is(h1, h2, h3, h4, h5, h6) {
@@ -222,8 +228,8 @@
 .lx-md-editor .lx-md-surface h2 { font-size: 1.4em; letter-spacing: -0.016em; }
 .lx-md-editor .lx-md-surface h3 { font-size: 1.17em; letter-spacing: -0.01em; }
 .lx-md-editor .lx-md-surface h4 { font-size: 1em; }
-.lx-md-editor .lx-md-surface h5 { font-size: 0.92em; }
-.lx-md-editor .lx-md-surface h6 { font-size: 0.92em; color: var(--text-secondary); }
+.lx-md-editor .lx-md-surface :is(h5, h6) { font-size: 1em; font-weight: var(--weight-medium); }
+.lx-md-editor .lx-md-surface h6 { color: var(--text-secondary); }
 
 .lx-md-editor .lx-md-surface strong { font-weight: var(--weight-semibold); }
 .lx-md-editor .lx-md-surface s { color: var(--text-secondary); text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
@@ -237,6 +243,17 @@
   transition: text-decoration-color var(--motion-fast);
 }
 .lx-md-editor .lx-md-surface a:hover { text-decoration-color: currentColor; }
+/* A link out of the page takes the accent. In-page targets, citations, wiki links and footnote marks keep their own look;
+   :where() keeps this at the base rule's weight, so their own rules still win. */
+.lx-md-editor .lx-md-surface a:where([href]:not([href^="#"], .lx-md-citation, .lx-md-wiki-link, .lx-md-footnote-ref-link, .lx-md-footnote-backref)) {
+  color: var(--accent);
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+/* A saved paper links its own figures and references by their full arXiv address. */
+.lx-md-editor:where(.is-reading) .lx-md-surface a:where([href*="arxiv.org/html/"][href*="#"]) {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, var(--text-primary) 32%, transparent);
+}
 .lx-md-editor .lx-md-surface a[href],
 .lx-md-editor .lx-md-surface a[href] * { cursor: pointer; }
 
@@ -250,8 +267,14 @@
 
 /* Lists */
 .lx-md-editor .lx-md-surface :is(ul, ol) { margin: 0 0 var(--lx-md-flow); padding-inline-start: 1.45em; }
-.lx-md-editor .lx-md-surface li { margin: 0.2em 0; padding-inline-start: 0.15em; }
-.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.2em 0 0; }
+/* Items that belong together sit closer than groups do: an item with its own nested list, and the item beside it, stand
+   twice as far apart. A folded item still has its list, so folding moves nothing. */
+.lx-md-editor .lx-md-surface li { margin: 0.35em 0; padding-inline-start: 0.15em; }
+.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.35em 0 0; }
+.lx-md-editor .lx-md-surface li:has(> :is(ul, ol), > div > :is(ul, ol)) + li,
+.lx-md-editor .lx-md-surface li + li:has(> :is(ul, ol), > div > :is(ul, ol)) { margin-top: 0.7em; }
+/* A task item is a flex row, which keeps its last nested item's margin inside it, on top of the gap to the next item. */
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > div > :is(ul, ol):last-child li:last-child { margin-bottom: 0; }
 /*
  * A nested list steps in 0.4em further than a top-level one: the room a
  * child's focus icon (lattice-visual-chrome.css) takes between the guide line
@@ -332,7 +355,7 @@
  */
 .lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div { --lx-task-on: var(--lx-task-done); color: var(--lx-task-done); }
 .lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div > p:first-child { text-decoration-line: line-through; }
-.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div :is(h1, h2, h3, h4, h5, h6, th, .lx-md-wiki-link, .lx-md-citation, .lx-md-footnote-ref-link, .lx-md-code-pre) { color: inherit; }
+.lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div :is(h1, h2, h3, h4, h5, h6, th, a[href], .lx-md-wiki-link, .lx-md-citation, .lx-md-footnote-ref-link, .lx-md-code-pre) { color: inherit; }
 .lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div .lx-md-code-pre *,
 .lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div [data-lattice-color] { color: inherit !important; }
 .lx-md-editor .lx-md-surface li[data-type="taskItem"][data-checked="true"] > div :is(.lx-md-image img.is-loaded, .lx-md-mermaid-canvas, .lx-md-html-surface) { opacity: 0.5; }

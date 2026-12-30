@@ -375,6 +375,16 @@ role's leading (or on `normal`) is a missing role, not a choice.
   notes. It is reading, not interface.
   A paper citation inside Markdown prose is 0.92em of it (12.88px at 14px), at
   regular weight, in blue with no ground until hovered.
+  The visual Markdown editor follows <https://cuvii.dev/notes/zh/typography/>:
+  - A column of 60 characters or more sets its lines at 1.8
+    (`--prose-wide-line-height`, `src/editor/wide-measure.ts`); narrower stays at
+    1.7, and a line height chosen in Settings replaces both.
+  - `h5` and `h6` are the body's size at 500; footnote marks and authored
+    `sub`/`sup` are 0.8em and leave the line's height alone.
+  - A link out of the page is in the accent with a 45% underline.
+  - A number stays on its line with its unit (drawn only, in the native app).
+  - `text-wrap: pretty` is for the exported PDF and a paper being read, never for
+    text being typed, whose earlier lines it would move.
 - **Thin aliases** name a surface's own contract and resolve to a role:
   `--type-tree-*` (caption: Papers metadata, Agent thread titles),
   `--type-project-tree-*` (body on the compact leading: project filenames),

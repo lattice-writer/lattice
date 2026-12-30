@@ -1556,7 +1556,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2811 "renders
 `:2833`, `:2843 "keeps Mermaid source editable as an ordinary fenced code block"`, `:1573 "renders a titled %s block with its title attached to the surface"`, `:2455`, `:2463`;
 `src/editor/markdown/mermaid-controls.test.tsx:52 "pans the viewport in the labeled direction (reduced motion: %s)"`.
 
-**R-BLK-6: Footnotes `[KEEP]`.** A reference `[^id]` renders as a link-styled `[id]`. A definition
+**R-BLK-6: Footnotes `[KEEP]`.** A reference `[^id]` renders as a link-styled `[id]`, at 0.8em without making its line taller. A definition
 `[^id]: …` renders as an auto-numbered note that has an anchor and a back-link to its reference.
 Definitions, including continuation paragraphs, are directly editable and write back. The
 back-link and other trailing footnote chrome are not natively selectable, while the note text is.
@@ -1710,6 +1710,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2004`;
 (the complete item list, which has none of these five).
 
 **R-BLK-19: Lists and task lists.**
+- Items that belong together sit closer than groups: 0.35em between items and before a first
+  child, 0.7em between two items when either has a nested list. Folding changes no spacing.
 - Typing `[] `, `[ ] `, `[x] ` or `[X] ` at the start of a paragraph creates a task item.
   `- [ ] ` typed character by character yields one task list, not nested lists. IME chunk
   delivery (`- [] `, `* [x] `) works too.
@@ -1753,6 +1755,9 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2619 "collaps
 `:2694 "keeps the inline math editor open while a formula is typed character by character"`, `:2750 "keeps dollar-denominated prices as prose"`.
 
 **R-INL-3: Links.**
+- A link out of the page takes the accent colour with a 45% underline that deepens on hover. In-page
+  fragments, wiki links, citations, footnote marks and a saved paper's own arXiv links keep their own
+  look, and a link in a ticked task takes the done ink.
 - Typed `[docs](https://example.com)` collapses into a link.
 - Clicking a relative project link opens the decoded project path; a fragment is dropped for
   routing. The link text and the display are untouched. See the table below.

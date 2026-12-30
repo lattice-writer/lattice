@@ -19,6 +19,7 @@ import { SmartTypography } from "./smart-typography";
 import { Typewriter } from "./typewriter";
 import { SourceOverlays } from "./source-overlays";
 import { chromeExtensions, type Chrome } from "./chrome/engine-chrome";
+import { WideLineHeight } from "./wide-line-height";
 
 /** What any view of a document needs: the engine's schema and its block views. */
 export function readingExtensions(labels: Partial<Record<RawBlockKind, string>>, ime: ImeGuard): AnyExtension[] {
@@ -36,6 +37,7 @@ export function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, 
     ...readingExtensions(labels, ime),
     ...chromeExtensions(chrome),
     SourceOverlays,
+    WideLineHeight,
     RevealFlash,
     HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),
     CompositionCommit,

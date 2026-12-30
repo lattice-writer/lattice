@@ -49,6 +49,8 @@ textarea {
   --prose-line-height: 1.7;
   /* Reading mode sets prose a touch looser, until a line height is chosen. */
   --prose-reading-line-height: 1.75;
+  /* The visual editors' line height where a line holds 60 characters or more, until one is chosen. */
+  --prose-wide-line-height: 1.8;
   /* The visual Markdown editor's text column; the GPUI app's Line width
      setting changes it (gpui/islands/shared/editor-type.ts). */
   --prose-measure: 760px;

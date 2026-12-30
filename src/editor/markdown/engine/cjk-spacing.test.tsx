@@ -26,6 +26,7 @@ describe("cjkMarks", () => {
   it("spaces ideographs from Latin letters and digits, both ways", () => {
     expect(cjkMarks("用Rust写3个", true)).toEqual([
       { offset: 0, length: 1, kind: "space" }, { offset: 4, length: 1, kind: "space" }, { offset: 5, length: 1, kind: "space" }, { offset: 6, length: 1, kind: "space" },
+      { offset: 6, length: 2, kind: "nowrap" },
     ]);
     expect(cjkMarks("かなKana", true)).toEqual([{ offset: 1, length: 1, kind: "space" }]);
   });
@@ -60,6 +61,13 @@ describe("cjkMarks", () => {
     expect(cjkMarks("a\u{20000}", true)).toEqual([{ offset: 0, length: 1, kind: "space" }]);
   });
 
+  // The ask (cuvii.dev's typography notes): a number and its unit stay on one line.
+  it("holds a number with its unit, at most one space apart", () => {
+    const held = (text: string) => cjkMarks(text, false).filter((mark) => mark.kind === "nowrap").map((mark) => text.slice(mark.offset, mark.offset + mark.length));
+    expect(held("上下文有 18,282 token，得 4 分，用了 10²¹ FLOPs，提升 3.5% 和 2 分钟")).toEqual(["18,282 token", "4 分", "10²¹ FLOPs", "3.5%", "2 分钟"]);
+    expect(held("在 2024 we 看到 3  分，还有 5 months1")).toEqual([]);
+  });
+
   it("never reaches across a break", () => {
     expect(cjkMarks("中￼a", true)).toEqual([]);
     expect(cjkMarks("」￼。", true)).toEqual([]);
@@ -85,6 +93,17 @@ describe("CJK spacing in the editor", () => {
     expect(surface().dataset.cjkSpacing).toBe("css");
     expect(surface().querySelector(".lx-cjk-space")).toBeNull();
     expect(classed("lx-cjk-trim-end")).toEqual(["」"]);
+  });
+
+  it("holds a unit to a formula ending in a digit, leaves code alone and writes nothing", () => {
+    renderEditor("约 $10^{21}$ FLOPs，`4 分` 和 **18,282** token\n", true, true);
+    const held = classed("lx-cjk-nowrap").join("|");
+    expect(held).toContain("FLOPs");
+    expect(held).toContain("18,282");
+    expect(held).toContain("token");
+    expect(surface().querySelector("code .lx-cjk-nowrap")).toBeNull();
+    expect(surface().querySelector(".lx-cjk-nowrap .lx-md-math, .lx-md-math.lx-cjk-nowrap, .lx-md-math .lx-cjk-nowrap")).not.toBeNull();
+    expect(surface().editor.state.doc.textContent).not.toContain("\u2060");
   });
 
   it("is off unless the host asks for it", () => {

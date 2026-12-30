@@ -77,6 +77,7 @@ export function editorTypeTokens(type: EditorType): Record<string, string | null
     "--prose-font-size": type.proseFontSize !== PROSE_FONT_SIZE ? `${type.proseFontSize}px` : null,
     "--prose-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-reading-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
+    "--prose-wide-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-measure": proseMeasure(type.proseLineWidth),
     ...caretBlinkTokens(type.caretBlink),
   };
