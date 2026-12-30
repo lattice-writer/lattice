@@ -4,6 +4,7 @@
 //!   a time and abortable from the UI; `prewarm` shortens a cold first build;
 //!   `preamble_format` keeps a pdfLaTeX format of the document's preamble so
 //!   passes skip loading it; `build_steps` times the passes it runs.
+//! - `engine_args` names the engine and the shell escape a latexmk run gets.
 //! - `changes` builds the PDF with the changes between two versions marked,
 //!   and review mode's, with the changes since its base.
 //! - `compile_root` picks the document a build compiles: the manifest
