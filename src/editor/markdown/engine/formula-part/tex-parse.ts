@@ -8,7 +8,7 @@
  */
 /* eslint-disable lingui/no-unlocalized-strings -- TeX command names, never shown */
 
-export type Token = { t: string; s: number; e: number };
+type Token = { t: string; s: number; e: number };
 
 /** A run of items: the whole formula, a `{…}` argument, one cell of an environment. */
 export type Row = {
@@ -25,7 +25,7 @@ export type Row = {
   owner: Item | null;
 };
 
-export type Script = { s: number; e: number; op?: string; row?: Row; prime?: boolean };
+type Script = { s: number; e: number; op?: string; row?: Row; prime?: boolean };
 
 export type Item = {
   id: number;

@@ -206,7 +206,7 @@ export function withoutDollars(text: string): string {
 }
 
 /** The selection as the symbols the page shows, formulas included (⇧⌘C). */
-export function selectionSymbols(state: EditorState, view: EditorView): string {
+function selectionSymbols(state: EditorState, view: EditorView): string {
   const { selection, doc, schema } = state;
   const transform = new Transform(doc);
   const formulas: number[] = [];
@@ -233,7 +233,7 @@ function wholeText(reading: Reading, part?: Part): string {
   return text || " ";
 }
 
-export function copySymbols(view: EditorView): boolean {
+function copySymbols(view: EditorView): boolean {
   if (view.state.selection.empty) return false;
   void writeText(selectionSymbols(view.state, view));
   return true;
@@ -338,7 +338,7 @@ function requested(state: EditorState, tr: Transaction, previous: FieldRequest |
 /** The field the last click, key or paste asked for, while its formula stays selected. */
 export const fieldRequest = (state: EditorState) => key.getState(state) ?? null;
 
-export function formulaPartsPlugin(): Plugin<FieldRequest | null> {
+function formulaPartsPlugin(): Plugin<FieldRequest | null> {
   return new Plugin<FieldRequest | null>({
     key,
     view(view) {
