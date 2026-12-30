@@ -194,26 +194,45 @@ fn resolve_block(
     };
     let drawn_at = |start: usize| blocks.iter().any(|block| block.range.start == start);
     let sides = |range: &std::ops::Range<usize>| sides_beside(text, range, prefix, suffix);
-    // A note on a sample of a picture's source is a note on words.
+    // A note on a sample of a picture's source is a note on words, which stays
+    // where it was while the text around it holds, whole or on one side: a
+    // picture of that file elsewhere must not take it.
     if let Some(start) = from
         && !drawn_at(start)
-        && let Some(at) = start.checked_sub(prefix.len())
-        && text.get(at..).is_some_and(|rest| rest.starts_with(&format!("{prefix}{quote}{suffix}")))
+        && text.get(start..).is_some_and(|rest| rest.starts_with(quote))
     {
-        return Some(start..start + quote.len());
+        let whole = start.checked_sub(prefix.len()).is_some_and(|at| {
+            text.get(at..).is_some_and(|rest| rest.starts_with(&format!("{prefix}{quote}{suffix}")))
+        });
+        let passage = start..start + quote.len();
+        if whole || sides(&passage).contains(&true) {
+            return Some(passage);
+        }
     }
     let unchanged = |block: &DrawnBlock| written(block) == quote;
     let kept = blocks.iter().any(unchanged);
+    // The block beside the noted one, moved into its place, would read as the
+    // noted one re-pathed; what the note kept of its surroundings names it. A
+    // side that full was cut off, maybe inside that neighbour.
+    let space = [' ', '\t', '\n', '\r', '\x0c'];
+    let before = prefix.trim_end_matches(space);
+    let after = suffix.trim_start_matches(space);
+    let cut = |side: &str| side.encode_utf16().count() >= CONTEXT - 1;
+    let was_beside = |block: &DrawnBlock| {
+        let text = written(block);
+        (!before.is_empty()
+            && (before.ends_with(text) || (cut(prefix) && text.ends_with(before))))
+            || (!after.is_empty()
+                && (after.starts_with(text) || (cut(suffix) && text.starts_with(after))))
+    };
     // Another file is the noted one re-pathed only where it starts where the
-    // noted one did and says the same besides. While the noted one is still shown
-    // somewhere, a file shown twice is a neighbour that moved into its place.
-    let only_one = |file: &str| blocks.iter().filter(|block| block.file == file).count() == 1;
+    // noted one did and says the same besides, and, while the noted one is still
+    // shown somewhere, was not its neighbour.
+    let re_pathed = |block: &DrawnBlock| {
+        Some(block.range.start) == from && block.page == noted.page && block.rest == noted.rest
+    };
     let could_be_it = |block: &DrawnBlock| {
-        block.file == noted.file
-            || (Some(block.range.start) == from
-                && block.page == noted.page
-                && block.rest == noted.rest
-                && (!kept || only_one(&block.file)))
+        block.file == noted.file || (re_pathed(block) && (!kept || !was_beside(block)))
     };
     let in_place = |block: &DrawnBlock| sides(&block.range) == [true, true] && could_be_it(block);
     let placed = blocks.iter().any(in_place);

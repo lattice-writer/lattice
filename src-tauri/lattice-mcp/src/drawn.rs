@@ -112,6 +112,24 @@ fn unescaped(value: &str) -> String {
     decode_entities(&unescape(value))
 }
 
+/// Alt text without its inline marks: the editor keeps only the words of one, so
+/// `*loss* $x^2$` comes back as `loss x^2` when it writes the picture anew.
+fn words(alt: &str) -> String {
+    let mut out = String::new();
+    let mut rest = alt;
+    while let Some(ch) = rest.chars().next() {
+        if let Some(close) = rest.strip_prefix("](").and_then(|after| after.find(')')) {
+            rest = &rest[close + 3..];
+            continue;
+        }
+        if !"*_`~$[]".contains(ch) {
+            out.push(ch);
+        }
+        rest = &rest[ch.len_utf8()..];
+    }
+    out
+}
+
 /// What a picture can say besides its file, in every way it is written.
 const PICTURE_SAYS: [&str; 4] = ["alt", "title", "width", "align"];
 
@@ -181,7 +199,7 @@ fn markdown_image(source: &str, from: usize) -> Option<DrawnBlock> {
         range: from..at + 1,
         page: false,
         file: unescaped(destination),
-        rest: vec![alt, title, String::new(), String::new()],
+        rest: vec![words(&alt), title, String::new(), String::new()],
     })
 }
 
@@ -249,7 +267,9 @@ fn html_block(source: &str, from: usize) -> Option<DrawnBlock> {
             .map(|(key, value)| format!("{key}={value}"))
             .collect()
     } else {
-        PICTURE_SAYS.map(said).to_vec()
+        PICTURE_SAYS
+            .map(|key| if key == "alt" { words(&said(key)) } else { said(key) })
+            .to_vec()
     };
     if page {
         let close = skip_space(text, to);

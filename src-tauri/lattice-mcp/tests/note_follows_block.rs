@@ -17,13 +17,14 @@ use lattice_mcp::{
 };
 
 const ITEMS: usize = 4;
-const DIGEST: u32 = 647_760_260;
+const DIGEST: u32 = 525_590_284;
 const FRAGMENT_DIGEST: u32 = 1_638_743_920;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Item {
     id: u32,
     kind: char,
+    shows: char,
     sized: bool,
     aligned: bool,
     moved: bool,
@@ -34,6 +35,7 @@ enum Name {
     Resize,
     Align,
     Repath,
+    Point,
     Reword,
     Move,
     Copy,
@@ -56,7 +58,7 @@ fn is_block(kind: char) -> bool {
 fn file_of(item: &Item) -> String {
     let new = if item.moved { "-new" } else { "" };
     let extension = if item.kind == 'p' { "html" } else { "png" };
-    format!("{}{new}.{extension}", item.kind)
+    format!("{}{new}.{extension}", item.shows)
 }
 
 fn written(item: &Item) -> String {
@@ -107,6 +109,15 @@ fn edits(doc: &[Item]) -> Vec<Edit> {
             for name in [Name::Resize, Name::Align, Name::Repath, Name::Copy] {
                 all.push(edit(name, at, 0));
             }
+            // Point this block at the file another one shows.
+            for (to, other) in doc.iter().enumerate() {
+                if is_block(other.kind)
+                    && (other.kind == 'p') == (item.kind == 'p')
+                    && file_of(other) != file_of(item)
+                {
+                    all.push(edit(Name::Point, at, to));
+                }
+            }
         }
         if matches!(item.kind, 't' | 'r') {
             all.push(edit(Name::Reword, at, 0));
@@ -129,13 +140,17 @@ fn apply(doc: &[Item], edit: Edit, fresh: u32, before: &[Item]) -> Vec<Item> {
         Name::Resize => next[edit.at].sized ^= true,
         Name::Align => next[edit.at].aligned ^= true,
         Name::Repath | Name::Reword => next[edit.at].moved ^= true,
+        Name::Point => {
+            next[edit.at].shows = doc[edit.to].shows;
+            next[edit.at].moved = doc[edit.to].moved;
+        }
         Name::Copy => next.insert(edit.at + 1, Item { id: fresh, ..next[edit.at] }),
         Name::Delete => {
             next.remove(edit.at);
         }
         Name::Insert => next.insert(
             edit.at,
-            Item { id: fresh, kind: 't', sized: false, aligned: false, moved: false },
+            Item { id: fresh, kind: 't', shows: 't', sized: false, aligned: false, moved: false },
         ),
         Name::Move => {
             let item = next.remove(edit.at);
@@ -160,7 +175,7 @@ fn note_on(text: &str, range: Range<usize>) -> EditorComment {
 fn document(list: &[char]) -> Vec<Item> {
     list.iter()
         .enumerate()
-        .map(|(id, &kind)| Item { id: id as u32, kind, sized: false, aligned: false, moved: false })
+        .map(|(id, &kind)| Item { id: id as u32, kind, shows: kind, sized: false, aligned: false, moved: false })
         .collect()
 }
 
@@ -258,7 +273,9 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
                 let second = render(&middle);
                 let found = anchor_of(&second.text, &made);
                 let mut kept = made.clone();
-                if let Some(next) = block_reanchor(&second.text, &made) {
+                let next = block_reanchor(&second.text, &made);
+                let reanchored = next.is_some();
+                if let Some(next) = next {
                     next.apply(&mut kept);
                 }
                 digest = hash(digest, &span_text(&Utf16::new(&second.text), &found));
@@ -289,18 +306,57 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
                         });
                         // Another picture that stands exactly where the noted
                         // one was last saved reads as the noted one re-pathed; with the
-                        // noted one still shown elsewhere, only when no second
-                        // block shows its file.
+                        // noted one still shown elsewhere, only when it was not
+                        // the one beside it.
                         let own = at.spans.contains_key(&noted.id);
-                        let shown_once = landed_on.is_some_and(|landed| {
-                            doc.iter()
-                                .filter(|item| {
-                                    is_block(item.kind) && file_of(item) == file_of(landed)
+                        let mine = doc.iter().find(|item| item.id == noted.id);
+                        let saved_again = count == 2 && reanchored;
+                        let saved = if saved_again { &middle } else { &start };
+                        // `saved.len()` where the noted one had gone by then.
+                        let place = saved
+                            .iter()
+                            .position(|item| item.id == noted.id)
+                            .unwrap_or(saved.len() + 1);
+                        let beside = landed_on.is_some_and(|landed| {
+                            [place.checked_sub(1), Some(place + 1)]
+                                .into_iter()
+                                .flatten()
+                                .any(|near| {
+                                    saved.get(near).is_some_and(|item| written(item) == written(landed))
                                 })
-                                .count()
-                                == 1
                         });
-                        let replaced = (!own || shown_once)
+                        // Pointed at its neighbour's file while a copy of it stays,
+                        // it reads as that neighbour moved into its place, and the
+                        // copy takes the note.
+                        let unsure = steps[..count].iter().any(|edit| edit.name == Name::Point)
+                            && mine.is_some_and(|mine| {
+                                [place.checked_sub(1), Some(place + 1)]
+                                    .into_iter()
+                                    .flatten()
+                                    .any(|near| {
+                                        saved
+                                            .get(near)
+                                            .is_some_and(|item| written(item) == written(mine))
+                                    })
+                            })
+                            && doc
+                                .iter()
+                                .any(|item| item.id != noted.id && written(item) == stored.quote);
+                        // Pointing one block at another's file can leave two
+                        // written alike between the same words, as no new document
+                        // does.
+                        let read = if saved_again { &second } else { &first };
+                        let twins = read
+                            .spans
+                            .values()
+                            .filter(|span| {
+                                let other = note_on(&read.text, (*span).clone());
+                                (&other.quote, &other.prefix, &other.suffix)
+                                    == (&stored.quote, &stored.prefix, &stored.suffix)
+                            })
+                            .count()
+                            > 1;
+                        let replaced = (!own || !beside)
                             && got.as_ref().is_some_and(|got| {
                                 Utf16::new(&at.text).to_units(got.start) == stored.from as usize
                                     && at.text[..got.start].ends_with(&stored.prefix)
@@ -309,19 +365,38 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
                         // Copies of one picture read alike, so which of them a
                         // note is on is only asked while its own size,
                         // alignment or file changes.
+                        let last = mine
+                            .or_else(|| middle.iter().find(|item| item.id == noted.id))
+                            .unwrap_or(noted);
+                        let copy = landed_on.is_some_and(|landed| {
+                            written(landed) == stored.quote
+                                || written(landed) == written(last)
+                                || landed.kind == noted.kind
+                        });
+                        let alone = !steps[..count].iter().any(|edit| edit.name == Name::Point)
+                            && ![&start, &middle, doc].iter().any(|list| {
+                                list.iter().filter(|item| item.kind == noted.kind).count() > 1
+                            });
+                        let in_place = steps[..count].iter().enumerate().all(|(index, edit)| {
+                            matches!(
+                                edit.name,
+                                Name::Resize | Name::Align | Name::Repath | Name::Point
+                            )
+                                && before[index][edit.at].id == noted.id
+                        });
+                        // One change to the noted block's own file or look never
+                        // hands the note to another.
                         if got.is_some()
-                            && landed_on.map(|item| item.kind) != Some(noted.kind)
-                            && !replaced
+                            && ((!copy && !replaced)
+                                || (count == 1
+                                    && in_place
+                                    && distinct
+                                    && !unsure
+                                    && !twins
+                                    && landed_on.map(|item| item.id) != Some(noted.id)))
                         {
                             strayed.push(format!("{:?} -> {:?}", first.text, at.text));
                         }
-                        let alone = ![&start, &middle, doc].iter().any(|list| {
-                            list.iter().filter(|item| item.kind == noted.kind).count() > 1
-                        });
-                        let in_place = steps[..count].iter().enumerate().all(|(index, edit)| {
-                            matches!(edit.name, Name::Resize | Name::Align | Name::Repath)
-                                && before[index][edit.at].id == noted.id
-                        });
                         // Words written beside the noted block leave it where it was.
                         let held = at.spans.get(&noted.id).is_some_and(|own| {
                             Utf16::new(&at.text).to_units(own.start) == made.from as usize
@@ -330,13 +405,15 @@ fn a_note_on_a_block_stays_on_it_or_is_unplaced() {
                                     || at.text[own.end..].starts_with(&made.suffix))
                         });
                         if own
-                            && (alone || held || (in_place && distinct))
+                            && (alone || held || (in_place && distinct && !unsure && !twins))
                             && landed_on.map(|item| item.id) != Some(noted.id)
                         {
                             lost.push(format!("{:?} -> {:?}", first.text, at.text));
                         }
                         // The note is saved on that other picture now, and follows it.
-                        if replaced && landed_on.map(|item| item.kind) != Some(noted.kind) {
+                        if (replaced && landed_on.map(|item| item.kind) != Some(noted.kind))
+                            || (unsure && landed_on.map(|item| item.id) != Some(noted.id))
+                        {
                             break;
                         }
                     }
@@ -381,10 +458,32 @@ fn a_note_on_text_is_placed_as_before() {
             for one in edits(&start) {
                 let text = render(&apply(&start, one, 10, &start)).text;
                 let units = Utf16::new(&text);
-                let stored = (made.from as usize)
-                    .checked_sub(made.prefix.encode_utf16().count())
-                    .and_then(|at| units.to_byte(at))
-                    .filter(|at| text[*at..].starts_with(&needle));
+                // A side shorter than 31 units had reached that end of the file.
+                let here = units.to_byte(made.from as usize).filter(|from| {
+                    let drawn = drawn_blocks(&text).iter().any(|block| block.range.start == *from);
+                    if drawn || !text[*from..].starts_with(&made.quote) {
+                        return false;
+                    }
+                    let (head, tail) = (&text[..*from], &text[from + made.quote.len()..]);
+                    let long = |side: &str| side.encode_utf16().count() >= 31;
+                    let before = if long(&made.prefix) {
+                        head.ends_with(&made.prefix)
+                    } else {
+                        head == made.prefix
+                    };
+                    let after = if long(&made.suffix) {
+                        tail.starts_with(&made.suffix)
+                    } else {
+                        tail == made.suffix
+                    };
+                    before || after
+                });
+                let stored = here.and_then(|from| from.checked_sub(made.prefix.len())).or_else(|| {
+                    (made.from as usize)
+                        .checked_sub(made.prefix.encode_utf16().count())
+                        .and_then(|at| units.to_byte(at))
+                        .filter(|at| text[*at..].starts_with(&needle))
+                });
                 // Every start, overlapping ones too, as `indexOf` counts them.
                 let once: Vec<usize> = text
                     .char_indices()
@@ -432,6 +531,8 @@ fn a_note_stays_when_the_editor_writes_its_picture_anew_under_another_file() {
         ("<img src=\"a.png\" width=\"300\">", "<img src=\"b.png\" width=\"300\" />"),
         ("![figures/a.png](figures/a.png)", "![figures/a.png](figures/b.png)"),
         ("![A &amp; B](a.png 'Run')", "![A & B](b.png \"Run\")"),
+        ("![*label*](a.png)", "![label](b.png)"),
+        ("![$x^2$ `loss`](a.png)", "![x^2 loss](b.png)"),
     ] {
         let around = |block: &str| format!("Before.\n\n{block}\n\nAfter.");
         let made = note_on(&around(old), 9..9 + old.len());

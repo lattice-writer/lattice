@@ -32,6 +32,12 @@ const skipSpace = (text: string, at: number) => {
 
 const unescaped = (value: string) => decodeEntities(value.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
 
+/**
+ * Alt text without its inline marks: the editor keeps only the words of one, so
+ * `*loss* $x^2$` comes back as `loss x^2` when it writes the picture anew.
+ */
+const words = (alt: string) => alt.replace(/\]\([^)]*\)|[*_`~$[\]]/g, "");
+
 /** What a picture can say besides its file, in every way it is written. */
 const PICTURE_SAYS = ["alt", "title", "width", "align"];
 
@@ -79,7 +85,7 @@ function markdownImage(text: string, from: number): DrawnBlock | null {
     at = skipSpace(text, at + 1);
   }
   if (text[at] !== ")") return null;
-  return { from, to: at + 1, kind: "picture", file: unescaped(destination), rest: [alt, title, "", ""].join("\0") };
+  return { from, to: at + 1, kind: "picture", file: unescaped(destination), rest: [words(alt), title, "", ""].join("\0") };
 }
 
 /** The opening tag at `from`, whose name ends at `at`: where it ends and what its attributes say. */
@@ -125,7 +131,10 @@ function htmlBlock(text: string, from: number): DrawnBlock | null {
   if (!tag) return null;
   const file = tag.attributes.get("src") ?? "";
   if (name[1]!.toLowerCase() === "img") {
-    const rest = PICTURE_SAYS.map((key) => tag.attributes.get(key) ?? "").join("\0");
+    const rest = PICTURE_SAYS.map((key) => {
+      const said = tag.attributes.get(key) ?? "";
+      return key === "alt" ? words(said) : said;
+    }).join("\0");
     return { from, to: tag.to, kind: "picture", file, rest };
   }
   const close = skipSpace(text, tag.to);

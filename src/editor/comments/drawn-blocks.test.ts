@@ -14,17 +14,17 @@ import { blockReanchor, resolveCommentAnchor } from "./editor-comment-data";
 import { contextAround, drawnBlocks } from "./drawn-blocks";
 
 const ITEMS = 4;
-const DIGEST = 647_760_260;
+const DIGEST = 525_590_284;
 const FRAGMENT_DIGEST = 1_638_743_920;
 
 /** Text of its own, the same text wherever it stands, two pictures, a page and a sample of a picture's source. */
 type Kind = "t" | "r" | "a" | "b" | "p" | "c";
-type Item = { id: number; kind: Kind; sized: boolean; aligned: boolean; moved: boolean };
-type Edit = { name: "resize" | "align" | "repath" | "reword" | "move" | "copy" | "insert" | "delete" | "undo"; at: number; to: number };
+type Item = { id: number; kind: Kind; shows: Kind; sized: boolean; aligned: boolean; moved: boolean };
+type Edit = { name: "resize" | "align" | "repath" | "point" | "reword" | "move" | "copy" | "insert" | "delete" | "undo"; at: number; to: number };
 type Note = { from: number; to: number; quote: string; prefix: string; suffix: string };
 
 const isBlock = (kind: Kind) => kind === "a" || kind === "b" || kind === "p";
-const fileOf = (item: Item) => `${item.kind}${item.moved ? "-new" : ""}.${item.kind === "p" ? "html" : "png"}`;
+const fileOf = (item: Item) => `${item.shows}${item.moved ? "-new" : ""}.${item.kind === "p" ? "html" : "png"}`;
 
 function write(item: Item): string {
   // `moved` is a new file for a block and new words for text.
@@ -53,6 +53,10 @@ function edits(doc: readonly Item[]): Edit[] {
   doc.forEach((item, at) => {
     if (isBlock(item.kind)) {
       for (const name of ["resize", "align", "repath", "copy"] as const) all.push({ name, at, to: 0 });
+      // Point this block at the file another one shows.
+      doc.forEach((other, to) => {
+        if (isBlock(other.kind) && (other.kind === "p") === (item.kind === "p") && fileOf(other) !== fileOf(item)) all.push({ name: "point", at, to });
+      });
     }
     if (item.kind === "t" || item.kind === "r") all.push({ name: "reword", at, to: 0 });
     all.push({ name: "delete", at, to: 0 });
@@ -70,9 +74,10 @@ function apply(doc: readonly Item[], edit: Edit, fresh: number, before: readonly
   if (edit.name === "resize") next[edit.at] = { ...item, sized: !item.sized };
   else if (edit.name === "align") next[edit.at] = { ...item, aligned: !item.aligned };
   else if (edit.name === "repath" || edit.name === "reword") next[edit.at] = { ...item, moved: !item.moved };
+  else if (edit.name === "point") next[edit.at] = { ...item, shows: doc[edit.to]!.shows, moved: doc[edit.to]!.moved };
   else if (edit.name === "copy") next.splice(edit.at + 1, 0, { ...item, id: fresh });
   else if (edit.name === "delete") next.splice(edit.at, 1);
-  else if (edit.name === "insert") next.splice(edit.at, 0, { id: fresh, kind: "t", sized: false, aligned: false, moved: false });
+  else if (edit.name === "insert") next.splice(edit.at, 0, { id: fresh, kind: "t", shows: "t", sized: false, aligned: false, moved: false });
   else next.splice(edit.to, 0, ...next.splice(edit.at, 1));
   return next;
 }
@@ -84,7 +89,7 @@ const noteOn = (text: string, from: number, to: number): Note => ({
   ...contextAround(text, from, to),
 });
 
-const document = (list: Kind[]): Item[] => list.map((kind, id) => ({ id, kind, sized: false, aligned: false, moved: false }));
+const document = (list: Kind[]): Item[] => list.map((kind, id) => ({ id, kind, shows: kind, sized: false, aligned: false, moved: false }));
 
 function documents(): Item[][] {
   const kinds: Kind[] = ["t", "a", "b", "p", "c"];
@@ -164,25 +169,50 @@ describe("a note on a picture or a page", () => {
               const landedOn = got && doc.find((item) => at.spans.get(item.id)?.from === got.from && at.spans.get(item.id)?.to === got.to);
               // Another picture that stands exactly where the noted one was last saved
               // reads as the noted one re-pathed; with the noted one still
-              // shown elsewhere, only when no second block shows its file.
+              // shown elsewhere, only when it was not the one beside it.
               const own = at.spans.get(noted.id);
-              const shownOnce = landedOn && doc.filter((item) => isBlock(item.kind) && fileOf(item) === fileOf(landedOn)).length === 1;
-              const replaced = (!own || shownOnce) && got && got.from === stored.from
+              const mine = doc.find((item) => item.id === noted.id);
+              const saved = stored === made ? start : middle;
+              const inSaved = saved.findIndex((item) => item.id === noted.id);
+              const place = inSaved < 0 ? saved.length + 1 : inSaved;
+              const beside = landedOn && [saved[place - 1], saved[place + 1]].some((item) => item && write(item) === write(landedOn));
+              // Pointed at its neighbour's file while a copy of it stays, it
+              // reads as that neighbour moved into its place, and the copy takes the
+              // note.
+              const unsure = steps.some((edit) => edit.name === "point") && mine
+                && [saved[place - 1], saved[place + 1]].some((item) => item && write(item) === write(mine))
+                && doc.some((item) => item.id !== noted.id && write(item) === stored.quote);
+              // Pointing one block at another's file can leave two written alike
+              // between the same words, as no new document does.
+              const read = stored === made ? first : second;
+              const twins = [...read.spans.values()].filter(({ from, to }) => {
+                const other = noteOn(read.text, from, to);
+                return other.quote === stored.quote && other.prefix === stored.prefix && other.suffix === stored.suffix;
+              }).length > 1;
+              const replaced = (!own || !beside) && got && got.from === stored.from
                 && at.text.slice(0, got.from).endsWith(stored.prefix) && at.text.slice(got.to).startsWith(stored.suffix);
               // Copies of one picture read alike, so which of them a note is on
               // is only asked while its own size, alignment or file changes.
-              if (got && landedOn?.kind !== noted.kind && !replaced) strayed.push(said());
-              const alone = ![start, middle, doc].some((list) => list.filter((item) => item.kind === noted.kind).length > 1);
+              const last = mine ?? middle.find((item) => item.id === noted.id) ?? noted;
+              const copy = landedOn && (write(landedOn) === stored.quote || write(landedOn) === write(last)
+                || landedOn.kind === noted.kind);
+              const alone = !steps.some((edit) => edit.name === "point")
+                && ![start, middle, doc].some((list) => list.filter((item) => item.kind === noted.kind).length > 1);
               const inPlace = steps.every((edit, index) => (
-                (edit.name === "resize" || edit.name === "align" || edit.name === "repath")
+                (edit.name === "resize" || edit.name === "align" || edit.name === "repath" || edit.name === "point")
                 && [start, middle][index]![edit.at]!.id === noted.id
               ));
+              // One change to the noted block's own file or look never hands the
+              // note to another.
+              if (got && ((!copy && !replaced) || (steps.length === 1 && inPlace && distinct && !unsure && !twins && landedOn?.id !== noted.id))) {
+                strayed.push(said());
+              }
               // Words written beside the noted block leave it where it was.
               const held = own && own.from === span.from && steps.every((edit) => edit.name === "reword")
                 && (at.text.slice(0, own.from).endsWith(made.prefix) || at.text.slice(own.to).startsWith(made.suffix));
-              if (own && (alone || held || (inPlace && distinct)) && landedOn?.id !== noted.id) lost.push(said());
+              if (own && (alone || held || (inPlace && distinct && !unsure && !twins)) && landedOn?.id !== noted.id) lost.push(said());
               // The note is saved on that other picture now, and follows it.
-              if (replaced && landedOn?.kind !== noted.kind) break;
+              if ((replaced && landedOn?.kind !== noted.kind) || (unsure && landedOn?.id !== noted.id)) break;
             }
           }
         }
@@ -215,7 +245,14 @@ describe("a note on a picture or a page", () => {
           const { text } = render(apply(start, one, 10, start));
           const needle = made.prefix + made.quote + made.suffix;
           const at = text.indexOf(needle);
-          const stands = text.startsWith(needle, made.from - made.prefix.length) && made.from >= made.prefix.length
+          // A side shorter than 31 units had reached that end of the file.
+          const head = text.slice(0, made.from);
+          const tail = text.slice(made.from + made.quote.length);
+          const oneSide = (made.prefix.length >= 31 ? head.endsWith(made.prefix) : head === made.prefix)
+            || (made.suffix.length >= 31 ? tail.startsWith(made.suffix) : tail === made.suffix);
+          const here = text.startsWith(made.quote, made.from) && !drawnBlocks(text).some((block) => block.from === made.from);
+          const whole = made.from >= made.prefix.length && text.startsWith(needle, made.from - made.prefix.length);
+          const stands = here && (whole || oneSide)
             ? made.from
             : at >= 0 && text.indexOf(needle, at + 1) < 0 ? at + made.prefix.length : null;
           if (stands === null) continue;
@@ -246,6 +283,8 @@ describe("a note on a picture or a page", () => {
     ["<img src=\"a.png\" width=\"300\">", { src: "b.png", width: 300, html: true }, "<img src=\"b.png\" width=\"300\" />"],
     ["![figures/a.png](figures/a.png)", { src: "figures/b.png", alt: "figures/a.png" }, "![figures/a.png](figures/b.png)"],
     ["![A &amp; B](a.png 'Run')", { src: "b.png", alt: "A & B", title: "Run" }, "![A & B](b.png \"Run\")"],
+    ["![*label*](a.png)", { src: "b.png", alt: "label" }, "![label](b.png)"],
+    ["![$x^2$ `loss`](a.png)", { src: "b.png", alt: "x^2 loss" }, "![x^2 loss](b.png)"],
   ])("stays on %j when the editor writes it anew under another file", (old, attrs, written) => {
     expect(imageSource(attrs)).toBe(written);
     const around = (block: string) => `Before.\n\n${block}\n\nAfter.`;

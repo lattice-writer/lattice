@@ -279,18 +279,34 @@ function resolveBlock(source: string, comment: Anchor, noted: DrawnBlock): { fro
   const passage = (from: number) => ({ from, to: from + comment.quote.length });
   const drawnAt = (from: number) => blocks.some((block) => block.from === from);
   const sides = (range: { from: number; to: number }) => sidesBeside(source, range, comment.prefix, comment.suffix);
-  // A note on a sample of a picture's source is a note on words.
-  const words = comment.from - comment.prefix.length;
-  if (words >= 0 && source.startsWith(`${comment.prefix}${comment.quote}${comment.suffix}`, words) && !drawnAt(comment.from)) {
-    return passage(comment.from);
+  // A note on a sample of a picture's source is a note on words, which stays
+  // where it was while the text around it holds, whole or on one side: a picture
+  // of that file elsewhere must not take it.
+  if (comment.from >= 0 && source.startsWith(comment.quote, comment.from) && !drawnAt(comment.from)) {
+    const start = comment.from - comment.prefix.length;
+    if (
+      (start >= 0 && source.startsWith(`${comment.prefix}${comment.quote}${comment.suffix}`, start))
+      || sides(passage(comment.from)).some(Boolean)
+    ) return passage(comment.from);
   }
   const unchanged = blocks.filter((block) => source.slice(block.from, block.to) === comment.quote);
+  // The block beside the noted one, moved into its place, would read as the
+  // noted one re-pathed; what the note kept of its surroundings names it. A
+  // side that full was cut off, maybe inside that neighbour.
+  const before = comment.prefix.replace(/[ \t\n\r\f]+$/, "");
+  const after = comment.suffix.replace(/^[ \t\n\r\f]+/, "");
+  const cut = (side: string) => side.length >= COMMENT_CONTEXT - 1;
+  const wasBeside = (block: DrawnBlock) => {
+    const text = source.slice(block.from, block.to);
+    return (before !== "" && (before.endsWith(text) || (cut(comment.prefix) && text.endsWith(before))))
+      || (after !== "" && (after.startsWith(text) || (cut(comment.suffix) && text.startsWith(after))));
+  };
   // Another file is the noted one re-pathed only where it starts where the
-  // noted one did and says the same besides. While the noted one is still shown
-  // somewhere, a file shown twice is a neighbour that moved into its place.
-  const onlyOne = (file: string) => blocks.filter((block) => block.file === file).length === 1;
+  // noted one did and says the same besides, and, while the noted one is still
+  // shown somewhere, was not its neighbour.
+  const rePathed = (block: DrawnBlock) => block.from === comment.from && block.kind === noted.kind && block.rest === noted.rest;
   const couldBeIt = (block: DrawnBlock) => block.file === noted.file
-    || (block.from === comment.from && block.kind === noted.kind && block.rest === noted.rest && (!unchanged.length || onlyOne(block.file)));
+    || (rePathed(block) && (!unchanged.length || !wasBeside(block)));
   const inPlace = blocks.filter((block) => sides(block).every(Boolean) && couldBeIt(block));
   // Words written beside the noted block leave it at its offsets with one side
   // changed, while a copy elsewhere may still read as it did. With both copies

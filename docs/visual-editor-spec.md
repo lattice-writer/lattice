@@ -1471,7 +1471,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1246 "keeps a
 - Alignment controls live in a hover toolbar (default center), not in the selection bubble; the
   image properties panel has no advanced or align section.
 - A picture's and an HTML page's own buttons hold Annotate (Comment where the host has no note form) while the host takes notes.
-  A picture in a row has no such button; its own grip's ⠿ menu (R-BLK-3a) holds the same entry.
+  A picture or page in a row has no such button and its own grip only drags (R-BLK-3a), so one of them alone cannot be annotated from buttons or menus;
+  the row's ⠿ menu in the page margin holds the entry and annotates the whole row.
 - Closing the properties of a final image leaves a gap cursor *after* it, and adds no paragraph.
 - Unsafe schemes (`javascript:`, `file:`) never reach the DOM.
 
