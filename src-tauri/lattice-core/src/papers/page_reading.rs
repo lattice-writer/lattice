@@ -4,7 +4,7 @@
 //! reads everything, so the two readings are joined field by field, and each
 //! value keeps where it was read.
 
-use super::citation_report::{FieldSource, Sources};
+use super::citation_report::{Checked, FieldSource, Sources};
 use super::entry_fill::{fill, stated, FACTS};
 use super::upgrade::entry_fields;
 use crate::commands;
@@ -62,7 +62,9 @@ impl Reading {
 
 impl Bibcite {
     /// Read `url`. A document bibcite cannot read, or a bibcite that cannot
-    /// run, leaves Lattice's own reading to stand alone.
+    /// run, leaves Lattice's own reading to stand alone. A site may refuse
+    /// bibcite and serve Lattice, so the fields say which it was: not read is
+    /// not the same as not stated.
     pub(super) fn read(url: &str, cancel: &AtomicBool) -> Self {
         let build = || {
             let mut command = commands::BIBCITE.command()?;
@@ -73,16 +75,18 @@ impl Bibcite {
             Ok(output) => Self::parse(&output.stdout),
             Err(error) => {
                 log::debug!(target: "lattice::literature", "bibcite could not read a page: {error}");
-                Self::default()
+                Self::unread(&error)
             }
         }
     }
 
-    /// The report of `bibcite get --json`. Only a page or PDF has evidence; a
-    /// failed read reports what it did read and where it looked.
+    /// The report of `bibcite get --json`. Only a page or PDF has evidence.
     pub(super) fn parse(stdout: &[u8]) -> Self {
-        #[derive(Deserialize)]
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
         struct Report {
+            action: String,
+            reason: Option<String>,
             evidence: Option<Evidence>,
         }
         #[derive(Deserialize)]
@@ -92,11 +96,31 @@ impl Bibcite {
             #[serde(default)]
             fields: Sources,
         }
-        let evidence = serde_json::from_slice::<Report>(stdout)
-            .ok()
-            .and_then(|report| report.evidence)
-            .filter(|evidence| evidence.source == "webpage");
-        Self { fields: evidence.map(|evidence| evidence.fields).unwrap_or_default() }
+        let report: Report = serde_json::from_slice(stdout).unwrap_or_default();
+        match (report.evidence, report.reason) {
+            (Some(evidence), _) if evidence.source == "webpage" => Self { fields: evidence.fields },
+            (_, Some(reason)) if report.action == "failed" => {
+                // After the dash, bibcite names flags of its own command line.
+                Self::unread(reason.split(" \u{2014} ").next().unwrap_or_default())
+            }
+            _ => Self::default(),
+        }
+    }
+
+    fn unread(why: &str) -> Self {
+        let checked = Checked {
+            place: "bibcite's reading of the document".into(),
+            result: why.into(),
+            ..Default::default()
+        };
+        let source = FieldSource { checked: vec![checked], ..Default::default() };
+        Self { fields: FACTS.map(|name| (name.to_string(), source.clone())).into() }
+    }
+
+    /// Where the fields without a value were looked for, and the hints found.
+    pub(super) fn without_values(mut self) -> Self {
+        self.fields.retain(|_, field| field.value.is_none());
+        self
     }
 
     fn found(&self, name: &str) -> Option<&FieldSource> {

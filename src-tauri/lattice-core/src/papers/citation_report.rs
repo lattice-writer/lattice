@@ -159,8 +159,9 @@ fn next_step(missing: &[String], conflicts: &[Conflict]) -> Option<String> {
         let names = missing.join(" and ");
         steps.push(format!(
             "No source gave the {names}, so the entry leaves it out: do not guess. `fields` lists \
-             the places already checked. If you find it stated elsewhere, cite again with BibTeX \
-             that has this title, this url and the {names}; otherwise tell the writer it is missing."
+             the places checked, and why one could not be read. If you find it stated, in the \
+             document or elsewhere, cite again with BibTeX that has this title, this url and the \
+             {names}; otherwise tell the writer it is missing."
         ));
     }
     (!steps.is_empty()).then(|| steps.join(" "))

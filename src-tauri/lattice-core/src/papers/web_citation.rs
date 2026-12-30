@@ -100,7 +100,7 @@ fn resolve_web_citation_with(
     let title = project::parse_bibliography(&own.bibtex).first().map(|entry| entry.title.clone());
     // What bibcite read before the page was rendered may be the site's.
     let of_the_page = title.as_deref().is_some_and(|it| paper_titles_match(it, bibcite.title()));
-    let bibcite = if of_the_page { bibcite } else { Bibcite::default() };
+    let bibcite = if of_the_page { bibcite } else { bibcite.without_values() };
     page.title = title.or(page.title);
     read(Some(&own), &bibcite, Some(page))
 }

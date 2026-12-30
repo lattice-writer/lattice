@@ -122,6 +122,27 @@ fn a_site_name_alone_is_not_taken_for_the_document() {
     assert!(year.clues[0].starts_with("2026-08-28"));
 }
 
+/// microsoft.ai answers bibcite with 403 on some networks where Lattice's own
+/// download gets the PDF. The year is then not read, which is not to say the
+/// document leaves it out.
+#[test]
+fn a_document_bibcite_was_refused_says_so_for_what_is_missing() {
+    let refused = r#"{"action":"failed","query":"https://microsoft.ai/pdf/mai-thinking-1.pdf","reason":"could not read https://microsoft.ai/pdf/mai-thinking-1.pdf: the page answered 403 — cite it with --bibtex, or use its DOI if it has one","exit_code":2}"#;
+    let own = own(
+        Place::Pdf,
+        "@misc{maithinking1pdf,\n  title = {MAI-Thinking-1: Building a Hill-Climbing Machine},\n  author = {{The Microsoft AI Team}},\n  url = {https://microsoft.ai/pdf/mai-thinking-1.pdf}\n}\n",
+    );
+    let reading = join(own.as_ref(), &Bibcite::parse(refused.as_bytes()), MAI_URL).unwrap();
+    let year = &reading.sources["year"];
+    assert_eq!(year.value, None);
+    assert_eq!(
+        year.checked[0].result,
+        "could not read https://microsoft.ai/pdf/mai-thinking-1.pdf: the page answered 403"
+    );
+    assert_eq!(reading.sources["author"].value.as_deref(), Some("{The Microsoft AI Team}"));
+    assert_eq!(reading.sources["author"].checked, []);
+}
+
 /// A DOI's report has no evidence, and a tool that failed prints none.
 #[test]
 fn a_report_without_evidence_reads_nothing() {

@@ -237,7 +237,12 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
         "# Rendered study\n\n".to_string() + &"Actual captured research content. ".repeat(15);
     let unread = Bibcite::default;
     let app_shell = Ok("<div id='root'></div>".into());
-    let result = read(resolve_web_citation_with(url, app_shell, unread, |requested| {
+    // What bibcite reads in the page as served: the site's name, and no date.
+    let of_the_shell = || {
+        let report = r#"{"evidence": {"source": "webpage", "fields": {"title": {"value": "Example Lab", "from": "original"}, "doi": {"checked": [{"place": "the page's metadata", "result": "none"}]}}}}"#;
+        Bibcite::parse(report.as_bytes())
+    };
+    let result = read(resolve_web_citation_with(url, app_shell, of_the_shell, |requested| {
         assert_eq!(requested, url);
         Ok(ScrapedPage {
             html: html.into(),
@@ -245,6 +250,8 @@ fn webpage_citation_resolver_uses_rendered_metadata_and_reuses_capture() {
             markdown: markdown.clone(),
         })
     }));
+    assert!(result.reading.bibtex.contains("Rendered study"), "{}", result.reading.bibtex);
+    assert_eq!(result.reading.sources["doi"].checked[0].place, "the page's metadata");
     assert!(result.reading.bibtex.contains("Ada One and Bea Two"));
     assert!(result.reading.bibtex.contains("year = {2026}"));
     let project = TestProject::new("");
