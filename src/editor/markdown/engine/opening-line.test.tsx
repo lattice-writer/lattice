@@ -14,8 +14,9 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOri
 
 const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
 
+/** List folds on, as the app passes them: their Backspace keys are part of what a list item does. */
 function renderEditor(text: string): Editor {
-  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} listFolds={{ folds: [], onChange: () => {} }} />);
   return surface().editor;
 }
 
