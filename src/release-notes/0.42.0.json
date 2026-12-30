@@ -1,0 +1,124 @@
+{
+  "version": "0.42.0",
+  "date": "2026-12-30",
+  "highlights": [
+    {
+      "title": {
+        "en": "Copy formulas from a PDF as LaTeX",
+        "zh": "从 PDF 复制公式得到 LaTeX"
+      },
+      "body": {
+        "en": "On the Mac, select text in a PDF and press Cmd-C, and the formulas paste as LaTeX. For a saved arXiv paper, Lattice uses the author's own source where the two match. Shift-Cmd-C copies the plain characters. (#2161, #2169)",
+        "zh": "在 Mac 上选中 PDF 里的文字按 Cmd-C，公式粘贴出来就是 LaTeX。已保存的 arXiv 论文在能对上的地方用作者自己的源码。Shift-Cmd-C 复制原字符。(#2161, #2169)"
+      }
+    },
+    {
+      "title": {
+        "en": "Saved web pages read much better",
+        "zh": "保存的网页好读多了"
+      },
+      "body": {
+        "en": "Lattice now converts pages to Markdown itself and keeps their formulas, footnotes, tables and code, including sites that used to arrive almost empty such as LessWrong and Notion. On the Mac it also keeps their pictures in your project and photographs figures that are drawn by a script. (#2193, #2194, #2195, #2205, #2208)",
+        "zh": "Lattice 现在自己把网页转成 Markdown，保留公式、脚注、表格和代码，LessWrong、Notion 这类以前几乎是空白的网站也能读了。Mac 版还会把网页图片存进项目，并给脚本画出来的图拍一张静图。(#2193, #2194, #2195, #2205, #2208)"
+      }
+    },
+    {
+      "title": {
+        "en": "Annotate any block in Markdown",
+        "zh": "Markdown 里任何块都能批注"
+      },
+      "body": {
+        "en": "The grip menu of every block starts with Annotate, pictures and HTML pages included. In the Mac app a note on a picture or page goes to the Agent panel, and the Agent edits the page, the plot script or the line. (#2182, #2189, #2196)",
+        "zh": "每个块的拖动手柄菜单第一项就是批注，图片和 HTML 页面也一样。Mac 版里图片或页面上的批注会发给 Agent 面板，由它修改页面、画图脚本或那一行。(#2182, #2189, #2196)"
+      }
+    },
+    {
+      "title": {
+        "en": "Select part of a formula",
+        "zh": "能只选公式的一部分"
+      },
+      "body": {
+        "en": "Drag inside a formula to copy, replace or annotate only those symbols. (#2191)",
+        "zh": "在公式内部拖动，就可以只复制、替换或批注这几个符号。(#2191)"
+      }
+    },
+    {
+      "title": {
+        "en": "Calmer typography",
+        "zh": "排版更平稳"
+      },
+      "body": {
+        "en": "The Markdown editor and the LaTeX Visual view have more even line and list spacing, and links take your accent color. (#2188, #2190)",
+        "zh": "Markdown 编辑器和 LaTeX 可视视图的行距和列表间距更均匀，链接用你的强调色。(#2188, #2190)"
+      }
+    },
+    {
+      "title": {
+        "en": "Scale an embedded page",
+        "zh": "整页缩放嵌入的网页"
+      },
+      "body": {
+        "en": "Drag either side of an HTML page in a note and its text and pictures grow or shrink together. (#2177)",
+        "zh": "拖动笔记里 HTML 页面的左右两侧，文字和图片一起放大或缩小。(#2177)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "EPS figures show without changing any setting, also when the main file sits in a subfolder and in the Agent's figure preview. Builds now use TeX's restricted shell escape, so a project can run the programs your TeX installation lists as safe. (#2202, #2206)",
+      "zh": "不改任何设置 EPS 图就能显示，主文件在子文件夹里和 Agent 的图预览里也一样。编译现在使用 TeX 的受限 shell escape，所以项目可以运行你的 TeX 安装列为安全的程序。(#2202, #2206)"
+    },
+    {
+      "en": "Allow shell escape now takes effect, and only on the computer where you turned it on. A project that arrives already asking for it builds with it off and asks you once. Projects you had already opened with it on stay on. (#2175, #2210)",
+      "zh": "“允许 shell escape”现在真的生效，而且只在你打开它的那台电脑上生效。别处来的项目如果自带这个设置，会按关闭编译并问你一次；你此前打开过、开着它的项目保持打开。(#2175, #2210)"
+    },
+    {
+      "en": "Selected text in the source editor is easy to see in every theme. (#2209)",
+      "zh": "源码编辑器里选中的文字在每个主题下都看得清。(#2209)"
+    },
+    {
+      "en": "A stopped build no longer breaks the next one. (#2203)",
+      "zh": "编译中途停止后，下一次能正常编译。(#2203)"
+    },
+    {
+      "en": "The marked PDF builds again after an edit stopped its last build. (#2165)",
+      "zh": "修订到一半停下的对比 PDF，能重新编译出来。(#2165)"
+    },
+    {
+      "en": "Line numbers stay beside their lines in LaTeX documents after you change the line height. (#2192)",
+      "zh": "改行高后，LaTeX 文档的行号仍对齐各自的行。(#2192)"
+    },
+    {
+      "en": "Copying from a PDF on the Mac keeps Greek letters, operators and large symbols, keeps a paragraph whole past figures and running heads, and no longer writes some fractions upside down. (#2166, #2167, #2172, #2173, #2174, #2176)",
+      "zh": "Mac 上从 PDF 复制保留希腊字母、运算符和大型符号，跨过插图和页眉的段落保持完整，一些分数不再被写反。(#2166, #2167, #2172, #2173, #2174, #2176)"
+    },
+    {
+      "en": "PDF selection actions appear when you finish selecting and stay by the end you just moved. (#2151, #2164)",
+      "zh": "PDF 的选区操作在选完后才出现，并跟在你刚移动的那一端。(#2151, #2164)"
+    },
+    {
+      "en": "Citing a web page or PDF finds more titles, authors and years, counts ChemRxiv and SSRN as preprints, keeps ø in citation keys and sorts organisation authors by their whole name. (#2159, #2163, #2198, #2200, #2201)",
+      "zh": "引用网页或 PDF 能读到更多标题、作者和年份；ChemRxiv 和 SSRN 算作预印本；引用键保留 ø，机构作者按全名排序。(#2159, #2163, #2198, #2200, #2201)"
+    },
+    {
+      "en": "Formulas survive saving in Markdown when two touch or one comes right before a number. (#2186, #2187)",
+      "zh": "相邻或紧挨着数字的公式保存后仍是公式。(#2186, #2187)"
+    },
+    {
+      "en": "Markdown editing. Backspace removes an empty first line, and a paragraph turned into a list joins the lists beside it. (#2178, #2179)",
+      "zh": "Markdown 编辑：退格能删掉开头的空行，转成列表的段落会并入旁边的列表。(#2178, #2179)"
+    },
+    {
+      "en": "Embedded pages stay drawn after you undo a resize and keep their lines from wrapping. (#2152, #2160)",
+      "zh": "嵌入网页在撤销缩放后照常显示，行也不再折断。(#2152, #2160)"
+    },
+    {
+      "en": "Smaller visual fixes to paper citations and titles, LaTeX paragraph headings, HTML blocks, typewriter mode and two notices that stayed in English. (#2157, #2158, #2180, #2181, #2183, #2185)",
+      "zh": "论文引用和标题、LaTeX 段落标题、HTML 块、打字机模式的小视觉问题，以及两条没翻译的提示。(#2157, #2158, #2180, #2181, #2183, #2185)"
+    },
+    {
+      "en": "Cmd-] and Cmd-[ inside an embedded page have worked on the Mac since 0.41.1, whose notes left this out. (#2153)",
+      "zh": "Mac 版嵌入网页里的 Cmd-] 和 Cmd-[ 从 0.41.1 起可用，当时的说明漏写了。(#2153)"
+    }
+  ]
+}

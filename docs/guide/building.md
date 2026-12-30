@@ -53,6 +53,10 @@ Each build updates the PDF panel in place. To move between the two:
 
 In the Mac app, Shift-click or Shift-drag in the PDF to extend the text you have selected: the start stays and the end moves, across lines, columns and pages.
 
+In the Mac app, `⌘C` on selected PDF text writes the formulas inside the selection as LaTeX and leaves the prose as it is.
+For a saved arXiv paper it uses the author's own LaTeX where the two can be matched.
+A notice says how many formulas were written and offers the text alone, and `⇧⌘C` (**Edit › Copy Without LaTeX**) copies the plain characters.
+
 ![After a double-click in the PDF, the editor shows the paragraph that produced it](images/en-synctex.webp)
 
 The PDF can also move to a window of its own for a second screen: **Open the PDF in a separate window** in the command palette (`⌘K`), and **Return the PDF to the workspace** to bring it back.
