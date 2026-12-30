@@ -112,3 +112,68 @@ fn a_link_that_would_run_a_script_is_only_its_words() {
     let body = read("", "<p><a href='javascript:alert(1)'>press</a> <a href='/a(b)'>here</a></p>");
     assert_eq!(body, "press [here](https://example.org/a%28b%29)\n");
 }
+
+/// kexue.fm: MathJax 2 keeps the TeX in a script beside its drawing.
+#[test]
+fn a_mathjax_2_script_is_read_once_and_its_drawing_dropped() {
+    let body = read(
+        "",
+        r##"<p>取<span class="MathJax_Preview" style="color: inherit;"></span><span class="MathJax notranslate" id="MathJax-Element-3-Frame" tabindex="0" data-mathml="&lt;math xmlns=&quot;http://www.w3.org/1998/Math/MathML&quot;&gt;&lt;mtext&gt;msign&lt;/mtext&gt;&lt;/math&gt;" role="presentation" style="position: relative;"><nobr aria-hidden="true"><span class="math" id="MathJax-Span-81" style="width: 2.899em; display: inline-block;"><span style="display: inline-block; position: relative; width: 2.574em; height: 0px; font-size: 111%;"><span style="position: absolute; clip: rect(1.326em, 1002.56em, 2.587em, -1000em); top: -2.188em; left: 0em;"><span class="mrow" id="MathJax-Span-82"><span class="mtext" id="MathJax-Span-83" style="font-family: MathJax_Main;">msign</span></span><span style="display: inline-block; width: 0px; height: 2.188em;"></span></span></span><span style="display: inline-block; overflow: hidden; vertical-align: -0.3em; border-left: 0px solid; width: 0px; height: 1.114em;"></span></span></nobr><span class="MJX_Assistive_MathML" role="presentation"><math xmlns="http://www.w3.org/1998/Math/MathML"><mtext>msign</mtext></math></span></span><script type="math/tex" id="MathJax-Element-3">\text{msign}</script>是</p>"##,
+    );
+    assert_eq!(body, "取$\\text{msign}$是\n");
+}
+
+/// MathJax 4's own drawing names the TeX on its root.
+#[test]
+fn a_mathjax_4_drawing_gives_its_data_latex() {
+    let body = read(
+        "",
+        r#"<p>The attention weight <mjx-container class="MathJax" jax="CHTML"><mjx-math data-latex="\alpha_{ij} = \frac{e^{s_{ij}}}{\sum_k e^{s_{ik}}}" class="NCM-N"><mjx-msub data-latex="\alpha_{i j}"><mjx-mi data-latex="\alpha"></mjx-mi></mjx-msub></mjx-math></mjx-container> sums to one.</p>"#,
+    );
+    assert_eq!(
+        body,
+        "The attention weight $\\alpha_{ij} = \\frac{e^{s_{ij}}}{\\sum_k e^{s_{ik}}}$ sums to one.\n"
+    );
+}
+
+/// cnblogs.com turns MathJax on with a flag of its own and types `\(…\)`.
+#[test]
+fn a_loader_flag_counts_as_a_page_that_draws_typed_math() {
+    let body = read(
+        "<script>window.cb_enable_mathjax = true;</script>",
+        r"<p>其中\(\theta_i \) (i = 0,1,2... n)为模型参数</p>",
+    );
+    assert_eq!(body, "其中$\\theta_i$ (i = 0,1,2... n)为模型参数\n");
+}
+
+/// zh.wikipedia.org serves bare MathML, its hat a combining mark.
+#[test]
+fn a_combining_hat_in_bare_mathml_is_a_hat() {
+    let body = read(
+        "",
+        r#"<p>即将 <math class="mwe-math-element mwe-math-element-inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow data-mjx-texclass="ORD"><mstyle displaystyle="true" scriptlevel="0"><mover><mi>f</mi><mo stretchy="false">&#x0302;</mo></mover></mstyle></mrow></math> 通过逆变换</p>"#,
+    );
+    assert_eq!(body, "即将 $\\hat{f}$ 通过逆变换\n");
+}
+
+/// magazine.sebastianraschka.com and kipp.ly: Substack's formula block.
+#[test]
+fn a_substack_formula_block_is_display_math() {
+    let body = read(
+        "",
+        r#"<p>we store is</p><div class="latex-rendered" data-component-name="Latex"><div class="pencraft"><span style="display:inline"> 2\cdot 2 \cdot n_\text{layers} \cdot n_\text{heads} \cdot d_\text{head}
+
+</span></div></div>"#,
+    );
+    assert_eq!(
+        body,
+        "we store is\n\n$$\n2\\cdot 2 \\cdot n_{\\text{layers}} \\cdot n_{\\text{heads}} \\cdot d_{\\text{head}}\n$$\n"
+    );
+}
+
+/// sander.ai types a subscript MathJax draws and KaTeX refuses.
+#[test]
+fn a_bare_accent_in_a_subscript_is_braced() {
+    let body = read("", r"<p><d-math>\nabla_\tilde{\mathbf{x}} \log p</d-math></p>");
+    assert_eq!(body, "$\\nabla_{\\tilde{\\mathbf{x}}} \\log p$\n");
+}
