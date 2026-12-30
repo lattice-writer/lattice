@@ -12047,6 +12047,10 @@ msgstr "Only binary files would change"
 msgid "Only definitions and \\usepackage belong in the preamble. Move this text after {BEGIN_DOCUMENT}, or check for a stray character above it."
 msgstr "Only definitions and \\usepackage belong in the preamble. Move this text after {BEGIN_DOCUMENT}, or check for a stray character above it."
 
+#: src/settings/literature-settings.tsx
+msgid "Only for webpages Lattice cannot read itself"
+msgstr "Only for webpages Lattice cannot read itself"
+
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
 msgid "Only in the Lattice window on macOS"
@@ -18731,8 +18735,20 @@ msgid "The visual is too large to save."
 msgstr "The visual is too large to save."
 
 #: src/platform/host-errors-papers.ts
-msgid "The webpage HTML exceeds the 4 MB citation extraction limit."
-msgstr "The webpage HTML exceeds the 4 MB citation extraction limit."
+msgid "The webpage has no readable text."
+msgstr "The webpage has no readable text."
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage HTML exceeds the 16 MB limit."
+msgstr "The webpage HTML exceeds the 16 MB limit."
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage redirects nowhere."
+msgstr "The webpage redirects nowhere."
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage redirects too many times."
+msgstr "The webpage redirects too many times."
 
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 msgid "The worksheet and all of its contents will be removed and cannot be recovered."
@@ -19355,6 +19371,10 @@ msgstr "This version of the agent runtime cannot proofread yet. Update Lattice t
 #: src/app/annotation-rounds.ts
 msgid "This version of the agent runtime cannot revise annotations yet. Update Lattice to use revisions."
 msgstr "This version of the agent runtime cannot revise annotations yet. Update Lattice to use revisions."
+
+#: src/platform/host-errors-papers.ts
+msgid "This webpage has no stored text."
+msgstr "This webpage has no stored text."
 
 #: src/platform/host-errors-workspace.ts
 msgid "This workspace is already open in the Lattice app."

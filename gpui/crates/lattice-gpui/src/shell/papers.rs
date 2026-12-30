@@ -16,6 +16,7 @@ use super::Shell;
 
 mod add_reference;
 pub(super) mod prewarm;
+mod web_refresh;
 mod writes;
 use crate::papers::{
     PapersEvent, PapersPanel,
@@ -74,6 +75,7 @@ impl Shell {
             PapersEvent::RefreshEntry { root, key } => {
                 self.refresh_entry(root.clone(), key.clone(), cx)
             }
+            PapersEvent::Refetch(paper) => self.refetch_web_page((**paper).clone(), cx),
             PapersEvent::Removed | PapersEvent::Rewritten => {
                 for editor in self.open_editors() {
                     editor.update(cx, |editor, cx| editor.check_disk(cx));

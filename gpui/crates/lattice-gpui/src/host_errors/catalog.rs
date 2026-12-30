@@ -2171,6 +2171,31 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The PDF is no longer checked. Add it again.", &[]),
     },
     Entry {
+        file: "papers/web_fetch.rs",
+        literal: "The webpage HTML exceeds the 16 MB limit.",
+        text: Text::Message("The webpage HTML exceeds the 16 MB limit.", &[]),
+    },
+    Entry {
+        file: "papers/web_fetch.rs",
+        literal: "The webpage redirects nowhere.",
+        text: Text::Message("The webpage redirects nowhere.", &[]),
+    },
+    Entry {
+        file: "papers/web_fetch.rs",
+        literal: "The webpage redirects too many times.",
+        text: Text::Message("The webpage redirects too many times.", &[]),
+    },
+    Entry {
+        file: "papers/web_bundle.rs",
+        literal: "The webpage has no readable text.",
+        text: Text::Message("The webpage has no readable text.", &[]),
+    },
+    Entry {
+        file: "papers/web_update.rs",
+        literal: "This webpage has no stored text.",
+        text: Text::Message("This webpage has no stored text.", &[]),
+    },
+    Entry {
         file: "papers/web_citation.rs",
         literal: "The page has no readable citation metadata; it may require JavaScript.",
         text: Text::Message("The page has no readable citation metadata; it may require JavaScript.", &[]),
@@ -2179,11 +2204,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "papers/web_citation.rs",
         literal: "The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.",
         text: Text::Message("The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.", &[]),
-    },
-    Entry {
-        file: "papers/web_citation.rs",
-        literal: "The webpage HTML exceeds the 4 MB citation extraction limit.",
-        text: Text::Message("The webpage HTML exceeds the 4 MB citation extraction limit.", &[]),
     },
     Entry {
         file: "papers/web_citation.rs",

@@ -524,8 +524,8 @@ What a fork can do instead:
   updater archives with your own key pair (see below); the pinned key is
   `plugins.updater.pubkey`. Archives built without `TAURI_SIGNING_PRIVATE_KEY`
   are unsigned and the installed app will refuse them.
-- Set your own `LATTICE_FIRECRAWL_KEY`, or ship without one — webpage import
-  then asks the user for a key.
+- Set your own `LATTICE_FIRECRAWL_KEY`, or ship without one — a webpage Lattice
+  cannot download or read itself then asks the user for a key.
 
 ## Rotating the updater signing key
 

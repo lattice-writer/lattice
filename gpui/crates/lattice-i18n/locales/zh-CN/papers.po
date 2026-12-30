@@ -32,6 +32,10 @@ msgstr "没能删除论文"
 msgid "Could not restore “{key}”"
 msgstr "没能恢复“{key}”"
 
+#: lattice-gpui/src/papers/web_refresh.rs
+msgid "Fetch web page again"
+msgstr "重新获取网页"
+
 #: lattice-editor/src/latex/card_uses.rs
 msgid "Line {line}"
 msgstr "第 {line} 行"

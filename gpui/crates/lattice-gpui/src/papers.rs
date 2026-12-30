@@ -76,6 +76,7 @@ mod search;
 pub mod source_link;
 mod toolbar;
 mod view;
+mod web_refresh;
 pub mod zotero;
 
 use model::{Facts, Filter, Group, RecentImport, Sort, TextMatch, paper_key};
@@ -122,6 +123,9 @@ pub enum PapersEvent {
     Removed,
     /// Refresh entry rewrote the bibliography.
     Rewritten,
+    /// Fetch a stored web page again: the window saves what its editors
+    /// hold first, then hands it back to `refetch_saved`.
+    Refetch(Box<PaperSummary>),
     /// Cite the key at the caret: Add reference's "Insert cite at cursor
     /// after saving", once its import has landed.
     Cite(String),
@@ -236,6 +240,8 @@ pub struct Fetching {
     /// The page a download started from a citation card opens its paper at
     /// (`\cite[p.~5]{key}`).
     pub(crate) pages: HashMap<String, u32>,
+    /// Downloads that replace a stored web page's text.
+    again: HashSet<String>,
 }
 
 impl Fetching {

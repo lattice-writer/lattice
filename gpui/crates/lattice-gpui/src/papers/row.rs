@@ -552,6 +552,12 @@ impl PapersPanel {
                         .on_click(move |_, _, cx| model::open_link(&link, cx)),
                 );
             }
+            if super::web_refresh::refetchable(&menu_paper) {
+                menu = menu.item(super::web_refresh::menu_item(
+                    view.clone(),
+                    menu_paper.clone(),
+                ));
+            }
             if readable {
                 let (view, paper) = (view.clone(), menu_paper.clone());
                 menu = menu.item(

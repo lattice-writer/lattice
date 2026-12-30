@@ -12047,6 +12047,10 @@ msgstr "只有二进制文件有改动"
 msgid "Only definitions and \\usepackage belong in the preamble. Move this text after {BEGIN_DOCUMENT}, or check for a stray character above it."
 msgstr "导言区只能放定义和 \\usepackage。把这段文字移到 {BEGIN_DOCUMENT} 之后，或检查上面是否有多余的字符。"
 
+#: src/settings/literature-settings.tsx
+msgid "Only for webpages Lattice cannot read itself"
+msgstr "仅用于 Lattice 自己读不出的网页"
+
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
 msgid "Only in the Lattice window on macOS"
@@ -18731,8 +18735,20 @@ msgid "The visual is too large to save."
 msgstr "可视化内容太大，无法保存"
 
 #: src/platform/host-errors-papers.ts
-msgid "The webpage HTML exceeds the 4 MB citation extraction limit."
-msgstr "网页 HTML 超过了提取引用信息的 4 MB 上限"
+msgid "The webpage has no readable text."
+msgstr "这个网页没有可读的正文。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage HTML exceeds the 16 MB limit."
+msgstr "网页 HTML 超过了 16 MB 上限。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage redirects nowhere."
+msgstr "网页跳转没有给出目标地址。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The webpage redirects too many times."
+msgstr "网页跳转次数过多。"
 
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 msgid "The worksheet and all of its contents will be removed and cannot be recovered."
@@ -19355,6 +19371,10 @@ msgstr "请更新 Lattice 后使用校对"
 #: src/app/annotation-rounds.ts
 msgid "This version of the agent runtime cannot revise annotations yet. Update Lattice to use revisions."
 msgstr "当前版本的 AI 助手运行时还不能根据批注修改。请更新 Lattice 后使用。"
+
+#: src/platform/host-errors-papers.ts
+msgid "This webpage has no stored text."
+msgstr "这个网页还没有保存正文。"
 
 #: src/platform/host-errors-workspace.ts
 msgid "This workspace is already open in the Lattice app."

@@ -497,7 +497,7 @@ impl PapersPanel {
         }
     }
 
-    fn fetch(&mut self, paper: PaperSummary, cx: &mut Context<Self>) {
+    pub(super) fn fetch(&mut self, paper: PaperSummary, cx: &mut Context<Self>) {
         let key = paper_key(&paper);
         let Some(root) = self.root.clone() else {
             cx.emit(crate::shell::PaperFetched { key, failed: false });
@@ -514,12 +514,15 @@ impl PapersPanel {
         } else {
             paper.url.clone().unwrap_or_default()
         };
+        let again = self.fetching.again.remove(&key);
         let job = cx.background_spawn(async move {
             let progress = |stage: &str| {
                 stages.unbounded_send(stage.to_string()).ok();
             };
             if arxiv {
                 core_papers::fetch_paper(&root, &requested, &progress, &job_cancel)
+            } else if again {
+                core_papers::refetch_web_paper(&root, &paper.arxiv_id, &job_cancel)
             } else {
                 core_papers::fetch_web_reference(&root, &requested, &job_cancel)
             }

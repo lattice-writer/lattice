@@ -55,10 +55,16 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
 
   ["ipc/papers.rs", "The PDF is no longer checked. Add it again.", () => t`The PDF is no longer checked. Add it again.`],
 
+  // Downloading and reading a web page (papers/web_fetch.rs, web_bundle.rs, web_update.rs)
+  ["papers/web_fetch.rs", "The webpage HTML exceeds the 16 MB limit.", () => t`The webpage HTML exceeds the 16 MB limit.`],
+  ["papers/web_fetch.rs", "The webpage redirects nowhere.", () => t`The webpage redirects nowhere.`],
+  ["papers/web_fetch.rs", "The webpage redirects too many times.", () => t`The webpage redirects too many times.`],
+  ["papers/web_bundle.rs", "The webpage has no readable text.", () => t`The webpage has no readable text.`],
+  ["papers/web_update.rs", "This webpage has no stored text.", () => t`This webpage has no stored text.`],
+
   // Citing a web page (papers/web_citation.rs)
   ["papers/web_citation.rs", "The page has no readable citation metadata; it may require JavaScript.", () => t`The page has no readable citation metadata; it may require JavaScript.`],
   ["papers/web_citation.rs", "The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.", () => t`The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.`],
-  ["papers/web_citation.rs", "The webpage HTML exceeds the 4 MB citation extraction limit.", () => t`The webpage HTML exceeds the 4 MB citation extraction limit.`],
   ["papers/web_citation.rs", "Invalid alphaXiv citation.", () => t`Invalid alphaXiv citation.`],
 
   // Citing a GitHub repository (papers/github_citation.rs)

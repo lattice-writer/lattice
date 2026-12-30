@@ -1,0 +1,106 @@
+//! Stored web pages converted anew: one asked for from its row, and after a
+//! project opens every one whose text holds nothing of the writer's, one at a
+//! time. lattice-core decides which those are; the window knows of the edits
+//! not yet on disk.
+
+use std::{path::PathBuf, sync::atomic::AtomicBool};
+
+use gpui::{AppContext as _, Context};
+use lattice_core::papers::{self as core_papers, PaperSummary, WebUpdate};
+use lattice_i18n::t;
+
+use super::Shell;
+use crate::{editor_panel::draft_session::waits_for_draft, notices};
+
+impl Shell {
+    /// Saved first, so an edit still in a buffer goes into the copy kept.
+    pub(super) fn refetch_web_page(&mut self, paper: PaperSummary, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        let folder = root.join(".research/papers").join(&paper.arxiv_id);
+        if waits_for_draft(|file| file.starts_with(&folder), cx) {
+            return;
+        }
+        let saves = Self::save_dirty(&self.open_editors(), cx);
+        cx.spawn(async move |this, cx| {
+            for save in saves {
+                match save.await {
+                    Ok(true) => {}
+                    Ok(false) => return,
+                    Err(error) => {
+                        cx.update(|cx| notices::error(t!("Papers"), format!("{error:#}"), cx));
+                        return;
+                    }
+                }
+            }
+            this.update(cx, |this, cx| {
+                if this.root(cx) == Some(root) {
+                    this.papers
+                        .update(cx, |papers, cx| papers.refetch_saved(paper, cx));
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(in crate::shell) fn update_web_pages(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let listed = root.clone();
+            let ids = cx
+                .background_spawn(async move { core_papers::web_papers_to_update(&listed) })
+                .await;
+            for id in ids {
+                let job_root = root.clone();
+                let update = cx
+                    .background_spawn(async move {
+                        core_papers::prepare_web_update(&job_root, &id, &AtomicBool::new(false))
+                    })
+                    .await;
+                let open = this.update(cx, |this, cx| {
+                    if this.root(cx).as_ref() != Some(&root) {
+                        return false;
+                    }
+                    match update {
+                        Ok(Some(update)) => this.apply_web_update(&root, update, cx),
+                        Ok(None) => {}
+                        Err(error) => log::warn!("could not update a stored webpage: {error}"),
+                    }
+                    true
+                });
+                if !matches!(open, Ok(true)) {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Writes on this thread, so no edit can begin between the look at the
+    /// editors and the write.
+    fn apply_web_update(&mut self, root: &PathBuf, update: WebUpdate, cx: &mut Context<Self>) {
+        let path = root.join(update.paper_path());
+        let editors = self.open_editors();
+        let held = editors.iter().any(|editor| {
+            let editor = editor.read(cx);
+            editor.path() == path && editor.is_dirty(cx)
+        });
+        if held || lattice_editor::draft::locked_files(cx).contains(&path) {
+            return;
+        }
+        match update.apply(root) {
+            Ok(true) => {
+                for editor in editors {
+                    editor.update(cx, |editor, cx| editor.check_disk(cx));
+                }
+                self.papers.update(cx, |papers, cx| papers.reload(cx));
+            }
+            Ok(false) => {}
+            Err(error) => log::warn!("could not update a stored webpage: {error}"),
+        }
+    }
+}
