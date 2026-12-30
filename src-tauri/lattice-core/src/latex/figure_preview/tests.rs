@@ -212,9 +212,8 @@ fn errors_name_the_code_line_and_a_broken_preamble_falls_back_to_a_plain_article
 #[ignore = "requires pdfLaTeX with TikZ"]
 fn an_eps_figure_is_previewed_under_restricted_shell_escape_even_when_trusted() {
     let root = project(PAPER);
-    let mut manifest = project::default_manifest("paper");
-    manifest.trusted = true;
-    project::write_manifest(&root, &manifest).unwrap();
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    project::allow_shell_escape(&root);
     root.write(
         "figs/figure.eps",
         "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
