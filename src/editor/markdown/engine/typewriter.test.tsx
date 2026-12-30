@@ -6,6 +6,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
+import { zoomTo } from "./list-zoom";
 import { centredScrollTop, glideStep, type Glide } from "./typewriter";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -110,5 +111,26 @@ describe("typewriter mode in the editor", () => {
     });
     await frames(2);
     expect(scroller.scrollTop).toBe(0);
+  });
+
+  // The pane is 400px tall and the caret, at the title's end, is 700px down it: centred, the pane is at 500.
+  it.each([
+    ["shows a long title from its first line", 300, 236],
+    ["centres the caret when the title fits above it", 660, 500],
+  ])("zooming in %s", async (_name, titleTop, scrolled) => {
+    vi.stubGlobal("matchMedia", motion(true));
+    const scroller = pane(0);
+    document.body.append(scroller);
+    const listFolds = { folds: [], onChange: () => {}, zoom: null, fileName: "notes.md", onZoom: () => {} };
+    render(<LatticeVisualMarkdownEditor text={"- title\n- other\n"} activePath="notes.md" typewriter listFolds={listFolds} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />, { container: scroller });
+    const { editor } = surface();
+    // The first item is at 1, so its title's text starts at 3.
+    vi.spyOn(editor.view, "coordsAtPos").mockImplementation((pos) => ({ left: 10, right: 11, top: pos === 3 ? titleTop : 690, bottom: pos === 3 ? titleTop + 20 : 710 }));
+    vi.spyOn(editor.view, "hasFocus").mockReturnValue(true);
+    act(() => {
+      zoomTo(editor.view, 1, { caret: true });
+    });
+    await frames(1);
+    expect(scroller.scrollTop).toBe(scrolled);
   });
 });

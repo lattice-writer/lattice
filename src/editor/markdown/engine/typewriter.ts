@@ -12,16 +12,23 @@
  * let go), while an IME composes, and for a scroll the writer makes: a wheel
  * or a press on the pane stops a glide under way.
  *
+ * A zoom into a list item (list-zoom.ts) is the one move that stops short of
+ * the middle: it opens a new page, so a title too long to fit above the
+ * caret's line keeps its first line in view until the writer types or moves.
+ *
  * Clean implementation for Lattice.
  */
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { watchPointerHold, type PointerHold } from "../../../lib/pointer-hold";
+import { zoomedPos } from "./list-zoom";
 import { scrollerOf } from "./viewport-anchor";
 
 /** The spring's natural frequency, per second: settled in about 0.25 s. */
 const STIFFNESS = 22;
+/** Pixels left above a zoomed title: where it stands without typewriter mode (the surface's --space-16), clear of the breadcrumbs. */
+const TITLE_ROOM = 64;
 
 export type Glide = { position: number; velocity: number };
 
@@ -50,6 +57,8 @@ class TypewriterView {
   private scroller: HTMLElement | null = null;
   private pending: number | null = null;
   private glide: { frame: number; state: Glide; target: number; last: number; written: number } | null = null;
+  /** The item the latest change zoomed into, until the pane has been placed for it. */
+  private entered: number | null = null;
   private readonly schedule = () => {
     if (!this.enabled()) return;
     this.pending ??= requestAnimationFrame(() => {
@@ -71,6 +80,10 @@ class TypewriterView {
     if (!this.enabled()) return;
     const { state } = view;
     if (state.doc === previous.doc && state.selection.eq(previous.selection)) return;
+    const zoomed = zoomedPos(state);
+    const from = zoomedPos(previous);
+    // Further in only: on the way out the caret is deeper than the title, and another document is not a zoom.
+    this.entered = state.doc === previous.doc && zoomed !== null && (from === null || zoomed > from) ? zoomed : null;
     this.schedule();
   }
 
@@ -99,12 +112,17 @@ class TypewriterView {
     this.watch(scroller);
     if (!scroller) return;
     let caret: { top: number; bottom: number };
+    let title: { top: number } | null;
     try {
       caret = view.coordsAtPos(view.state.selection.head);
+      // +2: into the item, then into its title.
+      title = this.entered === null ? null : view.coordsAtPos(this.entered + 2);
     } catch {
       return;
     }
-    const target = centredScrollTop(scroller, caret);
+    this.entered = null;
+    let target = centredScrollTop(scroller, caret);
+    if (title) target = Math.min(target, Math.max(0, scroller.scrollTop + title.top - scroller.getBoundingClientRect().top - TITLE_ROOM));
     if (Math.abs(target - scroller.scrollTop) < 1) return;
     if (reducedMotion()) {
       this.stop();
