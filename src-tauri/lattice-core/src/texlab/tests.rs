@@ -61,12 +61,14 @@ fn maps_publish_diagnostics_payload() {
             item(10, 1, 2, "Package natbib Warning: Citation undefined."),
             item(12, 8, 4, "Unused label 'fig:native-umm'."),
             item(0, 1, 2, "Package epstopdf Warning: Shell escape feature is not enabled."),
+            item(1, 1, 2, "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right."),
         ]
     }});
     let diagnostics =
         publish_diagnostics_for(&message, "file:///tmp/paper/main.tex", "main.tex").unwrap();
     assert!(diagnostics.iter().all(|item| item.file.as_deref() == Some("main.tex")));
-    // Positions become 1-based; the pass-noise warning is dropped, and a
+    // Positions become 1-based; the pass-noise warning is dropped, the
+    // epstopdf one is kept (it says why an EPS figure is missing), and a
     // Hint-severity lint (unused label) surfaces as a warning, not info.
     let summary = diagnostics
         .iter()
@@ -78,6 +80,7 @@ fn maps_publish_diagnostics_payload() {
             ("error", Some(4), Some(1), Some(6)),
             ("warning", Some(11), Some(1), Some(2)),
             ("warning", Some(13), Some(1), Some(9)),
+            ("warning", Some(1), Some(1), Some(2)),
         ]
     );
 }
