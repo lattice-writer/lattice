@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow};
 use pdfium_render::prelude::*;
 
-use super::{Open, link_name, page_space::PageSpace};
+use super::{Open, link_name, page_space::PageSpace, tex_fonts::tex_math_char};
 use crate::pdf::text::{Link, LinkTarget, PageText, TextChar};
 
 /// The band about its baseline, in ems, that a glyph's box is held to, past
@@ -152,6 +152,12 @@ pub(super) fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> 
                 continue;
             };
             let generated = ch.is_generated().unwrap_or(false);
+            // Before the line ends are told apart: γ and Ω sit on theirs.
+            // Only an ASCII value can be a slot.
+            let unicode = (!generated && unicode.is_ascii())
+                .then(|| tex_math_char(&ch.font_name(), u32::from(unicode)))
+                .flatten()
+                .unwrap_or(unicode);
             let (x0, y0, x1, y1) = (!matches!(unicode, '\r' | '\n'))
                 .then(|| {
                     // Either half may be the one with the glyph's box.

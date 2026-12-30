@@ -34,6 +34,9 @@ pub fn normalize_query(query: &str) -> Option<String> {
 fn fold(ch: char, match_case: bool, out: &mut Vec<char>) {
     let ch = match ch {
         '\u{1d400}'..='\u{1d7ff}' => ch.nfkc().next().unwrap_or(ch),
+        // TeX's `\epsilon` and `\phi`, which a reader types as ε and φ.
+        'ϵ' => 'ε',
+        'ϕ' => 'φ',
         _ => ch,
     };
     let base = strip_diacritic(ch);
@@ -248,6 +251,15 @@ mod tests {
             },
         );
         assert_eq!(words.len(), 2);
+    }
+
+    #[test]
+    fn a_formulas_greek_is_found_by_the_plain_letter() {
+        let text = page(&["ϵ and ϕ"]);
+        for query in ["ε", "φ"] {
+            let found = find_in_page(&text, query, FindOptions::default());
+            assert_eq!(found.len(), 1, "{query}");
+        }
     }
 
     #[test]

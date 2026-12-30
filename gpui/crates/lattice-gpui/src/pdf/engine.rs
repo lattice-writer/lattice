@@ -43,6 +43,7 @@ mod page_cache;
 mod page_space;
 mod queue;
 mod solid;
+mod tex_fonts;
 mod text_read;
 
 use labels::read_labels;

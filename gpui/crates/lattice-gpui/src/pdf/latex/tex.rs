@@ -112,9 +112,9 @@ fn command_letters(name: &str) -> &str {
 }
 
 /// Whether `tex` puts on the page the letters and digits `shown` has, those
-/// of each baseline in the order they stand. A letter PDFium can only read as
-/// a control code is one of TeX's Greek ones (`cmmi` without a Unicode map),
-/// and `tex` must have one for each.
+/// of each baseline in the order they stand. A glyph PDFium can only read as
+/// a control code, from a font `engine/tex_fonts.rs` has no table for, is
+/// taken for a Greek letter, and `tex` must have one for each.
 pub(super) fn same_letters<'a>(tex: &str, shown: impl Iterator<Item = &'a TextChar>) -> bool {
     let shown: Vec<&TextChar> = shown.collect();
     // The checks below compare glyphs with each other, on the copy's own time,

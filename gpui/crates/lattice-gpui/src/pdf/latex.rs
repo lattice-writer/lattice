@@ -85,8 +85,9 @@ impl Replacements {
 /// How far, in points, a glyph's origin may be from PDFium's.
 const NEAR: f32 = 1.0;
 
-/// Whether `ch` stands for no glyph. TeX's math fonts without a Unicode map
-/// put letters and delimiter pieces on control codes, which count as glyphs.
+/// Whether `ch` stands for no glyph. A font without a Unicode map, and none
+/// of the math fonts `engine/tex_fonts.rs` knows, can put a glyph on a control
+/// code, which counts as one.
 fn blank(ch: &TextChar) -> bool {
     ch.generated || (ch.ch.is_whitespace() && !ch.ch.is_control())
 }
