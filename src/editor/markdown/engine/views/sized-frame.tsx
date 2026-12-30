@@ -66,12 +66,13 @@ export function SizedFrame({ source, editor, share = false, onChange }: {
         ref={box}
         className="lx-md-iframe"
         data-resizing={dragged ? "" : undefined}
-        style={{
-          width: bySide?.width ?? fitted.width ?? (share ? undefined : size?.width),
-          height: scale === 1 || !page ? undefined : drawnHeight(height, size?.aspectRatio, page, scale),
-        }}
+        style={{ width: bySide?.width ?? fitted.width ?? (share ? undefined : size?.width) }}
       >
-        <HtmlSandboxFrame source={source} size={{ height, aspectRatio: size?.aspectRatio, ...scaledFrame(page, scale) }} />
+        <HtmlSandboxFrame
+          source={source}
+          size={{ height, aspectRatio: size?.aspectRatio, ...scaledFrame(page, scale) }}
+          room={scale === 1 || !page ? undefined : drawnHeight(height, size?.aspectRatio, page, scale)}
+        />
         {editor.isEditable && (
           <ResizeHandles
             onGrab={grab}

@@ -42,12 +42,14 @@ const FIT_KEYS = ["ground", "natural", "measureAt", "height", "fills", "more", "
 const replaceFit = (current: FrameFit | null, next: FrameFit) => (current && FIT_KEYS.every((key) => current[key] === next[key]) ? current : next);
 const replaceLoaded = (_: string, next: string) => next;
 
-export function HtmlSandboxFrame({ source, path, size, fit }: {
+export function HtmlSandboxFrame({ source, path, size, room, fit }: {
   source: string;
   /** The file `source` is, when it is not the document itself; its links and pictures are read from there. */
   path?: string;
   /** How a source that is one iframe is drawn. */
   size?: CSSProperties;
+  /** The height a scaled `size` takes as drawn, since it is out of the flow (scaledFrame, fit-box.ts). */
+  room?: string | number;
   /** A host that sizes the frame to the page itself: it hears each report, draws the frame, and gives the width to measure at. */
   fit?: { style: CSSProperties; line: number | null; onFit: (next: FrameFit) => void };
 }) {
@@ -108,7 +110,7 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
     if (line !== null) frame.current?.contentWindow?.postMessage({ type: HTML_EMBED_FIT, line }, "*");
   }, [line]);
 
-  // The line saying a page could not be read is as tall as itself, not as the page would have been.
+  // The line saying a page could not be read is as tall as itself, not as the page would have been, and is not scaled.
   const unreadable = referenced.some((projectPath) => isPage(projectPath) && resources.get(projectPath) === null);
   const iframe = unreadable ? undefined : size;
   const mode = iframe ? "iframe" : "embedded";
@@ -120,7 +122,7 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
   const loading = Boolean(loadAsset && referenced.some((projectPath) => !resources.has(projectPath))) || loadedHtml !== html
     || Boolean(fit && page?.natural == null);
 
-  return (
+  const drawn = (
     <iframe
       ref={frame}
       className="lx-md-html-frame"
@@ -135,4 +137,5 @@ export function HtmlSandboxFrame({ source, path, size, fit }: {
       style={iframe ?? fit?.style ?? { height: Math.max(NOTICE_HEIGHT, page?.height ?? 0) }}
     />
   );
+  return size ? <div style={{ height: iframe && room }}>{drawn}</div> : drawn;
 }

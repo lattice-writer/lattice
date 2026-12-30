@@ -216,13 +216,20 @@ After.
     view.rerender(<LatticeVisualMarkdownEditor text={props.onChangeMarkdown.mock.lastCall![0]} {...props} />);
     await waitFor(() => expect(box().style.width).toBe("400px"));
     // Drawn whole at 400/500 of its size: the box follows, and the page in it is still 500 px wide.
-    expect([box().style.height, frame().style.width, frame().style.transform]).toEqual(["304px", "500px", "scale(0.8)"]);
+    expect([frame().parentElement!.style.height, frame().style.width, frame().style.transform]).toEqual(["304px", "500px", "scale(0.8)"]);
 
     fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
     expect(onUndo).toHaveBeenCalledTimes(1);
     view.rerender(<LatticeVisualMarkdownEditor text={text} {...props} />);
     await waitFor(() => expect(box()?.style.width).toBe("500px"));
     expect(block()).toHaveAttribute("data-preview", "true");
+  });
+
+  // An embedded page leaves no blank under it, a page that is gone included.
+  it("gives the line saying the page could not be read its own room, not the resized page's", async () => {
+    renderEditor(PAGE.replace('width="500"', 'width="400" data-page-width="500"'), { onLoadAsset: async () => null });
+    await waitFor(() => expect(frame()).toHaveAttribute("data-unreadable"));
+    expect([frame().parentElement!.style.height, frame().style.height, frame().style.transform]).toEqual(["", "97px", ""]);
   });
 
   it("stays drawn and selected when an undo changes its size", async () => {

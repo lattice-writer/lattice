@@ -711,9 +711,6 @@
 .lx-md-editor .lx-md-iframe { position: relative; max-width: 100%; margin-inline: auto; overflow: clip; }
 .lx-md-editor .lx-md-iframe:is(:hover, [data-resizing]) .lx-md-resize-handle { opacity: 1; }
 .lx-md-editor .lx-md-iframe:has([data-unreadable]) .lx-md-resize-handle { display: none; }
-/* The line saying the page could not be read is not scaled as the page would have been (html-sandbox-frame.tsx). A
-   fitted box is sized to that line as to any page. */
-.lx-md-editor .lx-md-iframe:not(.lx-md-fit-box):has([data-unreadable]) { height: auto !important; }
 .lx-md-editor .lx-md-html-preview[data-blank]::after { content: attr(data-empty-label); color: var(--lx-md-chrome-text); font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); }
 /*
  * The empty text of an item that goes on with an HTML block (item-lead.ts) takes no line unless the caret is in it, and
