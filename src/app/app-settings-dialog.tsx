@@ -5,14 +5,13 @@
  */
 import { memo, Suspense, type ComponentType, type Dispatch, type SetStateAction } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { invoke } from "@tauri-apps/api/core";
 import type { LivePreview } from "../live-preview/use-live-preview";
 import type { BuildPreferences } from "../settings/app-settings";
 import { useSharedSetting } from "../settings/shared-setting";
 import { overleafRemoteDeleteSetting, overleafSyncModeSetting } from "../overleaf/overleaf-sync-settings";
 import type { SettingsDialogProps } from "../settings/settings-dialog";
 import type { useAppearance } from "../settings/use-appearance";
-import type { ProjectManifest, ProjectSnapshot, SettingsTab } from "../app-types";
+import type { ProjectSnapshot, SettingsTab } from "../app-types";
 import { showingErrors } from "./notify";
 import { SettingsLoadingShell } from "./tool-loading-shell";
 import type { useBuildPipeline } from "./use-build-pipeline";
@@ -21,8 +20,9 @@ import type { useOverleafWorkspace } from "./use-overleaf-workspace";
 import type { SettingsWindow } from "./use-settings-window";
 import type { SynaraHost } from "./use-synara-host";
 import type { TexSetup } from "./use-tex-setup";
-import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
-import { SHELL_ESCAPE_QUESTION } from "./shell-escape-offer";
+
+// At module scope, since the compiler skips a component with an import() in it.
+const loadManifestUpdate = () => import("./update-project-manifest");
 
 /**
  * Settings over the welcome screen or a project. Closed, it does not
@@ -108,26 +108,8 @@ export const AppSettingsDialog = memo(function AppSettingsDialog({
         hasProject={Boolean(project)}
         project={project}
         livePreview={livePreview}
-        onUpdateManifest={(patch) => showingErrors(async () => {
-          const { grammarIgnores } = patch;
-          const saving = patch.spellingWords != null
-            ? invoke<ProjectManifest>("set_project_spelling_words", { words: patch.spellingWords })
-            : grammarIgnores
-              ? invoke<ProjectManifest>("set_project_grammar_ignores", grammarIgnores)
-              : invoke<ProjectManifest>("update_project_manifest", patch);
-          const manifest = await saving.catch(async (error: unknown) => {
-            // Turning shell escape off can hold while the project file cannot
-            // be written, so the switch shows what the app now reads.
-            if (patch.trusted != null) {
-              const current = await invoke<ProjectSnapshot>("refresh_project");
-              setProject((shown) => shown?.root === current.root ? { ...shown, manifest: current.manifest } : shown);
-            }
-            throw error;
-          });
-          // Setting the switch answers the question a notice may still be asking.
-          if (patch.trusted != null) dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
-          setProject((current) => current ? { ...current, manifest } : current);
-        })}
+        onUpdateManifest={(patch) => showingErrors(async () =>
+          (await loadManifestUpdate()).updateProjectManifest(patch, setProject))}
         returnFocus={entry.returnFocus}
         onClose={close}
       />}
