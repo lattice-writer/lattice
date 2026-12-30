@@ -385,12 +385,12 @@ fn a_read_only_project_file_cannot_keep_shell_escape_on() {
     let fixture = scene("shell-escape-read-only");
     let root = &fixture.root;
     file_says_on(root);
-    let folder = root.join(".research");
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+    let file = root.join(".research/project.json");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o400)).unwrap();
     switch_to(root, true);
     let off = ManifestSettings { trusted: Some(false), ..ManifestSettings::default() };
     let result = update_manifest_settings(root, off);
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
     assert!(result.is_err());
     assert!(!on(root));
 }
