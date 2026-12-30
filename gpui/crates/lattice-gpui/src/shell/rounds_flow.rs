@@ -3,7 +3,8 @@
 //! project, the open buffers); the palette's Revise from annotations; and
 //! what they ask of the window: a proposal's file opened with its card under
 //! the passage (`editor_panel/annotation_review.rs`), the card put away, the
-//! Annotations panel shown.
+//! Annotations panel shown, the Agent panel asked about notes on a picture or
+//! an HTML block.
 
 use gpui::{App, Context, Entity, InteractiveElement as _, Window, actions};
 use lattice_i18n::t;
@@ -105,6 +106,14 @@ impl Shell {
                         editor.open_annotation_review(&id, rounds, window, cx)
                     });
                 }
+            }
+            RoundsEvent::AskPanel { annotations, words } => {
+                let request = serde_json::json!({
+                    "kind": "revise-annotations",
+                    "annotations": annotations,
+                    "words": words,
+                });
+                self.deck_agent_request(&request, window, cx);
             }
             RoundsEvent::CloseReview => {
                 for editor in self.open_editors() {

@@ -33,6 +33,11 @@ A card opens its passage in the editor (in a Markdown file's Preview, in its vis
 
 The agent revises the passages the notes are on, a round at a time.
 Revise from annotations (the panel's foot, ⇧⌘↵ in the panel, or the palette) asks it about every open note, and Save and revise now (⇧⌘↵ in the composer) about the note just written, three notes at a time, each in a read-only task of its own.
+A note on a whole picture or row of pictures, or on an HTML page or block, goes to the Agent panel instead (`annotations/rounds/panel_handoff.rs`), since what it asks to change is mostly a file the passage only shows: the page, or the script that draws the picture.
+The panel is shown and its composer sends "Revise from annotation 2" (with all the numbers when there are more, then any words typed as an answer or for trying again), queued behind a turn already running.
+The Agent reads the notes with its annotation tools and edits the files under the permission mode chosen in the panel, so there is no proposal to accept, and its edits are undone by turn there.
+The note stays open until it is resolved.
+Save alone sends nothing, and a note on text, a Mermaid diagram or a display formula is asked as above.
 While it works, the note reads "Revising…" and the panel shows the round's progress.
 Its answer is a proposal, kept with the note in `.research/annotations.json` and offered with Review N proposals, or a question, which waits on the note's card with a field for the answer and Answer and revise.
 A question a program connected over MCP asked (`docs/guide/agent-cli.md`) takes Send to <program> instead, and the answer goes to that program's `wait_for_activity`, never to the in-app agent.
@@ -59,5 +64,7 @@ A round opens in History on its entry, and any version but Now can be restored a
 ## In the e2e scenario
 
 Local annotations (`scenario/e2e/annotations.rs`): a passage of the chapter selected and annotated from the palette's Annotate selection, the note typed with native keys and saved with ⌘↵ into `.research/annotations.json`; its passage marked, its pin drawn beside its line and the status bar counting it; Show annotations opening the panel, which lists it; a second note typed and closed with Esc offered back as "Note discarded"; and the first resolved, taking it from the open list and the counter.
+
+Block notes (`scenario/e2e/markdown_block_notes.rs`): a picture and an HTML page of a Markdown file annotated from their grips' menus; Save alone sending the Agent panel nothing; Save and revise now, and Revise from annotations, showing the panel and sending its page the blocks' numbers, while a note on text waits as a proposal; and a stand-in for the Agent reading the note with `list_annotations` and editing the page, which the Markdown page draws.
 
 Revision rounds (`scenario/e2e/annotation_rounds.rs`): a note saved with Save and revise now, whose stand-in reply from the agent is kept as its proposal in round 1; the proposal's card opened under its passage, ⌘↵ writing it, resolving the note and settling the round as a version, and ⌘Z taking it back; the panel offering Revision rounds only once the round has settled; the Round 1 saved notice's Compare opening the rounds sheet, which compares round 1 with the text before it, the revised paragraph tagged with the note, and its Open in History showing the round's entry, opened; restoring Round 1 after asking (without the Overleaf wording, which a linked project's question carries), writing the round's text and reloading the open editor, restoring it again saying the files already read so and writing nothing, and restoring Before revisions putting the text back; then the agent's question on a second note, the answer sent from the note's field in the panel asking again and clearing the field, ⌘↵ on the card with every edit held back writing and deciding nothing, and ⌫ rejecting the proposal.

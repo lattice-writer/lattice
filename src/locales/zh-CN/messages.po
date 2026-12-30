@@ -15149,6 +15149,10 @@ msgstr "根据 {0} 条批注修改"
 msgid "Revise from 1 annotation"
 msgstr "根据 1 条批注修改"
 
+#: src/agent/agent-composer-prompt.ts
+msgid "Revise from annotation {numbers}"
+msgstr "按批注 {numbers} 改"
+
 #: src/app/use-command-table.ts
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Revise from annotations"

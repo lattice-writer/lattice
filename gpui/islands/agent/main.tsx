@@ -38,7 +38,7 @@
  *   agent:settings-…, agent:mcp-host         Settings' layout, reveals and MCP's host section,
  *                                            for `settings` (`settings.tsx`)
  *   host:outside-pointerdown                 a press in the app (the bridge's)
- *   agent:deck-request { kind, deckPath }    Open Slide's request for the composer
+ *   agent:deck-request { kind, … }           a request for the composer (agent-composer-requests.ts)
  *   agent:files-changed { paths }            the project watcher's burst (`library.ts`)
  *   agent:host-writes { paths }              project files Lattice wrote itself, for a running
  *                                            turn's Undo to keep (`agent-host-writes.ts`)
@@ -103,9 +103,8 @@ import {
   type AgentPdfDocumentPlace,
   type AgentSelectionLines,
 } from "../../../src/agent/agent-host-context";
-import { openSlideComposerPrompt } from "../../../src/agent/agent-composer-prompt";
+import { useComposerRequests, useSendComposerRequests, type ComposerRequest } from "../../../src/agent/agent-composer-requests";
 import { useAgentSpreadsheetResolver } from "../../../src/app/use-agent-spreadsheet-resolver";
-import type { OpenSlideAgentRequest } from "../../../src/editor/presentation/open-slide-agent-request";
 import type { OpenSlideContext } from "../../../src/editor/presentation/open-slide-bridge";
 import { parseSynaraNotificationMessage } from "../../../src/agent/synara-notifications";
 import { agentDeckPresence, parseAgentTurnActivity, subscribeAgentDeckPresence } from "../../../src/agent/agent-turn-activity";
@@ -188,10 +187,7 @@ const DRAWN_DELAY_MS = 120;
 
 const noop = () => undefined;
 
-/** Open Slide's last request for the composer, numbered so a repeat is a new one. */
-type DeckRequest = { request: OpenSlideAgentRequest; nonce: number };
-
-function Agent({ opened, workspace, readFolders, visible, appearance, git, overleaf, deckRequest, takeDeckRequest }: {
+function Agent({ opened, workspace, readFolders, visible, appearance, git, overleaf, requests, takeRequests }: {
   opened: AgentOpen & { projectRoot: string };
   workspace: Workspace;
   readFolders: readonly string[];
@@ -199,9 +195,8 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
   appearance: Appearance;
   git: GitState;
   overleaf: OverleafState;
-  deckRequest: DeckRequest | null;
-  /** The request reached the composer: it is not sent again (another project's Agent, a rebuilt surface). */
-  takeDeckRequest: (nonce: number) => void;
+  requests: readonly ComposerRequest[];
+  takeRequests: (through: number) => void;
 }) {
   const { t } = useLingui();
   const { theme, tint } = useRootTheme();
@@ -287,15 +282,7 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
     return () => setDocumentToolTarget(null);
   }, [frameEdge, frameRef, opened.projectRoot, opened.surface, origin, postMessage]);
 
-  // Open Slide's Ask AI, Apply comments and Draft a deck
-  // (`onOpenSlideAgentRequest` in `use-document-surfaces.tsx`).
-  const sendComposerPrompt = synara.sendComposerPrompt;
-  useEffect(() => {
-    if (deckRequest && opened.surface === "agent") {
-      sendComposerPrompt(openSlideComposerPrompt(deckRequest.request, opened.projectRoot));
-      takeDeckRequest(deckRequest.nonce);
-    }
-  }, [deckRequest, opened.projectRoot, opened.surface, sendComposerPrompt, takeDeckRequest]);
+  useSendComposerRequests(requests, takeRequests, synara.sendComposerPrompt, opened);
   // A compile repair's View repair (`SynaraSurface::show_thread`, `showThread` in use-document-surfaces.tsx).
   useEffect(() => host().on("agent:show-thread", (payload) => { const id = (payload as { threadId?: unknown } | null)?.threadId; if (typeof id === "string") { persistSynaraThread(frameRootRef.current, id); synara.showThread(id); } }), [synara.showThread]);
 
@@ -527,10 +514,7 @@ function AgentIsland() {
   const mcpHost = useMcpHost();
   const [overleaf, setOverleaf] = useState<OverleafState>(NOT_LINKED);
   const [readFolders, setReadFolders] = useState<readonly string[]>([]);
-  const [deckRequest, setDeckRequest] = useState<DeckRequest | null>(null);
-  const takeDeckRequest = useCallback((nonce: number) => {
-    setDeckRequest((current) => (current?.nonce === nonce ? null : current));
-  }, []);
+  const [requests, receiveRequest, takeRequests] = useComposerRequests();
   const { theme, tint } = useRootTheme();
   const switchLocale = useCallback((locale: Locale) => activateLocale(locale), []);
 
@@ -554,14 +538,7 @@ function AgentIsland() {
         const { event, payload: detail } = (payload ?? {}) as { event?: unknown; payload?: unknown };
         if (typeof event === "string") emitTauriEvent(event, detail ?? null);
       }),
-      // Held here, above the surface: one that arrives with the page's
-      // first open reaches the Agent once it is up.
-      bridge.on("agent:deck-request", (payload) => {
-        const request = payload as OpenSlideAgentRequest | null;
-        if (request && typeof request.kind === "string") {
-          setDeckRequest((current) => ({ request, nonce: (current?.nonce ?? 0) + 1 }));
-        }
-      }),
+      bridge.on("agent:deck-request", receiveRequest),
       bridge.on("agent:visible", (payload) => setVisible(Boolean((payload as { visible?: unknown } | null)?.visible))),
       bridge.on("agent:overleaf", (payload) => setOverleaf(overleafState(payload))),
       bridge.on("agent:read-folders", (payload) => setReadFolders(readFoldersOf(payload))),
@@ -575,7 +552,7 @@ function AgentIsland() {
     ];
     bridge.ready();
     return () => { for (const stop of stops) stop(); };
-  }, [switchLocale]);
+  }, [receiveRequest, switchLocale]);
 
   useEffect(() => {
     if (!opened || !ready) return;
@@ -601,7 +578,7 @@ function AgentIsland() {
     );
   }
   if (!hasProject(opened)) return null;
-  return <Agent key={`${opened.surface}\n${opened.projectRoot}`} opened={opened} workspace={workspace} readFolders={readFolders} visible={visible} appearance={appearance} git={git} overleaf={overleaf} deckRequest={deckRequest} takeDeckRequest={takeDeckRequest} />;
+  return <Agent key={`${opened.surface}\n${opened.projectRoot}`} opened={opened} workspace={workspace} readFolders={readFolders} visible={visible} appearance={appearance} git={git} overleaf={overleaf} requests={requests} takeRequests={takeRequests} />;
 }
 
 mount(() => <AgentIsland />, {

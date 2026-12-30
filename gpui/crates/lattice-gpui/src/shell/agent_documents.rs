@@ -276,8 +276,9 @@ impl Shell {
         })
     }
 
-    /// A deck's Open Slide asks the Agent: show it, and hand its composer the
-    /// request (`openSlideComposerPrompt`, in the Agent's page).
+    /// A deck's Open Slide, or a note on a picture or HTML block, asks the
+    /// Agent: show it, and hand its page the request for the composer
+    /// (`agent-composer-requests.ts`).
     pub(super) fn deck_agent_request(
         &mut self,
         request: &Value,

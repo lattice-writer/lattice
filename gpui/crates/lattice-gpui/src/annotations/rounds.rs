@@ -12,6 +12,9 @@
 //! editor (`editor_panel/annotation_review.rs`), and nothing reaches a file
 //! until accepted.
 //!
+//! A note on a whole picture or HTML block is not asked this way: it goes to
+//! the Agent panel (`panel_handoff`), which can change the file it shows.
+//!
 //! Every round is a version: it keeps the text of each file it touches from
 //! before its first answer, and once no proposal is waiting it settles,
 //! keeping their text after it too and recording the round in the project
@@ -58,6 +61,12 @@ pub struct RoundsHost {
 /// What the rounds ask of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoundsEvent {
+    /// Ask the Agent panel to act on the notes numbered `annotations`,
+    /// with what the writer added to them since (`words`).
+    AskPanel {
+        annotations: Vec<u32>,
+        words: Vec<String>,
+    },
     /// Open the annotation's file and its proposal's card under the passage.
     Review(String),
     /// The review ended: its card leaves the editor.
@@ -114,6 +123,7 @@ impl EventEmitter<RoundsEvent> for AnnotationRounds {}
 
 mod agent_tools;
 mod decisions;
+mod panel_handoff;
 mod prompt_context;
 mod queries;
 mod review;
@@ -709,6 +719,7 @@ impl AnnotationRounds {
         let Some(root) = self.root(cx) else {
             return;
         };
+        let ids = self.hand_to_panel(&root, ids, &extra, cx);
         if ids.is_empty() {
             return;
         }
@@ -742,7 +753,7 @@ impl AnnotationRounds {
     }
 
     /// Ask the agent to revise `scope` (every open annotation for `None`),
-    /// and show the panel.
+    /// and show where each answer will come.
     pub fn revise(&mut self, scope: Option<Vec<String>>, cx: &mut Context<Self>) {
         let Some(root) = self.root(cx) else {
             return;
@@ -758,8 +769,11 @@ impl AnnotationRounds {
             })
             .map(|comment| comment.id.clone())
             .collect();
+        // Before `start`: the Agent panel it may ask for is then in front.
+        if ids.is_empty() || !ids.iter().all(|id| self.is_on_a_file(&root, id, cx)) {
+            cx.emit(RoundsEvent::OpenPanel);
+        }
         self.start(ids, |_| Extra::default(), cx);
-        cx.emit(RoundsEvent::OpenPanel);
     }
 
     /// How many annotations a round would ask about now.

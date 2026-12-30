@@ -105,6 +105,19 @@ it("holds an Ask Agent prompt sent while the agent frame reloads for the reloade
   expect(prompts()).toHaveLength(1);
 });
 
+// The captain's ask: notes saved while the panel is still starting all reach it ("消息排队，不丢").
+it("keeps every prompt asked for before the panel is ready, in order", async () => {
+  await mountReady("light");
+  act(() => host.showThread("thread-3"));
+  for (const text of ["Revise from annotation 1", "Revise from annotation 2"]) {
+    act(() => host.sendComposerPrompt({ type: "lattice:composer-prompt", workspaceRoot: project.root, text, mode: "send" } as never));
+  }
+  const prompts = () => posted().map((message) => message.text).filter((text) => typeof text === "string" && text.startsWith("Revise"));
+  expect(prompts()).toEqual([]);
+  embedReady();
+  expect(prompts()).toEqual(["Revise from annotation 1", "Revise from annotation 2"]);
+});
+
 it("treats the frame of a restarted agent on the same port as loading until it says it is ready", async () => {
   const view = await mountReady("light");
   const ready = runtime.current.runtime;

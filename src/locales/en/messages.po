@@ -15149,6 +15149,10 @@ msgstr "Revise from {0} annotations"
 msgid "Revise from 1 annotation"
 msgstr "Revise from 1 annotation"
 
+#: src/agent/agent-composer-prompt.ts
+msgid "Revise from annotation {numbers}"
+msgstr "Revise from annotation {numbers}"
+
 #: src/app/use-command-table.ts
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Revise from annotations"

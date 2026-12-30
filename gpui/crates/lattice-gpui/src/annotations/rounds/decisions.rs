@@ -44,6 +44,11 @@ impl AnnotationRounds {
             self.rejected(id, cx);
             return;
         }
+        // The panel takes a note on a picture or HTML block from here: its
+        // proposal is turned down first, so its round records the decision.
+        if self.is_on_a_file(&root, id, cx) {
+            self.rejected(id, cx);
+        }
         self.start(
             vec![id.to_string()],
             move |_| Extra {

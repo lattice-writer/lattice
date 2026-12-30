@@ -4,7 +4,7 @@
 import { msg } from "@lingui/core/macro";
 import { isRecord } from "../app-utils";
 import type { OpenSlideAgentRequest } from "../editor/presentation/open-slide-agent-request";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 
 const LATTICE_COMPOSER_PROMPT = "lattice:composer-prompt";
 export const SYNARA_COMPOSER_PROMPT_RESULT = "synara:composer-prompt-result";
@@ -57,6 +57,21 @@ export function openSlideComposerPrompt(
   // The user finishes the brief, so the draft ends where they type.
   const text = kind === "draft-deck" ? `${i18n._(msg`Create a presentation about`)} ` : "";
   return buildAgentComposerPromptMessage({ workspaceRoot, mode: "draft", text });
+}
+
+/**
+ * What notes on a picture or HTML block ask the panel for. Their numbers are
+ * enough: the agent reads each note with its annotation tools, as for a typed
+ * message. `words` are what the writer added since (an answer to its
+ * question, what to try instead).
+ */
+export function annotationsComposerPrompt(
+  { annotations, words }: { annotations: readonly number[]; words: readonly string[] },
+  workspaceRoot: string,
+): AgentComposerPromptMessage {
+  const numbers = joinList(annotations.map(String));
+  const text = [i18n._(msg`Revise from annotation ${numbers}`), ...words].join("\n");
+  return buildAgentComposerPromptMessage({ workspaceRoot, mode: "send", text });
 }
 
 const RESULT_OUTCOMES = ["drafted", "sent", "queued"] as const;

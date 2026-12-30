@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { openSlideComposerPrompt, parseAgentComposerPromptResult } from "./agent-composer-prompt";
+import { activateAppLocale } from "../i18n";
+import { annotationsComposerPrompt, openSlideComposerPrompt, parseAgentComposerPromptResult } from "./agent-composer-prompt";
 
 const ROOT = "/tmp/talk";
 
@@ -18,6 +19,19 @@ describe("openSlideComposerPrompt", () => {
   it("gives every request its own id", () => {
     const request = { kind: "open", deckPath: null } as const;
     expect(openSlideComposerPrompt(request, ROOT).requestId).not.toBe(openSlideComposerPrompt(request, ROOT).requestId);
+  });
+});
+
+describe("annotationsComposerPrompt", () => {
+  // The captain's ask: a note on a picture or HTML block sends 「按批注 N 改」 and nothing else, plus their own later words.
+  it("sends the notes' numbers, then what the writer added since", async () => {
+    expect(annotationsComposerPrompt({ annotations: [2], words: [] }, ROOT)).toMatchObject({ text: "Revise from annotation 2", mode: "send", workspaceRoot: ROOT });
+    await activateAppLocale("zh-CN");
+    try {
+      expect(annotationsComposerPrompt({ annotations: [1, 3], words: ["只放大横轴的"] }, ROOT).text).toBe("按批注 1、3 改\n只放大横轴的");
+    } finally {
+      await activateAppLocale("en");
+    }
   });
 });
 

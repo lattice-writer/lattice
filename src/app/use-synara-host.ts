@@ -283,24 +283,24 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
     frameRef.current?.contentWindow?.postMessage(frameEdgeRef.current?.toFrame(message) ?? message, origin);
   }, [frameEdgeRef, origin, projectRootRef]);
   // A prompt waits for the frame to say it is ready, so a panel opened by the
-  // request that carries it still gets it. Only the latest one is kept.
-  const pendingComposerPromptRef = useRef<AgentComposerPromptMessage | null>(null);
+  // request that carries it still gets it, and every one asked meanwhile.
+  const pendingComposerPromptsRef = useRef<AgentComposerPromptMessage[]>([]);
   const [composerPromptRequest, setComposerPromptRequest] = useState(0);
   /** Put a prompt into the agent's composer, or send it, starting the frame if need be. */
   const sendComposerPrompt = useCallback((message: AgentComposerPromptMessage) => {
     mountFrame();
-    pendingComposerPromptRef.current = message;
+    pendingComposerPromptsRef.current.push(message);
     setComposerPromptRequest((request) => request + 1);
   }, [mountFrame]);
   useEffect(() => {
-    const message = pendingComposerPromptRef.current;
-    if (!frameReady || !message) return;
-    pendingComposerPromptRef.current = null;
-    // A project switched in the meantime has its own frame and conversation.
-    if (message.workspaceRoot !== projectRootRef.current) return;
-    // The composer takes focus only once its frame has it.
-    if (message.mode === "draft") frameRef.current?.focus();
-    void postMessage(message);
+    if (!frameReady) return;
+    for (const message of pendingComposerPromptsRef.current.splice(0)) {
+      // A project switched in the meantime has its own frame and conversation.
+      if (message.workspaceRoot !== projectRootRef.current) continue;
+      // The composer takes focus only once its frame has it.
+      if (message.mode === "draft") frameRef.current?.focus();
+      void postMessage(message);
+    }
   }, [composerPromptRequest, frameReady, postMessage, projectRootRef]);
   // Files Lattice writes itself go to the ready panel, which records them on
   // any turn running in this project so its Undo keeps them (agent-host-writes.ts).

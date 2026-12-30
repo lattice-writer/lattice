@@ -7,7 +7,9 @@
 //!                                                    or `{ local: true }` to run it in the page
 //!   agent:create-document { path, documentType, expiresAt }  → the created path, once ready
 //! Host to page:
-//!   agent:deck-request    { kind, deckPath }       Open Slide's request for the composer
+//!   agent:deck-request    { kind, … }              a request for the composer: Open Slide's
+//!                                                  `{ deckPath }`, or `revise-annotations`
+//!                                                  `{ annotations, words }` (notes on blocks)
 //!   agent:files-changed   { paths }                the project watcher's burst (`null`: anything)
 //!   agent:overleaf        { linked, docPaths }     the project's Overleaf link and its documents
 //!
@@ -62,7 +64,7 @@ impl SynaraSurface {
         self.respond(id, result, cx);
     }
 
-    /// Open Slide asks the Agent's composer for `request`.
+    /// Ask the Agent's composer for `request`.
     pub fn deck_request(&self, request: Value, cx: &mut App) {
         self.post("agent:deck-request", request, cx);
     }
