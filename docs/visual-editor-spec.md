@@ -1758,7 +1758,7 @@ Underline's saved form is **not pinned** by a test.
   A formula whose symbols cannot be matched to its TeX is selected whole.
 - A copy gives the selected TeX with its dollars, keeping the fonts around it.
   ⇧⌘C gives the symbols as plain text.
-  The selection quoted for a comment, a note or "View in source" is exactly the selected TeX; the comment's colour covers the whole formula.
+  The selection quoted for a comment, a note or "View in source" is exactly the selected TeX; the comment's mark covers the whole formula (a numbered note on a display formula is the frame of R-SRC-7).
 - Delete and cut remove only the selected piece, in one undo step, and an emptied script goes with its `^` or `_`.
   Where the rest would not be whole (an empty numerator, a script left without its base), nothing is removed: a cut only copies, and the field opens with the piece selected.
   A script never moves to the symbol before it.

@@ -88,7 +88,7 @@ function layOutSymbols() {
   const at = (char: string, skip = 0) => {
     const drawing = document.querySelector(".lx-md-math .katex-html")!;
     let at = -1;
-    for (let found = 0; found <= skip; found += 1) at = drawing.textContent.indexOf(char, at + 1);
+    for (let found = 0; found <= skip; found += 1) at = drawing.textContent!.indexOf(char, at + 1);
     return { clientX: at * 10 + 5, clientY: 5, button: 0 };
   };
   return { at, restore: () => spy.mockRestore() };
@@ -179,6 +179,12 @@ describe("a selected piece of a formula", () => {
     const from = text.indexOf(quote);
     await open({ text, editorComments: [comment(from, quote)] });
     await waitFor(() => expect(document.querySelector(colored)).not.toBeNull());
+  });
+
+  // A numbered note on a display formula is its frame (spec R-SRC-7), on a piece of it too.
+  it("frames a display formula under a numbered note on a piece of it", async () => {
+    await open({ text: "前\n\n$$\na+b\n$$\n\n后", editorComments: [{ ...comment(7, "+b"), number: 1 }] });
+    await waitFor(() => expect(document.querySelector(".lx-md-comment-block")?.querySelector(".katex") ?? null).not.toBeNull());
   });
 
   it("can be dragged again after a deletion, and after its undo", async () => {
@@ -336,11 +342,6 @@ describe("a selected piece of a formula", () => {
     await commentOnSelection();
     const from = changes[0]!.indexOf("b");
     expect(onCreateComment).toHaveBeenCalledWith(from, from + 1, "why", expect.any(Function), undefined);
-  });
-
-  it("leaves the anchor of a note on a display formula out of the flow", async () => {
-    await open({ text: "前\n\n$$\na+b\n$$\n\n后 c+d", editorComments: [{ ...comment(6, "a+b"), number: 1 }] });
-    await waitFor(() => expect(document.querySelector(".lx-md-annotation-anchor")).toHaveClass("is-between-blocks"));
   });
 
   it("is the whole formula where its symbols cannot be matched", async () => {

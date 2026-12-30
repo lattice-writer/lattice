@@ -136,15 +136,6 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const formulaAt = (pos: number) => isFormula(doc.nodeAt(pos)) ? doc.nodeAt(pos)! : null;
     if (from != null && before != null && before < from && formulaAt(before)) from = before;
     if (to != null && after != null && after > to && formulaAt(to)) to = after;
-    // A display formula at the top level has no text of its own to place an end in: its block says where it is.
-    if (from == null || to == null) {
-      doc.forEach((node, pos, index) => {
-        const block = isFormula(node) ? map.blockRange(index) : null;
-        if (!block) return;
-        if (from == null && anchor.from >= block.from && anchor.from < block.to) from = pos;
-        if (to == null && anchor.to > block.from && anchor.to <= block.to) to = pos + node.nodeSize;
-      });
-    }
     if (from == null || to == null || to <= from) continue;
     // Only a local annotation has a number, a status colour and a pin; an
     // Overleaf thread is marked in its author's colour (commentMarkStyle).
@@ -160,8 +151,8 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const classes = ["lx-md-comment"];
     if (status) classes.push("is-annotation");
     if (comment.id === inputs.activeComment) classes.push("is-active");
-    const block = formulaAt(from);
-    const paint = block && !block.isInline && to === from + block.nodeSize ? Decoration.node : Decoration.inline;
+    const formula = formulaAt(from);
+    const paint = formula && !formula.isInline && to === from + formula.nodeSize ? Decoration.node : Decoration.inline;
     decorations.push(paint(from, to, {
       class: classes.join(" "),
       "data-lx-comment": comment.id,
@@ -171,8 +162,7 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       style: commentMarkStyle(comment),
     }, { inclusiveStart: false, inclusiveEnd: false }));
     if (status) {
-      const betweenBlocks = Boolean(block && !block.isInline);
-      decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status, betweenBlocks), {
+      decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status), {
         // Before the passage, outside its highlight.
         side: -1,
         ignoreSelection: true,
@@ -307,10 +297,9 @@ function peerCaret(name: string, color: string): HTMLElement {
  * type tall, which the pin in the margin is set level with
  * (chrome/annotation-margin.tsx).
  */
-function pinAnchor(id: string, number: number, status: AnnotationStatus, betweenBlocks = false): HTMLElement {
+function pinAnchor(id: string, number: number, status: AnnotationStatus): HTMLElement {
   const anchor = document.createElement("span");
   anchor.className = "lx-md-annotation-anchor";
-  if (betweenBlocks) anchor.classList.add("is-between-blocks");
   anchor.dataset.lxCommentPin = id;
   anchor.dataset.annotationNumber = String(number);
   anchor.dataset.annotationStatus = status;
