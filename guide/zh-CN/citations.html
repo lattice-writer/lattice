@@ -329,7 +329,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <li><strong>跨文献索引按标题检索</strong>——在 alphaXiv、arXiv、Crossref 和 OpenAlex 中匹配标题与作者。</li>
 <li><strong>本地 PDF 元数据兜底</strong>——若无公开记录，仅依据 PDF 自身的标题和作者生成条目，未知字段留空并标为 <strong>仅本地 · 无公开记录</strong>（绝不把本机文件路径写入 <code>.bib</code>）。</li>
 </ol>
-<p>博客、报告和其他网页在这些索引里没有记录，所以 <code>bibcite</code> 直接读文档本身：先读它自己给出的 BibTeX，再读页面元数据、署名和日期，最后读网站的订阅源和发布它的那个页面。
+<p>博客、报告和其他网页在这些索引里没有记录，所以 <code>bibcite</code> 直接读文档本身：先读它自己给出的 BibTeX，再读页面元数据、署名和日期，最后读网站的订阅源、网页链接的同站 PDF 和发布它的那个页面。
 没有任何来源给出的字段会留空。
 再次添加同一个链接时，只填条目里还空着的字段；你手填或核对过的值不会变。
 让 AI 助手引用链接时，它的回答还会写明每个字段从哪里读到，标题、作者、年份里哪一项没有来源，以及网页和你的条目哪里不一致，由你来选。
@@ -344,11 +344,11 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <ol>
 <li><strong>本地扫描</strong>——检查语法错误、重复 key、缺失字段与格式问题。</li>
 <li><strong>Semantic Scholar 批量快速通道</strong>——一次核对最多 20 条带精确编号的条目。</li>
-<li><strong>逐条 <code>bibcite</code> 核验</strong>——向 Crossref、OpenAlex 与 DBLP 核对其余条目，并识别已经正式发表到会议或期刊的 arXiv 预印本。</li>
+<li><strong>逐条 <code>bibcite</code> 核验</strong>——向 Crossref、OpenAlex 与 DBLP 核对其余条目，并识别已经正式发表到会议或期刊的预印本（arXiv、bioRxiv、medRxiv、ChemRxiv 或 SSRN）。</li>
 </ol>
 <p>选择 <strong>检查全部</strong>，或者勾选几条后选 <strong>检查所选</strong>。报告按需要你做的事分组：</p>
 <ul>
-<li><strong>可直接应用的修正</strong>——补全缺失字段，或将 arXiv 预印本升级为正式发表版本。</li>
+<li><strong>可直接应用的修正</strong>——补全缺失字段，或将预印本升级为正式发表版本。</li>
 <li><strong>需要确认的候选</strong>——存在多个候选或字段分歧，留给你判断。</li>
 <li><strong>未完成的检查</strong>——离线或上游超时导致未能完成的条目。</li>
 <li><strong>已核对无误</strong>——与正式发表记录一致的条目。</li>
