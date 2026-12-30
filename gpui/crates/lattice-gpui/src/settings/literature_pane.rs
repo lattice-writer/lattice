@@ -529,9 +529,8 @@ impl LiteraturePane {
                     "firecrawl" if source.is_some() => format!(
                         "{described} · {}",
                         t!("Only for webpages Lattice cannot read itself")
-                    )
-                    .into(),
-                    _ => described,
+                    ),
+                    _ => described.to_string(),
                 },
                 cx,
             )
