@@ -140,7 +140,7 @@ fn decode(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
         let after = &text[text.find("charset=")? + "charset=".len()..];
         let label = after.trim_start_matches(['"', '\'']);
         let end = label.find(['"', '\'', ';', ' ', '>', '/']).unwrap_or(label.len());
-        Encoding::for_label(label[..end].as_bytes())
+        Encoding::for_label(&label.as_bytes()[..end])
     };
     let sent = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok());
     let encoding = sent
