@@ -705,9 +705,10 @@
 .lx-md-editor .lx-md-raw[data-preview="true"] .lx-md-raw-header { position: absolute; inset: var(--space-2) var(--space-2) auto auto; z-index: 1; margin: 0; opacity: 0; }
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) { border-color: var(--lx-md-block-border); }
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) .lx-md-raw-header { opacity: 1; }
-/* The drawing is unselectable: WebKit puts a selected block's range ends inside it, and the drawing is removed as the
-   caret moves into the source, after which WebKit leaves the block painted as selected for good (pale bands beside it). */
-.lx-md-editor .lx-md-html-preview { position: relative; overflow: auto; contain: layout paint; cursor: text; -webkit-user-select: none; user-select: none; }
+.lx-md-editor .lx-md-html-preview { position: relative; overflow: auto; contain: layout paint; cursor: text; }
+/* A drawn HTML block is unselectable: WebKit puts a selected block's range ends inside the drawing, which is removed as
+   the caret moves into the source, after which WebKit leaves the block painted as selected for good (pale bands beside it). */
+.lx-md-editor :is(.lx-md-html-preview, .lx-md-row) { -webkit-user-select: none; user-select: none; }
 /* An embedded page: a box as large as it is drawn, no wider than the line, centered as an image is.
    Clipped, since the bars' reach past its edges would give the preview scrollbars. */
 .lx-md-editor .lx-md-iframe { position: relative; max-width: 100%; margin-inline: auto; overflow: clip; }
