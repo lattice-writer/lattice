@@ -431,7 +431,9 @@ export function buildStyles(state: EditorState, constructs: readonly Construct[]
         }
         break;
       case "heading":
-        lineRange(construct.from, construct.to, classes("lx-tex-heading", `lx-tex-heading-${construct.level}`));
+        // \paragraph and \subparagraph run into the text after them on the same line, so only they are marked.
+        if (construct.level >= 5) ranges.push(markClass("lx-tex-heading-run-in").range(construct.from, construct.to));
+        else lineRange(construct.from, construct.to, classes("lx-tex-heading", `lx-tex-heading-${construct.level}`));
         break;
       case "caption":
         lineRange(construct.from, construct.to, "lx-tex-caption");

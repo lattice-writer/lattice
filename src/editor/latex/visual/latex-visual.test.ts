@@ -26,6 +26,17 @@ describe("LaTeX Visual mode", () => {
     expect(view.contentDOM.querySelector(".lx-tex-math .katex")).not.toBeNull();
   });
 
+  it("emphasizes only the title of a run-in heading, not the text after it on its line", async () => {
+    const doc = "\\paragraph{Setup.} Body text.\n\\subparagraph*{Data.} More text.\n\nEnd.";
+    const view = await visualView(doc);
+    const titles = () => [...view.contentDOM.querySelectorAll(".lx-tex-heading-run-in")].map((node) => node.textContent);
+    expect(titles()).toEqual(["Setup.", "Data."]);
+    expect(view.contentDOM.querySelector(".cm-line.lx-tex-heading")).toBeNull();
+    // With the caret in a title, the revealed command keeps the title's weight.
+    view.dispatch({ selection: { anchor: doc.indexOf("Setup") } });
+    expect(titles()).toEqual(["\\paragraph{Setup.}", "Data."]);
+  });
+
   it("shows a construct's source while the caret touches it, and draws it again once the caret leaves", async () => {
     const doc = "Before $a+b$ after.";
     const view = await visualView(doc, 0);
