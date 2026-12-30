@@ -406,6 +406,11 @@ here, with the requirement it rests on.
   A box is a style of one item, so a task item inside a list keeps what marks its place there: in a bullet or numbered list, and in a list of only task items nested under an item that draws a bullet or number, it draws that bullet or number, then its box, then its text.
   Only a checklist of its own (a task list at the top level or in a quote, callout or footnote, and the task lists nested under its items) draws its boxes alone.
   The bullet of a task item folds, drags and rings as a plain item's does, and a folded numbered task item ends its first line with the "⋯" tag; a folded item of a checklist of its own shows a `+N` count instead.
+- **A paragraph made into a list.**
+  Typing a list marker or running a list command on a paragraph makes one list with the list before it and the list after it, so no list is left standing apart for Markdown to mark with another bullet.
+  The new item takes the neighbour's bullet or delimiter and spacing; a checklist counts as bulleted.
+  A bulleted list and a numbered one stay apart, as do two neighbours marked differently (the new item joins the one before).
+  A typed number joins only a numbered list it continues.
 - **Styles in a list item.**
   Task List, Bullet List, Ordered List, the headings, Quote, Code Block and Text, chosen in list items' text from the slash menu, the selection toolbar or their keys, keep the items in their list at their level.
   Task List gives each item a box where it stands, and an unordered list whose items then all have one becomes a task list.

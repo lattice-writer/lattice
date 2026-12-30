@@ -17,6 +17,7 @@
 import { Extension, InputRule } from "@tiptap/core";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
+import { joinNewList } from "../list-join";
 import { UPPERCASE_CHECK } from "../markdown-syntax";
 
 const SAFE_HREF = /^(?![\s]*(?:javascript|vbscript|data|file):)\S+$/i;
@@ -92,6 +93,7 @@ const taskItem = new InputRule({
     const start = $from.before(depth);
     tr.replaceWith(start, start + paragraph.nodeSize, schema.nodes.taskList!.create(null, item));
     tr.setSelection(TextSelection.create(tr.doc, start + 3));
+    joinNewList(tr, start, null);
     return undefined;
   },
   undoable: true,

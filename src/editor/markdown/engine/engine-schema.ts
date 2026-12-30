@@ -21,13 +21,14 @@ import Underline from "@tiptap/extension-underline";
 import { Column, Columns } from "./columns-schema";
 import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
+import { listInputRule, wrapInNewList } from "./list-join";
 import { ItemLead } from "./item-lead";
 import { ListItemStyles } from "./list-item-styles";
 import { ListNumbers } from "./list-numbers";
 import { TaskMarkers } from "./task-markers";
 import { colorMarkView, shownColor } from "./inline-color-view";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
-import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
+import { BulletList, ListItem, OrderedList, TaskItem, TaskList, bulletListInputRegex, orderedListInputRegex } from "@tiptap/extension-list";
 import Strike from "@tiptap/extension-strike";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
@@ -426,16 +427,35 @@ function withoutIndentKeys(keys: Record<string, KeyboardShortcutCommand> | undef
 
 function listExtensions(): AnyExtension[] {
   return [
-    BulletList.extend({ content: MIXED_ITEMS, addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; } }),
+    BulletList.extend({
+      content: MIXED_ITEMS,
+      addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; },
+      addInputRules() { return [listInputRule(bulletListInputRegex, this.type)]; },
+      addCommands() {
+        const toggle = this.parent!().toggleBulletList!;
+        return { toggleBulletList: () => (props) => wrapInNewList(this.type)(props) ?? toggle()(props) };
+      },
+    }),
     OrderedList.extend({
       content: MIXED_ITEMS,
       addAttributes() { return { ...this.parent?.(), ...style({ delimiter: ".", incrementListMarker: true, spread: false }) }; },
+      addInputRules() { return [listInputRule(orderedListInputRegex, this.type)]; },
+      addCommands() {
+        const toggle = this.parent!().toggleOrderedList!;
+        return { toggleOrderedList: () => (props) => wrapInNewList(this.type)(props) ?? toggle()(props) };
+      },
     }),
     ListItem.extend({
       addAttributes() { return { ...this.parent?.(), ...style({ spread: false }) }; },
       addKeyboardShortcuts() { return withoutIndentKeys(this.parent?.()); },
     }),
-    TaskList.extend({ addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; } }),
+    TaskList.extend({
+      addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; },
+      addCommands() {
+        const toggle = this.parent!().toggleTaskList!;
+        return { toggleTaskList: () => (props) => wrapInNewList(this.type)(props) ?? toggle()(props) };
+      },
+    }),
     // `marker` keeps an authored `[X]` (R-FMT-14); the engine's own input rules create task items.
     // TipTap's node view writes only `HTMLAttributes` and the node's own attributes onto the editor's
     // `<li>`, never the `data-type` its renderHTML adds, and the visual editor's styles, list folds and block controls
