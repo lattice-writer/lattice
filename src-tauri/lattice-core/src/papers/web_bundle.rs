@@ -6,11 +6,13 @@ use super::bundle::{PaperMetadata, ASSET_MANIFEST_SCHEMA_VERSION, FIRECRAWL_CONV
 use super::bundle_assets::read_asset_manifest;
 use super::markdown::{markdown_has_body, normalize_imported_markdown};
 use super::web_fetch::{
-    fetch_public_html, fetch_web_html, require_public, Download, DownloadError,
+    fetch_public_html, fetch_public_picture, fetch_web_html, require_public, Download,
+    DownloadError,
 };
-use super::{check_cancelled, web_page};
+use super::{check_cancelled, web_page, web_pictures};
 use crate::firecrawl::ScrapedPage;
 use crate::util::{err, sha256_hex};
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -24,6 +26,8 @@ pub(super) struct Web<'a> {
     pub(super) download: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
     /// For an address the page itself chose.
     pub(super) linked: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
+    /// A picture's address, the referrer and the most bytes wanted.
+    pub(super) picture: &'a dyn Fn(&str, &str, usize) -> Result<Option<Vec<u8>>, DownloadError>,
     /// The page as a browser renders it, and the service's Markdown of it.
     pub(super) render: &'a dyn Fn(&str) -> Result<ScrapedPage, String>,
 }
@@ -33,6 +37,7 @@ impl Web<'static> {
         Web {
             download: &fetch_web_html,
             linked: &fetch_public_html,
+            picture: &fetch_public_picture,
             render: &crate::firecrawl::scrape,
         }
     }
@@ -43,6 +48,7 @@ impl Web<'static> {
         Web {
             download: &fetch_public_html,
             linked: &fetch_public_html,
+            picture: &fetch_public_picture,
             render: &|url| {
                 require_public(url)?;
                 crate::firecrawl::scrape(url)
@@ -63,6 +69,41 @@ pub(super) struct Capture {
     pub(super) markdown: String,
     pub(super) converter: &'static str,
     assets: Vec<web_page::Asset>,
+}
+
+/// Adds `assets` to the bundle in `dir` and rewrites its manifest. Pictures
+/// already there stay: a kept `paper.legacy.md` still shows them.
+pub(super) fn write_assets(dir: &Path, added: &[web_page::Asset]) -> Result<(), String> {
+    fs::create_dir_all(dir.join("paper_assets")).map_err(err)?;
+    let mut assets: Vec<serde_json::Value> = read_asset_manifest(dir)
+        .map(|manifest| manifest.assets)
+        .unwrap_or_default()
+        .iter()
+        .filter(|kept| added.iter().all(|asset| asset.name != kept.path))
+        // One changed since it was recorded stays on disk, unlisted: a
+        // listed file that does not match fails the whole bundle.
+        .filter(|kept| fs::read(dir.join(&kept.path)).is_ok_and(|b| sha256_hex(&b) == kept.sha256))
+        .map(|kept| serde_json::json!(kept))
+        .collect();
+    let mut listed = HashSet::new();
+    for asset in added.iter().filter(|asset| listed.insert(&asset.name)) {
+        fs::write(dir.join(&asset.name), &asset.bytes).map_err(err)?;
+        let mut entry = serde_json::json!({
+            "path": asset.name,
+            "sha256": sha256_hex(&asset.bytes),
+            "size": asset.bytes.len(),
+            "type": asset.mime,
+        });
+        if let Some(source) = &asset.source {
+            entry["source"] = source.as_str().into();
+        }
+        assets.push(entry);
+    }
+    let manifest = serde_json::json!({
+        "schema_version": ASSET_MANIFEST_SCHEMA_VERSION,
+        "assets": assets,
+    });
+    fs::write(dir.join("paper_assets/manifest.json"), format!("{manifest}\n")).map_err(err)
 }
 
 fn front_matter(title: &str, url: &str) -> Result<String, String> {
@@ -133,38 +174,22 @@ pub(super) fn capture(
 }
 
 impl Capture {
+    /// Brings the pictures the text links to into the capture. `before` is the
+    /// page's bundle if it has one.
+    pub(super) fn keep_pictures(
+        &mut self, web: &Web, url: &str, before: Option<&Path>, cancel: &AtomicBool,
+    ) -> Result<(), String> {
+        let kept = web_pictures::keep(web, &self.markdown, url, before, cancel)?;
+        self.markdown = kept.markdown;
+        self.assets.extend(kept.assets);
+        Ok(())
+    }
+
     /// Writes `paper.md`, its images and their manifest into `dir`, and says
-    /// what the metadata should record of them. Pictures already in `dir` stay:
-    /// a kept `paper.legacy.md` still shows them.
+    /// what the metadata should record of them.
     pub(super) fn write(&self, dir: &Path, id: &str, url: &str) -> Result<PaperMetadata, String> {
         fs::write(dir.join("paper.md"), &self.markdown).map_err(err)?;
-        fs::create_dir_all(dir.join("paper_assets")).map_err(err)?;
-        let mut assets: Vec<serde_json::Value> = read_asset_manifest(dir)
-            .map(|manifest| manifest.assets)
-            .unwrap_or_default()
-            .iter()
-            .filter(|kept| self.assets.iter().all(|asset| asset.name != kept.path))
-            // One changed since it was recorded stays on disk, unlisted: a
-            // listed file that does not match fails the whole bundle.
-            .filter(|kept| {
-                fs::read(dir.join(&kept.path)).is_ok_and(|b| sha256_hex(&b) == kept.sha256)
-            })
-            .map(|kept| serde_json::json!(kept))
-            .collect();
-        for asset in &self.assets {
-            fs::write(dir.join(&asset.name), &asset.bytes).map_err(err)?;
-            assets.push(serde_json::json!({
-                "path": asset.name,
-                "sha256": sha256_hex(&asset.bytes),
-                "size": asset.bytes.len(),
-                "type": asset.mime,
-            }));
-        }
-        let manifest = serde_json::json!({
-            "schema_version": ASSET_MANIFEST_SCHEMA_VERSION,
-            "assets": assets,
-        });
-        fs::write(dir.join("paper_assets/manifest.json"), format!("{manifest}\n")).map_err(err)?;
+        write_assets(dir, &self.assets)?;
         Ok(PaperMetadata::new(
             id,
             id,

@@ -6,6 +6,7 @@
 //! a failed fetch leaves the old file as it was, to the byte.
 
 use super::*;
+use crate::papers::bundle::FIRECRAWL_CONVERTER;
 use crate::firecrawl::ScrapedPage;
 use crate::papers::test_support::TestProject;
 use crate::papers::web_fetch::{Download, DownloadError};
@@ -39,6 +40,10 @@ fn served(html: String) -> Result<Download, DownloadError> {
 
 fn no_server(message: &str, offline: bool) -> Result<Download, DownloadError> {
     Err(DownloadError { message: message.into(), offline })
+}
+
+fn no_picture(_: &str, _: &str, _: usize) -> Result<Option<Vec<u8>>, DownloadError> {
+    Err(DownloadError { message: "no picture".into(), offline: false })
 }
 
 fn rendering(html: &str, markdown: &str) -> Result<ScrapedPage, String> {
@@ -182,7 +187,7 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
                 let listed = web_papers_to_update(root);
                 let download = |_: &str| served(page(new));
                 let render = |_: &str| Err("no key".to_string());
-                let web = Web { download: &download, linked: &download, render: &render };
+                let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
                 let cancel = AtomicBool::new(false);
                 let mut kept = before.clone();
                 match entry {
@@ -271,7 +276,7 @@ fn a_failed_fetch_leaves_every_file_as_it_was() {
                     Failure::EmptyRendering => rendering(shell, ""),
                     _ => Err("no key".to_string()),
                 };
-                let web = Web { download: &download, linked: &download, render: &render };
+                let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
                 match entry {
                     0 => {
                         let update = prepare_with(&web, root, &id, Had::default(), &cancel);
@@ -299,7 +304,7 @@ fn asking_replaces_an_edited_text_and_keeps_it_beside_the_new_one() {
     let edited = fs::read(dir.join("paper.md")).unwrap();
     let download = |_: &str| served(article());
     let render = |_: &str| Err("no key".to_string());
-    let web = Web { download: &download, linked: &download, render: &render };
+    let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
     refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
     let new = fs::read_to_string(dir.join("paper.md")).unwrap();
     assert!(new.contains(FOURTH) && !new.contains("My note."), "{new}");
@@ -317,7 +322,7 @@ fn a_page_is_offered_an_update_once_unless_no_server_was_reached() {
         let root = &project.root;
         let download = |_: &str| no_server("unreachable", offline);
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &download, render: &render };
+        let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
         assert_eq!(web_papers_to_update(root), [id.as_str()]);
         let cancel = AtomicBool::new(false);
         assert!(prepare_with(&web, root, &id, Had::default(), &cancel).is_err());
@@ -345,7 +350,7 @@ fn a_kept_text_keeps_its_pictures() {
     for shade in [1, 2, 3] {
         let download = |_: &str| served(pictured(shade));
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &download, render: &render };
+        let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
         refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
     }
     let mut shown = 0;
@@ -373,7 +378,7 @@ fn an_update_prepared_but_not_written_is_offered_again() {
     let root = &project.root;
     let download = |_: &str| served(article());
     let render = |_: &str| Err("no key".to_string());
-    let web = Web { download: &download, linked: &download, render: &render };
+    let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
     let cancel = AtomicBool::new(false);
     // The window closed, or the file had unsaved edits, before `apply`.
     assert!(prepare_with(&web, root, &id, Had::default(), &cancel).unwrap().is_some());
@@ -415,10 +420,188 @@ fn an_update_waits_for_the_references_it_cannot_reach() {
             no_server("no bibliography", offline)
         };
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &linked, render: &render };
+        let web = Web { download: &download, linked: &linked, picture: &no_picture, render: &render };
         let cancel = AtomicBool::new(false);
         let update = prepare_with(&web, root, &id, Had::default(), &cancel).unwrap();
         assert_eq!(update.is_some(), !offline);
         assert_eq!(web_papers_to_update(root), [id.as_str()]);
     }
+}
+
+// The figure of the page at `URL`, and a second drawing of its kind.
+const FIGURE: &str = r#"<figure><picture><img src="/assets/img/2026-10-27-kevin-scaling/ricursive_scaling.png" width="100%" alt="Scaling curves of Ripple ladders on dolma_stack."></picture></figure>"#;
+const FIGURE_URL: &str =
+    "https://goombalab.github.io/assets/img/2026-10-27-kevin-scaling/ricursive_scaling.png";
+
+fn figured_article() -> String {
+    article().replace("</article>", &format!("{FIGURE}</article>"))
+}
+
+/// A project holding the page as this converter stored it before it kept
+/// pictures, or as the scraping service's Markdown did.
+fn stored_with_links(converter: &str) -> (TestProject, String) {
+    let project = TestProject::new("");
+    let id = web_reference_id(URL);
+    let markdown = format!(
+        "---\ntitle: \"Compute efficiency\"\n---\n\n{FIRST}\n\n![Scaling curves]({FIGURE_URL})\n\n{SECOND}\n"
+    );
+    let metadata =
+        PaperMetadata::new(&id, &id, "Compute efficiency".into(), converter, "web", URL, &markdown);
+    project.write_bundle(&markdown, &metadata);
+    (project, id)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Picture {
+    Arrives,
+    Offline,
+    Gone,
+    TooLarge,
+    NotAPicture,
+}
+
+const PICTURE_ANSWERS: [Picture; 5] = [
+    Picture::Arrives,
+    Picture::Offline,
+    Picture::Gone,
+    Picture::TooLarge,
+    Picture::NotAPicture,
+];
+
+impl Picture {
+    fn answer(self) -> Result<Option<Vec<u8>>, DownloadError> {
+        let failed = |offline| Err(DownloadError { message: "failed".into(), offline });
+        match self {
+            Picture::Arrives => Ok(Some(b"\x89PNG\r\n\x1a\nscaling".to_vec())),
+            Picture::Offline => failed(true),
+            Picture::Gone => failed(false),
+            Picture::TooLarge => Ok(None),
+            Picture::NotAPicture => Ok(Some(b"<!DOCTYPE html><title>404</title>".to_vec())),
+        }
+    }
+}
+
+/// The rules of keeping pictures, from the task that asked for it: a text the
+/// writer edited or annotated is left alone, adding pictures to a stored text
+/// changes nothing but their addresses, and one that cannot be kept stays a
+/// link. Every writer, way of arriving here and answer for the picture.
+#[test]
+fn adding_pictures_changes_only_their_addresses_in_an_untouched_text() {
+    let entries = [Unasked::OnOpen, Unasked::ActsMidway, Unasked::AddedAgain, Unasked::Opened];
+    let mut kept_pictures = 0;
+    for converter in [WEB_CONVERTER, FIRECRAWL_CONVERTER] {
+        for writer in WRITERS {
+            for entry in entries {
+                for answer in PICTURE_ANSWERS {
+                    if writer == Writer::Emptied
+                        && matches!(entry, Unasked::AddedAgain | Unasked::Opened)
+                    {
+                        continue;
+                    }
+                    let case = format!("{converter} {writer:?} {entry:?} {answer:?}");
+                    let (project, id) = stored_with_links(converter);
+                    let root = &project.root;
+                    let dir = bundle_dir(root, &id).unwrap();
+                    if !matches!(entry, Unasked::ActsMidway) {
+                        writer.act(root, &id);
+                    }
+                    let mut kept = snapshot(root);
+                    let listed = web_papers_to_update(root);
+                    // The page is gone; its pictures may not be.
+                    let download = |_: &str| no_server("404", false);
+                    let picture = |_: &str, _: &str, _: usize| answer.answer();
+                    let render = |_: &str| Err("no key".to_string());
+                    let web = Web {
+                        download: &download,
+                        linked: &download,
+                        picture: &picture,
+                        render: &render,
+                    };
+                    let cancel = AtomicBool::new(false);
+                    match entry {
+                        Unasked::OnOpen | Unasked::ActsMidway => {
+                            let update = prepare_unasked(&web, root, &id, &cancel);
+                            if matches!(entry, Unasked::ActsMidway) {
+                                writer.act(root, &id);
+                                kept = snapshot(root);
+                            }
+                            // A page that could not be read is an error when
+                            // there was no picture to keep either.
+                            if let Ok(Some(update)) = update {
+                                update.apply(root).expect(&case);
+                            }
+                        }
+                        Unasked::AddedAgain => {
+                            add_web_page(&web, root, URL, Had::default(), &cancel).expect(&case);
+                        }
+                        Unasked::Opened => {
+                            fetch_web_bundle(root, URL, Had::default(), &cancel).unwrap();
+                        }
+                    }
+                    let changes = !writer.has_something_to_lose()
+                        && answer == Picture::Arrives
+                        && !matches!(entry, Unasked::Opened);
+                    let after = snapshot(root);
+                    if !changes {
+                        assert_eq!(after, kept, "{case}");
+                    } else {
+                        // The key `snapshot` walked to; `dir` has its links resolved.
+                        let paper = root.join(".research/papers").join(&id).join("paper.md");
+                        let text = String::from_utf8(after[&paper].clone()).unwrap();
+                        let name = text
+                            .split("![Scaling curves](")
+                            .nth(1)
+                            .and_then(|rest| rest.split_once(')'))
+                            .expect(&case)
+                            .0;
+                        assert!(name.starts_with("paper_assets/"), "{case}: {name}");
+                        let old = String::from_utf8(kept[&paper].clone()).unwrap();
+                        assert_eq!(text.replace(name, FIGURE_URL), old, "{case}");
+                        assert_eq!(fs::read(dir.join(name)).ok(), answer.answer().unwrap());
+                        let metadata = PaperMetadata::read(&dir).unwrap();
+                        assert_eq!(metadata.converter, converter, "{case}");
+                        validate_paper_bundle(&dir, &metadata).expect(&case);
+                        kept_pictures += 1;
+                    }
+                    // Only a server that did not answer is asked again.
+                    if !writer.has_something_to_lose() && matches!(entry, Unasked::OnOpen) {
+                        assert_eq!(listed, [id.as_str()], "{case}");
+                        let again = awaits_pictures(&tried(root), &id, &dir);
+                        assert_eq!(again, answer == Picture::Offline, "{case}");
+                    }
+                }
+            }
+        }
+    }
+    // Two converters, two writers with nothing to lose, three ways that update.
+    assert_eq!(kept_pictures, 12);
+}
+
+/// A page read anew keeps its pictures, and keeps the copy it has when the
+/// server no longer gives one.
+#[test]
+fn fetching_again_keeps_the_pictures_it_already_has() {
+    let (project, id) = stored_project();
+    let root = &project.root;
+    let dir = bundle_dir(root, &id).unwrap();
+    let download = |_: &str| served(figured_article());
+    let render = |_: &str| Err("no key".to_string());
+    let mut shown = Vec::new();
+    for answer in PICTURE_ANSWERS {
+        let picture = |address: &str, referrer: &str, _: usize| {
+            assert_eq!(address, FIGURE_URL);
+            assert_eq!(referrer, "https://goombalab.github.io/");
+            answer.answer()
+        };
+        let web =
+            Web { download: &download, linked: &download, picture: &picture, render: &render };
+        refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
+        let text = fs::read_to_string(dir.join("paper.md")).unwrap();
+        assert!(!text.contains(FIGURE_URL), "{answer:?}: {text}");
+        let name = text.split("](paper_assets/").nth(1).unwrap().split_once(')').unwrap().0;
+        shown.push(name.to_string());
+        validate_paper_bundle(&dir, &PaperMetadata::read(&dir).unwrap()).unwrap();
+    }
+    shown.dedup();
+    assert_eq!(shown.len(), 1, "{shown:?}");
 }

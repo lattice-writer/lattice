@@ -7187,6 +7187,7 @@ dependencies = [
  "notify 8.2.2",
  "pdf-inspector",
  "portable-pty",
+ "pulldown-cmark",
  "quick-xml 0.41.0",
  "regex",
  "reqwest",

@@ -479,7 +479,9 @@ fn fetch_page(
     root: &Path, id: &str, dir: &Path, url: &str, had: Had, cached: Option<PaperMetadata>,
     cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    let captured = capture(&Web::live(), url, had, None, cancel)?;
+    let web = Web::live();
+    let mut captured = capture(&web, url, had, None, cancel)?;
+    captured.keep_pictures(&web, url, Some(dir), cancel)?;
     check_cancelled(cancel)?;
     build_in_scratch(root, |output_dir| {
         let mut metadata = captured.write(output_dir, id, url)?;

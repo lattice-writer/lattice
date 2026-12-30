@@ -3,7 +3,8 @@
 use crate::link_preview::is_public_ip;
 use crate::util::err;
 use encoding_rs::{Encoding, UTF_8};
-use reqwest::header::{HeaderMap, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE};
+use reqwest::blocking::Response;
+use reqwest::header::{HeaderMap, CONTENT_TYPE, COOKIE, LOCATION, REFERER, SET_COOKIE};
 use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
@@ -77,9 +78,40 @@ pub(super) fn fetch_public_html(url: &str) -> Result<Download, DownloadError> {
     fetch(url, true)
 }
 
-/// Redirects are followed here rather than by the client so that cookies set
-/// on the way are sent back: some publishers redirect in a loop without them.
 fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
+    let (response, url) = open(url, public_only, None)?;
+    let response = response.error_for_status().map_err(unreached)?;
+    let headers = response.headers().clone();
+    let bytes = super::read_capped(response, LARGEST_PAGE)
+        .map_err(|error| DownloadError { message: err(error), offline: true })?
+        .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
+    let html = decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;
+    Ok(Download { html, url: url.to_string() })
+}
+
+/// A picture a page shows, refused off the public network like anything else a
+/// page chose; `None` when it is larger than `limit`. `referrer` is sent
+/// because some image hosts answer only the page's own readers.
+pub(super) fn fetch_public_picture(
+    url: &str, referrer: &str, limit: usize,
+) -> Result<Option<Vec<u8>>, DownloadError> {
+    let (response, _) = open(url, true, Some(referrer))?;
+    let status = response.status();
+    // A busy or failing server says nothing about the picture.
+    let busy = status.as_u16() == 429 || status.is_server_error();
+    let response = response
+        .error_for_status()
+        .map_err(|error| DownloadError { message: err(error), offline: busy })?;
+    super::read_capped(response, limit)
+        .map_err(|error| DownloadError { message: err(error), offline: true })
+}
+
+/// The answer at the end of the redirects, and its address. They are followed
+/// here rather than by the client so that cookies set on the way are sent
+/// back: some publishers redirect in a loop without them.
+fn open(
+    url: &str, public_only: bool, referrer: Option<&str>,
+) -> Result<(Response, reqwest::Url), DownloadError> {
     let mut url = reqwest::Url::parse(url).map_err(|error| failed(err(error)))?;
     let mut cookies: BTreeMap<(String, String), String> = BTreeMap::new();
     for _ in 0..=MOST_REDIRECTS {
@@ -97,6 +129,9 @@ fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
         }
         let client = client.build().map_err(|error| failed(err(error)))?;
         let mut request = client.get(url.clone());
+        if let Some(referrer) = referrer.filter(|referrer| referrer.starts_with("http")) {
+            request = request.header(REFERER, referrer);
+        }
         if !sent.is_empty() {
             request = request.header(COOKIE, sent.join("; "));
         }
@@ -116,14 +151,7 @@ fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
                 .ok_or_else(|| failed("The webpage redirects nowhere."))?;
             continue;
         }
-        let response = response.error_for_status().map_err(unreached)?;
-        let headers = response.headers().clone();
-        let bytes = super::read_capped(response, LARGEST_PAGE)
-            .map_err(|error| DownloadError { message: err(error), offline: true })?
-            .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
-        let html =
-            decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;
-        return Ok(Download { html, url: url.to_string() });
+        return Ok((response, url));
     }
     Err(failed("The webpage redirects too many times."))
 }
@@ -179,5 +207,15 @@ mod tests {
         for url in ["http://93.184.215.14/", "http://198.18.0.12/"] {
             assert!(require_public(url).is_ok(), "{url}");
         }
+    }
+
+    /// A page chooses its pictures' addresses; none reaches the local network.
+    #[test]
+    fn a_picture_is_never_asked_of_the_local_network() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let local = format!("http://{}/figure.png", listener.local_addr().unwrap());
+        assert!(fetch_public_picture(&local, "", 10).is_err());
+        listener.set_nonblocking(true).unwrap();
+        assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
     }
 }

@@ -40,11 +40,13 @@ macro_rules! regex {
 }
 pub(crate) use regex;
 
-/// An image the page carried inside its HTML, to be kept in `paper_assets/`.
+/// An image of the page's, to be kept in `paper_assets/`.
 pub(super) struct Asset {
     pub(super) name: String,
     pub(super) mime: &'static str,
     pub(super) bytes: Vec<u8>,
+    /// The web address it came from; none for one written into the page.
+    pub(super) source: Option<String>,
 }
 
 pub(super) struct WebPage {

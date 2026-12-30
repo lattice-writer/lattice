@@ -65,6 +65,7 @@ mod web_citation;
 mod web_drift;
 mod web_fetch;
 mod web_page;
+mod web_pictures;
 mod web_update;
 
 pub use agent_library::list_library;

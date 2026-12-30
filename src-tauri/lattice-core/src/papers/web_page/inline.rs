@@ -297,7 +297,7 @@ impl Converter {
         let name = format!("paper_assets/figure-{}.{extension}", &sha256_hex(&bytes)[..16]);
         let mut assets = self.assets.borrow_mut();
         if assets.iter().all(|asset| asset.name != name) {
-            assets.push(Asset { name: name.clone(), mime, bytes });
+            assets.push(Asset { name: name.clone(), mime, bytes, source: None });
         }
         Some(name)
     }

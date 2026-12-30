@@ -21,6 +21,9 @@ pub(super) struct AssetManifestEntry {
     pub(super) size: u64,
     #[serde(rename = "type")]
     pub(super) mime_type: String,
+    /// Where a webpage's picture was downloaded from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) source: Option<String>,
 }
 
 /// An empty `paper_assets/`, replacing whatever a converter left there: text

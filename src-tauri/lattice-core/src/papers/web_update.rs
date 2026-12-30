@@ -4,15 +4,17 @@
 //! so it is replaced on its own only while neither has happened and the page
 //! still says what was stored. Asking for it by hand replaces it regardless,
 //! keeping the old text beside it. Nothing is touched until the new text is
-//! whole.
+//! whole. A text whose pictures are still web links gets them kept in the
+//! bundle under the same rule, with only those addresses changed.
 
 use super::bundle::{
     build_in_scratch, bundle_result, fetch_web_bundle, swap_in_bundle, web_reference_id,
     FetchResult, PaperMetadata,
 };
 use super::bundle_assets::validate_paper_bundle;
-use super::web_bundle::{capture, Capture, Had, Web, WEB_CONVERTER};
+use super::web_bundle::{capture, write_assets, Capture, Had, Web, WEB_CONVERTER};
 use super::web_drift::same_article;
+use super::web_pictures::{self, has_web_pictures, Kept};
 use super::{check_cancelled, is_web_url};
 use crate::project;
 use crate::util::{err, sha256_hex};
@@ -23,10 +25,16 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use uuid::Uuid;
 
-/// Which converter each stored page was last offered, so a page that cannot
-/// be updated on its own is not downloaded at every project open. It is a
-/// cache: deleting it only means trying again.
+/// Which converter each stored page was last offered, and whether its pictures
+/// were asked for, so that what cannot be done on its own is not downloaded at
+/// every project open. It is a cache: deleting it only means trying again.
 const TRIED: &str = ".research/cache/web-refresh.json";
+/// Raised when more pictures than before could be kept.
+const PICTURES: &str = "1";
+
+fn pictures_key(id: &str) -> String {
+    format!("{id}/pictures")
+}
 
 /// `None` when `id` is not a webpage bundle's.
 fn bundle_dir(root: &Path, id: &str) -> Option<PathBuf> {
@@ -53,8 +61,12 @@ fn tried(root: &Path) -> BTreeMap<String, String> {
 
 /// Best effort: losing the record costs one more download.
 pub(super) fn record_tried(root: &Path, id: &str) {
+    record(root, id.to_string(), WEB_CONVERTER);
+}
+
+fn record(root: &Path, key: String, value: &str) {
     let mut record = tried(root);
-    record.insert(id.to_string(), WEB_CONVERTER.to_string());
+    record.insert(key, value.to_string());
     write_tried(root, &record);
 }
 
@@ -92,8 +104,21 @@ pub fn can_refetch_web_page(root: &Path, id: &str) -> bool {
     stored(root, id).is_some()
 }
 
-/// Stored webpages an earlier conversion wrote that may be updated on their
-/// own and have not been tried yet.
+fn awaits_conversion(
+    tried: &BTreeMap<String, String>, id: &str, metadata: &PaperMetadata,
+) -> bool {
+    metadata.converter != WEB_CONVERTER
+        && tried.get(id).is_none_or(|converter| converter != WEB_CONVERTER)
+}
+
+fn awaits_pictures(tried: &BTreeMap<String, String>, id: &str, dir: &Path) -> bool {
+    tried.get(&pictures_key(id)).is_none_or(|asked| asked != PICTURES)
+        && fs::read_to_string(dir.join("paper.md")).is_ok_and(|text| has_web_pictures(&text))
+}
+
+/// Stored webpages that may be updated on their own: an earlier conversion
+/// wrote them, or their pictures are still web links, and that has not been
+/// tried yet.
 pub fn web_papers_to_update(root: &Path) -> Vec<String> {
     let Ok(papers) = project::safe_path(root, ".research/papers") else {
         return Vec::new();
@@ -103,10 +128,10 @@ pub fn web_papers_to_update(root: &Path) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|id| tried.get(id).is_none_or(|converter| converter != WEB_CONVERTER))
         .filter(|id| {
             stored(root, id).is_some_and(|(dir, metadata)| {
-                metadata.converter != WEB_CONVERTER && is_untouched(root, id, &dir, &metadata)
+                (awaits_conversion(&tried, id, &metadata) || awaits_pictures(&tried, id, &dir))
+                    && is_untouched(root, id, &dir, &metadata)
             })
         })
         .collect();
@@ -117,8 +142,15 @@ pub fn web_papers_to_update(root: &Path) -> Vec<String> {
 /// A new text ready to take the stored one's place.
 pub struct WebUpdate {
     id: String,
-    capture: Capture,
+    change: Change,
     replaces: String,
+}
+
+enum Change {
+    /// The page read anew.
+    Page(Box<Capture>),
+    /// The stored text with its pictures kept.
+    Pictures(Kept),
 }
 
 impl WebUpdate {
@@ -137,8 +169,18 @@ impl WebUpdate {
         {
             return Ok(false);
         }
-        replace(root, &self.id, &dir, &metadata, &self.capture)?;
-        record_tried(root, &self.id);
+        match self.change {
+            Change::Page(capture) => {
+                replace(root, &self.id, &dir, &metadata, &capture)?;
+                record_tried(root, &self.id);
+            }
+            Change::Pictures(kept) => {
+                write_pictures(root, &dir, metadata, &kept)?;
+                if !kept.unanswered {
+                    record(root, pictures_key(&self.id), PICTURES);
+                }
+            }
+        }
         Ok(true)
     }
 }
@@ -149,10 +191,58 @@ impl WebUpdate {
 pub fn prepare_web_update(
     root: &Path, id: &str, cancel: &AtomicBool,
 ) -> Result<Option<WebUpdate>, String> {
-    prepare_with(&Web::unasked(), root, id, Had::default(), cancel)
+    prepare_unasked(&Web::unasked(), root, id, cancel)
 }
 
-pub(super) fn prepare_with(
+pub(super) fn prepare_unasked(
+    web: &Web, root: &Path, id: &str, cancel: &AtomicBool,
+) -> Result<Option<WebUpdate>, String> {
+    let Some((dir, metadata)) = stored(root, id) else {
+        return Ok(None);
+    };
+    let tried = tried(root);
+    let converted = match awaits_conversion(&tried, id, &metadata) {
+        true => prepare_with(web, root, id, Had::default(), cancel),
+        false => Ok(None),
+    };
+    if matches!(converted, Ok(Some(_))) || !awaits_pictures(&tried, id, &dir) {
+        return converted;
+    }
+    // A page that is gone or has changed may still serve its pictures.
+    let pictures = prepare_pictures(web, root, id, cancel)?;
+    match pictures {
+        Some(update) => Ok(Some(update)),
+        None => converted,
+    }
+}
+
+/// The stored text with its pictures kept; `None` when there is none to keep.
+fn prepare_pictures(
+    web: &Web, root: &Path, id: &str, cancel: &AtomicBool,
+) -> Result<Option<WebUpdate>, String> {
+    let Some((dir, metadata)) = stored(root, id) else {
+        return Ok(None);
+    };
+    if !is_untouched(root, id, &dir, &metadata) {
+        return Ok(None);
+    }
+    let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
+    if !has_web_pictures(&old) {
+        return Ok(None);
+    }
+    let kept = web_pictures::keep(web, &old, &metadata.source_url, Some(&dir), cancel)?;
+    if kept.assets.is_empty() {
+        if !kept.unanswered {
+            record(root, pictures_key(id), PICTURES);
+        }
+        return Ok(None);
+    }
+    let change = Change::Pictures(kept);
+    Ok(Some(WebUpdate { id: id.to_string(), change, replaces: metadata.paper_sha256 }))
+}
+
+/// The page read anew, when it still says what was stored.
+fn prepare_with(
     web: &Web, root: &Path, id: &str, had: Had, cancel: &AtomicBool,
 ) -> Result<Option<WebUpdate>, String> {
     let Some((dir, metadata)) = stored(root, id) else {
@@ -185,9 +275,10 @@ pub(super) fn prepare_with(
         unreached.set(unreached.get() || file.as_ref().is_err_and(|error| error.offline));
         file
     };
-    let watched = Web { download: web.download, linked: &linked, render: &render };
+    let watched =
+        Web { download: web.download, linked: &linked, picture: web.picture, render: &render };
     let had = Had { download: Some(direct), rendered: had.rendered };
-    let captured =
+    let mut captured =
         capture(&watched, &metadata.source_url, had, title, cancel).map_err(|error| {
             if error.offline {
                 forget_tried(root, id);
@@ -205,9 +296,9 @@ pub(super) fn prepare_with(
     }
     // Written or not is for `apply` to record: the window may close first.
     forget_tried(root, id);
-    let update =
-        WebUpdate { id: id.to_string(), capture: captured, replaces: metadata.paper_sha256 };
-    Ok(Some(update))
+    captured.keep_pictures(web, &metadata.source_url, Some(&dir), cancel)?;
+    let change = Change::Page(Box::new(captured));
+    Ok(Some(WebUpdate { id: id.to_string(), change, replaces: metadata.paper_sha256 }))
 }
 
 /// Writes `capture` over the stored text, keeping that text as
@@ -225,6 +316,22 @@ fn replace(
         fs::copy(dir.join("paper.md"), legacy).map_err(err)?;
         let mut metadata = capture.write(output, id, &old.source_url)?;
         metadata.citation_key = old.citation_key.clone();
+        validate_paper_bundle(output, &metadata)?;
+        metadata.write(output)?;
+        swap_in_bundle(output, dir)
+    })
+}
+
+/// Writes the kept pictures and the text that shows them. Only addresses
+/// differ from the stored text, so no copy of it is kept.
+fn write_pictures(
+    root: &Path, dir: &Path, mut metadata: PaperMetadata, kept: &Kept,
+) -> Result<(), String> {
+    build_in_scratch(root, |output| {
+        copy_files(dir, output)?;
+        write_assets(output, &kept.assets)?;
+        fs::write(output.join("paper.md"), &kept.markdown).map_err(err)?;
+        metadata.paper_sha256 = sha256_hex(&kept.markdown);
         validate_paper_bundle(output, &metadata)?;
         metadata.write(output)?;
         swap_in_bundle(output, dir)
@@ -259,7 +366,8 @@ pub(super) fn refetch_with(
 ) -> Result<FetchResult, String> {
     let (dir, metadata) = stored(root, id).ok_or("This webpage has no stored text.")?;
     let title = Some(metadata.title.clone());
-    let captured = capture(web, &metadata.source_url, Had::default(), title, cancel)?;
+    let mut captured = capture(web, &metadata.source_url, Had::default(), title, cancel)?;
+    captured.keep_pictures(web, &metadata.source_url, Some(&dir), cancel)?;
     check_cancelled(cancel)?;
     replace(root, id, &dir, &metadata, &captured)?;
     record_tried(root, id);
@@ -272,11 +380,20 @@ pub(super) fn add_web_page(
     web: &Web, root: &Path, url: &str, had: Had, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
     let id = web_reference_id(url);
-    if stored(root, &id).is_none_or(|(_, m)| m.converter == WEB_CONVERTER) {
+    let Some((_, metadata)) = stored(root, &id) else {
         return fetch_web_bundle(root, url, had, cancel);
+    };
+    let apply = |update: Option<WebUpdate>| {
+        update.map_or(Ok(false), |update| update.apply(root))
+    };
+    let mut updated = Ok(false);
+    if metadata.converter != WEB_CONVERTER {
+        updated = prepare_with(web, root, &id, had, cancel).and_then(apply);
     }
-    let updated = prepare_with(web, root, &id, had, cancel)
-        .and_then(|update| update.map_or(Ok(false), |update| update.apply(root)));
+    if !matches!(updated, Ok(true)) {
+        let pictured = prepare_pictures(web, root, &id, cancel).and_then(apply);
+        updated = updated.and(pictured);
+    }
     if let Err(error) = updated {
         log::warn!("Could not update a stored webpage: {error}");
     }

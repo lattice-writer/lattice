@@ -130,6 +130,9 @@ tantivy = { version = "0.27", default-features = false, features = ["mmap", "lz4
 jieba-rs = "0.11"
 notify = "8"
 scraper = "0.27"
+# Already in the tree through harper-core and the GPUI Markdown views; direct
+# to find the pictures a stored webpage links to (papers/web_pictures.rs).
+pulldown-cmark = { version = "0.13", default-features = false }
 # Already in the tree through scraper; direct to name its node types.
 ego-tree = "0.11"
 # Already in the tree through lopdf; direct to read a page in the
