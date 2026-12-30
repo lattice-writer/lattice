@@ -692,10 +692,22 @@ fn a_formula_read_right_passes_the_order_checks() {
     assert!(refused.is_empty(), "{refused:#?}");
 }
 
+/// The group `tex` is inside of, up to its closing brace, and what follows it.
+fn group(tex: &str) -> (&str, &str) {
+    let mut depth = 0;
+    let end = tex.find(|ch| {
+        depth += i32::from(ch == '{') - i32::from(ch == '}');
+        depth < 0
+    });
+    let end = end.unwrap();
+    (&tex[..end], &tex[end + 1..])
+}
+
 // The ask: nor is a fraction written upside down where the two parts differ
-// only in their scripts, or where letters beside it could stand in for them.
-// Every ordered pair of six parts, alone and with something beside it, set full
-// size and small.
+// only in their scripts, where letters beside it could stand in for them, or
+// where one part is so much narrower that it stands over no one letter of the
+// other by half. Every ordered pair of six parts, alone and with something
+// beside it, then narrow and wide pairs, set full size and small.
 #[test]
 fn a_fraction_whose_parts_carry_scripts_is_not_written_upside_down() {
     let (mut checked, mut written) = (0, Vec::new());
@@ -704,19 +716,15 @@ fn a_fraction_whose_parts_carry_scripts_is_not_written_upside_down() {
         let Some((before, rest)) = tex.split_once(r"\frac{") else {
             continue;
         };
-        let Some((over, rest)) = rest.split_once("}{") else {
-            continue;
-        };
-        let Some((under, after)) = rest.split_once('}') else {
-            continue;
-        };
+        let (over, rest) = group(rest);
+        let (under, after) = group(rest.strip_prefix('{').unwrap());
         let swapped = format!(r"{before}\frac{{{under}}}{{{over}}}{after}");
         checked += 1;
         if same_letters(&swapped, chars.iter()) {
             written.push(swapped);
         }
     }
-    assert_eq!(checked, 228);
+    assert_eq!(checked, 240);
     assert!(written.is_empty(), "{written:#?}");
 }
 

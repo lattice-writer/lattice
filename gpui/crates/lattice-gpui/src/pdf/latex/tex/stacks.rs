@@ -118,6 +118,12 @@ pub(super) fn stacks_in_order(
     // The whole parts found one over the other, anywhere in the formula.
     let mut over_under: Vec<(Vec<char>, Vec<char>)> = Vec::new();
     let mut scripted_over_under: Vec<(Scripted, Scripted)> = Vec::new();
+    // A fraction's parts are centred on each other, so a narrow part need not
+    // stand over half of any one glyph of a wide one: "x" over "x_{12}". Such
+    // pairs, whole part over whole part, only ever refuse, since two rows of an
+    // alignment can be centred by chance and spell a part the page has not.
+    let mut centred: Vec<(Vec<char>, Vec<char>)> = Vec::new();
+    let mut scripted_centred: Vec<(Scripted, Scripted)> = Vec::new();
     // Which letter a script is on is left out where a pair is looked for upside
     // down: a page whose scripts hang otherwise than `tex` writes would hide it.
     let without_letters = |part: &Scripted| {
@@ -170,6 +176,24 @@ pub(super) fn stacks_in_order(
                     whole_scripted(below, left, right),
                 )
             }));
+            let size = |line: &[&TextChar]| line.iter().map(|ch| ch.size).fold(0., f32::max);
+            let size = size(upper).min(size(lower));
+            let apart = lower[0].base - upper[0].base;
+            // Farther apart than a fraction's parts are two rows.
+            if apart > 0.8 * size && apart < 2.5 * size {
+                for over in &runs[at] {
+                    for under in &runs[below] {
+                        if (over.0 + over.1 - under.0 - under.1).abs() < 0.5 * size {
+                            centred
+                                .push((whole(at, over.0, over.1), whole(below, under.0, under.1)));
+                            scripted_centred.push((
+                                whole_scripted(at, over.0, over.1),
+                                whole_scripted(below, under.0, under.1),
+                            ));
+                        }
+                    }
+                }
+            }
             spans.iter().all(|&(left, right, _)| {
                 let (upper, lower) = (within(upper, left, right), within(lower, left, right));
                 let read = |part: &[&TextChar]| {
@@ -194,8 +218,9 @@ pub(super) fn stacks_in_order(
     // with its scripts too. One also found the right way up is not the wrong
     // way round, since the rows of an alignment can spell it across two
     // formulas.
-    each_pair
-        && stacked.iter().all(|(over, under)| {
+    let all_stacked = |over_under: &[(Vec<char>, Vec<char>)],
+                       scripted_over_under: &[(Scripted, Scripted)]| {
+        stacked.iter().all(|(over, under)| {
             let sides = |part: &Part| {
                 let mut on = ' ';
                 let mut read: Scripted = part
@@ -223,7 +248,7 @@ pub(super) fn stacks_in_order(
             }
             let (top, bottom) = (sorted(&letters(over)), sorted(&letters(under)));
             if top != bottom {
-                return !upside_down(&over_under, &top, &bottom);
+                return !upside_down(over_under, &top, &bottom);
             }
             let (top_sides, bottom_sides) =
                 (without_letters(&top_sides), without_letters(&bottom_sides));
@@ -233,6 +258,13 @@ pub(super) fn stacks_in_order(
                 .collect();
             top_sides == bottom_sides || !upside_down(&found, &top_sides, &bottom_sides)
         })
+    };
+    if !each_pair || !all_stacked(&over_under, &scripted_over_under) {
+        return false;
+    }
+    over_under.extend(centred);
+    scripted_over_under.extend(scripted_centred);
+    all_stacked(&over_under, &scripted_over_under)
 }
 
 /// Whether `found`, parts one over the other on the page, has `under` over
