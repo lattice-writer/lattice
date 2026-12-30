@@ -614,9 +614,8 @@ fn an_eps_figure_named_from_the_top_reaches_a_subfolder_document() {
 #[ignore = "requires latexmk and pdfLaTeX"]
 fn allow_shell_escape_enables_unrestricted_write18() {
     let root = TempDir::new("shell-escape-live");
-    let mut manifest = project::default_manifest("paper");
-    manifest.trusted = true;
-    project::write_manifest(&root, &manifest).unwrap();
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    project::allow_shell_escape(&root);
     root.write(
         "main.tex",
         "\\documentclass{article}\n\
@@ -642,8 +641,7 @@ fn allow_shell_escape_enables_unrestricted_write18() {
     assert!(tex_log.contains(" \\write18 enabled."), "{tex_log}");
     assert!(!tex_log.contains("restricted \\write18 enabled."), "{tex_log}");
 
-    manifest.trusted = false;
-    project::write_manifest(&root, &manifest).unwrap();
+    project::answer_shell_escape(&root, false).unwrap();
     let untrusted = run(true);
     assert!(!untrusted.success, "{}", untrusted.log);
 }
