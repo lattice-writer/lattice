@@ -19,9 +19,9 @@ use std::sync::atomic::AtomicBool;
 
 /// Part of a web bundle's identity, apart from `PAPER_SCHEMA_VERSION` so that
 /// changing how webpages are read does not rebuild arXiv papers.
-pub(super) const WEB_CONVERTER: &str = "lattice-web@2";
-/// Its first version: those bundles stay readable and are offered the update.
-pub(super) const FIRST_WEB_CONVERTER: &str = "lattice-web@1";
+pub(super) const WEB_CONVERTER: &str = "lattice-web@3";
+/// Its earlier versions: those bundles stay readable and are offered the update.
+pub(super) const EARLIER_WEB_CONVERTERS: [&str; 2] = ["lattice-web@1", "lattice-web@2"];
 
 /// A picture's address, the referrer and the most bytes wanted; `None` for one
 /// larger than that.
@@ -120,6 +120,14 @@ fn front_matter(title: &str, url: &str) -> Result<String, String> {
     ))
 }
 
+/// The article in `html`, or in the frame it is only the window around.
+fn read_page(web: &Web, html: &str, url: &str) -> Option<web_page::WebPage> {
+    read_html(web, html, url).or_else(|| {
+        let frame = (web.linked)(&web_page::framed_url(html, url)?).ok()?;
+        read_html(web, &frame.html, &frame.url)
+    })
+}
+
 fn read_html(web: &Web, html: &str, url: &str) -> Option<web_page::WebPage> {
     let bibliography = web_page::bibliography_url(html, url)
         .and_then(|address| (web.linked)(&address).ok())
@@ -149,7 +157,7 @@ pub(super) fn capture(
         named(title).or_else(|| named(had.rendered.as_ref().and_then(|page| page.title.clone())));
     let direct = had.download.unwrap_or_else(|| (web.download)(url));
     if let Ok(download) = &direct {
-        if let Some(page) = read_html(web, &download.html, &download.url) {
+        if let Some(page) = read_page(web, &download.html, &download.url) {
             return own(page, title, url);
         }
     }
@@ -167,7 +175,7 @@ pub(super) fn capture(
         DownloadError { message, offline }
     })?;
     let title = title.or_else(|| named(rendered.title.clone()));
-    if let Some(page) = read_html(web, &rendered.html, url) {
+    if let Some(page) = read_page(web, &rendered.html, url) {
         return own(page, title, url);
     }
     if !markdown_has_body(&rendered.markdown) {

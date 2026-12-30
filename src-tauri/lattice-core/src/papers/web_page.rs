@@ -153,6 +153,30 @@ fn page_title(document: &Html) -> Option<String> {
     })
 }
 
+/// The address of the one frame a page shows, for a page that is only the
+/// window around another, as a hosted app's page is. Read it only when the
+/// page itself holds no article.
+pub(super) fn framed_url(html: &str, url: &str) -> Option<String> {
+    let document = Html::parse_document(html);
+    let base = base_url(&document, url)?;
+    let hidden = |e: &ElementRef| {
+        e.attr("hidden").is_some()
+            || e.attr("style").is_some_and(|s| {
+                let style = s.replace(' ', "");
+                style.contains("display:none") || style.contains("visibility:hidden")
+            })
+            || ["width", "height"].iter().any(|side| matches!(e.attr(side), Some("0" | "1")))
+    };
+    let mut frames = document.root_element().descendent_elements().filter(|e| {
+        e.value().name() == "iframe"
+            && !hidden(e)
+            && !e.attr("src").is_some_and(blocks::is_video_address)
+    });
+    let (Some(frame), None) = (frames.next(), frames.next()) else { return None };
+    let joined = base.join(frame.attr("src")?).ok()?;
+    matches!(joined.scheme(), "http" | "https").then(|| joined.to_string())
+}
+
 /// The bibliography file a page's own citation keys are looked up in.
 pub(super) fn bibliography_url(html: &str, url: &str) -> Option<String> {
     let document = Html::parse_document(html);
@@ -248,6 +272,10 @@ fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
     let mut out = Vec::new();
     for root in &article.roots {
         out.extend(converter.blocks(*root));
+    }
+    // A heading whose section was all left out heads nothing.
+    while out.last().is_some_and(|block| regex!(r"^#{1,6} [^\n]*$").is_match(block)) {
+        out.pop();
     }
     let notes = converter.notes.borrow().clone();
     out.extend(

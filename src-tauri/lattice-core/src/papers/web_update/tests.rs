@@ -9,7 +9,7 @@ use super::*;
 use crate::firecrawl::ScrapedPage;
 use crate::papers::bundle::FIRECRAWL_CONVERTER;
 use crate::papers::test_support::TestProject;
-use crate::papers::web_bundle::FIRST_WEB_CONVERTER;
+use crate::papers::web_bundle::EARLIER_WEB_CONVERTERS;
 use crate::papers::web_fetch::{Download, DownloadError};
 use std::sync::atomic::Ordering;
 
@@ -52,7 +52,8 @@ fn rendering(html: &str, markdown: &str) -> Result<ScrapedPage, String> {
 }
 
 /// What a stored page may have been written by before this converter.
-const EARLIER: [&str; 2] = [FIRECRAWL_CONVERTER, FIRST_WEB_CONVERTER];
+const EARLIER: [&str; 3] =
+    [FIRECRAWL_CONVERTER, EARLIER_WEB_CONVERTERS[0], EARLIER_WEB_CONVERTERS[1]];
 
 /// A project holding the page as the scraping service's Markdown stored it.
 fn stored_project() -> (TestProject, String) {
@@ -250,8 +251,8 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
         }
     }
     // Two writers with nothing to lose, by the three entries that update,
-    // from either earlier converter.
-    assert_eq!(replaced, 12);
+    // from each earlier converter.
+    assert_eq!(replaced, 2 * 3 * EARLIER.len());
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -628,4 +629,34 @@ fn fetching_again_keeps_the_pictures_it_already_has() {
     }
     shown.dedup();
     assert_eq!(shown.len(), 1, "{shown:?}");
+}
+
+/// The task of checking huggingface.co/spaces/trl-lib/how-we-built-asyncgrpotrainer:
+/// the page is a window around the app holding the article.
+#[test]
+fn a_page_that_is_only_a_window_is_read_from_its_frame() {
+    let app = "https://trl-lib-how-we-built-asyncgrpotrainer.hf.space/?__theme=system";
+    let frame = format!(
+        r#"<iframe src="{app}" aria-label="docker space app" class="space-iframe"></iframe>"#
+    );
+    let article = format!(
+        "<html><body><article><p>{FIRST}</p><p>{SECOND}</p><p>{THIRD}</p><p>{FOURTH}</p></article></body></html>"
+    );
+    let inside = |url: &str| Ok(Download { html: article.clone(), url: url.into() });
+    let render = |_: &str| Err("no key".to_string());
+    for (frames, read) in [(frame.clone(), true), (frame.repeat(2), false)] {
+        let download = |_: &str| {
+            served(format!("<html><body><p>Fetching metadata...</p>{frames}</body></html>"))
+        };
+        let web =
+            Web { download: &download, linked: &inside, picture: &no_picture, render: &render };
+        let captured = capture(&web, URL, Had::default(), None, &AtomicBool::new(false));
+        match captured {
+            Ok(captured) => {
+                assert!(read && captured.markdown.contains(FIRST), "{}", captured.markdown)
+            }
+            // Two frames are a page's own furniture, not one article's window.
+            Err(error) => assert!(!read, "{}", error.message),
+        }
+    }
 }

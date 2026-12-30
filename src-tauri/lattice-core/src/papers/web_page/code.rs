@@ -55,11 +55,49 @@ fn text(node: NodeRef<Node>, out: &mut String) {
     }
 }
 
+/// MkDocs Material ties a listing to the list after it by `(1)!` in its
+/// comments, which the page draws as a button and leaves out of what it
+/// copies. With one note there is nothing to tell apart, so the mark and a
+/// comment holding only it go; with several, their numbers stay.
+fn unmarked(listing: ElementRef, code: &str) -> String {
+    let holder = listing
+        .parent()
+        .and_then(ElementRef::wrap)
+        .filter(|parent| has_class(parent, &["highlight"]))
+        .unwrap_or(listing);
+    let notes = holder
+        .next_siblings()
+        .find_map(ElementRef::wrap)
+        .filter(|next| next.value().name() == "ol")
+        .map(|list| list.child_elements().filter(|e| e.value().name() == "li").count());
+    match notes {
+        None => code.to_string(),
+        Some(0 | 1) => {
+            let alone = regex!(
+                r"(?m)[ \t]*(?://|#|/\*|<!--|--|;)[ \t]*\(\d+\)!(?:[ \t]*(?:\*/|-->))?[ \t]*$"
+            );
+            let stripped = alone.replace_all(code, "");
+            let stripped = regex!(r"(?m)[ \t]*\(\d+\)!").replace_all(&stripped, "");
+            // A listing that is all mark would be left empty.
+            match stripped.trim().is_empty() {
+                true => numbered(code),
+                false => stripped.into_owned(),
+            }
+        }
+        Some(_) => numbered(code),
+    }
+}
+
+fn numbered(code: &str) -> String {
+    regex!(r"\((\d+)\)!").replace_all(code, "($1)").into_owned()
+}
+
 pub(super) fn block(listing: ElementRef) -> String {
     let mut code = String::new();
     for child in listing.children() {
         text(child, &mut code);
     }
+    let code = unmarked(listing, &code);
     let code = code.trim_end().trim_start_matches('\n');
     let language = std::iter::once(listing)
         .chain(listing.descendent_elements().filter(|e| e.value().name() == "code").take(1))

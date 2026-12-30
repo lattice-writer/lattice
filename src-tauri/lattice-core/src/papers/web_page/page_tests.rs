@@ -154,3 +154,114 @@ fn a_summarys_label_and_title_stay_apart() {
         "{body}"
     );
 }
+
+/// The task of keeping what a page sets outside its body: anthropic.com lays
+/// its acknowledgments out after the body, inside the same article.
+#[test]
+fn acknowledgments_set_after_the_body_are_kept() {
+    let body = read(&format!(
+        concat!(
+            r#"<div class="ContentWrapper">{}{}</div><section class="Section theme-slate"><div style="visibility:hidden">"#,
+            r#"<h2 class="headline-3"><span>Acknowledgments</span></h2></div><div class="Content" style="visibility:hidden">"#,
+            r#"<p>Written by Erik S. and Barry Zhang. This work draws upon our experiences building agents at Anthropic.</p></div></section>"#,
+        ),
+        PROSE, PROSE
+    ));
+    assert!(body.contains("## Acknowledgments\n\nWritten by Erik S. and Barry Zhang."), "{body}");
+}
+
+/// research.google/blog sets each post's picture beside the breadcrumbs, above
+/// its title and outside the body.
+#[test]
+fn the_picture_above_a_title_is_kept() {
+    let html = [concat!(
+        r#"<html><head><title>Titans + MIRAS: Helping AI have long-term memory</title></head><body><main>"#,
+        r#"<section class="basic-hero bhoig"><div class="glue-grid"><div class="bhoig__image-wrapper"><div class="bhoig__image-bg">"#,
+        r#"<picture><img src="https://storage.googleapis.com/gweb-research2023-media/original_images/Titans-0-Hero.png" alt="An illustration of data flowing from database and server stacks into a central brain."></picture></div></div>"#,
+        r#"<h1 class="headline-1">Titans + MIRAS: Helping AI have long-term memory</h1></div></section><div class="glue-page">"#,
+    ), PROSE, PROSE, "</div></main></body></html>"].concat();
+    let body = convert(&html, "https://research.google/blog/titans/", None).unwrap().body;
+    assert!(body.starts_with("![An illustration of data flowing"), "{body}");
+    assert!(body.contains("Titans-0-Hero.png)\n\nFor months now"), "{body}");
+}
+
+/// kipply.substack.com: the page's bar holds the publication's mark, sized by
+/// its style alone, beside an h1 that the page's title also names.
+#[test]
+fn a_publications_mark_above_the_title_is_not_its_picture() {
+    let html = [concat!(
+        r#"<html><head><title>Transformer Inference Arithmetic - kipply's blog</title></head><body><div class="main-menu"><div><img class="pencraft pc-reset" style="object-fit:cover;width:40px;height:40px" "#,
+        r#"src="https://substackcdn.com/image/fetch/w_40,h_40,c_fill/004ddee4.png" alt="kipply's blog"></div><div><h1 id="wordlogo"><a href="/">kipply's blog</a></h1></div></div>"#,
+        r#"<article><h1>Transformer Inference Arithmetic</h1><div class="available-content">"#,
+    ), PROSE, PROSE, "</div></article></body></html>"].concat();
+    let body = convert(&html, "https://example.org/p/inference", None).unwrap().body;
+    assert!(!body.contains("!["), "{body}");
+}
+
+/// news.mit.edu puts press contacts over a story and its topics under it.
+#[test]
+fn topic_tags_and_press_contacts_are_not_the_article() {
+    let body = read(&[concat!(
+        r##"<div class="news-article--press-inquiries"><a href="#press-inquiries">Press Inquiries</a><div id="press-inquiries"><h3>Press Contact:</h3>"##,
+        r#"<div class="press-contact"><div>Abby</div><div>Abazorius</div><a href="mailto:abbya@mit.edu">abbya@mit.edu</a><div>MIT News Office</div></div></div></div>"#,
+    ), PROSE, concat!(
+        r#"<div class="news-article--topics"><h2>Related Topics</h2><ul class="news-article--topics-list">"#,
+        r#"<li><a href="/topic/research">Research</a></li><li><a href="/topic/machine-learning">Machine learning</a></li></ul></div>"#,
+    )].concat());
+    for left_out in ["Press", "abbya@mit.edu", "Related Topics", "Machine learning]"] {
+        assert!(!body.contains(left_out), "{left_out}: {body}");
+    }
+    assert!(body.ends_with("large-scale improvements.\n"), "{body}");
+}
+
+/// squidfunk.github.io/mkdocs-material/reference/math: `(1)!` ties a listing
+/// to the note after it.
+#[test]
+fn a_listings_annotation_mark_is_not_code() {
+    let listing = concat!(
+        r#"<div class="language-js highlight"><pre><span></span><code><span><span class=nb>document</span><span class=nx>$</span>.subscribe(() =&gt; { <span class=c1>// (1)!</span>"#,
+        "\n</span><span>  MathJax.typesetPromise()\n</span><span>})\n</span></code></pre></div>",
+    );
+    let body =
+        read(&format!("{listing}<ol><li>This integrates MathJax with instant loading.</li></ol>"));
+    assert_eq!(
+        body,
+        "```js\ndocument$.subscribe(() => {\n  MathJax.typesetPromise()\n})\n```\n\n1. This integrates MathJax with instant loading.\n"
+    );
+    // With two notes the numbers say which line each one is about.
+    let two = listing.replace("typesetPromise()", "typesetPromise() // (2)!");
+    let body = read(&format!("{two}<ol><li>Instant loading.</li><li>Typesetting.</li></ol>"));
+    assert!(body.contains("=> { // (1)\n  MathJax.typesetPromise() // (2)\n"), "{body}");
+}
+
+/// The same site's page on code blocks shows a listing that is only the mark.
+#[test]
+fn a_listing_that_is_only_a_mark_is_not_emptied() {
+    let body = read(concat!(
+        "<div class=\"language-yaml highlight\"><pre><code><span><span class=c1># (1)!</span>\n</span></code></pre></div>",
+        "<ol><li>Look ma, less line noise!</li></ol>",
+    ));
+    assert!(body.starts_with("```yaml\n# (1)\n```\n"), "{body}");
+}
+
+/// huggingface.co/spaces/trl-lib/how-we-built-asyncgrpotrainer draws each of
+/// its figures in a frame of its own.
+#[test]
+fn a_figure_drawn_in_a_frame_is_linked_under_its_caption() {
+    let body = read(&[PROSE, concat!(
+        r#"<figure data-embed-src="asyncgrpo-loop.html" class="html-embed"><div class="html-embed-container">"#,
+        r#"<iframe srcdoc="<!DOCTYPE html><p>drawing</p>" title="The AsyncGRPOTrainer loop"></iframe></div>"#,
+        r#"<figcaption class="html-embed__desc"><strong>The AsyncGRPOTrainer loop</strong> The rollout process sends requests to vLLM.</figcaption></figure>"#,
+    )].concat());
+    assert!(
+        body.ends_with("[Interactive figure on the web page](https://example.org/post/)\n\n**The AsyncGRPOTrainer loop** The rollout process sends requests to vLLM.\n"),
+        "{body}"
+    );
+}
+
+/// colah.github.io ends with headings over boxes of pictures that are left out.
+#[test]
+fn a_heading_over_nothing_at_the_end_is_dropped() {
+    let body = read(&[PROSE, r#"<h3>Visualizing Representations</h3><h4>Deep Learning and Human Beings</h4><div class="related"><a href="/p">More</a></div>"#].concat());
+    assert!(body.ends_with("large-scale improvements.\n"), "{body}");
+}

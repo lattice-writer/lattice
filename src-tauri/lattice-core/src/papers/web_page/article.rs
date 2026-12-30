@@ -23,8 +23,22 @@ static FURNITURE: LazyLock<Regex> = LazyLock::new(|| {
         r"|(?:post|entry|article|blog|essay|page)-?meta|publish-metadata|date-wrap|submitted",
         r"|topic-cards|eyebrow|table-of-contents|article-outline|sr-only|visually-hidden",
         r"|screen-reader-text|headerlink|copy-?(?:button|btn|code)|edit-link|donate|reward",
-        r"|pay|d-hover-box|crumbs|post-end|postfoot|upvotes?|margin-toggle|sidenote-number)",
+        r"|pay|d-hover-box|crumbs|post-end|postfoot|upvotes?|margin-toggle|sidenote-number",
+        r"|press-(?:inquiries|contacts?)|media-contacts?)",
         r"(?:$|[_-])"
+    ))
+    .unwrap()
+});
+
+/// Class words of a box that may only list what the page is filed under.
+static FILED_UNDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|[_-])(?:topics?|tags?)(?:$|[_-])").unwrap());
+
+/// Headings of what an article ends with, which a page may set after its body.
+static CLOSING_MATTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)^(?:acknowledge?ments?|appendix|appendices|footnotes|endnotes",
+        r"|references|bibliography|致谢|鸣谢|附录|参考文献)(?:$|[\s:：(])",
     ))
     .unwrap()
 });
@@ -236,6 +250,7 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
             || beside_title()
             || comments()
             || furniture()
+            || is_filed_under(element)
             || repeated_title()
             || is_contents_list(element)
         {
@@ -270,16 +285,123 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
     let title_block = title_heading.and_then(|id| document.tree.get(id)).and_then(|heading| {
         heading.ancestors().filter_map(ElementRef::wrap).find(|a| named(a, &["d-title", "header"]))
     });
+    if !inside_main(title_heading.unwrap_or_else(|| main.id())) {
+        let heading = title_heading.and_then(|id| document.tree.get(id)).and_then(ElementRef::wrap);
+        roots.extend(heading.and_then(|heading| picture_above(heading, main, &dropped)));
+    }
     if let Some(block) = title_block.filter(|block| !inside_main(block.id())) {
         roots.push(block);
     }
     roots.push(main);
+    roots.extend(closing_sections(main, &dropped));
     for appendix in body.descendent_elements().filter(|x| x.value().name() == "d-appendix") {
         if !inside_main(appendix.id()) {
             roots.push(appendix);
         }
     }
     Article { roots, dropped }
+}
+
+/// A box of topic or tag links: nothing in it but links and what labels them.
+fn is_filed_under(element: ElementRef) -> bool {
+    if !named(&element, &["div", "section", "aside", "ul", "p"])
+        || !element.value().classes().any(|class| FILED_UNDER.is_match(class))
+    {
+        return false;
+    }
+    let letters = |text: &str| text.chars().filter(|c| c.is_alphanumeric()).count();
+    let linked: usize = element
+        .descendent_elements()
+        .filter(|x| x.value().name() == "a" || is_heading(x))
+        .filter(|x| !ancestors(x).any(|a| a.value().name() == "a" || is_heading(&a)))
+        .map(|x| letters(&element_text(x)))
+        .sum();
+    // Room for a label such as "Filed under:".
+    element.descendent_elements().any(|x| x.value().name() == "a")
+        && letters(&element_text(element)) <= linked + 12
+}
+
+/// The picture a page sets above its title, outside the part read as the
+/// article. A logo or an author's portrait is not it, and neither are several
+/// pictures together.
+fn picture_above<'a>(
+    title: ElementRef<'a>, main: ElementRef<'a>, dropped: &HashSet<NodeId>,
+) -> Option<ElementRef<'a>> {
+    let source = |image: &ElementRef| {
+        image.attr("data-src").or_else(|| image.attr("src")).unwrap_or("").to_string()
+    };
+    let small = |image: &ElementRef, side: &str, least: u32| {
+        let styled = || {
+            let style = image.attr("style")?.replace(' ', "");
+            let value =
+                style.split(';').find_map(|rule| rule.strip_prefix(side)?.strip_prefix(':'));
+            value?.strip_suffix("px").map(str::to_string)
+        };
+        let written = image.attr(side).map(str::to_string).or_else(styled);
+        written.and_then(|s| s.parse::<u32>().ok()).is_some_and(|size| size < least)
+    };
+    for block in ancestors(&title).take(4) {
+        if block.id() == main.id() || main.ancestors().any(|a| a.id() == block.id()) {
+            return None;
+        }
+        let pictures: Vec<ElementRef> = block
+            .descendent_elements()
+            .take_while(|x| x.id() != title.id())
+            .filter(|x| x.value().name() == "img")
+            .filter(|image| {
+                let around = || std::iter::once(*image).chain(ancestors(image).take(3));
+                !around().any(|e| {
+                    dropped.contains(&e.id())
+                        || named(&e, &["a", "nav"])
+                        || e.value().classes().chain(e.attr("alt")).any(|word| {
+                            regex!(r"(?i)avatar|logo|icon|author|profile|headshot").is_match(word)
+                        })
+                }) && !small(image, "width", 300)
+                    && !small(image, "height", 120)
+                    && !source(image).is_empty()
+                    && !source(image).starts_with("data:")
+                    && !source(image).split('?').next().unwrap_or("").ends_with(".svg")
+            })
+            .collect();
+        if pictures.is_empty() {
+            continue;
+        }
+        let [picture] = pictures[..] else { return None };
+        let repeated = main
+            .descendent_elements()
+            .any(|x| x.value().name() == "img" && source(&x) == source(&picture));
+        // The walk reads an element's children, so the picture's holder.
+        let holder = ancestors(&picture).find(|a| a.value().name() != "picture")?;
+        return (!repeated).then_some(holder);
+    }
+    None
+}
+
+/// Acknowledgments and the like that the page lays out after its body, still
+/// inside the article.
+fn closing_sections<'a>(main: ElementRef<'a>, dropped: &HashSet<NodeId>) -> Vec<ElementRef<'a>> {
+    let article = |e: &ElementRef| named(e, &["article", "main"]);
+    if article(&main) || !ancestors(&main).any(|a| article(&a)) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for element in std::iter::once(main).chain(ancestors(&main)) {
+        if article(&element) {
+            break;
+        }
+        for sibling in element.next_siblings().filter_map(ElementRef::wrap) {
+            let closing = sibling
+                .descendent_elements()
+                .find(|x| is_section_heading(x))
+                .is_some_and(|h| CLOSING_MATTER.is_match(&squash(&element_text(h))));
+            // `d-appendix` elements are read on their own.
+            if closing && !dropped.contains(&sibling.id()) && sibling.value().name() != "d-appendix"
+            {
+                out.push(sibling);
+            }
+        }
+    }
+    out
 }
 
 /// A list of links into the page itself.

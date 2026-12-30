@@ -45,6 +45,10 @@ pub(super) const BLOCK: &[&str] = &[
     "noscript",
 ];
 
+pub(super) fn is_video_address(url: &str) -> bool {
+    regex!("youtu|vimeo|bilibili").is_match(url)
+}
+
 const CAPTION: &[&str] =
     &["caption", "wp-caption-text", "typecho-caption-text", "image-caption", "figure-caption"];
 
@@ -147,8 +151,7 @@ impl Converter {
                 let source = element
                     .attr("src")
                     .or_else(|| element.child_elements().find_map(|source| source.attr("src")));
-                let watched =
-                    |url: &str| name == "video" || regex!("youtu|vimeo|bilibili").is_match(url);
+                let watched = |url: &str| name == "video" || is_video_address(url);
                 if let Some(url) = source.filter(|url| watched(url)).and_then(|url| self.url(url)) {
                     out.push(format!("[Video]({url})"));
                 }
@@ -259,9 +262,16 @@ impl Converter {
                 })
                 .count()
         };
+        // A chart or a demo of its own page set into this one.
+        let framed = count(&["img", "table", "pre"]) == 0
+            && figure
+                .descendent_elements()
+                .filter(|e| e.value().name() == "iframe")
+                .any(|e| !e.attr("src").is_some_and(is_video_address));
         // A button beside a listing copies it; beside a table or pictures it
         // drives a demo.
-        let scripted = count(&["canvas", "input", "select"]) > 0
+        let scripted = framed
+            || count(&["canvas", "input", "select"]) > 0
             || count(&["button"]) > 0 && count(&["pre"]) == 0
             || count(&["svg"]) > 0 && count(&["img", "table", "pre"]) == 0;
         if !scripted {
