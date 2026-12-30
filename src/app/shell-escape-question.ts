@@ -14,7 +14,7 @@ import { SHELL_ESCAPE_QUESTION } from "./shell-escape-offer";
 export function askShellEscape(snapshot: ProjectSnapshot, allowed: (manifest: ProjectManifest) => void) {
   const source = i18n._(msg`Builds`);
   const { name } = snapshot.manifest;
-  const answer = (allow: boolean) => invoke<ProjectManifest>("answer_shell_escape", { projectRoot: snapshot.root, allow })
+  const answer = (allow: boolean) => invoke<ProjectManifest>("answer_shell_escape", { projectRoot: snapshot.root, projectId: snapshot.manifest.projectId, allow })
     .then((manifest) => {
       if (allow) allowed(manifest);
     })
@@ -25,8 +25,9 @@ export function askShellEscape(snapshot: ProjectSnapshot, allowed: (manifest: Pr
     detail: i18n._(msg`Its builds could then run any program on this computer. Allow it only if you trust where the project came from.`),
     dedupeKey: SHELL_ESCAPE_QUESTION,
     timeoutMs: 0,
-    primaryAction: { label: i18n._(msg`Allow on this computer`), onClick: () => answer(true) },
-    secondaryAction: { label: i18n._(msg`Keep off`), onClick: () => answer(false) },
+    // The safe answer leads, in the notice's one filled button.
+    primaryAction: { label: i18n._(msg`Keep off`), onClick: () => answer(false) },
+    secondaryAction: { label: i18n._(msg`Allow on this computer`), onClick: () => answer(true) },
     onDismiss: () => void answer(false),
   });
 }

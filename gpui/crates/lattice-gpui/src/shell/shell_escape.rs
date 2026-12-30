@@ -13,19 +13,27 @@ use lattice_ui::components::ToastLevel;
 use super::Shell;
 use crate::notices::{self, Notice, NoticeAction};
 
-/// The notice asking about the project at `root`.
-pub(crate) fn question_key(root: &Path) -> String {
-    format!("shell-escape:{}", root.display())
+/// What every window's question about the project at `root` starts with.
+pub(crate) fn question_prefix(root: &Path) -> String {
+    format!("shell-escape:{}\u{0}", root.display())
 }
 
 fn answer(
     shell: &WeakEntity<Shell>,
     root: &Path,
+    project_id: &str,
     allow: bool,
     window: Option<&mut Window>,
     cx: &mut App,
 ) {
-    if let Err(error) = project::answer_shell_escape(root, allow) {
+    let shows_it = |shell: &Shell, cx: &App| shell.root(cx).as_deref() == Some(root);
+    if !shell
+        .upgrade()
+        .is_some_and(|shell| shows_it(shell.read(cx), cx))
+    {
+        return;
+    }
+    if let Err(error) = project::answer_shell_escape(root, project_id, allow) {
         notices::error(t!("Could not save the setting"), error, cx);
         return;
     }
@@ -34,9 +42,6 @@ fn answer(
     };
     shell
         .update(cx, |shell, cx| {
-            if shell.root(cx).as_deref() != Some(root) {
-                return;
-            }
             if let Some(project) = shell.project.clone() {
                 project.update(cx, |project, cx| project.reload_manifest(cx));
                 shell.build_forced(window, cx);
@@ -46,30 +51,49 @@ fn answer(
 }
 
 impl Shell {
-    pub(super) fn ask_shell_escape(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+    /// Retract this window's question, as it stops showing the project.
+    pub(super) fn drop_shell_escape_question(&mut self, cx: &mut App) {
+        if let Some(key) = self.shell_escape_question.take() {
+            notices::dismiss(&key, cx);
+        }
+    }
+
+    pub(super) fn ask_shell_escape(
+        &mut self,
+        root: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         if !project::shell_escape_question(&root) {
             return;
         }
+        let Some(project_id) = self
+            .project
+            .as_ref()
+            .map(|project| project.read(cx).manifest().project_id.clone())
+        else {
+            return;
+        };
         let name = super::windows::project_display_name(&root);
         let shell = cx.entity().downgrade();
-        let allow = {
-            let (shell, root) = (shell.clone(), root.clone());
-            let label = if cfg!(target_os = "macos") {
+        let choice = |label: &'static str, allow: bool| {
+            let (shell, root, project_id) = (shell.clone(), root.clone(), project_id.clone());
+            NoticeAction::new(label, move |window, cx| {
+                answer(&shell, &root, &project_id, allow, Some(window), cx)
+            })
+        };
+        let allow = choice(
+            if cfg!(target_os = "macos") {
                 t!("Allow on this Mac")
             } else {
                 t!("Allow on this computer")
-            };
-            NoticeAction::new(label, move |window, cx| {
-                answer(&shell, &root, true, Some(window), cx)
-            })
-        };
-        let keep = {
-            let (shell, root) = (shell.clone(), root.clone());
-            NoticeAction::new(t!("Keep off"), move |_, cx| {
-                answer(&shell, &root, false, None, cx)
-            })
-        };
-        let key = question_key(&root);
+            },
+            true,
+        );
+        let keep = choice(t!("Keep off"), false);
+        let window = window.window_handle().window_id();
+        let key = format!("{}{}", question_prefix(&root), window.as_u64());
+        self.shell_escape_question = Some(key.clone());
         notices::show(
             Notice::new(ToastLevel::Warning, t!("{name} asks to allow shell escape", name = name))
                 .source(t!("Builds"))
@@ -77,10 +101,12 @@ impl Shell {
                     "Its builds could then run any program on this computer. Allow it only if you trust where the project came from."
                 ))
                 .key(key)
+                .only_in(window)
                 .persistent()
-                .action(allow)
+                // The safe answer leads, in the notice's one filled button.
                 .action(keep)
-                .on_dismiss(move |cx| answer(&shell, &root, false, None, cx)),
+                .action(allow)
+                .on_dismiss(move |cx| answer(&shell, &root, &project_id, false, None, cx)),
             cx,
         );
     }

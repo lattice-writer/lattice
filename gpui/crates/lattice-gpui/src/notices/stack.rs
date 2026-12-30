@@ -311,7 +311,10 @@ impl NoticeStack {
     /// the stack holds focus already.
     fn reach(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let window_id = window.window_handle().window_id();
-        if self.shown.is_empty()
+        if !self
+            .shown
+            .iter()
+            .any(|card| card.notice.shows_in(window_id))
             || !self.windows.contains_key(&window_id)
             || self.focus.contains_focused(window, cx)
         {
@@ -344,7 +347,12 @@ impl NoticeStack {
     /// Escape on the focused stack: the front card goes, and with the last
     /// one focus goes back.
     fn dismiss_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(front) = self.shown.first().map(|shown| shown.id) {
+        let window_id = window.window_handle().window_id();
+        let mut here = self
+            .shown
+            .iter()
+            .filter(|card| card.notice.shows_in(window_id));
+        if let Some(front) = here.next().map(|shown| shown.id) {
             self.take_down(front, Takedown::Dismissed, cx);
         }
         if self.shown.is_empty() {
@@ -525,6 +533,12 @@ impl Render for NoticeStack {
             .min(f32::from(window.viewport_size().width) - 32.)
             .max(0.);
         let expanded = self.hovered || self.focused;
+        // Another window's cards are set aside while this one is laid out.
+        let id = window.window_handle().window_id();
+        let elsewhere: Vec<Shown> = self
+            .shown
+            .extract_if(.., |card| !card.notice.shows_in(id))
+            .collect();
         let heights: Vec<f32> = self
             .shown
             .iter()
@@ -585,7 +599,11 @@ impl Render for NoticeStack {
             );
             cards.push((10 - index.min(10), card));
         }
-        for leaving in &self.leaving {
+        for leaving in self
+            .leaving
+            .iter()
+            .filter(|card| card.shown.notice.shows_in(id))
+        {
             animating = true;
             let card = draw(
                 &leaving.shown,
@@ -600,6 +618,9 @@ impl Render for NoticeStack {
             );
             cards.push((10 - leaving.index.min(10), card));
         }
+        self.shown.extend(elsewhere);
+        // Newest first, which is the highest id first.
+        self.shown.sort_by_key(|card| std::cmp::Reverse(card.id));
         // Front cards over back ones; a leaving card where it stood.
         cards.sort_by_key(|(z, _)| *z);
         if animating {

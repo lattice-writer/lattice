@@ -641,7 +641,8 @@ fn allow_shell_escape_enables_unrestricted_write18() {
     assert!(tex_log.contains(" \\write18 enabled."), "{tex_log}");
     assert!(!tex_log.contains("restricted \\write18 enabled."), "{tex_log}");
 
-    project::answer_shell_escape(&root, false).unwrap();
+    let id = project::read_manifest(&root).unwrap().project_id;
+    project::answer_shell_escape(&root, &id, false).unwrap();
     let untrusted = run(true);
     assert!(!untrusted.success, "{}", untrusted.log);
 }

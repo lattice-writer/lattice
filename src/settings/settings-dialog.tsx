@@ -90,6 +90,8 @@ export type SettingsDialogProps = DoctorSettingsProps & {
   onUpdateManifest: (patch: {
     engine?: string | null;
     trusted?: boolean | null;
+    /** The project the switch was shown for, sent with `trusted`. */
+    shownProject?: string;
     stopOnFirstError?: boolean | null;
     spellingWords?: string[] | null;
     grammarIgnores?: GrammarIgnores | null;
@@ -521,9 +523,9 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
             <SwitchField
               data-setting="shell-escape"
               label={t`Allow shell escape`}
-              description={t`Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again.`}
+              description={t`Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project starts with it off.`}
               checked={props.project.manifest.trusted}
-              onChange={(trusted) => props.onUpdateManifest({ trusted })}
+              onChange={(trusted) => props.onUpdateManifest({ trusted, shownProject: props.project?.manifest.projectId })}
             />
             {/* Off, TeX carries on past errors as Overleaf does: every error
                 is listed and the pages that typeset reach the PDF. */}

@@ -11997,8 +11997,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
 #: src/settings/settings-dialog.tsx
-msgid "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again."
-msgstr "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again."
+msgid "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project starts with it off."
+msgstr "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project starts with it off."
 
 #: src/settings/mcp-host-section.tsx
 msgid "Off. Connecting an agent turns it on; until then Lattice listens for no one."

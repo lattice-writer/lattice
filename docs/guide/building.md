@@ -23,8 +23,11 @@ A `latexmkrc` in the project is a script that runs with your builds whichever wa
 
 Turning it on applies only on the computer where you did it.
 Renaming the project folder or moving it on the same disk keeps it on; a copy, a move to another disk and another computer start with it off.
-A project that arrives with it already set, such as one a coauthor sent you, builds with it off and asks once with a notice: **Allow on this Mac** (**Allow on this computer** on Windows and Linux) or **Keep off**, and closing the notice keeps it off.
+A copy of a project you turned it on for is simply off, since the switch writes nothing into the project.
+A project whose file already asks for it, such as one a coauthor sent you with it set in an earlier version of Lattice, builds with it off and asks once with a notice: **Allow on this Mac** (**Allow on this computer** on Windows and Linux) or **Keep off**, and closing the notice keeps it off.
 Nothing inside the project folder can turn it on.
+
+One exception covers the update to this behavior: a project that was already in your recent projects, with the setting on, when you first ran a version that keeps it on your computer stays on without asking.
 
 ### One document with its own engine
 

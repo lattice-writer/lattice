@@ -1,6 +1,11 @@
 //! The two rules: shell escape is let out only for a project the writer
 //! turned it on for on this computer, and nothing in the project folder turns
 //! it from off to on.
+//!
+//! Why a bounded check of single steps also covers several apps and restarts:
+//! every read-modify-write holds one operating system lock and nothing is kept
+//! in memory between them, so any interleaving is one of the orders below. The
+//! lock has a test of its own.
 
 use super::*;
 use crate::project::test_support::Fixture;
@@ -26,7 +31,15 @@ fn use_file(path: PathBuf) {
 }
 
 pub(crate) fn allow_shell_escape(root: &Path) {
-    record(root, &read_manifest_as_written(root).unwrap().project_id, true).unwrap();
+    record(root, &project_id(root), true).unwrap();
+}
+
+fn project_id(root: &Path) -> String {
+    read_manifest_as_written(root).unwrap().project_id
+}
+
+fn hand_over(app: &str, root: &Path) -> Result<(), String> {
+    remember_projects_from_before_update(app, &[root.to_path_buf()])
 }
 
 /// What a folder received from someone else, or changed by a pull, says.
@@ -45,7 +58,11 @@ fn on(root: &Path) -> bool {
 }
 
 fn switch_to(root: &Path, trusted: bool) {
-    let settings = ManifestSettings { trusted: Some(trusted), ..ManifestSettings::default() };
+    let settings = ManifestSettings {
+        trusted: Some(trusted),
+        shown_project: Some(project_id(root)),
+        ..ManifestSettings::default()
+    };
     assert_eq!(update_manifest_settings(root, settings).unwrap().trusted, trusted);
 }
 
@@ -71,9 +88,12 @@ enum Event {
     Rename,
     OtherProject,
     ListedAsRecent,
+    /// Allow, arriving for the project that was in the folder before.
+    LateAnswer,
+    LoseAnswers,
 }
 
-const EVENTS: [Event; 8] = [
+const EVENTS: [Event; 10] = [
     Event::Read,
     Event::SwitchOn,
     Event::SwitchOff,
@@ -82,6 +102,8 @@ const EVENTS: [Event; 8] = [
     Event::Rename,
     Event::OtherProject,
     Event::ListedAsRecent,
+    Event::LateAnswer,
+    Event::LoseAnswers,
 ];
 
 /// What the rules say, kept apart from how the code stores it: an answer per
@@ -118,8 +140,14 @@ impl Rules {
             Event::OtherProject => self.project = 1 - self.project,
             Event::ListedAsRecent => {
                 if !std::mem::replace(&mut self.listed, true) {
-                    self.waiting = true;
+                    self.waiting = self.file_on;
                 }
+            }
+            Event::LateAnswer => {}
+            // The handover stays spent.
+            Event::LoseAnswers => {
+                self.answers = [None, None];
+                self.waiting = false;
             }
         }
     }
@@ -131,7 +159,7 @@ fn set_project_id(root: &Path, id: &str) {
     fs::write(root.join(".research/project.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
 }
 
-/// Bounded check: every order of up to four of the eight events on one
+/// Bounded check: every order of up to four of the ten events on one
 /// folder, then a read of it and of a fresh copy of it.
 #[test]
 fn every_order_of_up_to_four_events_follows_the_rules() {
@@ -150,7 +178,7 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
         }
         from = to;
     }
-    assert_eq!(sequences.len(), 1 + 8 + 64 + 512 + 4096);
+    assert_eq!(sequences.len(), 1 + 10 + 100 + 1000 + 10000);
 
     for (number, sequence) in sequences.iter().enumerate() {
         let scratch = fixture.parent.join(number.to_string());
@@ -181,9 +209,13 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
                 Event::OtherProject => {
                     set_project_id(&root, if rules.project == 0 { "second" } else { "first" })
                 }
-                Event::ListedAsRecent => {
-                    remember_projects_from_before_update("native", std::slice::from_ref(&root))
-                        .unwrap()
+                Event::ListedAsRecent => hand_over("native", &root).unwrap(),
+                Event::LateAnswer => {
+                    let other = if rules.project == 0 { "second" } else { "first" };
+                    assert!(answer_shell_escape(&root, other, true).is_err(), "{sequence:?}");
+                }
+                Event::LoseAnswers => {
+                    let _ = fs::remove_file(super::file().unwrap());
                 }
             }
             rules.apply(*event);
@@ -211,16 +243,16 @@ fn a_received_project_asks_once_and_keeping_it_off_leaves_its_file() {
     file_says_on(root);
     assert!(!on(root));
     assert!(shell_escape_question(root));
-    assert!(!answer_shell_escape(root, false).unwrap().trusted);
+    assert!(!answer_shell_escape(root, &project_id(root), false).unwrap().trusted);
     assert!(!shell_escape_question(root));
     assert!(file_says(root));
 
-    assert!(answer_shell_escape(root, true).unwrap().trusted);
+    assert!(answer_shell_escape(root, &project_id(root), true).unwrap().trusted);
     assert!(on(root));
 }
 
 #[test]
-fn a_copy_left_where_a_renamed_project_was_asks_again() {
+fn a_copy_left_where_a_renamed_project_was_starts_off() {
     let fixture = scene("shell-escape-moved");
     let root = &fixture.root;
     switch_to(root, true);
@@ -229,6 +261,7 @@ fn a_copy_left_where_a_renamed_project_was_asks_again() {
     assert!(on(&renamed));
     copy(&renamed, root);
     assert!(!on(root));
+    assert!(!shell_escape_question(root));
     assert!(on(&renamed));
 }
 
@@ -255,9 +288,14 @@ fn an_unreadable_file_keeps_everything_off_and_is_not_written_over() {
     file_says_on(root);
     assert!(!on(root));
     assert!(!shell_escape_question(root));
-    assert!(answer_shell_escape(root, true).is_err());
+    assert!(answer_shell_escape(root, &project_id(root), true).is_err());
     assert!(remember_projects_from_before_update("native", &[]).is_err());
     assert_eq!(fs::read(&file).unwrap(), b"{ not json");
+    // That handover failed and is spent: a later list is not the one from before.
+    fs::remove_file(&file).unwrap();
+    hand_over("native", root).unwrap();
+    assert!(!on(root));
+    assert!(shell_escape_question(root));
 }
 
 #[test]
@@ -271,4 +309,105 @@ fn only_each_apps_first_list_of_recent_projects_counts() {
     remember_projects_from_before_update("classic", std::slice::from_ref(root)).unwrap();
     assert!(!shell_escape_question(root));
     assert!(on(root));
+}
+
+#[test]
+fn an_answer_about_the_project_that_was_in_the_folder_is_refused() {
+    let fixture = scene("shell-escape-replaced-id");
+    let root = &fixture.root;
+    let shown = project_id(root);
+    set_project_id(root, "another");
+    file_says_on(root);
+    assert!(answer_shell_escape(root, &shown, true).is_err());
+    let settings = ManifestSettings {
+        trusted: Some(true),
+        shown_project: Some(shown),
+        ..ManifestSettings::default()
+    };
+    assert!(update_manifest_settings(root, settings).is_err());
+    assert!(!on(root));
+}
+
+#[test]
+fn answering_one_folder_keeps_the_other_folders_answer() {
+    let fixture = scene("shell-escape-overlap");
+    let root = &fixture.root;
+    let other = fixture.parent.join("other");
+    copy(root, &other);
+    switch_to(root, true);
+    switch_to(&other, false);
+    let renamed = fixture.parent.join("renamed");
+    fs::rename(root, &renamed).unwrap();
+    fs::rename(&other, root).unwrap();
+    switch_to(root, true);
+    assert!(on(&renamed));
+}
+
+#[test]
+fn a_listing_from_both_apps_is_spent_by_one_look() {
+    let fixture = scene("shell-escape-two-apps");
+    let root = &fixture.root;
+    file_says_on(root);
+    hand_over("native", root).unwrap();
+    hand_over("classic", root).unwrap();
+    assert!(on(root));
+    set_project_id(root, "another");
+    assert!(!on(root));
+    assert!(shell_escape_question(root));
+}
+
+#[test]
+fn every_change_to_the_answers_takes_the_operating_systems_lock() {
+    let fixture = scene("shell-escape-lock");
+    let root = &fixture.root;
+    file_says_on(root);
+    let lock = super::file().unwrap().with_extension("lock");
+    let handover = begin_handover("native", vec![root.clone()]).unwrap().unwrap();
+    let another_process = File::options().write(true).open(&lock).unwrap();
+    assert!(another_process.try_lock().is_err());
+    handover.finish().unwrap();
+    another_process.try_lock().unwrap();
+    another_process.unlock().unwrap();
+    // With the lock out of reach nothing is read as allowed or written.
+    fs::remove_file(&lock).unwrap();
+    fs::create_dir(&lock).unwrap();
+    assert!(!on(root));
+    assert!(answer_shell_escape(root, &project_id(root), true).is_err());
+    assert!(hand_over("classic", root).is_err());
+}
+
+/// Turning it off is this computer's answer first, so a project file that
+/// cannot be written does not keep it on; turning it on writes no file.
+#[cfg(unix)]
+#[test]
+fn a_read_only_project_file_cannot_keep_shell_escape_on() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = scene("shell-escape-read-only");
+    let root = &fixture.root;
+    file_says_on(root);
+    let folder = root.join(".research");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+    switch_to(root, true);
+    let off = ManifestSettings { trusted: Some(false), ..ManifestSettings::default() };
+    let result = update_manifest_settings(root, off);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(result.is_err());
+    assert!(!on(root));
+}
+
+/// A listing that cannot be marked spent could be spent again, on whatever
+/// the file says by then, so it allows nothing.
+#[cfg(unix)]
+#[test]
+fn a_listing_that_cannot_be_saved_allows_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = scene("shell-escape-unsaved");
+    let root = &fixture.root;
+    file_says_on(root);
+    hand_over("native", root).unwrap();
+    let support = super::file().unwrap().parent().unwrap().to_path_buf();
+    fs::set_permissions(&support, fs::Permissions::from_mode(0o500)).unwrap();
+    let allowed = on(root);
+    fs::set_permissions(&support, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(!allowed);
 }

@@ -502,6 +502,7 @@ from someone else cannot bring the permission with it.
 An answer holds for a `projectId` together with the folder's path or file identity, and `read_manifest` puts it in the manifest's `trusted`, which is what builds and figure converters read.
 `write_manifest` keeps the file's own `trusted`; only the Allow shell escape switch changes it, and only to take the request back when turned off.
 On its first launch each app hands lattice-core its recent projects, whose setting stays the writer's own without a question.
+That handover happens once, marked by a `shell-escape-handover-<app>` file beside the answers, and every change to the answers holds an operating system lock on `shell-escape.lock`, which the apps and processes share.
 
 Two gitignore files are written at project creation (`project/create.rs`):
 `.research/.gitignore` contains `history/ sessions/ checkpoints/ cache/ review/ build/`

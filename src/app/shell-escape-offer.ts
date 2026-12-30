@@ -12,17 +12,14 @@ export const SHELL_ESCAPE_QUESTION = "shell-escape-question";
  */
 export function offerShellEscape(
   snapshot: ProjectSnapshot,
-  ownsProject: () => boolean,
+  isShown: () => boolean,
   allowed: (manifest: ProjectManifest) => void,
 ) {
   dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
   if (!snapshot.asksShellEscape) return;
   void import("./shell-escape-question")
     .then(({ askShellEscape }) => {
-      if (!ownsProject()) return;
-      askShellEscape(snapshot, (manifest) => {
-        if (ownsProject()) allowed(manifest);
-      });
+      if (isShown()) askShellEscape(snapshot, allowed);
     })
     .catch((reason: unknown) => showError(toMessage(reason)));
 }

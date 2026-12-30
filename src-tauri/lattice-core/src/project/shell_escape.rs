@@ -11,15 +11,12 @@
 //! file identity: a rename or a move on one disk keeps it, a copy elsewhere,
 //! another disk or another computer asks again.
 
-use super::manifest_file::{
-    read_manifest, read_manifest_as_written, write_manifest_without_request,
-};
+use super::manifest_file::{read_manifest, read_manifest_as_written};
 use crate::models::ProjectManifest;
 use serde::{Deserialize, Serialize};
-use std::fs;
+use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const ANSWERS: &str = "shell-escape.json";
 
@@ -27,11 +24,10 @@ const ANSWERS: &str = "shell-escape.json";
 #[serde(rename_all = "camelCase", default)]
 struct Answers {
     projects: Vec<Answer>,
-    /// Recent projects from before answers were kept, none opened since. The
-    /// first read of one takes what its file says as the writer's own.
+    /// Recent projects from before answers were kept, whose files asked for
+    /// shell escape then, none opened since. The first read of one that still
+    /// asks takes that as the writer's own setting.
     from_before: Vec<Folder>,
-    /// The apps that have handed over their recent projects, once each.
-    listed_by: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
@@ -80,8 +76,12 @@ impl Answers {
             })
     }
 
+    /// Replaces only the answer [`Self::find`] would give: another folder of
+    /// the same project that once sat at this path keeps its own.
     fn record(&mut self, folder: &Folder, project_id: &str, allowed: bool) {
-        self.projects.retain(|answer| !folder.holds(answer, project_id));
+        if let Some(index) = self.find(folder, project_id) {
+            self.projects.remove(index);
+        }
         self.projects.push(Answer {
             project_id: project_id.to_string(),
             path: folder.path.clone(),
@@ -90,21 +90,26 @@ impl Answers {
         });
     }
 
-    /// What is answered for the project in `folder`, and whether looking
-    /// changed what is stored: the first look at a project from before takes
-    /// its file's word, and a renamed folder's answer follows it.
-    fn look(&mut self, folder: &Folder, manifest: &ProjectManifest) -> (Option<bool>, bool) {
-        let mut changed = false;
-        if let Some(at) = self.from_before.iter().position(|listed| listed.path == folder.path) {
-            // Not another folder put in its place since it was listed.
-            let same = self.from_before.remove(at).identity == folder.identity;
-            changed = true;
-            if same && manifest.trusted && self.find(folder, &manifest.project_id).is_none() {
-                self.record(folder, &manifest.project_id, true);
-            }
+    /// What is answered for the project in `folder`: the first look at a
+    /// project from before takes its file's word, and a renamed folder's
+    /// answer follows it.
+    fn look(&mut self, folder: &Folder, manifest: &ProjectManifest) -> Look {
+        // Not another folder put in its place since it was listed.
+        let listed = self
+            .from_before
+            .iter()
+            .any(|listed| listed.path == folder.path && listed.identity == folder.identity);
+        let before = self.from_before.len();
+        // Both apps may have listed it: one look spends every listing.
+        self.from_before.retain(|listed| listed.path != folder.path);
+        let mut changed = self.from_before.len() != before;
+        let granted =
+            listed && manifest.trusted && self.find(folder, &manifest.project_id).is_none();
+        if granted {
+            self.record(folder, &manifest.project_id, true);
         }
         let Some(index) = self.find(folder, &manifest.project_id) else {
-            return (None, changed);
+            return Look { answer: None, changed, granted };
         };
         let answer = &mut self.projects[index];
         if answer.path != folder.path || answer.identity != folder.identity {
@@ -112,8 +117,16 @@ impl Answers {
             answer.identity = folder.identity;
             changed = true;
         }
-        (Some(answer.allowed), changed)
+        Look { answer: Some(answer.allowed), changed, granted }
     }
+}
+
+struct Look {
+    answer: Option<bool>,
+    /// What is stored changed and wants saving.
+    changed: bool,
+    /// The answer was made by this look, from a listing.
+    granted: bool,
 }
 
 #[cfg(not(test))]
@@ -126,10 +139,22 @@ fn file() -> Option<PathBuf> {
     Some(tests::file())
 }
 
-/// One read-modify-write of the file at a time.
-fn locked() -> MutexGuard<'static, ()> {
-    static WRITES: Mutex<()> = Mutex::new(());
-    WRITES.lock().unwrap_or_else(PoisonError::into_inner)
+/// One read-modify-write of the file at a time, across every app and process
+/// that shares it. The lock is on a file of its own: saving replaces the data
+/// file, and a lock on that would go with it.
+fn locked(file: &Path) -> Result<File, String> {
+    let failed = |error: std::io::Error| format!("Could not lock {}: {error}", file.display());
+    if let Some(directory) = file.parent() {
+        fs::create_dir_all(directory).map_err(failed)?;
+    }
+    let lock = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(file.with_extension("lock"))
+        .map_err(failed)?;
+    lock.lock().map_err(failed)?;
+    Ok(lock)
 }
 
 /// An unreadable file is an error rather than empty, so that it is never
@@ -146,9 +171,6 @@ fn load(file: &Path) -> Result<Answers, String> {
 }
 
 fn save(file: &Path, answers: &Answers) -> Result<(), String> {
-    if let Some(directory) = file.parent() {
-        fs::create_dir_all(directory).map_err(|error| error.to_string())?;
-    }
     let temporary = file.with_file_name(crate::util::atomic_write_temporary(file.as_os_str()));
     let bytes = serde_json::to_vec_pretty(answers).map_err(|error| error.to_string())?;
     fs::write(&temporary, bytes).map_err(|error| error.to_string())?;
@@ -158,16 +180,20 @@ fn save(file: &Path, answers: &Answers) -> Result<(), String> {
 fn answered(root: &Path, manifest: &ProjectManifest) -> Result<Option<bool>, String> {
     let Some(file) = file() else { return Ok(None) };
     let folder = Folder::at(root);
-    let _lock = locked();
+    let _lock = locked(&file)?;
     let mut answers = load(&file)?;
-    let (answer, changed) = answers.look(&folder, manifest);
-    if changed {
-        // The answer holds for this read even if it cannot be stored.
+    let look = answers.look(&folder, manifest);
+    if look.changed {
         if let Err(error) = save(&file, &answers) {
             log::warn!("could not update {ANSWERS}: {error}");
+            // A listing not yet spent on disk allows nothing: it could be
+            // spent again, on whatever the file says by then.
+            if look.granted {
+                return Ok(None);
+            }
         }
     }
-    Ok(answer)
+    Ok(look.answer)
 }
 
 /// Whether the project at `root`, whose file reads as `manifest`, may use
@@ -176,24 +202,26 @@ pub(super) fn allowed(root: &Path, manifest: &ProjectManifest) -> bool {
     answered(root, manifest).is_ok_and(|answer| answer == Some(true))
 }
 
-fn record(root: &Path, project_id: &str, allow: bool) -> Result<(), String> {
+/// Keep the writer's answer for the project they were shown. The caller has
+/// checked that `project_id` is that one.
+pub(super) fn record(root: &Path, project_id: &str, allow: bool) -> Result<(), String> {
     let file = file().ok_or("Lattice can't find its Application Support folder.")?;
     let folder = Folder::at(root);
-    let _lock = locked();
+    let _lock = locked(&file)?;
     let mut answers = load(&file)?;
     answers.from_before.retain(|listed| listed.path != folder.path);
     answers.record(&folder, project_id, allow);
     save(&file, &answers)
 }
 
-/// The writer's own switch: remember it here, and on turning it off also
-/// withdraw the project file's request, which other computers read.
-pub(super) fn switch(root: &Path, on: bool) -> Result<(), String> {
-    record(root, &read_manifest_as_written(root)?.project_id, on)?;
-    if !on {
-        write_manifest_without_request(root)?;
+/// An answer given about one project is not for another that has since taken
+/// its folder.
+pub(super) fn still_shown(manifest: &ProjectManifest, shown_project: &str) -> Result<(), String> {
+    if manifest.project_id == shown_project {
+        Ok(())
+    } else {
+        Err("This folder now holds a different project. Open it again to choose.".to_string())
     }
-    Ok(())
 }
 
 /// Whether to ask the writer: the project's file says shell escape is on and
@@ -204,27 +232,65 @@ pub fn shell_escape_question(root: &Path) -> bool {
     })
 }
 
-/// The writer's answer to [`shell_escape_question`]. Keeping it off leaves
-/// the project's file as it was.
-pub fn answer_shell_escape(root: &Path, allow: bool) -> Result<ProjectManifest, String> {
-    record(root, &read_manifest_as_written(root)?.project_id, allow)?;
+/// The writer's answer to [`shell_escape_question`], about the project whose
+/// id they were shown. Keeping it off leaves the project's file as it was.
+pub fn answer_shell_escape(
+    root: &Path, shown_project: &str, allow: bool,
+) -> Result<ProjectManifest, String> {
+    still_shown(&read_manifest_as_written(root)?, shown_project)?;
+    record(root, shown_project, allow)?;
     read_manifest(root)
+}
+
+/// The recent projects of an app's first run of a version that keeps these
+/// answers, taken but not yet looked at. It holds the answers' lock, so
+/// nothing is read for any project before [`Handover::finish`].
+#[must_use]
+pub struct Handover {
+    file: PathBuf,
+    _lock: File,
+    roots: Vec<PathBuf>,
+}
+
+impl Handover {
+    /// Reads each folder, which may be slow (an offline network drive).
+    pub fn finish(self) -> Result<(), String> {
+        // One whose file does not ask now has nothing to keep: a request that
+        // arrives later is someone else's.
+        let listed: Vec<Folder> = self
+            .roots
+            .iter()
+            .filter(|root| read_manifest_as_written(root).is_ok_and(|manifest| manifest.trusted))
+            .map(|root| Folder::at(root))
+            .collect();
+        let mut answers = load(&self.file)?;
+        answers.from_before.extend(listed);
+        save(&self.file, &answers)
+    }
+}
+
+/// `None` once `app` has handed over before. The mark is a file of its own,
+/// made before anything else, so that neither a failed save nor a deleted
+/// answers file lets a later, longer list pass for the one from before.
+pub fn begin_handover(app: &str, roots: Vec<PathBuf>) -> Result<Option<Handover>, String> {
+    let Some(file) = file() else { return Ok(None) };
+    let lock = locked(&file)?;
+    let mark = file.with_file_name(format!("shell-escape-handover-{app}"));
+    match File::options().write(true).create_new(true).open(&mark) {
+        Ok(_) => Ok(Some(Handover { file, _lock: lock, roots })),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(None),
+        Err(error) => Err(format!("Could not create {}: {error}", mark.display())),
+    }
 }
 
 /// Hand over the recent projects `app` had when it first ran a version that
 /// keeps these answers: their shell escape was the writer's own setting, and
 /// stays on without a question. Only the first call of each app counts.
 pub fn remember_projects_from_before_update(app: &str, roots: &[PathBuf]) -> Result<(), String> {
-    let Some(file) = file() else { return Ok(()) };
-    let folders: Vec<Folder> = roots.iter().map(|root| Folder::at(root)).collect();
-    let _lock = locked();
-    let mut answers = load(&file)?;
-    if answers.listed_by.iter().any(|listed| listed == app) {
-        return Ok(());
+    match begin_handover(app, roots.to_vec())? {
+        Some(handover) => handover.finish(),
+        None => Ok(()),
     }
-    answers.listed_by.push(app.to_string());
-    answers.from_before.extend(folders);
-    save(&file, &answers)
 }
 
 #[cfg(test)]

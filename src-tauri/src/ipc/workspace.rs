@@ -108,7 +108,8 @@ pub async fn initial_project(
         let remembered = run_blocking("Recent project handover", move || {
             project::remember_projects_from_before_update(app_identity::identifier(), &recent)
         });
-        // Failing only means those projects are asked about once.
+        // A failed handover is not tried again, since a later list is not the
+        // one from before: those projects are asked about once.
         if let Err(error) = remembered.await {
             log::warn!("{error}");
         }
@@ -268,11 +269,13 @@ pub async fn update_project_manifest(
     state: State<'_, AppState>, window: Window, engine: Option<String>, keep_engine: Option<bool>,
     trusted: Option<bool>, stop_on_first_error: Option<bool>, word_budget: Option<u32>,
     page_budget: Option<u32>, clear_word_budget: Option<bool>, clear_page_budget: Option<bool>,
+    shown_project: Option<String>,
 ) -> Result<ProjectManifest, String> {
     let settings = project::ManifestSettings {
         engine,
         keep_engine,
         trusted,
+        shown_project,
         stop_on_first_error,
         word_budget: if clear_word_budget.unwrap_or(false) {
             Some(None)
@@ -295,11 +298,14 @@ pub async fn update_project_manifest(
 /// The writer's answer to the question an opening project asked.
 #[tauri::command]
 pub async fn answer_shell_escape(
-    state: State<'_, AppState>, window: Window, project_root: String, allow: bool,
+    state: State<'_, AppState>, window: Window, project_root: String, project_id: String,
+    allow: bool,
 ) -> Result<ProjectManifest, String> {
     let root = pinned_root(&state, &window, &project_root, "shell escape could be allowed")?;
-    run_blocking("Project settings update", move || project::answer_shell_escape(&root, allow))
-        .await
+    run_blocking("Project settings update", move || {
+        project::answer_shell_escape(&root, &project_id, allow)
+    })
+    .await
 }
 
 /// Set as main document: the .tex file builds compile from now on.

@@ -204,9 +204,11 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     setProject(snapshot);
     const ownsProject = captureProjectScope();
     rememberProject(snapshot);
-    offerShellEscape(snapshot, ownsProject, (manifest) => {
-      setProject((current) => current && { ...current, manifest });
-      void depsRef.current.build.runBuild(true, { requested: true });
+    // By folder, not by switch count: the notice outlives a switch that fails.
+    const isShown = () => projectRef.current?.root === snapshot.root;
+    offerShellEscape(snapshot, isShown, (manifest) => {
+      setProject((current) => current?.root === snapshot.root ? { ...current, manifest } : current);
+      if (isShown()) void depsRef.current.build.runBuild(true, { requested: true });
     });
     setProjectMenuOpen(false);
     depsRef.current.resetProjectUi();

@@ -26,8 +26,11 @@ pub fn write_manifest(root: &Path, manifest: &ProjectManifest) -> Result<(), Str
     write_pretty_json(&root.join(MANIFEST_PATH), &written)
 }
 
-pub(super) fn write_manifest_without_request(root: &Path) -> Result<(), String> {
-    let mut manifest = read_manifest_as_written(root)?;
-    manifest.trusted = false;
-    write_pretty_json(&root.join(MANIFEST_PATH), &manifest)
+/// [`write_manifest`] that also withdraws the file's request, which other
+/// computers read.
+pub(super) fn write_manifest_without_request(
+    root: &Path, manifest: &ProjectManifest,
+) -> Result<(), String> {
+    let written = ProjectManifest { trusted: false, ..manifest.clone() };
+    write_pretty_json(&root.join(MANIFEST_PATH), &written)
 }

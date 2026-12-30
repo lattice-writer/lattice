@@ -75,6 +75,7 @@ impl Shell {
             super::menus::follow_front(cx);
         }
         self.drop_conflict_notice(cx);
+        self.drop_shell_escape_question(cx);
         self.close_review_sheet(cx);
         self.references = Default::default();
         self.sheets.project_changed();
@@ -167,7 +168,7 @@ impl Shell {
         self.file_tree
             .update(cx, |tree, cx| tree.set_project(project.clone(), cx));
         self.set_window_title(window, cx);
-        self.ask_shell_escape(root.clone(), cx);
+        self.ask_shell_escape(root.clone(), window, cx);
         let restored = self.restore_layout(&root, main.as_deref(), window, cx);
         if terminal_moved {
             self.terminal_follows_layout(window, cx);

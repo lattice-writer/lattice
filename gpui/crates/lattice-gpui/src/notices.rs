@@ -101,6 +101,8 @@ pub struct Notice {
     /// Run when the card goes, however it goes: what stands elsewhere with
     /// it goes too.
     on_leave: Option<Dismissed>,
+    /// The one window that draws it; `None` for every window with the stack.
+    window: Option<WindowId>,
 }
 
 impl Notice {
@@ -117,6 +119,7 @@ impl Notice {
             copy: None,
             on_dismiss: None,
             on_leave: None,
+            window: None,
         }
     }
 
@@ -185,6 +188,16 @@ impl Notice {
     pub fn on_leave(mut self, on_leave: impl Fn(&mut App) + 'static) -> Self {
         self.on_leave = Some(Rc::new(on_leave));
         self
+    }
+
+    /// Draws in `window` only: a question about what that window shows.
+    pub fn only_in(mut self, window: WindowId) -> Self {
+        self.window = Some(window);
+        self
+    }
+
+    fn shows_in(&self, window: WindowId) -> bool {
+        self.window.is_none_or(|own| own == window)
     }
 
     fn is_running(&self) -> bool {

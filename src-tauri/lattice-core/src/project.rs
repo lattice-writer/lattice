@@ -201,7 +201,8 @@ pub use search::{ReplacePreview, ReplaceResult, TodoHit};
 #[cfg(test)]
 pub(crate) use shell_escape::tests::allow_shell_escape;
 pub use shell_escape::{
-    answer_shell_escape, remember_projects_from_before_update, shell_escape_question,
+    answer_shell_escape, begin_handover, remember_projects_from_before_update,
+    shell_escape_question, Handover,
 };
 pub(crate) use symbols::remove_citation_usages;
 pub use symbols::{

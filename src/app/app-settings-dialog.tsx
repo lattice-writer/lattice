@@ -110,11 +110,22 @@ export const AppSettingsDialog = memo(function AppSettingsDialog({
         livePreview={livePreview}
         onUpdateManifest={(patch) => showingErrors(async () => {
           const { grammarIgnores } = patch;
-          const manifest = patch.spellingWords != null
-            ? await invoke<ProjectManifest>("set_project_spelling_words", { words: patch.spellingWords })
-            : grammarIgnores
-              ? await invoke<ProjectManifest>("set_project_grammar_ignores", grammarIgnores)
-              : await invoke<ProjectManifest>("update_project_manifest", patch);
+          let manifest: ProjectManifest;
+          try {
+            manifest = patch.spellingWords != null
+              ? await invoke<ProjectManifest>("set_project_spelling_words", { words: patch.spellingWords })
+              : grammarIgnores
+                ? await invoke<ProjectManifest>("set_project_grammar_ignores", grammarIgnores)
+                : await invoke<ProjectManifest>("update_project_manifest", patch);
+          } catch (error) {
+            // Turning shell escape off can hold while the project file cannot
+            // be written, so the switch shows what the app now reads.
+            if (patch.trusted != null) {
+              const current = await invoke<ProjectSnapshot>("refresh_project");
+              setProject((shown) => shown?.root === current.root ? { ...shown, manifest: current.manifest } : shown);
+            }
+            throw error;
+          }
           // Setting the switch answers the question a notice may still be asking.
           if (patch.trusted != null) dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
           setProject((current) => current ? { ...current, manifest } : current);

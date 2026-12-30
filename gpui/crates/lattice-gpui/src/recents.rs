@@ -132,11 +132,19 @@ impl RecentProjects {
             .iter()
             .map(|recent| recent.path.clone())
             .collect();
-        if let Err(error) = lattice_core::project::remember_projects_from_before_update(
-            crate::flavor::current().name,
-            &paths,
-        ) {
-            log::warn!("{error}");
+        match lattice_core::project::begin_handover(crate::flavor::current().name, paths) {
+            // Off the main thread: reading a folder on an offline drive can
+            // hang. A project opened meanwhile waits for it.
+            Ok(Some(handover)) => cx
+                .background_executor()
+                .spawn(async move {
+                    if let Err(error) = handover.finish() {
+                        log::warn!("{error}");
+                    }
+                })
+                .detach(),
+            Ok(None) => {}
+            Err(error) => log::warn!("{error}"),
         }
     }
 

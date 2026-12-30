@@ -4,6 +4,7 @@
 //! rules and sentences the project ignores.
 
 use super::manifest::{read_manifest, write_manifest};
+use super::manifest_file::{read_manifest_as_written, write_manifest_without_request};
 use super::paths::{safe_path, stays_inside};
 use crate::models::{ProjectDeadline, ProjectManifest, SubmissionItem};
 use std::path::Path;
@@ -15,6 +16,9 @@ pub struct ManifestSettings {
     pub engine: Option<String>,
     pub keep_engine: Option<bool>,
     pub trusted: Option<bool>,
+    /// The project id the switch was shown for, which turning it on must
+    /// still find in the folder.
+    pub shown_project: Option<String>,
     pub stop_on_first_error: Option<bool>,
     pub word_budget: Option<Option<u32>>,
     pub page_budget: Option<Option<u32>>,
@@ -24,6 +28,16 @@ pub fn update_manifest_settings(
     root: &Path, settings: ManifestSettings,
 ) -> Result<ProjectManifest, String> {
     let mut manifest = read_manifest(root)?;
+    if let (Some(true), Some(shown)) = (settings.trusted, &settings.shown_project) {
+        super::shell_escape::still_shown(&manifest, shown)?;
+    }
+    // The switch alone is this computer's answer, not a change to the file.
+    let only_switch = settings.trusted.is_some()
+        && settings.engine.is_none()
+        && settings.keep_engine.is_none()
+        && settings.stop_on_first_error.is_none()
+        && settings.word_budget.is_none()
+        && settings.page_budget.is_none();
     if let Some(engine) = settings.engine {
         let normalized = engine.trim().to_ascii_lowercase();
         if !matches!(normalized.as_str(), "pdf" | "xelatex" | "lualatex") {
@@ -36,10 +50,16 @@ pub fn update_manifest_settings(
         settings.stop_on_first_error.unwrap_or(manifest.stop_on_first_error);
     manifest.word_budget = settings.word_budget.unwrap_or(manifest.word_budget);
     manifest.page_budget = settings.page_budget.unwrap_or(manifest.page_budget);
-    write_manifest(root, &manifest)?;
+    // Before the file, which may be read-only: turning it off must hold.
     if let Some(on) = settings.trusted {
-        super::shell_escape::switch(root, on)?;
+        super::shell_escape::record(root, &manifest.project_id, on)?;
         manifest.trusted = on;
+    }
+    if settings.trusted == Some(false) && (!only_switch || read_manifest_as_written(root)?.trusted)
+    {
+        write_manifest_without_request(root, &manifest)?;
+    } else if !only_switch {
+        write_manifest(root, &manifest)?;
     }
     Ok(manifest)
 }

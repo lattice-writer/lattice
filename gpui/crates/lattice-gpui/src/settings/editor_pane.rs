@@ -45,10 +45,12 @@ pub(super) fn row(dialog: &SettingsDialog, row: Row, width: PageWidth, cx: &App)
 /// Change the project's build settings, through lattice-core's manifest.
 fn update_manifest(project: &Entity<Project>, settings: ManifestSettings, cx: &mut App) {
     let root = project.read(cx).root().to_path_buf();
-    match project::update_manifest_settings(&root, settings) {
-        Ok(_) => project.update(cx, |project, cx| project.reload_manifest(cx)),
-        Err(error) => crate::notices::error(t!("Could not save the setting"), error, cx),
+    if let Err(error) = project::update_manifest_settings(&root, settings) {
+        crate::notices::error(t!("Could not save the setting"), error, cx);
     }
+    // Also after a failure: turning shell escape off can hold while the
+    // project file cannot be written.
+    project.update(cx, |project, cx| project.reload_manifest(cx));
 }
 
 pub fn render(
@@ -311,15 +313,18 @@ fn builds(
             },
         );
         let trusted_project = project.clone();
+        let shown_project = manifest.project_id.clone();
         let shell_escape =
             controls::switch("shell-escape", manifest.trusted, false, move |on, _, cx| {
                 // Setting the switch answers the question a notice may still be asking.
                 let root = trusted_project.read(cx).root().to_path_buf();
-                crate::notices::dismiss(&crate::shell::shell_escape::question_key(&root), cx);
+                let asked = crate::shell::shell_escape::question_prefix(&root);
+                crate::notices::dismiss_prefixed(&asked, cx);
                 update_manifest(
                     &trusted_project,
                     ManifestSettings {
                         trusted: Some(on),
+                        shown_project: Some(shown_project.clone()),
                         ..ManifestSettings::default()
                     },
                     cx,
@@ -354,7 +359,7 @@ fn builds(
         rows.push(row(
             dialog,
             Row::new("shell-escape", t!("Allow shell escape"))
-                .description(t!("Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project asks again."), cx)
+                .description(t!("Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command. This applies only on this computer; a copy of the project starts with it off."), cx)
                 .control(shell_escape)
                 .wrap(Wrap::Never),
             width,
