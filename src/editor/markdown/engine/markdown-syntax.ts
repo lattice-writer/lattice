@@ -336,14 +336,18 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     inlineMath(node, parent, state, info) {
       const source = styleOf(node)?.source;
       const written = literal && source ? source : stock.inlineMath!(node, parent, state, info);
-      // Dollars that touch the formula before make one run, which closes neither: `$ab$$cd$` reads back as the
-      // single formula `ab$$cd`. `\(…\)` keeps both and adds no text. TeX holding its own `\)` would end that
-      // early, so it is set off by a space instead.
+      // Two neighbours stop `$…$` reading back as this formula. The dollars of a formula before it make one run,
+      // which closes neither (`$ab$$cd$` is the single formula `ab$$cd`), and a digit after it makes it a price
+      // (`$ab$3`, see demoteCurrencyMath). `\(…\)` reads back in both places and adds no text. TeX holding its
+      // own `\)` would end that early, so it is set off from the formula by a space, and from the digit by `$$…$$`.
       const siblings = (parent as Parent | undefined)?.children as readonly unknown[] | undefined;
       const previous = siblings?.[siblings.indexOf(node) - 1] as { type: string } | undefined;
-      if (previous?.type !== "inlineMath" || info.before !== "$" || !written.startsWith("$")) return written;
+      const afterFormula = previous?.type === "inlineMath" && info.before === "$";
+      const beforeDigit = /^\d/.test(info.after) && !written.startsWith("$$");
+      if (!written.startsWith("$") || (!afterFormula && !beforeDigit)) return written;
       const tex = (node as unknown as { value: string }).value;
-      return /(?<!\\)(?:\\\\)*\\\)/.test(tex) ? ` ${written}` : `\\(${tex}\\)`;
+      if (!/(?<!\\)(?:\\\\)*\\\)/.test(tex)) return `\\(${tex}\\)`;
+      return `${afterFormula ? " " : ""}${beforeDigit ? `$${written}$` : written}`;
     },
     math(node, parent, state, info) {
       const source = styleOf(node)?.source;

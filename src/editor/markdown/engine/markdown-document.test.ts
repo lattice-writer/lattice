@@ -429,18 +429,52 @@ describe("formulas left touching by a deletion", () => {
     ["$$ab$$ and $cd$\n", "$$ab$$\\(cd\\)\n"],
     ["\\(ab\\) and $cd$\n", "\\(ab\\)$cd$\n"],
     ["$ab$ and $\\text{\\(x\\)}$\n", "$ab$ $\\text{\\(x\\)}$\n"],
+    ["$ab$ and 3\n", "\\(ab\\)3\n"],
+    ["$$ab$$ and 3\n", "$$ab$$3\n"],
+    ["$ab$ and $cd$ and 3\n", "$ab$\\(cd\\)3\n"],
+    ["$\\text{\\(x\\)}$ and 3\n", "$$\\text{\\(x\\)}$$3\n"],
+    ["$ab$ and $\\text{\\(x\\)}$ and 3\n", "$ab$ $$\\text{\\(x\\)}$$3\n"],
   ])("reads back the same formulas after the words between go: %j", (text, expected) => {
+    // Intent: a deletion leaves each formula's TeX intact on reopening and adds no words.
     const { doc, baseline } = open(text);
     const transform = new Transform(doc);
     const between: [number, number][] = [];
     doc.child(0).forEach((node, offset) => {
-      if (node.isText) between.push([offset + 1, offset + 1 + node.nodeSize]);
+      if (node.isText) between.push([offset + 1, offset + 1 + " and ".length]);
     });
     for (const [from, to] of between.reverse()) transform.delete(from, to);
     const written = serializeMarkdown(transform.doc, baseline);
     expect(written.text).toBe(expected);
     const tex = (nodes: PmNode) => formulas(nodes).filter(([type]) => type === "latticeMath");
     expect(tex(open(written.text).doc)).toEqual(tex(doc));
+  });
+});
+
+describe("a formula beside any one character", () => {
+  // Intent: a formula saved and reopened is still a formula with the same TeX, whatever an edit puts beside it.
+  const characters = Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index));
+  const texOf = (doc: PmNode) => doc.child(0).children.filter((node) => node.type.name === "latticeMath").map((node) => node.attrs.tex as string);
+
+  it.each([
+    ["$ab$", "ab"],
+    ["$$ab$$", "ab"],
+    ["\\(ab\\)", "ab"],
+    ["$\\text{\\(x\\)}$", "\\text{\\(x\\)}"],
+  ])("keeps %s with each printable ASCII character before, after and on both sides", (source, tex) => {
+    const { doc, baseline } = open(`x ${source} y\n`);
+    const [before, formula] = doc.child(0).children;
+    const from = 1 + before!.nodeSize;
+    const to = from + formula!.nodeSize;
+    const lost = characters.flatMap((character) => ([[character, ""], ["", character], [character, character]] as const)
+      .filter(([left, right]) => {
+        const transform = new Transform(doc);
+        // The far side first, so the near side's positions still hold.
+        if (right) transform.replaceWith(to, to + " y".length, schema.text(right));
+        if (left) transform.replaceWith(1, from, schema.text(left));
+        const reopened = texOf(open(serializeMarkdown(transform.doc, baseline).text).doc);
+        return reopened.length !== 1 || reopened[0] !== tex;
+      }));
+    expect(lost).toEqual([]);
   });
 });
 
