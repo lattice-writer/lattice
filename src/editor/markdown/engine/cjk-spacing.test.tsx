@@ -95,15 +95,10 @@ describe("CJK spacing in the editor", () => {
     expect(classed("lx-cjk-trim-end")).toEqual(["」"]);
   });
 
-  it("holds a unit to a formula ending in a digit, leaves code alone and writes nothing", () => {
-    renderEditor("约 $10^{21}$ FLOPs，`4 分` 和 **18,282** token\n", true, true);
-    const held = classed("lx-cjk-nowrap").join("|");
-    expect(held).toContain("FLOPs");
-    expect(held).toContain("18,282");
-    expect(held).toContain("token");
-    expect(surface().querySelector("code .lx-cjk-nowrap")).toBeNull();
-    expect(surface().querySelector(".lx-cjk-nowrap .lx-md-math, .lx-md-math.lx-cjk-nowrap, .lx-md-math .lx-cjk-nowrap")).not.toBeNull();
-    expect(surface().editor.state.doc.textContent).not.toContain("\u2060");
+  it("holds a number and unit across marks, leaves code alone and writes nothing", () => {
+    renderEditor("`4 分` 和 **18,282** token\n", true, true);
+    expect(classed("lx-cjk-nowrap").join("")).toBe("18,282 token");
+    expect(surface().editor.state.doc.textContent).toBe("4 分 和 18,282 token");
   });
 
   it("is off unless the host asks for it", () => {

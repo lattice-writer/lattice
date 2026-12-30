@@ -21,8 +21,9 @@
  *   the Latin face at their own proportional width, so `。”` is left as drawn.
  *
  * - A number stays on its line with its unit (`18,282 token`, `4 分`,
- *   `10²¹ FLOPs`), at most one space between them. An inline formula that
- *   ends in a digit counts as the number.
+ *   `10²¹ FLOPs`), at most one space between them. A typeset formula is not
+ *   held to its unit: WebKit allows a line to end after its boxes, whatever
+ *   the text beside it says.
  *
  * Code (blocks and spans) is left as written, and an inline node (math, a
  * citation, a wiki link) breaks a run. A keystroke re-reads only the
@@ -49,11 +50,9 @@ const isAlphanumeric = (char: string) => ALPHANUMERIC.test(char) && !FULLWIDTH.t
 
 /** What a run reads in place of code or an inline node: nothing spaces or trims across it. */
 const BREAK = "\uFFFC";
-/** What it reads in place of a formula that ends in a digit: a break that a unit may hold on to. */
-const FORMULA_NUMBER = "\uE000";
 
-// Superscript digits and signs belong to the number before them (10²¹, 10⁻⁶). \uE000 is FORMULA_NUMBER.
-const NUMBER = /(?:\uE000|\p{Nd}(?:[\p{Nd},.²³¹⁰⁴-⁻]*[\p{Nd}²³¹⁰⁴-⁻])?)/u;
+// Superscript digits and signs belong to the number before them (10²¹, 10⁻⁶).
+const NUMBER = /\p{Nd}(?:[\p{Nd},.²³¹⁰⁴-⁻]*[\p{Nd}²³¹⁰⁴-⁻])?/u;
 // A Latin unit ends where its letters do; a Chinese one is matched from the longest down.
 const LATIN_UNIT = /(?:[kKMGTPmnuµμ]?(?:FLOPS|FLOPs?|Hz|eV|Pa|bps|B|b|W|V|A|J|N|L|K|m|g|s)|tokens?|params?|GPUs?|steps?|epochs?|hours?|days?|weeks?|months?|years?|min|hr|h|px|pt|em|[kMBTx×])(?:\/[A-Za-z]+)?(?![\p{sc=Latin}\p{Nd}])/u;
 const CHINESE_UNIT = /(?:万亿|百万|千万|毫秒|微秒|分钟|小时|美元|公里|千米|厘米|毫米|千克|公斤|[万亿个分秒天周年月日号时点元块米克吨升次条项张页篇本段行列字词句层步轮倍种类组例道题章节岁版代阶档人位名台卡核维帧家场部件套款颗只枚])/u;
@@ -98,8 +97,6 @@ const CLASSES: Record<CjkMark["kind"], string> = {
   nowrap: "lx-cjk-nowrap",
 };
 
-const endsInDigit = (node: PmNode) => node.type.name === "latticeMath" && /\d[\s}]*$/.test(String(node.attrs.tex));
-
 /** A textblock's text and the document position of each UTF-16 unit; code and inline nodes read as breaks. */
 function blockRun(block: PmNode, start: number): { text: string; positions: number[] } {
   let text = "";
@@ -107,7 +104,7 @@ function blockRun(block: PmNode, start: number): { text: string; positions: numb
   block.forEach((child, offset) => {
     const at = start + offset;
     if (!child.isText || child.marks.some((mark) => mark.type.spec.code)) {
-      text += endsInDigit(child) ? FORMULA_NUMBER : BREAK;
+      text += BREAK;
       positions.push(at);
       return;
     }

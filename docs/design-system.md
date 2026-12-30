@@ -382,7 +382,8 @@ role's leading (or on `normal`) is a missing role, not a choice.
   - `h5` and `h6` are the body's size at 500; footnote marks and authored
     `sub`/`sup` are 0.8em and leave the line's height alone.
   - A link out of the page is in the accent with a 45% underline.
-  - A number stays on its line with its unit (drawn only, in the native app).
+  - A number stays on its line with its unit (drawn only, in the native app;
+    not after a typeset formula, which WebKit can always end a line after).
   - `text-wrap: pretty` is for the exported PDF and a paper being read, never for
     text being typed, whose earlier lines it would move.
 - **Thin aliases** name a surface's own contract and resolve to a role:

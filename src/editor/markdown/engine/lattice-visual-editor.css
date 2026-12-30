@@ -270,10 +270,12 @@
 /* Items that belong together sit closer than groups do: an item with its own nested list, and the item beside it, stand
    twice as far apart. A folded item still has its list, so folding moves nothing. */
 .lx-md-editor .lx-md-surface li { margin: 0.35em 0; padding-inline-start: 0.15em; }
-.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.35em 0 0; }
+/* A task item's list sits in its text's box (> div >), where the list's own margin under it would add to the next gap. */
+.lx-md-editor .lx-md-surface li > :is(ul, ol),
+.lx-md-editor .lx-md-surface li[data-type="taskItem"] > div > :is(ul, ol):last-child { margin: 0.35em 0 0; }
 .lx-md-editor .lx-md-surface li:has(> :is(ul, ol), > div > :is(ul, ol)) + li,
 .lx-md-editor .lx-md-surface li + li:has(> :is(ul, ol), > div > :is(ul, ol)) { margin-top: 0.7em; }
-/* A task item is a flex row, which keeps its last nested item's margin inside it, on top of the gap to the next item. */
+/* That box is a flex item, which also keeps the last nested item's margin inside it. */
 .lx-md-editor .lx-md-surface li[data-type="taskItem"] > div > :is(ul, ol):last-child li:last-child { margin-bottom: 0; }
 /*
  * A nested list steps in 0.4em further than a top-level one: the room a
