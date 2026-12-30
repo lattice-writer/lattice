@@ -11,14 +11,12 @@
 .markdown-preview-content:has(> .lx-md-editor) { padding-inline: 0; }
 .markdown-preview-content > .lx-md-editor { width: 100%; min-height: 100%; margin: 0 auto; }
 
-.lx-md-editor {
-  /* The writing surface: the long-form reading role, with a looser line for prose. */
+/* A saved paper's masthead (title and authors, document-canvas.tsx) sits
+   outside the editor and takes the same margins as the text under it, so its
+   variables and padding are declared together with the surface's. */
+.lx-md-editor,
+.markdown-preview-content > .paper-visual-header {
   --lx-md-measure: var(--prose-measure);
-  /* Settings › Appearance can change both (styles/theme.css). */
-  --lx-md-font-size: var(--prose-font-size);
-  --lx-md-line-height: var(--prose-line-height);
-  --lx-md-flow: 0.85em;
-  --lx-md-code-surface: color-mix(in srgb, var(--text-primary) 6%, transparent);
   /* The text's margins are lanes. Before the text, the block controls'
      (chrome/block-controls.tsx): Add block below and the grip, their gap to the text, and as much again clear of whatever
      lies beyond, a panel's edge or the heading rail. After it, the same lane,
@@ -28,6 +26,15 @@
      `.visual-heading-rail` in editor-workspace.css: its inset and its two
      24px columns of ticks), only while it is drawn. */
   --lx-md-rail-lane: 0px;
+}
+
+.lx-md-editor {
+  /* The writing surface: the long-form reading role, with a looser line for prose. */
+  /* Settings › Appearance can change both (styles/theme.css). */
+  --lx-md-font-size: var(--prose-font-size);
+  --lx-md-line-height: var(--prose-line-height);
+  --lx-md-flow: 0.85em;
+  --lx-md-code-surface: color-mix(in srgb, var(--text-primary) 6%, transparent);
   /* The list-zoom path bar's height. Declared here, not on the bar, because the find bar is its
      sibling and stops under it. */
   --lx-md-zoom-crumbs-height: 32px;
@@ -46,18 +53,26 @@
   background: var(--status-warning-soft);
 }
 
-.lx-md-editor:has(.visual-heading-rail) { --lx-md-rail-lane: calc(var(--space-6) + 2 * var(--space-12)); }
+.lx-md-editor:has(.visual-heading-rail),
+.markdown-preview-content:has(> .lx-md-editor .visual-heading-rail) > .paper-visual-header { --lx-md-rail-lane: calc(var(--space-6) + 2 * var(--space-12)); }
 
-.lx-md-editor .lx-md-surface {
+.lx-md-editor .lx-md-surface,
+.markdown-preview-content > .paper-visual-header {
   /* The margin that centers the measure, when the editor is wide enough to
      give one; a narrow panel (Split) falls back to the lanes, so neither the
      rail nor the controls ever lie over the text or past the panel's edge. */
   --lx-md-centering: calc((100% - var(--lx-md-measure)) / 2);
   box-sizing: border-box;
+  padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), var(--lx-md-centering)) max(var(--lx-md-gutter), var(--lx-md-centering));
+}
+
+/* The stylesheet of the canvas holds the masthead to a column of its own until this one loads. */
+.markdown-preview-content > .paper-visual-header { max-width: none; margin-inline: 0; }
+
+.lx-md-editor .lx-md-surface {
   min-height: 100%;
   margin: 0;
   padding-block: var(--space-16) 40vh;
-  padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), var(--lx-md-centering)) max(var(--lx-md-gutter), var(--lx-md-centering));
   outline: none;
   font-family: var(--prose-font);
   font-size: var(--lx-md-font-size);
@@ -404,7 +419,8 @@
  */
 .lx-md-editor[data-list-folds] { --lx-fold-hit: 20px; }
 /* The controls of a list's first row stand left of the focus icon too, which a window narrow enough to need the gutter would cut off: 24px more. */
-.lx-md-editor[data-list-folds] { --lx-md-gutter: calc(2 * var(--space-12) + 2 * var(--space-3) + var(--space-12)); }
+.lx-md-editor[data-list-folds],
+.markdown-preview-content:has(> .lx-md-editor[data-list-folds]) > .paper-visual-header { --lx-md-gutter: calc(2 * var(--space-12) + 2 * var(--space-3) + var(--space-12)); }
 .lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface { cursor: pointer; }
 .lx-md-editor[data-list-folds][data-lx-fold-hit="bullet"] .lx-md-surface { cursor: grab; }
 .lx-md-editor[data-list-folds][data-lx-item-dragging] .lx-md-surface { cursor: grabbing; }
