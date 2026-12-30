@@ -76,6 +76,7 @@ import { useMarkdownModeHandoff } from "./use-markdown-mode-handoff";
 import { useMarkdownSplitScroll } from "./use-markdown-split-scroll";
 import { useSourceSession } from "./use-source-session";
 import { usePreviewMarks } from "./use-preview-marks";
+import { usePaperVisualEligibility } from "./use-paper-visual-eligibility";
 import { useSelectionToolbar, useSelectionToolbarOnScreen } from "./use-selection-toolbar";
 import { usePaperPdf } from "./use-paper-pdf";
 import { followPaperSourceLink } from "./paper-source-link-click";
@@ -184,16 +185,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   );
   const paperFullTextActive = Boolean(props.document.activePaper) && activeFile.replace(/\\/g, "/").toLocaleLowerCase().endsWith("/paper.md");
   const paperAuthors = props.document.activePaper ? paperAuthorNames(props.document.activePaper).join(", ") : "";
-  const [paperVisualEligibility, setPaperVisualEligibility] = useState<{ path: string; text: string; reason: string | null } | null>(null);
-  const reportPaperVisualEligibility = useCallback((reason: string | null) => {
-    setPaperVisualEligibility((current) => {
-      if (!paperFullTextActive) return null;
-      const unchanged = current?.path === activeFile && current.text === settledPreviewText && current.reason === reason;
-      return unchanged ? current : { path: activeFile, text: settledPreviewText, reason };
-    });
-  }, [activeFile, paperFullTextActive, settledPreviewText]);
-  const paperVisualEligibilityReason = paperFullTextActive && paperVisualEligibility?.path === activeFile
-    && paperVisualEligibility.text === settledPreviewText ? paperVisualEligibility.reason : null;
+  const { paperVisualEligibilityReason, reportPaperVisualEligibility } = usePaperVisualEligibility(paperFullTextActive, activeFile, settledPreviewText);
   const markdownPreviewLineOffset = props.document.source.slice(0, markdownPreviewStart).split("\n").length - 1;
   const { markdownVisualCursors, markdownVisualChanges, markdownVisualComments } = usePreviewMarks({
     review: props.review, comments: commentsForActiveFile,
