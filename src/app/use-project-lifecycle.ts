@@ -25,7 +25,7 @@ import { useLatestRef } from "../hooks/use-latest-ref";
 import { markGetStartedStep, TUTORIAL_VENUE } from "../onboarding/get-started-progress";
 import { windowProjects } from "./window-projects";
 import { useInitialProject, type InitialProject } from "./use-initial-project";
-import { askShellEscape } from "./shell-escape-question";
+import { offerShellEscape } from "./shell-escape-offer";
 import { useProjectTabTransfer } from "./project-tab-transfer";
 import { NEW_WINDOW_FAILURE_PREFIX, OPEN_IN_ANOTHER_WINDOW, type OpenedProjectWindow } from "./project-window-replies";
 
@@ -204,8 +204,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     setProject(snapshot);
     const ownsProject = captureProjectScope();
     rememberProject(snapshot);
-    askShellEscape(snapshot, (manifest) => {
-      if (projectRef.current?.root !== snapshot.root) return;
+    offerShellEscape(snapshot, ownsProject, (manifest) => {
       setProject((current) => current && { ...current, manifest });
       void depsRef.current.build.runBuild(true, { requested: true });
     });

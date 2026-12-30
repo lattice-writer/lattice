@@ -8,15 +8,10 @@ import { msg } from "@lingui/core/macro";
 import type { ProjectManifest, ProjectSnapshot } from "../app-types";
 import { toMessage } from "../app-utils";
 import { i18n } from "../i18n";
-import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
 import { notifyError, notifyWarning } from "../telemetry/app-notify";
-
-export const SHELL_ESCAPE_QUESTION = "shell-escape-question";
+import { SHELL_ESCAPE_QUESTION } from "./shell-escape-offer";
 
 export function askShellEscape(snapshot: ProjectSnapshot, allowed: (manifest: ProjectManifest) => void) {
-  // The question of the project this window showed before goes unanswered.
-  dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
-  if (!snapshot.asksShellEscape) return;
   const source = i18n._(msg`Builds`);
   const { name } = snapshot.manifest;
   const answer = (allow: boolean) => invoke<ProjectManifest>("answer_shell_escape", { projectRoot: snapshot.root, allow })

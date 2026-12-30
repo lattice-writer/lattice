@@ -22,7 +22,7 @@ import type { SettingsWindow } from "./use-settings-window";
 import type { SynaraHost } from "./use-synara-host";
 import type { TexSetup } from "./use-tex-setup";
 import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
-import { SHELL_ESCAPE_QUESTION } from "./shell-escape-question";
+import { SHELL_ESCAPE_QUESTION } from "./shell-escape-offer";
 
 /**
  * Settings over the welcome screen or a project. Closed, it does not
