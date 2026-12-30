@@ -22,7 +22,7 @@ pub(super) struct Download {
 #[derive(Debug)]
 pub(super) struct DownloadError {
     pub(super) message: String,
-    /// No server was reached, so nothing was learned about the page.
+    /// No whole answer came back, so nothing was learned about the page.
     pub(super) offline: bool,
 }
 

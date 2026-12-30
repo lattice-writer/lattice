@@ -5,6 +5,9 @@ use super::{config::balanced, regex, squash, text::escape, Converter};
 /// The environments MathJax numbers; their starred forms are not among them.
 const NUMBERED: [&str; 6] = ["equation", "align", "gather", "multline", "eqnarray", "alignat"];
 
+/// Tags naming tags are followed this far.
+const DEEPEST_TAG: usize = 4;
+
 /// What a reference to an equation shows.
 pub(super) enum Label {
     Number(usize),
@@ -174,15 +177,25 @@ impl Converter {
 
     /// The held references as the numbers or tags their equations were given.
     pub(super) fn fill_references(&self, body: &str) -> String {
+        self.fill(body, None, 0)
+    }
+
+    /// An author's tag may itself refer to an equation, and is then filled for
+    /// the place the tag is named in; one that names itself stops at `depth`.
+    fn fill(&self, text: &str, place: Option<bool>, depth: usize) -> String {
         let (held, labels) = (self.held.borrow(), self.labels.borrow());
         regex!("\u{3}([0-9]+)\u{3}")
-            .replace_all(body, |found: &regex::Captures| {
+            .replace_all(text, |found: &regex::Captures| {
                 let Some(held) = found[1].parse::<usize>().ok().and_then(|at| held.get(at)) else {
                     return found[0].to_string();
                 };
+                let in_formula = place.unwrap_or(held.in_formula);
                 match labels.get(&held.label) {
-                    Some(label) => label.shown(held.bracketed, held.in_formula),
-                    None => held.typed.clone(),
+                    Some(label) if depth < DEEPEST_TAG => {
+                        let shown = label.shown(held.bracketed, in_formula);
+                        self.fill(&shown, Some(in_formula), depth + 1)
+                    }
+                    _ => held.typed.clone(),
                 }
             })
             .into_owned()

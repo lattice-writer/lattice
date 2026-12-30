@@ -320,3 +320,26 @@ y = 2
     );
     assert!(body.starts_with("By (\\*) and (\\*), not \\<b> $k$."), "{body}");
 }
+
+/// A variant of an equation is often tagged after it, as 1′.
+#[test]
+fn a_tag_naming_another_equation_shows_its_number() {
+    let equations = r"\[\begin{equation}
+\label{one}
+x = 1
+\end{equation}\]\[\begin{equation}
+\tag{\ref{one}$'$}
+\label{prime}
+x = 2
+\end{equation}\]\[\begin{equation}
+\tag{\ref{loop}}
+\label{loop}
+x = 3
+\end{equation}\]";
+    let body = read(
+        FLOW_HEAD,
+        &format!(r"<p>By \eqref{{prime}}, $\eqref{{prime}}$ and \eqref{{loop}}.</p>{equations}"),
+    );
+    assert!(body.starts_with("By (1$'$), $\\text{(1\\('\\))}$ and ("), "{body}");
+    assert!(!body.contains('\u{3}'), "{body}");
+}
