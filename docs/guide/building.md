@@ -13,7 +13,13 @@ From the command palette (`⌘K`):
 
 The ⋯ menu above the editor has **Build current document**, **Clean rebuild** and **Stop the build** too. **Build current document** is greyed out in a file with no `\documentclass` of its own (a chapter) and in a Typst file; hover over it to see why.
 
-With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time. With a `latexmkrc`, Live preview goes by this setting rather than a document's own choice.
+With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape** (see below), and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time. With a `latexmkrc`, Live preview goes by this setting rather than a document's own choice.
+
+**Allow shell escape** decides what LaTeX may run while it builds.
+Off, the default, it runs only the programs your TeX installation lists as safe, among them the one that converts EPS figures to PDF, so those figures show without changing anything.
+This holds for a project someone else sent you too.
+On, a document can run any command, which packages such as minted 2 and TikZ externalization need, so turn it on only for projects you trust.
+A `latexmkrc` in the project is a script that runs with your builds whichever way the switch is set.
 
 ### One document with its own engine
 

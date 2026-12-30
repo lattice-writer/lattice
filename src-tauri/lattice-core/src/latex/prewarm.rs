@@ -8,6 +8,7 @@
 use super::build::{cancelled_build, run_tracked, ActiveBuild};
 use super::build_steps::BuildSteps;
 use super::compile_root::Inputs;
+use super::engine_args::RESTRICTED_SHELL;
 use crate::commands;
 use crate::latex::BuildResult;
 use crate::models::ProjectManifest;
@@ -158,7 +159,7 @@ impl DraftPasses<'_> {
             "-synctex=0",
             "-file-line-error",
             "-halt-on-error",
-            "-no-shell-escape",
+            RESTRICTED_SHELL,
             &self.inputs.document,
         ]);
         self.pass(pdflatex, "pdflatex", "pdfLaTeX")

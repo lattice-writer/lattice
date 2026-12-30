@@ -11975,6 +11975,10 @@ msgstr "学术写作中关闭：{0}"
 msgid "Off while Reduce transparency is on in System Settings"
 msgstr "系统已开“降低透明度”，此项暂停"
 
+#: src/settings/settings-dialog.tsx
+msgid "Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command."
+msgstr "关闭时，LaTeX 只运行你的 TeX 安装列为安全的程序，例如转换 EPS 插图的那个。打开后可以运行任何命令。"
+
 #: src/settings/mcp-host-section.tsx
 msgid "Off. Connecting an agent turns it on; until then Lattice listens for no one."
 msgstr "已关闭。连接 agent 时会自动打开；在此之前 Lattice 不接受任何连接。"

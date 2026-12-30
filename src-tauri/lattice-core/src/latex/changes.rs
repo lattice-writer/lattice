@@ -26,8 +26,8 @@ pub(super) mod input_loop;
 mod repair;
 mod review;
 
-use super::build::engine_args;
 use super::build_log::parse_diagnostics;
+use super::engine_args::set_engine;
 use super::{default_root_document, latexmk};
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::{commands, git, project};
@@ -361,9 +361,8 @@ fn build_marked(
     discard_unfinished(newer, marked);
     let mut command = latexmk(newer);
     super::search_paths::search_project_folder(&mut command, marked);
-    command
+    set_engine(&mut command, newer, manifest)
         .args(["-interaction=nonstopmode", "-file-line-error", "-halt-on-error"])
-        .args(engine_args(newer, manifest))
         .arg(marked);
     let output = run.output(command, BUILD_LIMITS, "latexmk").map_err(|failed| match failed {
         Failed::Attempt(error) => {

@@ -22,6 +22,7 @@
 
 use super::build::{run_tracked, ActiveBuild};
 use super::build_steps::BuildSteps;
+use super::engine_args::RESTRICTED_SHELL;
 use crate::models::ProjectManifest;
 use crate::util::sha256_hex;
 use crate::{commands, project, wide_event};
@@ -32,7 +33,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Bump when the key or the way the format is built changes, so every format
 /// made by an older Lattice is rebuilt rather than trusted.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// The format's job name, so its files are `preamble.fmt`, `.log`, `.fls`.
 const JOB: &str = "preamble";
 /// The build step that makes the format, as the Build card names it.
@@ -393,7 +394,9 @@ fn prepare_in(
         "-interaction=nonstopmode",
         "-halt-on-error",
         "-file-line-error",
-        "-no-shell-escape",
+        // As the passes that load it: a preamble that reads the shell escape
+        // state has its answer dumped into the format.
+        RESTRICTED_SHELL,
         "-recorder",
     ]);
     pdflatex

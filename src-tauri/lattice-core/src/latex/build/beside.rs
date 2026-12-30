@@ -51,16 +51,16 @@ pub(super) fn layout_for(root: &Path, document: &str, layout: AuxFiles) -> AuxFi
 }
 
 /// Whether a failed hidden build may have failed only because of the folder:
-/// a package's output, named after the document, was not there, and the
-/// build may run the tool that makes it. Not a failure restated with nothing
-/// changed, and not again once building beside failed for the same inputs
-/// (`inputs`): until those change, the error is the document's own.
+/// a package's output, named after the document, was not there. Every build
+/// may run the tool that makes it (`makeindex` is among those an untrusted
+/// one is allowed, and it looks beside the document). Not a failure restated
+/// with nothing changed, and not again once building beside failed for the
+/// same inputs (`inputs`): until those change, the error is the document's own.
 pub(super) fn worth_trying(root: &Path, result: &BuildResult) -> bool {
     let document = &result.root_document;
     !result.success
         && !result.unchanged
         && misses_its_own_output(&result.diagnostics, document)
-        && runs_shell_commands(root)
         && failed(root).get(document) != Some(&inputs(root, document))
 }
 
@@ -73,16 +73,9 @@ pub(super) fn forget_failure(root: &Path, document: &str) {
     }
 }
 
-/// Whether the build may run a tool from TeX: every package the hidden
-/// folder breaks runs one, and an untrusted project's build runs none
-/// (`engine_args`), unless its latexmkrc runs them itself.
-fn runs_shell_commands(root: &Path) -> bool {
-    project::has_latexmkrc(root) || project::read_manifest(root).is_ok_and(|m| m.trusted)
-}
-
 /// What decides whether `document` builds beside itself: its preamble, where
 /// packages are loaded, the engine and trust it is built with, and the
-/// project's latexmkrc (`runs_shell_commands`).
+/// project's latexmkrc, which may run tools of its own.
 fn inputs(root: &Path, document: &str) -> String {
     let read = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default();
     let text = read(document);
@@ -316,18 +309,11 @@ mod tests {
     }
 
     #[test]
-    fn a_build_that_may_run_no_tool_is_not_tried_beside_the_document() {
+    fn an_untrusted_build_is_tried_beside_the_document_too() {
         let parent = TempDir::new("latex-beside-untrusted");
         let root = project::create(&parent, "Beside").unwrap();
         set_trusted(&root, false);
-        let hidden = failed_hidden_build("main.tex");
-        assert!(!worth_trying(&root, &hidden));
-        set_trusted(&root, true);
-        assert!(worth_trying(&root, &hidden));
-        set_trusted(&root, false);
-        fs::write(root.join(".latexmkrc"), "$pdflatex = 'pdflatex -shell-escape %O %S';\n")
-            .unwrap();
-        assert!(worth_trying(&root, &hidden));
+        assert!(worth_trying(&root, &failed_hidden_build("main.tex")));
     }
 
     #[test]

@@ -8,7 +8,7 @@ use regex::{Captures, Regex};
 
 /// Warnings every multi-pass build prints on its way to converging, or that
 /// are never actionable. Matched case-insensitively anywhere in the message.
-const PASS_NOISE: [&str; 8] = [
+const PASS_NOISE: [&str; 7] = [
     "rerun to get",
     "may have changed",
     "there were undefined citations",
@@ -16,8 +16,6 @@ const PASS_NOISE: [&str; 8] = [
     // Fresh / empty projects always trip this; not actionable until a .bib entry exists.
     "empty `thebibliography'",
     "empty thebibliography",
-    // Default Lattice builds use -no-shell-escape; epstopdf always complains.
-    "shell escape feature is not enabled",
     // hyperref fires this for every \section without a label. Nothing to act
     // on, and a normal paper produces one per heading.
     "ignoring empty anchor",

@@ -8,7 +8,7 @@ use super::build_log::{
 use super::build_stall::{self, Progress, StallLimits};
 use super::build_steps::BuildSteps;
 use super::compile_root::{admit, build_target, is_one_off_root, BuildTarget, Inputs};
-use super::engine_args::engine_args;
+use super::engine_args::set_engine;
 #[cfg(test)]
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
@@ -473,7 +473,7 @@ fn run_latexmk_with(
     let mut command = latexmk_into(root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
-    command.args(engine_args(root, &manifest));
+    set_engine(&mut command, root, &manifest);
     if let Some(format) = &format {
         command.arg(format.latexmk_arg());
     }

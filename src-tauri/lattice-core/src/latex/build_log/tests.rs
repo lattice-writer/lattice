@@ -227,6 +227,17 @@ fn finds_the_last_pass_when_latexmk_headers_come_after_it() {
     }
 }
 
+/// lattice#2154: an EPS figure that was not converted is printed as its
+/// file name, and this warning is what says why.
+#[test]
+fn reports_that_an_eps_figure_could_not_be_converted() {
+    let log =
+        pass(&format!("Package epstopdf Warning: Shell escape feature is not enabled.\n{TYPESET}"));
+    let diagnostics = parse_diagnostics(&log);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert!(diagnostics[0].message.contains("Shell escape feature is not enabled"));
+}
+
 /// Logs whose every message is noise or terminal boilerplate.
 #[test]
 fn reports_nothing_for_noise_only_logs() {
@@ -250,8 +261,7 @@ fn reports_nothing_for_noise_only_logs() {
         (
             "a fresh BasicTeX NeurIPS template",
             pass(&format!(
-                "Package epstopdf Warning: Shell escape feature is not enabled.\n\
-                     Package natbib Warning: Empty `thebibliography' environment on input line 8.\n{TYPESET}"
+                "Package natbib Warning: Empty `thebibliography' environment on input line 8.\n{TYPESET}"
             )),
         ),
         (

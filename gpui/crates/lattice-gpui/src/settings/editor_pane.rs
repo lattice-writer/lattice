@@ -351,6 +351,7 @@ fn builds(
         rows.push(row(
             dialog,
             Row::new("shell-escape", t!("Allow shell escape"))
+                .description(t!("Off, LaTeX runs only the programs your TeX installation lists as safe, such as the one that converts EPS figures. On, it can run any command."), cx)
                 .control(shell_escape)
                 .wrap(Wrap::Never),
             width,

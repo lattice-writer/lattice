@@ -144,7 +144,7 @@ fn engine_label(engine: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use crate::latex::build::engine_args;
+    use crate::latex::engine_args::engine_args;
     use crate::test_support::TempDir;
 
     /// The approved engine plan: under a project's latexmkrc a choice is

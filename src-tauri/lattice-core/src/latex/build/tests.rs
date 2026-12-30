@@ -2,7 +2,7 @@
 //! files, the preamble format, and a build stopped or left holding its lock.
 
 use super::*;
-use crate::latex::engine_args::latexmk_pdf_default;
+use crate::latex::engine_args::{engine_args, latexmk_pdf_default};
 use crate::test_support::TempDir;
 
 #[test]
@@ -498,8 +498,10 @@ fn a_build_overtaken_by_an_engine_change_publishes_nothing() {
     assert!(next.has_pdf, "{}", next.log);
 }
 
+/// The rule lattice#2154's fix keeps: without the permission, no engine gets
+/// the unrestricted flag, with or without an rc file.
 #[test]
-fn trusted_projects_pass_shell_escape_and_untrusted_forbid_it() {
+fn trusted_projects_pass_shell_escape_and_untrusted_only_the_restricted_one() {
     for (engine, flag, default) in [
         ("pdf", "-pdf", "$pdf_mode ||= 1;"),
         ("xelatex", "-pdfxe", "$pdf_mode ||= 5;"),
@@ -510,15 +512,53 @@ fn trusted_projects_pass_shell_escape_and_untrusted_forbid_it() {
         manifest.engine = engine.to_string();
 
         manifest.trusted = false;
-        assert_eq!(engine_args(&root, &manifest), vec![flag, "-no-shell-escape"]);
+        assert_eq!(engine_args(&root, &manifest), vec![flag, "-shell-restricted"]);
         manifest.trusted = true;
         assert_eq!(engine_args(&root, &manifest), vec![flag, "-shell-escape"]);
 
         root.write(".latexmkrc", "$pdf_mode = 1;\n");
         manifest.trusted = false;
-        assert_eq!(engine_args(&root, &manifest), vec!["-e", default, "-no-shell-escape"]);
+        assert_eq!(engine_args(&root, &manifest), vec!["-e", default, "-shell-restricted"]);
         manifest.trusted = true;
         assert_eq!(engine_args(&root, &manifest), vec!["-e", default, "-shell-escape"]);
+    }
+}
+
+/// lattice#2154. The preamble also covers the precompiled format a pdfLaTeX
+/// build of an untrusted project starts from.
+#[test]
+#[ignore = "requires latexmk, pdfLaTeX and LuaLaTeX"]
+fn an_eps_figure_reaches_the_pdf_without_shell_escape() {
+    for engine in ["pdf", "lualatex"] {
+        let root = TempDir::new("eps-untrusted");
+        let mut manifest = project::default_manifest("paper");
+        manifest.engine = engine.to_string();
+        project::write_manifest(&root, &manifest).unwrap();
+        root.write(
+            "figure.eps",
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
+             0 0 1 setrgbcolor\n10 10 80 80 rectfill\nshowpage\n%%EOF\n",
+        );
+        root.write(
+            "main.tex",
+            "\\documentclass{article}\n\
+             \\usepackage{graphicx}\n\
+             \\begin{document}\n\
+             \\includegraphics{figure.eps}\n\
+             \\end{document}\n",
+        );
+        let built = build(
+            &root,
+            false,
+            false,
+            &ActiveBuild::default(),
+            None,
+            &BuildSteps::silent(),
+            AuxFiles::Hidden,
+        )
+        .unwrap();
+        assert!(built.success, "{engine}: {}", built.log);
+        assert!(root.join("figure-eps-converted-to.pdf").is_file(), "{engine}: {}", built.log);
     }
 }
 

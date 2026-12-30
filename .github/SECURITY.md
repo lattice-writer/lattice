@@ -191,8 +191,9 @@ imported paper content, project chat, or comments matters here because
   AI providers. Report those to their own security teams.
 - **Code the user chose to run**: your own `claude`/provider CLI, MCP servers you
   configured, skills you authored, and LaTeX you compile. `latexmk` runs your
-  TeX distribution with your TeX configuration, including shell escape if you
-  have enabled it.
+  TeX distribution with your TeX configuration. Builds use TeX's restricted
+  shell escape, which runs only the programs your distribution lists as safe,
+  unless you allow shell escape for the project.
 - **Dev-only and unofficial builds**: `VITE_SYNARA_EMBED_URL` (debug builds
   only, hard-disabled in release), ad-hoc-signed local or fork builds, and
   Gatekeeper quarantine behavior for unsigned builds.
