@@ -619,6 +619,14 @@
       ],
       "reason": "macOS: on main cb36f3abd it failed in the pre-release gate on the Mac mini and again on its module's rerun, for both blocks, each time reading no quote. A test cause: the step reads the saved notes under \"comments\", while the app writes them under \"annotations\". With only that reading corrected, the whole module passed on the same commit, each note holding its block's Markdown. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "the island_keys module runs to its end",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux: in the whole-scenario dispatch on main (run 52846339815, cb36f3abd) the module stopped with \"no page beside the source\", both in its share and on its rerun after pdf_notes; with only this module on the same commit (run 52857326885) all its steps passed. So it depends on what ran before it, and the cause is not found. The native Linux app is not in the release. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
