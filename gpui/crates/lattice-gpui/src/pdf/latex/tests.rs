@@ -76,21 +76,21 @@ fn page_of(name: &str) -> (Arc<PageText>, PageFormulas, String) {
 /// What the whole excerpt `name` copies as, and how it was taken.
 fn excerpt(name: &str) -> (String, Replacements, String) {
     let (page, found, what) = page_of(name);
-    let taken = replacements(&page, &(0..page.chars.len()), &found);
+    let taken = replacements(&page, &(0..page.chars.len()), &found, None);
     (taken.written(0, &page.chars), taken, what)
 }
 
 /// What ⌘C writes for the whole of `page`.
 fn copied(page: &Arc<PageText>, found: &PageFormulas) -> (String, Replacements) {
     let range = 0..page.chars.len();
-    let taken = replacements(page, &range, found);
+    let taken = replacements(page, &range, found, None);
     let text = copy_text(
         &[(page.clone(), range.clone())],
         std::slice::from_ref(page),
         &[taken],
     )
     .text;
-    (text, replacements(page, &range, found))
+    (text, replacements(page, &range, found, None))
 }
 
 // The ask: where textglide is known to read a page wrongly, the page's own
@@ -119,7 +119,7 @@ fn the_known_misreadings_keep_the_pages_characters() {
     .map(page_of)
     .filter(|(page, found, _)| {
         let range = 0..page.chars.len();
-        let taken = replacements(page, &range, found);
+        let taken = replacements(page, &range, found, None);
         let own: String = page.chars.iter().map(|ch| ch.ch).collect();
         (taken.count, taken.missed.len()) != (0, 1) || taken.written(0, &page.chars) != own
     })
@@ -142,7 +142,7 @@ fn a_formula_cut_by_a_line_break_is_written_only_whole() {
     for broken in 0..2 {
         let mut found = found.clone();
         found.formulas[broken].tex.push('9');
-        let taken = replacements(&page, &(0..page.chars.len()), &found);
+        let taken = replacements(&page, &(0..page.chars.len()), &found, None);
         assert_eq!(
             (taken.count, taken.missed.len()),
             (0, 1),
@@ -154,7 +154,7 @@ fn a_formula_cut_by_a_line_break_is_written_only_whole() {
         .find(|&at| page.chars[at].base > page.chars[0].base + 5.)
         .unwrap();
     for range in [0..cut, cut..page.chars.len()] {
-        let taken = replacements(&page, &range, &found);
+        let taken = replacements(&page, &range, &found, None);
         assert_eq!(taken.count, 0, "{what}: {range:?}");
     }
 }
@@ -256,7 +256,7 @@ fn a_formula_that_begins_on_a_line_ends_code_is_copied() {
         }
     }
     let range = lead..page.chars.len();
-    let taken = replacements(&page, &range, &found);
+    let taken = replacements(&page, &range, &found, None);
     let text = copy_text(&[(page.clone(), range)], &[page], &[taken]).text;
     assert!(text.starts_with(formula), "{what}: {text:?}");
 }
@@ -287,7 +287,7 @@ fn a_formula_pdfium_reads_poorly_is_still_written() {
 fn a_page_copies_with_its_formulas_as_latex() {
     let (page, found) = fixture();
     let range = 0..page.chars.len();
-    let taken = replacements(&page, &range, &found);
+    let taken = replacements(&page, &range, &found, None);
     let copied = copy_text(&[(page.clone(), range)], &[page], &[taken]);
     let display = r"$$q(x_t\; \mid\, x_0) = \mathcal{N}(x_t; \sqrt{\bar{\alpha}_t}\, x_0, (1 - \bar{\alpha}_t)I),$$";
     let expected = |percent: &str, and: &str, under: &str, hash: &str| {
@@ -356,7 +356,7 @@ fn a_selection_takes_only_the_formulas_it_holds_whole() {
     let display = 3;
     let length = page.chars.len();
     for range in (0..=length).flat_map(|from| (from..=length).map(move |to| from..to)) {
-        let taken = replacements(&page, &range, &found);
+        let taken = replacements(&page, &range, &found, None);
         let whole: Vec<usize> = (0..own.len())
             .filter(|&at| own[at].iter().all(|index| range.contains(index)))
             .collect();
@@ -422,7 +422,7 @@ fn latex_whose_letters_are_not_the_pages_is_not_written() {
             for changed in changed {
                 let mut found = found.clone();
                 found.formulas[at].tex = changed.clone();
-                let taken = replacements(&page, &all, &found);
+                let taken = replacements(&page, &all, &found, None);
                 assert_eq!(
                     (taken.count, taken.missed.len()),
                     (formulas - 1, 1),
@@ -445,7 +445,7 @@ fn latex_with_the_pages_letters_in_another_order_is_not_written() {
     ] {
         let (page, mut found, what) = page_of(name);
         found.formulas[0].tex = tex.into();
-        let taken = replacements(&page, &(0..page.chars.len()), &found);
+        let taken = replacements(&page, &(0..page.chars.len()), &found, None);
         assert_eq!((taken.count, taken.missed.len()), (0, 1), "{what}: {tex}");
     }
 }

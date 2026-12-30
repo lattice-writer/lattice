@@ -408,6 +408,12 @@ fn letters_of(chars: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
         .filter(|&ch| ch.is_ascii_alphanumeric() || (('\u{391}'..='\u{3c9}').contains(&ch)))
 }
 
+/// The letters and digits `text` puts on the page, as `same_letters` counts
+/// them.
+pub(super) fn tex_letters(tex: &str) -> impl Iterator<Item = char> {
+    letters_of_tex(tex).into_iter().map(|(letter, _)| letter)
+}
+
 /// The letters and digits `tex` puts on the page, in the order it writes them.
 fn letters_of_tex(tex: &str) -> Vec<(char, Setting)> {
     let mut shown = Vec::new();

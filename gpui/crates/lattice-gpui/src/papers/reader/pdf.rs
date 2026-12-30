@@ -105,7 +105,13 @@ impl PaperReader {
             return;
         };
         self.remember_pdf_reading(true, cx);
-        if self.pdf.as_ref().is_some_and(|pdf| pdf.source == source) {
+        let full_text = self.paper.has_full_text.then(|| {
+            let id = &self.paper.arxiv_id;
+            self.root.join(format!(".research/papers/{id}/paper.md"))
+        });
+        if let Some(pdf) = self.pdf.as_ref().filter(|pdf| pdf.source == source) {
+            // The text may have been saved since the PDF was opened.
+            pdf.view.update(cx, |view, _| view.set_full_text(full_text));
             return;
         }
         // The way back names the text it returns to (`Back to {view}`).
@@ -129,6 +135,7 @@ impl PaperReader {
             // (`selection.rs`) rather than Annotate.
             view.set_offers_selection(true);
             view.set_citations(self.citations.clone(), cx);
+            view.set_full_text(full_text);
             view
         });
         let events = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {

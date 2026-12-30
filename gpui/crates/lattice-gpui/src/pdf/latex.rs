@@ -4,7 +4,12 @@
 //! of its own); here each of its glyphs is matched to PDFium's character
 //! drawn from the same point, and only those characters are replaced. Where
 //! anything does not add up, the page's characters stand.
+//!
+//! A saved arXiv paper also has its author's formulas in its full text
+//! (`author.rs`). Where one is placed it stands in for textglide's reading of
+//! the same characters.
 
+mod author;
 mod helper;
 mod tex;
 
@@ -15,6 +20,7 @@ use std::{
 
 use serde::Deserialize;
 
+pub use author::AuthorText;
 pub(super) use helper::{Document, PAGE_TIMEOUT, Reading, recognize};
 
 use super::copied::marked;
@@ -109,6 +115,18 @@ impl Origins {
             .collect();
         by_x.sort_by(|a, b| a.0.total_cmp(&b.0));
         Self { by_x }
+    }
+
+    /// The characters `found`'s glyphs draw as a math font's signs.
+    fn signs(&self, found: &PageFormulas) -> HashSet<usize> {
+        let formulas = found.formulas.iter().flat_map(|formula| &formula.glyphs);
+        let unsure = found.unsure.iter().flat_map(|unsure| &unsure.glyphs);
+        let none = HashSet::new();
+        formulas
+            .chain(unsure)
+            .filter(|glyph| glyph.2 != 0)
+            .flat_map(|&glyph| self.under(glyph, &none))
+            .collect()
     }
 
     /// The characters not yet `taken` that `glyph` draws: the nearest, and
@@ -595,13 +613,23 @@ fn nested(mut claims: Vec<Claim>, page: &PageText) -> Vec<Claim> {
     claims
 }
 
-/// What a copy of `range` on a page writes, by the formulas found on it.
+/// What a copy of `range` on a page writes, by the formulas found on it and,
+/// before those, the ones its author's full text places on it.
 pub(super) fn replacements(
     page: &PageText,
     range: &Range<usize>,
     found: &PageFormulas,
+    author: Option<&AuthorText>,
 ) -> Replacements {
     let origins = Origins::of(page);
+    let written = match author {
+        Some(text) => author::place(page, text, &origins.signs(found)),
+        None => Vec::new(),
+    };
+    let authored: HashSet<usize> = written
+        .iter()
+        .flat_map(|(sound, _)| sound.claim.chars.keys().copied())
+        .collect();
     let mut taken = HashSet::new();
     // All are claimed before any is judged: what stands beside one may be
     // another formula's.
@@ -643,6 +671,12 @@ pub(super) fn replacements(
             Err(claim) => unsound.push(claim),
         }
     }
+    // Where the author's formula is placed, what was read off the page there
+    // gives way.
+    let apart = |claim: &Claim| claim.chars.keys().all(|at| !authored.contains(at));
+    sound.retain(|(sound, _)| apart(&sound.claim));
+    unsound.retain(|claim| apart(claim));
+    sound.extend(written);
     let unsound = nested(unsound, page);
 
     // Only a formula selected whole is replaced; its number may be left out.

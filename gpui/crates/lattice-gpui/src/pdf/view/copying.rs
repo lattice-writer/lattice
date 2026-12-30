@@ -4,6 +4,7 @@
 
 use std::{
     collections::HashMap,
+    path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, Instant},
 };
@@ -19,7 +20,7 @@ use super::pointer::SelectedParts;
 use super::*;
 use crate::notices::{self, Notice, NoticeAction, NoticeStack};
 use crate::pdf::copied::Copied;
-use crate::pdf::latex::{self, PAGE_TIMEOUT, PageFormulas, Reading, Replacements};
+use crate::pdf::latex::{self, AuthorText, PAGE_TIMEOUT, PageFormulas, Reading, Replacements};
 
 gpui::actions!(
     lattice_pdf,
@@ -99,6 +100,9 @@ pub(super) struct Formulas {
     document: Option<Arc<latex::Document>>,
     /// Each page's reading, and when it must be in.
     pages: HashMap<usize, (Instant, Reading)>,
+    /// The saved full text of the paper shown, whose formulas a copy
+    /// prefers to the ones read off its pages.
+    full_text: Option<PathBuf>,
     /// Where a copy made here says so, in a window of the PDF's own.
     notices: Option<Entity<NoticeStack>>,
     /// The unrecognized formulas of a copy while its notice shows.
@@ -187,7 +191,15 @@ impl PdfView {
             .map(|(page, _, reading)| (*page, reading.clone().now_or_never()))
             .collect();
         let pending = ready.iter().filter(|(_, found)| found.is_none()).count();
+        // Read for each copy: a paper fetched again has a new text.
+        let author = self.formulas.full_text.clone().filter(|_| !plain);
         let executor = cx.background_executor().clone();
+        let author = executor
+            .spawn(async move {
+                let markdown = std::fs::read_to_string(author?).ok()?;
+                AuthorText::new(&markdown).map(Arc::new)
+            })
+            .shared();
         let in_time = join_all(readings.iter().map(|(page, deadline, reading)| {
             let left = deadline.saturating_duration_since(Instant::now());
             let (page, reading) = (*page, reading.clone());
@@ -208,14 +220,16 @@ impl PdfView {
         let in_time = executor.spawn(in_time);
         cx.spawn(async move |this, cx| {
             let (parts, document) = (Arc::new(parts.await), Arc::new(document.await));
+            let author = author.await;
             let executor = cx.background_executor().clone();
             let compose = |found: Vec<(usize, Option<Option<Arc<PageFormulas>>>)>| {
                 let (parts, document) = (parts.clone(), document.clone());
+                let author = author.clone();
                 let found: Vec<_> = found
                     .into_iter()
                     .map(|(page, found)| (page, found.flatten()))
                     .collect();
-                executor.spawn(async move { compose(&parts, &document, &found) })
+                executor.spawn(async move { compose(&parts, &document, &found, author.as_deref()) })
             };
             let first = compose(if pending > 0 { Vec::new() } else { ready }).await;
             // A formula alone may have no characters of its own to show
@@ -308,7 +322,7 @@ impl PdfView {
                 let (parts, document) = (parts.clone(), document.clone());
                 cx.spawn(async move |cx| {
                     let plain = cx
-                        .background_spawn(async move { compose(&parts, &document, &[]) })
+                        .background_spawn(async move { compose(&parts, &document, &[], None) })
                         .await;
                     cx.update(|cx| request.write(&plain.copied, cx));
                 })
@@ -319,6 +333,12 @@ impl PdfView {
             Some(stack) => notices::show_in(stack, notice, cx),
             None => notices::show(notice, cx),
         }
+    }
+
+    /// The pages shown are of the paper whose full text is at `path`: a copy
+    /// writes its author's formulas where they can be placed.
+    pub fn set_full_text(&mut self, path: Option<PathBuf>) {
+        self.formulas.full_text = path;
     }
 
     /// Says what is copied here in `stack`, the view's own window's.
@@ -364,16 +384,21 @@ fn compose(
     parts: &SelectedParts,
     document: &[Arc<PageText>],
     found: &[(usize, Option<Arc<PageFormulas>>)],
+    author: Option<&AuthorText>,
 ) -> Composed {
     let replacements: Vec<Replacements> = parts
         .iter()
         .map(|(at, text, range)| {
-            found
+            let found = found
                 .iter()
                 .find(|(page, _)| page == at)
-                .and_then(|(_, found)| found.as_deref())
-                .map(|found| latex::replacements(text, range, found))
-                .unwrap_or_default()
+                .and_then(|(_, found)| found.as_deref());
+            // The author's formulas need no page read for formulas.
+            let none = PageFormulas::default();
+            match found.is_some() || author.is_some() {
+                true => latex::replacements(text, range, found.unwrap_or(&none), author),
+                false => Replacements::default(),
+            }
         })
         .collect();
     let ranges: Vec<_> = parts
