@@ -48,7 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
-      # The transforms main's CI last cached, as ci.yml's test shards do.
+      # The transforms main's CI cached. ci.yml splits into more shards than
+      # this job, so a shard here restores only part of its files' transforms.
       - uses: actions/cache/restore@v5
         with:
           path: node_modules/.experimental-vitest-cache

@@ -11,7 +11,7 @@ bundled AI-agent sidecar (Synara), with Overleaf sync; see
 
 - Validation, a failed check, or a resumed session: read `docs/agent-validation.md` before choosing the next command.
 - Finding the owner of a feature or cross-surface symptom, or placing a new file: `docs/codebase-map.md`.
-- Sending a Careful change to review: run GPUI on the `tmp/` branch with `-f review=true` (compile, lint and unit tests, no e2e), per `docs/agent-validation.md`.
+- Sending a Careful change to review: run CI and GPUI on the `tmp/` branch with `-f review=true` (compile, lint and unit tests; no benchmarks or e2e), per `docs/agent-validation.md`.
 - Startup imports or UI tokens: read `docs/architecture.md` (§4, §5) and `docs/design-system.md`; `pnpm build` and the token tests enforce the mechanical budgets.
 - Screenshots, QA or measuring in the app: `docs/driving-the-app.md`.
 - Working on the native Mac app (`gpui/`): `gpui/README.md`, then its page under `gpui/docs/`; build it with `node scripts/gpui-build.mjs`, never plain `cargo build` in a fresh worktree.

@@ -403,6 +403,8 @@ function github() {
   if (!reason && event === "workflow_dispatch" && files.length === 0) reason = "a dispatch of a branch that changes nothing (a baseline)";
   const tier = ciTier(files, { full: Boolean(reason), selector: !selectorListsEdited(base, files), inertKnown: knownFailuresInert(base, files) });
   if (platform !== "all") for (const job of JOBS) tier.jobs[job] = job === "rust" || job === "gpui";
+  // A push to main and the release's run measure the same commits later.
+  if (review) tier.jobs["perf-bench"] = false;
   // Main's runs save the compile caches, so they build and unit-test the
   // Rust and GPUI jobs whatever the merge touched.
   if (mainPush) tier.jobs.rust = tier.jobs.gpui = true;
@@ -434,7 +436,7 @@ function github() {
         ]
       : []),
     "",
-    ...(review ? ["Review run: compile, lint and unit tests only. No e2e scenario, launch smoke or parity report runs, so none of them has passed.", ""] : []),
+    ...(review ? ["Review run: compile, lint and unit tests only. No benchmark, e2e scenario, launch smoke or parity report runs, so none of them has passed.", ""] : []),
     "| jobs | run | first inputs |",
     "| --- | --- | --- |",
     ...(tier.vitestFiles.length ? [`Vitest runs only these tests (those that name a changed file, or the CI-selection scripts' own): ${tier.vitestFiles.join(", ")}.`, ""] : []),

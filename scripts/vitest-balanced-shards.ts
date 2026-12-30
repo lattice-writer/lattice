@@ -5,7 +5,7 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
 /**
  * Splits `vitest run --shard=k/n` by estimated cost instead of by count.
  *
- * CI runs the suite as three shards and waits for the slowest. Vitest's own
+ * CI runs the suite as five shards and waits for the slowest. Vitest's own
  * split sorts files by a hash of their path and cuts equal-count slices, which
  * ignores how long a file takes: the App integration suites (the files that
  * import `src/app/app-test-utils.tsx` and mount the whole app) are a handful
@@ -15,7 +15,7 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
  * Here every file is weighed by its size, an App suite four times over (each
  * of its tests mounts the app), plus a floor for the environment and setup
  * every file pays, and the files are dealt heaviest first to the lightest
- * shard. Replayed on three CI runs' per-file timings, the slowest shard's work
+ * shard. Replayed at three shards on three CI runs' per-file timings, the slowest shard's work
  * drops from 322–333 s to 255–269 s, within 9 s of an exact split. Size is
  * only a proxy, but it moves with the suites without a timing file to
  * regenerate.

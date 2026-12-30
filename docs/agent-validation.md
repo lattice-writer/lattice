@@ -532,13 +532,16 @@ A dispatch does not replace the last windowed check, which is the pre-release ru
 
 ### A Careful change's review run
 
-When a version of a Careful change goes to review, push it to a `tmp/` branch and dispatch GPUI in review mode:
+When a version of a Careful change goes to review, push it to a `tmp/` branch and dispatch CI and GPUI in review mode:
 
 ```bash
+gh workflow run ci.yml --ref tmp/<branch> -f review=true
 gh workflow run gpui.yml --ref tmp/<branch> -f review=true
 ```
 
-It keeps the builds, lints and unit tests of each platform (`-f platform=` picks one) and skips the e2e scenario, the Linux launch smoke, the macOS parity report and the shards, archives and verdict that only serve them.
+In `ci.yml` it leaves out the benchmarks (`bench-page`, `perf-bench` and `perf-bench-webkit`); pushes to main and the pre-release run still measure.
+To check a change to speed before merge, dispatch `ci.yml` on the branch without `review`.
+In `gpui.yml` it keeps the builds, lints and unit tests of each platform (`-f platform=` picks one) and skips the e2e scenario, the Linux launch smoke, the macOS parity report and the shards, archives and verdict that only serve them.
 The skipped checks have not passed, so report them as not run.
 `review` is refused off `tmp/` branches and beside `only`, `full` or a `CI: full` commit.
 A reproduction, a counterexample or a named scenario is dispatched without it, and pull requests, main, the nightly and the pre-release checks are unchanged.

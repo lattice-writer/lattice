@@ -346,6 +346,14 @@ describe("ci-tier", () => {
       expect(trailerHonoured({ full: false, ref: "refs/heads/tmp/topic", review: true })).toBe(false);
     });
 
+    // Intent: a tmp/ review branch stops running the benchmarks, while a change
+    // to speed can still have them measured there by dispatching without review.
+    it("leaves the benchmarks out of a review dispatch and keeps them for any other", () => {
+      const run = (ref, extra) => outputs("workflow_dispatch", ref, {}, { INPUT_BASE: "HEAD", ...extra });
+      expect(run("refs/heads/tmp/topic", { INPUT_REVIEW: "true" })).toMatchObject({ "perf-bench": "false", vitest: "true", "lint-build": "true", rust: "true" });
+      expect(run("refs/heads/tmp/topic", { INPUT_REVIEW: "false" })).toMatchObject({ "perf-bench": "true" });
+    });
+
     // Intent: only a tmp/ branch's dispatch that asks for no other check may
     // leave the e2e out. Every combination of what reviewRun reads.
     it("takes a review run for exactly one kind of run, over every combination", () => {

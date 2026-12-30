@@ -44,14 +44,15 @@ export function eventKind({ event, ref, draft = false }) {
 }
 
 /**
- * Whether a gpui.yml dispatch is a code review's (`review`): the builds, lints
- * and unit tests of a `tmp/` branch, and no e2e. It is refused anywhere else
+ * Whether a ci.yml or gpui.yml dispatch is a code review's (`review`): the
+ * builds, lints and unit tests of a `tmp/` branch, and no benchmark or e2e. It
+ * is refused anywhere else
  * and beside `only`, `full` or `CI: full`, each of which asks for checks it
  * would leave out.
  */
 export function reviewRun({ event, ref, message, env }) {
   if (event !== "workflow_dispatch" || env.INPUT_REVIEW !== "true") return false;
   if (!ref.startsWith("refs/heads/tmp/")) throw new Error(`ci-tier: review is for a tmp/ branch, not ${ref}`);
-  if (env.INPUT_ONLY || env.INPUT_FULL === "true" || wantsFull(message)) throw new Error("ci-tier: review runs no e2e, so it takes no only, full or `CI: full`");
+  if (env.INPUT_ONLY || env.INPUT_FULL === "true" || wantsFull(message)) throw new Error("ci-tier: review runs no e2e or benchmark, so it takes no only, full or `CI: full`");
   return true;
 }

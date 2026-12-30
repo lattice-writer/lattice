@@ -29,7 +29,10 @@ name: CI
 # with origin/main, or every job on main or with `full`; `base` compares with
 # another ref, such as the branch below it in a stack, and `platform` runs
 # one platform's Rust job alone, in full (`-f platform=windows` for the
-# Windows port's pull requests).
+# Windows port's pull requests). `-f review=true`, for a review of a throwaway
+# `tmp/` branch, leaves out the benchmarks (the bench page and both engines'
+# scenarios); a dispatch without it measures, which is how a change to speed is
+# checked on a branch.
 #
 # Only runs on main write the Rust and Vitest caches: Actions evicts a cache
 # untouched for 7 days, and one written from a branch is visible only
@@ -55,6 +58,10 @@ on:
         description: Compare with this ref instead of the merge base with origin/main
         type: string
         default: ""
+      review:
+        description: A review of a tmp/ branch - no benchmarks
+        type: boolean
+        default: false
 
 # One run per pull request, branch and platform: a newer push cancels the one
 # in progress. Main and tags group by commit instead, so no merge's or
@@ -79,7 +86,7 @@ concurrency:
 # The work is split so the wall clock is the slowest single job rather than the
 # sum of every check. Vitest deliberately uses one worker per process to keep
 # the memory-heavy app/editor suites stable, so CI shards the test files across
-# three isolated runners, and each benchmark engine deals its scenarios across
+# five isolated runners, and each benchmark engine deals its scenarios across
 # runners too. Sharding skips nothing — it only stops the checks from queueing
 # behind each other.
 jobs:
@@ -124,6 +131,7 @@ jobs:
           INPUT_PLATFORM: ${{ inputs.platform }}
           INPUT_FULL: ${{ inputs.full }}
           INPUT_BASE: ${{ inputs.base }}
+          INPUT_REVIEW: ${{ inputs.review }}
         run: node scripts/ci-tier.mjs --github
 
   # A Synara pin move must keep the fork's history linear: the pin reachable
@@ -146,17 +154,17 @@ jobs:
           node scripts/check-synara-pin.mjs "$base"
 
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/5)
     needs: changes
     # Skipping a matrix job skips it before the matrix expands, so it would
-    # report one unexpanded `test (${{ matrix.shard }}/3)` check instead of the
-    # three shards. The shards therefore always start and skip their steps.
+    # report one unexpanded `test (${{ matrix.shard }}/5)` check instead of the
+    # five shards. The shards therefore always start and skip their steps.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     env:
       CODE: ${{ needs.changes.outputs.vitest != 'false' }}
       FILES: ${{ needs.changes.outputs.vitest-files }}
@@ -190,7 +198,7 @@ jobs:
       - if: env.CODE == 'true'
         # FILES, when set, is the few tests that read a changed file outside
         # the suite's own inputs (a Rust source, a spec); the shards split them.
-        run: pnpm vitest run --shard=${{ matrix.shard }}/3 ${FILES:+--passWithNoTests $FILES}
+        run: pnpm vitest run --shard=${{ matrix.shard }}/5 ${FILES:+--passWithNoTests $FILES}
       # Like the Rust cache below: only main writes (tags read), and a failed
       # test does not stop the save, since the transforms are still valid.
       - if: ${{ !cancelled() && env.CODE == 'true' && github.ref == 'refs/heads/main' }}
