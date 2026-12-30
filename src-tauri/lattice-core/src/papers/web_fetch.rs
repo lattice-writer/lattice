@@ -13,6 +13,8 @@ use std::time::Duration;
 /// megabytes.
 const LARGEST_PAGE: usize = 16 * 1024 * 1024;
 const MOST_REDIRECTS: usize = 10;
+/// A page that only sends the reader on is a few lines long.
+const LARGEST_SIGNPOST: usize = 16 * 1024;
 
 pub(super) struct Download {
     pub(super) html: String,
@@ -79,14 +81,22 @@ pub(super) fn fetch_public_html(url: &str) -> Result<Download, DownloadError> {
 }
 
 fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
-    let (response, url) = open(url, public_only, None)?;
-    let response = response.error_for_status().map_err(unreached)?;
-    let headers = response.headers().clone();
-    let bytes = super::read_capped(response, LARGEST_PAGE)
-        .map_err(|error| DownloadError { message: err(error), offline: true })?
-        .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
-    let html = decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;
-    Ok(Download { html, url: url.to_string() })
+    let mut address = url.to_string();
+    for _ in 0..=MOST_REDIRECTS {
+        let (response, url) = open(&address, public_only, None)?;
+        let response = response.error_for_status().map_err(unreached)?;
+        let headers = response.headers().clone();
+        let bytes = super::read_capped(response, LARGEST_PAGE)
+            .map_err(|error| DownloadError { message: err(error), offline: true })?
+            .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
+        let html =
+            decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;
+        match sent_on(&html, &url) {
+            Some(next) => address = next.into(),
+            None => return Ok(Download { html, url: url.to_string() }),
+        }
+    }
+    Err(failed("The webpage redirects too many times."))
 }
 
 /// A picture a page shows, refused off the public network like anything else a
@@ -156,6 +166,27 @@ fn open(
     Err(failed("The webpage redirects too many times."))
 }
 
+/// Where a page sends its reader at once by `<meta http-equiv="refresh">`, as
+/// documentation sites do for a moved version.
+fn sent_on(html: &str, from: &reqwest::Url) -> Option<reqwest::Url> {
+    if html.len() > LARGEST_SIGNPOST {
+        return None;
+    }
+    let page = scraper::Html::parse_document(html);
+    let metas = scraper::Selector::parse("meta[http-equiv][content]").ok()?;
+    let content = page.select(&metas).find_map(|meta| {
+        meta.attr("http-equiv")?.eq_ignore_ascii_case("refresh").then(|| meta.attr("content"))?
+    })?;
+    let (delay, to) = content.split_once(';')?;
+    let (name, to) = to.split_once('=')?;
+    if delay.trim() != "0" || !name.trim().eq_ignore_ascii_case("url") {
+        return None;
+    }
+    from.join(to.trim().trim_matches(['\'', '"']))
+        .ok()
+        .filter(|to| matches!(to.scheme(), "http" | "https") && to != from)
+}
+
 /// The text in the encoding the server or the page declares, UTF-8 otherwise;
 /// `None` for a file that is not text.
 fn decode(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
@@ -194,6 +225,35 @@ mod tests {
         assert!(text.ends_with("neither aware of the other\u{2019}s?</p>"), "{text}");
         assert_eq!(decode(&HeaderMap::new(), b"%PDF-1.7 ..."), None);
         assert_eq!(decode(&HeaderMap::new(), b"PK\x03\x04\x14\0\0\0"), None);
+    }
+
+    /// A moved page is read where it sends its reader.
+    #[test]
+    fn a_page_that_sends_its_reader_on_is_followed() {
+        use std::io::{Read, Write};
+        // From pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html.
+        let signpost = r#"<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Redirecting&hellip;</title>
+<meta http-equiv="refresh" content="0; url=../../2.16/generated/torch.nn.MultiheadAttention.html">"#;
+        let moved = "<title>MultiheadAttention</title>";
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let site = format!("http://{}/docs", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            [signpost, moved].map(|body| {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 2048];
+                let read = stream.read(&mut request).unwrap();
+                let length = body.len();
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}").unwrap();
+                String::from_utf8_lossy(&request[..read]).into_owned()
+            })
+        });
+        let page = fetch_web_html(&format!("{site}/stable/generated/a.html")).unwrap();
+        assert_eq!(page.html, moved);
+        assert_eq!(page.url, format!("{site}/2.16/generated/torch.nn.MultiheadAttention.html"));
+        let asked = server.join().unwrap();
+        assert!(asked[1].starts_with("GET /docs/2.16/generated/"), "{}", asked[1]);
     }
 
     #[test]

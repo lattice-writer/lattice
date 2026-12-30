@@ -14,8 +14,11 @@ mod config;
 mod inline;
 mod math;
 mod mathml;
+#[cfg(test)]
+mod page_tests;
 mod prepare;
 mod refs;
+mod stream;
 #[cfg(test)]
 mod structure_tests;
 mod table;
@@ -203,7 +206,8 @@ pub(super) fn convert(html: &str, url: &str, bibliography: Option<&str>) -> Opti
 }
 
 fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
-    let document = Html::parse_document(html);
+    let mut document = Html::parse_document(html);
+    stream::settle(&mut document);
     if too_deep(&document) {
         return None;
     }

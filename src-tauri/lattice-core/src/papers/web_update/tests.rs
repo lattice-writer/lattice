@@ -9,6 +9,7 @@ use super::*;
 use crate::firecrawl::ScrapedPage;
 use crate::papers::bundle::FIRECRAWL_CONVERTER;
 use crate::papers::test_support::TestProject;
+use crate::papers::web_bundle::FIRST_WEB_CONVERTER;
 use crate::papers::web_fetch::{Download, DownloadError};
 use std::sync::atomic::Ordering;
 
@@ -50,6 +51,9 @@ fn rendering(html: &str, markdown: &str) -> Result<ScrapedPage, String> {
     Ok(ScrapedPage { html: html.into(), markdown: markdown.into(), title: None })
 }
 
+/// What a stored page may have been written by before this converter.
+const EARLIER: [&str; 2] = [FIRECRAWL_CONVERTER, FIRST_WEB_CONVERTER];
+
 /// A project holding the page as the scraping service's Markdown stored it.
 fn stored_project() -> (TestProject, String) {
     let project = TestProject::new("");
@@ -64,6 +68,16 @@ fn stored_project() -> (TestProject, String) {
     // The record of that capture would keep the automatic update from trying.
     let _ = fs::remove_file(project.root.join(TRIED));
     (project, fetched.arxiv_id)
+}
+
+/// The stored project, its bundle recording `converter`.
+fn stored_by(converter: &str) -> (TestProject, String) {
+    let (project, id) = stored_project();
+    let dir = bundle_dir(&project.root, &id).unwrap();
+    let mut metadata = PaperMetadata::read(&dir).unwrap();
+    metadata.converter = converter.into();
+    metadata.write(&dir).unwrap();
+    (project, id)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -173,11 +187,12 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
     let paragraphs = [&[FIRST, SECOND, THIRD, FOURTH][..], rewritten];
     let entries = [Unasked::OnOpen, Unasked::ActsMidway, Unasked::AddedAgain, Unasked::Opened];
     let mut replaced = 0;
-    for writer in WRITERS {
+    let cases = EARLIER.iter().flat_map(|by| WRITERS.map(|writer| (*by, writer)));
+    for (converter, writer) in cases {
         for entry in entries {
             for (version, new) in paragraphs.iter().enumerate() {
-                let case = format!("{writer:?} {entry:?} version {version}");
-                let (project, id) = stored_project();
+                let case = format!("{converter} {writer:?} {entry:?} version {version}");
+                let (project, id) = stored_by(converter);
                 let root = &project.root;
                 if !matches!(entry, Unasked::ActsMidway) {
                     writer.act(root, &id);
@@ -234,8 +249,9 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
             }
         }
     }
-    // Two writers with nothing to lose, by the three entries that update.
-    assert_eq!(replaced, 6);
+    // Two writers with nothing to lose, by the three entries that update,
+    // from either earlier converter.
+    assert_eq!(replaced, 12);
 }
 
 #[derive(Clone, Copy, Debug)]

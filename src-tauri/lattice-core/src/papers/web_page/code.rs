@@ -16,6 +16,10 @@ fn is_furniture(element: &ElementRef) -> bool {
             "ln",
             "copy-button",
             "code-lang",
+            // mdBook hides these lines until the reader asks for them.
+            "boring",
+            // Juejin's bar over a listing: its language and a copy link.
+            "code-block-extension-header",
         ],
     ) || named(element, &["button", "style", "script"])
 }

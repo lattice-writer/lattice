@@ -105,6 +105,18 @@ impl Converter {
                     let level = name[1..].parse().unwrap_or(2);
                     out.push(format!("{} {text}", "#".repeat(level)));
                 }
+                // A picture that links to its full size has no words, so
+                // the heading's text leaves it out.
+                for link in element.descendent_elements().filter(|x| x.value().name() == "a") {
+                    if super::element_text(link).trim().is_empty() {
+                        for image in link.descendent_elements() {
+                            if image.value().name() == "img" && !self.dropped.contains(&image.id())
+                            {
+                                out.extend(self.image(image));
+                            }
+                        }
+                    }
+                }
             }
             "ul" | "ol" => out.extend(Some(self.list(element)).filter(|list| !list.is_empty())),
             "blockquote" => {
@@ -247,7 +259,10 @@ impl Converter {
                 })
                 .count()
         };
-        let scripted = count(&["canvas", "button", "input", "select"]) > 0
+        // A button beside a listing copies it; beside a table or pictures it
+        // drives a demo.
+        let scripted = count(&["canvas", "input", "select"]) > 0
+            || count(&["button"]) > 0 && count(&["pre"]) == 0
             || count(&["svg"]) > 0 && count(&["img", "table", "pre"]) == 0;
         if !scripted {
             out.extend(self.blocks(figure));

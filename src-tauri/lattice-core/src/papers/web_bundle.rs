@@ -19,7 +19,9 @@ use std::sync::atomic::AtomicBool;
 
 /// Part of a web bundle's identity, apart from `PAPER_SCHEMA_VERSION` so that
 /// changing how webpages are read does not rebuild arXiv papers.
-pub(super) const WEB_CONVERTER: &str = "lattice-web@1";
+pub(super) const WEB_CONVERTER: &str = "lattice-web@2";
+/// Its first version: those bundles stay readable and are offered the update.
+pub(super) const FIRST_WEB_CONVERTER: &str = "lattice-web@1";
 
 /// A picture's address, the referrer and the most bytes wanted; `None` for one
 /// larger than that.

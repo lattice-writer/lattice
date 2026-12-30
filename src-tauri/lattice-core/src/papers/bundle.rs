@@ -10,7 +10,7 @@ use super::markdown::{
     prefixed_line,
 };
 use super::pdf_text::{pdf_text, TextGap};
-use super::web_bundle::{capture, Had, Web, WEB_CONVERTER};
+use super::web_bundle::{capture, Had, Web, FIRST_WEB_CONVERTER, WEB_CONVERTER};
 use super::web_update::record_tried;
 use super::{check_cancelled, is_web_url};
 use crate::util::err;
@@ -38,12 +38,13 @@ const ANYDOC_CONVERTER: &str = "anydoc@0.1.9/pdf-inspector@1.17.0";
 /// by API generation, not by crate: the scrape output changes when the
 /// service's endpoint does.
 pub(super) const FIRECRAWL_CONVERTER: &str = "firecrawl-v2";
-pub(super) const KNOWN_CONVERTERS: [&str; 6] = [
+pub(super) const KNOWN_CONVERTERS: [&str; 7] = [
     commands::ARXIV2MD.requirement,
     commands::ARXIV_SOURCE2MD.requirement,
     PDF_CONVERTER,
     ANYDOC_CONVERTER,
     FIRECRAWL_CONVERTER,
+    FIRST_WEB_CONVERTER,
     WEB_CONVERTER,
 ];
 

@@ -2,7 +2,7 @@
 
 use super::config::Piece;
 use super::text::{escape, indent, percent_decode};
-use super::{has_class, math, named, regex, squash, Asset, Converter};
+use super::{has_class, is_heading, math, named, regex, squash, Asset, Converter};
 use crate::util::sha256_hex;
 use base64::Engine;
 use ego_tree::{NodeId, NodeRef};
@@ -109,6 +109,14 @@ impl Converter {
                 out.push(Token::Text("”".into()));
             }
             "svg" | "script" | "style" => {}
+            // A summary can stack a label over a title, each its own heading.
+            _ if is_heading(&element) => {
+                out.push(Token::Text(" ".into()));
+                for child in element.children() {
+                    self.tokens(child, out);
+                }
+                out.push(Token::Text(" ".into()));
+            }
             _ => {
                 for child in element.children() {
                     self.tokens(child, out);
@@ -237,7 +245,7 @@ impl Converter {
         })
     }
 
-    fn image(&self, image: ElementRef) -> Option<String> {
+    pub(super) fn image(&self, image: ElementRef) -> Option<String> {
         let alt = squash(image.attr("alt").unwrap_or("")).replace(['[', ']'], "");
         let alt = escape(&alt, None);
         if has_class(&image, &["emoji", "wp-smiley"]) {

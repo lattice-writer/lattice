@@ -21,7 +21,7 @@ static FURNITURE: LazyLock<Regex> = LazyLock::new(|| {
         r"|subscri(?:be|ption)|related(?:-posts)?|sidebar|pagination|pager|cookie|navbar",
         r"|navigation|entrynavigation|byline|author-list|author-note",
         r"|(?:post|entry|article|blog|essay|page)-?meta|publish-metadata|date-wrap|submitted",
-        r"|eyebrow|table-of-contents|article-outline|sr-only|visually-hidden",
+        r"|topic-cards|eyebrow|table-of-contents|article-outline|sr-only|visually-hidden",
         r"|screen-reader-text|headerlink|copy-?(?:button|btn|code)|edit-link|donate|reward",
         r"|pay|d-hover-box|crumbs|post-end|postfoot|upvotes?|margin-toggle|sidenote-number)",
         r"(?:$|[_-])"
@@ -30,9 +30,10 @@ static FURNITURE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static COMMENT_SECTION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)^(?:comments|comment-?(?:list|section|area|respond)|commentlist|disqus\w*|giscus|utterances)$",
-    )
+    Regex::new(concat!(
+        r"(?i)^(?:comments|comment-?(?:list|section|area|respond)|commentlist",
+        r"|commentslistsection-root|disqus\w*|giscus|utterances)$",
+    ))
     .unwrap()
 });
 
@@ -80,9 +81,13 @@ fn pick_language(body: ElementRef, want: &str, dropped: &mut HashSet<NodeId>) ->
     for parent in body.descendent_elements() {
         let mut by_tag: HashMap<&str, Vec<(String, ElementRef)>> = HashMap::new();
         for child in parent.child_elements() {
-            if let Some(lang) =
-                child.attr("lang").or(child.attr("data-l")).or(child.attr("data-lang"))
-            {
+            // On a code sample `data-lang` names the programming language.
+            let code_language = || {
+                child
+                    .attr("data-lang")
+                    .filter(|_| !child.descendent_elements().any(|x| x.value().name() == "pre"))
+            };
+            if let Some(lang) = child.attr("lang").or(child.attr("data-l")).or_else(code_language) {
                 by_tag.entry(child.value().name()).or_default().push((lang.to_lowercase(), child));
             }
         }
@@ -176,9 +181,16 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
                 && !element
                     .descendent_elements()
                     .any(|x| math::is_math(&x) || x.value().name() == "img");
+        // A gist's comments sit under its file in GitHub's discussion box,
+        // which on other GitHub pages also holds the post itself.
+        let gist_discussion = || {
+            element.value().classes().any(|c| c == "js-discussion")
+                && ancestors(&element).any(|a| a.value().classes().any(|c| c == "gist-content"))
+        };
         let comments = || {
-            labelled(&COMMENT_SECTION)
-                && !element.descendent_elements().any(|x| named(&x, &["h1", "article"]))
+            gist_discussion()
+                || labelled(&COMMENT_SECTION)
+                    && !element.descendent_elements().any(|x| named(&x, &["h1", "article"]))
         };
         // WordPress marks a sidebar box "widget", and so do some page builders
         // the blocks of a post: only one outside the article is furniture.
@@ -214,7 +226,11 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
                 && !ancestors(&element).any(|a| is_lead(&a))
         };
         let repeated_title = || name == "h1" && Some(element.id()) == title_heading;
+        // Notion draws a page's comment threads beside and before its text.
+        let notion_comment =
+            || element.value().classes().any(|c| c == "notion-margin-discussion-item");
         if NEVER.contains(&name)
+            || notion_comment()
             || name == "time" && !is_in_sentence(&element)
             || hidden
             || beside_title()
@@ -223,8 +239,10 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
             || repeated_title()
             || is_contents_list(element)
         {
-            // A code block's own buttons go; the block itself never does.
+            // A code block's own buttons go; the block itself never does, unless
+            // a reader wrote it in a comment.
             let holds_code = name != "button"
+                && !comments()
                 && !named(&element, &["nav", "script", "template", "footer", "noscript"])
                 && element.descendent_elements().any(|x| x.value().name() == "pre");
             if !holds_code {

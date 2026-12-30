@@ -49,8 +49,16 @@ pub(super) struct Formula {
 }
 
 fn is_display(e: &ElementRef) -> bool {
-    has_class(e, &["katex-display", "MathJax_Display", "MJXc-display", "latex-rendered"])
-        || e.attr("display").is_some_and(|d| d == "block" || d == "true")
+    has_class(
+        e,
+        &[
+            "katex-display",
+            "MathJax_Display",
+            "MJXc-display",
+            "latex-rendered",
+            "mwe-math-element-block",
+        ],
+    ) || e.attr("display").is_some_and(|d| d == "block" || d == "true")
         || (e.value().name() == "d-math" && e.attr("block").is_some())
         || e.attr("type").is_some_and(|t| t.contains("mode=display"))
         || e.descendent_elements()
@@ -59,6 +67,14 @@ fn is_display(e: &ElementRef) -> bool {
             has_class(&a, &["katex-display", "MathJax_Display"])
                 || (a.value().name() == "d-math" && a.attr("block").is_some())
         })
+}
+
+/// Wikipedia's page HTML keeps a formula's TeX only in the template data
+/// its editor reads.
+fn wikitext_source(e: &ElementRef) -> Option<String> {
+    let data = e.descendent_elements().find_map(|x| x.attr("data-mw"))?;
+    let data: serde_json::Value = serde_json::from_str(data).ok()?;
+    (data["name"] == "math").then(|| data["body"]["extsrc"].as_str().map(str::to_string))?
 }
 
 /// The author's own TeX, in the order the places it can survive are to be
@@ -71,6 +87,7 @@ pub(super) fn formula(e: ElementRef) -> Option<Formula> {
         x.value().name() == "annotation" && x.attr("encoding").is_some_and(|c| c.contains("tex"))
     })
     .map(element_text)
+    .or_else(|| wikitext_source(&e))
     .or_else(|| (name == "script").then(|| element_text(e)))
     .or_else(|| {
         inside(&|x| x.value().name() == "mjx-math")
