@@ -1,0 +1,385 @@
+\documentclass{article}
+% No date or machine of the build in the file.
+\pdfinfoomitdate=1 \pdftrailerid{} \pdfsuppressptexinfo=-1
+\usepackage{amsmath,amssymb}
+\usepackage[paperwidth=420pt,paperheight=120pt,margin=10pt]{geometry}
+\pagestyle{empty}
+\begin{document}
+\[ \sigma_t^2 = \tilde{\beta}_t = \frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_t} \beta_t \]
+\newpage
+\[ w_t = f_t - \frac{g_t^2}{2} \nabla \log p_t \]
+\newpage
+\[ \frac{dp_t}{dt} = -\mathrm{div}(f_t p_t) + \frac{g_t^2}{2} \Delta p_t \]
+\newpage
+\[ \mathbb{E}_q \left[ -\log p(x_T) - \sum_{t \geq 1} \log \frac{p_\theta(x_{t-1}|x_t)}{q(x_t|x_{t-1})} \right] \]
+\newpage
+\[ \max_{\pi_\theta} \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi_\theta(y|x)} [r_\phi(x,y)] - \beta \mathbb{D}_{\mathrm{KL}} [\pi_\theta(y|x) || \pi_{\mathrm{ref}}(y|x)] \]
+\newpage
+\[ \min_{\theta} \max_{\phi} \mathbb{E}_{x \sim p_\theta} [f_\phi(x)] \]
+\newpage
+\[ \underbrace{D_{\mathrm{KL}}(q(x_T|x_0) \| p(x_T))}_{L_T} \underbrace{- \log p_\theta(x_0|x_1)}_{L_0} \]
+\newpage
+\[ \beta \mathbb{E} \underbrace{\sigma(\hat{r}_\theta(x, y_l) - \hat{r}_\theta(x, y_w))}_{\text{higher weight when wrong}} \]
+\newpage
+\[ \begin{aligned} \mathbb{E}_{p_t(x)} \langle v_t(x), u_t(x) \rangle &= \int \left\langle v_t(x), \frac{\int u_t(x|x_1) p_t(x|x_1) q(x_1) dx_1}{p_t(x)} \right\rangle p_t(x) dx \\ &= \int \left\langle v_t(x), \int u_t(x|x_1) p_t(x|x_1) q(x_1) dx_1 \right\rangle dx \end{aligned} \]
+\newpage
+\[ \frac{x_1}{x_2} \]
+\newpage
+\[ \frac{x_1}{y_2} \]
+\newpage
+\[ \frac{x_1}{x^2} \]
+\newpage
+\[ \frac{x_1}{x_1 + x_2} \]
+\newpage
+\[ \frac{x_1}{x_3 + x_4} \]
+\newpage
+\[ \frac{x_2}{x_1} \]
+\newpage
+\[ \frac{x_2}{y_2} \]
+\newpage
+\[ \frac{x_2}{x^2} \]
+\newpage
+\[ \frac{x_2}{x_1 + x_2} \]
+\newpage
+\[ \frac{x_2}{x_3 + x_4} \]
+\newpage
+\[ \frac{y_2}{x_1} \]
+\newpage
+\[ \frac{y_2}{x_2} \]
+\newpage
+\[ \frac{y_2}{x^2} \]
+\newpage
+\[ \frac{y_2}{x_1 + x_2} \]
+\newpage
+\[ \frac{y_2}{x_3 + x_4} \]
+\newpage
+\[ \frac{x^2}{x_1} \]
+\newpage
+\[ \frac{x^2}{x_2} \]
+\newpage
+\[ \frac{x^2}{y_2} \]
+\newpage
+\[ \frac{x^2}{x_1 + x_2} \]
+\newpage
+\[ \frac{x^2}{x_3 + x_4} \]
+\newpage
+\[ \frac{x_1 + x_2}{x_1} \]
+\newpage
+\[ \frac{x_1 + x_2}{x_2} \]
+\newpage
+\[ \frac{x_1 + x_2}{y_2} \]
+\newpage
+\[ \frac{x_1 + x_2}{x^2} \]
+\newpage
+\[ \frac{x_1 + x_2}{x_3 + x_4} \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1} \]
+\newpage
+\[ \frac{x_3 + x_4}{x_2} \]
+\newpage
+\[ \frac{x_3 + x_4}{y_2} \]
+\newpage
+\[ \frac{x_3 + x_4}{x^2} \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1 + x_2} \]
+\newpage
+\[ \frac{x_1}{x_2} + z^T \]
+\newpage
+\[ \frac{x_1}{y_2} + z^T \]
+\newpage
+\[ \frac{x_1}{x^2} + z^T \]
+\newpage
+\[ \frac{x_1}{x_1 + x_2} + z^T \]
+\newpage
+\[ \frac{x_1}{x_3 + x_4} + z^T \]
+\newpage
+\[ \frac{x_2}{x_1} + z^T \]
+\newpage
+\[ \frac{x_2}{y_2} + z^T \]
+\newpage
+\[ \frac{x_2}{x^2} + z^T \]
+\newpage
+\[ \frac{x_2}{x_1 + x_2} + z^T \]
+\newpage
+\[ \frac{x_2}{x_3 + x_4} + z^T \]
+\newpage
+\[ \frac{y_2}{x_1} + z^T \]
+\newpage
+\[ \frac{y_2}{x_2} + z^T \]
+\newpage
+\[ \frac{y_2}{x^2} + z^T \]
+\newpage
+\[ \frac{y_2}{x_1 + x_2} + z^T \]
+\newpage
+\[ \frac{y_2}{x_3 + x_4} + z^T \]
+\newpage
+\[ \frac{x^2}{x_1} + z^T \]
+\newpage
+\[ \frac{x^2}{x_2} + z^T \]
+\newpage
+\[ \frac{x^2}{y_2} + z^T \]
+\newpage
+\[ \frac{x^2}{x_1 + x_2} + z^T \]
+\newpage
+\[ \frac{x^2}{x_3 + x_4} + z^T \]
+\newpage
+\[ \frac{x_1 + x_2}{x_1} + z^T \]
+\newpage
+\[ \frac{x_1 + x_2}{x_2} + z^T \]
+\newpage
+\[ \frac{x_1 + x_2}{y_2} + z^T \]
+\newpage
+\[ \frac{x_1 + x_2}{x^2} + z^T \]
+\newpage
+\[ \frac{x_1 + x_2}{x_3 + x_4} + z^T \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1} + z^T \]
+\newpage
+\[ \frac{x_3 + x_4}{x_2} + z^T \]
+\newpage
+\[ \frac{x_3 + x_4}{y_2} + z^T \]
+\newpage
+\[ \frac{x_3 + x_4}{x^2} + z^T \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1 + x_2} + z^T \]
+\newpage
+\[ \frac{x_1}{x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1}{y_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1}{x^2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1}{x_1 + x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1}{x_3 + x_4} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_2}{x_1} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_2}{y_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_2}{x^2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_2}{x_1 + x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_2}{x_3 + x_4} + x_2 + y_2 \]
+\newpage
+\[ \frac{y_2}{x_1} + x_2 + y_2 \]
+\newpage
+\[ \frac{y_2}{x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{y_2}{x^2} + x_2 + y_2 \]
+\newpage
+\[ \frac{y_2}{x_1 + x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{y_2}{x_3 + x_4} + x_2 + y_2 \]
+\newpage
+\[ \frac{x^2}{x_1} + x_2 + y_2 \]
+\newpage
+\[ \frac{x^2}{x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x^2}{y_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x^2}{x_1 + x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x^2}{x_3 + x_4} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1 + x_2}{x_1} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1 + x_2}{x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1 + x_2}{y_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1 + x_2}{x^2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_1 + x_2}{x_3 + x_4} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_3 + x_4}{x_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_3 + x_4}{y_2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_3 + x_4}{x^2} + x_2 + y_2 \]
+\newpage
+\[ \frac{x_3 + x_4}{x_1 + x_2} + x_2 + y_2 \]
+\newpage
+$ a \frac{x_1}{x_2} $
+\newpage
+$ a \frac{x_1}{y_2} $
+\newpage
+$ a \frac{x_1}{x^2} $
+\newpage
+$ a \frac{x_1}{x_1 + x_2} $
+\newpage
+$ a \frac{x_1}{x_3 + x_4} $
+\newpage
+$ a \frac{x_2}{x_1} $
+\newpage
+$ a \frac{x_2}{y_2} $
+\newpage
+$ a \frac{x_2}{x^2} $
+\newpage
+$ a \frac{x_2}{x_1 + x_2} $
+\newpage
+$ a \frac{x_2}{x_3 + x_4} $
+\newpage
+$ a \frac{y_2}{x_1} $
+\newpage
+$ a \frac{y_2}{x_2} $
+\newpage
+$ a \frac{y_2}{x^2} $
+\newpage
+$ a \frac{y_2}{x_1 + x_2} $
+\newpage
+$ a \frac{y_2}{x_3 + x_4} $
+\newpage
+$ a \frac{x^2}{x_1} $
+\newpage
+$ a \frac{x^2}{x_2} $
+\newpage
+$ a \frac{x^2}{y_2} $
+\newpage
+$ a \frac{x^2}{x_1 + x_2} $
+\newpage
+$ a \frac{x^2}{x_3 + x_4} $
+\newpage
+$ a \frac{x_1 + x_2}{x_1} $
+\newpage
+$ a \frac{x_1 + x_2}{x_2} $
+\newpage
+$ a \frac{x_1 + x_2}{y_2} $
+\newpage
+$ a \frac{x_1 + x_2}{x^2} $
+\newpage
+$ a \frac{x_1 + x_2}{x_3 + x_4} $
+\newpage
+$ a \frac{x_3 + x_4}{x_1} $
+\newpage
+$ a \frac{x_3 + x_4}{x_2} $
+\newpage
+$ a \frac{x_3 + x_4}{y_2} $
+\newpage
+$ a \frac{x_3 + x_4}{x^2} $
+\newpage
+$ a \frac{x_3 + x_4}{x_1 + x_2} $
+\newpage
+$ a \frac{x_1}{x_2} + z^T $
+\newpage
+$ a \frac{x_1}{y_2} + z^T $
+\newpage
+$ a \frac{x_1}{x^2} + z^T $
+\newpage
+$ a \frac{x_1}{x_1 + x_2} + z^T $
+\newpage
+$ a \frac{x_1}{x_3 + x_4} + z^T $
+\newpage
+$ a \frac{x_2}{x_1} + z^T $
+\newpage
+$ a \frac{x_2}{y_2} + z^T $
+\newpage
+$ a \frac{x_2}{x^2} + z^T $
+\newpage
+$ a \frac{x_2}{x_1 + x_2} + z^T $
+\newpage
+$ a \frac{x_2}{x_3 + x_4} + z^T $
+\newpage
+$ a \frac{y_2}{x_1} + z^T $
+\newpage
+$ a \frac{y_2}{x_2} + z^T $
+\newpage
+$ a \frac{y_2}{x^2} + z^T $
+\newpage
+$ a \frac{y_2}{x_1 + x_2} + z^T $
+\newpage
+$ a \frac{y_2}{x_3 + x_4} + z^T $
+\newpage
+$ a \frac{x^2}{x_1} + z^T $
+\newpage
+$ a \frac{x^2}{x_2} + z^T $
+\newpage
+$ a \frac{x^2}{y_2} + z^T $
+\newpage
+$ a \frac{x^2}{x_1 + x_2} + z^T $
+\newpage
+$ a \frac{x^2}{x_3 + x_4} + z^T $
+\newpage
+$ a \frac{x_1 + x_2}{x_1} + z^T $
+\newpage
+$ a \frac{x_1 + x_2}{x_2} + z^T $
+\newpage
+$ a \frac{x_1 + x_2}{y_2} + z^T $
+\newpage
+$ a \frac{x_1 + x_2}{x^2} + z^T $
+\newpage
+$ a \frac{x_1 + x_2}{x_3 + x_4} + z^T $
+\newpage
+$ a \frac{x_3 + x_4}{x_1} + z^T $
+\newpage
+$ a \frac{x_3 + x_4}{x_2} + z^T $
+\newpage
+$ a \frac{x_3 + x_4}{y_2} + z^T $
+\newpage
+$ a \frac{x_3 + x_4}{x^2} + z^T $
+\newpage
+$ a \frac{x_3 + x_4}{x_1 + x_2} + z^T $
+\newpage
+$ a \frac{x_1}{x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1}{y_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1}{x^2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1}{x_1 + x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1}{x_3 + x_4} + x_2 + y_2 $
+\newpage
+$ a \frac{x_2}{x_1} + x_2 + y_2 $
+\newpage
+$ a \frac{x_2}{y_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_2}{x^2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_2}{x_1 + x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_2}{x_3 + x_4} + x_2 + y_2 $
+\newpage
+$ a \frac{y_2}{x_1} + x_2 + y_2 $
+\newpage
+$ a \frac{y_2}{x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{y_2}{x^2} + x_2 + y_2 $
+\newpage
+$ a \frac{y_2}{x_1 + x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{y_2}{x_3 + x_4} + x_2 + y_2 $
+\newpage
+$ a \frac{x^2}{x_1} + x_2 + y_2 $
+\newpage
+$ a \frac{x^2}{x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x^2}{y_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x^2}{x_1 + x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x^2}{x_3 + x_4} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1 + x_2}{x_1} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1 + x_2}{x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1 + x_2}{y_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1 + x_2}{x^2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_1 + x_2}{x_3 + x_4} + x_2 + y_2 $
+\newpage
+$ a \frac{x_3 + x_4}{x_1} + x_2 + y_2 $
+\newpage
+$ a \frac{x_3 + x_4}{x_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_3 + x_4}{y_2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_3 + x_4}{x^2} + x_2 + y_2 $
+\newpage
+$ a \frac{x_3 + x_4}{x_1 + x_2} + x_2 + y_2 $
+\end{document}

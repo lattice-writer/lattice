@@ -175,19 +175,25 @@ fn in_order(
         };
         (lowered.abs() > 0.08).then_some((of, script))
     };
-    // The letter on the line that a glyph set after its own letter hangs
-    // from. A limit under an operator and a fraction's parts hang from none.
-    let beside = |ch: &TextChar| {
-        let (mut of, mut script) = placed(ch)?;
-        if ch.x0 <= (of.x0 + of.x1) / 2. {
-            return None;
-        }
-        while let Some((next, how)) = placed(of) {
-            (of, script) = (next, how);
-        }
-        Some((of.base, script))
+    // A script stands close to its letter's baseline; what is set farther off
+    // is a limit under or over an operator, which follows no letter's line and
+    // may be written `_` or `^` however it looks.
+    let near = |low: &TextChar, high: &TextChar| (low.base - high.base).abs() <= 0.45 * high.size;
+    // The letters a glyph set after its own letter hangs from, the one on the
+    // line last. A limit under an operator and a fraction's parts hang from
+    // none.
+    let chain = |ch: &TextChar| {
+        let first = placed(ch).filter(|&(of, _)| near(ch, of) && ch.x0 > (of.x0 + of.x1) / 2.);
+        std::iter::successors(first, |&(of, _)| {
+            placed(of).filter(|&(next, _)| near(of, next))
+        })
+        .collect::<Vec<_>>()
     };
-    let glyphs: Vec<_> = shown.iter().map(|&ch| (ch, beside(ch))).collect();
+    let chains: Vec<_> = shown.iter().map(|&ch| (ch, chain(ch))).collect();
+    let glyphs: Vec<_> = chains
+        .iter()
+        .map(|(ch, chain)| (*ch, chain.last().map(|&(of, script)| (of.base, script))))
+        .collect();
     let in_turn = |mut line: Vec<&TextChar>| {
         line.sort_by(|a, b| a.x0.total_cmp(&b.x0));
         let mut rest = in_tex.iter();
@@ -227,7 +233,31 @@ fn in_order(
             )
         })
     });
-    lines && stacks_in_order(in_tex, stacked, &shown, |ch| both && ch.size <= full)
+    // What is written with a line: its glyphs and the scripts of its letters,
+    // as the runs set close together.
+    let runs = |line: &[&TextChar]| {
+        let on = |base: f32| line.iter().any(|ch| (ch.base - base).abs() < 0.5);
+        let mut all: Vec<&TextChar> = chains
+            .iter()
+            .filter(|(ch, chain)| on(ch.base) || chain.iter().any(|(of, _)| on(of.base)))
+            .map(|&(ch, _)| ch)
+            .collect();
+        all.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+        let gap = 0.6 * line.iter().map(|ch| ch.size).fold(0., f32::max);
+        let mut runs: Vec<(f32, f32, String)> = Vec::new();
+        for ch in all {
+            let letters = letters_of(std::iter::once(ch.ch));
+            match runs.last_mut() {
+                Some((_, right, read)) if ch.x0 - *right < gap => {
+                    *right = right.max(ch.x1);
+                    read.extend(letters);
+                }
+                _ => runs.push((ch.x0, ch.x1, letters.collect())),
+            }
+        }
+        runs
+    };
+    lines && stacks_in_order(in_tex, stacked, &shown, runs, |ch| both && ch.size <= full)
 }
 
 /// Whether `part`'s letters come in `whole` in that order.
@@ -297,13 +327,31 @@ fn stacks_in_order(
     in_tex: &[(char, Setting)],
     stacked: &[(String, String)],
     shown: &[&TextChar],
+    runs: impl Fn(&[&TextChar]) -> Vec<(f32, f32, String)>,
     script: impl Fn(&TextChar) -> bool,
 ) -> bool {
     let mut shown = shown.to_vec();
     shown.sort_by(|a, b| a.base.total_cmp(&b.base));
     let lines: Vec<&[&TextChar]> = shown.chunk_by(|a, b| b.base - a.base < 0.5).collect();
-    lines.iter().enumerate().all(|(at, upper)| {
-        lines[at + 1..].iter().all(|lower| {
+    let runs: Vec<_> = lines.iter().map(|line| runs(line)).collect();
+    // In any order: a letter's two scripts stand one over the other.
+    let sorted = |text: &str| {
+        let mut letters: Vec<char> = text.chars().collect();
+        letters.sort_unstable();
+        letters
+    };
+    // What the runs that reach between `left` and `right` read.
+    let whole = |line: usize, left: f32, right: f32| {
+        let reaching = runs[line]
+            .iter()
+            .filter(|run| run.0 < right && run.1 > left);
+        sorted(&reaching.map(|run| run.2.as_str()).collect::<String>())
+    };
+    // The whole parts found one over the other, anywhere in the formula.
+    let mut over_under: Vec<(Vec<char>, Vec<char>)> = Vec::new();
+    let each_pair = lines.iter().enumerate().all(|(at, upper)| {
+        (at + 1..lines.len()).all(|below| {
+            let lower = lines[below];
             // Where a glyph of one stands right over a glyph of the other,
             // with none between them.
             let mut spans: Vec<(f32, f32, f32)> = Vec::new();
@@ -335,6 +383,11 @@ fn stacks_in_order(
                 }
                 close
             });
+            over_under.extend(
+                spans
+                    .iter()
+                    .map(|&(left, right, _)| (whole(at, left, right), whole(below, left, right))),
+            );
             spans.iter().all(|&(left, right, _)| {
                 let (upper, lower) = (within(upper, left, right), within(lower, left, right));
                 let read = |part: &[&TextChar]| {
@@ -344,16 +397,32 @@ fn stacks_in_order(
                 let swapped = top != bottom
                     && !top.is_empty()
                     && !bottom.is_empty()
-                    && stacked.iter().any(|(over, under)| {
-                        follows(&top, under.chars()) && follows(&bottom, over.chars())
-                    });
+                    && stacked
+                        .iter()
+                        .any(|(over, under)| top == *under && bottom == *over);
                 let part = [upper, lower].concat();
                 !swapped
                     && (part.iter().all(|ch| script(ch))
                         || follows(&(top + &bottom), in_tex.iter().map(|&(letter, _)| letter)))
             })
         })
-    })
+    });
+    let found =
+        |over: &[char], under: &[char]| over_under.iter().any(|(a, b)| a == over && b == under);
+    // A line's letters alone leave their scripts out, so that "x_1" over "x_2"
+    // reads "x" over "x" either way up: each of `stacked`'s pairs is looked for
+    // with its scripts too. One also found the right way up is not the wrong
+    // way round, since the rows of an alignment can spell it across two
+    // formulas.
+    each_pair
+        && !stacked.iter().any(|(over, under)| {
+            let (over, under) = (sorted(over), sorted(under));
+            over != under
+                && !over.is_empty()
+                && !under.is_empty()
+                && found(&under, &over)
+                && !found(&over, &under)
+        })
 }
 
 /// The sizes TeX may set a letter in, by what it is written inside.

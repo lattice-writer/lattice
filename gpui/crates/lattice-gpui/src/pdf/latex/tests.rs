@@ -2,6 +2,8 @@
 //! helper finds on it (`gpui/islands/pdf-latex/session.test.ts` holds it to
 //! that). `pages.json` holds the lines around formulas of arXiv papers, as
 //! PDFium read them, with what textglide made of them.
+//! `stacked.pdf` is `stacked.tex` compiled: formulas of arXiv papers that the
+//! order checks once refused, then fractions of six parts in every pair.
 
 use std::sync::Arc;
 
@@ -645,4 +647,79 @@ fn latex_that_is_more_than_a_formula_is_not_safe() {
     assert!(is_safe(
         r"\mathbb{E}_{x \sim p}\,\bigl[\log \hat{q}(x)\bigr] \leq \sum_{i=1}^{n} \lVert v_i \rVert \; \forall i"
     ));
+}
+
+/// The pages of `stacked.pdf`, one formula each: its TeX and what is on it.
+fn stacked() -> Vec<(String, Vec<TextChar>)> {
+    let document = engine().new_document();
+    let bytes = include_bytes!("stacked.pdf").to_vec();
+    let info = futures::executor::block_on(engine().open(document, bytes))
+        .unwrap()
+        .unwrap();
+    include_str!("stacked.tex")
+        .lines()
+        .filter_map(|line| {
+            let display = line
+                .strip_prefix(r"\[ ")
+                .and_then(|l| l.strip_suffix(r" \]"));
+            display.or_else(|| line.strip_prefix("$ ")?.strip_suffix(" $"))
+        })
+        .enumerate()
+        .map(|(at, tex)| {
+            let page = futures::executor::block_on(engine().text(document, info.generation, at))
+                .unwrap()
+                .unwrap();
+            let glyphs = page.chars.iter().filter(|ch| !ch.ch.is_whitespace());
+            (tex.to_string(), glyphs.cloned().collect())
+        })
+        .collect()
+}
+
+// The ask: what textglide reads right is written. These fractions, scripts,
+// limits under `\max` and `\min` and labels under braces were refused by the
+// checks of the order.
+#[test]
+fn a_formula_read_right_passes_the_order_checks() {
+    let refused: Vec<String> = stacked()
+        .into_iter()
+        .filter(|(tex, chars)| !same_letters(tex, chars.iter()))
+        .map(|(tex, _)| tex)
+        .collect();
+    assert!(refused.is_empty(), "{refused:#?}");
+}
+
+// The ask: nor is a fraction written upside down where the two parts differ
+// only in their scripts, or where letters beside it could stand in for them.
+// Every ordered pair of six parts, alone and with something beside it, set full
+// size and small. "x_2" and "x^2" have the same letters and are not told apart.
+#[test]
+fn a_fraction_whose_parts_carry_scripts_is_not_written_upside_down() {
+    let letters = |part: &str| {
+        let mut letters: Vec<char> = part.chars().filter(char::is_ascii_alphanumeric).collect();
+        letters.sort_unstable();
+        letters
+    };
+    let (mut checked, mut written) = (0, Vec::new());
+    // The pages before the pairs are the formulas of the test above.
+    for (tex, chars) in stacked().into_iter().skip(9) {
+        let Some((before, rest)) = tex.split_once(r"\frac{") else {
+            continue;
+        };
+        let Some((over, rest)) = rest.split_once("}{") else {
+            continue;
+        };
+        let Some((under, after)) = rest.split_once('}') else {
+            continue;
+        };
+        if letters(over) == letters(under) {
+            continue;
+        }
+        let swapped = format!(r"{before}\frac{{{under}}}{{{over}}}{after}");
+        checked += 1;
+        if same_letters(&swapped, chars.iter()) {
+            written.push(swapped);
+        }
+    }
+    assert_eq!(checked, 168);
+    assert!(written.is_empty(), "{written:#?}");
 }
