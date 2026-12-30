@@ -49,7 +49,8 @@ describe("a project that asks to allow shell escape", () => {
     expect(getAppToastOptions(id)?.secondaryAction?.label).toBe("Keep off");
     await act(async () => { await getAppToastOptions(id)!.secondaryAction!.onClick(); });
     expect(answers()).toEqual([{ projectRoot: ROOT, allow: false }]);
-    expect(invokeCalls("build_project")).toEqual([]);
+    // Opening builds on its own; only an allowed question forces another build.
+    expect(invokeCalls("build_project", (args) => (args as { force: boolean }).force)).toEqual([]);
   });
 
   it("takes closing the notice as keeping it off", async () => {
