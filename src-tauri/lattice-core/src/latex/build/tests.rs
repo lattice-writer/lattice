@@ -2,6 +2,7 @@
 //! files, the preamble format, and a build stopped or left holding its lock.
 
 use super::*;
+use crate::latex::engine_args::latexmk_pdf_default;
 use crate::test_support::TempDir;
 
 #[test]

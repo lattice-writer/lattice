@@ -43,6 +43,7 @@ mod cjk_text;
 pub use cjk_text::loaded_font_package;
 mod compile_root;
 mod diagnostic_paths;
+mod engine_args;
 mod engine_mismatch;
 mod figure_preview;
 mod missing_tex;
