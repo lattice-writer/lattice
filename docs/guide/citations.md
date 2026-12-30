@@ -48,7 +48,7 @@ When you paste a DOI, arXiv ID, title, URL, GitHub PDF link or local PDF into **
 3. **Title lookup across literature indexes** — searches alphaXiv, arXiv, Crossref and OpenAlex to match the paper's exact title and authors.
 4. **Local PDF metadata fallback** — if no public record exists, writes an entry from the PDF's own title and authors, leaves unknown fields blank and marks the card **Local only · no public record** (local file paths are never written into `.bib`).
 
-A blog post, a report or another page on the web has no record in these indexes, so `bibcite` reads the document itself: the BibTeX it gives for itself, then its metadata, its byline and date, and then the site's feed and the page that announces it.
+A blog post, a report or another page on the web has no record in these indexes, so `bibcite` reads the document itself: the BibTeX it gives for itself, then its metadata, its byline and date, and then the site's feed, a PDF the page links on the same site, and the page that announces it.
 A field no source gives is left blank.
 Adding the same link again only fills the fields your entry leaves blank; a value you typed or checked stays as it is.
 When the Agent cites a link, its answer also says where each field was read, which of title, author and year no source gave, and where the page says something else than your entry, so you can choose.
@@ -67,11 +67,11 @@ When they differ, even only in how an author's name is written (a proceedings re
 
 1. **Local scan** — checks syntax, duplicate keys, missing required fields and malformed entries.
 2. **Semantic Scholar fast batch** — checks up to 20 exact-ID entries in one pass.
-3. **Per-entry `bibcite` verification** — checks remaining entries against Crossref, OpenAlex and DBLP, and detects arXiv preprints that have since been published at a conference or journal.
+3. **Per-entry `bibcite` verification** — checks remaining entries against Crossref, OpenAlex and DBLP, and detects preprints (arXiv, bioRxiv, medRxiv, ChemRxiv or SSRN) that have since been published at a conference or journal.
 
 Choose **Check all**, or tick specific references and choose **Check selected**. The report groups findings by what each asks of you:
 
-- **Fixes to apply** — missing fields filled in or arXiv preprints upgraded to their published venue record.
+- **Fixes to apply** — missing fields filled in or preprints upgraded to their published venue record.
 - **Candidates to review** — potential matches or field disagreements for you to inspect.
 - **Unfinished checks** — entries that could not be reached (for example while offline).
 - **Verified** — entries that match their published record.

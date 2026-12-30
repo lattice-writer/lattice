@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixGroup } from "./audit-groups";
+import { fixGroup, isPreprintVenue } from "./audit-groups";
 
 const change = (field: string, before: string, after: string) => ({ field, before, after });
 
@@ -46,5 +46,11 @@ describe("fixGroup", () => {
     expect(fixGroup([change("year", "2023", "2024")])).toBe("disputed");
     // One disputed change holds back the whole proposal.
     expect(fixGroup([change("pages", "", "1--9"), change("publisher", "IEEE", "Springer")])).toBe("disputed");
+  });
+
+  // bibcite's preprint list, which the pinned version applies to the same entries.
+  it("names every preprint server and leaves Corrosion Science a journal", () => {
+    const venues = ["ChemRxiv", "SSRN Electronic Journal", "PsyArXiv", "CoRR abs/2401.12345", "Corrosion Science", "Corr. Sci."];
+    expect(venues.map(isPreprintVenue)).toEqual([true, true, true, true, false, false]);
   });
 });

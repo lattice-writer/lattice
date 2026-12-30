@@ -1,6 +1,7 @@
 //! Reading and rebuilding one BibTeX entry's text. File-level span parsing
 //! lives in `project`; these helpers work on a single entry.
 use super::*;
+use std::sync::LazyLock;
 
 /// arXiv's DataCite DOIs name the preprint, never a publication.
 pub(super) const ARXIV_DOI_PREFIX: &str = "10.48550/";
@@ -142,11 +143,13 @@ pub(super) fn unversioned_arxiv(id: &str) -> &str {
 /// The one rule for "this venue names a preprint server": Check references, the
 /// upgrade and both apps' views all call it, so they cannot undo each other.
 pub fn is_preprint_venue(venue: &str) -> bool {
-    // Match markers as words, not substrings of journals such as Corrosion Science.
-    venue
-        .to_ascii_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|word| matches!(word, "arxiv" | "preprint" | "corr" | "biorxiv" | "medrxiv"))
+    // bibcite's pattern, so both pick the same entries. "CoRR" must stand alone
+    // and undotted, or it takes in Corrosion Science and "Corr. Sci.".
+    static SERVER: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"(?i)arxiv|biorxiv|medrxiv|chemrxiv|ssrn|preprint|\bcorr\b(?:[^.]|$)")
+            .expect("static pattern")
+    });
+    SERVER.is_match(venue)
 }
 
 pub(super) fn entry_type(entry: &str) -> String {
@@ -229,6 +232,10 @@ mod tests {
         for (venue, preprint) in [
             ("CoRR abs/2401.12345", true),
             ("arXiv preprint arXiv:2401.12345", true),
+            ("ChemRxiv", true),
+            ("SSRN Electronic Journal", true),
+            ("PsyArXiv", true),
+            ("Corr. Sci.", false),
             ("Corrosion Science", false),
             ("Corrosion Engineering, Science and Technology", false),
         ] {

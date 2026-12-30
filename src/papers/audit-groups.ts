@@ -20,8 +20,8 @@ type Change = { field: string; before: string; after: string };
 const PREPRINT_TYPES = new Set(["misc", "unpublished", "online", "techreport", "preprint", "report"]);
 
 const words = (value: string) => value.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
-/** The same rule as `is_preprint_venue` in lattice-core: marker words, not fragments of journal names. */
-export const isPreprintVenue = (value: string) => value.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(word => ["arxiv", "preprint", "corr", "biorxiv", "medrxiv"].includes(word));
+/** The same rule as `is_preprint_venue` in lattice-core. */
+export const isPreprintVenue = (value: string) => /arxiv|biorxiv|medrxiv|chemrxiv|ssrn|preprint|\bcorr\b(?!\.)/i.test(value);
 const isArxivLink = (value: string) => /arxiv\.org\/|doi\.org\/10\.48550\//i.test(value);
 
 /** Whether `changes` move a preprint to its publication rather than edit a published record. */
