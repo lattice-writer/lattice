@@ -28,7 +28,7 @@ function read(tex: string, display = false, macros: Formula["macros"] = {}): Rea
 }
 
 /** The symbols a piece of TeX draws, in the page's order. */
-const symbols = (tex: string, display = false) => (drawn(tex, display).querySelector(".katex-html")!.textContent ?? "").replace(/[\s\u200b]/g, "");
+const symbols = (tex: string, display = false, macros: Formula["macros"] = {}) => (drawn(tex, display, "html", macros).querySelector(".katex-html")!.textContent ?? "").replace(/[\s\u200b]/g, "");
 
 /** The first end drawing `char`, or the last. */
 function end(reading: Reading, char: string, which: "first" | "last" = "first"): End {
@@ -91,6 +91,9 @@ const leaf: fc.Arbitrary<Draw> = fc.constantFrom<Draw>(
   (next) => `\\text{${next()}${next()}}`,
   (next) => `\\hat{${next()}}`,
   (next) => `${next()}'`,
+  // Scripts written as one mark, whose symbol is not one of the pool's.
+  (next) => `${next()}⁺`,
+  (next) => `${next()}\\D`,
   (next) => `\\mathbf{${next()}${next()}}`,
 );
 const { row } = fc.letrec<{ row: Draw; node: Draw }>((tie) => ({
@@ -124,8 +127,11 @@ const generated = fc.record({
   return { tex, display, a, b, unique: used <= POOL.length };
 }).filter((made) => made.unique);
 
+/** A project command that writes a script. */
+const MACROS = { "\\D": "^\\dagger" };
+
 function pick(made: { tex: string; display: boolean; a: number; b: number }) {
-  const reading = read(made.tex, made.display);
+  const reading = read(made.tex, made.display, MACROS);
   const ends = reading.ink.flatMap((ink) => (ink.char && ink.end ? [ink.end] : []));
   const [a, b] = [ends[made.a % ends.length]!, ends[made.b % ends.length]!];
   const piece = pieceBetween(reading.tree, a, b);
@@ -138,7 +144,7 @@ function scripts(tex: string, display: boolean) {
   const found = new Map<string, { kind: "sub" | "sup"; base: string }>();
   // Only the letters and digits, which the generator writes once each: brackets and hats repeat.
   const text = (node: Element | undefined) => (node?.textContent ?? "").replace(/[^A-Za-z0-9]/g, "");
-  const math = drawn(tex, display, "mathml").querySelector("semantics")!;
+  const math = drawn(tex, display, "mathml", MACROS).querySelector("semantics")!;
   // An accent is written over its letter as a script is, and is none.
   math.querySelectorAll('mover[accent="true"] > :last-child').forEach((mark) => mark.remove());
   // Outer scripts first, so each symbol keeps the script it is directly in.
@@ -159,7 +165,7 @@ describe("any piece of any formula", () => {
   it("copies LaTeX that draws exactly the selected symbols, both ends among them", () => {
     fc.assert(fc.property(generated, (made) => {
       const { reading, piece, a, b, held } = pick(made);
-      expect(symbols(copiedTex(reading, piece), made.display)).toBe(held);
+      expect(symbols(copiedTex(reading, piece), made.display, MACROS)).toBe(held);
       for (const at of [a, b]) expect(reading.ink.some((ink) => ink.end?.item === at.item && ink.end.onBase === at.onBase && isHeld(piece, ink))).toBe(true);
     }), RUNS);
   });
@@ -172,7 +178,7 @@ describe("any piece of any formula", () => {
       if (removal === null) return;
       if (removal === "all") return void expect(others).toBe("");
       removed += 1;
-      expect(symbols(removal.tex, made.display)).toBe(others);
+      expect(symbols(removal.tex, made.display, MACROS)).toBe(others);
       // Every script that stays is still a script, on what stays of its base, and nothing else became one.
       const kept = new Map<string, { kind: "sub" | "sup"; base: string }>();
       for (const [char, script] of scripts(made.tex, made.display)) {
