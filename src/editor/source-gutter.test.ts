@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { foldEffect, foldService } from "@codemirror/language";
+import { selectionVisibilityExtension } from "./latex/latex-editor";
 import { sourceGutter } from "./source-gutter";
 
 const views: EditorView[] = [];
@@ -12,7 +13,7 @@ const foldFirstLine = foldService.of((state, from) => (from === 0 ? { from: stat
 
 function editor() {
   const view = new EditorView({
-    state: EditorState.create({ doc: "one\ntwo\nthree", extensions: [sourceGutter(), foldFirstLine] }),
+    state: EditorState.create({ doc: "one\ntwo\nthree", extensions: [sourceGutter(), foldFirstLine, selectionVisibilityExtension()] }),
     parent: document.body,
   });
   views.push(view);
@@ -38,5 +39,21 @@ describe("sourceGutter", () => {
     const [marker] = markers(view);
     expect(marker.dataset.folded).toBe("");
     expect(marker.title).toBe("Unfold line");
+  });
+
+  // jsdom lays nothing out, so the new theme stands for the measure CodeMirror takes on a change of one.
+  it("has CodeMirror measure its lines again on every window resize, keeping the editor's marks", () => {
+    const view = editor();
+    view.dispatch({ selection: { anchor: 0, head: 3 } });
+    for (let resize = 0; resize < 2; resize++) {
+      const before = view.themeClasses;
+      window.dispatchEvent(new Event("resize"));
+      expect(view.themeClasses).not.toBe(before);
+      expect(view.dom.classList.contains("cm-lattice-has-selection")).toBe(true);
+    }
+    view.destroy();
+    const after = view.themeClasses;
+    window.dispatchEvent(new Event("resize"));
+    expect(view.themeClasses).toBe(after);
   });
 });

@@ -17,8 +17,8 @@
  * placeholder to say so. Folding by key (foldKeymap) is unchanged.
  */
 import { msg } from "@lingui/core/macro";
-import type { Extension } from "@codemirror/state";
-import { lineNumbers } from "@codemirror/view";
+import { Compartment, type Extension } from "@codemirror/state";
+import { EditorView, lineNumbers, ViewPlugin } from "@codemirror/view";
 import { foldGutter } from "@codemirror/language";
 import { i18n } from "../i18n";
 
@@ -46,7 +46,28 @@ function foldMarkerDOM(open: boolean): HTMLElement {
   return marker;
 }
 
+/*
+ * The numbers are placed from line heights CodeMirror measured. A type setting or a wide measure changes those and
+ * then sends a window resize, but a short document's content is held at the editor's height (editor-workspace.css),
+ * so CodeMirror sees nothing change and keeps the old heights. A change of theme does make it measure again; these
+ * two empty ones are swapped for that alone.
+ */
+const remeasureTheme = new Compartment();
+const THEME_A = EditorView.theme({});
+const THEME_B = EditorView.theme({});
+const remeasureOnResize: Extension = [
+  remeasureTheme.of(THEME_A),
+  ViewPlugin.define((view) => {
+    const remeasure = () => {
+      const next = remeasureTheme.get(view.state) === THEME_A ? THEME_B : THEME_A;
+      view.dispatch({ effects: remeasureTheme.reconfigure(next) });
+    };
+    window.addEventListener("resize", remeasure);
+    return { destroy: () => window.removeEventListener("resize", remeasure) };
+  }),
+];
+
 /** Line numbers and fold markers, shared by every source editor and its snapshot. */
 export function sourceGutter(): Extension {
-  return [lineNumbers(), foldGutter({ markerDOM: foldMarkerDOM })];
+  return [lineNumbers(), foldGutter({ markerDOM: foldMarkerDOM }), remeasureOnResize];
 }

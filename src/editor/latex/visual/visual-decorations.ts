@@ -52,14 +52,21 @@ function lineClass(className: string): Decoration {
   }
   return decoration;
 }
-/** The classes an item's gutter cells take, so their padding matches the line's. */
-class ItemGutter extends GutterMarker {
+/** The classes a padded line's gutter cells take, so its number is padded with it. */
+class LineGutter extends GutterMarker {
   constructor(readonly elementClass: string) {
     super();
   }
 }
-const ITEM_GUTTER = new ItemGutter("lx-tex-item");
-const LOOSE_ITEM_GUTTER = new ItemGutter(classes("lx-tex-item", "lx-tex-item-loose"));
+const lineGutters = new Map<string, LineGutter>();
+function gutterClass(className: string): LineGutter {
+  let marker = lineGutters.get(className);
+  if (!marker) {
+    marker = new LineGutter(className);
+    lineGutters.set(className, marker);
+  }
+  return marker;
+}
 
 const markDecorations = new Map<string, Decoration>();
 function markClass(className: string): Decoration {
@@ -411,9 +418,11 @@ export function buildStyles(
   state: EditorState, constructs: readonly Construct[], open: readonly ScanFrame[], scan: Span,
 ): { styles: DecorationSet; gutter: RangeSet<GutterMarker> } {
   const ranges: Range<Decoration>[] = [];
-  const lineRange = (from: number, to: number, className: string) => {
+  const gutters: Range<GutterMarker>[] = [];
+  const lineRange = (from: number, to: number, className: string, gutter?: GutterMarker) => {
     for (let line = state.doc.lineAt(from); ; line = state.doc.line(line.number + 1)) {
       ranges.push(lineClass(className).range(line.from));
+      if (gutter) gutters.push(gutter.range(line.from));
       if (line.to >= to || line.number >= state.doc.lines) break;
     }
   };
@@ -454,7 +463,10 @@ export function buildStyles(
       case "heading":
         // \paragraph and \subparagraph run into the text after them on the same line, so only they are marked.
         if (construct.level >= 5) ranges.push(markClass("lx-tex-heading-run-in").range(construct.from, construct.to));
-        else lineRange(construct.from, construct.to, classes("lx-tex-heading", `lx-tex-heading-${construct.level}`));
+        else {
+          const className = classes("lx-tex-heading", `lx-tex-heading-${construct.level}`);
+          lineRange(construct.from, construct.to, className, gutterClass(className));
+        }
         break;
       case "caption":
         lineRange(construct.from, construct.to, "lx-tex-caption");
@@ -510,7 +522,10 @@ export function buildStyles(
     const className = classes(...lineClasses, ...(listDepth ? ["lx-tex-list", `lx-tex-depth-${Math.min(listDepth, 6)}`] : []));
     ranges.push(lineClass(className).range(from));
   }
-  for (const [line, loose] of items) ranges.push(lineClass(loose ? classes("lx-tex-item", "lx-tex-item-loose") : "lx-tex-item").range(line));
-  const gutter = RangeSet.of([...items].map(([line, loose]) => (loose ? LOOSE_ITEM_GUTTER : ITEM_GUTTER).range(line)), true);
-  return { styles: Decoration.set(ranges, true), gutter };
+  for (const [line, loose] of items) {
+    const className = loose ? classes("lx-tex-item", "lx-tex-item-loose") : "lx-tex-item";
+    ranges.push(lineClass(className).range(line));
+    gutters.push(gutterClass(className).range(line));
+  }
+  return { styles: Decoration.set(ranges, true), gutter: RangeSet.of(gutters, true) };
 }

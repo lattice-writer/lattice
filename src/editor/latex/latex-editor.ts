@@ -248,19 +248,14 @@ function skipExistingCommandCloseBrace(view: EditorView): boolean {
 /**
  * CodeMirror paints the selection layer *behind* line content. A filled
  * `.cm-activeLine` background therefore hides local selection on the current
- * line. Toggle a class so CSS can clear that fill while a range is selected.
+ * line. Mark the editor so CSS can clear that fill while a range is selected.
+ * CodeMirror has to own the class: it rewrites the element's classes on focus
+ * and theme changes, which would drop one added by hand.
  */
 export function selectionVisibilityExtension(): Extension {
-  const sync = (view: EditorView) => {
-    view.dom.classList.toggle("cm-lattice-has-selection", !view.state.selection.main.empty);
-  };
-  return [
-    EditorView.updateListener.of((update) => {
-      if (update.selectionSet || update.docChanged) sync(update.view);
-    }),
-    // Ensure the class is correct on first focus / mount.
-    EditorView.domEventHandlers({ focus: (_event, view) => void sync(view) }),
-  ];
+  return EditorView.editorAttributes.compute(["selection"], (state): Record<string, string> => (
+    state.selection.main.empty ? {} : { class: "cm-lattice-has-selection" }
+  ));
 }
 
 /**

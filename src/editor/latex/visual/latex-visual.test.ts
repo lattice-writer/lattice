@@ -254,3 +254,16 @@ describe("LaTeX Visual list spacing", () => {
     ]);
   });
 });
+
+describe("LaTeX Visual heading line numbers", () => {
+  it("gives a heading's number the classes its line is padded by", async () => {
+    const doc = "\\chapter{One}\nText.\n\\section{Two}\n\\paragraph{Run in.} Text.\n";
+    const view = await visualView(doc, doc.length, host(), lineNumbers());
+    const levels = (selector: string) => [...view.dom.querySelectorAll(selector)].map((element) => (
+      [...element.classList].filter((name) => name.startsWith("lx-tex-heading"))
+    ));
+    const expected = [["lx-tex-heading", "lx-tex-heading-1"], ["lx-tex-heading", "lx-tex-heading-2"]];
+    expect(levels(".cm-line.lx-tex-heading")).toEqual(expected);
+    expect(levels(".cm-lineNumbers .cm-gutterElement.lx-tex-heading")).toEqual(expected);
+  });
+});

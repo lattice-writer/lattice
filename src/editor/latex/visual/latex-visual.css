@@ -82,13 +82,25 @@
 /* A styled argument's braces, shown faintly while the caret is at them. */
 .cm-latex-visual .lx-tex-brace { color: var(--text-secondary); opacity: 0.6; }
 
-/* Headings: the line takes the size, so a revealed `\section{` keeps it too; a run-in heading's mark covers its command. */
-.cm-latex-visual .cm-line.lx-tex-heading { font-weight: var(--weight-semibold); line-height: 1.3; letter-spacing: -0.01em; }
-.cm-latex-visual .cm-line.lx-tex-heading-0 { font-size: 2em; padding-top: 0.6em; }
-.cm-latex-visual .cm-line.lx-tex-heading-1 { font-size: 1.7em; padding-top: 0.6em; }
-.cm-latex-visual .cm-line.lx-tex-heading-2 { font-size: 1.4em; padding-top: 0.5em; }
-.cm-latex-visual .cm-line.lx-tex-heading-3 { font-size: 1.2em; padding-top: 0.4em; }
-.cm-latex-visual .cm-line.lx-tex-heading-4 { font-size: 1.05em; padding-top: 0.3em; }
+/* Headings: the line takes the size, so a revealed `\section{` keeps it too; a run-in heading's mark covers its command.
+   The gutter cell takes the same space above and the same row height, sized from the prose size, so the line's number
+   is centered on the title's first row. */
+.cm-latex-visual .lx-tex-heading-0 { --lx-tex-heading-size: 2; --lx-tex-heading-space: 0.6; }
+.cm-latex-visual .lx-tex-heading-1 { --lx-tex-heading-size: 1.7; --lx-tex-heading-space: 0.6; }
+.cm-latex-visual .lx-tex-heading-2 { --lx-tex-heading-size: 1.4; --lx-tex-heading-space: 0.5; }
+.cm-latex-visual .lx-tex-heading-3 { --lx-tex-heading-size: 1.2; --lx-tex-heading-space: 0.4; }
+.cm-latex-visual .lx-tex-heading-4 { --lx-tex-heading-size: 1.05; --lx-tex-heading-space: 0.3; }
+.cm-latex-visual .cm-line.lx-tex-heading {
+  font-weight: var(--weight-semibold);
+  font-size: calc(var(--lx-tex-heading-size) * 1em);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  padding-top: calc(var(--lx-tex-heading-space) * 1em);
+}
+.source-editor .cm-editor.cm-latex-visual .cm-gutterElement.lx-tex-heading {
+  padding-top: calc(var(--prose-font-size) * var(--lx-tex-heading-size) * var(--lx-tex-heading-space));
+  line-height: calc(var(--prose-font-size) * var(--lx-tex-heading-size) * 1.3);
+}
 .cm-latex-visual .lx-tex-heading-run-in { font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
 
 /* Math. KaTeX sets its own size relative to the text around it. */

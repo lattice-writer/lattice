@@ -18,7 +18,7 @@
  * - While the pointer is down the reveal is frozen, so constructs neither
  *   open nor close under a press or a drag; the release settles it.
  */
-import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, type ChangeSet, type Extension, type RangeSet, type RangeValue } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, type ChangeSet, type Extension, type RangeSet, type RangeValue } from "@codemirror/state";
 import { EditorView, gutterLineClass, ViewPlugin, type DecorationSet, type GutterMarker, type ViewUpdate } from "@codemirror/view";
 import { compiledLabels, type CompiledBuild, type CompiledLabel } from "../compiled-labels";
 import { compiledCompoundNumbers } from "../compound-project";
@@ -135,29 +135,17 @@ function sameSets(a: readonly RangeSet<RangeValue>[], b: readonly RangeSet<Range
   return a.length === b.length && a.every((set, index) => set === b[index]);
 }
 
-/*
- * The line height changes with the line width, and CodeMirror would keep the old one: a short document's content is
- * held at the editor's height (editor-workspace.css), so nothing it watches changes. A change of theme does make it
- * measure again; these two empty ones are swapped for that alone.
- */
-const lineWidthTheme = new Compartment();
-const WIDE_THEME = EditorView.theme({});
-const NARROW_THEME = EditorView.theme({});
-const wideLineHeight = [
-  lineWidthTheme.of(NARROW_THEME),
-  ViewPlugin.define((view) => {
-    const stop = watchWideMeasure(view.contentDOM, view.dom, (wide) => {
-      view.dispatch({ effects: lineWidthTheme.reconfigure(wide ? WIDE_THEME : NARROW_THEME) });
-    });
-    return {
-      destroy() {
-        stop();
-        // Left on, the next switch to Visual would start on the narrow theme with a wide mark, and narrowing would not measure.
-        view.dom.removeAttribute("data-wide-measure");
-      },
-    };
-  }),
-];
+/* The line height follows the line width; the source gutter measures again on the resize the watch sends. */
+const wideLineHeight = ViewPlugin.define((view) => {
+  const stop = watchWideMeasure(view.contentDOM, view.dom);
+  return {
+    destroy() {
+      stop();
+      // Left on, the next switch to Visual would start wide on a narrow column.
+      view.dom.removeAttribute("data-wide-measure");
+    },
+  };
+});
 
 export function latexVisual(host: LatexVisualHost): Extension {
   /** The last build's label and compound numbers, read once per build (compiled-labels.ts and compound-project.ts cache the reads). */
