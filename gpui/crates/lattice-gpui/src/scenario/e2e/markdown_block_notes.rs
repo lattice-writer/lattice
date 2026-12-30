@@ -127,13 +127,13 @@ impl Run {
         };
 
         for (selector, note, quote) in BLOCKS {
-            let hovered = self.page_until(cx, &island, &hover(selector)).await;
-            let pressed = self.page_until(cx, &island, PRESS_GRIP).await;
-            self.page_until(cx, &island, &format!("!!({FIRST_ITEM})"))
+            let hovered = self.page_answers(cx, &island, &hover(selector)).await;
+            let pressed = self.page_answers(cx, &island, PRESS_GRIP).await;
+            self.page_answers(cx, &island, &format!("!!({FIRST_ITEM})"))
                 .await;
             let first = self.evaluate(cx, &island, FIRST_ITEM).await;
-            let chosen = self.page_until(cx, &island, CHOOSE_FIRST).await;
-            let written = self.page_until(cx, &island, &write_note(note)).await;
+            let chosen = self.page_answers(cx, &island, CHOOSE_FIRST).await;
+            let written = self.page_answers(cx, &island, &write_note(note)).await;
             let saved = self
                 .wait_for(cx, Duration::from_secs(10), |_, _| {
                     saved_quote(&file, note).as_deref() == Some(quote)
@@ -147,13 +147,13 @@ impl Run {
         }
 
         let both = self
-            .page_until(
+            .page_answers(
                 cx,
                 &island,
                 "document.querySelectorAll('.lx-md-comment-block').length === 2 && document.querySelectorAll('.lx-md-margin-pin').length === 2",
             )
             .await;
-        self.page_until(cx, &island, &hover(BLOCKS[0].0)).await;
+        self.page_answers(cx, &island, &hover(BLOCKS[0].0)).await;
         self.frame_after_input(cx).await?;
         let marks = self.evaluate(cx, &island, MARKS).await;
         self.island_shot(cx, "markdown-block-notes").await?;
@@ -178,7 +178,7 @@ impl Run {
     }
 
     /// Whether `script` came to answer true within ten seconds.
-    async fn page_until(&self, cx: &mut AsyncApp, island: &Entity<Island>, script: &str) -> bool {
+    async fn page_answers(&self, cx: &mut AsyncApp, island: &Entity<Island>, script: &str) -> bool {
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(10) {
             if self.evaluate(cx, island, script).await == Value::Bool(true) {
