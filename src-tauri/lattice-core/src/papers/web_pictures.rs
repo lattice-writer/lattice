@@ -49,6 +49,17 @@ fn pictures(markdown: &str) -> Vec<(Range<usize>, String)> {
         .collect()
 }
 
+/// The size of the pictures `markdown` shows from the bundle in `dir`, which
+/// count towards `LARGEST_PICTURES`.
+pub(super) fn shown_size(markdown: &str, dir: &Path) -> usize {
+    pictures(markdown)
+        .iter()
+        .filter(|(_, address)| is_bundle_asset_path(Path::new(address)))
+        .filter_map(|(_, address)| fs::metadata(dir.join(address)).ok())
+        .map(|file| file.len() as usize)
+        .sum()
+}
+
 pub(super) fn has_web_pictures(markdown: &str) -> bool {
     pictures(markdown).iter().any(|(_, address)| super::is_web_url(address))
 }
@@ -107,13 +118,7 @@ pub(super) fn keep(
     web: &Web, markdown: &str, page: &str, before: Option<&Path>, cancel: &AtomicBool,
 ) -> Result<Kept, String> {
     let found = pictures(markdown);
-    // Pictures the text already shows from the bundle count towards its size.
-    let mut used: usize = found
-        .iter()
-        .filter(|(_, address)| is_bundle_asset_path(Path::new(address)))
-        .filter_map(|(_, address)| fs::metadata(before?.join(address)).ok())
-        .map(|file| file.len() as usize)
-        .sum();
+    let mut used = before.map_or(0, |dir| shown_size(markdown, dir));
     let referrer = reqwest::Url::parse(page)
         .map(|url| format!("{}/", url.origin().ascii_serialization()))
         .unwrap_or_default();

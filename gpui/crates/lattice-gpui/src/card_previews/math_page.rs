@@ -258,7 +258,8 @@ impl Page {
     /// CSS pixels, as PNG bytes at the screen's scale.
     async fn snapshot(&self, x: f64, y: f64, width: f64, height: f64) -> Result<Vec<u8>> {
         let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
-        offscreen_web::snapshot(&self.webview, rect, width * self.scale).await
+        let tiff = offscreen_web::snapshot(&self.webview, rect, width * self.scale).await?;
+        offscreen_web::png(&tiff)
     }
 }
 

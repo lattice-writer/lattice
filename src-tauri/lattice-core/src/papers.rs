@@ -98,7 +98,7 @@ pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;
 pub use web_stills::{
     apply_web_stills, plan_web_stills, record_web_stills_tried, web_papers_needing_stills,
-    FigureAt, StillPlan,
+    FigureAt, StillPlan, LOCAL_ADDRESS_FILTERS,
 };
 pub use web_update::{
     can_refetch_web_page, prepare_web_update, refetch_web_paper, web_papers_to_update, WebUpdate,

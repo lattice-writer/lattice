@@ -52,33 +52,39 @@ pub(super) fn stored(root: &Path, id: &str) -> Option<(PathBuf, PaperMetadata)> 
     (page && dir.join("paper.md").is_file()).then_some((dir, metadata))
 }
 
-fn tried(root: &Path) -> BTreeMap<String, String> {
-    project::safe_path(root, TRIED)
+/// A record of unasked attempts at stored pages, kept at `file` under `root`.
+pub(super) fn attempts(root: &Path, file: &str) -> BTreeMap<String, String> {
+    project::safe_path(root, file)
         .ok()
         .and_then(|path| fs::read(path).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
-/// Best effort: losing the record costs one more download.
 pub(super) fn record_tried(root: &Path, id: &str) {
-    record(root, id.to_string(), WEB_CONVERTER);
-}
-
-fn record(root: &Path, key: String, value: &str) {
-    let mut record = tried(root);
-    record.insert(key, value.to_string());
-    write_tried(root, &record);
+    record_attempt(root, TRIED, id, WEB_CONVERTER);
 }
 
 fn forget_tried(root: &Path, id: &str) {
-    let mut record = tried(root);
-    record.remove(id);
-    write_tried(root, &record);
+    forget_attempt(root, TRIED, id);
 }
 
-fn write_tried(root: &Path, record: &BTreeMap<String, String>) {
-    let written = project::creation_path(root, TRIED).and_then(|path| {
+/// Best effort: losing the record costs one more download.
+pub(super) fn record_attempt(root: &Path, file: &str, id: &str, value: &str) {
+    let mut record = attempts(root, file);
+    record.insert(id.to_string(), value.to_string());
+    write_attempts(root, file, &record);
+}
+
+pub(super) fn forget_attempt(root: &Path, file: &str, id: &str) {
+    let mut record = attempts(root, file);
+    if record.remove(id).is_some() {
+        write_attempts(root, file, &record);
+    }
+}
+
+fn write_attempts(root: &Path, file: &str, record: &BTreeMap<String, String>) {
+    let written = project::creation_path(root, file).and_then(|path| {
         fs::create_dir_all(path.parent().unwrap_or(root)).map_err(err)?;
         fs::write(path, serde_json::to_vec_pretty(record).map_err(err)?).map_err(err)
     });
@@ -122,7 +128,7 @@ pub fn web_papers_to_update(root: &Path) -> Vec<String> {
     let Ok(papers) = project::safe_path(root, ".research/papers") else {
         return Vec::new();
     };
-    let tried = tried(root);
+    let tried = attempts(root, TRIED);
     let mut ids: Vec<String> = fs::read_dir(papers)
         .into_iter()
         .flatten()
@@ -176,7 +182,7 @@ impl WebUpdate {
             Change::Pictures(kept) => {
                 write_pictures(root, &dir, metadata, &kept)?;
                 if !kept.unanswered {
-                    record(root, pictures_key(&self.id), PICTURES);
+                    record_attempt(root, TRIED, &pictures_key(&self.id), PICTURES);
                 }
             }
         }
@@ -199,7 +205,7 @@ pub(super) fn prepare_unasked(
     let Some((dir, metadata)) = stored(root, id) else {
         return Ok(None);
     };
-    let tried = tried(root);
+    let tried = attempts(root, TRIED);
     let converted = match awaits_conversion(&tried, id, &metadata) {
         true => prepare_with(web, root, id, Had::default(), cancel),
         false => Ok(None),
@@ -232,7 +238,7 @@ fn prepare_pictures(
     let kept = web_pictures::keep(web, &old, &metadata.source_url, Some(&dir), cancel)?;
     if kept.assets.is_empty() {
         if !kept.unanswered {
-            record(root, pictures_key(id), PICTURES);
+            record_attempt(root, TRIED, &pictures_key(id), PICTURES);
         }
         return Ok(None);
     }

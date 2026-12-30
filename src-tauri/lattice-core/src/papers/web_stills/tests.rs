@@ -9,6 +9,7 @@ use super::*;
 use crate::papers::bundle::{fetch_web_bundle, web_reference_id, PaperMetadata};
 use crate::papers::test_support::TestProject;
 use crate::papers::web_bundle::Had;
+use crate::papers::web_pictures::LARGEST_PICTURES;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -273,4 +274,90 @@ fn a_figure_without_an_id_is_found_by_its_place_on_the_page() {
     assert_eq!(plan.figures, [(0, FigureAt::Nth { index: 1, total: 2 })]);
     let changed = article(&format!("{canvas}{canvas}"));
     assert!(plan_with(&|_| served(changed.clone()), root, &id).unwrap().is_none());
+}
+
+/// A site may refuse Lattice's own download and still open in a browser; the
+/// figures the text names by id are photographed all the same.
+#[test]
+fn a_refused_download_leaves_the_named_figures_to_photograph() {
+    let canvas = r#"<figure><canvas width="600" height="300"></canvas><figcaption>Drag the slider to change the momentum.</figcaption></figure>"#;
+    let figures = FIGURES.map(|(id, words)| scripted(id, words)).concat();
+    let (project, id) = stored_page(article(&format!("{figures}{canvas}")));
+    let refused = |_: &str| Err(DownloadError { message: "403".into(), offline: false });
+
+    let plan = plan_with(&refused, &project.root, &id).unwrap().unwrap();
+
+    let named: Vec<(usize, FigureAt)> = FIGURES
+        .iter()
+        .enumerate()
+        .map(|(n, (name, _))| (n, FigureAt::Id(name.to_string())))
+        .collect();
+    assert_eq!(plan.figures, named);
+}
+
+/// The web view asks nothing of this computer or its network by address:
+/// loopback, "this network", the private and carrier-grade NAT ranges and
+/// link-local, and every other IPv4 address is left alone.
+#[test]
+fn the_address_filters_block_exactly_the_local_ranges() {
+    let filters: Vec<regex::Regex> =
+        LOCAL_ADDRESS_FILTERS.iter().map(|f| regex::Regex::new(f).unwrap()).collect();
+    let blocked = |url: &str| filters.iter().any(|filter| filter.is_match(url));
+    for a in 0u8..=255 {
+        for b in 0u8..=255 {
+            let local = matches!(a, 0 | 10 | 127)
+                || (a == 100 && (64..=127).contains(&b))
+                || (a == 169 && b == 254)
+                || (a == 172 && (16..=31).contains(&b))
+                || (a == 192 && b == 168);
+            let url = format!("http://{a}.{b}.0.1/x");
+            assert_eq!(blocked(&url), local, "{url}");
+        }
+    }
+    for url in [
+        "http://localhost:8080/x",
+        "ws://app.localhost/",
+        "http://printer.local/",
+        "http://nas/",
+        "http://[::1]:3000/",
+        "http://user@example.com/",
+    ] {
+        assert!(blocked(url), "{url}");
+    }
+    for url in [
+        "https://goombalab.github.io/blog/2026/compute-efficiency/",
+        "https://example.com/10.0.0.1/",
+        "https://localhost.example.com/",
+        "https://cdn.jsdelivr.net/npm/d3@7",
+    ] {
+        assert!(!blocked(url), "{url}");
+    }
+}
+
+/// A paper's pictures share one size budget, the page's own and the stills, so
+/// a paper already at it keeps its links.
+#[test]
+fn a_paper_at_its_picture_budget_gains_no_still() {
+    // A picture the page carries as data, long enough not to be a placeholder.
+    let data = format!("iVBORw0KGgoA{}", "AAAA".repeat(500));
+    let photo =
+        format!(r#"<figure><img src="data:image/png;base64,{data}" alt="a goomba"></figure>"#);
+    let figures = FIGURES.map(|(id, words)| scripted(id, words)).concat();
+    let (project, id) = stored_page(article(&format!("{photo}{figures}")));
+    let root = &project.root;
+    let plan = plan_with(&unreachable, root, &id).unwrap().unwrap();
+    let shown = text(root, &id);
+    let name = shown.split("](paper_assets/").nth(1).unwrap().split(')').next().unwrap();
+    let file = folder(root, &id).join("paper_assets").join(name);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_len(LARGEST_PICTURES as u64)
+        .unwrap();
+    let before = snapshot(root);
+
+    assert!(!apply_web_stills(root, &plan, pictures(7)).unwrap());
+
+    assert_eq!(snapshot(root), before);
 }

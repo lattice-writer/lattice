@@ -591,7 +591,7 @@ fn adding_pictures_changes_only_their_addresses_in_an_untouched_text() {
                     // Only a server that did not answer is asked again.
                     if !writer.has_something_to_lose() && matches!(entry, Unasked::OnOpen) {
                         assert_eq!(listed, [id.as_str()], "{case}");
-                        let again = awaits_pictures(&tried(root), &id, &dir);
+                        let again = awaits_pictures(&attempts(root, TRIED), &id, &dir);
                         assert_eq!(again, answer == Picture::Offline, "{case}");
                     }
                 }

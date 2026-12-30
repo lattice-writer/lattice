@@ -11,7 +11,10 @@ use super::bundle_assets::validate_paper_bundle;
 use super::web_bundle::{write_assets, WEB_CONVERTER};
 use super::web_fetch::{fetch_public_html, require_public, Download, DownloadError};
 use super::web_page::{self, DrawnFigure, DRAWN_FIGURE};
-use super::web_update::{copy_files, is_untouched, stored};
+use super::web_pictures::{shown_size, LARGEST_PICTURES};
+use super::web_update::{
+    attempts, copy_files, forget_attempt, is_untouched, record_attempt, stored,
+};
 use crate::project;
 use crate::util::{err, sha256_hex};
 use std::collections::BTreeMap;
@@ -108,41 +111,14 @@ fn with_pictures(markdown: &str, pictures: &BTreeMap<usize, String>) -> String {
     lines.join("\n")
 }
 
-fn tried(root: &Path) -> BTreeMap<String, String> {
-    project::safe_path(root, TRIED)
-        .ok()
-        .and_then(|path| fs::read(path).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
-}
-
-fn write_tried(root: &Path, record: &BTreeMap<String, String>) {
-    let written = project::creation_path(root, TRIED).and_then(|path| {
-        fs::create_dir_all(path.parent().unwrap_or(root)).map_err(err)?;
-        fs::write(path, serde_json::to_vec_pretty(record).map_err(err)?).map_err(err)
-    });
-    if let Err(error) = written {
-        log::warn!("Could not record a figure capture: {error}");
-    }
-}
-
-fn record(root: &Path, id: &str, text: &str) {
-    let mut record = tried(root);
-    record.insert(id.to_string(), text.to_string());
-    write_tried(root, &record);
-}
-
 /// Forgets an attempt, for a page the writer asked to have fetched again.
 pub(super) fn forget_web_stills(root: &Path, id: &str) {
-    let mut record = tried(root);
-    if record.remove(id).is_some() {
-        write_tried(root, &record);
-    }
+    forget_attempt(root, TRIED, id);
 }
 
 /// Records that the page was opened and these were all the pictures it gave.
 pub fn record_web_stills_tried(root: &Path, plan: &StillPlan) {
-    record(root, &plan.id, &plan.replaces);
+    record_attempt(root, TRIED, &plan.id, &plan.replaces);
 }
 
 /// Stored webpages with a linked figure that has no picture yet, that may be
@@ -152,7 +128,7 @@ pub fn web_papers_needing_stills(root: &Path) -> Vec<(String, String)> {
     let Ok(papers) = project::safe_path(root, ".research/papers") else {
         return Vec::new();
     };
-    let tried = tried(root);
+    let tried = attempts(root, TRIED);
     let mut ids: Vec<(String, String)> = fs::read_dir(papers)
         .into_iter()
         .flatten()
@@ -170,6 +146,31 @@ pub fn web_papers_needing_stills(root: &Path) -> Vec<(String, String)> {
     ids.sort();
     ids
 }
+
+/// Addresses on this computer or its network, as WebKit content-rule filters
+/// for the web view that photographs a page. They judge the address as
+/// written: a name that resolves to such an address passes. WebKit's filters
+/// have no alternation, so each range is a rule of its own.
+pub const LOCAL_ADDRESS_FILTERS: [&str; 18] = [
+    r"^[a-z]+://[^/]*@",
+    r"^[a-z]+://localhost\.?[:/]",
+    r"^[a-z]+://[^/:]*\.localhost\.?[:/]",
+    r"^[a-z]+://[^/:]*\.local\.?[:/]",
+    r"^[a-z]+://[^/.:\[]+\.?[:/]",
+    r"^[a-z]+://\[",
+    r"^[a-z]+://0\.[0-9.]+[:/]",
+    r"^[a-z]+://10\.[0-9.]+[:/]",
+    r"^[a-z]+://100\.6[4-9]\.[0-9.]+[:/]",
+    r"^[a-z]+://100\.[7-9][0-9]\.[0-9.]+[:/]",
+    r"^[a-z]+://100\.1[01][0-9]\.[0-9.]+[:/]",
+    r"^[a-z]+://100\.12[0-7]\.[0-9.]+[:/]",
+    r"^[a-z]+://127\.[0-9.]+[:/]",
+    r"^[a-z]+://169\.254\.[0-9.]+[:/]",
+    r"^[a-z]+://192\.168\.[0-9.]+[:/]",
+    r"^[a-z]+://172\.1[6-9]\.[0-9.]+[:/]",
+    r"^[a-z]+://172\.2[0-9]\.[0-9.]+[:/]",
+    r"^[a-z]+://172\.3[01]\.[0-9.]+[:/]",
+];
 
 /// What to photograph for one stored page; `None` when there is nothing to.
 /// The page is downloaded only to place figures that have no id.
@@ -194,10 +195,16 @@ pub(super) fn plan_with(
     let nameless = links.iter().filter(|link| named(link.url).is_none()).count();
     let mut places = Vec::new();
     if links.iter().any(|link| !link.pictured && named(link.url).is_none()) {
-        let page = download(&metadata.source_url).map_err(|error| error.message)?;
-        let drawn = web_page::convert(&page.html, &page.url, None)
-            .map(|page| page.figures)
-            .unwrap_or_default();
+        // A site that refuses the download still shows its page to the web
+        // view, so only the figures that need the download keep their links.
+        // Offline, the whole page waits.
+        let drawn = match download(&metadata.source_url) {
+            Ok(page) => web_page::convert(&page.html, &page.url, None)
+                .map(|page| page.figures)
+                .unwrap_or_default(),
+            Err(error) if error.offline => return Err(error.message),
+            Err(_) => Vec::new(),
+        };
         places = drawn.into_iter().filter(|f: &DrawnFigure| named(&f.url).is_none()).collect();
         // A page that has changed its figures gives no way to tell them apart.
         if places.len() != nameless {
@@ -245,15 +252,19 @@ pub fn apply_web_stills(
     }
     let mut names = BTreeMap::new();
     let mut assets = Vec::new();
+    let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
+    // Stills and the page's own pictures share the paper's size budget.
+    let mut used = shown_size(&old, &dir);
     for (index, bytes) in pictures {
-        if bytes.len() > LARGEST_PICTURE || !bytes.starts_with(b"\x89PNG") {
+        let fits = bytes.len() <= LARGEST_PICTURE && used + bytes.len() <= LARGEST_PICTURES;
+        if !fits || !bytes.starts_with(b"\x89PNG") {
             continue;
         }
+        used += bytes.len();
         let name = format!("paper_assets/still-{}.png", &sha256_hex(&bytes)[..16]);
         names.insert(index, name.clone());
         assets.push(web_page::Asset { name, mime: "image/png", bytes, source: None });
     }
-    let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
     let text = with_pictures(&old, &names);
     if text == old {
         record_web_stills_tried(root, plan);
@@ -268,7 +279,7 @@ pub fn apply_web_stills(
         metadata.write(output)?;
         swap_in_bundle(output, &dir)
     })?;
-    record(root, &plan.id, &metadata.paper_sha256);
+    record_attempt(root, TRIED, &plan.id, &metadata.paper_sha256);
     Ok(true)
 }
 

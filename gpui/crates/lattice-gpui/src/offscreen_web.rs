@@ -1,4 +1,4 @@
-//! What is asked of a WKWebView that no window holds: a script's answer and a
+//! What is asked of a WKWebView nobody sees: a script's answer and a
 //! picture of part of its page. Every call is on the main thread, where WebKit
 //! wants them.
 
@@ -9,7 +9,7 @@ use block2::RcBlock;
 use futures::channel::oneshot;
 use objc2::{
     class, msg_send,
-    rc::Retained,
+    rc::{Retained, autoreleasepool},
     runtime::{AnyObject, Bool},
 };
 use objc2_foundation::{NSRect, NSString};
@@ -83,8 +83,10 @@ pub(crate) async fn call(
     receiver.await.context("WebKit dropped the call")?
 }
 
-/// WebKit's picture of the page's `rect` in CSS pixels, as PNG bytes,
+/// WebKit's picture of the page's `rect` in CSS pixels, as TIFF bytes,
 /// `points` wide on screen (so as many pixels again as the screen's scale).
+/// Uncompressed, so taking it costs the main thread little; [`png`] does the
+/// rest on any thread.
 pub(crate) async fn snapshot(
     webview: &Retained<AnyObject>,
     rect: NSRect,
@@ -95,7 +97,7 @@ pub(crate) async fn snapshot(
     let done = RcBlock::new(move |image: *mut AnyObject, error: *mut AnyObject| {
         let Some(sender) = sender.take() else { return };
         // SAFETY: as in `call`.
-        let result = unsafe { png_of(image, error) };
+        let result = unsafe { tiff_of(image, error) };
         sender.send(result).ok();
     });
     // SAFETY: on the main thread; the block is retained by WebKit until
@@ -135,11 +137,11 @@ unsafe fn describe(value: *mut AnyObject) -> Option<String> {
     }
 }
 
-/// The snapshot `image` (an `NSImage`) as PNG bytes.
+/// The snapshot `image` (an `NSImage`) as TIFF bytes.
 ///
 /// # Safety
 /// On the main thread, with each argument null or a live object.
-unsafe fn png_of(image: *mut AnyObject, error: *mut AnyObject) -> Result<Vec<u8>> {
+unsafe fn tiff_of(image: *mut AnyObject, error: *mut AnyObject) -> Result<Vec<u8>> {
     // SAFETY: each object is live (the caller's promise) and checked.
     unsafe {
         if !error.is_null() {
@@ -150,25 +152,49 @@ unsafe fn png_of(image: *mut AnyObject, error: *mut AnyObject) -> Result<Vec<u8>
             bail!("WebKit took no snapshot");
         }
         let tiff: *mut AnyObject = msg_send![image, TIFFRepresentation];
-        if tiff.is_null() {
-            bail!("the snapshot has no bitmap");
+        bytes_of(tiff).context("the snapshot has no bitmap")
+    }
+}
+
+/// A snapshot's TIFF written as PNG.
+pub(crate) fn png(tiff: &[u8]) -> Result<Vec<u8>> {
+    autoreleasepool(|_| {
+        // SAFETY: the data is copied from a live slice, every object is
+        // checked, and NSBitmapImageRep may be used off the main thread.
+        unsafe {
+            let data: Retained<AnyObject> = msg_send![
+                class!(NSData),
+                dataWithBytes: tiff.as_ptr().cast::<std::ffi::c_void>(),
+                length: tiff.len()
+            ];
+            let bitmap: *mut AnyObject =
+                msg_send![class!(NSBitmapImageRep), imageRepWithData: &*data];
+            if bitmap.is_null() {
+                bail!("the snapshot's bitmap could not be read");
+            }
+            let properties: Retained<AnyObject> = msg_send![class!(NSDictionary), dictionary];
+            // NSBitmapImageFileTypePNG.
+            let png: *mut AnyObject =
+                msg_send![bitmap, representationUsingType: 4usize, properties: &*properties];
+            bytes_of(png).context("the snapshot could not be written as PNG")
         }
-        let bitmap: *mut AnyObject = msg_send![class!(NSBitmapImageRep), imageRepWithData: tiff];
-        if bitmap.is_null() {
-            bail!("the snapshot's bitmap could not be read");
-        }
-        let properties: Retained<AnyObject> = msg_send![class!(NSDictionary), dictionary];
-        // NSBitmapImageFileTypePNG.
-        let png: *mut AnyObject =
-            msg_send![bitmap, representationUsingType: 4usize, properties: &*properties];
-        if png.is_null() {
-            bail!("the snapshot could not be written as PNG");
-        }
-        let length: usize = msg_send![png, length];
-        let bytes: *const std::ffi::c_void = msg_send![png, bytes];
-        if bytes.is_null() || length == 0 {
-            bail!("the snapshot's PNG is empty");
-        }
-        Ok(std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec())
+    })
+}
+
+/// The bytes of an `NSData`; `None` when there are none.
+///
+/// # Safety
+/// `data` is null or a live `NSData`.
+unsafe fn bytes_of(data: *mut AnyObject) -> Option<Vec<u8>> {
+    if data.is_null() {
+        return None;
+    }
+    // SAFETY: `data` is a live NSData (the caller's promise), and its bytes
+    // are copied before it can go.
+    unsafe {
+        let length: usize = msg_send![data, length];
+        let bytes: *const std::ffi::c_void = msg_send![data, bytes];
+        (!bytes.is_null() && length > 0)
+            .then(|| std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec())
     }
 }

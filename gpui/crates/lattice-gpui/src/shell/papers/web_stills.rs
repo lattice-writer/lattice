@@ -66,7 +66,7 @@ impl Shell {
                     let pictures = match plan {
                         Ok(Some(plan)) => capture(Page::Url(&plan.url), &plan.figures, cx)
                             .await
-                            .map(|pictures| (plan, pictures)),
+                            .map(|captured| (plan, captured.pictures)),
                         Ok(None) => continue,
                         Err(error) => Err(anyhow::anyhow!(error)),
                     };

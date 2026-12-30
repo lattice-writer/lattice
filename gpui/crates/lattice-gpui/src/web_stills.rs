@@ -1,23 +1,29 @@
-//! Pictures of the figures a webpage's scripts draw, taken in a WKWebView no
-//! window holds (lattice-core's `web_stills` says which, and keeps them).
+//! Pictures of the figures a webpage's scripts draw, taken in a WKWebView in
+//! a window nobody sees (lattice-core's `web_stills` says which, and keeps
+//! them).
 //!
 //! The page is a stranger's and its scripts run, so the view shares nothing
 //! with the app: a data store of its own that is never written to disk, no
-//! message handler, no URL scheme, no file access, and nothing it asks for on
-//! this computer or the local network is sent. The app's own scripts run in a
+//! message handler, no URL scheme and no file access. It goes nowhere but the
+//! web, so it cannot open other apps, and requests whose address is on this
+//! computer or the local network are blocked. A name that resolves to such an
+//! address, and WebRTC, are not caught. The app's own scripts run in a
 //! separate world the page's cannot reach.
 
-use std::time::{Duration, Instant};
+use std::{
+    cell::RefCell,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use block2::RcBlock;
+use block2::{Block, RcBlock};
 use futures::{FutureExt as _, channel::oneshot};
 use gpui::AsyncApp;
-use lattice_core::papers::FigureAt;
+use lattice_core::papers::{FigureAt, LOCAL_ADDRESS_FILTERS};
 use objc2::{
-    class, msg_send,
+    AllocAnyThread as _, DefinedClass as _, class, define_class, msg_send,
     rc::{Allocated, Retained},
-    runtime::{AnyObject, Bool},
+    runtime::{AnyObject, Bool, NSObject},
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
@@ -39,24 +45,104 @@ const POLL: Duration = Duration::from_millis(250);
 /// answers none.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Addresses on this computer or the local network. WebKit's filters have no
-/// alternation, so each is a rule of its own.
-const LOCAL_ADDRESSES: [&str; 14] = [
-    r"^[a-z]+://[^/]*@",
-    r"^[a-z]+://localhost\.?[:/]",
-    r"^[a-z]+://[^/:]*\.localhost\.?[:/]",
-    r"^[a-z]+://[^/:]*\.local\.?[:/]",
-    r"^[a-z]+://[^/.:\[]+\.?[:/]",
-    r"^[a-z]+://\[",
-    r"^[a-z]+://0\.[0-9.]+[:/]",
-    r"^[a-z]+://10\.[0-9.]+[:/]",
-    r"^[a-z]+://127\.[0-9.]+[:/]",
-    r"^[a-z]+://169\.254\.[0-9.]+[:/]",
-    r"^[a-z]+://192\.168\.[0-9.]+[:/]",
-    r"^[a-z]+://172\.1[6-9]\.[0-9.]+[:/]",
-    r"^[a-z]+://172\.2[0-9]\.[0-9.]+[:/]",
-    r"^[a-z]+://172\.3[01]\.[0-9.]+[:/]",
-];
+/// Where the page and its frames may go. Anything else (`mailto:`,
+/// `shortcuts:`) is one WebKit would hand to another app, click or no click.
+const WEB_SCHEMES: [&str; 4] = ["http", "https", "about", "blob"];
+
+define_class!(
+    // SAFETY: NSObject asks nothing of a subclass, and this one has no Drop.
+    #[unsafe(super(NSObject))]
+    #[name = "LatticeWebStillsNavigation"]
+    #[ivars = RefCell<Vec<String>>]
+    struct Navigation;
+
+    impl Navigation {
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn decide(&self, _webview: &AnyObject, action: &AnyObject, handler: &Block<dyn Fn(isize)>) {
+            // SAFETY: WebKit passes a live WKNavigationAction.
+            let scheme: Option<Retained<NSString>> = unsafe {
+                let request: Retained<AnyObject> = msg_send![action, request];
+                let url: Option<Retained<AnyObject>> = msg_send![&*request, URL];
+                url.and_then(|url| msg_send![&*url, scheme])
+            };
+            let scheme = scheme.map(|s| s.to_string().to_lowercase()).unwrap_or_default();
+            let web = WEB_SCHEMES.contains(&scheme.as_str());
+            if !web {
+                self.ivars().borrow_mut().push(scheme);
+            }
+            // WKNavigationActionPolicyAllow and Cancel.
+            handler.call((isize::from(web),));
+        }
+    }
+);
+
+impl Navigation {
+    fn new() -> Retained<Self> {
+        let this = Self::alloc().set_ivars(RefCell::default());
+        // SAFETY: NSObject's init.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+/// The web view in its window, both gone when this is dropped.
+struct View {
+    webview: Retained<AnyObject>,
+    /// Never shown: it lies off every screen and is transparent. WebKit runs
+    /// no animation frames in a page it believes is not on show.
+    window: Retained<AnyObject>,
+    /// The view holds its delegate weakly.
+    navigation: Retained<Navigation>,
+}
+
+impl Drop for View {
+    fn drop(&mut self) {
+        // SAFETY: on the main thread, where the capture's future lives.
+        unsafe {
+            let _: () = msg_send![&*self.window, close];
+        }
+    }
+}
+
+/// Puts `webview` in a window that is on no screen and tells it to draw as if
+/// it were seen.
+///
+/// # Safety
+/// On the main thread, with `webview` a live WKWebView.
+unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
+    // SAFETY: each object is live, and the private switch is checked before it
+    // is sent.
+    unsafe {
+        let frame = NSRect::new(
+            NSPoint::new(-30000., -30000.),
+            NSSize::new(VIEWPORT.0, VIEWPORT.1),
+        );
+        let allocated: Allocated<AnyObject> = msg_send![class!(NSWindow), alloc];
+        // Borderless, so AppKit leaves it off screen; buffered.
+        let window: Option<Retained<AnyObject>> = msg_send![
+            allocated,
+            initWithContentRect: frame,
+            styleMask: 0usize,
+            backing: 2usize,
+            defer: Bool::NO
+        ];
+        let window = window.context("AppKit made no window")?;
+        let _: () = msg_send![&*window, setReleasedWhenClosed: Bool::NO];
+        let _: () = msg_send![&*window, setAlphaValue: 0f64];
+        let _: () = msg_send![&*window, setIgnoresMouseEvents: Bool::YES];
+        let _: () = msg_send![&*window, setExcludedFromWindowsMenu: Bool::YES];
+        // Stationary and ignored by window cycling.
+        let _: () = msg_send![&*window, setCollectionBehavior: (1usize << 4) | (1usize << 6)];
+        let selector = objc2::sel!(_setWindowOcclusionDetectionEnabled:);
+        let responds: Bool = msg_send![webview, respondsToSelector: selector];
+        if responds.as_bool() {
+            let _: () = msg_send![webview, _setWindowOcclusionDetectionEnabled: Bool::NO];
+        }
+        let _: () = msg_send![&*window, setContentView: webview];
+        let sender: *mut AnyObject = std::ptr::null_mut();
+        let _: () = msg_send![&*window, orderBack: sender];
+        Ok(window)
+    }
+}
 
 /// Finds one figure, hides what floats over the page and measures the figure
 /// at the top of the view. The floating bars of a site would otherwise sit
@@ -91,22 +177,30 @@ pub(crate) enum Page<'a> {
     },
 }
 
-/// A PNG of each of `figures` that could be drawn in time, with the number it
-/// was asked for by; an error when the page itself did not load.
+/// What a page gave.
+pub(crate) struct Captured {
+    /// A PNG of each figure drawn in time, with the number it was asked for by.
+    pub pictures: Vec<(usize, Vec<u8>)>,
+    /// The schemes the page tried to leave the web by.
+    pub refused: Vec<String>,
+}
+
+/// Each of `figures` that could be drawn in time; an error when the page
+/// itself did not load.
 pub(crate) async fn capture(
     page: Page<'_>,
     figures: &[(usize, FigureAt)],
     cx: &mut AsyncApp,
-) -> Result<Vec<(usize, Vec<u8>)>> {
+) -> Result<Captured> {
     let started = Instant::now();
-    let webview = open(page, cx).await?;
+    let view = open(page, cx).await?;
     let mut pictures = Vec::new();
     for (number, at) in figures {
         let left = PAGE_TIMEOUT.saturating_sub(started.elapsed());
         if left.is_zero() {
             break;
         }
-        match picture(&webview, at, left.min(FIGURE_TIMEOUT), cx).await {
+        match picture(&view, at, left.min(FIGURE_TIMEOUT), cx).await {
             Some(png) => pictures.push((*number, png)),
             None => log::info!("a webpage's figure {at:?} was not drawn in time"),
         }
@@ -117,7 +211,11 @@ pub(crate) async fn capture(
         figures.len(),
         started.elapsed()
     );
-    Ok(pictures)
+    let refused = view.navigation.ivars().borrow().clone();
+    if !refused.is_empty() {
+        log::info!("a webpage was kept from opening {refused:?} addresses");
+    }
+    Ok(Captured { pictures, refused })
 }
 
 async fn pause(cx: &mut AsyncApp) {
@@ -136,12 +234,12 @@ async fn answered<T>(answer: impl Future<Output = Result<T>>, cx: &mut AsyncApp)
 }
 
 /// The view with the page in it, its own scripts run.
-async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<Retained<AnyObject>> {
+async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<View> {
     let rules = block_local_addresses()
         .await
         .context("the page was not opened without its rules")?;
     // SAFETY: on the main thread; every object is checked before use.
-    let webview = unsafe {
+    let view = unsafe {
         let config: Retained<AnyObject> = msg_send![class!(WKWebViewConfiguration), new];
         let store: Retained<AnyObject> =
             msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
@@ -162,6 +260,9 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<Retained<AnyObject>> 
         if let Some(light) = light {
             let _: () = msg_send![&*webview, setAppearance: &*light];
         }
+        let navigation = Navigation::new();
+        let _: () = msg_send![&*webview, setNavigationDelegate: &*navigation];
+        let window = unseen_window(&webview)?;
         let url = |address: &str| -> Result<Retained<AnyObject>> {
             let url: Option<Retained<AnyObject>> =
                 msg_send![class!(NSURL), URLWithString: &*NSString::from_str(address)];
@@ -181,23 +282,27 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<Retained<AnyObject>> 
                 ];
             }
         }
-        webview
+        View {
+            webview,
+            window,
+            navigation,
+        }
     };
     let started = Instant::now();
     loop {
         pause(cx).await;
         let asked = offscreen_web::call(
-            &webview,
+            &view.webview,
             World::Isolated,
             "return location.protocol.startsWith('http') ? document.readyState : ''",
             &[],
         );
         let state = answered(asked, cx).await.ok().flatten().unwrap_or_default();
         if state == "complete" {
-            return Ok(webview);
+            return Ok(view);
         }
         // SAFETY: on the main thread, on the view made above.
-        let loading: Bool = unsafe { msg_send![&*webview, isLoading] };
+        let loading: Bool = unsafe { msg_send![&*view.webview, isLoading] };
         let waited = started.elapsed();
         if state.is_empty() && !loading.as_bool() && waited > Duration::from_secs(2) {
             bail!("the page could not be reached");
@@ -205,7 +310,7 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<Retained<AnyObject>> 
         if waited > LOAD_TIMEOUT {
             // A page still waiting on an advertisement has been read.
             if state == "interactive" {
-                return Ok(webview);
+                return Ok(view);
             }
             bail!("the page did not load in {LOAD_TIMEOUT:?}");
         }
@@ -215,7 +320,7 @@ async fn open(page: Page<'_>, cx: &mut AsyncApp) -> Result<Retained<AnyObject>> 
 /// The figure once two pictures of it in a row are the same, or the last one
 /// taken when the time is up and it is drawn but still moving.
 async fn picture(
-    webview: &Retained<AnyObject>,
+    view: &View,
     at: &FigureAt,
     limit: Duration,
     cx: &mut AsyncApp,
@@ -233,7 +338,7 @@ async fn picture(
     let mut last: Option<Vec<u8>> = None;
     loop {
         pause(cx).await;
-        let asked = offscreen_web::call(webview, World::Isolated, MEASURE, &arguments);
+        let asked = offscreen_web::call(&view.webview, World::Isolated, MEASURE, &arguments);
         let measured = answered(asked, cx)
             .await
             .ok()
@@ -244,20 +349,27 @@ async fn picture(
             && (40. ..=TALLEST).contains(&height)
         {
             if height > VIEWPORT.1 {
-                resize(webview, height);
+                resize(view, height);
             }
             let rect = NSRect::new(
                 NSPoint::new(x.max(0.), y.max(0.)),
                 NSSize::new(width.ceil(), height.ceil()),
             );
-            let points = width.ceil() * SCALE / screen_scale();
-            match answered(offscreen_web::snapshot(webview, rect, points), cx).await {
-                Ok(png) if last.as_ref() == Some(&png) => return Some(png),
-                Ok(png) => {
-                    let checked = cx
+            let points = width.ceil() * SCALE / backing_scale(view);
+            match answered(offscreen_web::snapshot(&view.webview, rect, points), cx).await {
+                Ok(tiff) => {
+                    let encoded = cx
                         .background_executor()
-                        .spawn(async move { (!is_blank(&png)).then_some(png) });
-                    last = checked.await.or(last);
+                        .spawn(async move {
+                            let png = offscreen_web::png(&tiff)?;
+                            anyhow::Ok((!is_blank(&png)).then_some(png))
+                        })
+                        .await;
+                    match encoded {
+                        Ok(Some(png)) if last.as_ref() == Some(&png) => return Some(png),
+                        Ok(png) => last = png.or(last),
+                        Err(error) => log::info!("a webpage's figure gave no picture: {error:#}"),
+                    }
                 }
                 Err(error) => log::info!("a webpage's figure gave no picture: {error:#}"),
             }
@@ -268,24 +380,18 @@ async fn picture(
     }
 }
 
-fn resize(webview: &Retained<AnyObject>, height: f64) {
+fn resize(view: &View, height: f64) {
     let size = NSSize::new(VIEWPORT.0, height.ceil() + 40.);
-    // SAFETY: on the main thread, on a live view.
+    // SAFETY: on the main thread, on a live view and its window.
     unsafe {
-        let _: () = msg_send![&**webview, setFrameSize: size];
+        let _: () = msg_send![&*view.window, setContentSize: size];
     }
 }
 
-fn screen_scale() -> f64 {
-    // SAFETY: on the main thread; a nil screen is checked.
-    unsafe {
-        let screen: *mut AnyObject = msg_send![class!(NSScreen), mainScreen];
-        if screen.is_null() {
-            1.
-        } else {
-            msg_send![screen, backingScaleFactor]
-        }
-    }
+/// Pixels per point of the view's window.
+fn backing_scale(view: &View) -> f64 {
+    // SAFETY: on the main thread, on a live window.
+    unsafe { msg_send![&*view.window, backingScaleFactor] }
 }
 
 /// Whether the picture is one color throughout: a box not yet drawn in.
@@ -301,7 +407,7 @@ fn is_blank(png: &[u8]) -> bool {
 
 /// WebKit's compiled rule list that sends nothing to a local address.
 async fn block_local_addresses() -> Result<Retained<AnyObject>> {
-    let rules: Vec<serde_json::Value> = LOCAL_ADDRESSES
+    let rules: Vec<serde_json::Value> = LOCAL_ADDRESS_FILTERS
         .iter()
         .map(|filter| {
             serde_json::json!({
