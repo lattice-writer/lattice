@@ -21,7 +21,9 @@ use crate::{
 const PAGE: &str = r##"<!doctype html><body>
 <header style="position:fixed;top:0;left:0;width:100%;height:300px;background:red"></header>
 <div style="height:1200px"></div>
-<div id="figure" style="width:400px;height:200px"></div>
+<style>html { scroll-padding-top: 300px; }</style>
+<div id="figure" style="width:400px;height:700px"></div>
+<div style="height:1200px"></div>
 <script>
 const local = "127.0.0.1:PORT";
 fetch("http://" + local + "/fetch", { mode: "no-cors" }).catch(() => {});
@@ -34,7 +36,8 @@ location.href = "lattice-e2e-other-app:open";
 if (!handlers && before === "" && !window.RTCPeerConnection) {
     setTimeout(() => requestAnimationFrame(() => {
         document.getElementById("figure").innerHTML =
-            '<svg width="400" height="200"><rect width="200" height="200" fill="#1b4332"/></svg>';
+            '<svg width="400" height="700" style="display:block"><rect width="200" height="200" fill="#1b4332"/>' +
+            '<rect y="500" width="200" height="200" fill="#1b4332"/></svg>';
     }), 1500);
 }
 </script>
@@ -66,12 +69,17 @@ impl Run {
                 .first()
                 .and_then(|(_, png)| image::load_from_memory(png).ok())
                 .map(|image| image.into_rgba8());
-            // Drawn by the script, and not under the page's fixed header.
-            // Near the rectangle's green: the picture keeps the screen's color
-            // space.
+            // Drawn by the script, not under the page's fixed header, and whole
+            // though the page's scroll padding holds it low in the view. Near
+            // the rectangles' green: the picture keeps the screen's color space.
             drawn.push(picture.as_ref().is_some_and(|image| {
-                let [r, g, b, _] = image.get_pixel(20, 20).0;
-                r < 80 && g > 40 && g < 110 && b < 90 && g > r
+                [(20, 20), (20, image.height().saturating_sub(20))]
+                    .into_iter()
+                    .all(|(x, y)| {
+                        let [r, g, b, _] = image.get_pixel(x, y).0;
+                        r < 80 && g > 40 && g < 110 && b < 90 && g > r
+                    })
+                    && image.height() * 4 == image.width() * 7
             }));
             sizes.push(picture.map(|image| image.dimensions()));
             refused.push(captured.refused);

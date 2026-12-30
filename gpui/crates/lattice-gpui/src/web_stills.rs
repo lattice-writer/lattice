@@ -381,8 +381,16 @@ async fn picture(
             && width >= 40.
             && (40. ..=TALLEST).contains(&height)
         {
-            if height > VIEWPORT.1 {
-                resize(view, height);
+            // A page's scroll padding can hold the figure below the top, and
+            // what lies under the view's edge is not drawn: make room, and
+            // photograph it once it has been laid out again.
+            let needed = y.max(0.) + height;
+            if needed > view_height(view) {
+                resize(view, needed);
+                if started.elapsed() > limit {
+                    return last;
+                }
+                continue;
             }
             let rect = NSRect::new(
                 NSPoint::new(x.max(0.), y.max(0.)),
@@ -411,6 +419,12 @@ async fn picture(
             return last;
         }
     }
+}
+
+fn view_height(view: &View) -> f64 {
+    // SAFETY: on the main thread, on a live view.
+    let frame: NSRect = unsafe { msg_send![&*view.webview, frame] };
+    frame.size.height
 }
 
 fn resize(view: &View, height: f64) {
