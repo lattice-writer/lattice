@@ -130,3 +130,32 @@ fn a_blogs_sidebar_boxes_are_left_out() {
         assert!(!body.contains(junk), "{junk}: {body}");
     }
 }
+
+/// SiteOrigin Page Builder puts `widget` on every block of a post.
+#[test]
+fn a_page_builders_blocks_are_the_article() {
+    let block = |n: usize, text: &str| {
+        format!(
+            r#"<div id="panel-w1-{n}-0-0" class="so-panel widget widget_sow-editor"><div class="so-widget-sow-editor so-widget-sow-editor-base"><div class="siteorigin-widget-tinymce textwidget"><p>Step {n}. {text}</p></div></div></div>"#
+        )
+    };
+    let blocks: String =
+        (1..=10).map(|n| block(n, "Breadcrumbs make it easy to see where a page sits.")).collect();
+    let picture = r#"<div class="so-panel widget widget_sow-image"><div class="so-widget-sow-image"><img src="https://example.org/wp-content/uploads/breadcrumbs.png" alt="Breadcrumbs"></div></div>"#;
+    let html = format!(r#"<html><body><div id="pl-1">{blocks}{picture}</div></body></html>"#);
+    let body = convert(&html, "https://example.org/post/", None).expect("an article").body;
+    for n in 1..=10 {
+        assert!(body.contains(&format!("Step {n}.")), "{body}");
+    }
+    assert!(body.contains("![Breadcrumbs](https://example.org/wp-content/uploads/breadcrumbs.png)"));
+}
+
+/// A hand-written interactive article may call its own figures widgets.
+#[test]
+fn an_articles_own_widget_figure_is_kept() {
+    let figure = r#"<figure class="widget" id="momentum"><canvas width="600" height="300"></canvas><figcaption>Drag the slider to change the momentum.</figcaption></figure>"#;
+    let html = format!("<html><body><div>{}{figure}</div></body></html>", FILLER.repeat(12));
+    let body = convert(&html, "https://example.org/post/", None).expect("an article").body;
+    assert!(body.contains("https://example.org/post/#momentum"), "{body}");
+    assert!(body.contains("Drag the slider to change the momentum."), "{body}");
+}

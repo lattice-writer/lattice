@@ -180,10 +180,19 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
             labelled(&COMMENT_SECTION)
                 && !element.descendent_elements().any(|x| named(&x, &["h1", "article"]))
         };
-        // WordPress marks a sidebar box with this class alone; page builders
-        // prefix theirs (elementor-widget) and put the article in them.
-        let sidebar_box =
-            || element.value().classes().any(|c| matches!(c, "widget" | "widgets" | "widget-area"));
+        // WordPress marks a sidebar box "widget", and so do some page builders
+        // the blocks of a post: only one outside the article is furniture.
+        let sidebar_box = || {
+            let classed =
+                |e: &ElementRef, names: &[&str]| e.value().classes().any(|c| names.contains(&c));
+            classed(&element, &["widget", "widgets", "widget-area"])
+                && name != "figure"
+                && !std::iter::once(element).chain(ancestors(&element)).any(|e| {
+                    e.value().name() == "article"
+                        || classed(&e, &["so-panel", "entry-content", "post-content"])
+                })
+                && !element.descendent_elements().any(|x| named(&x, &["h1", "article", "canvas"]))
+        };
         let furniture = || {
             (labelled(&FURNITURE) || sidebar_box())
                 && (weight(element, &dropped) * 8 < whole && !is_section_heading(&element))
