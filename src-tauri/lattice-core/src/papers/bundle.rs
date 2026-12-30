@@ -365,8 +365,8 @@ fn fetch_bundle(
     let id = web_reference_id(url);
     let dir = project::creation_path(root, &format!(".research/papers/{id}"))?;
     // A page can change under its URL, but a citation wants the text that was
-    // cited: reuse any complete capture and let deleting the bundle be the
-    // explicit way to take a fresh snapshot.
+    // cited: reuse any complete capture. A fresh one is taken by deleting the
+    // bundle or, for a webpage, by "Fetch web page again".
     let cached = PaperMetadata::read(&dir);
     let reusable = cached.as_ref().is_some_and(|m| {
         m.schema_version == PAPER_SCHEMA_VERSION

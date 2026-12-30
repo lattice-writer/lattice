@@ -1,8 +1,11 @@
 //! A page's own HTML, as its server sends it.
 
+use crate::link_preview::is_public_ip;
 use crate::util::err;
-use reqwest::header::{COOKIE, LOCATION, SET_COOKIE};
+use encoding_rs::{Encoding, UTF_8};
+use reqwest::header::{HeaderMap, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE};
 use std::collections::BTreeMap;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 /// Pages with their figures and fonts written into the HTML run to several
@@ -37,13 +40,46 @@ fn unreached(error: reqwest::Error) -> DownloadError {
     DownloadError { offline: error.is_connect() || error.is_timeout(), message: err(error) }
 }
 
+/// Proxies that answer DNS with stand-in addresses (Clash's fake-ip) take
+/// them from here, so a public site may resolve into it.
+fn is_reachable_unasked(ip: IpAddr) -> bool {
+    let stand_in = matches!(ip, IpAddr::V4(ip) if matches!(ip.octets(), [198, 18 | 19, ..]));
+    stand_in || is_public_ip(ip)
+}
+
+/// The address to connect to, refused when any the host names is this
+/// computer's or its network's.
+fn public_address(url: &reqwest::Url) -> Result<SocketAddr, DownloadError> {
+    let addresses = url
+        .socket_addrs(|| None)
+        .map_err(|error| DownloadError { message: err(error), offline: true })?;
+    match addresses.first() {
+        Some(first) if addresses.iter().all(|a| is_reachable_unasked(a.ip())) => Ok(*first),
+        _ => Err(failed("Lattice does not open a local network address on its own.")),
+    }
+}
+
+/// For an address a service is about to be asked to open unasked.
+pub(super) fn require_public(url: &str) -> Result<(), String> {
+    let url = reqwest::Url::parse(url).map_err(err)?;
+    public_address(&url)?;
+    Ok(())
+}
+
+/// A page the writer named.
+pub(super) fn fetch_web_html(url: &str) -> Result<Download, DownloadError> {
+    fetch(url, false)
+}
+
+/// A page nobody asked for just now, or an address a page chose: every hop
+/// must be on the public network.
+pub(super) fn fetch_public_html(url: &str) -> Result<Download, DownloadError> {
+    fetch(url, true)
+}
+
 /// Redirects are followed here rather than by the client so that cookies set
 /// on the way are sent back: some publishers redirect in a loop without them.
-pub(super) fn fetch_web_html(url: &str) -> Result<Download, DownloadError> {
-    let client = crate::http::blocking_as(super::LITERATURE_USER_AGENT, Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|error| failed(err(error)))?;
+fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
     let mut url = reqwest::Url::parse(url).map_err(|error| failed(err(error)))?;
     let mut cookies: BTreeMap<(String, String), String> = BTreeMap::new();
     for _ in 0..=MOST_REDIRECTS {
@@ -53,6 +89,13 @@ pub(super) fn fetch_web_html(url: &str) -> Result<Download, DownloadError> {
             .filter(|((of, _), _)| *of == host)
             .map(|((_, name), value)| format!("{name}={value}"))
             .collect();
+        let mut client =
+            crate::http::blocking_as(super::LITERATURE_USER_AGENT, Duration::from_secs(30))
+                .redirect(reqwest::redirect::Policy::none());
+        if public_only {
+            client = client.resolve(&host, public_address(&url)?);
+        }
+        let client = client.build().map_err(|error| failed(err(error)))?;
         let mut request = client.get(url.clone());
         if !sent.is_empty() {
             request = request.header(COOKIE, sent.join("; "));
@@ -74,11 +117,67 @@ pub(super) fn fetch_web_html(url: &str) -> Result<Download, DownloadError> {
             continue;
         }
         let response = response.error_for_status().map_err(unreached)?;
+        let headers = response.headers().clone();
         let bytes = super::read_capped(response, LARGEST_PAGE)
             .map_err(|error| failed(err(error)))?
             .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
-        let html = String::from_utf8_lossy(&bytes).into_owned();
+        let html =
+            decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;
         return Ok(Download { html, url: url.to_string() });
     }
     Err(failed("The webpage redirects too many times."))
+}
+
+/// The text in the encoding the server or the page declares, UTF-8 otherwise;
+/// `None` for a file that is not text.
+fn decode(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
+    let marked = Encoding::for_bom(bytes).is_some();
+    let binary = bytes.starts_with(b"%PDF-") || bytes.iter().take(4096).any(|b| *b == 0);
+    if binary && !marked {
+        return None;
+    }
+    let named = |text: &str| {
+        let after = &text[text.find("charset=")? + "charset=".len()..];
+        let label = after.trim_start_matches(['"', '\'']);
+        let end = label.find(['"', '\'', ';', ' ', '>', '/']).unwrap_or(label.len());
+        Encoding::for_label(label[..end].as_bytes())
+    };
+    let sent = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok());
+    let encoding = sent
+        .and_then(|kind| named(&kind.to_ascii_lowercase()))
+        .or_else(|| {
+            let head = &bytes[..bytes.len().min(4096)];
+            named(&String::from_utf8_lossy(head).to_ascii_lowercase())
+        })
+        .unwrap_or(UTF_8);
+    Some(encoding.decode(bytes).0.into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The review's finding on reading pages: decode what the page declares.
+    #[test]
+    fn a_page_is_read_in_the_encoding_it_declares() {
+        // From scottaaronson.com/writings/bignumbers.html, which is windows-1252.
+        let page = b"<meta content=\"text/html; charset=windows-1252\" http-equiv=\"Content-Type\"><p>neither aware of the other\x92s?</p>";
+        let text = decode(&HeaderMap::new(), page).unwrap();
+        assert!(text.ends_with("neither aware of the other\u{2019}s?</p>"), "{text}");
+        assert_eq!(decode(&HeaderMap::new(), b"%PDF-1.7 ..."), None);
+        assert_eq!(decode(&HeaderMap::new(), b"PK\x03\x04\x14\0\0\0"), None);
+    }
+
+    #[test]
+    fn an_unasked_request_stays_off_the_local_network() {
+        for url in
+            ["http://127.0.0.1:8080/x", "http://192.168.1.1/", "http://[::1]/", "http://10.0.0.5/"]
+        {
+            assert!(require_public(url).is_err(), "{url}");
+        }
+        // 198.18.0.0/15 is where Clash's fake-ip answers come from.
+        for url in ["http://93.184.215.14/", "http://198.18.0.12/"] {
+            assert!(require_public(url).is_ok(), "{url}");
+        }
+    }
 }

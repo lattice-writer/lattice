@@ -60,6 +60,9 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["papers/web_fetch.rs", "The webpage redirects nowhere.", () => t`The webpage redirects nowhere.`],
   ["papers/web_fetch.rs", "The webpage redirects too many times.", () => t`The webpage redirects too many times.`],
   ["papers/web_bundle.rs", "The webpage has no readable text.", () => t`The webpage has no readable text.`],
+  ["papers/web_fetch.rs", "The address is not a webpage.", () => t`The address is not a webpage.`],
+  ["papers/web_fetch.rs", "Lattice does not open a local network address on its own.", () => t`Lattice does not open a local network address on its own.`],
+  ["papers/web_bundle.rs", "Lattice found no article text on this page.", () => t`Lattice found no article text on this page.`],
   ["papers/web_update.rs", "This webpage has no stored text.", () => t`This webpage has no stored text.`],
 
   // Citing a web page (papers/web_citation.rs)

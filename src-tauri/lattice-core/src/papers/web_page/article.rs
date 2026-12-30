@@ -61,7 +61,6 @@ const NEVER: &[&str] = &[
     "footer",
     "link",
     "meta",
-    "time",
 ];
 
 /// The language asked for by the address, else the page's own.
@@ -162,13 +161,13 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
         // An id is often a section's own title ("related-work"), so it must
         // match whole.
         let labelled = |pattern: &Regex| {
-            element
-                .attr("id")
-                .is_some_and(|id| pattern.find(id).is_some_and(|found| found.as_str() == id))
-                || element
-                    .value()
-                    .classes()
-                    .any(|class| !class.contains([':', '[', '(']) && pattern.is_match(class))
+            element.attr("id").is_some_and(|id| {
+                pattern.find(id).is_some_and(|found| found.as_str() == id)
+                    && !is_titled_section(&element, id)
+            }) || element
+                .value()
+                .classes()
+                .any(|class| !class.contains([':', '[', '(']) && pattern.is_match(class))
         };
         let hidden = name == "noscript" && !is_script_figure(&element)
             || (element.attr("hidden").is_some() || style.contains("display:none"))
@@ -203,6 +202,7 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
         };
         let repeated_title = || name == "h1" && Some(element.id()) == title_heading;
         if NEVER.contains(&name)
+            || name == "time" && !is_in_sentence(&element)
             || hidden
             || beside_title()
             || comments()
@@ -292,6 +292,34 @@ pub(super) fn is_lead(element: &ElementRef) -> bool {
     let text = squash(&element_text(*element));
     let length = text.chars().count();
     length >= 40 && (text.ends_with(['.', '!', '?', '。', ':']) || length > 120)
+}
+
+/// A section named after its own heading, as Pandoc, Quarto and Sphinx write
+/// them: a section about navigation is not the page's navigation.
+fn is_titled_section(element: &ElementRef, id: &str) -> bool {
+    let bare = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let section = element.value().name() == "section"
+        || element.value().classes().any(|c| c == "section" || c.starts_with("level"));
+    section
+        && element
+            .child_elements()
+            .next()
+            .is_some_and(|first| is_heading(&first) && bare(&element_text(first)) == bare(id))
+}
+
+/// A date written into running text, unlike a byline's.
+fn is_in_sentence(time: &ElementRef) -> bool {
+    ancestors(time)
+        .find(|a| named(a, &["p", "li", "td", "dd", "blockquote", "figcaption"]))
+        .is_some_and(|block| {
+            let around = squash(&element_text(block)).chars().count();
+            around.saturating_sub(squash(&element_text(*time)).chars().count()) >= 40
+        })
 }
 
 fn is_section_heading(element: &ElementRef) -> bool {

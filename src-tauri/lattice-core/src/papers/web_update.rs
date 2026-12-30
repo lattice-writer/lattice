@@ -27,15 +27,16 @@ use uuid::Uuid;
 /// cache: deleting it only means trying again.
 const TRIED: &str = ".research/cache/web-refresh.json";
 
-fn bundle_dir(root: &Path, id: &str) -> Result<PathBuf, String> {
+/// `None` when `id` is not a webpage bundle's.
+fn bundle_dir(root: &Path, id: &str) -> Option<PathBuf> {
     if !id.strip_prefix("web-").is_some_and(|d| d.chars().all(|c| c.is_ascii_hexdigit())) {
-        return Err("Not a stored webpage.".to_string());
+        return None;
     }
-    project::safe_path(root, &format!(".research/papers/{id}"))
+    project::safe_path(root, &format!(".research/papers/{id}")).ok()
 }
 
 fn stored(root: &Path, id: &str) -> Option<(PathBuf, PaperMetadata)> {
-    let dir = bundle_dir(root, id).ok()?;
+    let dir = bundle_dir(root, id)?;
     let metadata = PaperMetadata::read(&dir)?;
     let page = metadata.source == "web" && is_web_url(&metadata.source_url);
     (page && dir.join("paper.md").is_file()).then_some((dir, metadata))
@@ -53,9 +54,19 @@ fn tried(root: &Path) -> BTreeMap<String, String> {
 pub(super) fn record_tried(root: &Path, id: &str) {
     let mut record = tried(root);
     record.insert(id.to_string(), WEB_CONVERTER.to_string());
+    write_tried(root, &record);
+}
+
+fn forget_tried(root: &Path, id: &str) {
+    let mut record = tried(root);
+    record.remove(id);
+    write_tried(root, &record);
+}
+
+fn write_tried(root: &Path, record: &BTreeMap<String, String>) {
     let written = project::creation_path(root, TRIED).and_then(|path| {
         fs::create_dir_all(path.parent().unwrap_or(root)).map_err(err)?;
-        fs::write(path, serde_json::to_vec_pretty(&record).map_err(err)?).map_err(err)
+        fs::write(path, serde_json::to_vec_pretty(record).map_err(err)?).map_err(err)
     });
     if let Err(error) = written {
         log::warn!("Could not record a webpage update attempt: {error}");
@@ -73,6 +84,11 @@ fn is_untouched(root: &Path, id: &str, dir: &Path, metadata: &PaperMetadata) -> 
         all.annotations.iter().all(|a| !a.path.trim_start_matches("./").eq_ignore_ascii_case(&path))
     });
     unedited && unannotated
+}
+
+/// Whether this paper is a webpage whose text can be fetched again.
+pub fn can_refetch_web_page(root: &Path, id: &str) -> bool {
+    stored(root, id).is_some()
 }
 
 /// Stored webpages an earlier conversion wrote that may be updated on their
@@ -132,7 +148,7 @@ impl WebUpdate {
 pub fn prepare_web_update(
     root: &Path, id: &str, cancel: &AtomicBool,
 ) -> Result<Option<WebUpdate>, String> {
-    prepare_with(&Web::live(), root, id, Had::default(), cancel)
+    prepare_with(&Web::unasked(), root, id, Had::default(), cancel)
 }
 
 pub(super) fn prepare_with(
@@ -146,16 +162,18 @@ pub(super) fn prepare_with(
     }
     let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
     let title = Some(metadata.title.clone());
+    // Recorded before the page is read, so one that brings the app down is not
+    // read again at the next project open.
+    record_tried(root, id);
     let captured = capture(web, &metadata.source_url, had, title, cancel).map_err(|error| {
-        if !error.offline {
-            record_tried(root, id);
+        if error.offline {
+            forget_tried(root, id);
         }
         error.message
     })?;
-    check_cancelled(cancel)?;
+    check_cancelled(cancel).inspect_err(|_| forget_tried(root, id))?;
     // The service's own Markdown is what the stored text already is.
     if captured.converter != WEB_CONVERTER || !same_article(&old, &captured.markdown) {
-        record_tried(root, id);
         return Ok(None);
     }
     let update =

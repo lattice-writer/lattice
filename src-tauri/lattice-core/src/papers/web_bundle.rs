@@ -3,9 +3,11 @@
 //! service's Markdown when neither holds an article.
 
 use super::bundle::{PaperMetadata, ASSET_MANIFEST_SCHEMA_VERSION, FIRECRAWL_CONVERTER};
-use super::bundle_assets::reset_asset_manifest;
+use super::bundle_assets::read_asset_manifest;
 use super::markdown::{markdown_has_body, normalize_imported_markdown};
-use super::web_fetch::{fetch_web_html, Download, DownloadError};
+use super::web_fetch::{
+    fetch_public_html, fetch_web_html, require_public, Download, DownloadError,
+};
 use super::{check_cancelled, web_page};
 use crate::firecrawl::ScrapedPage;
 use crate::util::{err, sha256_hex};
@@ -20,13 +22,32 @@ pub(super) const WEB_CONVERTER: &str = "lattice-web@1";
 /// The network as a capture uses it.
 pub(super) struct Web<'a> {
     pub(super) download: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
+    /// For an address the page itself chose.
+    pub(super) linked: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
     /// The page as a browser renders it, and the service's Markdown of it.
     pub(super) render: &'a dyn Fn(&str) -> Result<ScrapedPage, String>,
 }
 
 impl Web<'static> {
     pub(super) fn live() -> Self {
-        Web { download: &fetch_web_html, render: &crate::firecrawl::scrape }
+        Web {
+            download: &fetch_web_html,
+            linked: &fetch_public_html,
+            render: &crate::firecrawl::scrape,
+        }
+    }
+
+    /// For an update nobody asked for: the address comes from the project's
+    /// files, which may be someone else's.
+    pub(super) fn unasked() -> Self {
+        Web {
+            download: &fetch_public_html,
+            linked: &fetch_public_html,
+            render: &|url| {
+                require_public(url)?;
+                crate::firecrawl::scrape(url)
+            },
+        }
     }
 }
 
@@ -54,7 +75,7 @@ fn front_matter(title: &str, url: &str) -> Result<String, String> {
 
 fn read_html(web: &Web, html: &str, url: &str) -> Option<web_page::WebPage> {
     let bibliography = web_page::bibliography_url(html, url)
-        .and_then(|address| (web.download)(&address).ok())
+        .and_then(|address| (web.linked)(&address).ok())
         .map(|file| file.html);
     web_page::convert(html, url, bibliography.as_deref()).filter(|page| page.has_enough_text())
 }
@@ -113,11 +134,23 @@ pub(super) fn capture(
 
 impl Capture {
     /// Writes `paper.md`, its images and their manifest into `dir`, and says
-    /// what the metadata should record of them.
+    /// what the metadata should record of them. Pictures already in `dir` stay:
+    /// a kept `paper.legacy.md` still shows them.
     pub(super) fn write(&self, dir: &Path, id: &str, url: &str) -> Result<PaperMetadata, String> {
         fs::write(dir.join("paper.md"), &self.markdown).map_err(err)?;
-        reset_asset_manifest(dir)?;
-        let mut assets = Vec::new();
+        fs::create_dir_all(dir.join("paper_assets")).map_err(err)?;
+        let mut assets: Vec<serde_json::Value> = read_asset_manifest(dir)
+            .map(|manifest| manifest.assets)
+            .unwrap_or_default()
+            .iter()
+            .filter(|kept| self.assets.iter().all(|asset| asset.name != kept.path))
+            // One changed since it was recorded stays on disk, unlisted: a
+            // listed file that does not match fails the whole bundle.
+            .filter(|kept| {
+                fs::read(dir.join(&kept.path)).is_ok_and(|b| sha256_hex(&b) == kept.sha256)
+            })
+            .map(|kept| serde_json::json!(kept))
+            .collect();
         for asset in &self.assets {
             fs::write(dir.join(&asset.name), &asset.bytes).map_err(err)?;
             assets.push(serde_json::json!({

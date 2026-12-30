@@ -50,7 +50,7 @@ impl Converter {
         let rows: Vec<String> = rows(kind, body)
             .iter()
             .map(|row| {
-                if is_unnumbered(row) || row.trim().is_empty() {
+                if !takes_number(row) {
                     return row.to_string();
                 }
                 self.equation.set(self.equation.get() + 1);
@@ -131,8 +131,8 @@ fn without_dollars(tex: &str) -> String {
     out
 }
 
-pub(super) fn is_unnumbered(row: &str) -> bool {
-    row.contains("\\notag") || row.contains("\\nonumber")
+pub(super) fn takes_number(row: &str) -> bool {
+    !(row.trim().is_empty() || row.contains("\\notag") || row.contains("\\nonumber"))
 }
 
 /// The rows of an environment: `\\` outside any inner environment ends one.

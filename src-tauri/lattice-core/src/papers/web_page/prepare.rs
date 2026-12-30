@@ -1,6 +1,6 @@
 //! What the walk needs to know before it starts.
 
-use super::tex::{is_unnumbered, rows};
+use super::tex::{rows, takes_number};
 use super::text::{slug, strip_markup};
 use super::{ancestors, element_text, has_class, is_heading, named, regex, Converter};
 use scraper::{ElementRef, Html};
@@ -92,13 +92,20 @@ impl Converter {
         if !self.config.borrow().numbered {
             return;
         }
-        let environment = regex!(r"\\begin\{(equation|align|gather)\}([\s\S]+?)\\end\{");
+        let environment = regex!(r"\\begin\{(equation|align|gather)\}");
         let label = regex!(r"\\label\{([^}]+)\}");
         let mut number = 0;
         for root in roots {
-            for found in environment.captures_iter(&element_text(*root)) {
-                for row in rows(&found[1], &found[2]) {
-                    if is_unnumbered(row) {
+            let text = element_text(*root);
+            for found in environment.captures_iter(&text) {
+                let opened = found.get(0).map_or(0, |m| m.end());
+                // An inner `matrix` or `cases` closes before its environment does.
+                let close = format!("\\end{{{}}}", &found[1]);
+                let Some(length) = text[opened..].find(&close) else {
+                    continue;
+                };
+                for row in rows(&found[1], &text[opened..opened + length]) {
+                    if !takes_number(row) {
                         continue;
                     }
                     number += 1;

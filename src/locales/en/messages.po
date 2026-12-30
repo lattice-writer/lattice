@@ -9700,6 +9700,14 @@ msgstr "Lattice couldn’t restart automatically. Quit and reopen it manually."
 msgid "Lattice couldn’t write {file}"
 msgstr "Lattice couldn’t write {file}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Lattice does not open a local network address on its own."
+msgstr "Lattice does not open a local network address on its own."
+
+#: src/platform/host-errors-papers.ts
+msgid "Lattice found no article text on this page."
+msgstr "Lattice found no article text on this page."
+
 #: src/settings/theme-file-actions.tsx
 msgid "Lattice goes back to its own colors. Installing the file again brings the theme back."
 msgstr "Lattice goes back to its own colors. Installing the file again brings the theme back."
@@ -17424,6 +17432,10 @@ msgstr "The address before /responses, often ending in /v1."
 #: src/settings/model-endpoint-settings.tsx
 msgid "The address before /v1/messages."
 msgstr "The address before /v1/messages."
+
+#: src/platform/host-errors-papers.ts
+msgid "The address is not a webpage."
+msgstr "The address is not a webpage."
 
 #: src/agent/agent-reference-removal.ts
 msgid "The agent asked to delete this entry. Nothing in the paper cites it now, and an entry nobody cites is harmless: BibTeX lists only cited entries."

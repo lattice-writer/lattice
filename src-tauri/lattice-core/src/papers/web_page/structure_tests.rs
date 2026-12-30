@@ -1,0 +1,93 @@
+//! What surrounds the formulas, on markup taken from real pages: a reading of a
+//! blog page keeps its sections, dates, pictures, notes, citations and tables.
+
+use super::convert;
+
+fn read(head: &str, body: &str) -> String {
+    let html = format!("<html><head>{head}</head><body><article>{body}</article></body></html>");
+    convert(&html, "https://example.org/post/", None).expect("an article").body
+}
+
+const FILLER: &str = "<p>By default, navigational breadcrumbs are displayed above the page title on each page that is nested deeper than one level in the sidebar navigation. Breadcrumbs make it easy to see where a page sits and to move back up the hierarchy without going through the sidebar.</p>";
+
+/// quarto.org names a section after its heading; its words are the article's.
+#[test]
+fn a_section_named_after_its_heading_is_kept() {
+    let section = format!(
+        r#"<section id="navigation" class="level2"><h2 class="anchored" data-anchor-id="navigation">Navigation</h2><p>You can add a navigation bar to the top of a website.</p></section>{}"#,
+        FILLER.repeat(12)
+    );
+    let body = read("", &section);
+    assert!(body.contains("## Navigation\n\nYou can add a navigation bar"), "{body}");
+}
+
+#[test]
+fn a_bylines_date_goes_and_a_sentences_date_stays() {
+    let body = read(
+        "",
+        r#"<div><time datetime="2026-12-09">Dec 9, 2026</time></div><p>The recipe was first written down on <time datetime="2026-12-29">December 29</time> and has been revised since.</p>"#,
+    );
+    assert_eq!(
+        body,
+        "The recipe was first written down on December 29 and has been revised since.\n"
+    );
+}
+
+/// wordpress.org/news/2023/08/wp20-a-heartfelt-thanks: a gallery of photos.
+#[test]
+fn every_picture_of_a_gallery_is_written() {
+    let body = read(
+        "",
+        r#"<figure class="wp-block-gallery has-nested-images"><figure class="wp-block-image size-large"><img width="1024" height="768" src="https://i0.wp.com/wordpress.org/news/files/2023/07/Fz4aD6_XwAICdz-.jpeg?resize=1024%2C768&#038;ssl=1" alt="" /></figure><figure class="wp-block-image size-large"><img width="769" height="1024" src="https://i0.wp.com/wordpress.org/news/files/2023/07/fxhuvvbacaagn6c.webp?resize=769%2C1024&#038;ssl=1" alt="" /></figure><figure class="wp-block-image size-large"><img width="768" height="1024" src="https://i0.wp.com/wordpress.org/news/files/2023/07/fxhspnlaqainz1f.webp?resize=768%2C1024&#038;ssl=1" alt="" /></figure><figure class="wp-block-image size-large"><img width="1024" height="768" src="https://i0.wp.com/wordpress.org/news/files/2023/07/fxjpa3oamaaetri.webp?resize=1024%2C768&#038;ssl=1" alt="" /></figure><figure class="wp-block-image size-large"><img width="828" height="1024" src="https://i0.wp.com/wordpress.org/news/files/2023/07/fxjparaaqaa1iji.webp?resize=828%2C1024&#038;ssl=1" alt="" /></figure></figure>"#,
+    );
+    assert_eq!(body.matches("![](https://i0.wp.com/").count(), 5, "{body}");
+}
+
+/// mlg.eng.cam.ac.uk: a kramdown footnote and its list at the foot of the page.
+#[test]
+fn a_footnote_is_written_as_one_and_its_list_dropped() {
+    let body = read(
+        "",
+        r##"<p>a simple application of the chain rule<sup id="fnref:chainrule" role="doc-noteref"><a href="#fn:chainrule" class="footnote" rel="footnote">1</a></sup>.</p><div class="footnotes" role="doc-endnotes"><ol><li id="fn:chainrule" role="doc-endnote"><p>The property implies it by the chain rule.&#160;<a href="#fnref:chainrule" class="reversefootnote" role="doc-backlink">&#8617;</a></p></li></ol></div>"##,
+    );
+    assert_eq!(
+        body,
+        "a simple application of the chain rule[^1].\n\n[^1]: The property implies it by the chain rule.\n"
+    );
+}
+
+/// distill.pub/2021/gnn-intro: citations by key, records in the page.
+#[test]
+fn a_citation_links_to_a_numbered_reference() {
+    let body = read(
+        "",
+        r#"<p>Graph kernels <d-cite key="graph-kernels"></d-cite> are older.</p><d-bibliography><script type="text/json">[["graph-kernels",{"author":"S.V.N. Vishwanathan and Nicol N. Schraudolph and Risi Kondor and Karsten M. Borgwardt","title":"Graph Kernels","journal":"Journal of Machine Learning Research","year":"2010","url":"http://jmlr.org/papers/v11/vishwanathan10a.html"}]]</script></d-bibliography>"#,
+    );
+    assert!(body.contains("Graph kernels [[1](#ref-1)] are older."), "{body}");
+    assert!(
+        body.contains("1. <a id=\"ref-1\"></a>S.V.N. Vishwanathan, Nicol N. Schraudolph, Risi Kondor and Karsten M. Borgwardt. [Graph Kernels](http://jmlr.org/papers/v11/vishwanathan10a.html). *Journal of Machine Learning Research*. 2010."),
+        "{body}"
+    );
+}
+
+/// A table from worldmodel research pages: header row, linked cell, two lines.
+#[test]
+fn a_table_is_written_as_a_table() {
+    let body = read(
+        "",
+        r#"<div class="article-table-scroll"><table class="article-table"><thead><tr><th scope="col">Benchmark</th><th scope="col">Mode</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2606.29537" target="_blank" rel="noreferrer">OSWorld 2.1</a><br/>(Yuan et al., 2026)</td><td>Computer use</td></tr></tbody></table></div>"#,
+    );
+    assert!(body.contains("| Benchmark | Mode |\n| --- | --- |\n"), "{body}");
+    assert!(body.contains("[OSWorld 2.1](https://arxiv.org/abs/2606.29537)"), "{body}");
+}
+
+/// A hostile page: each note cites the next, far past any real page's depth.
+#[test]
+fn notes_citing_notes_stop_nesting_instead_of_overflowing() {
+    let link = |to: usize| format!(r##"<sup><a href="#fn:{to}">{to}</a></sup>"##);
+    let notes: String = (1..3000)
+        .map(|n| format!(r#"<li id="fn:{n}"><p>note {n} {}</p></li>"#, link(n + 1)))
+        .collect();
+    let body = read("", &format!(r#"<p>start {}</p><ol class="footnotes">{notes}</ol>"#, link(1)));
+    assert!(body.starts_with("start [^1]"), "{}", &body[..200.min(body.len())]);
+}

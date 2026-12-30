@@ -4,7 +4,7 @@ use super::bundle::{
     PaperMetadata, ASSET_MANIFEST_SCHEMA_VERSION, EMPTY_ASSET_MANIFEST, KNOWN_CONVERTERS,
 };
 use crate::util::{err, sha256_hex};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path};
 
@@ -14,7 +14,7 @@ pub(super) struct AssetManifest {
     pub(super) assets: Vec<AssetManifestEntry>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub(super) struct AssetManifestEntry {
     pub(super) path: String,
     pub(super) sha256: String,

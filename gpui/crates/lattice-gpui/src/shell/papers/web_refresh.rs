@@ -3,7 +3,7 @@
 //! time. lattice-core decides which those are; the window knows of the edits
 //! not yet on disk.
 
-use std::{path::PathBuf, sync::atomic::AtomicBool};
+use std::{path::Path, sync::atomic::AtomicBool};
 
 use gpui::{AppContext as _, Context};
 use lattice_core::papers::{self as core_papers, PaperSummary, WebUpdate};
@@ -82,7 +82,7 @@ impl Shell {
 
     /// Writes on this thread, so no edit can begin between the look at the
     /// editors and the write.
-    fn apply_web_update(&mut self, root: &PathBuf, update: WebUpdate, cx: &mut Context<Self>) {
+    fn apply_web_update(&mut self, root: &Path, update: WebUpdate, cx: &mut Context<Self>) {
         let path = root.join(update.paper_path());
         let editors = self.open_editors();
         let held = editors.iter().any(|editor| {

@@ -3,7 +3,10 @@
 
 use super::{element_text, regex};
 use scraper::Html;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+/// No inline formula typed between single dollars is longer than this.
+const LONGEST_DOLLAR_FORMULA: usize = 2000;
 
 /// A page's macros may refer to each other; expansion stops here, so a macro
 /// that names itself cannot grow without end.
@@ -204,13 +207,15 @@ impl Config {
         let bytes = text.as_bytes();
         let mut out = Vec::new();
         let (mut from, mut i) = (0, 0);
+        // Closing delimiters already searched for to the end and not found.
+        let mut absent = HashSet::new();
         while i < bytes.len() {
             let rest = &text[i..];
             if rest.starts_with("\\$") {
                 i += 2;
                 continue;
             }
-            match self.formula_at(rest) {
+            match self.formula_at(rest, &mut absent) {
                 Some((start, end, length, display)) => {
                     if i > from {
                         out.push(Piece::Words(&text[from..i]));
@@ -230,15 +235,27 @@ impl Config {
 
     /// The formula `rest` opens with: where its TeX starts and ends, its
     /// whole length, and whether it is set on its own line.
-    fn formula_at(&self, rest: &str) -> Option<(usize, usize, usize, bool)> {
+    fn formula_at(
+        &self, rest: &str, absent: &mut HashSet<String>,
+    ) -> Option<(usize, usize, usize, bool)> {
+        let mut closing = |text: &str, close: &str| {
+            if absent.contains(close) {
+                return None;
+            }
+            let found = text.find(close);
+            if found.is_none() {
+                absent.insert(close.to_string());
+            }
+            found
+        };
         if let Some(inner) = rest.strip_prefix("$$") {
-            return inner.find("$$").map(|end| (2, 2 + end, 4 + end, true));
+            return closing(inner, "$$").map(|end| (2, 2 + end, 4 + end, true));
         }
         if rest.starts_with("\\[") {
-            return rest.find("\\]").map(|end| (2, end, end + 2, true));
+            return closing(rest, "\\]").map(|end| (2, end, end + 2, true));
         }
         if rest.starts_with("\\(") {
-            return rest.find("\\)").map(|end| (2, end, end + 2, false));
+            return closing(rest, "\\)").map(|end| (2, end, end + 2, false));
         }
         if let Some(inner) = rest.strip_prefix("\\begin{") {
             let name = &inner[..inner.find('}')?];
@@ -248,13 +265,13 @@ impl Config {
                 return None;
             }
             let close = format!("\\end{{{name}}}");
-            let end = rest.find(&close)? + close.len();
+            let end = closing(rest, &close)? + close.len();
             return Some((0, end, end, true));
         }
         if self.dollar && rest.starts_with('$') {
             let bytes = rest.as_bytes();
             let (mut j, mut depth) = (1, 0);
-            while j < bytes.len() {
+            while j < bytes.len().min(LONGEST_DOLLAR_FORMULA) {
                 match bytes[j] {
                     b'\\' => j += 1,
                     b'{' => depth += 1,

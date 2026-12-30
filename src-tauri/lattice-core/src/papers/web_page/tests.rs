@@ -177,3 +177,86 @@ fn a_bare_accent_in_a_subscript_is_braced() {
     let body = read("", r"<p><d-math>\nabla_\tilde{\mathbf{x}} \log p</d-math></p>");
     assert_eq!(body, "$\\nabla_{\\tilde{\\mathbf{x}}} \\log p$\n");
 }
+
+/// mlg.eng.cam.ac.uk/blog/2024/01/20/flow-matching.html defines its macros in
+/// the MathJax setup, numbers every equation and refers back to them.
+const FLOW_HEAD: &str = r#"<script type="text/javascript">
+    window.MathJax = {
+        tex: {
+            inlineMath: [['$', '$'], ['$$', '$$'], ['\\(', '\\)']],
+            displayMath: [['$$', '$$'], ['\\[', '\\]']],
+            packages: {'[+]': ['ams', 'newcommand']},
+            tags: 'all',
+            macros: {
+                R: '\\mathbb{R}',
+                E: '\\mathbb{E}',
+                parens: ['\\left( #1 \\right)', 1]
+            }
+        }
+    };
+</script>"#;
+
+const FLOW_ALIGN: &str = r"\[\begin{align}
+\label{eq:changevar}
+p_1(y) &amp;= q_0(\phi^{-1}(y)) \abs{\det\left[\frac{\partial \phi^{-1}}{\partial y}(y)\right]} \\
+\label{eq:changevar-alt}
+ &amp;= \frac{q_0(x)}{\abs{\det\left[\frac{\partial \phi}{\partial x}(x)\right]}} \quad \text{with } x = \phi^{-1}(y)
+\end{align}\]";
+
+const FLOW_REFERRING: &str =
+    r"<p>the formulation in $\eqref{eq:changevar}$ or $\eqref{eq:changevar-alt}$ is preferred</p>";
+
+#[test]
+fn a_pages_own_macros_are_written_out() {
+    let body = read(
+        FLOW_HEAD,
+        r"<p>with parameters $A \in \R^{d\times m}$, $B \in \R^{ m\times m}$ and $b \in \R^m$.</p>",
+    );
+    assert_eq!(
+        body,
+        "with parameters $A \\in \\mathbb{R}^{d\\times m}$, $B \\in \\mathbb{R}^{ m\\times m}$ and $b \\in \\mathbb{R}^m$.\n"
+    );
+}
+
+#[test]
+fn equations_keep_the_numbers_the_page_gave_them() {
+    let body = read(FLOW_HEAD, &format!("{FLOW_ALIGN}{FLOW_REFERRING}"));
+    assert!(body.contains("\\tag{1}"), "{body}");
+    assert!(body.contains("\\tag{2}"), "{body}");
+    assert!(body.contains("formulation in $(1)$ or $(2)$ is preferred"), "{body}");
+}
+
+/// The cases are eugeneyan.com's; an inner environment and a closing `\\`
+/// must not move the numbers of what follows.
+#[test]
+fn an_inner_environment_does_not_shift_later_references() {
+    let cases = r"\[\begin{align}
+BP &amp;= \begin{cases} 1 &amp; \text{if } |p| &gt; |r| \\ e^{1-\frac{|r|}{|p|}} &amp; \text{otherwise} \end{cases} \label{eq:bp} \\
+\end{align}\]";
+    let body =
+        read(FLOW_HEAD, &format!(r"{cases}{FLOW_ALIGN}<p>$\eqref{{eq:bp}}$</p>{FLOW_REFERRING}"));
+    assert!(body.contains("\n\n$(1)$\n\n"), "{body}");
+    assert!(body.contains("formulation in $(2)$ or $(3)$ is preferred"), "{body}");
+    assert!(body.contains("\\tag{3}") && !body.contains("\\tag{4}"), "{body}");
+}
+
+/// dlmf.nist.gov/5.2 keeps its source only as `alttext`.
+#[test]
+fn mathml_alttext_is_the_source() {
+    let body = read(
+        "",
+        r#"<p>Euler's integral <math class="ltx_Math" altimg="E1.png" alttext="\Gamma\left(z\right)=\int_{0}^{\infty}e^{-t}t^{z-1}\,\mathrm{d}t," display="inline"><mrow><mi href="./5.2#E1" mathvariant="normal" title="gamma function">Γ</mi><mo>⁡</mo><mrow><mo>(</mo><mi href="./5.1#t1.r4" title="complex variable">z</mi><mo>)</mo></mrow></mrow></math> converges</p>"#,
+    );
+    assert_eq!(
+        body,
+        "Euler's integral $\\Gamma\\left(z\\right)=\\int_{0}^{\\infty}e^{-t}t^{z-1}\\,\\mathrm{d}t,$ converges\n"
+    );
+}
+
+/// TeX left as the text of `<math>`. No page showing this was at hand: the
+/// formula is real, the element around it is built.
+#[test]
+fn tex_written_as_the_text_of_math_is_the_source() {
+    let body = read("", r"<p>so <math>e^{i 2 \pi \xi_0 x}</math> holds</p>");
+    assert_eq!(body, "so $e^{i 2 \\pi \\xi_0 x}$ holds\n");
+}

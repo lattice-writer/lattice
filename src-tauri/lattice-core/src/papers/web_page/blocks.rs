@@ -248,7 +248,6 @@ impl Converter {
                 .count()
         };
         let scripted = count(&["canvas", "button", "input", "select"]) > 0
-            || count(&["img"]) > 3
             || count(&["svg"]) > 0 && count(&["img", "table", "pre"]) == 0;
         if !scripted {
             out.extend(self.blocks(figure));

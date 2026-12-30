@@ -94,7 +94,9 @@ pub(crate) use sources::remember_rewrite;
 pub(crate) use upgrade::is_preprint;
 pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;
-pub use web_update::{prepare_web_update, refetch_web_paper, web_papers_to_update, WebUpdate};
+pub use web_update::{
+    can_refetch_web_page, prepare_web_update, refetch_web_paper, web_papers_to_update, WebUpdate,
+};
 
 /// How Lattice identifies itself to arXiv, alphaXiv and cited webpages.
 pub(crate) const LITERATURE_USER_AGENT: &str =

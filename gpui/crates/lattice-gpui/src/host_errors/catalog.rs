@@ -2191,6 +2191,21 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The webpage has no readable text.", &[]),
     },
     Entry {
+        file: "papers/web_fetch.rs",
+        literal: "The address is not a webpage.",
+        text: Text::Message("The address is not a webpage.", &[]),
+    },
+    Entry {
+        file: "papers/web_fetch.rs",
+        literal: "Lattice does not open a local network address on its own.",
+        text: Text::Message("Lattice does not open a local network address on its own.", &[]),
+    },
+    Entry {
+        file: "papers/web_bundle.rs",
+        literal: "Lattice found no article text on this page.",
+        text: Text::Message("Lattice found no article text on this page.", &[]),
+    },
+    Entry {
         file: "papers/web_update.rs",
         literal: "This webpage has no stored text.",
         text: Text::Message("This webpage has no stored text.", &[]),

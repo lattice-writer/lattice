@@ -3,9 +3,13 @@
 use super::config::Piece;
 use super::text::{escape, indent, percent_decode};
 use super::{has_class, math, named, regex, squash, Asset, Converter};
+use crate::util::sha256_hex;
 use base64::Engine;
 use ego_tree::{NodeId, NodeRef};
 use scraper::{ElementRef, Node};
+
+/// A note citing a note is written out this far; past it the link stays a link.
+const DEEPEST_NOTE: usize = 8;
 
 /// A piece of a paragraph, joined by `assemble` once its neighbours are known.
 enum Token {
@@ -117,7 +121,8 @@ impl Converter {
         let href = a.attr("href").unwrap_or("");
         let anchor = self.local(href);
         if let Some(id) = &anchor {
-            if let Some(target) = self.note_targets.get(id) {
+            let nested = self.note_depth.get() < DEEPEST_NOTE;
+            if let Some(target) = self.note_targets.get(id).filter(|_| nested) {
                 out.push(Token::Note(self.note(id, *target, a)));
                 return;
             }
@@ -164,7 +169,9 @@ impl Converter {
         let Some(definition) = at.tree().get(target).and_then(ElementRef::wrap) else {
             return number;
         };
+        self.note_depth.set(self.note_depth.get() + 1);
         let text = indent(&self.blocks(definition).join("\n\n"), 4);
+        self.note_depth.set(self.note_depth.get() - 1);
         let back = regex!(r"\s*\[(?:\\?\[|&#91;)?[↩︎↑^⤴\x{fe0e}\s]+(?:\\?\]|&#93;)?\]\([^)]*\)");
         self.notes.borrow_mut()[number - 1] = back.replace_all(&text, "").trim().to_string();
         number
@@ -284,9 +291,13 @@ impl Converter {
         }
         let data: String = data.chars().filter(|c| !c.is_ascii_whitespace()).collect();
         let bytes = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
+        // Named by its bytes, so a picture kept for an older text is never
+        // overwritten by a different one.
+        let name = format!("paper_assets/figure-{}.{extension}", &sha256_hex(&bytes)[..16]);
         let mut assets = self.assets.borrow_mut();
-        let name = format!("paper_assets/figure-{}.{extension}", assets.len() + 1);
-        assets.push(Asset { name: name.clone(), mime, bytes });
+        if assets.iter().all(|asset| asset.name != name) {
+            assets.push(Asset { name: name.clone(), mime, bytes });
+        }
         Some(name)
     }
 }

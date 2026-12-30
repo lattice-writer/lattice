@@ -182,7 +182,7 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
                 let listed = web_papers_to_update(root);
                 let download = |_: &str| served(page(new));
                 let render = |_: &str| Err("no key".to_string());
-                let web = Web { download: &download, render: &render };
+                let web = Web { download: &download, linked: &download, render: &render };
                 let cancel = AtomicBool::new(false);
                 let mut kept = before.clone();
                 match entry {
@@ -271,7 +271,7 @@ fn a_failed_fetch_leaves_every_file_as_it_was() {
                     Failure::EmptyRendering => rendering(shell, ""),
                     _ => Err("no key".to_string()),
                 };
-                let web = Web { download: &download, render: &render };
+                let web = Web { download: &download, linked: &download, render: &render };
                 match entry {
                     0 => {
                         let update = prepare_with(&web, root, &id, Had::default(), &cancel);
@@ -299,7 +299,7 @@ fn asking_replaces_an_edited_text_and_keeps_it_beside_the_new_one() {
     let edited = fs::read(dir.join("paper.md")).unwrap();
     let download = |_: &str| served(article());
     let render = |_: &str| Err("no key".to_string());
-    let web = Web { download: &download, render: &render };
+    let web = Web { download: &download, linked: &download, render: &render };
     refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
     let new = fs::read_to_string(dir.join("paper.md")).unwrap();
     assert!(new.contains(FOURTH) && !new.contains("My note."), "{new}");
@@ -317,10 +317,52 @@ fn a_page_is_offered_an_update_once_unless_no_server_was_reached() {
         let root = &project.root;
         let download = |_: &str| no_server("unreachable", offline);
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, render: &render };
+        let web = Web { download: &download, linked: &download, render: &render };
         assert_eq!(web_papers_to_update(root), [id.as_str()]);
         let cancel = AtomicBool::new(false);
         assert!(prepare_with(&web, root, &id, Had::default(), &cancel).is_err());
         assert_eq!(web_papers_to_update(root).len(), usize::from(offline));
     }
+}
+
+/// The review's finding on fetching again: `paper.legacy.md` must still show
+/// the pictures the page carried inside its HTML.
+#[test]
+fn a_kept_text_keeps_its_pictures() {
+    use base64::Engine;
+    let pictured = |shade: u8| {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.resize(3000, shade);
+        let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+        page(&[FIRST, SECOND, THIRD, FOURTH]).replace(
+            "</article>",
+            &format!(r#"<img src="data:image/png;base64,{data}"></article>"#),
+        )
+    };
+    let (project, id) = stored_project();
+    let root = &project.root;
+    let dir = bundle_dir(root, &id).unwrap();
+    for shade in [1, 2, 3] {
+        let download = |_: &str| served(pictured(shade));
+        let render = |_: &str| Err("no key".to_string());
+        let web = Web { download: &download, linked: &download, render: &render };
+        refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
+    }
+    let mut shown = 0;
+    for entry in fs::read_dir(&dir).unwrap().flatten() {
+        let name = entry.file_name().into_string().unwrap();
+        if !name.starts_with("paper") || !name.ends_with(".md") {
+            continue;
+        }
+        let text = fs::read_to_string(entry.path()).unwrap();
+        for picture in text.split("](").filter_map(|rest| rest.split_once(')')).map(|p| p.0) {
+            if picture.starts_with("paper_assets/") {
+                assert!(dir.join(picture).is_file(), "{name} shows {picture}");
+                shown += 1;
+            }
+        }
+    }
+    assert_eq!(shown, 3);
+    let metadata = PaperMetadata::read(&dir).unwrap();
+    validate_paper_bundle(&dir, &metadata).unwrap();
 }

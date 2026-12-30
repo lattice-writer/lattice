@@ -16,6 +16,8 @@ mod math;
 mod mathml;
 mod prepare;
 mod refs;
+#[cfg(test)]
+mod structure_tests;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -59,6 +61,10 @@ const LEAST_PROSE: usize = 500;
 /// nested deeper than any article is refused rather than allowed to overflow
 /// the stack.
 const DEEPEST: usize = 400;
+
+/// The walks run on their own thread: the app's background threads have only
+/// the system's small default stack.
+const WALKING_STACK: usize = 16 * 1024 * 1024;
 
 impl WebPage {
     pub(super) fn has_enough_text(&self) -> bool {
@@ -174,12 +180,24 @@ struct Converter {
     equation: Cell<usize>,
     labels: HashMap<String, usize>,
     captioning: Cell<bool>,
+    note_depth: Cell<usize>,
     assets: RefCell<Vec<Asset>>,
 }
 
 /// `html`, as fetched from `url`, as Markdown; `bibliography` is the text of
 /// the file `bibliography_url` named. `None` when no article could be read.
 pub(super) fn convert(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(WALKING_STACK)
+            .spawn_scoped(scope, || walk(html, url, bibliography))
+            .ok()?
+            .join()
+            .ok()?
+    })
+}
+
+fn walk(html: &str, url: &str, bibliography: Option<&str>) -> Option<WebPage> {
     let document = Html::parse_document(html);
     if too_deep(&document) {
         return None;
@@ -212,6 +230,7 @@ pub(super) fn convert(html: &str, url: &str, bibliography: Option<&str>) -> Opti
         equation: Cell::new(0),
         labels: HashMap::new(),
         captioning: Cell::new(false),
+        note_depth: Cell::new(0),
         assets: RefCell::default(),
     };
     converter.prepare(&document, &article.roots);
