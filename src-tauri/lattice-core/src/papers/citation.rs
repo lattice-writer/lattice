@@ -352,10 +352,10 @@ mod tests {
             key_letters(&letters),
             concat!(
                 "aaaaaaaeceeeeiiiidnoooooouuuuythssaaaaaaaeceeeeiiiidnoooooouuuuythyaaaaaaccccccc",
-                "cddddeeeeeeeeeegggggggghhhhiiiiiiiiiiijijjjkkkllllllllllnnnnnnnnngngoooooooeoerr",
-                "rrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzsbbbbccdddffgikklnnoooppttttuuvyyzzdzdz",
-                "dzljljljnjnjnjaaiioouuuuuuuuuuaaaaaeaeggggkkoooojdzdzdzggnnaaaeaeooaaaaeeeeiiiio",
-                "ooorrrruuuusstthhndzzaaeeooooooooyylntaccltszbeejjqrryy",
+                "cddddeeeeeeeeeegggggggghhhhiiiiiiiiiiijijjjkkkllllllllllnnnnnnnngngoooooooeoerrr",
+                "rrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzsbbbbccdddffgikklnnoooppttttuuvyyzzdzdzd",
+                "zljljljnjnjnjaaiioouuuuuuuuuuaaaaaeaeggggkkoooojdzdzdzggnnaaaeaeooaaaaeeeeiiiioo",
+                "oorrrruuuusstthhndzzaaeeooooooooyylntaccltszbeejjqrryy",
             )
         );
     }
