@@ -6,8 +6,8 @@
 //! a failed fetch leaves the old file as it was, to the byte.
 
 use super::*;
-use crate::papers::bundle::FIRECRAWL_CONVERTER;
 use crate::firecrawl::ScrapedPage;
+use crate::papers::bundle::FIRECRAWL_CONVERTER;
 use crate::papers::test_support::TestProject;
 use crate::papers::web_fetch::{Download, DownloadError};
 use std::sync::atomic::Ordering;
@@ -187,7 +187,12 @@ fn only_a_text_the_writer_never_touched_is_replaced_unasked() {
                 let listed = web_papers_to_update(root);
                 let download = |_: &str| served(page(new));
                 let render = |_: &str| Err("no key".to_string());
-                let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
+                let web = Web {
+                    download: &download,
+                    linked: &download,
+                    picture: &no_picture,
+                    render: &render,
+                };
                 let cancel = AtomicBool::new(false);
                 let mut kept = before.clone();
                 match entry {
@@ -276,7 +281,12 @@ fn a_failed_fetch_leaves_every_file_as_it_was() {
                     Failure::EmptyRendering => rendering(shell, ""),
                     _ => Err("no key".to_string()),
                 };
-                let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
+                let web = Web {
+                    download: &download,
+                    linked: &download,
+                    picture: &no_picture,
+                    render: &render,
+                };
                 match entry {
                     0 => {
                         let update = prepare_with(&web, root, &id, Had::default(), &cancel);
@@ -322,7 +332,8 @@ fn a_page_is_offered_an_update_once_unless_no_server_was_reached() {
         let root = &project.root;
         let download = |_: &str| no_server("unreachable", offline);
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
+        let web =
+            Web { download: &download, linked: &download, picture: &no_picture, render: &render };
         assert_eq!(web_papers_to_update(root), [id.as_str()]);
         let cancel = AtomicBool::new(false);
         assert!(prepare_with(&web, root, &id, Had::default(), &cancel).is_err());
@@ -350,7 +361,8 @@ fn a_kept_text_keeps_its_pictures() {
     for shade in [1, 2, 3] {
         let download = |_: &str| served(pictured(shade));
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &download, picture: &no_picture, render: &render };
+        let web =
+            Web { download: &download, linked: &download, picture: &no_picture, render: &render };
         refetch_with(&web, root, &id, &AtomicBool::new(false)).unwrap();
     }
     let mut shown = 0;
@@ -420,7 +432,8 @@ fn an_update_waits_for_the_references_it_cannot_reach() {
             no_server("no bibliography", offline)
         };
         let render = |_: &str| Err("no key".to_string());
-        let web = Web { download: &download, linked: &linked, picture: &no_picture, render: &render };
+        let web =
+            Web { download: &download, linked: &linked, picture: &no_picture, render: &render };
         let cancel = AtomicBool::new(false);
         let update = prepare_with(&web, root, &id, Had::default(), &cancel).unwrap();
         assert_eq!(update.is_some(), !offline);
@@ -460,13 +473,8 @@ enum Picture {
     NotAPicture,
 }
 
-const PICTURE_ANSWERS: [Picture; 5] = [
-    Picture::Arrives,
-    Picture::Offline,
-    Picture::Gone,
-    Picture::TooLarge,
-    Picture::NotAPicture,
-];
+const PICTURE_ANSWERS: [Picture; 5] =
+    [Picture::Arrives, Picture::Offline, Picture::Gone, Picture::TooLarge, Picture::NotAPicture];
 
 impl Picture {
     fn answer(self) -> Result<Option<Vec<u8>>, DownloadError> {

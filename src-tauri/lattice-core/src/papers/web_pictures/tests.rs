@@ -51,7 +51,8 @@ fn each_picture_is_kept_or_left_a_link_and_nothing_else_changes() {
             }
         };
         let kept = keep_with(&text, &picture);
-        let local = |url: &String| format!("paper_assets/figure-{}.png", &sha256_hex(png(url))[..16]);
+        let local =
+            |url: &String| format!("paper_assets/figure-{}.png", &sha256_hex(png(url))[..16]);
         let [la, lb, lc] = [&a, &b, &c].map(local);
         let mut expected = text.clone();
         if arrives(0) == 0 {

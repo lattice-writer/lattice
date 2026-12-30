@@ -104,9 +104,7 @@ pub fn can_refetch_web_page(root: &Path, id: &str) -> bool {
     stored(root, id).is_some()
 }
 
-fn awaits_conversion(
-    tried: &BTreeMap<String, String>, id: &str, metadata: &PaperMetadata,
-) -> bool {
+fn awaits_conversion(tried: &BTreeMap<String, String>, id: &str, metadata: &PaperMetadata) -> bool {
     metadata.converter != WEB_CONVERTER
         && tried.get(id).is_none_or(|converter| converter != WEB_CONVERTER)
 }
@@ -383,9 +381,7 @@ pub(super) fn add_web_page(
     let Some((_, metadata)) = stored(root, &id) else {
         return fetch_web_bundle(root, url, had, cancel);
     };
-    let apply = |update: Option<WebUpdate>| {
-        update.map_or(Ok(false), |update| update.apply(root))
-    };
+    let apply = |update: Option<WebUpdate>| update.map_or(Ok(false), |update| update.apply(root));
     let mut updated = Ok(false);
     if metadata.converter != WEB_CONVERTER {
         updated = prepare_with(web, root, &id, had, cancel).and_then(apply);
