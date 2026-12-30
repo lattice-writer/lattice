@@ -1,5 +1,5 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { Decoration, EditorView } from "@codemirror/view";
+import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
 import { describe, expect, it, vi } from "vitest";
 import { isLatexVisual, latexVisualDataChanged } from "../latex-visual-switch";
 import { chooseLatexView } from "../latex-view-choice";
@@ -221,5 +221,36 @@ describe("LaTeX Visual mode", () => {
     expect(isLatexVisual(view.state)).toBe(true);
     expect(view.state.doc).toBe(before);
     expect(edits).toEqual([]);
+  });
+});
+
+// The approved LaTeX typography plan: items sit close, and an item with its own list stands off from those beside it.
+describe("LaTeX Visual list spacing", () => {
+  it("sets off an item with a nested list and the item after it, on the line and its number alike", async () => {
+    const doc = [
+      "\\begin{itemize}",
+      "\\item Data mixture",
+      "\\item Tokenizer",
+      "\\item Pretraining",
+      "\\begin{itemize}",
+      "\\item Warmup",
+      "\\item Decay",
+      "\\end{itemize}",
+      "\\item Evaluation",
+      "\\item Release",
+      "\\end{itemize}",
+      "",
+    ].join("\n");
+    const view = await visualView(doc, doc.length, host(), lineNumbers());
+    const loose = (element: Element) => element.classList.contains("lx-tex-item-loose");
+    const lines = [...view.contentDOM.querySelectorAll(".cm-line.lx-tex-item")];
+    expect(lines.map((line) => [line.textContent?.replace("•", "").trim(), loose(line)])).toEqual([
+      ["Data mixture", false], ["Tokenizer", false], ["Pretraining", true],
+      ["Warmup", false], ["Decay", false], ["Evaluation", true], ["Release", false],
+    ]);
+    const numbers = [...view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement.lx-tex-item")];
+    expect(numbers.map((number) => [number.textContent, loose(number)])).toEqual([
+      ["2", false], ["3", false], ["4", true], ["6", false], ["7", false], ["9", true], ["10", false],
+    ]);
   });
 });

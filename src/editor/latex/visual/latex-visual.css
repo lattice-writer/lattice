@@ -41,6 +41,8 @@
   font-synthesis: style;
   font-variant-ligatures: common-ligatures;
 }
+/* A line of 60 characters or more gets a looser one (../../wide-measure.ts marks the editor). */
+.source-editor .cm-editor.cm-latex-visual[data-wide-measure] .cm-content { line-height: var(--prose-wide-line-height) !important; }
 
 /* The current line's band is a source editor's landmark; on a page it is noise. */
 .source-editor .cm-editor.cm-latex-visual .cm-activeLine::before { content: none; }
@@ -64,14 +66,16 @@
 .cm-latex-visual .lx-tex-roman { font-family: var(--prose-font); }
 .cm-latex-visual .lx-tex-upright { font-style: normal; font-weight: var(--weight-regular); }
 .cm-latex-visual .lx-tex-link {
+  color: var(--control-active);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 0.22em;
 }
 .cm-latex-visual .lx-tex-footnote { color: var(--text-secondary); font-size: 0.9em; }
 .cm-latex-visual .lx-tex-small { font-size: 0.88em; }
 .cm-latex-visual .lx-tex-large { font-size: 1.15em; }
-.cm-latex-visual .lx-tex-footnote-mark { color: var(--text-secondary); font-size: 0.75em; vertical-align: super; }
+/* line-height 0: a raised mark must not make its line taller than the others. */
+.cm-latex-visual .lx-tex-footnote-mark { color: var(--text-secondary); font-size: 0.8em; line-height: 0; vertical-align: super; }
 
 /* A styled argument's braces, shown faintly while the caret is at them. */
 .cm-latex-visual .lx-tex-brace { color: var(--text-secondary); opacity: 0.6; }
@@ -138,6 +142,13 @@
   text-indent: 0;
 }
 .cm-latex-visual .lx-tex-item-term { font-weight: var(--weight-semibold); }
+/* Items that belong together sit closer than groups do, as in the Markdown editor. Padding, not margin: CodeMirror
+   measures a line's height without its margins, and a click below would land on the wrong line. The gutter takes the
+   same padding so a line's number stays beside its first row; it is sized from the prose size, not the gutter's own. */
+.cm-latex-visual .cm-line.lx-tex-item { padding-top: 0.35em; }
+.cm-latex-visual .cm-line.lx-tex-item-loose { padding-top: 0.7em; }
+.source-editor .cm-editor.cm-latex-visual .cm-gutterElement.lx-tex-item { padding-top: calc(var(--prose-font-size) * 0.35); }
+.source-editor .cm-editor.cm-latex-visual .cm-gutterElement.lx-tex-item-loose { padding-top: calc(var(--prose-font-size) * 0.7); }
 
 /* Floats: a quiet box around the figure's lines, its image and caption centered. */
 .cm-latex-visual .cm-line.lx-tex-float {

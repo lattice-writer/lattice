@@ -10,8 +10,8 @@
  *   indent, a figure's box). They never depend on the selection, so showing
  *   a construct's source moves little else on screen.
  */
-import { Decoration, type DecorationSet } from "@codemirror/view";
-import type { EditorSelection, EditorState, Range, RangeSet, RangeValue } from "@codemirror/state";
+import { Decoration, GutterMarker, type DecorationSet } from "@codemirror/view";
+import { RangeSet, type EditorSelection, type EditorState, type Range, type RangeValue } from "@codemirror/state";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../../../i18n";
 import { figureEntryBeside } from "../../../project/figure-source-open";
@@ -52,6 +52,15 @@ function lineClass(className: string): Decoration {
   }
   return decoration;
 }
+/** The classes an item's gutter cells take, so their padding matches the line's. */
+class ItemGutter extends GutterMarker {
+  constructor(readonly elementClass: string) {
+    super();
+  }
+}
+const ITEM_GUTTER = new ItemGutter("lx-tex-item");
+const LOOSE_ITEM_GUTTER = new ItemGutter(classes("lx-tex-item", "lx-tex-item-loose"));
+
 const markDecorations = new Map<string, Decoration>();
 function markClass(className: string): Decoration {
   let decoration = markDecorations.get(className);
@@ -394,8 +403,13 @@ function silentRun(state: EditorState, constructs: readonly Construct[], reveale
   return to;
 }
 
-/** Styling for `constructs`, independent of the selection. `open` are the environments open where the scan began. */
-export function buildStyles(state: EditorState, constructs: readonly Construct[], open: readonly ScanFrame[], scan: Span): DecorationSet {
+/**
+ * Styling for `constructs`, independent of the selection, and the gutter classes that go with it. `open` are the
+ * environments open where the scan began.
+ */
+export function buildStyles(
+  state: EditorState, constructs: readonly Construct[], open: readonly ScanFrame[], scan: Span,
+): { styles: DecorationSet; gutter: RangeSet<GutterMarker> } {
   const ranges: Range<Decoration>[] = [];
   const lineRange = (from: number, to: number, className: string) => {
     for (let line = state.doc.lineAt(from); ; line = state.doc.line(line.number + 1)) {
@@ -404,7 +418,14 @@ export function buildStyles(state: EditorState, constructs: readonly Construct[]
     }
   };
   // Environments that style the lines inside them: lists indent, floats box, quotes rule.
-  type Open = { name: string; from: number; depth: number };
+  type Open = { name: string; from: number; depth: number; item?: Item };
+  /**
+   * The latest item of each open list, by its line. An item stands further off (loose) when it or the item before it
+   * in the same list holds a list of its own.
+   */
+  type Item = { line: number; follows: boolean; holdsList: boolean };
+  const items = new Map<number, boolean>();
+  const innermostList = () => [...stack].reverse().find((entry) => LIST_ENVIRONMENTS.has(entry.name));
   const stack: Open[] = [];
   let depth = 0;
   for (const frame of open) {
@@ -441,13 +462,25 @@ export function buildStyles(state: EditorState, constructs: readonly Construct[]
       case "centered":
         lineRange(construct.from, construct.to, "lx-tex-center");
         break;
-      case "item":
-        ranges.push(lineClass("lx-tex-item").range(state.doc.lineAt(construct.from).from));
+      case "item": {
+        const line = state.doc.lineAt(construct.from).from;
+        const list = innermostList();
+        const previous = list?.item;
+        if (list) list.item = { line, follows: previous !== undefined, holdsList: false };
+        items.set(line, items.get(line) || Boolean(previous?.holdsList));
         if (construct.term) ranges.push(markClass("lx-tex-item-term").range(construct.term.from, construct.term.to));
         break;
+      }
       case "environment": {
         if (construct.begin) {
-          if (LIST_ENVIRONMENTS.has(construct.name)) depth++;
+          if (LIST_ENVIRONMENTS.has(construct.name)) {
+            depth++;
+            const parent = innermostList()?.item;
+            if (parent) {
+              parent.holdsList = true;
+              if (parent.follows) items.set(parent.line, true);
+            }
+          }
           // The lines after the `\begin` line are the inside.
           stack.push({ name: construct.name, from: state.doc.lineAt(construct.to).to + 1, depth });
           break;
@@ -477,5 +510,7 @@ export function buildStyles(state: EditorState, constructs: readonly Construct[]
     const className = classes(...lineClasses, ...(listDepth ? ["lx-tex-list", `lx-tex-depth-${Math.min(listDepth, 6)}`] : []));
     ranges.push(lineClass(className).range(from));
   }
-  return Decoration.set(ranges, true);
+  for (const [line, loose] of items) ranges.push(lineClass(loose ? classes("lx-tex-item", "lx-tex-item-loose") : "lx-tex-item").range(line));
+  const gutter = RangeSet.of([...items].map(([line, loose]) => (loose ? LOOSE_ITEM_GUTTER : ITEM_GUTTER).range(line)), true);
+  return { styles: Decoration.set(ranges, true), gutter };
 }
