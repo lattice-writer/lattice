@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { blockReanchor, type EditorComment } from "../editor/comments/editor-comment-data";
+import { blockReanchor } from "../editor/comments/comment-anchor";
+import { type EditorComment } from "../editor/comments/editor-comment-data";
 
 /** Long enough that a path being typed is not saved letter by letter. */
 const SETTLE_MS = 500;

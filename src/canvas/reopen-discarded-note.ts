@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { resolveCommentAnchor } from "../editor/comments/editor-comment-data";
+import { resolveCommentAnchor } from "../editor/comments/comment-anchor";
 import type { AnnotationDraft } from "./annotation-composer";
 
 /**

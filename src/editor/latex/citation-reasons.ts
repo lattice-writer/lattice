@@ -11,8 +11,12 @@
  * and a reason whose cite was deleted is left without one (orphaned) rather
  * than moving onto a sibling cite of the same paper.
  */
+import { resolveCommentAnchor } from "../comments/comment-anchor";
 import {
-  createEditorComment, resolveCommentAnchor, type CitationReason, type CitationRole, type EditorComment,
+  createEditorComment,
+  type CitationReason,
+  type CitationRole,
+  type EditorComment,
 } from "../comments/editor-comment-data";
 import { argumentsOf, citationNotePage, keySpans } from "./latex-symbols";
 import { blankIgnored } from "./latex-visible-source";

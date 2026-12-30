@@ -1,12 +1,12 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveCommentAnchor } from "./comment-anchor";
 import {
   createEditorComment,
   createEditorCommentReply,
   authorNameSetting,
   resolveAuthorName,
-  resolveCommentAnchor,
   type EditorComment,
 } from "./editor-comment-data";
 import {

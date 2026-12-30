@@ -20,7 +20,8 @@ import type { PresenceCursor } from "../../../overleaf/overleaf-editor-extension
 import { presenceCursorColor } from "../../../overleaf/overleaf-editor-extensions";
 import { changeWords } from "../../tracked-changes";
 import type { TrackedChange } from "../../../overleaf/use-overleaf-realtime";
-import { annotationStatus, resolveBodyAnchor, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
+import { resolveBodyAnchor } from "../../comments/comment-anchor";
+import { annotationStatus, type AnnotationStatus, type EditorComment } from "../../comments/editor-comment-data";
 import { commentMarkStyle } from "../../comments/editor-comments";
 import type { SourceMap } from "./source-map";
 import { drawnBlock } from "./block-notes";

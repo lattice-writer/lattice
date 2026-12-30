@@ -261,12 +261,7 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // table and the canvas toolbar read, and the project lifecycle opening a
 // project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
 // leaving ~400 bytes for a release build's drift.
-// Raised by 6 KB for notes that stay on their picture or page: the app hook
-// that places notes, which runs at startup, needs the scanner that finds those
-// blocks in Markdown and the rules that follow one through an edit, both read
-// synchronously, so neither has an import to defer (1,481,103 bytes on CI,
-// 4,716 over).
-const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 14_525;
+const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a

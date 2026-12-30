@@ -13,7 +13,6 @@ import {
 import { ProofreadFailure } from "../agent/agent-proofread";
 import {
   createEditorComment,
-  resolveCommentAnchor,
   type AnnotationIntent,
   type AnnotationRevision,
   type AnnotationRound,
@@ -324,6 +323,7 @@ export class AnnotationRounds {
     if (!annotation || !projectRoot || !controller) return;
     const fail = (error: string) => this.record(id, { round, state: "failed", error });
     const source = await this.readSource(annotation.path);
+    const { resolveCommentAnchor } = await import("../editor/comments/comment-anchor");
     if (controller.signal.aborted) return;
     const range = source === null ? null : resolveCommentAnchor(source, annotation);
     if (source === null || !range) {

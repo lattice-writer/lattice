@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { imageSource } from "../markdown/engine/document-to-markdown";
-import { blockReanchor, resolveCommentAnchor } from "./editor-comment-data";
+import { blockReanchor, resolveCommentAnchor } from "./comment-anchor";
 import { contextAround, drawnBlocks } from "./drawn-blocks";
 
 const ITEMS = 4;

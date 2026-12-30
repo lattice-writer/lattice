@@ -25,7 +25,7 @@ import { ScrollArea } from "../components/ui/scroll-area";
 import { InlineMessage } from "../components/ui/inline-message";
 import { latexFigureInsertion, markdownAssetInsertion, type FigureInsertOptions } from "../editor/insert/figure-insertion";
 import { FigureInsertDialog } from "../editor/insert/figure-insert-dialog";
-import { resolveCommentAnchor } from "../editor/comments/editor-comment-data";
+import { resolveCommentAnchor } from "../editor/comments/comment-anchor";
 import { annotateSelection } from "./annotate-selection";
 import { clamp } from "../lib/clamp";
 import { replaceTokenOnLine } from "../build/compile-diagnostics";

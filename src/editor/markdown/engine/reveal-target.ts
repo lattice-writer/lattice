@@ -4,7 +4,7 @@
  */
 import type { Editor } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
-import { resolveBodyAnchor } from "../../comments/editor-comment-data";
+import { resolveBodyAnchor } from "../../comments/comment-anchor";
 import { focusWhenShown } from "../../focus-when-shown";
 import type { VisualMarkdownEditorProps, VisualRevealTarget } from "../visual-editor-props";
 import { revealPosition } from "./block-window";

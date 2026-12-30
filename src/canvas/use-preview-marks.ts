@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { commentsInBody, type EditorComment } from "../editor/comments/editor-comment-data";
+import { commentsInBody } from "../editor/comments/comment-anchor";
+import { type EditorComment } from "../editor/comments/editor-comment-data";
 import type { DocumentCanvasProps } from "./canvas-model";
 
 // The preview may render a slice of the file and reads every mark against the

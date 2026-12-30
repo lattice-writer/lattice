@@ -5,8 +5,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { MessageSquareText } from "lucide-react";
 import type { AnnotationRounds } from "../app/annotation-rounds";
 import { PdfAnnotationComposer } from "../canvas/pdf-annotation-composer";
+import { resolveCommentAnchor } from "../editor/comments/comment-anchor";
 import {
-  annotationStatus, editorCommentAuthorDisplayName, resolveCommentAnchor, type AnnotationIntent, type AnnotationStatus, type EditorComment, type PdfRect,
+  annotationStatus,
+  editorCommentAuthorDisplayName,
+  type AnnotationIntent,
+  type AnnotationStatus,
+  type EditorComment,
+  type PdfRect,
 } from "../editor/comments/editor-comment-data";
 import { commentMarkProperties } from "../editor/comments/comment-mark-colors";
 import "../editor/comments/comment-marks.css";

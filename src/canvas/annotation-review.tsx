@@ -16,7 +16,8 @@ import { pendingProposals, type AcceptedRevision, type AnnotationRounds } from "
 import type { InlineEdit } from "../components/ui/inline-edits";
 import { annotationReviewAnchor, setAnnotationReviewEffect } from "../editor/annotation-review-anchor";
 import { AnnotationReviewCard as AnnotationReviewCardView } from "../editor/comments/annotation-review-card";
-import { resolveCommentAnchor, type EditorComment } from "../editor/comments/editor-comment-data";
+import { resolveCommentAnchor } from "../editor/comments/comment-anchor";
+import { type EditorComment } from "../editor/comments/editor-comment-data";
 import type { ProtectedKind } from "../editor/latex/latex-protected";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import type { AnnotationReviewBridge } from "./annotation-review-bridge";
