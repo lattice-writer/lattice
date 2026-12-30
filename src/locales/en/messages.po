@@ -5209,6 +5209,10 @@ msgstr "Could not collect runtime logs."
 msgid "Could not copy the source link"
 msgstr "Could not copy the source link"
 
+#: src/platform/host-errors-project.ts
+msgid "Could not create {file}: {error}"
+msgstr "Could not create {file}: {error}"
+
 #: src/platform/host-errors-setup.ts
 msgid "Could not create the endpoint settings folder: {error}"
 msgstr "Could not create the endpoint settings folder: {error}"
@@ -19113,6 +19117,10 @@ msgstr "This file is not UTF-8 text, so Lattice cannot open it. Convert it to UT
 #: src/app/use-project-tree.ts
 msgid "This file type can’t be opened in an editor"
 msgstr "This file type can’t be opened in an editor"
+
+#: src/platform/host-errors-project.ts
+msgid "This folder now holds a different project. Open it again to choose."
+msgstr "This folder now holds a different project. Open it again to choose."
 
 #: src/canvas/project-asset-preview.tsx
 msgid "This format cannot be rendered in the preview"

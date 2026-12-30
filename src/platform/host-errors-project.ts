@@ -51,6 +51,9 @@ export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["project/paths.rs", "Choose a project-relative path outside .research.", () => t`Choose a project-relative path outside .research.`],
   ["project/paths.rs", "Choose a simple name without folders or a leading dot.", () => t`Choose a simple name without folders or a leading dot.`],
   ["project/manuscript.rs", "Choose a folder name whose parts are not empty and do not start with a dot.", () => t`Choose a folder name whose parts are not empty and do not start with a dot.`],
+  // This computer's shell escape answers (project/shell_escape.rs)
+  ["project/shell_escape.rs", "This folder now holds a different project. Open it again to choose.", () => t`This folder now holds a different project. Open it again to choose.`],
+  ["project/shell_escape.rs", "Could not create {}: {error}", ([file, error]) => t`Could not create ${file}: ${error}`],
   // The Agent's folder above a project (project/agent_folder.rs)
   ["project/agent_folder.rs", "The Agent's folder must be a folder above the project.", () => t`The Agent's folder must be a folder above the project.`],
   ["project/agent_folder.rs", "The Agent can only be given a folder at least three levels deep.", () => t`The Agent can only be given a folder at least three levels deep.`],

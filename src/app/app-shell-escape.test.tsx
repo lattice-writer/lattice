@@ -109,6 +109,7 @@ describe("a project that asks to allow shell escape", () => {
     fireEvent.change(await screen.findByRole("searchbox", { name: "Search settings" }), {
       target: { value: "shell escape" },
     });
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search settings" }), { key: "Enter" });
     const control = await screen.findByRole("switch", { name: "Allow shell escape" });
     expect(control).toBeChecked();
     fireEvent.click(control);
