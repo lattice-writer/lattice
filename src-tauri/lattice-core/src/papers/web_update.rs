@@ -16,6 +16,7 @@ use super::web_drift::same_article;
 use super::{check_cancelled, is_web_url};
 use crate::project;
 use crate::util::{err, sha256_hex};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -174,7 +175,17 @@ pub(super) fn prepare_with(
         record_tried(root, id);
         rendered
     };
-    let watched = Web { download: web.download, linked: web.linked, render: &render };
+    // A bibliography that could not be reached would leave bare keys in place
+    // of the references.
+    let unreached = Cell::new(false);
+    let linked = |url: &str| {
+        forget_tried(root, id);
+        let file = (web.linked)(url);
+        record_tried(root, id);
+        unreached.set(unreached.get() || file.as_ref().is_err_and(|error| error.offline));
+        file
+    };
+    let watched = Web { download: web.download, linked: &linked, render: &render };
     let had = Had { download: Some(direct), rendered: had.rendered };
     let captured =
         capture(&watched, &metadata.source_url, had, title, cancel).map_err(|error| {
@@ -184,6 +195,10 @@ pub(super) fn prepare_with(
             error.message
         })?;
     check_cancelled(cancel).inspect_err(|_| forget_tried(root, id))?;
+    if unreached.get() {
+        forget_tried(root, id);
+        return Ok(None);
+    }
     // The service's own Markdown is what the stored text already is.
     if captured.converter != WEB_CONVERTER || !same_article(&old, &captured.markdown) {
         return Ok(None);

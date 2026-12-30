@@ -179,9 +179,9 @@ struct Converter {
     slugs: HashMap<String, String>,
     equation: Cell<usize>,
     /// Each equation label, to the number or tag a reference to it shows.
-    labels: RefCell<HashMap<String, String>>,
-    /// References waiting for those: in brackets, the label, as typed.
-    held: RefCell<Vec<(bool, String, String)>>,
+    labels: RefCell<HashMap<String, tex::Label>>,
+    /// References waiting for those.
+    held: RefCell<Vec<tex::Held>>,
     captioning: Cell<bool>,
     note_depth: Cell<usize>,
     assets: RefCell<Vec<Asset>>,

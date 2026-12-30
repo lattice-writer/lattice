@@ -119,7 +119,7 @@ fn fetch(url: &str, public_only: bool) -> Result<Download, DownloadError> {
         let response = response.error_for_status().map_err(unreached)?;
         let headers = response.headers().clone();
         let bytes = super::read_capped(response, LARGEST_PAGE)
-            .map_err(|error| failed(err(error)))?
+            .map_err(|error| DownloadError { message: err(error), offline: true })?
             .ok_or_else(|| failed("The webpage HTML exceeds the 16 MB limit."))?;
         let html =
             decode(&headers, &bytes).ok_or_else(|| failed("The address is not a webpage."))?;

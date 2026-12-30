@@ -50,7 +50,7 @@ impl Converter {
             return;
         }
         if let Some(text) = node.value().as_text() {
-            out.push(Token::Text(text.replace(['\u{1}', '\u{2}'], "")));
+            out.push(Token::Text(text.replace(['\u{1}', '\u{2}', '\u{3}'], "")));
             return;
         }
         let Some(element) = ElementRef::wrap(node) else {
@@ -216,7 +216,7 @@ impl Converter {
                 }
                 Piece::Words(words) => {
                     let last = out.chars().last();
-                    let words = self.hold_references(words, |as_typed| escape(as_typed, None));
+                    let words = self.hold_references(words, false);
                     let escaped = escape(&words, last);
                     out.push_str(&escaped.replace('\u{2}', "  \n"));
                 }

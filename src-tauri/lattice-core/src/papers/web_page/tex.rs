@@ -1,15 +1,64 @@
 //! A formula's TeX as Markdown math, numbered as the page numbered it.
 
-use super::{config::balanced, regex, squash, Converter};
+use super::{config::balanced, regex, squash, text::escape, Converter};
 
 /// The environments MathJax numbers; their starred forms are not among them.
 const NUMBERED: [&str; 6] = ["equation", "align", "gather", "multline", "eqnarray", "alignat"];
 
+/// What a reference to an equation shows.
+pub(super) enum Label {
+    Number(usize),
+    /// The author's own `\tag`.
+    Tag(String),
+}
+
+/// A `\ref` or `\eqref` waiting for its equation.
+pub(super) struct Held {
+    bracketed: bool,
+    in_formula: bool,
+    label: String,
+    /// What to write when no equation has the label.
+    typed: String,
+}
+
+impl Label {
+    fn shown(&self, bracketed: bool, in_formula: bool) -> String {
+        let wrap = |text: &str| match bracketed {
+            true => format!("({text})"),
+            false => text.to_string(),
+        };
+        match self {
+            Label::Number(number) => wrap(&number.to_string()),
+            // A tag is words, which a formula would set as italic letters and
+            // minus signs.
+            Label::Tag(tag) if in_formula => format!("\\text{{{}}}", without_dollars(&wrap(tag))),
+            // Its own `$…$` stay formulas; the rest is the page's text.
+            Label::Tag(tag) => {
+                let parts: Vec<&str> = tag.split('$').collect();
+                let paired = parts.len() % 2 == 1;
+                let written: Vec<String> = match paired {
+                    true => parts
+                        .iter()
+                        .enumerate()
+                        .map(|(at, part)| match at % 2 {
+                            0 => escape(part, Some('(')),
+                            _ => part.to_string(),
+                        })
+                        .collect(),
+                    false => vec![escape(tag, Some('('))],
+                };
+                wrap(&written.join("$"))
+            }
+        }
+    }
+}
+
 impl Converter {
     pub(super) fn tex(&self, source: &str, display: bool) -> String {
-        let tex = self.config.borrow_mut().learn(source);
+        // The page's own text must not pass for a held reference.
+        let tex = self.config.borrow_mut().learn(&source.replace('\u{3}', ""));
         let tex = self.config.borrow().expand(&tex);
-        let mut tex = self.hold_references(tex.trim(), str::to_string);
+        let mut tex = self.hold_references(tex.trim(), true);
         if tex.is_empty() {
             return String::new();
         }
@@ -85,11 +134,11 @@ impl Converter {
         let bare = regex!(r"\\(?:require|label)\{[^}]*\}").replace_all(row, "");
         let mut out = row.to_string();
         let shown = match written {
-            Some(tag) => tag,
+            Some(tag) => Label::Tag(squash(&tag)),
             None if numbers && takes_number(&bare) => {
                 self.equation.set(self.equation.get() + 1);
                 out = format!("{} \\tag{{{}}}", row.trim_end(), self.equation.get());
-                self.equation.get().to_string()
+                Label::Number(self.equation.get())
             }
             None => return out,
         };
@@ -100,15 +149,24 @@ impl Converter {
     }
 
     /// `\ref` and `\eqref` held back until every equation has its number: a
-    /// page may refer to one further down. `keep` writes one that names none.
-    pub(super) fn hold_references(&self, text: &str, keep: impl Fn(&str) -> String) -> String {
+    /// page may refer to one further down.
+    pub(super) fn hold_references(&self, text: &str, in_formula: bool) -> String {
         if !text.contains("ref{") {
             return text.to_string();
         }
         regex!(r"\\(eq)?ref\{([^}]+)\}")
             .replace_all(text, |found: &regex::Captures| {
+                let typed = match in_formula {
+                    true => found[0].to_string(),
+                    false => escape(&found[0], None),
+                };
                 let mut held = self.held.borrow_mut();
-                held.push((found.get(1).is_some(), found[2].to_string(), keep(&found[0])));
+                held.push(Held {
+                    bracketed: found.get(1).is_some(),
+                    in_formula,
+                    label: found[2].to_string(),
+                    typed,
+                });
                 format!("\u{3}{}\u{3}", held.len() - 1)
             })
             .into_owned()
@@ -119,15 +177,12 @@ impl Converter {
         let (held, labels) = (self.held.borrow(), self.labels.borrow());
         regex!("\u{3}([0-9]+)\u{3}")
             .replace_all(body, |found: &regex::Captures| {
-                let Some((bracketed, label, written)) =
-                    found[1].parse::<usize>().ok().and_then(|at| held.get(at))
-                else {
+                let Some(held) = found[1].parse::<usize>().ok().and_then(|at| held.get(at)) else {
                     return found[0].to_string();
                 };
-                match labels.get(label) {
-                    Some(number) if *bracketed => format!("({number})"),
-                    Some(number) => number.clone(),
-                    None => written.clone(),
+                match labels.get(&held.label) {
+                    Some(label) => label.shown(held.bracketed, held.in_formula),
+                    None => held.typed.clone(),
                 }
             })
             .into_owned()

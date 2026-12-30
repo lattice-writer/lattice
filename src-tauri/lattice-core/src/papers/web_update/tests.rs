@@ -399,3 +399,26 @@ fn an_unasked_update_never_connects_to_the_local_network() {
     listener.set_nonblocking(true).unwrap();
     assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
 }
+
+/// distill.pub pages keep their references in a file of their own.
+#[test]
+fn an_update_waits_for_the_references_it_cannot_reach() {
+    for offline in [true, false] {
+        let (project, id) = stored_project();
+        let root = &project.root;
+        let cited = article()
+            .replace("</article>", r#"<d-bibliography src="bib.bib"></d-bibliography></article>"#);
+        let download = |_: &str| served(cited.clone());
+        let linked = |_: &str| {
+            // Quitting during this download must not count as a try.
+            assert_eq!(web_papers_to_update(root), [id.as_str()]);
+            no_server("no bibliography", offline)
+        };
+        let render = |_: &str| Err("no key".to_string());
+        let web = Web { download: &download, linked: &linked, render: &render };
+        let cancel = AtomicBool::new(false);
+        let update = prepare_with(&web, root, &id, Had::default(), &cancel).unwrap();
+        assert_eq!(update.is_some(), !offline);
+        assert_eq!(web_papers_to_update(root), [id.as_str()]);
+    }
+}

@@ -294,8 +294,29 @@ x \sim q_0
 \end{{equation*}}\]{FLOW_ALIGN}\[\phi(x) = ax+b\]{tagged}\[p = \mathcal{{N}}(\mu, \sigma^2).\]"
         ),
     );
-    assert!(body.starts_with("See $(1)$, $(G-to-G)$ and $\\eqref{eq:nowhere}$."), "{body}");
+    assert!(body.starts_with("See $(1)$, $\\text{(G-to-G)}$ and $\\eqref{eq:nowhere}$."), "{body}");
     assert!(body.contains("ax+b \\tag{3}"), "{body}");
     assert!(body.contains("\\sigma^2). \\tag{4}"), "{body}");
     assert_eq!(body.matches("\\tag{").count(), 5, "{body}");
+}
+
+/// A tag named in a sentence is the page's text, not Markdown or HTML.
+#[test]
+fn a_tag_named_in_prose_is_escaped() {
+    let tagged = r"\[\begin{equation}
+\tag{*}
+\label{eq:star}
+x = 1
+\end{equation}\]\[\begin{equation}
+\tag{&lt;b&gt; $k$}
+\label{eq:angle}
+y = 2
+\end{equation}\]";
+    let body = read(
+        FLOW_HEAD,
+        &format!(
+            r"<p>By \eqref{{eq:star}} and \eqref{{eq:star}}, not \ref{{eq:angle}}.</p>{tagged}"
+        ),
+    );
+    assert!(body.starts_with("By (\\*) and (\\*), not \\<b> $k$."), "{body}");
 }
