@@ -132,9 +132,12 @@ function groupUsages(list: SymbolOccurrence[]): Usages {
   return { byKey, everything };
 }
 
-/** The first surname of an author list, for sorting by author. */
-function sortSurname(summary: BibSummary): string {
-  return summary.authors.split(",")[0]?.trim().split(/\s+/).pop()?.toLocaleLowerCase() ?? "";
+/**
+ * What a sort by author compares. `summary.authors` has lost the braces that
+ * make an organisation one name, so its last word cannot be taken as a surname.
+ */
+function authorSortKey(summary: BibSummary): string {
+  return summary.shortAuthors.toLocaleLowerCase();
 }
 
 export function BibVisualEditor(props: BibVisualEditorProps) {
@@ -186,7 +189,7 @@ export function BibVisualEditor(props: BibVisualEditorProps) {
     const compare = sort === "year"
       ? (a: Row, b: Row) => b.summary.year.localeCompare(a.summary.year)
       : sort === "author"
-        ? (a: Row, b: Row) => sortSurname(a.summary).localeCompare(sortSurname(b.summary))
+        ? (a: Row, b: Row) => authorSortKey(a.summary).localeCompare(authorSortKey(b.summary))
         : (a: Row, b: Row) => a.summary.title.localeCompare(b.summary.title);
     return [...matching].sort((a, b) => compare(a, b) || a.index - b.index);
   }, [filter, isUnused, query, rows, sort]);
