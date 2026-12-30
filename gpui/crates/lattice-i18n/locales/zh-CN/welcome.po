@@ -6,6 +6,14 @@ msgstr "空白项目"
 msgid "Clone Git repository…"
 msgstr "克隆 Git 仓库…"
 
+#: lattice-gpui/src/shell/welcome_flow.rs
+msgid "Could not import the ZIP"
+msgstr "无法导入 ZIP 文件"
+
+#: lattice-gpui/src/shell/welcome_flow.rs
+msgid "Could not open the tutorial"
+msgstr "无法打开教程"
+
 #: lattice-gpui/src/welcome.rs
 msgid "First time?"
 msgstr "第一次用 Lattice？"
@@ -18,6 +26,10 @@ msgstr "导入 ZIP…"
 msgctxt "macOS menu bar"
 msgid "Install LaTeX Tools"
 msgstr "安装 LaTeX"
+
+#: lattice-gpui/src/shell/welcome_flow.rs
+msgid "No Documents folder was found."
+msgstr "找不到“文稿”文件夹。"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"

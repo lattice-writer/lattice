@@ -177,7 +177,7 @@ impl Shell {
                 project.update(cx, |project, cx| project.entries_changed(cx));
                 match result {
                     Ok(path) => saved(this, path, window, cx),
-                    Err(error) => notices::error("Could not import", error, cx),
+                    Err(error) => notices::error(t!("Could not import"), error, cx),
                 }
             })
             .ok();

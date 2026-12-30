@@ -7,6 +7,7 @@
 use std::{path::Path, time::Duration};
 
 use gpui::{App, BorrowAppContext as _, Context, Window};
+use lattice_i18n::t;
 use trellis::model::LayoutDocument;
 
 use super::{
@@ -385,15 +386,19 @@ impl Shell {
         let left = layout_shape(&self.document(cx));
         self.reset_undo = Some(ResetUndo { left, ..before });
         let shell = cx.entity().downgrade();
-        let undo = crate::notices::NoticeAction::new("Undo", move |window, cx| {
+        let undo = crate::notices::NoticeAction::new(t!("Undo"), move |window, cx| {
             shell
                 .update(cx, |shell, cx| shell.undo_reset_layout(window, cx))
                 .ok();
         });
         crate::notices::show(
-            crate::notices::Notice::new(lattice_ui::components::ToastLevel::Info, "Layout reset")
-                .key("trellis-layout-reset")
-                .action(undo),
+            crate::notices::Notice::new(
+                lattice_ui::components::ToastLevel::Info,
+                t!("Layout reset"),
+            )
+            .source(t!("Layout"))
+            .key("trellis-layout-reset")
+            .action(undo),
             cx,
         );
     }

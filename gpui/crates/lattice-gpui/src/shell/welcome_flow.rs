@@ -254,8 +254,8 @@ impl Shell {
             dirs::document_dir().or_else(|| dirs::home_dir().map(|home| home.join("Documents")))
         else {
             notices::error(
-                "Could not open the tutorial",
-                "No Documents folder was found.",
+                t!("Could not open the tutorial"),
+                t!("No Documents folder was found."),
                 cx,
             );
             return;
@@ -283,7 +283,7 @@ impl Shell {
                         if this.project.is_none() && this.lobby.welcome.is_none() {
                             this.show_welcome(None, window, cx);
                         }
-                        notices::error("Could not open the tutorial", error, cx);
+                        notices::error(t!("Could not open the tutorial"), error, cx);
                     }
                 }
             })
@@ -376,7 +376,7 @@ impl Shell {
                         this.dismiss_new_project(window, cx);
                         this.reveal_project(root, false, window, cx);
                     }
-                    Err(error) => notices::error("Could not import the ZIP", error, cx),
+                    Err(error) => notices::error(t!("Could not import the ZIP"), error, cx),
                 }
             })
             .ok();
