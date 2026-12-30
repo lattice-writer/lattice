@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::firecrawl::ScrapedPage;
+use crate::papers::web_bundle::FetchPicture;
 use crate::papers::web_fetch::{Download, DownloadError};
 use std::cell::RefCell;
 
@@ -18,9 +19,7 @@ fn no_rendering(_: &str) -> Result<ScrapedPage, String> {
     Err("unused".to_string())
 }
 
-fn keep_with(
-    markdown: &str, picture: &dyn Fn(&str, &str, usize) -> Result<Option<Vec<u8>>, DownloadError>,
-) -> Kept {
+fn keep_with(markdown: &str, picture: &FetchPicture) -> Kept {
     let web = Web { download: &no_page, linked: &no_page, picture, render: &no_rendering };
     keep(&web, markdown, PAGE, None, &AtomicBool::new(false)).unwrap()
 }

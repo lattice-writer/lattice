@@ -21,13 +21,17 @@ use std::sync::atomic::AtomicBool;
 /// changing how webpages are read does not rebuild arXiv papers.
 pub(super) const WEB_CONVERTER: &str = "lattice-web@1";
 
+/// A picture's address, the referrer and the most bytes wanted; `None` for one
+/// larger than that.
+pub(super) type FetchPicture<'a> =
+    dyn Fn(&str, &str, usize) -> Result<Option<Vec<u8>>, DownloadError> + 'a;
+
 /// The network as a capture uses it.
 pub(super) struct Web<'a> {
     pub(super) download: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
     /// For an address the page itself chose.
     pub(super) linked: &'a dyn Fn(&str) -> Result<Download, DownloadError>,
-    /// A picture's address, the referrer and the most bytes wanted.
-    pub(super) picture: &'a dyn Fn(&str, &str, usize) -> Result<Option<Vec<u8>>, DownloadError>,
+    pub(super) picture: &'a FetchPicture<'a>,
     /// The page as a browser renders it, and the service's Markdown of it.
     pub(super) render: &'a dyn Fn(&str) -> Result<ScrapedPage, String>,
 }

@@ -470,11 +470,11 @@ enum Picture {
     Offline,
     Gone,
     TooLarge,
-    NotAPicture,
+    ErrorPage,
 }
 
 const PICTURE_ANSWERS: [Picture; 5] =
-    [Picture::Arrives, Picture::Offline, Picture::Gone, Picture::TooLarge, Picture::NotAPicture];
+    [Picture::Arrives, Picture::Offline, Picture::Gone, Picture::TooLarge, Picture::ErrorPage];
 
 impl Picture {
     fn answer(self) -> Result<Option<Vec<u8>>, DownloadError> {
@@ -484,7 +484,7 @@ impl Picture {
             Picture::Offline => failed(true),
             Picture::Gone => failed(false),
             Picture::TooLarge => Ok(None),
-            Picture::NotAPicture => Ok(Some(b"<!DOCTYPE html><title>404</title>".to_vec())),
+            Picture::ErrorPage => Ok(Some(b"<!DOCTYPE html><title>404</title>".to_vec())),
         }
     }
 }
