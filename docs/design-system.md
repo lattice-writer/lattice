@@ -373,6 +373,8 @@ role's leading (or on `normal`) is a missing role, not a choice.
 - **Typeset** (`--type-typeset-*`, 14/22; 15/24 in Settings) is prose: the
   visual Markdown surface, the source editor's default size and the update
   notes. It is reading, not interface.
+  A paper citation inside Markdown prose is 0.92em of it (12.88px at 14px), at
+  regular weight, in blue with no ground until hovered.
 - **Thin aliases** name a surface's own contract and resolve to a role:
   `--type-tree-*` (caption: Papers metadata, Agent thread titles),
   `--type-project-tree-*` (body on the compact leading: project filenames),

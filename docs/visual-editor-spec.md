@@ -1812,6 +1812,8 @@ Derived from: the rebuild's keep list (Part I, "Rebuild scope"); `src/editor/mar
   matching papers".
 - Existing Markdown links to `.research/papers/…/paper.md` (or `blog.md`) open as atomic citation
   chips. Ordinary links are unaffected. Backspace or Delete removes the whole chip.
+- A chip reads as part of its sentence: 0.92 of the prose size, at regular weight, in blue text with no ground.
+  Hovering it shows a tint that takes no room in the line, and a selected chip takes the editor's selection fill.
 - The hover pencil edits "Citation title" and "Link URL". Escape cancels. `javascript:` is
   rejected. A safe external URL turns the chip into an ordinary link. Remove leaves plain text.
 - Titles with punctuation (`A [B] & C: *results*`) round-trip and survive HTML copy/paste.
