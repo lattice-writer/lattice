@@ -180,7 +180,8 @@ unsafe fn unseen_window(webview: &AnyObject) -> Result<Retained<AnyObject>> {
 /// across the picture; one hidden for an earlier figure comes back when it
 /// holds or is part of this one. A figure that scrolls sideways is
 /// opened out, since the picture would end at its edge, and one still loading
-/// is not yet drawn.
+/// is not yet drawn, whether the browser knows it or the page only says so in
+/// its own words: a loading screen that stands still looks finished.
 const MEASURE: &str = r#"
     const figures = document.querySelectorAll('figure');
     const element = id
@@ -227,7 +228,25 @@ const MEASURE: &str = r#"
     element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
     const box = element.getBoundingClientRect();
     const drawn = element.querySelector('svg, canvas, img, table') !== null;
-    const loading = element.matches('[aria-busy="true"]')
+    const shown = text => {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const parent = text.parentElement;
+        if ([range, parent].some(of => of.getBoundingClientRect().width <= 1)
+            || getComputedStyle(parent).visibility !== 'visible') return false;
+        // A finished loader is often only faded out.
+        for (let node = parent; node; node = node.parentElement) {
+            if (getComputedStyle(node).opacity === '0') return false;
+        }
+        return true;
+    };
+    let says = false;
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text && !says; text = texts.nextNode()) {
+        const words = text.textContent.trim();
+        says = words.length <= 40 && /^(loading\b|正在加载|加载中)/i.test(words) && shown(text);
+    }
+    const loading = says || element.matches('[aria-busy="true"]')
         || element.querySelector('[aria-busy="true"]') !== null
         || [...element.querySelectorAll('img')].some(
             image => !image.complete && image.getClientRects().length > 0)

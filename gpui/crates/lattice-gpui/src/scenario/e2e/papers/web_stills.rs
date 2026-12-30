@@ -28,8 +28,25 @@ const PAGE: &str = r##"<!doctype html><body>
 <div style="position:sticky;top:0"><svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="#1b4332"/></svg></div>
 <div style="height:100px;background:black"></div>
 </div>
+<div style="height:1200px"></div>
+<div id="loader" style="width:200px">
+<svg width="200" height="200" style="display:block"><rect width="200" height="200" fill="black"/></svg>
+<p>Loading the world</p>
+</div>
+<div style="height:1200px"></div>
 <script>
 const local = "127.0.0.1:PORT";
+// A loading screen of the page's own, standing still until a while after it is
+// first looked at, then faded out over the finished figure.
+const loader = document.getElementById("loader");
+new IntersectionObserver((entries, observer) => {
+    if (!entries[0].isIntersecting) return;
+    observer.disconnect();
+    setTimeout(() => {
+        loader.querySelector("rect").setAttribute("fill", "#1b4332");
+        loader.querySelector("p").style.opacity = "0";
+    }, 3000);
+}).observe(loader);
 fetch("http://" + local + "/fetch", { mode: "no-cors" }).catch(() => {});
 new Image().src = "http://localhost:PORT/image";
 new WebSocket("ws://" + local + "/socket");
@@ -68,6 +85,7 @@ impl Run {
         let mut refused = Vec::new();
         let mut sizes = Vec::new();
         let mut kept = Vec::new();
+        let mut loaded = Vec::new();
         for _ in 0..2 {
             let page = Page::Html {
                 html: &html,
@@ -78,6 +96,7 @@ impl Run {
             let figures = [
                 (0, FigureAt::Id("figure".into())),
                 (1, FigureAt::Id("later".into())),
+                (2, FigureAt::Id("loader".into())),
             ];
             let captured = capture(page, &figures, cx).await?;
             let picture = captured
@@ -110,6 +129,16 @@ impl Run {
             kept.push(
                 later.is_some_and(|[r, g, b, _]| r < 80 && g > 40 && g < 110 && b < 90 && g > r),
             );
+            // Not its loading screen.
+            let loader = captured
+                .pictures
+                .iter()
+                .find(|(number, _)| *number == 2)
+                .and_then(|(_, png)| image::load_from_memory(png).ok())
+                .map(|image| image.into_rgba8().get_pixel(20, 20).0);
+            loaded.push(
+                loader.is_some_and(|[r, g, b, _]| r < 80 && g > 40 && g < 110 && b < 90 && g > r),
+            );
             sizes.push(picture.map(|image| image.dimensions()));
             refused.push(captured.refused);
         }
@@ -122,10 +151,15 @@ impl Run {
             .all(|schemes| schemes.iter().any(|s| s == "lattice-e2e-other-app"));
         steps.check(
             "a webpage's script-drawn figure is photographed by a page that reaches nothing here",
-            drawn == [true, true] && kept == [true, true] && !reached && refused_other_app,
+            drawn == [true, true]
+                && kept == [true, true]
+                && loaded == [true, true]
+                && !reached
+                && refused_other_app,
             json!({
                 "drawn": drawn,
                 "kept": kept,
+                "loaded": loaded,
                 "reached": reached,
                 "refused": refused,
                 "sizes": sizes,
