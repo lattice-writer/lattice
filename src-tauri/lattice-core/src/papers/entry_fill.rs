@@ -51,6 +51,9 @@ pub(super) fn stated<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
 /// title, author and year alone. `None` when the entry cannot be edited safely.
 pub(super) fn fill(entry: &str, record: &str, facts_only: bool) -> Option<String> {
     let (entry_type, entry_body) = entry_parts(entry)?;
+    // A pasted record may have text around it.
+    let (_, start, end) = project::bibliography_entry_spans(record).into_iter().next()?;
+    let record = &record[start..end];
     let (record_type, record_body) = entry_parts(record)?;
     let (mut held, found) = (entry_fields(entry)?, entry_fields(record)?);
     let old_note = held.get("note").is_some_and(|note| note.trim() == OLD_INTERNAL_NOTE);

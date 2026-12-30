@@ -72,7 +72,7 @@ fn what_lattice_missed_comes_from_bibcite_with_its_source() {
 /// in the PDF's properties. The authors' record stays as they wrote it.
 #[test]
 fn the_documents_own_bibtex_beats_what_bibcite_read() {
-    let record = "@misc{mirros2026sspacepdf,\n  author = {{MirroS Team}},\n  month = {September},\n  title = {S-Space: Exploring Spatial Workspace in Multimodal Models},\n  url = {https://mirros.ai/report/s-space.pdf}\n}";
+    let record = "@misc{mirros2026sspacepdf,\n  author = {{MirroS Team}},\n  month = {September},\n  title = {S-Space: Exploring Spatial Workspace in Multimodal Models},\n  url = {https://mirros.ai/report/s-space.pdf}\n}\n";
     let own = own(Place::Bibtex, record);
     let reading = join(own.as_ref(), &Bibcite::parse(MIRROS.as_bytes()), MIRROS_URL).unwrap();
     // Only the year it leaves out is added.
