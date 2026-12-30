@@ -6,7 +6,6 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- TeX command names and DOM selectors, never shown */
 import katex from "katex";
 import { markedTex, parseTex, type Tree } from "./tex-parse";
 import { pieceTex, removePiece, holds, type End, type Piece, type Removal } from "./tex-piece";
@@ -66,19 +65,15 @@ function render(tex: string, formula: Formula, marking: boolean): Element | null
   return target.querySelector(".katex-error") ? null : target.querySelector(".katex-html");
 }
 
-const marked = new WeakMap<Readonly<Record<string, string>>, Map<string, { tree: Tree; marks: Mark[] } | null>>();
+const marked = new WeakMap<Formula, { tree: Tree; marks: Mark[] } | null>();
 
 function markedRendering(formula: Formula) {
-  let known = marked.get(formula.macros);
-  if (!known) marked.set(formula.macros, (known = new Map()));
-  const key = `${formula.display ? "D" : "I"}${formula.tex}`;
-  let result = known.get(key);
+  let result = marked.get(formula);
   if (result === undefined) {
     const tree = parseTex(formula.tex, formula.macros);
     const rendering = tree && render(markedTex(tree), formula, true);
     result = tree && rendering ? { tree, marks: marks(rendering) } : null;
-    if (known.size > 500) known.clear();
-    known.set(key, result);
+    marked.set(formula, result);
   }
   return result;
 }

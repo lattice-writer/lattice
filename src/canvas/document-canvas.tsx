@@ -78,6 +78,7 @@ import { useSourceSession } from "./use-source-session";
 import { useSelectionToolbar, useSelectionToolbarOnScreen } from "./use-selection-toolbar";
 import { usePaperPdf } from "./use-paper-pdf";
 import { followPaperSourceLink } from "./paper-source-link-click";
+import { selectedTextWithin } from "../editor/markdown/engine/formula-part/selected-passage";
 import { reopenDiscardedNote } from "./reopen-discarded-note";
 import { SPLIT_MINIMUMS, splitGridTemplate, useSplitLayout } from "./use-split-layout";
 
@@ -858,11 +859,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
       onPointerDownCapture={activatePrimarySurface}
       onFocusCapture={activatePrimarySurface}
       {...leaveHandlers}
-      onMouseUp={props.document.activePaper ? (event) => {
-        const selection = window.getSelection();
-        const anchor = selection?.anchorNode;
-        props.selection.onPaperTextSelect(anchor && event.currentTarget.contains(anchor) ? selection?.toString() ?? "" : "");
-      } : undefined}
+      onMouseUp={props.document.activePaper ? (event) => props.selection.onPaperTextSelect(selectedTextWithin(event.currentTarget)) : undefined}
     >
       {props.document.activePaper && paperFullTextActive && (
         <header className="paper-visual-header">

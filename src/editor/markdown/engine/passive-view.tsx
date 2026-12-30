@@ -261,7 +261,7 @@ function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold, onMath }:
         mousedown: (_view, event) => {
           const target = event.target as HTMLElement | null;
           // Part of a formula is selected in the complete editor, too.
-          if (event.button === 0 && target?.closest?.(".lx-md-math, .lx-md-math-display")) {
+          if (event.button === 0 && target?.closest?.(".lx-md-math, .lx-md-math-display") && !target.closest("a[href], [data-lattice-wiki]")) {
             event.preventDefault();
             handlers.current.onMath();
             return true;

@@ -148,7 +148,7 @@ function mathSourceMatches(source: string, tex: string): boolean {
  * those delimiters when the new TeX still reads back there. Otherwise nothing,
  * so the stock form is written: `$…$` inline, `$$…$$` display (R-FMT-12).
  */
-function formulaSource(attrs: Record<string, unknown>, tex: string): string | undefined {
+export function formulaSource(attrs: Record<string, unknown>, tex: string): string | undefined {
   const source = attrs.source;
   if (typeof source !== "string") return undefined;
   if (mathSourceMatches(source, tex)) return source;

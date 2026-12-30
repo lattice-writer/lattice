@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaperSummary } from "../app-types";
+import { registerPassage } from "../editor/markdown/engine/formula-part/selected-passage";
 import { PaperSelectionActions } from "./paper-selection-actions";
 import type { usePaperPdf } from "./use-paper-pdf";
 
@@ -69,6 +70,23 @@ describe("the reader's selection actions", () => {
     ));
     expect(pdf.locateQuote).toHaveBeenCalledWith(QUOTE);
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  });
+
+  // The ask: part of a formula is quoted as that part, and only while it is what is selected.
+  it.each([
+    ["the editor", ".ProseMirror p", "> \\$+ C\\$ ["],
+    ["the paper's title", "h1", "> Attention Is All You Need ["],
+  ])("quote a selection in %s, with part of a formula selected in the editor", async (_name, selected, quoted) => {
+    const { shell } = renderShell(`<div class="markdown-preview"><h1>${paper.title}</h1><div class="ProseMirror"><p>$L + C^2$</p></div></div>`, pdfOf());
+    registerPassage(shell.querySelector(".ProseMirror")!, () => ({ text: "$+ C$" }));
+    const range = document.createRange();
+    range.selectNodeContents(shell.querySelector(selected)!);
+    window.getSelection()!.addRange(range);
+    await release(shell);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to note" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("write_project_file", expect.objectContaining({ path: "notes/vaswani2017.md" })));
+    const content = vi.mocked(invoke).mock.calls.find(([command]) => command === "write_project_file")?.[1] as { content: string };
+    expect(content.content).toContain(quoted);
   });
 
   it("add a PDF passage to the paper's note with its page, anchored in that page's text layer", async () => {

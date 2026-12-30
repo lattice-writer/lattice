@@ -139,11 +139,17 @@ function pick(made: { tex: string; display: boolean; a: number; b: number }) {
   return { reading, piece, a, b, held: chars(true), others: chars(false) };
 }
 
-/** Each script symbol of a formula with the base it sits on, as KaTeX's MathML says it. */
+/** What the generator writes as one mark beside its base: `⁺`, `\D`'s dagger and a prime, as MathML draws them. */
+const MARKS = "+†′";
+
+/**
+ * Each script symbol of a formula with the base it sits on, as KaTeX's MathML says it. A letter or digit is
+ * written once, so it is its own key; a mark repeats, so its key is the mark and its base.
+ */
 function scripts(tex: string, display: boolean) {
   const found = new Map<string, { kind: "sub" | "sup"; base: string }>();
-  // Only the letters and digits, which the generator writes once each: brackets and hats repeat.
-  const text = (node: Element | undefined) => (node?.textContent ?? "").replace(/[^A-Za-z0-9]/g, "");
+  // Brackets and hats repeat and are no script of anything.
+  const text = (node: Element | undefined) => (node?.textContent ?? "").replace(/[^A-Za-z0-9+†′]/g, "");
   const math = drawn(tex, display, "mathml", MACROS).querySelector("semantics")!;
   // An accent is written over its letter as a script is, and is none.
   math.querySelectorAll('mover[accent="true"] > :last-child').forEach((mark) => mark.remove());
@@ -153,7 +159,15 @@ function scripts(tex: string, display: boolean) {
     if (element.getAttribute("accent") === "true") continue;
     const kinds = /msubsup|munderover/.test(element.tagName) ? ["sub", "sup"] as const : /msub|munder/.test(element.tagName) ? ["sub"] as const : ["sup"] as const;
     kinds.forEach((kind, index) => {
-      for (const char of text(index ? second : first)) found.set(char, { kind, base: text(base) });
+      const written = text(index ? second : first);
+      // Bases are told apart by their letters and digits.
+      const under = text(base).replace(/[+†′]/g, "");
+      // A mark counts where it is written directly: a script around it holds it too.
+      const alone = [...written].every((char) => MARKS.includes(char));
+      for (const char of written) {
+        if (!MARKS.includes(char)) found.set(char, { kind, base: under });
+        else if (alone) found.set(char + under, { kind, base: under });
+      }
     });
   }
   return found;
@@ -181,12 +195,16 @@ describe("any piece of any formula", () => {
       expect(symbols(removal.tex, made.display, MACROS)).toBe(others);
       // Every script that stays is still a script, on what stays of its base, and nothing else became one.
       const kept = new Map<string, { kind: "sub" | "sup"; base: string }>();
-      for (const [char, script] of scripts(made.tex, made.display)) {
-        if (held.includes(char)) continue;
-        const base = [...script.base].filter((symbol) => !held.includes(symbol)).join("");
+      // Letters and digits say which one was taken; a mark goes or stays with its base.
+      const taken = (symbol: string) => !MARKS.includes(symbol) && held.includes(symbol);
+      for (const [key, script] of scripts(made.tex, made.display)) {
+        const mark = MARKS.includes(key[0]!);
+        if (!mark && taken(key)) continue;
+        const base = [...script.base].filter((symbol) => !taken(symbol)).join("");
+        if (mark && script.base && !base) continue;
         // A script written on nothing (`{}^{i}`) stays on nothing; any other keeps a base.
         if (script.base) expect(base).not.toBe("");
-        kept.set(char, { kind: script.kind, base });
+        kept.set(mark ? key[0]! + base : key, { kind: script.kind, base });
       }
       expect(scripts(removal.tex, made.display)).toEqual(kept);
     }), RUNS);

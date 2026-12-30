@@ -1754,6 +1754,7 @@ Underline's saved form is **not pinned** by a test.
 - A drag selects part of a formula, from inside it or from the text around it, in the editor and in a paper's full text.
   The selection holds whole TeX structures: a drag inside a script, a numerator or a root selects inside it, and a drag that crosses out of one selects it all.
   A script's base without its script can be selected and copied.
+  A prime, a character such as `²`, and a project command that writes a script are the exception: each is selected together with its base.
   A formula whose symbols cannot be matched to its TeX is selected whole.
 - A copy gives the selected TeX with its dollars, keeping the fonts around it.
   ⇧⌘C gives the symbols as plain text.

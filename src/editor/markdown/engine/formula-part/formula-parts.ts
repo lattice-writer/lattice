@@ -159,7 +159,7 @@ function follow(view: EditorView, move: (event: MouseEvent) => void, release: ()
   };
   const end = () => {
     owner.removeEventListener("mousemove", moved);
-    owner.removeEventListener("mouseup", up);
+    owner.removeEventListener("mouseup", up, true);
     drags.delete(view);
     following.delete(view);
   };
@@ -169,7 +169,8 @@ function follow(view: EditorView, move: (event: MouseEvent) => void, release: ()
     release();
   };
   owner.addEventListener("mousemove", moved);
-  owner.addEventListener("mouseup", up);
+  // Captured: the selection is settled before anything on the page reads it at this release.
+  owner.addEventListener("mouseup", up, true);
 }
 
 function click(view: EditorView, pos: number, at: Point, detail: number) {

@@ -171,7 +171,8 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       style: commentMarkStyle(comment),
     }, { inclusiveStart: false, inclusiveEnd: false }));
     if (status) {
-      decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status), {
+      const betweenBlocks = Boolean(block && !block.isInline);
+      decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status, betweenBlocks), {
         // Before the passage, outside its highlight.
         side: -1,
         ignoreSelection: true,
@@ -306,9 +307,10 @@ function peerCaret(name: string, color: string): HTMLElement {
  * type tall, which the pin in the margin is set level with
  * (chrome/annotation-margin.tsx).
  */
-function pinAnchor(id: string, number: number, status: AnnotationStatus): HTMLElement {
+function pinAnchor(id: string, number: number, status: AnnotationStatus, betweenBlocks = false): HTMLElement {
   const anchor = document.createElement("span");
   anchor.className = "lx-md-annotation-anchor";
+  if (betweenBlocks) anchor.classList.add("is-between-blocks");
   anchor.dataset.lxCommentPin = id;
   anchor.dataset.annotationNumber = String(number);
   anchor.dataset.annotationStatus = status;

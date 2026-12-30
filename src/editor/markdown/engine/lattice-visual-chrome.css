@@ -442,6 +442,8 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 /* A local annotation's passage starts at an empty anchor a line tall; its
    number is drawn level with it in the margin (chrome/annotation-margin.tsx). */
 .lx-md-editor .lx-md-surface .lx-md-annotation-anchor { display: inline-block; width: 0; height: 1lh; vertical-align: top; }
+/* Between two blocks the anchor would be a line of its own and push the next one down. */
+.lx-md-editor .lx-md-surface .lx-md-annotation-anchor.is-between-blocks { position: absolute; }
 .lx-md-editor .lx-md-margin-pin {
   position: absolute;
   z-index: var(--z-editor-overlay);

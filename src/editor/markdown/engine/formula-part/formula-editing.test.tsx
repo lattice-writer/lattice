@@ -18,6 +18,8 @@ import { isFormula, selectionBetween, type Point } from "./part-selection";
 import { formulaPassageWithin } from "./selected-passage";
 
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ writeText: vi.fn(async () => {}) }));
+const openUrl = vi.hoisted(() => vi.fn(async (_url: string) => undefined));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 
 const TEXT = "用 dense 拟合 $L = 1.65 + 117.8\\,C^{-0.0966}$ 算的。";
 const TEX = "L = 1.65 + 117.8\\,C^{-0.0966}";
@@ -66,6 +68,41 @@ async function open(given: Partial<ComponentProps<typeof LatticeVisualMarkdownEd
 }
 
 afterEach(cleanup);
+
+// jsdom cannot compute the style of KaTeX's MathML, which the drawn highlight walks past.
+const computedStyle = window.getComputedStyle.bind(window);
+window.getComputedStyle = (element, pseudo) => computedStyle(element.namespaceURI === "http://www.w3.org/1998/Math/MathML" ? element.closest("span")! : element, pseudo);
+
+/** jsdom lays nothing out: each symbol of a formula stands in a column of its own, in the page's order. */
+function layOutSymbols() {
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  const spy = vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+    const drawing = this.startContainer.parentElement?.closest(".katex-html");
+    if (!drawing) return [] as unknown as DOMRectList;
+    const before = document.createRange();
+    before.setStart(drawing, 0);
+    before.setEnd(this.startContainer, this.startOffset);
+    return [new DOMRect(before.toString().length * 10, 0, 10, 10)] as unknown as DOMRectList;
+  });
+  /** The middle of the `skip`th `char` of the first formula. */
+  const at = (char: string, skip = 0) => {
+    const drawing = document.querySelector(".lx-md-math .katex-html")!;
+    let at = -1;
+    for (let found = 0; found <= skip; found += 1) at = drawing.textContent.indexOf(char, at + 1);
+    return { clientX: at * 10 + 5, clientY: 5, button: 0 };
+  };
+  return { at, restore: () => spy.mockRestore() };
+}
+
+/** Make a comment on what is selected. */
+async function commentOnSelection() {
+  fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+  const composer = await screen.findByRole("dialog", { name: "Add comment" });
+  fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "why" } });
+  fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
+}
+
+const reported = () => vi.fn<NonNullable<Props["onCreateComment"]>>((_from, _to, _body, report) => report(null));
 
 describe("a selected piece of a formula", () => {
   it("is what a copy takes and what the selection quotes", async () => {
@@ -126,14 +163,11 @@ describe("a selected piece of a formula", () => {
 
   // The ask: a note's position and quote are the selected LaTeX; its color covers the whole formula.
   it("is where a new comment is placed and what it quotes", async () => {
-    const onCreateComment = vi.fn<NonNullable<Props["onCreateComment"]>>((_from, _to, _body, report) => report(null));
+    const onCreateComment = reported();
     const { editor, select } = await open({ onCreateComment });
     act(() => editor.view.focus());
     select("+", "C");
-    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
-    const composer = await screen.findByRole("dialog", { name: "Add comment" });
-    fireEvent.change(within(composer).getByRole("textbox", { name: "Comment" }), { target: { value: "why" } });
-    fireEvent.click(within(composer).getByRole("button", { name: "Add comment" }));
+    await commentOnSelection();
     const from = TEXT.indexOf("+ 117.8");
     expect(onCreateComment).toHaveBeenCalledWith(from, from + "+ 117.8\\,C".length, "why", expect.any(Function), undefined);
   });
@@ -231,11 +265,65 @@ describe("a selected piece of a formula", () => {
   });
 
   // The spec's read-only row: the same selection, and a double-click takes the symbol.
-  it("is selected and copied on a read-only page", async () => {
-    const { inside, drag, clipboard } = await open({ editable: false });
-    drag(inside("1"), inside("5"));
+  it("is dragged, double-clicked and copied on a read-only page", async () => {
+    const { at, restore } = layOutSymbols();
+    const { clipboard } = await open({ editable: false });
+    const formula = document.querySelector(".lx-md-math .katex-html")!;
+    fireEvent.mouseDown(formula, at("1"));
+    act(() => void fireEvent.mouseMove(formula, { ...at("5"), buttons: 1 }));
+    act(() => void fireEvent.mouseUp(formula, at("5")));
     expect(clipboard("copy")).toBe("$1.65$");
     expect(formulaPassageWithin(document.body)!.text).toBe("$1.65$");
+    act(() => void fireEvent.mouseDown(formula, { ...at("C"), detail: 2 }));
+    act(() => void fireEvent.mouseUp(formula, { ...at("C"), detail: 2 }));
+    expect(clipboard("copy")).toBe("$C$");
+    restore();
+  });
+
+  // The ask: a note's position and quote are the selected LaTeX, however the file writes its lines.
+  it.each([
+    ["a formula on several lines of a list, in a CRLF file", "- 项\r\n\r\n  $$\r\n  a+b\r\n  +c\r\n  $$\r\n", "b", "c", "b\r\n  +c"],
+    ["a formula on several lines of a quote", "> $$\n> a+b\n> +c\n> $$\n", "b", "c", "b\n> +c"],
+  ])("is quoted exactly in %s", async (_name, text, first, last, quote) => {
+    const onCreateComment = reported();
+    const { editor, select } = await open({ text, onCreateComment });
+    act(() => editor.view.focus());
+    select(first, last);
+    await commentOnSelection();
+    const from = text.indexOf(quote);
+    expect(onCreateComment).toHaveBeenCalledWith(from, from + quote.length, "why", expect.any(Function), undefined);
+  });
+
+  it.each([
+    ["ends in a formula that ends its line", "前文\n\n值 $ab$\n", "a", "from the text above", 0, "a"],
+    ["starts in a formula that starts its line", "$ab$ 尾\n\n后文\n", "b", "to the text below", "后文", "b"],
+  ])("is not widened to the whole formula when a comment %s", async (_name, text, symbol, way, other, edge) => {
+    const onCreateComment = reported();
+    const { editor, inside, drag } = await open({ text, onCreateComment });
+    act(() => editor.view.focus());
+    if (way === "from the text above") drag({ pos: 1 }, inside(symbol));
+    else drag(inside(symbol), { pos: editor.state.doc.content.size - 1 });
+    await commentOnSelection();
+    const from = typeof other === "number" ? other : text.indexOf(edge);
+    const to = typeof other === "number" ? text.indexOf(edge) + 1 : text.indexOf(other) + other.length;
+    expect(onCreateComment).toHaveBeenCalledWith(from, to, "why", expect.any(Function), undefined);
+  });
+
+  it("is found for a comment after part of the formula was deleted", async () => {
+    const onCreateComment = reported();
+    const { editor, select, press, changes } = await open({ text: "值 $abc$ 与 $abc$ 了\n", onCreateComment });
+    act(() => editor.view.focus());
+    select("c", "c");
+    press("Backspace");
+    await waitFor(() => expect(changes.at(-1)).toBe("值 $ab$ 与 $abc$ 了\n"));
+    select("b", "b");
+    await commentOnSelection();
+    expect(onCreateComment).toHaveBeenCalledWith(4, 5, "why", expect.any(Function), undefined);
+  });
+
+  it("leaves the anchor of a note on a display formula out of the flow", async () => {
+    await open({ text: "前\n\n$$\na+b\n$$\n\n后 c+d", editorComments: [{ ...comment(6, "a+b"), number: 1 }] });
+    await waitFor(() => expect(document.querySelector(".lx-md-annotation-anchor")).toHaveClass("is-between-blocks"));
   });
 
   it("is the whole formula where its symbols cannot be matched", async () => {
@@ -252,5 +340,17 @@ describe("a selected piece of a formula", () => {
     await waitFor(() => expect(passive.querySelector(".lx-md-math .katex")).not.toBeNull());
     fireEvent.mouseDown(passive.querySelector(".lx-md-math .katex")!);
     await waitFor(() => expect(screen.queryByRole("document", { name: "Visual Markdown editor" })).not.toBeInTheDocument());
+  });
+
+  it("leaves a formula in a link to the link in a large read-only paper", async () => {
+    const text = ["见 [$x+y$](https://arxiv.org/abs/2401.00001)", ...Array.from({ length: 130 }, (_value, index) => `第 ${index} 段`)].join("\n\n");
+    render(<LatticeVisualMarkdownEditor text={text} activePath="paper.md" editable={false} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+    const passive = await screen.findByRole("document", { name: "Visual Markdown editor" });
+    await waitFor(() => expect(passive.querySelector("a .lx-md-math .katex")).not.toBeNull());
+    // jsdom has no hit testing, which the press the link keeps asks for.
+    document.elementFromPoint ??= () => null;
+    fireEvent.mouseDown(passive.querySelector("a .lx-md-math .katex")!);
+    fireEvent.click(passive.querySelector("a .lx-md-math .katex")!);
+    await waitFor(() => expect(openUrl).toHaveBeenCalledWith("https://arxiv.org/abs/2401.00001"));
   });
 });

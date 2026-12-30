@@ -32,6 +32,7 @@ import { decodeNamedCharacterReference } from "decode-named-character-reference"
 import type { MarkdownBaseline } from "./markdown-document";
 import { escapeRegExp } from "../../../lib/escape-regexp";
 import { colorSourceOffsets } from "./color-source-offsets";
+import { formulaSource } from "./document-to-markdown";
 import { tableRows, type TableRows } from "./table-rows";
 
 /** How an offset that falls between aligned content resolves: only exactly, or to the next or previous aligned position. */
@@ -517,6 +518,9 @@ function referenceAt(source: string, at: number): { value: string; end: number }
 /** The Markdown an inline atom was written as, when the engine knows it. */
 function leafSource(node: PmNode): string | null {
   const attrs = node.attrs as Record<string, unknown>;
+  // An inline formula's authored source outlives a change to its TeX, until the file is read again: find
+  // what the writer wrote instead. TeX of several lines keeps the source, which has the file's line prefixes.
+  if (node.type.name === "latticeMath" && !String(attrs.tex).includes("\n")) return formulaSource(attrs, String(attrs.tex)) ?? `$${String(attrs.tex)}$`;
   if (typeof attrs.source === "string" && attrs.source) return attrs.source;
   switch (node.type.name) {
     case "latticeSoftBreak":
