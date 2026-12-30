@@ -13,7 +13,7 @@ use serde_json::json;
 fn reading_bibcite(project: &TestProject, evidence: Value) -> std::path::PathBuf {
     let report = json!({"action": "resolved", "source": "webpage",
         "evidence": {"source": "webpage", "fields": evidence}});
-    let answer = project.parent.write("evidence.json", &report.to_string());
+    let answer = project.parent.write("evidence.json", report.to_string());
     let tool = project.parent.join("bibcite");
     write_test_tool(
         &tool,

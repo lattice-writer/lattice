@@ -447,8 +447,6 @@ pub(crate) fn stated_doi(html: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     fn citation(html: &str, url: &str) -> Option<String> {
         super::citation(html, url).map(|page| page.bibtex)
     }
