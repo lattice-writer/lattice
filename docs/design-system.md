@@ -124,10 +124,11 @@ applied on `<html>` by `src/settings/use-appearance.ts`:
   the text, joined across lines and ending where each line's text does (the
   PDF reader's shape, `src/lib/selection-shape` and
   `lattice_ui::selection_outline`). The source editors and slide text editing
-  draw it, as the PDF, visual Markdown and LaTeX Visual do. In a source editor
-  the tint is the deepest share of `#3d7af2`, up to 35%, at which every syntax
-  colour of the code theme still reads at 4.5:1, so it is paler under most
-  themes than on a page of plain ink; without focus it fades.
+  draw it, as the PDF, visual Markdown and LaTeX Visual do, in `#3d7af2` at
+  35%. A source editor keeps that strength under every code theme, though some
+  syntax colours then read below 4.5:1 while selected: they are fitted to 4.5:1
+  on the bare ground, so holding that over the tint would leave the selection
+  too faint to see. Without focus it fades.
 - **Translucency** (`data-glass`, only while the native window reports
   vibrancy behind it): the window clears its background, the gutters take
   `--surface-shell` and the titlebar the same under its veil, over macOS's

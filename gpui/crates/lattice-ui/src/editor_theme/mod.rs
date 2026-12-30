@@ -149,56 +149,12 @@ pub fn syntax_properties(
 
 /// The selection the source editor paints under its text (the adapter paints
 /// it: Zed's own is left clear): the blue the other surfaces tint their
-/// selections with at 35%, at the deepest share up to that which leaves every
-/// colour of `theme`'s text at 4.5:1 or better over it.
-pub fn selection(theme: CodeTheme, palette: &Palette) -> Hsla {
-    let code = CodePalette::new(theme, palette);
-    let tint = gpui::Rgba::from(palette.selection);
-    let ground = gpui::Rgba::from(code.ground);
-    let syntax = &code.syntax;
-    let inks = [
-        code.ink,
-        syntax.keyword,
-        syntax.operator,
-        syntax.function,
-        syntax.type_,
-        syntax.variable,
-        syntax.variable_special,
-        syntax.property,
-        syntax.attribute,
-        syntax.string,
-        syntax.comment,
-        syntax.comment_doc,
-        syntax.number,
-        syntax.constant,
-        syntax.bracket,
-        syntax.citation,
-        syntax.reference,
-    ]
-    .map(|ink| packed(ink.into()));
-    let readable = |alpha: f32| {
-        let over = |above: f32, below: f32| above * alpha + below * (1. - alpha);
-        let mixed = packed(gpui::Rgba {
-            r: over(tint.r, ground.r),
-            g: over(tint.g, ground.g),
-            b: over(tint.b, ground.b),
-            a: 1.,
-        });
-        inks.iter()
-            .all(|ink| crate::accent_fit::contrast_ratio(*ink, mixed) >= 4.5)
-    };
-    // In thousandths: contrast only falls as the tint deepens.
-    let (mut low, mut high) = (0u16, 350u16);
-    while low < high {
-        let middle = (low + high).div_ceil(2);
-        if readable(f32::from(middle) / 1000.) {
-            low = middle;
-        } else {
-            high = middle - 1;
-        }
-    }
+/// selections with, at their 35%. It is not lowered for a code theme's
+/// colours: they are fitted to 4.5:1 on the bare ground, so holding that over
+/// the selection leaves it too faint to see.
+pub fn selection(palette: &Palette) -> Hsla {
     Hsla {
-        a: f32::from(low) / 1000.,
+        a: 0.35,
         ..palette.selection
     }
 }

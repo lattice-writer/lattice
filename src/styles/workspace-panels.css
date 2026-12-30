@@ -262,5 +262,5 @@ body.resizing-panels .resizable-drawer { transition: none; }
 .source-editor .cm-lx-selection-shape path { fill: var(--code-source-selection); }
 .source-editor .cm-editor.cm-focused .cm-lx-selection-shape path,
 .source-editor .cm-editor .cm-lx-selection-shape.cm-lx-selection-kept path { fill: var(--code-source-selection-focused); }
-/* Visual mode reads as the PDF does, at its full strength. */
+/* Visual mode stays at full strength without focus too, as the PDF does. */
 .source-editor .cm-editor.cm-latex-visual .cm-lx-selection-shape path { fill: var(--editor-selection-fill); }

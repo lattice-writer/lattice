@@ -256,58 +256,50 @@ fn weft_and_warp_keeps_the_lattice_palette() {
     }
 }
 
-// The ask: source selections take the other surfaces' blue, and every syntax
-// colour reads at 4.5:1 or better over it; where 35% cannot, the deepest share
-// that can.
+// Issue #2204: a source selection is seen at a glance, drawn as the PDF
+// draws its own (#3d7af2 at 35%), with every colour of the text still at 3:1
+// or better over it.
 #[test]
-fn a_source_selection_is_the_deepest_blue_that_keeps_every_theme_readable() {
+fn a_source_selection_is_the_pdfs_blue_in_every_code_theme() {
     for theme in CodeTheme::ALL {
         for appearance in [Appearance::Light, Appearance::Dark] {
             let palette = Palette::new(appearance, Tint::Graphite, Accent::Graphite);
             let code = CodePalette::new(theme, &palette);
             let syntax = &code.syntax;
-            let drawn = selection(theme, &palette);
+            let drawn = selection(&palette);
             assert_eq!(packed(Hsla { a: 1., ..drawn }.into()), 0x3d7af2);
-            let lowest = |alpha: f32| {
-                let tint = gpui::Rgba::from(drawn);
-                let ground = gpui::Rgba::from(code.ground);
-                let over = |above: f32, below: f32| above * alpha + below * (1. - alpha);
-                let mixed = packed(gpui::Rgba {
-                    r: over(tint.r, ground.r),
-                    g: over(tint.g, ground.g),
-                    b: over(tint.b, ground.b),
-                    a: 1.,
-                });
-                [
-                    code.ink,
-                    syntax.keyword,
-                    syntax.operator,
-                    syntax.function,
-                    syntax.type_,
-                    syntax.variable,
-                    syntax.variable_special,
-                    syntax.property,
-                    syntax.attribute,
-                    syntax.string,
-                    syntax.comment,
-                    syntax.comment_doc,
-                    syntax.number,
-                    syntax.constant,
-                    syntax.bracket,
-                    syntax.citation,
-                    syntax.reference,
-                ]
-                .iter()
-                .map(|ink| crate::accent_fit::contrast_ratio(packed((*ink).into()), mixed))
-                .fold(f64::MAX, f64::min)
-            };
-            let name = theme.label();
-            assert!(drawn.a > 0.04, "{name} {appearance:?} {}", drawn.a);
-            assert!(lowest(drawn.a) >= 4.5, "{name} {appearance:?}");
-            assert!(
-                drawn.a >= 0.35 || lowest(drawn.a + 0.01) < 4.5,
-                "{name} {appearance:?} could be deeper"
-            );
+            assert_eq!(drawn.a, 0.35);
+            let tint = gpui::Rgba::from(drawn);
+            let ground = gpui::Rgba::from(code.ground);
+            let over = |above: f32, below: f32| above * drawn.a + below * (1. - drawn.a);
+            let mixed = packed(gpui::Rgba {
+                r: over(tint.r, ground.r),
+                g: over(tint.g, ground.g),
+                b: over(tint.b, ground.b),
+                a: 1.,
+            });
+            for ink in [
+                code.ink,
+                syntax.keyword,
+                syntax.operator,
+                syntax.function,
+                syntax.type_,
+                syntax.variable,
+                syntax.variable_special,
+                syntax.property,
+                syntax.attribute,
+                syntax.string,
+                syntax.comment,
+                syntax.comment_doc,
+                syntax.number,
+                syntax.constant,
+                syntax.bracket,
+                syntax.citation,
+                syntax.reference,
+            ] {
+                let ratio = crate::accent_fit::contrast_ratio(packed(ink.into()), mixed);
+                assert!(ratio >= 3., "{} {appearance:?} {ratio}", theme.label());
+            }
         }
     }
 }

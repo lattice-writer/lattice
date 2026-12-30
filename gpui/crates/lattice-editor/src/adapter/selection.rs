@@ -123,10 +123,7 @@ impl LatticeEditor {
         };
         let em = f32::from(gutter_column::buffer_font(cx).1);
         let line_height = f32::from(frame.line_height);
-        let color = {
-            let lattice = cx.lattice();
-            editor_theme::selection(lattice.code_theme, &lattice.palette)
-        };
+        let color = editor_theme::selection(&cx.lattice().palette);
         let details = self
             .editor
             .update(cx, |editor, cx| editor.text_layout_details(window, cx));
