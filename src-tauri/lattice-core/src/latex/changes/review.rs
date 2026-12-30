@@ -6,7 +6,8 @@
 //! the older version and the files now as the newer, and it is built where
 //! review mode keeps its bases, `.research/review/build/`, so the paper's own
 //! PDF, its build files and its sources are never written. The newer folder
-//! is kept between builds, so latexmk reruns only what changed: the paper's
+//! is kept between builds, so latexmk reruns only what changed (after a build
+//! that did not finish, its outputs are discarded first): the paper's
 //! LaTeX is copied in, everything else (figures, styles, the bibliography's
 //! style) is linked, so a project's hundreds of megabytes of figures are not
 //! copied on every edit. The build's own outputs (`main-changes.*`) are never
