@@ -218,7 +218,7 @@ describe("pictures side by side", () => {
     expect(await written(onChange, 2)).toBe(rowOf(["a", 32], ["b", 32], ["c", 32]));
   });
 
-  // The captain on an embedded page: "我觉得缩放肯定是等比例缩放，不应该允许只进行横轴的缩放", in a row too.
+  // The ask for embedded pages: they are only ever scaled whole, never across alone, in a row too.
   it("scales the page beside a dragged bar with its share, and lets it fit itself on a double click", async () => {
     // jsdom lays nothing out: the page's share of the 400 px line.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(196);

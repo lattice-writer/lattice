@@ -5,9 +5,9 @@
  * in instead (LATT-574, item 6). A block that is one iframe resizes from its
  * edges, its new size goes into the source, and one undo takes the resize back,
  * as asked for embedded pages. A project page is fitted to its content and can
- * be placed left, center or right (LATT-1069). A side edge scales the whole page
- * up to the line: "拖动横轴的时候，应该是等比例往大放或者往小放"; one nobody has
- * resized follows the note's text size: "跟正文字号走，正文调大图也变大".
+ * be placed left, center or right (LATT-1069). As asked since, a side edge
+ * scales the whole page, height included, larger or smaller up to the line, and
+ * a page nobody has resized follows the note's text size.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */

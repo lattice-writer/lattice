@@ -59,7 +59,7 @@ describe("blocks side by side", () => {
     expect(screen.getAllByRole("separator", { name: "Resize the two beside this line" })).toHaveLength(1);
   });
 
-  // The captain on an embedded page: "我觉得缩放肯定是等比例缩放，不应该允许只进行横轴的缩放", in a column too.
+  // The ask for embedded pages: they are only ever scaled whole, never across alone, in a column too.
   it("scales the page in a column with it, both widths and the page's size one change", async () => {
     // jsdom lays nothing out: a page's line is its column, whose share of the row's 400 px the frame's variables say.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
