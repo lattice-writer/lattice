@@ -131,13 +131,12 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
-  // One decoration to a block: a second one's attributes would replace the first's. `pinned` is the note
-  // whose number stands beside the block; a block further along a note's passage takes the frame alone.
-  const framed = new Map<number, { to: number; comments: EditorComment[]; pinned?: EditorComment }>();
+  // One decoration to a block: a second one's attributes would replace the first's. `pinned` are the notes
+  // whose number stands beside the block; a block further along a note's passage takes its frame alone.
+  const framed = new Map<number, { to: number; pinned: EditorComment[]; passing: EditorComment[] }>();
   const frame = (block: { from: number; to: number }, comment: EditorComment, pinned: boolean) => {
-    const notes = framed.get(block.from) ?? { to: block.to, comments: [] };
-    notes.comments.push(comment);
-    if (pinned) notes.pinned ??= comment;
+    const notes = framed.get(block.from) ?? { to: block.to, pinned: [], passing: [] };
+    notes[pinned ? "pinned" : "passing"].push(comment);
     framed.set(block.from, notes);
   };
   for (const comment of inputs.comments) {
@@ -191,13 +190,15 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
-  for (const [from, { to, comments, pinned }] of framed) {
-    const first = pinned ?? comments[0]!;
+  for (const [from, { to, pinned, passing }] of framed) {
+    // The pin is known by its first id (chrome/annotation-margin.tsx): the note whose number it shows.
+    const comments = [...pinned, ...passing];
+    const first = comments[0]!;
     decorations.push(Decoration.node(from, to, {
       class: comments.some((comment) => comment.id === inputs.activeComment) ? "lx-md-comment-block is-active" : "lx-md-comment-block",
       // Not data-lx-comment: the pointer over the picture opens no card, its number does.
       "data-lx-comment-block": comments.map((comment) => comment.id).join(" "),
-      ...(pinned ? { "data-annotation-number": String(first.number) } : {}),
+      ...(pinned.length ? { "data-annotation-number": String(first.number) } : {}),
       "data-annotation-status": annotationStatus(first),
       style: commentMarkStyle(first),
     }));

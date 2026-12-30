@@ -2078,7 +2078,7 @@ the pointer on the block shows none, and a click on it does what it did without 
 zooms, a page takes the pointer). A selected block keeps the selection's blue. Text, tables, code and
 callouts are marked as before.
 A passage that runs into a display formula, or out of one, marks its words and frames the formula.
-Its number stands where the passage starts, beside the formula when it starts there, with nothing put between the blocks, and the composer opens under the formula.
+Its number stands where the passage starts, beside the formula when it starts there, with nothing put between the blocks, and the composer then opens under the formula.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:673`;
 `src/editor/markdown/engine/lattice-visual-review-marks.test.tsx:138 "keeps an annotation's card while the pointer crosses the gap from the passage to it, and closes it off that way"`.
 

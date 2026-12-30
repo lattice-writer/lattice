@@ -187,7 +187,7 @@ describe("a selected piece of a formula", () => {
     await waitFor(() => expect(document.querySelector(".lx-md-comment-block")?.querySelector(".katex") ?? null).not.toBeNull());
   });
 
-  // Adding a note moves no text (approved item 8): an empty anchor between two blocks would be a line of its own.
+  // Adding a note moves no text: an empty anchor between two blocks would be a line of its own.
   it.each([
     ["starts in a display formula", "+b\n$$\n\n后", 0],
     ["ends in a display formula", "前\n\n$$\na", 1],
@@ -197,6 +197,51 @@ describe("a selected piece of a formula", () => {
     await waitFor(() => expect(document.querySelector(".lx-md-comment-block")?.querySelector(".katex") ?? null).not.toBeNull());
     expect(document.querySelectorAll(".lx-md-annotation-anchor")).toHaveLength(anchors);
     expect(document.querySelectorAll(".ProseMirror :is([data-lx-comment-pin], [data-lx-comment-block][data-annotation-number])")).toHaveLength(1);
+  });
+
+  it("lists the note whose number it shows first on a formula two notes share", async () => {
+    const text = "前\n\n$$\na+b\n$$\n\n后";
+    const note = (id: string, number: number, quote: string) => ({ ...comment(text.indexOf(quote), quote), id, number });
+    await open({ text, editorComments: [note("passing", 1, "前\n\n$$\na"), note("own", 2, "+b")] });
+    await waitFor(() => expect(document.querySelector("[data-lx-comment-block]")).toHaveAttribute("data-lx-comment-block", "own passing"));
+    expect(document.querySelector("[data-lx-comment-block]")).toHaveAttribute("data-annotation-number", "2");
+  });
+
+  // The controls make way for a number beside the block (spec R-SRC-7); a frame alone has none.
+  it("keeps a block's controls by it when its frame carries no number", async () => {
+    const text = "前\n\n$$\na+b\n$$\n\n后";
+    const { editor } = await open({ text, editorComments: [{ ...comment(text.indexOf("前"), "前\n\n$$\na"), number: 1 }] });
+    await waitFor(() => expect(document.querySelector(".lx-md-comment-block")).not.toBeNull());
+    const blocks = [...editor.view.dom.querySelectorAll(":scope > p, :scope > .react-renderer")];
+    const spies = blocks.map((block, at) => vi.spyOn(block, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100 * at, 400, 40)));
+    fireEvent.mouseMove(blocks[1]!, { clientX: 150, clientY: 110 });
+    await waitFor(() => expect(document.querySelector(".lx-md-block-controls")).not.toBeNull());
+    expect(document.querySelector(".lx-md-block-controls")).not.toHaveAttribute("data-pinned");
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  // A passage from the text into a formula can be a whole long document: under its last block is off the window.
+  it.each([
+    ["starts in the formula", "under it", true],
+    ["ends in the formula", "by its first line", false],
+  ])("opens the composer for a passage that %s %s", async (name, _where, under) => {
+    const { inside, drag, editor } = await open({ text: "前\n\n$$\na+b\n$$\n\n后", onCreateComment: reported() });
+    act(() => editor.view.focus());
+    const block = editor.view.dom.querySelector(".lx-md-math-block")!.closest(".ProseMirror > *")!;
+    const spies = [
+      vi.spyOn(block, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 300, 400, 40)),
+      // A window with no size would flip the composer over whatever it stands under.
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(768),
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1024),
+    ];
+    if (name === "starts in the formula") drag(inside("b"), { pos: editor.state.doc.content.size - 1 });
+    else drag({ pos: 1 }, inside("a"));
+    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+    const composer = await screen.findByRole("dialog", { name: "Add comment" });
+    await waitFor(() => expect(composer.style.top).not.toBe(""));
+    // 346: the formula's box ends at 340, and the composer stands 6 under it.
+    expect(composer.style.top === "346px").toBe(under);
+    for (const spy of spies) spy.mockRestore();
   });
 
   it("can be dragged again after a deletion, and after its undo", async () => {

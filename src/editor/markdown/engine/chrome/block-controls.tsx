@@ -35,8 +35,8 @@ import { rowKind, targetAt, type Target } from "./block-targets";
 import { beginItemDrag, isItemDragging } from "./item-drag";
 import { drafting } from "../draft-lock";
 
-/** What puts a numbered pin beside a block: a note's passage in it, or its own frame. */
-const PINNED = "[data-lx-comment-pin], [data-lx-comment-block]";
+/** What puts a numbered pin beside a block: a note's passage in it, or a frame that carries the number. */
+const PINNED = "[data-lx-comment-pin], [data-lx-comment-block][data-annotation-number]";
 
 export const BlockMoveKeymap = Extension.create({
   name: "latticeBlockMoves",

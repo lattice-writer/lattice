@@ -277,10 +277,8 @@ function anchorDraft(editor: Editor, host: ChromeHost, draft: Draft | null) {
 function composerAnchor(editor: Editor): { box: DOMRect; placement: "bottom" | "bottom-start" } {
   const { selection, doc } = editor.state;
   const range = commentDraft(editor.state);
-  // A passage that ends in a display formula, or starts in one, has no line there: the composer opens under the formula.
-  const formula = range && [doc.resolve(range.to).nodeBefore, doc.nodeAt(range.from)]
-    .map((node, index) => node?.type.name === "latticeMathBlock" ? (index ? range.from : range.to - node.nodeSize) : null)
-    .find((pos) => pos != null);
+  // A passage that starts in a display formula has no first line: the composer opens under the formula.
+  const formula = range && doc.nodeAt(range.from)?.type.name === "latticeMathBlock" ? range.from : null;
   const at = (range && drawnBlock(doc, range.from, range.to)?.from) ?? formula ?? (selection instanceof NodeSelection ? selection.from : null);
   const element = at == null ? null : editor.view.nodeDOM(at);
   if (element instanceof Element) {
