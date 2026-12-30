@@ -115,7 +115,7 @@ export function LiteratureSettings() {
           the headings are what it scans by. */}
       {providers.map(({ id, name, url }) => (
         <SettingsGroup key={id} title={t(name)} data-setting={`literature-${id}`}>
-          <SettingsRow label={t`API key`} htmlFor={`literature-${id}`} description={!credentials ? t`Loading…` : id === "firecrawl" ? `${sourceLabel(id, credentials[id])} · ${t`Only for webpages Lattice cannot read itself`}` : sourceLabel(id, credentials[id])}>
+          <SettingsRow label={t`API key`} htmlFor={`literature-${id}`} description={!credentials ? t`Loading…` : id === "firecrawl" ? <><span>{sourceLabel(id, credentials[id])}</span> · <span>{t`Only for webpages Lattice cannot read itself`}</span></> : sourceLabel(id, credentials[id])}>
             <Button variant="ghost" size="compact" disabled={busy !== null} onClick={() => void run(id, () => openUrl(url))}>
               {t`Get API key`} <ExternalLink size={12} />
             </Button>

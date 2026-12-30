@@ -2,7 +2,7 @@
 
 use super::inline::{is_inline_content, is_plain_id};
 use super::text::{indent, paragraphs, summary_html};
-use super::{article, code, has_class, is_heading, named, regex, Converter};
+use super::{article, code, has_class, is_heading, math, named, regex, Converter};
 use ego_tree::{NodeId, NodeRef};
 use scraper::{ElementRef, Node};
 
@@ -87,6 +87,11 @@ impl Converter {
             if self.linked.contains(id) && !self.slugs.contains_key(id) && is_plain_id(id) {
                 out.push(format!("<a id=\"{id}\"></a>"));
             }
+        }
+        // A formula whose block is a `div` is still one formula.
+        if math::is_math(&element) {
+            self.flush(&mut vec![*element], out);
+            return;
         }
         let name = element.value().name();
         if has_class(&element, CAPTION) && name != "table" {

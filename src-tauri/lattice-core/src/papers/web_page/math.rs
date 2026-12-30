@@ -16,6 +16,8 @@ pub(super) fn is_math(e: &ElementRef) -> bool {
                 "MathJax_Display",
                 "MathJax_SVG",
                 "mwe-math-element",
+                // Substack keeps a formula as its TeX until a script draws it.
+                "latex-rendered",
             ],
         )
         || (e.value().name() == "img"
@@ -47,7 +49,7 @@ pub(super) struct Formula {
 }
 
 fn is_display(e: &ElementRef) -> bool {
-    has_class(e, &["katex-display", "MathJax_Display", "MJXc-display"])
+    has_class(e, &["katex-display", "MathJax_Display", "MJXc-display", "latex-rendered"])
         || e.attr("display").is_some_and(|d| d == "block" || d == "true")
         || (e.value().name() == "d-math" && e.attr("block").is_some())
         || e.attr("type").is_some_and(|t| t.contains("mode=display"))
@@ -87,6 +89,7 @@ pub(super) fn formula(e: ElementRef) -> Option<Formula> {
     })
     .or_else(|| (name == "d-math" && e.child_elements().next().is_none()).then(|| element_text(e)))
     .or_else(|| (name == "img").then(|| e.attr("alt").unwrap_or("").to_string()))
+    .or_else(|| has_class(&e, &["latex-rendered"]).then(|| element_text(e)))
     .or_else(|| (name == "math").then(|| mathml::from_tree(e)))
     .or_else(|| mathml_root().map(mathml::from_tree))
     .or_else(|| inside(&|x| x.attr("data-mml-node") == Some("math")).map(mathml::from_tree))

@@ -10,7 +10,10 @@ fn is_command(tex: &str) -> bool {
 
 /// One token as it is, anything longer in braces.
 fn group(tex: &str) -> String {
-    if tex.chars().count() == 1 || is_command(tex) {
+    // `^'` is a superscript of a superscript to KaTeX, which refuses it.
+    if !tex.is_empty() && tex.chars().all(|c| c == '\'') {
+        format!("{{{}}}", "\\prime".repeat(tex.len()))
+    } else if tex.chars().count() == 1 || is_command(tex) {
         tex.to_string()
     } else {
         format!("{{{tex}}}")
@@ -62,11 +65,12 @@ fn node_children(e: ElementRef) -> Vec<ElementRef> {
 
 fn accent(base: &str, mark: &str) -> Option<String> {
     let command = match mark.trim() {
-        "~" | "\\sim" | "˜" => "tilde",
-        "^" | "ˆ" => "hat",
-        "¯" | "‾" | "―" | "ˉ" | "\\bar" => "bar",
-        "\\to" | "→" | "⃗" => "vec",
-        "˙" => "dot",
+        "~" | "\\sim" | "˜" | "\u{303}" => "tilde",
+        "^" | "ˆ" | "\u{302}" => "hat",
+        "¯" | "‾" | "―" | "ˉ" | "\\bar" | "\u{304}" | "\u{305}" => "bar",
+        "\\to" | "→" | "\u{20d7}" => "vec",
+        "˙" | "\u{307}" => "dot",
+        "¨" | "\u{308}" => "ddot",
         "⏞" => "overbrace",
         _ => return None,
     };

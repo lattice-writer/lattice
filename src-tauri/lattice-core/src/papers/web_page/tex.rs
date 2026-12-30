@@ -1,6 +1,6 @@
 //! A formula's TeX as Markdown math, numbered as the page numbered it.
 
-use super::{regex, squash, Converter};
+use super::{config::balanced, regex, squash, Converter};
 
 impl Converter {
     pub(super) fn tex(&self, source: &str, display: bool) -> String {
@@ -18,7 +18,7 @@ impl Converter {
         let dropped = regex!(
             r"\\label\{[^}]*\}|\\require\{[^}]*\}|\\(?:up|left)root\{[^}]*\}|\\(?:begin|end)\{equation\*?\}"
         );
-        tex = dropped.replace_all(&tex, "").into_owned();
+        tex = braced_scripts(&dropped.replace_all(&tex, ""));
         // KaTeX lacks these two environments; its nearest ones lay out alike.
         for (from, to) in [
             ("multline*", "gathered"),
@@ -29,10 +29,13 @@ impl Converter {
             tex = tex.replace(&format!("{{{from}}}"), &format!("{{{to}}}"));
         }
         let tex = without_dollars(regex!(r"\n\s*\n").replace_all(tex.trim(), "\n").as_ref());
+        // Trimming the space of a closing `\ ` leaves a backslash with nothing to escape.
+        let slashes = tex.len() - tex.trim_end_matches('\\').len();
+        let tex = tex[..tex.len() - slashes % 2].trim_end();
         if display {
             format!("\u{1}$$\n{tex}\n$$\u{1}")
         } else {
-            format!("${}$", squash(&tex))
+            format!("${}$", squash(tex))
         }
     }
 
@@ -76,6 +79,29 @@ impl Converter {
             })
             .into_owned()
     }
+}
+
+/// MathJax draws `x_\tilde{y}`; KaTeX wants the whole subscript braced.
+fn braced_scripts(tex: &str) -> String {
+    let bare = regex!(
+        r"[_^]\s*(\\(?:tilde|hat|bar|vec|dot|ddot|check|widehat|widetilde|overline|mathbf|mathbb|mathcal|mathrm|boldsymbol|text)\s*)\{"
+    );
+    let mut out = String::new();
+    let mut copied = 0;
+    for found in bare.captures_iter(tex) {
+        let command = found.get(1).unwrap();
+        let brace = found.get(0).unwrap().end() - 1;
+        let Some(argument) = balanced(&tex[brace..]) else { continue };
+        if command.start() < copied {
+            continue;
+        }
+        let end = brace + argument.len();
+        out.push_str(&tex[copied..command.start()]);
+        out.push_str(&format!("{{{}}}", &tex[command.start()..end]));
+        copied = end;
+    }
+    out.push_str(&tex[copied..]);
+    out
 }
 
 /// A `$` left in the TeX would end the formula early and put the rest of it on

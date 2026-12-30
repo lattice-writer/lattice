@@ -65,7 +65,8 @@ impl Config {
             let source = script.attr("src").unwrap_or("").to_lowercase();
             let text = element_text(script);
             if ["mathjax", "auto-render", "distill"].iter().any(|name| source.contains(name))
-                || text.contains("MathJax")
+                // cnblogs turns its loader on with `cb_enable_mathjax`.
+                || text.to_ascii_lowercase().contains("mathjax")
                 || text.contains("renderMathInElement")
             {
                 config.on = true;

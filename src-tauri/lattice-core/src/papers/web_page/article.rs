@@ -227,7 +227,8 @@ pub(super) fn choose<'a>(document: &'a Html, url: &Url) -> Article<'a> {
         .child_elements()
         .find(|c| !dropped.contains(&c.id()) && weight(*c, &dropped) * 100 >= all * 85)
     {
-        if named(&child, &["p", "ul", "ol", "table", "pre", "blockquote"]) {
+        if named(&child, &["p", "ul", "ol", "table", "pre", "blockquote"]) || math::is_math(&child)
+        {
             break;
         }
         main = child;
