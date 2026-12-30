@@ -10,6 +10,10 @@ import type { EditorComment } from "../../comments/editor-comment-data";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
+// jsdom draws no diagram and pans none.
+vi.mock("pele", () => ({ render: vi.fn(() => ({ type: "flowchart", svg: "<svg viewBox=\"0 0 100 100\" />" })) }));
+vi.mock("@panzoom/panzoom", () => ({ default: () => ({ pan: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), reset: vi.fn(), destroy: vi.fn() }) }));
+
 type Props = VisualMarkdownEditorProps;
 
 /** Each block in the file's order, as it is written there. */
@@ -22,13 +26,18 @@ const BLOCKS = [
   "```mermaid\ngraph LR\n  loss --> fit\n```",
   "$$\nL = 1.65\n$$",
 ];
-const TEXT = [`- ${BLOCKS[0]}`, ...BLOCKS.slice(1), "Words after."].join("\n\n");
+// The first is in a list's second row: a list's first row takes the whole list.
+const TEXT = [`- First.\n\n- ${BLOCKS[0]}`, ...BLOCKS.slice(1), "Words after."].join("\n\n");
 
 const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
 
 const renderEditor = (given: Partial<Props>) => render(
   <LatticeVisualMarkdownEditor text={TEXT} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} {...given} />,
 );
+
+/** jsdom lays nothing out, and what the pointer is on is found by height: `element` gets a box of its own. */
+const layOut = (element: Element, top: number, height: number) =>
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(new DOMRect(100, top, 400, height));
 
 afterEach(() => {
   cleanup();
@@ -39,12 +48,12 @@ describe("a note on a whole block (R-SRC-5, R-SRC-7)", () => {
   it.each(BLOCKS.map((source, index) => [source, index] as const))("is first in the grip's menu and quotes %j", async (source, index) => {
     const onCreateComment = vi.fn<NonNullable<Props["onCreateComment"]>>((_from, _to, _body, report) => report(null));
     renderEditor({ onCreateComment });
-    const block = await waitFor(() => {
-      const element = surface().children[index];
-      expect(element).toBeDefined();
-      return element!;
-    });
-    fireEvent.mouseMove(block.querySelector("li") ?? block);
+    await waitFor(() => expect(surface().children).toHaveLength(BLOCKS.length + 1));
+    const blocks = [...surface().children];
+    blocks.forEach((element, at) => layOut(element, 100 * at, 40));
+    const rows = blocks[0]!.querySelectorAll("li");
+    rows.forEach((row, at) => layOut(row, 20 * at, 20));
+    fireEvent.mouseMove(index ? blocks[index]! : rows[1]!, { clientX: 150, clientY: index ? 100 * index + 10 : 30 });
     const grip = await waitFor(() => {
       const element = document.querySelector<HTMLElement>(".lx-md-block-control.is-grip");
       expect(element).not.toBeNull();
@@ -73,7 +82,10 @@ describe("a note on a whole block (R-SRC-5, R-SRC-7)", () => {
   it("frames each drawn block with its number in the margin, and leaves text its highlight", async () => {
     const notes = BLOCKS.map((source, index) => noteOn(source.startsWith("```") ? "loss --> fit" : source, index + 1));
     renderEditor({ editorComments: [...notes, noteOn("Words", BLOCKS.length + 1)] });
-    await waitFor(() => expect(document.querySelectorAll(".lx-md-margin-pin")).toHaveLength(BLOCKS.length + 1));
+    // With nothing laid out every block is on one line, where one pin answers for several notes.
+    const ids = [...notes.map((note) => note.id), `c${BLOCKS.length + 1}`];
+    await waitFor(() => expect([...document.querySelectorAll(".lx-md-margin-pin")]
+      .flatMap((pin) => pin.getAttribute("data-lx-comment-pin")!.split(" ")).sort()).toEqual(ids));
     const framed = [...surface().querySelectorAll("[data-lx-comment-block]")];
     expect(framed.map((element) => element.getAttribute("data-lx-comment-block"))).toEqual(notes.map((note) => note.id));
     // Only the number opens a framed block's card; the words keep their mark and their pin's anchor.
