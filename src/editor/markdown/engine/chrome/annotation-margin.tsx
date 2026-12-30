@@ -35,6 +35,8 @@ function measure(surface: HTMLElement, layer: HTMLElement): Pin[] {
     const edge = rtl ? box.right - parseFloat(padding.paddingRight || "0") : box.left + parseFloat(padding.paddingLeft || "0");
     const gap = anchor.closest("ul, ol") ? LIST_PIN_GAP : PIN_GAP;
     const { lxCommentBlock: block, lxCommentPin: passage, annotationNumber: number, annotationStatus: status } = anchor.dataset;
+    // A frame further along a passage: its number stands where the passage starts.
+    if (!number) continue;
     const line = block ? drawnBox(anchor).getBoundingClientRect() : anchor.getBoundingClientRect();
     const top = Math.round(line.top + (block ? BLOCK_PIN_CENTER : line.height / 2) - origin.top);
     const left = Math.round(edge + (rtl ? gap : -gap) - origin.left);

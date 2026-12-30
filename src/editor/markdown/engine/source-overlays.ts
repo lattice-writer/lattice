@@ -102,6 +102,15 @@ export const commentCardId = (id: string) => `lx-md-comment-card-${id}`;
 
 export const commentDraft = (state: Parameters<typeof sourceOverlaysKey.getState>[0]) => sourceOverlaysKey.getState(state)?.draft ?? null;
 
+/** The display formulas a passage over `from`–`to` takes in. */
+function displayFormulas(doc: PmNode, from: number, to: number): { from: number; to: number }[] {
+  const found: { from: number; to: number }[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === "latticeMathBlock") found.push({ from: pos, to: pos + node.nodeSize });
+  });
+  return found;
+}
+
 /** Every overlay the inputs ask for, placed by `map` in `doc`. */
 export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: OverlayInputs): DecorationSet {
   if (!map) return DecorationSet.empty;
@@ -122,8 +131,15 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
-  // One decoration to a block: a second one's attributes would replace the first's.
-  const framed = new Map<number, { to: number; comments: EditorComment[] }>();
+  // One decoration to a block: a second one's attributes would replace the first's. `pinned` is the note
+  // whose number stands beside the block; a block further along a note's passage takes the frame alone.
+  const framed = new Map<number, { to: number; comments: EditorComment[]; pinned?: EditorComment }>();
+  const frame = (block: { from: number; to: number }, comment: EditorComment, pinned: boolean) => {
+    const notes = framed.get(block.from) ?? { to: block.to, comments: [] };
+    notes.comments.push(comment);
+    if (pinned) notes.pinned ??= comment;
+    framed.set(block.from, notes);
+  };
   for (const comment of inputs.comments) {
     if (comment.resolved) continue;
     const anchor = resolveCommentAnchor(map.text, comment);
@@ -143,25 +159,30 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
     const status = number > 0 ? annotationStatus(comment) : null;
     const block = status ? drawnBlock(doc, from, to) : null;
     if (block) {
-      const notes = framed.get(block.from) ?? { to: block.to, comments: [] };
-      notes.comments.push(comment);
-      framed.set(block.from, notes);
+      frame(block, comment, true);
       continue;
     }
     const classes = ["lx-md-comment"];
     if (status) classes.push("is-annotation");
     if (comment.id === inputs.activeComment) classes.push("is-active");
-    const formula = formulaAt(from);
-    const paint = formula && !formula.isInline && to === from + formula.nodeSize ? Decoration.node : Decoration.inline;
-    decorations.push(paint(from, to, {
+    const attributes = {
       class: classes.join(" "),
       "data-lx-comment": comment.id,
       // ProseMirror writes an attribute set to undefined as the word "undefined".
       ...(status ? { "data-annotation-status": status } : {}),
       "aria-describedby": commentCardId(comment.id),
       style: commentMarkStyle(comment),
-    }, { inclusiveStart: false, inclusiveEnd: false }));
-    if (status) {
+    };
+    // A display formula has no text for an inline mark to color, so it is marked as a block.
+    const formulas = displayFormulas(doc, from, to);
+    for (const formula of formulas) {
+      if (status) frame(formula, comment, formula.from === from);
+      else decorations.push(Decoration.node(formula.from, formula.to, attributes));
+    }
+    if (formulas[0]?.from === from && formulas[0].to === to) continue;
+    decorations.push(Decoration.inline(from, to, attributes, { inclusiveStart: false, inclusiveEnd: false }));
+    // An anchor before a display formula would be a line of its own: the formula's frame takes the number.
+    if (status && formulas[0]?.from !== from) {
       decorations.push(Decoration.widget(from, () => pinAnchor(comment.id, number, status), {
         // Before the passage, outside its highlight.
         side: -1,
@@ -170,13 +191,13 @@ export function buildOverlays(doc: PmNode, map: SourceMap | null, inputs: Overla
       }));
     }
   }
-  for (const [from, { to, comments }] of framed) {
-    const first = comments[0]!;
+  for (const [from, { to, comments, pinned }] of framed) {
+    const first = pinned ?? comments[0]!;
     decorations.push(Decoration.node(from, to, {
       class: comments.some((comment) => comment.id === inputs.activeComment) ? "lx-md-comment-block is-active" : "lx-md-comment-block",
       // Not data-lx-comment: the pointer over the picture opens no card, its number does.
       "data-lx-comment-block": comments.map((comment) => comment.id).join(" "),
-      "data-annotation-number": String(first.number),
+      ...(pinned ? { "data-annotation-number": String(first.number) } : {}),
       "data-annotation-status": annotationStatus(first),
       style: commentMarkStyle(first),
     }));

@@ -187,6 +187,18 @@ describe("a selected piece of a formula", () => {
     await waitFor(() => expect(document.querySelector(".lx-md-comment-block")?.querySelector(".katex") ?? null).not.toBeNull());
   });
 
+  // Adding a note moves no text (approved item 8): an empty anchor between two blocks would be a line of its own.
+  it.each([
+    ["starts in a display formula", "+b\n$$\n\n后", 0],
+    ["ends in a display formula", "前\n\n$$\na", 1],
+  ])("frames the formula of a numbered note that %s, under one number", async (_name, quote, anchors) => {
+    const text = "前\n\n$$\na+b\n$$\n\n后 c+d";
+    await open({ text, editorComments: [{ ...comment(text.indexOf(quote), quote), number: 1 }] });
+    await waitFor(() => expect(document.querySelector(".lx-md-comment-block")?.querySelector(".katex") ?? null).not.toBeNull());
+    expect(document.querySelectorAll(".lx-md-annotation-anchor")).toHaveLength(anchors);
+    expect(document.querySelectorAll(".ProseMirror :is([data-lx-comment-pin], [data-lx-comment-block][data-annotation-number])")).toHaveLength(1);
+  });
+
   it("can be dragged again after a deletion, and after its undo", async () => {
     const { select, press, clipboard, replace, changes } = await open();
     select("−", "0");
@@ -332,6 +344,8 @@ describe("a selected piece of a formula", () => {
   it.each([
     ["a display formula in a list, before one spelled as it was", "- 项\n\n  $$\n  abc\n  $$\n\n- 又\n\n  $$\n  abc\n  $$\n"],
     ["a display formula in a quote", "> $$\n> abc\n> $$\n"],
+    // With no words beside it to place the note by, the formula's own lines have to be found.
+    ["an inline formula over two lines of a quote", "> $a\n> bc$\n"],
     ["a formula a digit follows, which the file writes with \\( \\), before one spelled $ab$", "值 \\(abc\\)3 与 $ab$ 了\n"],
   ])("is found for a comment after a deletion in %s", async (_name, text) => {
     const onCreateComment = reported();
