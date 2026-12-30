@@ -347,8 +347,10 @@ function alignContent(node: PmNode, source: string): Segment[] {
       }
       if (child.isLeaf || child.isAtom) {
         const piece = leafSource(child);
-        // A block's lines carry their container's prefix in the file, not in its own source.
-        if (piece != null && child.isBlock) {
+        if (piece == null) return;
+        // A block's lines, and an inline formula's, carry their container's prefix in the file, not in their
+        // own source. Matching a formula whole first could skip on to a later one written without it.
+        if (child.isBlock || (child.type.name === "latticeMath" && piece.includes("\n"))) {
           let from = -1;
           let to = cursor;
           for (const line of piece.trimEnd().split("\n").map((each) => each.trim())) {
@@ -359,7 +361,7 @@ function alignContent(node: PmNode, source: string): Segment[] {
           }
           segments.push({ pmFrom: pos, pmTo: pos + child.nodeSize, from, to, exact: false });
           cursor = to;
-        } else if (piece != null) find(piece, pos, pos + child.nodeSize, false);
+        } else find(piece, pos, pos + child.nodeSize, false);
         return;
       }
       // A nested block: its own syntax comes first.
@@ -518,9 +520,10 @@ function referenceAt(source: string, at: number): { value: string; end: number }
 /** The Markdown an inline atom was written as, when the engine knows it. */
 function leafSource(node: PmNode): string | null {
   const attrs = node.attrs as Record<string, unknown>;
-  // An inline formula's authored source outlives a change to its TeX, until the file is read again: find
-  // what the writer wrote instead. TeX of several lines keeps the source, which has the file's line prefixes.
-  if (node.type.name === "latticeMath" && !String(attrs.tex).includes("\n")) return formulaSource(attrs, String(attrs.tex)) ?? `$${String(attrs.tex)}$`;
+  // A formula's authored source outlives a change to its TeX, until the file is read again: find what the
+  // writer wrote instead.
+  if (node.type.name === "latticeMath") return formulaSource(attrs, String(attrs.tex)) ?? `$${String(attrs.tex)}$`;
+  if (node.type.name === "latticeMathBlock") return formulaSource(attrs, String(attrs.tex)) ?? `$$\n${String(attrs.tex)}\n$$`;
   if (typeof attrs.source === "string" && attrs.source) return attrs.source;
   switch (node.type.name) {
     case "latticeSoftBreak":
@@ -528,8 +531,6 @@ function leafSource(node: PmNode): string | null {
     case "hardBreak":
       if (typeof attrs.markup === "string" && attrs.markup.startsWith("<")) return attrs.markup;
       return typeof attrs.markup === "string" && attrs.markup.includes("\\") ? "\\\n" : "\n";
-    case "latticeMath":
-      return `$${String(attrs.tex ?? "")}$`;
     case "latticeWikiLink":
       return `[[${String(attrs.target ?? "")}]]`;
     case "latticeFootnoteReference":

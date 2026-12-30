@@ -321,6 +321,24 @@ describe("a selected piece of a formula", () => {
     expect(onCreateComment).toHaveBeenCalledWith(4, 5, "why", expect.any(Function), undefined);
   });
 
+  // Inside a list or a quote the file starts each of the formula's lines with its marks.
+  it.each([
+    ["a display formula in a list, before one spelled as it was", "- 项\n\n  $$\n  abc\n  $$\n\n- 又\n\n  $$\n  abc\n  $$\n"],
+    ["a display formula in a quote", "> $$\n> abc\n> $$\n"],
+    ["an inline formula written over two lines of a quote", "> 值 $a\n> bc$ 了\n"],
+  ])("is found for a comment after a deletion in %s", async (_name, text) => {
+    const onCreateComment = reported();
+    const { editor, select, press, changes } = await open({ text, onCreateComment });
+    act(() => editor.view.focus());
+    select("c", "c");
+    press("Backspace");
+    await waitFor(() => expect(changes).toHaveLength(1));
+    select("b", "b");
+    await commentOnSelection();
+    const from = changes[0]!.indexOf("b");
+    expect(onCreateComment).toHaveBeenCalledWith(from, from + 1, "why", expect.any(Function), undefined);
+  });
+
   it("leaves the anchor of a note on a display formula out of the flow", async () => {
     await open({ text: "前\n\n$$\na+b\n$$\n\n后 c+d", editorComments: [{ ...comment(6, "a+b"), number: 1 }] });
     await waitFor(() => expect(document.querySelector(".lx-md-annotation-anchor")).toHaveClass("is-between-blocks"));
