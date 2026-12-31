@@ -518,7 +518,7 @@ mod tests {
         );
         assert!(matches!(
             edit,
-            Some(Message::Reply(Reply::Edit(EditResult { source_revision: 2, ref outcome, ref routed })))
+            Some(Message::Reply(Reply::Edit(EditResult { source_revision: 2, ref outcome, ref routed, .. })))
                 if outcome.removed == [4] && routed == "fast"
         ));
         let layout = parse(
