@@ -35,8 +35,24 @@
       "zh": ".bib 列表的宽度随面板，长标题会截断，引用键对齐。(#2229, #2231)"
     },
     {
-      "en": "Pasting a figure that brings preamble lines, on Windows and Linux. Lattice shows the lines and asks before adding setting lines, Cancel now cancels the whole paste, and a figure changed on disk shows the setting lines you are missing. (#2230, #2232, #2239)",
-      "zh": "粘贴带导言行的图（Windows 和 Linux）。加设置行之前会先列出来问你，取消会取消整个粘贴，图在磁盘上改了以后会列出还缺的设置行。(#2230, #2232, #2239)"
+      "en": "Pasting a figure that brings preamble lines. The Mac app now adds them too. Lattice shows any setting lines and asks before adding them, and Cancel cancels the whole paste. On Windows and Linux, a figure changed on disk also shows the setting lines you are missing. (#2230, #2232, #2239, #2245)",
+      "zh": "粘贴带导言行的图。Mac 版现在也会把这些行加进导言区。有设置行时先列出来问你，取消会取消整个粘贴。在 Windows 和 Linux 上，图在磁盘上改了以后还会列出缺的设置行。(#2230, #2232, #2239, #2245)"
+    },
+    {
+      "en": "Editing indented Markdown keeps its shape. Code blocks keep their indentation, and a list indented at the start of a file keeps its nesting. Thanks to @qianruiy for the code block fix. (#2234, #2250)",
+      "zh": "改缩进的 Markdown 不会走样。代码块保留缩进，文件开头缩进的列表保留层级。代码块的修复感谢 @qianruiy。(#2234, #2250)"
+    },
+    {
+      "en": "Undo in Markdown keeps your selected block, so the next shortcut acts on the block you meant. Thanks to @qianruiy. (#2235)",
+      "zh": "在 Markdown 里撤销后，选中的块还在原处，下一个快捷键作用在你要的那一块上。感谢 @qianruiy。(#2235)"
+    },
+    {
+      "en": "Checklists keep nested rows and your selection when you move, delete or paste rows. Thanks to @qianruiy. (#2237)",
+      "zh": "清单里移动、删除或粘贴行时，嵌套的行和选区保持不变。感谢 @qianruiy。(#2237)"
+    },
+    {
+      "en": "Python parameter help stays on the right call when strings or comments hold brackets or commas. Thanks to @qianruiy. (#2236)",
+      "zh": "Python 的参数提示：字符串或注释里有括号、逗号时，仍停在正确的调用上。感谢 @qianruiy。(#2236)"
     },
     {
       "en": "Smallest text in Chinese is now 12px. (#2243)",
