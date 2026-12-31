@@ -84,29 +84,27 @@ const EPS: &str =
 const WITH_EPS: &str =
     "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\\includegraphics{fig.eps}\\end{document}";
 
-/// TeX Live's restricted shell starts `cmd` by name to convert an EPS figure;
-/// MiKTeX's does not, so the last assertion holds on TeX Live only.
+// What the draft passes would start by name differs between TeX distributions
+// (TeX Live's starts `cmd` for an EPS figure, MiKTeX's nothing), so this asks
+// whether they started at all.
 #[test]
-#[ignore = "requires TeX Live with latexmk, pdfLaTeX, BibTeX and epstopdf"]
-fn the_draft_passes_of_a_cold_build_run_no_program_from_the_project() {
+#[ignore = "requires latexmk, pdfLaTeX and BibTeX"]
+fn a_cold_build_is_refused_before_its_draft_passes() {
     let root = TempDir::new("latex-project-prewarm");
     project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
-    root.write("main.tex", WITH_EPS);
-    root.write("fig.eps", EPS);
+    root.write("main.tex", "\\documentclass{article}\\begin{document}Hello\\end{document}");
     // Enough graphics for the draft passes to be worth running.
     fs::File::create(root.join("large.png")).unwrap().set_len(9 * 1024 * 1024).unwrap();
-    stand_in(&root, "cmd.exe");
+    root.write("cmd.exe", "");
 
     let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
     let built = build(&root, false, false, &active, None, &steps, AuxFiles::Beside);
-    assert!(!root.join("ran.txt").exists());
     assert!(built.unwrap_err().contains("cmd.exe"));
-    commands::command("pdflatex")
-        .current_dir(&*root)
-        .args(["-draftmode", "-interaction=nonstopmode", "-shell-restricted", "main.tex"])
-        .output()
-        .unwrap();
-    assert!(root.join("ran.txt").exists());
+    assert_eq!(steps.take(), []);
+    // Without the program this project does get them.
+    fs::remove_file(root.join("cmd.exe")).unwrap();
+    let built = build(&root, false, false, &active, None, &steps, AuxFiles::Beside).unwrap();
+    assert!(built.steps.iter().any(|step| step.draft));
 }
 
 /// XeTeX's PDF driver starts Ghostscript by name for an EPS figure, as
