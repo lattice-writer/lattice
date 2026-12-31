@@ -423,6 +423,7 @@ impl BibEditor {
         let rule_inset = if narrow { 12. } else { 12. + YEAR_COLUMN + 12. };
         div()
             .id(("bib-row", index))
+            .w_full()
             .relative()
             .flex()
             .items_center()
