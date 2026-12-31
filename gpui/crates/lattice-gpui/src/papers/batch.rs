@@ -97,17 +97,21 @@ struct ZoteroOutcome {
 type Annotations = std::collections::HashMap<String, Vec<lattice_core::zotero::ZoteroAnnotation>>;
 
 fn bring_from_zotero<'a>(
-    permit: &Permit,
-    root: &std::path::Path,
+    run: &Run,
     key: &str,
     extras: &ZoteroExtras,
     // Whether the paper came without text of its own, or `None` when the
     // batch saves no text at all.
     fresh_without_text: Option<bool>,
     annotations: impl Fn() -> Result<&'a Annotations, String>,
-    labels: &super::zotero::notes::Labels,
-    words: &ZoteroWords,
 ) -> ZoteroOutcome {
+    let Run {
+        permit,
+        root,
+        labels,
+        words,
+        ..
+    } = run;
     let paper_of = || {
         core_papers::list_papers(root).ok().and_then(|papers| {
             papers.into_iter().find(|paper| {
@@ -300,14 +304,11 @@ fn import_one(
             .map_err(Clone::clone)
     };
     let outcome = bring_from_zotero(
-        &run.permit,
-        &run.root,
+        run,
         &key,
         extras,
         (run.full_text == FullText::Save).then_some(fresh_without_text),
         annotations,
-        &run.labels,
-        &run.words,
     );
     if let Some(attached) = outcome.attached {
         imported.fetch_error = attached.err();

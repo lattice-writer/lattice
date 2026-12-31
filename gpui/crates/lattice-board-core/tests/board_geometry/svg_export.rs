@@ -6,6 +6,9 @@
 
 //! SVG export checks over the fixture scene.
 
+// A test writes its own scratch files, not a project's.
+#![allow(clippy::disallowed_methods)]
+
 use super::*;
 
 const FIXTURE: &str = include_str!("../fixtures/board/all-elements.excalidraw");
