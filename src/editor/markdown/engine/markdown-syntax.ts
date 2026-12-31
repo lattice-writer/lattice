@@ -18,7 +18,7 @@ import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
 import { UPPERCASE_CHECK, writeListItem } from "./list-item-syntax";
 import { besideDelimiters, prepareSafeTree } from "./delimiter-runs";
-import { writeStrikethrough } from "./strikethrough-syntax";
+import { writeRun } from "./attention-syntax";
 
 export { UPPERCASE_CHECK };
 
@@ -264,13 +264,13 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
         : pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
       return besideDelimiters(written, node as Text, parent);
     },
-    emphasis: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
-      state, "emphasis", styleOf(node)?.marker as Options["emphasis"], () => stock.emphasis!(node, parent, state, info),
+    emphasis: (node, _parent, state, info) => keepNeighbours(state, literal, writeRun(
+      node as Parents, state, info, "emphasis", styleOf(node)?.marker || "*",
     )),
-    strong: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
-      state, "strong", styleOf(node)?.marker?.charAt(0) as Options["strong"], () => stock.strong!(node, parent, state, info),
+    strong: (node, _parent, state, info) => keepNeighbours(state, literal, writeRun(
+      node as Parents, state, info, "strong", (styleOf(node)?.marker?.charAt(0) || "*").repeat(2),
     )),
-    delete: (node, _parent, state, info) => writeStrikethrough(node as Parents, state, info, literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
+    delete: (node, _parent, state, info) => writeRun(node as Parents, state, info, "strikethrough", literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
     listItem(node, parent, state, info) {
       return writeListItem(stock.listItem!(node, parent, state, info), node as ListItem, styleOf(node));
     },

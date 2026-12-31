@@ -6,7 +6,7 @@
  * never make one run, and `_` only needs no letter on its outer side.
  */
 import type { Nodes, Parents, Root, Text } from "mdast";
-import { besideStrikethrough, reference, side } from "./strikethrough-syntax";
+import { besideRuns, reference, side } from "./attention-syntax";
 
 type Attention = Extract<Nodes, { type: "strong" | "emphasis" }>;
 type Marked = { data?: { lattice?: { marker?: string } } };
@@ -87,7 +87,7 @@ export function prepareSafeTree(tree: Root) {
 
 /** `written`, the text of `node`, with the letters its neighbouring delimiters need as references. */
 export function besideDelimiters(written: string, node: Text, parent: Parents | undefined): string {
-  const characters = Array.from(besideStrikethrough(written, node, parent));
+  const characters = Array.from(besideRuns(written, node, parent));
   // One letter may stand between two underscores, and is referenced once.
   const marked = new Set<number>();
   if (heads.has(node)) marked.add(0);

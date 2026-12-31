@@ -123,10 +123,10 @@ function formatted(paragraph: PmNode): string[] {
 }
 
 /**
- * Letters of both scripts, the punctuation of both, a symbol and a space. An
- * emoji outside the BMP is a known gap: the parser reads its halves as letters.
+ * Letters of both scripts, the punctuation of both, symbols and a space, with a
+ * letter and two emoji outside the BMP, which are two code units each.
  */
-const character = fc.constantFrom("a", "Z", "7", "好", "后", ".", ",", "!", "?", ":", ";", ")", "(", "\"", "'", "。", "，", "！", "？", "：", "（", "）", "「", "」", "…", "—", "✅", " ");
+const character = fc.constantFrom("a", "Z", "7", "好", "后", "𠮷", ".", ",", "!", "?", ":", ";", ")", "(", "\"", "'", "。", "，", "！", "？", "：", "（", "）", "「", "」", "…", "—", "✅", "😀", "👍", " ");
 const run = fc.record({
   text: fc.array(character, { minLength: 1, maxLength: 4 }).map((characters) => characters.join("")),
   formats: fc.subarray([...FORMATS]),
@@ -186,6 +186,11 @@ describe("cases the random documents found", () => {
     ["bold italic closing in two steps", [marked("「a「", "italic"), marked("。", "bold"), marked("」", "bold", "italic")], "_「a「_**。_」_**\n"],
     ["a letter between two italic runs inside bold", [marked("，", "bold", "italic"), marked("Z", "bold"), marked("…", "bold", "italic")], "**_，_&#x5A;_…_**\n"],
     ["a backslash before the referenced letter", [marked("a\\x"), marked("…", "italic"), marked("c", "bold")], "a\\\\&#x78;_…_**c**\n"],
+    ["an emoji alone in bold between letters", [marked("x"), marked("😀", "bold"), marked("y")], "&#x78;**😀**&#x79;\n"],
+    ["italic ending in an emoji before a letter", [marked("a😀", "italic"), marked("b")], "*a😀*&#x62;\n"],
+    ["italic starting with an emoji after a letter", [marked("a"), marked("😀b", "italic")], "&#x61;*😀b*\n"],
+    ["underscore italic of an emoji beside bold", [marked("x"), marked("😀", "italic"), marked("c", "bold")], "&#x78;_😀_**c**\n"],
+    ["a Han character outside the BMP before bold punctuation", [marked("𠮷"), marked("。", "bold")], "&#x20BB7;**。**\n"],
   ])("keeps bold and italic: %s", (_name, content, written) => {
     const { doc, baseline } = open("x\n");
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
