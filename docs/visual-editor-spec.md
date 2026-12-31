@@ -132,7 +132,9 @@ last accepted text, with their source bytes and gaps.
 - The gap between two untouched neighbors is kept. A gap next to changed
   content keeps its authored bytes only when it already holds a blank line;
   otherwise it becomes one blank line, so a rewritten block never merges into
-  its neighbor.
+  its neighbor. Beside a code fence a single line break is kept too.
+  A rewritten block of more than one line drops the indent that stood before
+  its first line, which would otherwise shift that line alone.
 - Runs of changed nodes are serialized in *literal* style: recorded markers
   and fences, unchanged text runs from their authored spelling, and new text
   unescaped. The result is re-parsed and compared with what the editor shows,

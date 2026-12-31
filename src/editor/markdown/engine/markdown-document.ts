@@ -477,8 +477,10 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
       const head = run.parsed.entries[0]!;
       const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
-      // A rewritten fence already includes its first-line indentation.
-      head.gapBefore = head.node.attrs.fence ? blankLines(gap) : gap;
+      // A rewritten fence carries its own indent, and every other rewritten block
+      // is flush left: the old indent on the first line alone would take a
+      // list's later lines out of their item.
+      head.gapBefore = head.node.attrs.fence || head.source.includes("\n") ? blankLines(gap) : gap;
       if (!first) seams.push({ at: entries.length, children: [lastBaseChild] });
       entries.push(...run.parsed.entries);
       for (const label of run.parsed.labels.links) labels.links.add(label);
