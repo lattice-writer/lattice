@@ -16,7 +16,7 @@ import { unified, type Processor } from "unified";
 import { autolinkLiteralSpans } from "./autolink-literal";
 import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
-import { writeStrikethrough } from "./strikethrough-syntax";
+import { besideStrikethrough, writeStrikethrough } from "./strikethrough-syntax";
 
 /** Style the parser recorded for one node, carried on `node.data.lattice` through serialization. */
 /** The uppercase task box, `[X]`, recorded so an item is written back as typed (R-FMT-14). */
@@ -256,10 +256,11 @@ function keepNeighbours(state: State, literal: boolean, written: string): string
 function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Record<string, Handle> {
   const literal = mode === "literal";
   const handlers: Record<string, Handle> = {
-    text(node, _parent, state, info) {
+    text(node, parent, state, info) {
       const pieces = styleOf(node)?.pieces;
-      if (!literal) return safeText((node as Text).value, state, info);
-      return pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
+      const written = !literal ? safeText((node as Text).value, state, info)
+        : pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
+      return besideStrikethrough(written, node as Text, parent);
     },
     emphasis: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "emphasis", styleOf(node)?.marker as Options["emphasis"], () => stock.emphasis!(node, parent, state, info),

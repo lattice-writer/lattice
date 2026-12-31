@@ -20,6 +20,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { RootContent } from "mdast";
+import { detailsRange } from "./html-details";
 import { htmlImage } from "./html-image";
 
 /** Elements with no closing tag; they never open a nesting level. */
@@ -86,6 +87,24 @@ export function svgParagraph(node: RootContent, source: string): boolean {
 }
 
 /**
+ * Whether `children[index]` opens a `<details>` whose body is pictures alone. A
+ * picture stays Markdown's to edit, so such a fold is not one HTML block even
+ * when resizing has written every picture as `<img>`. Any other HTML in the
+ * body keeps the element whole, where the sanitizer draws it.
+ */
+function pictureFold(children: readonly RootContent[], index: number, source: string): boolean {
+  const fold = detailsRange(children, index, source);
+  if (!fold) return false;
+  const bodyEnd = fold.to - fold.closeTag.length;
+  // By the fold's own edges: a closing tag on the picture's next line is in the same HTML block.
+  const bodies = children.slice(index, fold.last + 1).map((node, position) => source.slice(
+    node.position!.start.offset! + (position ? 0 : fold.openTag.length),
+    Math.min(node.position!.end.offset!, bodyEnd),
+  ).replace(/(?:\r?\n[ \t>]*)+$/, "").trim()).filter(Boolean);
+  return bodies.length > 0 && bodies.every((body) => htmlImage(body));
+}
+
+/**
  * The HTML element opened by `children[index]` (an HTML block) and closed by a
  * later sibling, with only HTML between: the index of the sibling that closes
  * it and where that sibling ends. Null when the block closes itself, the
@@ -97,14 +116,11 @@ export function htmlElementRange(children: readonly RootContent[], index: number
   const name = openingElement(sliceOf(first, source));
   if (!name) return null;
   let { depth, closedAt } = trackDepth(sliceOf(first, source), name, 0);
-  if (closedAt != null) return null;
+  if (closedAt != null || (name === "details" && pictureFold(children, index, source))) return null;
   for (let last = index + 1; last < children.length && last <= index + MAX_SPAN; last += 1) {
     const sibling = children[last]!;
     if (sibling.type !== "html" && !htmlParagraph(sibling, source)) return null;
     const text = sliceOf(sibling, source);
-    // A picture is Markdown's to edit: a `<details>` holding one stays a fold (html-details.ts). Resizing
-    // writes an image as `<img>`, which would otherwise turn a fold of pictures into one HTML block.
-    if (name === "details" && htmlImage(text)) return null;
     ({ depth, closedAt } = trackDepth(text, name, depth));
     if (closedAt == null) continue;
     return text.slice(closedAt).trim() ? null : { last, to: sibling.position!.end.offset! };

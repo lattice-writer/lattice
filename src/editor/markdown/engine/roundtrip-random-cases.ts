@@ -114,14 +114,20 @@ export const edit: fc.Arbitrary<Edit> = fc.record({
   pick: fc.nat(10_000),
 });
 
-export type Edited = { doc: PmNode; /** The top-level block the edit fell in. */ top: number; /** It fell in a table cell. */ inTable: boolean };
+export type Edited = {
+  doc: PmNode;
+  /** The top-level block the edit fell in. */
+  top: number;
+  /** The blocks it fell in on the way down from there, outermost first. */
+  path: number[];
+};
 
 /** The edited document, or null where `doc` has nothing to take the edit. */
 export function applyEdit(doc: PmNode, { kind, at, pick }: Edit): Edited | null {
   if (kind === "drop") {
     if (doc.childCount < 2) return null;
     const top = at % doc.childCount;
-    return { doc: doc.copy(Fragment.from(doc.children.filter((_, index) => index !== top))), top, inTable: false };
+    return { doc: doc.copy(Fragment.from(doc.children.filter((_, index) => index !== top))), top, path: [] };
   }
   const spots: { pos: number; node: PmNode; top: number }[] = [];
   doc.descendants((node, pos) => {
@@ -132,8 +138,8 @@ export function applyEdit(doc: PmNode, { kind, at, pick }: Edit): Edited | null 
   if (!spot) return null;
   const { pos, node, top } = spot;
   const resolved = doc.resolve(pos);
-  const inTable = Array.from({ length: resolved.depth }, (_, depth) => resolved.node(depth + 1).type.name).includes("table");
-  const replace = (from: number, to: number, content: Fragment) => ({ doc: doc.replace(from, to, new Slice(content, 0, 0)), top, inTable });
+  const path = Array.from({ length: resolved.depth }, (_, depth) => resolved.index(depth + 1));
+  const replace = (from: number, to: number, content: Fragment) => ({ doc: doc.replace(from, to, new Slice(content, 0, 0)), top, path });
   if (kind === "width") return replace(pos, pos + 1, Fragment.from(node.type.create({ ...node.attrs, width: WIDTH }, null, node.marks)));
   const start = pos + 1;
   const size = node.content.size;

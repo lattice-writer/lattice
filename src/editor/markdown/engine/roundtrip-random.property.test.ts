@@ -1,7 +1,7 @@
 /**
  * Saving a file the visual editor changed, then opening it again, shows what
  * the editor showed, and the blocks the edit did not touch keep their bytes
- * (spec R-RT-1), over random files and random edits.
+ * (spec R-RT-2), over random files and random edits.
  *
  * A failure prints fast-check's seed and the shortest failing case. For a wide
  * search, set LATTICE_ROUNDTRIP_RUNS and LATTICE_ROUNDTRIP_SEED.
@@ -9,6 +9,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
+import { Transform } from "@tiptap/pm/transform";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
@@ -25,41 +26,74 @@ function open(text: string): OpenedMarkdown {
   return opened;
 }
 
+/** The containers a generated file holds blocks in: the opening tag, the body, the closing tag. */
+const CONTAINER = /^(<details>\n<summary>More<\/summary>|<Callout type="note">)\n\n([\s\S]*)\n\n(<\/details>|<\/Callout>)$/;
+
+/** The text of a block apart from its tables, at the odd places. */
+const tables = (text: string) => text.split(/((?:^[ \t>]*\|.*(?:\n|$))+)/m);
+
+/**
+ * Every block the edit left alone has its own bytes at its own place in the
+ * saved file, inside a container too.
+ */
+function untouched(file: string, saved: string, top: number, path: readonly number[], change: Edit, edited: PmNode, context: string) {
+  const before = open(file).baseline.entries;
+  const after = open(saved).baseline.entries;
+  const shift = change.kind === "drop" ? -1 : 0;
+  expect(after.length, context).toBe(before.length + shift);
+  const isList = (index: number) => Boolean(edited.maybeChild(index)?.type.name.endsWith("List"));
+  // Deleting what stood between a list and another, or a block indented as if to
+  // continue it, makes them neighbours: the two are written again, with another
+  // marker or indent, so they still read apart.
+  const joined = change.kind === "drop" && isList(top - 1) && (isList(top) || before[top + 1]?.source.startsWith(" "));
+  // A list indented as a whole may be written flush when typed in, and a fence
+  // indented under it then has to follow, or it would move into the last item.
+  const indented = / $/.test(before[top]?.gapBefore ?? "");
+  const flush = (text: string) => (indented ? text.replace(/^ +/gm, "") : text);
+
+  before.forEach((entry, index) => {
+    if (index === top || (joined && Math.abs(index - top) === 1)) return;
+    const now = after[index < top ? index : index + shift]!;
+    const compared = index === top + 1 ? flush : (text: string) => text;
+    expect(compared(now.source), context).toBe(compared(entry.source));
+    // The blank lines at the seam belong to the edit.
+    if (index !== top + 1) expect(now.gapBefore, context).toBe(entry.gapBefore);
+  });
+  if (change.kind === "drop") return;
+
+  const was = before[top]!.source;
+  const is = after[top]!.source;
+  const container = CONTAINER.exec(was);
+  if (container && path.length) {
+    const now = CONTAINER.exec(is);
+    expect(now && [now[1], now[3]], context).toEqual([container[1], container[3]]);
+    // The inner document's edit is the rest of the path.
+    const inner = open(`${now![2]!}\n`).doc;
+    untouched(`${container[2]!}\n`, `${now![2]!}\n`, path[0]!, path.slice(1), change, inner, context);
+    return;
+  }
+  // Typing a word changes nothing else, inside its own block too. A table that
+  // is typed in takes Lattice's own spacing (spec §11.14).
+  if (change.kind !== "word") return;
+  const parts = tables(is);
+  const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
+  // A space left on a blank code line is not a change.
+  const compared = (text: string) => flush(tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "")).replace(/ +$/gm, "");
+  expect(compared(is), context).toBe(compared(was));
+  expect(flush(after[top]!.gapBefore), context).toBe(flush(before[top]!.gapBefore));
+}
+
 function check(file: string, change: Edit) {
   const { doc, baseline } = open(file);
   const edited = applyEdit(doc, change);
-  if (!edited || emphasisRunsCollide(edited.doc)) return;
+  // A case with no edit to make, or one in the known gap, is not one of the runs.
+  fc.pre(edited !== null && !edited.doc.eq(doc) && !emphasisRunsCollide(edited.doc));
   edited.doc.check();
   const saved = serializeMarkdown(edited.doc, baseline).text;
   const context = `\nfile:  ${JSON.stringify(file)}\nsaved: ${JSON.stringify(saved)}\n`;
   expect(semanticKey(open(saved).doc.children), context).toBe(semanticKey(edited.doc.children));
-
-  // Deleting what stood between a list and another, or a block indented as if to
-  // continue it, makes them neighbours: the list is written again, with another
-  // marker or indent, so the two still read apart.
-  const isList = (index: number) => Boolean(edited.doc.maybeChild(index)?.type.name.endsWith("List"));
-  const follower = baseline.entries[edited.top + 1]?.source;
-  if (change.kind === "drop" && isList(edited.top - 1) && (isList(edited.top) || follower?.startsWith(" "))) return;
-
-  // A list indented as a whole may be written flush when typed in, and a fence
-  // indented under it then has to follow, or it would move into the last item.
-  const indented = / $/.test(baseline.entries[edited.top]?.gapBefore ?? "");
-  const flush = (text: string) => (indented ? text.replace(/^ +/gm, "") : text);
-
-  // The blocks on either side of the edited one are written as the file had them.
-  const sources = baseline.entries.map((entry) => entry.gapBefore + entry.source);
-  const newline = (text: string) => (file.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text);
-  const before = newline(sources.slice(0, edited.top).join(""));
-  expect(flush(saved).slice(0, flush(before).length), context).toBe(flush(before));
-  for (const entry of baseline.entries.slice(edited.top + 1)) expect(flush(saved), context).toContain(flush(newline(entry.source)));
-
-  // Typing a word changes nothing else anywhere, inside its own block too. A
-  // table that is typed in takes Lattice's own spacing (spec §11.14).
-  if (change.kind === "word") {
-    // A space left on a blank code line is not a change.
-    const compared = (text: string) => flush(edited.inTable ? text.split("\n").filter((l) => !l.includes("|")).join("\n") : text).replace(/ +$/gm, "");
-    expect(compared(saved.replace(TYPED, "")), context).toBe(compared(file));
-  }
+  if (file.includes("\r\n")) expect(saved.replace(/\r\n/g, ""), context).not.toContain("\n");
+  untouched(file, saved, edited.top, edited.path, change, edited.doc, context);
   // A width is written where GitHub reads it.
   if (change.kind === "width") expect(saved, context).toContain(`width="${WIDTH}"`);
 }
@@ -91,7 +125,7 @@ function checkFormats(runs: { text: string; formats: readonly string[] }[]) {
     schema.text(text, formats.map((name) => schema.marks[name]!.create()))
   ))));
   const { doc, baseline } = open("x\n");
-  if (emphasisRunsCollide(doc.copy(Fragment.from(paragraph)))) return;
+  fc.pre(!emphasisRunsCollide(doc.copy(Fragment.from(paragraph))));
   const saved = serializeMarkdown(doc.copy(Fragment.from(paragraph)), baseline).text;
   const reopened = open(saved).doc;
   expect(reopened.childCount, saved).toBe(1);
@@ -111,21 +145,41 @@ describe("saving and reopening random documents", () => {
 // The shortest cases the searches above found, kept whatever the seed.
 describe("cases the random documents found", () => {
   const strike = (text: string) => schema.text(text, [schema.marks.strike!.create()]);
+  const formula = (tex: string) => schema.nodes.latticeMath!.create({ tex });
 
   it.each([
     ["Chinese punctuation before a letter", [strike("好。"), schema.text("后")], "~~好。~~&#x540E;\n"],
     ["English punctuation before a letter", [strike("done."), schema.text("next")], "~~done.~~&#x6E;ext\n"],
     ["punctuation on both sides", [schema.text("前"), strike("（甲）"), schema.text("后")], "&#x524D;~~（甲）~~&#x540E;\n"],
+    ["a space alone between formulas", [formula("x"), strike(" "), formula("y")], "$x$~~&#x20;~~$y$\n"],
+    ["punctuation on the left only", [schema.text("x"), strike("（a"), schema.text("ay")], "&#x78;~~（a~~ay\n"],
+    ["a Han character outside the BMP after", [strike("好。"), schema.text("𠮷")], "~~好。~~&#x20BB7;\n"],
+    ["a Han character outside the BMP before", [schema.text("𠮷"), strike("（甲）")], "&#x20BB7;~~（甲）~~\n"],
   ])("keeps strikethrough: %s", (_name, content, written) => {
     const { doc, baseline } = open("x\n");
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
     const saved = serializeMarkdown(edited, baseline).text;
     expect(saved).toBe(written);
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
     expect(formatted(open(saved).doc.child(0))).toEqual(formatted(edited.child(0)));
   });
 
-  it("keeps a details block whose only picture is resized", () => {
-    const file = "<details>\n<summary>More</summary>\n\n![p](x.png)\n\n</details>\n";
+  it.each([
+    ["after", "好。后 ==重点== [[页]]\n", 1, 3, "~~好。~~&#x540E; ==重点== [[页]]\n"],
+    ["before", "==重点== [[页]] 前（甲）\n", 7, 10, "==重点== [[页]] &#x524D;~~（甲）~~\n"],
+  ])("keeps the highlight and wiki link beside the reference written %s a struck run", (_side, file, from, to, written) => {
+    const { doc, baseline } = open(file);
+    const edited = new Transform(doc).addMark(from, to, schema.marks.strike!.create()).doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(saved).toBe(written);
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it.each([
+    ["a blank line before the closing tag", "![p](x.png)\n\n</details>"],
+    ["the closing tag on the next line", "![p](x.png)\n</details>"],
+  ])("keeps a details block whose only picture is resized, with %s", (_name, tail) => {
+    const file = `<details>\n<summary>More</summary>\n\n${tail}\n`;
     const { doc, baseline } = open(file);
     const resized = applyEdit(doc, { kind: "width", at: 0, pick: 0 })!.doc;
     const saved = serializeMarkdown(resized, baseline).text;

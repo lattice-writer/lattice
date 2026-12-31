@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../../../lib/escape-regexp";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-character-reference";
 
@@ -55,4 +56,19 @@ export function alignTextSource(value: string, source: string): string[] | null 
   if (i !== source.length) return null;
   lines.push(source.slice(lineStart, i));
   return lines;
+}
+
+/**
+ * Where `text` is first spelled from `cursor` with any of its characters as a
+ * hex reference, as the writer puts the letter beside a formatting run. A node
+ * in the live editor does not carry that spelling until the file is read again.
+ */
+export function referencedSpelling(text: string, source: string, cursor: number): RegExpExecArray | null {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- the start of a Markdown character reference
+  if (!source.includes("&#x")) return null;
+  const pattern = new RegExp(Array.from(text, (character) => (
+    `(?:${escapeRegExp(character)}|&#x${character.codePointAt(0)!.toString(16).toUpperCase()};)`
+  )).join(""), "g");
+  pattern.lastIndex = cursor;
+  return pattern.exec(source);
 }

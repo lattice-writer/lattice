@@ -66,6 +66,14 @@ describe("HTML across blocks", () => {
     expect(serializeMarkdown(edited, baseline).text).toBe(FIGURE.replace("Encoder", "Tokenizer"));
   });
 
+  // The HTML block is what the sanitizer draws, so a picture inside it loads nothing from outside.
+  it.each([
+    ["a tag the fold cannot take over", "<details class=note>\n\n<img src=\"https://example.com/a.png\">\n\n</details>\n"],
+    ["other HTML beside the picture", "<details>\n<summary>s</summary>\n\n<img src=\"https://example.com/a.png\">\n\n<p>x</p>\n\n</details>\n"],
+  ])("keeps a <details> with a picture and %s as one HTML block", (_label, text) => {
+    expect(blocks(text)).toEqual(["raw:html"]);
+  });
+
   it.each([
     ["a one-line SVG in a <div>", "<div>\n\n<svg width=\"9\" height=\"9\"><rect width=\"5\" height=\"5\"/><text x=\"1\" y=\"8\">A</text></svg>\n\n</div>\n"],
     ["nested <div>s", "<div>\n\n<div>\n\n<svg width=\"9\" height=\"9\"></svg>\n\n</div>\n\n</div>\n"],

@@ -253,10 +253,7 @@ here, with the requirement it rests on.
   Markdown. The opening tag keeps its bytes while its properties are
   unchanged, and the body keeps its bytes while its meaning is unchanged. In
   an edited body every block the edit left alone keeps its own bytes, also
-  when it is moved or copied, as does an HTML `<details>` block's body. A
-  `<details>` with only HTML between its tags is one HTML block, unless a lone
-  image (Markdown or `<img>`) stands there: an image is edited in place, and
-  resizing one writes `<img>`, so its fold stays a fold. An
+  when it is moved or copied, as does an HTML `<details>` block's body. An
   edited body keeps the authored whitespace next to the tags, and a new
   component gets blank lines (the R-FMT-2 form). Callout types map to five
   tones: note (also info and default), tip (success), important, warning,
@@ -1755,8 +1752,6 @@ Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `s
 **R-INL-1: Inline marks.** Bold, italic, underline, strikethrough, inline code, highlight and
 links are available from the selection toolbar (R-CHR-2). Saved forms are given in R-FMT-1 and §11.
 Underline's saved form is **not pinned** by a test.
-Strikethrough beside punctuation writes the letter outside it as a character reference where `~~`
-would otherwise read back as literal tildes (`~~好。~~&#x540E;`), as bold and italic do.
 
 **R-INL-2: Inline math `[KEEP]`.**
 - `$…$` and `\(…\)` render as KaTeX atoms. A selected atom is visibly selected.

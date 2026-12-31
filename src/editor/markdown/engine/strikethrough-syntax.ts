@@ -6,7 +6,7 @@
  * written as a character reference, as mdast-util-to-markdown does for bold
  * and italic. Its own strikethrough handler does not.
  */
-import type { Parents } from "mdast";
+import type { Nodes, Parents, Text } from "mdast";
 import type { Info, State } from "mdast-util-to-markdown";
 
 declare module "mdast-util-to-markdown" {
@@ -39,6 +39,31 @@ function edge(outer: string, inner: string) {
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a Markdown character reference
 const reference = (character: string) => `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
+
+/** Whether the run `node` shows the text beside it something other than a letter at that edge. */
+function strikesPunctuation(node: Nodes | undefined, end: "first" | "last"): boolean {
+  if (node?.type !== "delete") return false;
+  let inner: Nodes = node;
+  while ("children" in inner && inner.children.length) inner = inner.children.at(end === "first" ? 0 : -1)!;
+  const character = inner.type === "text" ? Array.from(inner.value).at(end === "first" ? 0 : -1) : undefined;
+  return character == null || side(character) !== "letter";
+}
+
+/**
+ * `text` as written, with a character outside the BMP beside a struck run as a
+ * reference. The parser reads half of one as a letter, and the run's own writer
+ * sees only that half.
+ */
+export function besideStrikethrough(written: string, node: Text, parent: Parents | undefined): string {
+  const siblings: Nodes[] = parent?.children ?? [];
+  const index = siblings.indexOf(node);
+  let result = written;
+  const head = result.codePointAt(0) ?? 0;
+  if (head > 0xffff && strikesPunctuation(siblings[index - 1], "last")) result = reference(String.fromCodePoint(head)) + result.slice(2);
+  const tail = Array.from(result.slice(-2)).at(-1) ?? "";
+  if (tail.length === 2 && strikesPunctuation(siblings[index + 1], "first")) result = result.slice(0, -2) + reference(tail);
+  return result;
+}
 
 export function writeStrikethrough(node: Parents, state: State, info: Info, marker: "~" | "~~"): string {
   const exit = state.enter("strikethrough");

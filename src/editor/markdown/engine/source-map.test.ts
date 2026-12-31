@@ -5,10 +5,11 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { Transform } from "@tiptap/pm/transform";
 import type { Node as MdastNode } from "mdast";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
-import { openMarkdown, type OpenOptions } from "./markdown-document";
+import { adoptNodes, openMarkdown, serializeMarkdown, type OpenOptions } from "./markdown-document";
 import { corpus } from "./corpus-test-utils";
 import { parseMarkdownTree } from "./markdown-syntax";
 import { SourceMap } from "./source-map";
@@ -259,6 +260,21 @@ function linkTails(node: MdastNode): [number, number][] {
   if (node.type === "link" && textEnd != null && end != null && textEnd < end) tails.push([textEnd, end]);
   return tails;
 }
+
+describe("a letter written as a character reference", () => {
+  // A live node has no spelling of the reference until the file is read again (R-SRC-3).
+  it("is placed there, both ways, not on a later copy of the letter", () => {
+    const opened = openMarkdown("好。后**后**\n", schema);
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const struck = new Transform(opened.doc).addMark(1, 3, schema.marks.strike!.create()).doc;
+    const saved = serializeMarkdown(struck, opened.baseline);
+    expect(saved.text).toBe("~~好。~~&#x540E;**后**\n");
+    const map = new SourceMap(struck, adoptNodes(saved.baseline, struck), saved.text);
+    const offset = saved.text.indexOf("&#x540E;");
+    expect(map.positionToOffset(3)).toBe(offset);
+    expect(map.offsetToPosition(offset)).toBe(3);
+  });
+});
 
 describe("the corpus", () => {
   it.each(corpus)("places every mapped caret of %s on its own character, both ways", (name, text) => {

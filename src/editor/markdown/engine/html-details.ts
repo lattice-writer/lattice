@@ -17,8 +17,9 @@ const offsets = (node: RootContent) => ({ from: node.position?.start.offset ?? 0
 
 /**
  * The `<details>` opened by `children[index]` and closed by a later sibling
- * that the closing tag ends. Null when everything inside is HTML (the whole
- * element then stays one drawn HTML block) or the tag does not end a sibling.
+ * that the closing tag ends; null when the tag does not end a sibling. A fold
+ * whose body is all HTML never gets here: `htmlElementRange` takes it whole as
+ * one drawn block, unless the body is pictures alone.
  */
 export function detailsRange(children: readonly RootContent[], index: number, source: string): DetailsRange | null {
   const child = children[index]!;

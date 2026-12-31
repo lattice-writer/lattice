@@ -26,6 +26,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { indentedFenceSegments, nestedStart, startCursor } from "./source-block-start";
+import { referencedSpelling } from "./text-source-alignment";
 import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
@@ -303,6 +304,13 @@ function alignContent(node: PmNode, source: string): Segment[] {
   const find = (piece: string, pmFrom: number, pmTo: number, exact: boolean) => {
     if (!piece) return;
     const at = source.indexOf(piece, cursor);
+    const spelled = exact ? referencedSpelling(piece, source, cursor) : null;
+    if (spelled && spelled[0] !== piece && (at < 0 || spelled.index < at)) {
+      const offsets = escapedOffsets(piece, spelled[0])?.map((offset) => spelled.index + offset);
+      cursor = spelled.index + spelled[0].length;
+      segments.push({ pmFrom, pmTo, from: spelled.index, to: cursor, exact: false, offsets });
+      return;
+    }
     if (at < 0) {
       if (!exact) return;
       // Inline code wrapped across lines reads its line breaks as spaces, and a

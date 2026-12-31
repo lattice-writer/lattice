@@ -37,9 +37,10 @@ export function extendPhrasing(children: PhrasingContent[], source: string, text
   if (textColors) nodes = colorSpans(nodes);
   nodes = htmlTags(nodes);
   nodes = underlines(nodes);
+  nodes = nodes.flatMap((node) => splitReferences(node, source));
   nodes = wikiLinks(nodes, source);
   nodes = highlights(nodes, source);
-  return nodes as unknown as PhrasingContent[];
+  return mergeText(nodes) as unknown as PhrasingContent[];
 }
 
 /** Pair every span, including unsupported ones, so an inner close never consumes its parent. */
@@ -113,6 +114,29 @@ function literalText(node: Phrasing, source: string): boolean {
 }
 
 const textPiece = (value: string, start: number): Phrasing => ({ type: "text", value, position: at(start, start + value.length) });
+
+/**
+ * A text node apart at its hex character references, which the writer puts
+ * beside a formatting run, so the words around one are still literal text.
+ */
+function splitReferences(node: Phrasing, source: string): Phrasing[] {
+  const from = startOf(node);
+  const to = endOf(node);
+  if (node.type !== "text" || from == null || to == null) return [node];
+  const parts = source.slice(from, to).split(/(&#x[0-9A-F]{1,6};)/);
+  if (parts.length === 1) return [node];
+  const values = parts.map((part, index) => {
+    const code = index % 2 ? Number.parseInt(part.slice(3, -1), 16) : Number.NaN;
+    return code <= 0x10ffff ? String.fromCodePoint(code) : part;
+  });
+  if (values.join("") !== node.value) return [node];
+  let offset = from;
+  return values.flatMap((value, index) => {
+    const start = offset;
+    offset += parts[index]!.length;
+    return value ? [{ type: "text", value, position: at(start, offset) }] : [];
+  });
+}
 
 /** `<u>` … `</u>` among one parent's children becomes an underline around them. */
 function underlines(nodes: Phrasing[]): Phrasing[] {
