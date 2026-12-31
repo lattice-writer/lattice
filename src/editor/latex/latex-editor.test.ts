@@ -103,6 +103,7 @@ describe("LaTeX editor extensions", () => {
       expect(view.contentDOM).toHaveClass("cm-lineWrapping");
       expect(view.contentDOM.getAttribute("spellcheck")).toBe("false");
       expect(view.contentDOM.getAttribute("autocorrect")).toBe("off");
+      expect(view.contentDOM.getAttribute("writingsuggestions")).toBe("false");
     }
   });
 

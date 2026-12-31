@@ -40,6 +40,7 @@ import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
 import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
 import { onLiveNode } from "./view-chrome";
 import { AnnotateButton } from "./annotate-button";
+import { TYPED_AS_IS_PROPS } from "../../../typed-as-is";
 
 /**
  * Markup the drawing path would strip but that is meant to run: an iframe (a
@@ -216,7 +217,7 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
               : <HtmlSurface source={source} emptyLabel={t`Nothing to show`} tooComplexLabel={t`Too complex to preview`} />}
         </div>
       )}
-      <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" spellCheck={false} hidden={!sourceShown} />
+      <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" {...TYPED_AS_IS_PROPS} hidden={!sourceShown} />
     </NodeViewWrapper>
   );
 }

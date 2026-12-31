@@ -28,6 +28,7 @@ import { deleteNode, setNodeAttrs, useCommitKeys } from "./view-chrome";
 import { drafting } from "../draft-lock";
 import { recordFormula } from "../formula-part/drawn-formula";
 import { fieldRequest, withoutDollars, type FieldRequest } from "../formula-part/formula-parts";
+import { TYPED_AS_IS_PROPS } from "../../../typed-as-is";
 
 /** KaTeX macros for every formula in the editor (the project's `\newcommand`s). */
 export const MathMacrosContext = createContext<Record<string, string>>({});
@@ -182,7 +183,7 @@ export function InlineMathView(props: NodeViewProps) {
           aria-label={t`Formula`}
           className="lx-md-formula-input"
           value={formula.draft}
-          spellCheck={false}
+          {...TYPED_AS_IS_PROPS}
           onChange={(event) => formula.setDraft(event.target.value)}
           {...keys}
         />
@@ -276,7 +277,7 @@ function DisplayFormulaField({ fieldRef, value, onChange, onCommit, onCancel }: 
       className="lx-md-formula-textarea"
       value={value}
       rows={Math.min(8, Math.max(2, value.split("\n").length))}
-      spellCheck={false}
+      {...TYPED_AS_IS_PROPS}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {

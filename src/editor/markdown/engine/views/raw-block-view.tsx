@@ -12,6 +12,7 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 import { rawAnchorId } from "../block-anchors";
 import type { RawBlockKind } from "../engine-schema";
 import { HtmlBlockView } from "./html-preview";
+import { TYPED_AS_IS_PROPS } from "../../../typed-as-is";
 
 export function RawBlockView(props: NodeViewProps) {
   const { node } = props;
@@ -37,7 +38,7 @@ export function RawBlockView(props: NodeViewProps) {
   return (
     <NodeViewWrapper className="lx-md-raw" data-kind={kind} role="group" aria-label={groupLabel}>
       <span className="lx-md-raw-label" contentEditable={false}>{labels[kind]}</span>
-      <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" spellCheck={false} />
+      <NodeViewContent<"pre"> as="pre" className="lx-md-raw-source" {...TYPED_AS_IS_PROPS} />
     </NodeViewWrapper>
   );
 }

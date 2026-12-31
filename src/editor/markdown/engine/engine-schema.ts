@@ -35,6 +35,7 @@ import StarterKit from "@tiptap/starter-kit";
 import type { Schema } from "@tiptap/pm/model";
 import { CALLOUT } from "./mdx-components";
 import { isShare } from "./html-image";
+import { TYPED_AS_IS } from "../../typed-as-is";
 
 
 /** Attributes that only record how a node was written; never rendered, never semantic. */
@@ -104,7 +105,7 @@ export const RawBlock = Node.create<{ labels: Partial<Record<RawBlockKind, strin
   renderHTML({ node }) {
     const kind = node.attrs.kind as RawBlockKind;
     const anchor = kind === "anchor" ? node.textContent.match(ANCHOR_SOURCE) : null;
-    const attributes = { class: "lx-md-raw", "data-lattice-raw": kind, "data-label": this.options.labels[kind] ?? kind, spellcheck: "false" };
+    const attributes = { class: "lx-md-raw", "data-lattice-raw": kind, "data-label": this.options.labels[kind] ?? kind, ...TYPED_AS_IS };
     return ["pre", anchor ? { ...attributes, id: anchor[1] ?? anchor[2], "aria-hidden": "true" } : attributes, ["code", 0]];
   },
 });
@@ -482,7 +483,7 @@ function markExtensions(): AnyExtension[] {
     Italic.extend(marker("*")),
     Strike.extend(marker("~~")),
     // Markdown can wrap inline code in emphasis or a link, so code excludes nothing.
-    Code.extend({ excludes: "" }),
+    Code.extend({ excludes: "" }).configure({ HTMLAttributes: TYPED_AS_IS }),
     // `==highlight==` and `<u>underline</u>` (R-FMT-1, R-INL-1). Highlight's
     // ⌘⇧H is the app's Replace in project, which ran too (editor-app-shortcuts).
     Highlight.extend({ addKeyboardShortcuts: () => ({}) }).configure({ multicolor: false }),

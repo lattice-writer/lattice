@@ -23,6 +23,7 @@ import { commitGesture, ResizeHandles, useEdgeResize } from "./edge-resize";
 import { MermaidDiagram } from "./mermaid-preview";
 import { PageBox } from "./page-box";
 import { deleteNode, Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
+import { TYPED_AS_IS_PROPS } from "../../../typed-as-is";
 
 const MIN_PREVIEW_WIDTH = 160;
 
@@ -124,7 +125,7 @@ export function CodeBlockView(props: NodeViewProps) {
           <MermaidDiagram chart={code} />
         </PreviewSurface>
       )}
-      <pre className="lx-md-code-pre" hidden={preview} spellCheck={false}>
+      <pre className="lx-md-code-pre" hidden={preview} {...TYPED_AS_IS_PROPS}>
         <NodeViewContent<"code"> as="code" className={language ? `language-${language}` : undefined} />
       </pre>
     </NodeViewWrapper>

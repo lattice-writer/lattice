@@ -49,6 +49,7 @@ import { inlineColorPaint } from "./latex-inline-colors";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import type { CitationReasonData } from "./citation-reasons";
 import { citationReasons } from "./citation-reason-editor";
+import { TYPED_AS_IS } from "../typed-as-is";
 
 export const latexHighlightStyle = HighlightStyle.define([
   { tag: [tags.keyword, tags.definitionKeyword], color: "var(--syntax-keyword)", fontWeight: "500" },
@@ -313,7 +314,7 @@ export function textEditorExtensions(
     EditorView.contentAttributes.of({
       // Harper owns prose diagnostics, so WebKit spellcheck stays disabled for
       // every source language instead of duplicating underlines.
-      spellcheck: "false",
+      ...TYPED_AS_IS,
       autocorrect: "off",
       autocapitalize: "off",
     }),
