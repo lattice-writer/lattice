@@ -126,11 +126,11 @@ fn a_saved_layout_stays_only_while_the_project_is_what_it_was_typeset_from() {
     }
 }
 
-type Change = fn(&mut serde_json::Value);
+type ManifestEdit = fn(&mut serde_json::Value);
 
 #[test]
 fn a_save_that_cannot_be_checked_is_discarded() {
-    let unreadable: [(&str, Change); 3] = [
+    let unreadable: [(&str, ManifestEdit); 3] = [
         ("another format", |m| m["format"] = 2.into()),
         ("inputs rtex could not record", |m| m["inputs"]["complete"] = false.into()),
         ("no file digests", |m| {
