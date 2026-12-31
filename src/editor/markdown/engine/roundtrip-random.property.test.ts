@@ -89,7 +89,9 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
   // A space left on a blank code line is not a change.
   const by = indentOf(before[top]!);
-  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
+  // The editor does not keep the second space after a marker in a list it writes again.
+  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "")
+    .replace(/^([-*]|1\.) {2}/gm, "$1 ");
   expect([compared(was), compared(dedent(was, by))], context).toContain(compared(is));
   const gap = before[top]!.gapBefore;
   expect([gap, dedent(gap, by)], context).toContain(after[top]!.gapBefore);

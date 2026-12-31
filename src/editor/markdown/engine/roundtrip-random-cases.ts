@@ -74,6 +74,16 @@ const { list } = fc.letrec<{ list: string; item: string }>((tie) => ({
   }).join("")),
 }));
 
+/**
+ * A list with two spaces after its marker above a list the editor shows as
+ * source, indented less than the first list holds (LATT-1243): written with
+ * one space, the first list would take the second in.
+ */
+const widePair = fc.tuple(word, fc.constantFrom(["1.  ", "-"], ["-  ", "1."]), indent).map(([text, [wide, marker], by]) => {
+  const lead = by.slice(0, wide!.length - 1);
+  return `${wide}${text}\n\n${lead}${marker} T\n${lead}${" ".repeat(marker!.length + 1)}---\n${lead}${marker} b`;
+});
+
 // Inside a container an indented fence after a list would be part of its last item.
 const plain = fc.oneof(line, list, flushFence, table, image);
 /**
@@ -103,6 +113,7 @@ const block = fc.oneof(
   table,
   image,
   fc.constant("$$\nx\n$$"),
+  widePair,
 );
 
 export const markdownFile = fc.tuple(fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), fc.constantFrom("\n", "\n", "\n", "\r\n"))

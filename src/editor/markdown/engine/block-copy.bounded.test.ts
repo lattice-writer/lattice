@@ -106,3 +106,23 @@ describe.each([["LF", "\n"], ["CRLF", "\r\n"]])("copying a block adds its own li
     // Over 900 copies in one case, and the shared CI runner is several times slower than a developer's machine.
   }, 60_000);
 });
+
+// LATT-1243: copying a selection that holds an indented list shown as source leaves a hand-aligned table as written.
+const TABLE = "| Name   |   Score |\n|:-------|--------:|\n| delta  |       1 |";
+
+describe.each([" ", "  ", "   "].flatMap((lead) => ["-", "1."].map((marker) => [lead.length, marker] as const)))(
+  "duplicating a table with a source list indented %i, marker %s", (indent, marker) => {
+    const lead = " ".repeat(indent);
+    const list = `${lead}${marker} Title\n${lead}${" ".repeat(marker.length + 1)}---\n${lead}${marker} b`;
+
+    it.each([["the table first", [TABLE, list]], ["the list first", [list, TABLE]]])("repeats both as written, %s", (_name, blocks) => {
+      const { doc, baseline } = open(`${blocks.join("\n\n")}\n`);
+      const selection = selectBlocks(doc, 0, doc.content.size)!;
+      const state = EditorState.create({ doc, selection });
+      const transaction = duplicateRun(state, runAt(state, 0))!;
+      const { originals, copies } = transaction.getMeta(BLOCK_COPY) as Copied;
+      rememberMove(transaction.doc, doc, originals, copies);
+      expect(serializeMarkdown(transaction.doc, baseline).text).toBe(`${[...blocks, ...blocks].join("\n\n")}\n`);
+    });
+  },
+);

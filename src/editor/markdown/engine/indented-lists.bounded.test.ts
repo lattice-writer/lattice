@@ -91,6 +91,44 @@ describe("an indented list at the start of a file", () => {
     expect(semanticKey(open(saved.text).doc.children)).toBe(semanticKey(next.children));
   });
 
+  // Bounded check (LATT-1243: a list shown as source keeps its level when the list above it is edited). The list
+  // above has two spaces after its marker, so it holds less once written with one.
+  it.each([
+    ["ordered, indent 3", ["1.  a"], "   ", "-", ["1.  as"]],
+    ["ordered, indent 2", ["1.  a"], "  ", "-", ["1. as"]],
+    ["bullet, indent 2", ["-  a"], "  ", "1.", ["-  as"]],
+    ["bullet, indent 1", ["-  a"], " ", "1.", ["- as"]],
+    ["parenthesis, indent 3", ["1)  a"], "   ", "-", ["1)  as"]],
+    ["task, indent 2", ["-  [ ] a"], "  ", "1.", ["-  [ ] as"]],
+    ["only the last item, with a second paragraph", ["1.  a", "2.  b", "", "    c"], "   ", "-", ["1. as", "2.  b", "", "    c"]],
+  ])("keeps a list shown as source beside the edited list above it: %s", (_name, above, lead, marker, saved) => {
+    const source = (title: string) => `${lead}${marker} ${title}\n${lead}${" ".repeat(marker.length + 1)}---\n${lead}${marker} b\n`;
+    const { doc, baseline } = open(`${above.join("\n")}\n\n${source("Title")}`);
+    expect(doc.lastChild!.type.name).toBe("latticeRawBlock");
+    for (const both of [false, true]) {
+      const type = (target: PmNode, after: string) => {
+        let end = -1;
+        target.descendants((node, pos) => {
+          if (end < 0 && node.isText && node.text!.startsWith(after)) end = pos + after.length;
+          return end < 0;
+        });
+        return target.replace(end, end, new Slice(Fragment.from(schema.text("s")), 0, 0));
+      };
+      let next = type(doc, "a");
+      if (both) {
+        let end = -1;
+        next.descendants((node, pos) => {
+          if (end < 0 && node.isText && node.text!.includes("Title")) end = pos + node.text!.indexOf("Title") + "Title".length;
+          return end < 0;
+        });
+        next = next.replace(end, end, new Slice(Fragment.from(schema.text("s")), 0, 0));
+      }
+      const written = serializeMarkdown(next, baseline);
+      expect(written.text).toBe(`${saved.join("\n")}\n\n${source(both ? "Titles" : "Title")}`);
+      expect(semanticKey(open(written.text).doc.children)).toBe(semanticKey(next.children));
+    }
+  });
+
   // Bounded check: the indent typed in a source block stays when the edit leaves a plain list (R-ELIG-5).
   const table = "| a    | b |\n| ---- | - |\n| 1    | 2 |\n\n";
   const plainCases = [" ", "  ", "   "].flatMap((indent) => ["-", "1."].flatMap(
