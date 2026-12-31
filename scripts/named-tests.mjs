@@ -62,19 +62,14 @@ function reportedVitest(names, run, report) {
 }
 
 function cargo(names, options, run) {
-  const test = (rest, capture) => run("cargo", ["test", ...options, "--no-fail-fast", "--", ...rest], { capture });
-  // Listed before running, to tell an ignored test, which a filter matches but
-  // which does not run, from one that does.
-  const listed = [];
-  for (const which of [[], ["--ignored"]]) {
-    const { status, stdout } = test([...which, "--list", "--format", "terse"], true);
-    if (status) return status;
-    listed.push([...stdout.matchAll(/^(.+): test\r?$/gm)].map((match) => match[1]));
-  }
-  const [all, ignored] = listed;
-  const skipped = new Set(ignored);
-  const missing = verdict(names, all.filter((name) => !skipped.has(name)));
-  return missing || test(names).status;
+  // One invocation: a second `cargo test` on the GPUI workspace rebuilds from
+  // gpui up, minutes each time on a runner, so what ran is read from this one.
+  const { status, stdout } = run("cargo", ["test", ...options, "--no-fail-fast", "--", ...names], { capture: true });
+  process.stdout.write(stdout);
+  if (status) return status;
+  // libtest's line per test; an ignored one matches a filter but does not run.
+  const ran = [...stdout.matchAll(/^test (\S+)(?: - should panic)? \.\.\. (?!ignored)/gm)].map((match) => match[1]);
+  return verdict(names, ran);
 }
 
 /** The exit code of a named run. `run` stands in for the processes in tests. */
@@ -87,5 +82,6 @@ export function namedTests(kind, text, options = [], run = exec) {
 
 if (isMain(import.meta.url)) {
   const [kind, ...options] = process.argv.slice(2);
-  process.exit(namedTests(kind, process.env.NAMED_TESTS, options));
+  // Not process.exit, which can cut off what is still being written to a pipe.
+  process.exitCode = namedTests(kind, process.env.NAMED_TESTS, options);
 }

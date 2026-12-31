@@ -559,7 +559,7 @@ gh workflow run gpui.yml --ref tmp/<branch> -f cargo_tests=<name>,<name>
 | Input | Runs | A name is part of |
 | --- | --- | --- |
 | `ci.yml` `vitest` | those files of the root Vitest suite, on Linux | a test file's path |
-| `ci.yml` `cargo_tests` | tests of the `src-tauri/` workspace, on Linux unless `platform` says otherwise | a test's name as `cargo test -- --list` prints it |
+| `ci.yml` `cargo_tests` | tests of the `src-tauri/` workspace, on Linux unless `platform` says otherwise | a test's full name as `cargo test` prints it |
 | `gpui.yml` `cargo_tests` | tests of the `gpui/` workspace, on Windows unless `platform` says otherwise | the same |
 
 A named run does nothing else: no lint, no build of the app, no other test and no e2e, so breakage elsewhere goes unreported and none of the skipped checks has passed.

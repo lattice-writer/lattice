@@ -16,16 +16,13 @@ const asked = [...keys, "missing"];
 const askedSets = Array.from({ length: 2 ** asked.length - 1 }, (_, bits) => asked.filter((_, index) => (bits + 1) & (1 << index)));
 
 // Answers as `cargo test` does: a filter is a substring of a test's name, an
-// ignored test is listed but not run, and matching nothing still exits 0.
+// ignored test is reported but not run, and matching nothing still exits 0.
 const fakeCargo = (world) => (_command, args) => {
-  const rest = args.slice(args.indexOf("--") + 1);
-  const present = keys.filter((key) => world[key] !== "absent");
-  if (rest.includes("--list")) {
-    const shown = rest.includes("--ignored") ? present.filter((key) => world[key] === "skipped") : present;
-    return { status: 0, stdout: shown.map((key) => `${cargoTests[key]}: test\n`).join("") };
-  }
-  const failed = present.some((key) => world[key] === "fails" && rest.some((filter) => cargoTests[key].includes(filter)));
-  return { status: failed ? 101 : 0, stdout: "" };
+  const filters = args.slice(args.indexOf("--") + 1);
+  const hit = keys.filter((key) => world[key] !== "absent" && filters.some((filter) => cargoTests[key].includes(filter)));
+  const result = { passes: "ok", fails: "FAILED", skipped: "ignored, needs TeX" };
+  const stdout = `\nrunning ${hit.length} tests\n${hit.map((key) => `test ${cargoTests[key]} ... ${result[world[key]]}\n`).join("")}`;
+  return { status: hit.some((key) => world[key] === "fails") ? 101 : 0, stdout };
 };
 
 // As `vitest run`: it runs the files a filter is part of, fails when there are
@@ -46,14 +43,14 @@ describe("named tests", () => {
     ["cargo", fakeCargo],
     ["vitest", fakeVitest],
   ])("passes a %s run only when every name ran and passed", (kind, fake) => {
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const quiet = [vi.spyOn(console, "error").mockImplementation(() => {}), vi.spyOn(process.stdout, "write").mockImplementation(() => true)];
     const wrong = [];
     for (const world of worlds)
       for (const names of askedSets) {
         const passed = namedTests(kind, names.join(","), [], fake(world)) === 0;
         if (passed !== names.every((name) => world[name] === "passes")) wrong.push({ world, names, passed });
       }
-    quiet.mockRestore();
+    for (const spy of quiet) spy.mockRestore();
     expect(wrong.slice(0, 3)).toEqual([]);
   });
 
