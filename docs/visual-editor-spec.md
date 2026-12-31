@@ -133,8 +133,8 @@ last accepted text, with their source bytes and gaps.
   content keeps its authored bytes only when it already holds a blank line;
   otherwise it becomes one blank line, so a rewritten block never merges into
   its neighbor. Beside a code fence a single line break is kept too.
-  A rewritten block of more than one line drops the indent that stood before
-  its first line, which would otherwise shift that line alone.
+  A rewritten block keeps the indent that stood before its first line only
+  where it reads the same behind it, so a nested list written flush drops it.
 - Runs of changed nodes are serialized in *literal* style: recorded markers
   and fences, unchanged text runs from their authored spelling, and new text
   unescaped. The result is re-parsed and compared with what the editor shows,
@@ -636,10 +636,11 @@ out:  "## Contents\n- 1 Introduction\n\nClosing prose.!\n"
 ```
 
 **R-RT-3: Inter-block gaps.** The whitespace between two adjacent blocks comes from the source
-when **both** blocks are unchanged. A gap next to an edited block holds at least one blank line,
-so a rewritten block is never spliced tight onto its neighbor, and the two blocks on either side
-of a new join must read back as the same two blocks. Leading bytes before the first block and
-trailing bytes after the last block come from the source.
+when **both** blocks are unchanged. A gap next to an edited block holds at least one blank line
+(beside a code fence, at least a line break), so a rewritten block is never spliced tight onto its
+neighbor, and the two blocks on either side of a new join must read back as the same two blocks.
+Leading bytes before the first block and trailing bytes after the last block come from the source,
+except a rewritten first block's first-line indent where keeping it would change how the block reads.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2575` (the tight `## Contents`/list boundary
 survives because both sides are untouched); `src/editor/markdown/visual-markdown-block-model.test.ts:5`
 (leading bytes, gaps and trailing bytes are exact source); `src/editor/markdown/markdown-collab.test.ts:51 "preserves BOM, CRLF, and all trailing blank lines"`;

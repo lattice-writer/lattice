@@ -477,10 +477,13 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
       const head = run.parsed.entries[0]!;
       const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
-      // A rewritten fence carries its own indent, and every other rewritten block
-      // is flush left: the old indent on the first line alone would take a
-      // list's later lines out of their item.
-      head.gapBefore = head.node.attrs.fence || head.source.includes("\n") ? blankLines(gap) : gap;
+      // A fence carries its own indent. Any other block keeps the old one only where the run reads the same
+      // behind it: a flush list's later lines would leave their item, while a list shown as source, or one
+      // a draft adds to, needs it.
+      const indent = firstIndent(gap);
+      const drops = head.node.attrs.fence
+        || (indent && !readsAs(indent + run.parsed.entries.map((entry) => entry.gapBefore + entry.source).join(""), run.parsed.entries, doc.type.schema, definitionContext(baseline.labels), first, baseline.options));
+      head.gapBefore = drops ? blankLines(gap) : gap;
       if (!first) seams.push({ at: entries.length, children: [lastBaseChild] });
       entries.push(...run.parsed.entries);
       for (const label of run.parsed.labels.links) labels.links.add(label);
@@ -502,9 +505,14 @@ function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Sche
   const right = entries[seam]!;
   const atStart = seam === 1;
   const window = `${atStart ? left.gapBefore : firstIndent(left.gapBefore)}${left.source}${right.gapBefore}${right.source}`;
+  return readsAs(window, [left, right], schema, context, atStart, options);
+}
+
+/** Whether `text`, parsed on its own, reads as the blocks of `entries`. */
+function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions): boolean {
   try {
-    const parsed = parseBlocks(window, schema, context, atStart, options);
-    return semanticKey(parsed.entries.map((entry) => entry.node)) === semanticKey([left.node, right.node]);
+    const parsed = parseBlocks(text, schema, context, atStart, options);
+    return semanticKey(parsed.entries.map((entry) => entry.node)) === semanticKey(entries.map((entry) => entry.node));
   } catch {
     return false;
   }
