@@ -107,6 +107,9 @@ fn unchanged(saved: &Manifest, root: &Path) -> bool {
 
 /// Whether a build writes `path`, so a change to it is not the writer's.
 fn generated(path: &str, main: &str) -> bool {
+    // SyncTeX is written as `name.synctex(busy)` and renamed when TeX ends; rtex
+    // records that name when it saves while a build runs.
+    let path = path.strip_suffix("(busy)").unwrap_or(path);
     let stem = main.strip_suffix(".tex").unwrap_or(main);
     GENERATED.iter().any(|extension| path.ends_with(extension))
         // Another document's PDF or bibliography may be one this one includes.

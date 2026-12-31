@@ -144,6 +144,17 @@ fn a_save_that_cannot_be_checked_is_discarded() {
     }
 }
 
+/// As rtex 0.0.12 recorded a 314-page document it saved while latexmk ran.
+#[test]
+fn a_save_made_while_a_build_ran_is_still_shown() {
+    let (root, build) = project();
+    save(&build, &root, |m| {
+        m["inputs"]["files"]["main.synctex(busy)"] =
+            serde_json::json!([933888, 1798757841107523178_i64]);
+    });
+    assert!(kept(&root, &build));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_project_with_a_link_keeps_no_saved_layout() {
