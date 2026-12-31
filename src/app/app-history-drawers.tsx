@@ -13,7 +13,6 @@
  */
 import { lazy, Suspense } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink, X } from "lucide-react";
 import { Tip } from "../components/icon-tip";
@@ -26,9 +25,10 @@ import { githubRepositoryUrl } from "./git-repository-url";
 import type { useSynaraHost } from "./use-synara-host";
 import type { ToolDrawers } from "./use-tool-drawers";
 import { ToolLoadingShell } from "./tool-loading-shell";
-import { confirmAction, toMessage, type ConfirmActionOptions } from "../app-utils";
+import { toMessage } from "../app-utils";
 import { type AppLocale, type Theme } from "../settings/app-settings";
 import { type HistoryItem } from "../history/history-drawer";
+import type { HistoryChange } from "./history-changes";
 import type { CompileProject, OpenProjectFile, OverleafLink, ProjectSnapshot, RefreshProject } from "../app-types";
 
 const HistoryDrawer = lazy(() =>
@@ -40,15 +40,8 @@ const GitWorkspace = import.meta.env.LATTICE_WEB_DEMO
   ? lazy(() => import("../web-demo/desktop-only").then((module) => ({ default: module.GitWorkspaceFrames })))
   : GitWorkspaceFrames;
 
-/** Run a history change once the reader confirms it; a failure becomes an error toast. */
-async function afterConfirming(question: ConfirmActionOptions, change: () => Promise<void>) {
-  if (!await confirmAction(question)) return;
-  try {
-    await change();
-  } catch (reason) {
-    showError(toMessage(reason));
-  }
-}
+const changeHistory = async (change: HistoryChange, after: () => Promise<void>) =>
+  (await import("./history-changes")).changeHistory(change, after);
 
 export function AppHistoryDrawers({ tools, synara: {
   postMessage, sourceControlFrameRef, origin: synaraOrigin, runtime: synaraRuntime, retry: retrySynaraRuntime,
@@ -112,25 +105,10 @@ export function AppHistoryDrawers({ tools, synara: {
               void postMessage({ type: LATTICE_RESTORE_AGENT_CHECKPOINT, threadId: item.threadId, turnCount: item.turnCount });
               return;
             }
-            void afterConfirming(
-              { message: t`Restore the project to the state before this change? The restore will be added as a new history entry.`, confirmLabel: t`Restore project` },
-              async () => {
-                await invoke("revert_transaction", { transactionId: item.id, projectRoot: project.root });
-                await reloadAfterRestore();
-              },
-            );
+            void changeHistory({ revert: item.id, projectRoot: project.root }, reloadAfterRestore);
           }}
-          onRevertFile={(id, path) => afterConfirming(
-            { message: t`Restore only “${path}” to the state before this change? The restore will be added as a new history entry.`, confirmLabel: t`Restore file` },
-            async () => {
-              await invoke("revert_history_file", { transactionId: id, path });
-              await reloadAfterRestore();
-            },
-          )}
-          onDelete={(id) => afterConfirming({ message: t`Delete this history entry? This cannot be undone.`, confirmLabel: t`Delete entry`, destructive: true }, async () => {
-            await invoke("delete_history_entry", { transactionId: id });
-            await props.refreshHistory();
-          })}
+          onRevertFile={(id, path) => changeHistory({ revertFile: id, path }, reloadAfterRestore)}
+          onDelete={(id) => changeHistory({ remove: id }, props.refreshHistory)}
           onOpenFile={(path, line) => { void props.openProjectFile(path, { line }); }}
           overleafLinked={props.overleafLink !== null}
           overleafProjectRoot={project.root}

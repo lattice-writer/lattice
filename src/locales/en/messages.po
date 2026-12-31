@@ -6052,7 +6052,7 @@ msgstr "Delete column"
 msgid "Delete discussion"
 msgstr "Delete discussion"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Delete entry"
 msgstr "Delete entry"
 
@@ -6086,7 +6086,7 @@ msgstr "Delete this discussion? Every message in the thread will be removed from
 msgid "Delete this history entry"
 msgstr "Delete this history entry"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Delete this history entry? This cannot be undone."
 msgstr "Delete this history entry? This cannot be undone."
 
@@ -15021,7 +15021,7 @@ msgstr "Restore defaults"
 msgid "Restore draft and retry"
 msgstr "Restore draft and retry"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 #: src/history/use-git-versions.ts
 msgid "Restore file"
 msgstr "Restore file"
@@ -15030,7 +15030,7 @@ msgstr "Restore file"
 msgid "Restore files"
 msgstr "Restore files"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Restore only “{path}” to the state before this change? The restore will be added as a new history entry."
 msgstr "Restore only “{path}” to the state before this change? The restore will be added as a new history entry."
 
@@ -15039,7 +15039,7 @@ msgstr "Restore only “{path}” to the state before this change? The restore w
 msgid "Restore only {0}"
 msgstr "Restore only {0}"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 #: src/history/use-git-versions.ts
 #: src/overleaf/overleaf-history.tsx
 msgid "Restore project"
@@ -15070,7 +15070,7 @@ msgstr "Restore the files the rounds touched to {name}? Syncing then replaces th
 msgid "Restore the layout"
 msgstr "Restore the layout"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Restore the project to the state before this change? The restore will be added as a new history entry."
 msgstr "Restore the project to the state before this change? The restore will be added as a new history entry."
 

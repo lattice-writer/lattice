@@ -6052,7 +6052,7 @@ msgstr "删除列"
 msgid "Delete discussion"
 msgstr "删除讨论"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Delete entry"
 msgstr "删除历史记录"
 
@@ -6086,7 +6086,7 @@ msgstr "删除整个讨论？所有消息都会从 Overleaf 删除，无法恢�
 msgid "Delete this history entry"
 msgstr "删除记录"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Delete this history entry? This cannot be undone."
 msgstr "删除这条记录？删了无法恢复"
 
@@ -15021,7 +15021,7 @@ msgstr "恢复默认设置"
 msgid "Restore draft and retry"
 msgstr "恢复草稿"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 #: src/history/use-git-versions.ts
 msgid "Restore file"
 msgstr "恢复文件"
@@ -15030,7 +15030,7 @@ msgstr "恢复文件"
 msgid "Restore files"
 msgstr "恢复文件"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Restore only “{path}” to the state before this change? The restore will be added as a new history entry."
 msgstr "只把“{path}”恢复到改动前？恢复会记成一条新记录"
 
@@ -15039,7 +15039,7 @@ msgstr "只把“{path}”恢复到改动前？恢复会记成一条新记录"
 msgid "Restore only {0}"
 msgstr "只恢复 {0}"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 #: src/history/use-git-versions.ts
 #: src/overleaf/overleaf-history.tsx
 msgid "Restore project"
@@ -15070,7 +15070,7 @@ msgstr "把各轮改动过的文件恢复到{name}？之后同步会连同 Overl
 msgid "Restore the layout"
 msgstr "取消放大"
 
-#: src/app/app-history-drawers.tsx
+#: src/app/history-changes.ts
 msgid "Restore the project to the state before this change? The restore will be added as a new history entry."
 msgstr "把项目恢复到改动前？恢复会记成一条新记录"
 
