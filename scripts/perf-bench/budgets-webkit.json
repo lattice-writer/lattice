@@ -94,6 +94,12 @@
     },
     "tab-drag": {
       "renders": 3086
+    },
+    "markdown-open": {
+      "commits": 32,
+      "renders": 825,
+      "hooks": 7775,
+      "mutations": 614
     }
   }
 }

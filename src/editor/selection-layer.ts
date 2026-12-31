@@ -131,6 +131,14 @@ class Shape implements LayerMarker {
     holder.append(svg);
     return holder;
   }
+  // Without this CodeMirror swaps the whole node on every step of a drag. A
+  // write that changes nothing would still count as a DOM mutation.
+  update(dom: HTMLElement, old: Shape) {
+    const svg = dom.firstElementChild!;
+    if (old.kept !== this.kept) svg.setAttribute("class", this.kept ? "cm-lx-selection-shape cm-lx-selection-kept" : "cm-lx-selection-shape");
+    if (old.path !== this.path) svg.firstElementChild!.setAttribute("d", this.path);
+    return true;
+  }
 }
 
 function shapes(view: EditorView): Shape[] {
