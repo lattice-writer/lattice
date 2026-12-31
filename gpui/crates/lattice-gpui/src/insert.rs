@@ -8,5 +8,6 @@ pub mod editable_figure;
 pub mod editable_figure_paste;
 pub mod figure;
 pub mod figure_dialog;
+pub mod figure_preamble;
 pub mod table;
 pub mod table_dialog;

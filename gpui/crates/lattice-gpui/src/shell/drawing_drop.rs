@@ -22,7 +22,15 @@ use lattice_core::project as core_project;
 use lattice_i18n::t;
 
 use super::Shell;
-use crate::{editor_panel::EditorPanel, insert::editable_figure::figure_changes, notices};
+use crate::{
+    confirm::{self, Confirm},
+    editor_panel::EditorPanel,
+    insert::{
+        editable_figure::figure_changes,
+        figure_preamble::{needs_confirmation, preamble_files, preamble_lines_to_add},
+    },
+    notices,
+};
 
 /// Whether `path` is a drawing lattice-core can render (`isConvertibleDrawing`).
 pub(super) fn is_drawing(path: &Path) -> bool {
@@ -80,7 +88,7 @@ impl Shell {
                     return;
                 };
                 let at = editor.update(cx, |editor, cx| editor.offset_under(point, window, cx));
-                this.put_figure(&editor, at, &figure, window, cx);
+                this.put_figure(&editor, at, &figure, &[], "", window, cx);
             })
             .ok();
         })
@@ -90,12 +98,17 @@ impl Shell {
 
 impl Shell {
     /// Put the imported `figure` into `editor` at `at` (else its caret), with
-    /// what a root document's preamble lacks, and give the editor the focus.
+    /// what a root document's preamble lacks of its packages and `preamble`
+    /// lines (`known` is the text of the files that preamble loads), and give
+    /// the editor the focus.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn put_figure(
         &mut self,
         editor: &gpui::Entity<EditorPanel>,
         at: Option<usize>,
         figure: &core_project::ImportedFigure,
+        preamble: &[String],
+        known: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -112,6 +125,8 @@ impl Shell {
             &figure.directory,
             &figure.entry,
             &figure.packages,
+            preamble,
+            known,
         );
         let (edits, caret) = changes.ordered();
         editor.update(cx, |editor, cx| {
@@ -142,7 +157,88 @@ impl Shell {
     /// A figure pasted with its drawing's source file (`pasteEditableFigure`):
     /// lattice-core writes its files into `figures/`, then its `\input` goes in
     /// at the caret of `editor`, with what a root document's preamble lacks.
+    /// Preamble lines that do more than define are asked about before any of
+    /// that, so Cancel leaves the project and the document as they were.
     pub(super) fn paste_editable_figure(
+        &mut self,
+        manifest: core_project::FigureManifest,
+        editor: WeakEntity<EditorPanel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if manifest.preamble.is_empty() {
+            self.import_pasted_figure(manifest, editor, window, cx);
+            return;
+        }
+        let (Some(project), Some(open)) = (self.project.clone(), editor.upgrade()) else {
+            return;
+        };
+        let asked_in = project.entity_id();
+        let root = project.read(cx).root().to_path_buf();
+        let (source, _) = open.read(cx).text_and_caret(cx);
+        let known = cx.background_spawn(async move { preamble_known(&root, &source) });
+        cx.spawn_in(window, async move |this, cx| {
+            let known = known.await;
+            this.update_in(cx, |this, window, cx| {
+                let Some(open) = editor.upgrade() else {
+                    return;
+                };
+                if !this.shows_project(asked_in) {
+                    return;
+                }
+                let (source, _) = open.read(cx).text_and_caret(cx);
+                let lines =
+                    preamble_lines_to_add(&source, &known, &manifest.preamble, &manifest.packages);
+                if !needs_confirmation(&lines) {
+                    this.import_pasted_figure(manifest, editor, window, cx);
+                    return;
+                }
+                let message = t!(
+                    "This figure wants to add these lines to the preamble. Add them?\n\n{lines}",
+                    lines = lines.join("\n")
+                )
+                .to_string();
+                // Titled by the question, as the Tauri app's dialog splits it.
+                let end = message
+                    .char_indices()
+                    .find(|(_, c)| matches!(c, '?' | '？'))
+                    .map_or(message.len(), |(at, c)| at + c.len_utf8());
+                let (title, body) = message.split_at(end);
+                let shell = cx.weak_entity();
+                let question = Confirm::new(title.to_string())
+                    .body(body.trim().to_string())
+                    .confirm_label(t!("Add to preamble"))
+                    .on_confirm(move |window, cx| {
+                        shell
+                            .update(cx, |shell, cx| {
+                                // The files must not land in a project
+                                // opened while the question was up.
+                                if shell.shows_project(asked_in) {
+                                    shell.import_pasted_figure(
+                                        manifest.clone(),
+                                        editor.clone(),
+                                        window,
+                                        cx,
+                                    )
+                                }
+                            })
+                            .ok();
+                    });
+                confirm::ask(question, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn shows_project(&self, id: gpui::EntityId) -> bool {
+        self.project
+            .as_ref()
+            .is_some_and(|project| project.entity_id() == id)
+    }
+
+    /// Write the pasted figure's files and put it into `editor`.
+    fn import_pasted_figure(
         &mut self,
         manifest: core_project::FigureManifest,
         editor: WeakEntity<EditorPanel>,
@@ -153,11 +249,19 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        // Read again after the import: the preamble's files say what is
+        // already defined.
+        let source = editor
+            .upgrade()
+            .filter(|_| !manifest.preamble.is_empty())
+            .map(|editor| editor.read(cx).text_and_caret(cx).0);
         let made = cx.background_spawn(async move {
-            core_project::import_editable_figure(&root, &manifest, "figures")
+            let made = core_project::import_editable_figure(&root, &manifest, "figures");
+            let known = source.map_or_else(String::new, |source| preamble_known(&root, &source));
+            (made, manifest.preamble, known)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let made = made.await;
+            let (made, preamble, known) = made.await;
             this.update_in(cx, |this, window, cx| {
                 if let Some(project) = &this.project {
                     project.update(cx, |project, cx| project.entries_changed(cx));
@@ -173,12 +277,22 @@ impl Shell {
                 let Some(editor) = editor.upgrade() else {
                     return;
                 };
-                this.put_figure(&editor, None, &figure, window, cx);
+                this.put_figure(&editor, None, &figure, &preamble, &known, window, cx);
             })
             .ok();
         })
         .detach();
     }
+}
+
+/// The text of the files `source`'s preamble loads; one that cannot be read
+/// defines nothing.
+fn preamble_known(root: &Path, source: &str) -> String {
+    preamble_files(source)
+        .iter()
+        .map(|path| core_project::read_file(root, path).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]

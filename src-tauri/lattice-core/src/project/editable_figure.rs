@@ -65,6 +65,10 @@ pub struct FigureManifest {
     pub entry: String,
     #[serde(default)]
     pub packages: Vec<String>,
+    /// Lines the entry needs in the preamble. The editor adds them, asking
+    /// first about any that do more than define; the import writes none.
+    #[serde(default)]
+    pub preamble: Vec<String>,
 }
 
 /// Where the figure landed, relative to the project root.
@@ -366,6 +370,7 @@ mod tests {
             outputs: vec![inline("scheme.pdf", "%PDF-1.4"), inline("scheme.tex", ENTRY)],
             entry: "scheme.tex".into(),
             packages: vec!["graphicx".into(), "tikz".into(), "bad}pkg".into()],
+            preamble: vec![],
         }
     }
 
@@ -412,6 +417,7 @@ mod tests {
             outputs: vec![inline("Document_1.pdf", "%PDF-1.4"), inline("Document_1.tex", entry)],
             entry: "Document_1.tex".into(),
             packages: vec![],
+            preamble: vec![],
         };
         import_editable_figure(&fixture.root, &paste, "figures").unwrap();
         let second = import_editable_figure(&fixture.root, &paste, "figures").unwrap();

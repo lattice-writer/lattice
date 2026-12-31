@@ -107,6 +107,21 @@ mod tests {
         assert_eq!(manifest.packages, ["graphicx"]);
     }
 
+    // The native paste read no `preamble`, so its lines were lost unsaid.
+    #[test]
+    fn the_preamble_lines_are_read_and_must_be_strings() {
+        let with = |preamble: &str| {
+            manifest_from_html(&html(&JSON.replace(
+                "\"packages\"",
+                &format!("\"preamble\":{preamble},\"packages\""),
+            )))
+        };
+        let manifest = with(r#"["\\newcounter{a}"]"#).expect("manifest");
+        assert_eq!(manifest.preamble, [r"\newcounter{a}"]);
+        assert!(with("[1]").is_none());
+        assert!(with("\"x\"").is_none());
+    }
+
     #[test]
     fn html_without_a_readable_manifest_is_left_to_the_text() {
         assert!(manifest_from_html("<p>\\input{figures/a}</p>").is_none());

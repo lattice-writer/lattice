@@ -71,7 +71,9 @@ The entry file is compiled as it is, like any other project file.
 
 Pasting into a LaTeX source (`import_editable_figure`,
 `src-tauri/lattice-core/src/project/editable_figure.rs`; the editor side is
-`src/editor/insert/editable-figure.ts` and `src/app/editable-figure-paste.ts`):
+`src/editor/insert/editable-figure.ts` and `src/app/editable-figure-paste.ts`,
+or in the native app `gpui/crates/lattice-gpui/src/insert/editable_figure.rs`
+and `figure_preamble.rs`):
 
 1. creates the source and the outputs in `figures/`, never over anything and
    never through a link. Files named after the entry move together to the next

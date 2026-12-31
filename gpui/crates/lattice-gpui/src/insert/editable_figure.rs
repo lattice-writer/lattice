@@ -2,8 +2,10 @@
 //! `insertImportedFigure`): its entry file's `\input` at the caret, or, on an
 //! empty line of the document's body outside any figure-holding environment,
 //! a whole `figure` float around it; and, in a root document, the
-//! `\usepackage` lines it lacks and its folder on `\graphicspath`. A file
-//! that is not the root says which lines the main document's preamble needs.
+//! `\usepackage` lines it lacks, its folder on `\graphicspath`, and before
+//! `\begin{document}` the preamble lines it brings that are not there yet
+//! (`figure_preamble.rs`). A file that is not the root says which lines the
+//! main document's preamble needs.
 //!
 //! Offsets are byte offsets into the source.
 
@@ -11,7 +13,9 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-static BEGIN_DOCUMENT: LazyLock<Regex> =
+use super::figure_preamble::preamble_lines_to_add;
+
+pub(super) static BEGIN_DOCUMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^[^%\n]*\\begin\s*\{document\}").expect("pattern"));
 static PACKAGE_LOAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\]\s*)?\{([^}]*)\}").expect("pattern")
@@ -122,7 +126,7 @@ fn without_comment(line: &str) -> &str {
 }
 
 /// The balanced group opening at `open`, as the offset just past its close.
-fn group_end(text: &str, open: usize) -> Option<usize> {
+pub(super) fn group_end(text: &str, open: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut depth = 0usize;
     let mut at = open;
@@ -281,7 +285,11 @@ fn takes_figure_block(source: &str, from: usize, to: usize) -> bool {
 }
 
 /// The changes that put the figure whose entry is `directory/entry`, needing
-/// `packages`, over `from..to` of `source` (`editableFigureChanges`).
+/// `packages` and the `preamble` lines, over `from..to` of `source`
+/// (`editableFigureChanges`). `known` is the text of the files the preamble
+/// loads. The lines are added as they are, so those that need a yes must have
+/// had it.
+#[allow(clippy::too_many_arguments)]
 pub fn figure_changes(
     source: &str,
     from: usize,
@@ -289,6 +297,8 @@ pub fn figure_changes(
     directory: &str,
     entry: &str,
     packages: &[String],
+    preamble: &[String],
+    known: &str,
 ) -> FigureChanges {
     let line = include(directory, entry);
     let (insert, caret) = if takes_figure_block(source, from, to) {
@@ -304,25 +314,35 @@ pub fn figure_changes(
         (line, caret)
     };
     let folder = figure_folder(directory);
-    let preamble: Vec<Edit> = missing_preamble_insertions(source, packages, &folder)
-        .into_iter()
-        .filter(|edit| !(edit.from > from && edit.from < to))
-        .collect();
-    let root = BEGIN_DOCUMENT.is_match(source);
-    let unplaced = if root {
+    let own = figure_packages(packages, &folder);
+    let block = preamble_lines_to_add(source, known, preamble, &own);
+    let begin = BEGIN_DOCUMENT.find(source).map(|found| found.start());
+    let mut additions = Vec::new();
+    // First, so that `ordered` leaves it after the lines that share its offset.
+    if let Some(begin) = begin.filter(|_| !block.is_empty()) {
+        additions.push(Edit {
+            from: begin,
+            to: begin,
+            insert: format!("{}\n", block.join("\n")),
+        });
+    }
+    additions.extend(missing_preamble_insertions(source, packages, &folder));
+    additions.retain(|edit| !(edit.from > from && edit.from < to));
+    let unplaced = if begin.is_some() {
         Vec::new()
     } else {
-        let mut lines: Vec<String> = figure_packages(packages, &folder)
+        let mut lines: Vec<String> = own
             .iter()
             .map(|name| format!("\\usepackage{{{name}}}"))
             .collect();
         if !folder.is_empty() {
             lines.push(format!("\\graphicspath{{{{{folder}}}}}"));
         }
+        lines.extend(block);
         lines
     };
     FigureChanges {
-        preamble,
+        preamble: additions,
         body: Edit { from, to, insert },
         caret,
         unplaced,
@@ -359,7 +379,7 @@ mod tests {
     #[test]
     fn an_empty_body_line_of_a_root_gets_the_float_and_the_preamble_lines() {
         let at = ROOT.find("Text.\n\n").unwrap() + "Text.\n".len();
-        let changes = figure_changes(ROOT, at, at, "figures", "plot.tex", &[]);
+        let changes = figure_changes(ROOT, at, at, "figures", "plot.tex", &[], &[], "");
         assert!(
             changes.body.insert.starts_with(
                 "\\begin{figure}\n\t\\centering\n\t\\input{figures/plot}\n\t\\caption{"
@@ -385,7 +405,16 @@ mod tests {
     fn mid_line_the_include_goes_in_and_an_existing_path_takes_the_folder() {
         let source = "\\documentclass{article}\n\\usepackage{graphicx}\n\\graphicspath{{img/}}\n\\begin{document}\nSee here.\n\\end{document}\n";
         let at = source.find("here").unwrap();
-        let changes = figure_changes(source, at, at, "figures", "a.tex", &["xcolor".into()]);
+        let changes = figure_changes(
+            source,
+            at,
+            at,
+            "figures",
+            "a.tex",
+            &["xcolor".into()],
+            &[],
+            "",
+        );
         assert_eq!(changes.body.insert, "\\input{figures/a}");
         assert_eq!(changes.caret, changes.body.insert.len());
         let path_end = source.find("{{img/}}").unwrap() + "{{img/}".len();
@@ -414,7 +443,7 @@ mod tests {
     fn a_figure_environment_and_a_chapter_file() {
         let source = "\\begin{figure}\n\n\\end{figure}\n";
         let at = source.find("\n\n").unwrap() + 1;
-        let changes = figure_changes(source, at, at, "figures", "a.tex", &[]);
+        let changes = figure_changes(source, at, at, "figures", "a.tex", &[], &[], "");
         assert_eq!(changes.body.insert, "\\input{figures/a}");
         assert!(changes.preamble.is_empty());
         assert_eq!(
@@ -428,7 +457,7 @@ mod tests {
     // `\usepackage{amsmath}`, and the caret right after the include.
     #[test]
     fn a_drop_in_the_preamble_keeps_the_include_where_it_was_dropped() {
-        let changes = figure_changes(ROOT, 0, 0, "figures", "x.tex", &[]);
+        let changes = figure_changes(ROOT, 0, 0, "figures", "x.tex", &[], &[], "");
         let (text, caret) = applied(ROOT, &changes);
         assert_eq!(
             text,
@@ -442,7 +471,7 @@ mod tests {
     #[test]
     fn a_body_drop_lands_after_the_preamble_lines() {
         let at = ROOT.find("Text.\n\n").unwrap() + "Text.\n".len();
-        let changes = figure_changes(ROOT, at, at, "figures", "plot.tex", &[]);
+        let changes = figure_changes(ROOT, at, at, "figures", "plot.tex", &[], &[], "");
         let (text, caret) = applied(ROOT, &changes);
         assert!(text.starts_with("\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{graphicx}\n\\graphicspath{{figures/}}\n\\begin{document}\nText.\n\\begin{figure}\n\t\\centering\n\t\\input{figures/plot}\n\t\\caption{}"));
         assert!(text[..caret].ends_with("\\caption{"));
