@@ -154,4 +154,25 @@ mod tests {
             [("repstopdf", "figs/figure-eps-converted-to.pdf", "figs/figure.eps")]
         );
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn no_converter_starts_beside_a_program_named_like_a_tool() {
+        let project = crate::test_support::TempDir::new("eps-stand-in");
+        project.write("figs/figure.eps", "%!PS-Adobe-3.0 EPSF-3.0\n");
+        let log =
+            "Command: <repstopdf --outfile=figs/figure-eps-converted-to.pdf figs/figure.eps>\n";
+        let started = || {
+            let mut started = 0;
+            let search = [project.to_path_buf()];
+            convert(log, &project.join("paper"), &search, None, |_| {
+                started += 1;
+                Err(String::new())
+            });
+            started
+        };
+        assert_eq!(started(), 1);
+        project.write("gs.exe", "");
+        assert_eq!(started(), 0);
+    }
 }

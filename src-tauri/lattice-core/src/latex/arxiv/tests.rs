@@ -361,3 +361,42 @@ fn a_hidden_folder_builds_bbl_ships_beside_the_document() {
     );
     assert!(pack.missing.is_empty(), "{:?}", pack.missing);
 }
+
+/// A pack holding just `files`, to test-build without staging a project.
+fn staged(files: &[(&str, &str)]) -> Staged {
+    Staged {
+        root_document: "main.tex".into(),
+        files: files
+            .iter()
+            .map(|(path, text)| (path.to_string(), text.as_bytes().into()))
+            .collect(),
+        figures: Vec::new(),
+        missing: Vec::new(),
+        miscased: Vec::new(),
+        bibliography: Bibliography::None,
+        comments: Comments { removed: false, count: 0, todos: 0, lines: Vec::new() },
+        merged: Vec::new(),
+        left_out: Vec::new(),
+        engine: "pdf".into(),
+        digest: String::new(),
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn the_test_build_runs_no_program_from_the_pack() {
+    let pack = staged(&[("main.tex", ""), ("latexmk.exe", "")]);
+    let checks = ArxivChecks::default();
+    let error = test_build_keeping(&pack, &checks, checks.begin(), None).unwrap_err();
+    assert!(error.contains("run latexmk.exe from the project"), "{error}");
+}
+
+#[test]
+#[ignore = "requires latexmk and pdfLaTeX; runs for the two-minute limit"]
+fn a_runaway_test_build_is_stopped_at_the_time_limit() {
+    let main = "\\documentclass{article}\n\\begin{document}\n\\def\\x{\\x}\\x\n\\end{document}\n";
+    let checks = ArxivChecks::default();
+    let result =
+        test_build_keeping(&staged(&[("main.tex", main)]), &checks, checks.begin(), None).unwrap();
+    assert_eq!(result.outcome, CompileOutcome::TimedOut);
+}

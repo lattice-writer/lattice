@@ -188,4 +188,15 @@ mod tests {
         assert!(!result.success);
         assert_eq!(result.diagnostics[0].code, Some("build-cancelled"));
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_pinned_build_runs_no_program_from_the_project() {
+        let root = TempDir::new("pinned-stand-in");
+        let home = TempDir::new("pinned-stand-in-home");
+        root.write("main.tex", "");
+        root.write("latexmk.exe", "");
+        let error = build_pinned(&root, &pinned(&home)).unwrap_err();
+        assert!(error.contains("run latexmk.exe from the project"), "{error}");
+    }
 }
