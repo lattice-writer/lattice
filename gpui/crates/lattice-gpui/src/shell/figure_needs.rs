@@ -6,6 +6,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use gpui::{AppContext as _, Context, Task};
+use lattice_editor::write;
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -74,11 +75,20 @@ impl Shell {
         };
         let project = project.read(cx);
         let folder = project.root().to_path_buf();
-        let roots: Vec<String> = project
+        let paths: Vec<String> = project
             .manifest()
             .root_documents
             .iter()
             .map(|document| document.path.clone())
+            .collect();
+        // Writing a root is a command of the writer's: a draft or a read-only
+        // role holds it back.
+        let roots: Vec<_> = paths
+            .into_iter()
+            .map(|path| {
+                let leave = write::permit_files(&folder, vec![folder.join(&path)], cx);
+                (path, leave)
+            })
             .collect();
         let done = cx.background_spawn(async move {
             let done = complete_figure_needs(&folder, &entry, &roots);
@@ -136,7 +146,26 @@ impl Shell {
             notices::show(notice, cx);
         }
         let shown = &mut self.parts.get_mut::<FigureNeedsWatch>().shown;
-        if shown.is_news(folder, root, entry, &completion.withheld) {
+        // The refusal counts as part of what was shown: once the root may be
+        // written again, lines Lattice does not add are shown with the reason.
+        let lacking: Vec<String> = completion
+            .refused
+            .iter()
+            .chain(&completion.withheld)
+            .cloned()
+            .collect();
+        if !shown.is_news(folder, root, entry, &lacking) {
+            return;
+        }
+        let key = format!("figure-needs:{root}:{entry}");
+        if let Some(refused) = completion.refused {
+            let notice = Notice::new(ToastLevel::Warning, refused)
+                .source(t!("Figures"))
+                .detail(completion.withheld.join("\n"))
+                .key(key)
+                .persistent();
+            notices::show(notice, cx);
+        } else {
             let message = t!(
                 "{entryPath} asks for lines in the preamble of {rootPath}",
                 entryPath = entry,
@@ -147,7 +176,7 @@ impl Shell {
             );
             let notice = info(message)
                 .detail(format!("{why}\n\n{}", completion.withheld.join("\n")))
-                .key(format!("figure-needs:{root}:{entry}"))
+                .key(key)
                 .persistent();
             notices::show(notice, cx);
         }

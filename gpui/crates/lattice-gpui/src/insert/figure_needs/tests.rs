@@ -237,7 +237,12 @@ impl Project {
     }
 
     fn run(&self, entry: &str) -> Vec<(String, Completion)> {
-        let (done, error) = complete_figure_needs(&self.0, entry, &["paper/main.tex".into()]);
+        self.run_under(entry, Ok(Permit::agent()))
+    }
+
+    fn run_under(&self, entry: &str, leave: Result<Permit, Refusal>) -> Vec<(String, Completion)> {
+        let roots = [("paper/main.tex".to_string(), leave)];
+        let (done, error) = complete_figure_needs(&self.0, entry, &roots);
         assert_eq!(error, None);
         done
     }
@@ -269,6 +274,12 @@ fn completes_a_root_that_includes_the_entry_through_other_files() {
             ("paper/chapters/scheme.tex", &changed),
         ],
     );
+    // A drafted or read-only root keeps its text; what it lacks is listed.
+    let refusal = Refusal::Drafted(project.0.join("paper/main.tex"));
+    let held = project.run_under("paper/chapters/scheme.tex", Err(refusal));
+    assert_eq!(held[0].1.withheld, [r"\usepackage{tikz}", define]);
+    assert!(held[0].1.added.is_empty() && held[0].1.refused.is_some());
+    assert_eq!(project.read("paper/main.tex"), root);
     let done = project.run("paper/chapters/scheme.tex");
     assert_eq!(done.len(), 1);
     assert_eq!(done[0].1.added, [r"\usepackage{tikz}", define]);

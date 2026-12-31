@@ -11,6 +11,7 @@ use std::{
 };
 
 use lattice_core::project as core_project;
+use lattice_editor::write::{Permit, Refusal, disk};
 use regex::Regex;
 
 use super::{
@@ -112,6 +113,9 @@ pub struct Completion {
     /// The entry's folder, when the `\graphicspath` a preamble file sets does
     /// not list it: a second one in the root would replace that one.
     pub unlisted: Option<String>,
+    /// Why the root may not be written now (drafted or read-only); the lines
+    /// it lacks are then all in `withheld`.
+    pub refused: Option<String>,
 }
 
 /// `completePreamble`. `known` is the text of the files the preamble loads.
@@ -164,6 +168,7 @@ pub fn complete_preamble(
         added,
         withheld: if safe { Vec::new() } else { block },
         unlisted,
+        refused: None,
     }
 }
 
@@ -257,12 +262,12 @@ fn known_text(path: &str, text: &str, read: &dyn Fn(&str) -> Option<String>) -> 
 }
 
 /// Completes each of `roots` that brings in the entry at `entry_path`, on
-/// disk, and says what each lacked. An error ends the run; the roots before it
+/// disk under the leave given for it, and says what each lacked. An error ends the run; the roots before it
 /// are still reported.
 pub fn complete_figure_needs(
     project: &Path,
     entry_path: &str,
-    roots: &[String],
+    roots: &[(String, Result<Permit, Refusal>)],
 ) -> (Vec<(String, Completion)>, Option<String>) {
     // One at a time: two that read a root alike would both write over it, and
     // the merge of their different additions leaves conflict markers.
@@ -273,25 +278,37 @@ pub fn complete_figure_needs(
     let Some(needs) = read(entry_path).and_then(|entry| figure_needs_of(&entry)) else {
         return (done, None);
     };
-    for path in roots {
+    for (path, leave) in roots {
         let Some(root) = read(path) else { continue };
         if !includes_entry(path, &root, entry_path, &read) {
             continue;
         }
         let known = known_text(path, &root, &read);
-        let completion = complete_preamble(&root, &known, entry_path, &needs);
-        if let Some(text) = &completion.text {
-            // A merge, like an editor save, should the document change in
-            // between.
-            let written = core_project::apply_editor_transaction(
-                project,
-                path.clone(),
-                text.clone(),
-                Some(root),
-                None,
-            );
-            if let Err(error) = written {
-                return (done, Some(error));
+        let mut completion = complete_preamble(&root, &known, entry_path, &needs);
+        if let Some(text) = completion.text.clone() {
+            match leave {
+                // A merge, like an editor save, should the document change in
+                // between.
+                Ok(permit) => {
+                    let written = disk::apply_editor_transaction(
+                        permit,
+                        project,
+                        path.clone(),
+                        text,
+                        Some(root),
+                        None,
+                    );
+                    if let Err(error) = written {
+                        return (done, Some(error));
+                    }
+                }
+                Err(refusal) => {
+                    completion.text = None;
+                    completion.refused = Some(refusal.message());
+                    let mut lacking = std::mem::take(&mut completion.added);
+                    lacking.append(&mut completion.withheld);
+                    completion.withheld = lacking;
+                }
             }
         }
         done.push((path.clone(), completion));
