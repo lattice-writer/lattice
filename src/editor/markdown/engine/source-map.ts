@@ -26,7 +26,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { indentedFenceSegments, nestedStart, startCursor } from "./source-block-start";
-import { referencedSpelling } from "./text-source-alignment";
+import { referenceSearch } from "./text-source-alignment";
 import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
@@ -301,11 +301,12 @@ function alignBlock(node: PmNode, source: string): Segment[] {
 function alignContent(node: PmNode, source: string): Segment[] {
   const segments: Segment[] = [];
   let cursor = startCursor(node, source);
+  let referenced: ReturnType<typeof referenceSearch> | undefined;
   const find = (piece: string, pmFrom: number, pmTo: number, exact: boolean) => {
     if (!piece) return;
     const at = source.indexOf(piece, cursor);
     // Only a spelling ahead of the literal one, so text found where the cursor stands costs no search.
-    const spelled = exact ? referencedSpelling(piece, source, cursor, at < 0 ? source.length : at) : null;
+    const spelled = exact ? (referenced ??= referenceSearch(source))(piece, cursor, at < 0 ? source.length : at) : null;
     if (spelled) {
       segments.push({ pmFrom, pmTo, ...spelled, exact: false });
       cursor = spelled.to;

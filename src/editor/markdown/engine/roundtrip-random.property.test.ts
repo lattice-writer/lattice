@@ -51,7 +51,7 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   const dedent = (text: string, by: number) => text.replace(new RegExp(`^ {0,${by}}`, "gm"), "");
   // A list indented as a whole may be written flush when typed in, and a fence
   // indented under it then has to follow, or it would move into the last item.
-  const flushed = change.kind !== "drop" && indentOf(before[top]!) > 0;
+  const flushed = change.kind !== "drop" && isList(top) && indentOf(after[top]!) < indentOf(before[top]!);
 
   before.forEach((entry, index) => {
     if (index === top) return;
@@ -194,6 +194,11 @@ describe("cases the random documents found", () => {
   it("rejects a save that drops the next block's indent", () => {
     const edited = open("a7\n\n## b\n").doc;
     expect(() => untouched("a\n\n  ## b\n", "a7\n\n## b\n", 0, [], { kind: "digit", at: 0, pick: 0 }, edited, "")).toThrow();
+  });
+
+  it("rejects a save that flushes a fence no list is written flush above", () => {
+    const edited = open("```\na7\n```\n\n```\nb\n```\n").doc;
+    expect(() => untouched("  ```\na\n  ```\n\n  ```\nb\n  ```\n", "```\na7\n```\n\n```\nb\n```\n", 0, [], { kind: "digit", at: 0, pick: 0 }, edited, "")).toThrow();
   });
 
   it.each([

@@ -282,6 +282,13 @@ describe("a long paragraph beside a character reference", () => {
     const map = mapOf(`${long}\n&#x540E;\n`);
     expect(map.positionToOffset(2)).toBe(1);
   });
+
+  it("is still placed in inline code wrapped over lines", () => {
+    const long = "a".repeat(200_000);
+    const text = `&#x540E; \`${long}\nb\`\n`;
+    // The code reads its line break as a space, so it is nowhere spelled as shown.
+    expect(mapOf(text).positionToOffset(3 + long.length + 1)).toBe(text.indexOf("b`"));
+  });
 });
 
 describe("the corpus", () => {
