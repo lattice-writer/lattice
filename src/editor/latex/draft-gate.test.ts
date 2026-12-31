@@ -170,6 +170,16 @@ describe("drafting on the LaTeX page", () => {
     }
   });
 
+  it("says why an image is not pasted", () => {
+    const { view } = page("ab", 1);
+    refused.length = 0;
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { items: [{ type: "image/png" }], getData: () => "" } });
+    view.contentDOM.dispatchEvent(event);
+    expect(refused).toEqual(["image"]);
+    expect(view.state.doc.toString()).toBe("ab");
+  });
+
   // LATT-997 spec 1 and 15: the keys the LaTeX editor binds write their own
   // character, where it would pair a `$`, step over a `}` or drop a `{`.
   it("types the characters the LaTeX editor binds", () => {

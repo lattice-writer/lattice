@@ -78,6 +78,8 @@ pub enum MarkdownEvent {
     Redo,
     /// What a page locked for timed drafting says beside its edits.
     Draft(PageDraft),
+    /// An image was pasted into the page while it takes no edits.
+    PasteRefused,
     /// Show the source, the caret at this UTF-16 offset of the file.
     ViewInSource(usize),
     /// A link to a project file was followed.
@@ -518,6 +520,7 @@ impl StructuredDocument {
                 Some(kind) => MarkdownEvent::Draft(PageDraft::Refused(kind)),
                 None => return,
             },
+            "md:paste-refused" => MarkdownEvent::PasteRefused,
             "md:draft-unavailable" => MarkdownEvent::Draft(PageDraft::Unavailable),
             "md:draft-finished" => MarkdownEvent::Draft(PageDraft::Finished),
             "md:undo" => MarkdownEvent::Undo,

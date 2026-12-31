@@ -39,7 +39,9 @@ export type VisualMarkdownEditorProps = {
    * A timed draft is running: input may only add at `at`, an index into
    * `text` (a change of `at` alone is read when new text is).
    */
-  draft?: { at: number; focus?: boolean; onRefused: (kind: "delete" | "cut" | "undo") => void } | null;
+  draft?: { at: number; focus?: boolean; onRefused: (kind: "delete" | "cut" | "undo" | "image") => void } | null;
+  /** An image was pasted into a page that takes no edits. */
+  onImagePasteRefused?: () => void;
   text: string;
   activePath: string;
   projectRoot?: string;

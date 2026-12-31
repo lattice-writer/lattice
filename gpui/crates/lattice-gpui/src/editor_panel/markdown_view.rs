@@ -121,6 +121,9 @@ impl EditorPanel {
                 self.page_draft_refused("undo", cx)
             }
             MarkdownEvent::Draft(event) => self.on_page_draft(event, window, cx),
+            MarkdownEvent::PasteRefused => {
+                self.takes_insert_or_say(cx);
+            }
             MarkdownEvent::Undo => {
                 if !self.review_undo(cx)
                     && let Some(pass) = self.pass(cx)

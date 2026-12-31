@@ -51,12 +51,11 @@ pub(crate) fn permit_for_or_say(
 }
 
 fn said(leave: Result<Permit, Refusal>, cx: &mut App) -> Option<Permit> {
-    leave
-        .map_err(|refusal| {
-            let notice = Notice::new(ToastLevel::Warning, refusal.message());
-            notices::show(notice, cx);
-        })
-        .ok()
+    leave.map_err(|refusal| say(&refusal, cx)).ok()
+}
+
+pub(crate) fn say(refusal: &Refusal, cx: &mut App) {
+    notices::show(Notice::new(ToastLevel::Warning, refusal.message()), cx);
 }
 
 /// For a command that picks which files of the project at `root` it writes

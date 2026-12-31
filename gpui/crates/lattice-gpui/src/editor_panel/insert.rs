@@ -5,7 +5,7 @@
 
 use editor::{MultiBufferOffset, SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{App, Context, Focusable as _, Window};
-use lattice_editor::write;
+use lattice_editor::write::{self, Refusal};
 
 use super::EditorPanel;
 
@@ -14,6 +14,23 @@ impl EditorPanel {
     pub fn inserts_figures(&self) -> bool {
         let relative = self.relative().to_ascii_lowercase();
         relative.ends_with(".tex") || relative.ends_with(".md")
+    }
+
+    /// Whether this file takes a paste or a drop, saying why not. Asked
+    /// before anything is saved or asked for one, since
+    /// [`Self::replace_range`] drops the insertion without a word.
+    pub(crate) fn takes_insert_or_say(&self, cx: &mut App) -> bool {
+        if self.pass(cx).is_some() {
+            return true;
+        }
+        let file = self.path().to_path_buf();
+        let refusal = if self.drafting(cx) {
+            Refusal::Drafted(file)
+        } else {
+            Refusal::ReadOnly(file)
+        };
+        crate::leave::say(&refusal, cx);
+        false
     }
 
     /// Whether ⌘V here pastes an image as a figure: a LaTeX or Markdown

@@ -298,7 +298,49 @@ impl Run {
         for file in pasted {
             std::fs::remove_file(file).ok();
         }
+        self.refused_paste(cx, steps, root, editor).await?;
         std::fs::remove_file(root.join("figures/e2e-plot.png")).ok();
+        Ok(())
+    }
+
+    /// ⌘V and the palette's paste of an image while the file is drafted.
+    async fn refused_paste(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<()> {
+        let images = || -> Result<usize> { Ok(std::fs::read_dir(root.join("figures"))?.count()) };
+        let before = images()?;
+        let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.start_draft(0, window, cx))
+        })?;
+        self.flushed(cx).await;
+        for action in [
+            Box::new(editor::actions::Paste) as Box<dyn gpui::Action>,
+            Box::new(crate::shell::PasteImageAsFigure),
+        ] {
+            self.with_window(cx, |_, window, cx| window.dispatch_action(action, cx))?;
+            self.real_time(
+                cx,
+                Duration::from_millis(500),
+                "a refused paste saves nothing",
+            )
+            .await;
+        }
+        let after = images()?;
+        let unchanged = cx.update(|cx| editor.read(cx).text_and_caret(cx).0) == text;
+        steps.check(
+            "an image pasted into a drafted file saves nothing and changes no text",
+            after == before && unchanged,
+            json!({ "before": before, "after": after }),
+        );
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.finish_draft(window, cx))
+        })?;
+        self.flushed(cx).await;
         Ok(())
     }
 

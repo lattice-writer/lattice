@@ -156,7 +156,7 @@ impl Shell {
         let Some(editor) = self.active_editor() else {
             return;
         };
-        if paths.is_empty() {
+        if paths.is_empty() || !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)) {
             return;
         }
         let (text, caret) = editor.read(cx).text_and_caret(cx);
@@ -277,8 +277,11 @@ impl Shell {
             let editor = editor.read(cx);
             is_latex(editor) || (from_editor && is_markdown(editor))
         });
-        if self.project.is_none() || front.is_none() {
+        let (Some(_), Some(editor)) = (&self.project, &front) else {
             notices::error(t_open_tex(), "", cx);
+            return;
+        };
+        if !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)) {
             return;
         }
         let record = front

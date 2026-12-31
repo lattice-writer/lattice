@@ -63,7 +63,7 @@
  *                     `join` when the page's history counts it in the previous edit's undo group;
  *                     during a draft also `at`, the writing point in `base`, and `replaced`, the letter
  *                     a held key's accent replaced just before it (`draft-gate.ts`)
- *   tex:draft-refused { kind }          a draft made "delete", "cut" or "undo" do nothing
+ *   tex:draft-refused { kind }          a draft made "delete", "cut", "undo" or an "image" paste do nothing
  *   tex:draft-composing { composing }
  *   md:undo, md:redo
  *   the selection toolbar's own: `selection.ts`

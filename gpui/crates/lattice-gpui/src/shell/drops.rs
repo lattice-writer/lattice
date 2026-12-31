@@ -249,6 +249,12 @@ impl Shell {
                 at,
                 ..
             } => {
+                // Before the figures are copied into the project.
+                if !editor.upgrade().is_some_and(|editor| {
+                    editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx))
+                }) {
+                    return;
+                }
                 let record = editor
                     .upgrade()
                     .and_then(|editor| super::editor_images::recorded_document(editor.read(cx)));

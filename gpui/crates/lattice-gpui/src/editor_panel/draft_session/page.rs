@@ -132,6 +132,10 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) {
         let refused = match kind {
+            "image" => {
+                self.takes_insert_or_say(cx);
+                return;
+            }
             "cut" => Refused::Cut,
             "undo" => Refused::Undo,
             _ => Refused::Delete,

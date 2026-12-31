@@ -18,7 +18,7 @@ import { isAccent } from "../../draft-accent";
 import { CANONICAL } from "./canonical-meta";
 import "./draft-lock.css";
 
-export type DraftRefusal = "delete" | "cut" | "undo";
+export type DraftRefusal = "delete" | "cut" | "undo" | "image";
 
 /** `pos` is the writing point; `from` is where the open composition began, else `pos`. */
 type Lock = { pos: number; from: number };
@@ -324,6 +324,7 @@ export function draftLockExtension(options: DraftLockOptions) {
             if (!draftKey.getState(view.state)) return false;
             const text = event.clipboardData?.getData("text/plain");
             if (text) options.paste(editor, text.replace(/\r\n?/g, "\n"));
+            else if (Array.from(event.clipboardData?.items ?? []).some((item) => item.type.startsWith("image/"))) refused("image");
             return true;
           },
           handleDrop(view) {

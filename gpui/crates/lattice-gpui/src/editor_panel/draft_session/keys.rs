@@ -77,6 +77,12 @@ impl EditorPanel {
                 }),
             )
             .capture_action(cx.listener(|this, _: &zed::Paste, window, cx| {
+                // A figure's paste is the panel's next handler's, which has
+                // it refused with the reason; its plain text would go into
+                // the draft here.
+                if this.pastes_editable_figure().is_some() || this.pastes_image(cx) {
+                    return;
+                }
                 let text = cx.read_from_clipboard().and_then(|item| item.text());
                 this.type_into_draft(window, cx, |gate, window, cx| {
                     if let Some(text) = &text {

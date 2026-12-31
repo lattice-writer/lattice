@@ -98,7 +98,7 @@ pub enum LatexEvent {
     /// The page's caret, as a UTF-16 offset into the file.
     Caret(usize),
     /// A key in the page did nothing because of a running draft: `"delete"`,
-    /// `"cut"` or `"undo"`.
+    /// `"cut"`, `"undo"` or `"image"` (a paste of one).
     DraftRefused(String),
     /// A composition started or ended in the page during a draft.
     DraftComposing(bool),

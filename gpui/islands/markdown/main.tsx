@@ -45,7 +45,7 @@
  *   doc:editable      { editable }      the file may (not) be edited here
  *   md:draft          { at, source, focus }   timed drafting locks the page at UTF-16 offset `at` of
  *                     the file (null: unlocks it); `doc:open` and `doc:source` carry `draftAt` while it runs
- *   md:draft-refused  { kind }          (page to host) a delete, cut or undo the locked page did not take
+ *   md:draft-refused  { kind }          (page to host) a delete, cut, undo or image paste the locked page did not take
  *   md:draft-composing { composing }    (page to host) an input method is composing in the locked page
  *   md:draft-unavailable                (page to host) the page cannot write this file; the source takes over
  *   md:draft-finish / md:draft-finished  the draft is ending: the page writes what it holds, then answers
@@ -100,7 +100,7 @@ import type { VisualRevealTarget } from "../../../src/editor/markdown/visual-edi
 import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown/engine/table-column-widths";
 import type { ListFold } from "../../../src/editor/markdown/engine/list-folds";
 import { useListFoldsProp } from "./list-folds-prop";
-import { importAsset, loadAsset, readProjectFile } from "./project-files";
+import { imageImports, loadAsset, readProjectFile } from "./project-files";
 import { citationActions } from "./citation-actions";
 import { PrintCopy, usePrintRequest } from "./print";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
@@ -604,7 +604,7 @@ function Markdown() {
           onUndo={onUndo}
           onRedo={onRedo}
           onViewInSource={onViewInSource}
-          onImportAsset={importAsset}
+          {...imageImports}
           onLoadAsset={loadAsset}
           assetRevision={assetRevision}
           editable={opened.editable}

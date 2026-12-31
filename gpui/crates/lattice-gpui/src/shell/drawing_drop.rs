@@ -68,6 +68,12 @@ impl Shell {
         let Some(project) = self.project.clone() else {
             return;
         };
+        if !editor
+            .upgrade()
+            .is_some_and(|editor| editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)))
+        {
+            return;
+        }
         let root = project.read(cx).root().to_path_buf();
         let dropped = drawing.to_string_lossy().into_owned();
         let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
@@ -171,6 +177,12 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !editor
+            .upgrade()
+            .is_some_and(|editor| editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)))
+        {
+            return;
+        }
         if manifest.preamble.is_empty() {
             self.import_pasted_figure(manifest, editor, window, cx);
             return;
@@ -253,6 +265,13 @@ impl Shell {
         let Some(project) = self.project.clone() else {
             return;
         };
+        // Asked again: a draft can have started while the question was up.
+        if editor
+            .upgrade()
+            .is_some_and(|editor| !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)))
+        {
+            return;
+        }
         let root = project.read(cx).root().to_path_buf();
         // Read again after the import: the preamble's files say what is
         // already defined.

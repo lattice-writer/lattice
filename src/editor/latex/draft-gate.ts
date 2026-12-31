@@ -14,7 +14,7 @@ import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { isHostChange } from "../host-change";
 import { isAccent } from "../draft-accent";
 
-type DraftRefusal = "delete" | "cut" | "undo";
+type DraftRefusal = "delete" | "cut" | "undo" | "image";
 
 /** The writer's text going in at the writing point; `replaced` is the letter a held key's accent takes the place of. */
 const draftInsert = Annotation.define<{ replaced: string }>();
@@ -273,6 +273,7 @@ export function draftGate(host: DraftHost): Extension {
         event.preventDefault();
         const text = event.clipboardData?.getData("text/plain");
         if (text) writeDraft(view, text);
+        else if (Array.from(event.clipboardData?.items ?? []).some((item) => item.type.startsWith("image/"))) host.refused("image");
         return true;
       },
       // Stopped before CodeMirror writes the clipboard, which a refused cut must leave alone.

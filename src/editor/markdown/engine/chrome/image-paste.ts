@@ -270,6 +270,13 @@ export function imagePasteExtension(host: ChromeHost) {
         },
       },
       props: {
+        // ProseMirror runs no paste handler on a page that takes no edits, so the refusal is said from the event.
+        handleDOMEvents: {
+          paste(view, event) {
+            if (!view.editable && imageFiles(event.clipboardData).length) host.props().onImagePasteRefused?.();
+            return false;
+          },
+        },
         // A host with no importer has nowhere to keep an image, so the editor's own paste and drop go on.
         handlePaste(view, event, slice) {
           const importAsset = host.props().onImportAsset;

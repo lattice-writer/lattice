@@ -1,6 +1,6 @@
 /**
  * The project's files as the Markdown page reaches them, through its host
- * (main.tsx's `md:read`, `md:load-asset` and `md:import-asset`).
+ * (main.tsx's `md:read`, `md:load-asset` and `md:import-asset`, and `md:paste-refused`).
  */
 import { hostErrorMessage } from "../../../src/app-utils";
 import { showError } from "../../../src/app/notify";
@@ -16,7 +16,7 @@ export const loadAsset = (path: string) => host().request<string | LoadedImage |
   .catch(() => null);
 
 /** An image the visual editor was given, saved under `figures/`; a refusal is shown, as the Tauri app's import shows it. */
-export async function importAsset(file: File): Promise<string | null> {
+async function importAsset(file: File): Promise<string | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
   for (let index = 0; index < bytes.length; index += 0x8000) {
@@ -28,3 +28,9 @@ export async function importAsset(file: File): Promise<string | null> {
       return null;
     });
 }
+
+/** The visual editor's two ends of a pasted image: saved, or refused where the file takes no edits and the host says why (`md:paste-refused`). */
+export const imageImports = {
+  onImportAsset: importAsset,
+  onImagePasteRefused: () => host().post("md:paste-refused"),
+};
