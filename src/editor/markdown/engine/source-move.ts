@@ -211,6 +211,22 @@ export function rememberMove(after: PmNode, before: PmNode, moved: readonly PmNo
   moves.set(after, { before, moved, copies });
 }
 
+// Host history rebuilds the document, so that its nodes no longer have
+// the identities shared by the original move's two sides. Keep that pair
+// for the reverse step, never a chain of the rebuilt documents.
+const replay = new WeakMap<PmNode, { here: PmNode; other: PmNode }>();
+
+/** Only an exact undo or redo of a move or copy can distinguish otherwise
+ * identical siblings by identity. A removed copy has no position. */
+export function replayMove(current: PmNode, restored: PmNode): ((pos: number) => number | null) | null {
+  const pair = replay.get(current);
+  const from = pair?.here ?? current;
+  const to = pair?.other.eq(restored) ? pair.other : moves.get(from)?.before;
+  if (!to?.eq(restored)) return null;
+  replay.set(restored, { here: to, other: from });
+  return (pos) => positionOf(to, from.nodeAt(pos)!);
+}
+
 /** The bodies `after` may be written as by moving or repeating lines alone, the likeliest first; none where it is not a remembered move or copy. */
 export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generator<string> {
   const move = moves.get(after);

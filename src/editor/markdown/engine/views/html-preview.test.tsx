@@ -247,10 +247,11 @@ After.
     expect(block()).toHaveAttribute("data-preview", "true");
   });
 
-  it("stays the selected block when a page is added above it", async () => {
+  it.each([1, 2])("stays the selected block when page %i is restored above it", async (restored) => {
     const pages = [1, 2, 3].map((page) => `<iframe src="figures/page-${page}.html" width="500" height="380"></iframe>\n`);
     const props = { activePath: "notes.md", onChangeMarkdown: () => true, onUndo: () => true, onRedo: () => true };
-    const view = render(<LatticeVisualMarkdownEditor text={pages.slice(1).join("\n")} {...props} />);
+    const before = pages.filter((_, index) => index + 1 !== restored).join("\n");
+    const view = render(<LatticeVisualMarkdownEditor text={before} {...props} />);
     await screen.findAllByTitle("HTML preview");
     const { editor } = surface();
     act(() => {

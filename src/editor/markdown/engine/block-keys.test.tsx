@@ -6,9 +6,11 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { dispatchBlocks } from "./block-copy";
+import { moveRun, runAt } from "./block-move";
 import { BlockSelection, selectedBlocks } from "./block-selection";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
@@ -103,6 +105,244 @@ describe("selecting blocks by the keyboard", () => {
     expect(selected()).toBeNull();
     press("Escape");
     expect(selected()).toEqual(["Last /"]);
+  });
+});
+
+describe("a selected block across a host undo", () => {
+  function mount(text: string) {
+    const onChange = vi.fn((_markdown: string, _previous: string) => true);
+    const props = { activePath: "notes.md", onChangeMarkdown: onChange, onUndo: vi.fn(() => true), onRedo: vi.fn(() => true) };
+    const view = render(<LatticeVisualMarkdownEditor text={text} {...props} />);
+    const { editor } = surface();
+    const show = (next: string) => view.rerender(<LatticeVisualMarkdownEditor text={next} {...props} />);
+    async function undo(restored: string) {
+      press("z", { ctrlKey: true });
+      expect(props.onUndo).toHaveBeenCalledTimes(1);
+      const previous = editor.state.doc;
+      show(restored);
+      await waitFor(() => expect(editor.state.doc).not.toBe(previous));
+    }
+    return { editor, onChange, show, undo, onRedo: props.onRedo };
+  }
+
+  it.each([
+    ["B", "B", "A\n\nB", "A\n\nB\n\nB"],
+    ["B", "Intro\n\nB", "Intro\n\nA\n\nB", "Intro\n\nA\n\nB\n\nB"],
+    ["B", "- B\n- C", "- A\n- B\n- C", "- A\n- B\n- B\n- C"],
+    ["B", "- top\n  - B", "- top\n  - A\n  - B", "- top\n  - A\n  - B\n  - B"],
+    ["B", "- A\n- B", "- B", "- B\n- B"],
+    ["B", "- B", "- B\n- A", "- B\n- B\n- A"],
+    ["B", "- [x] B", "- [ ] B", "- [ ] B\n- [ ] B"],
+    ["B", "- B\n\n~~~py\nx\n~~~", "- A\n- B\n\n~~~~py\nx\n~~~~", "- A\n- B\n- B\n\n~~~~py\nx\n~~~~"],
+    ["B", "- [ ] B", "- [x] B\n- [ ] B", "- [x] B\n- [ ] B\n- [ ] B"],
+    ["B", "- top\n  - [X] B", "- top\n  - [x] B\n  - [X] B", "- top\n  - [x] B\n  - [X] B\n  - [X] B"],
+    ["A", "- A\n- B\n\n---", "- A\n\nB\n\n---", "- A\n- A\n\nB\n\n---"],
+    ["A", "- A\n- B\n\nEnd", "- A\n\nB\n\nEnd", "- A\n- A\n\nB\n\nEnd"],
+    ["B", "- A\n- B", "A\n\n- B", "A\n\n- B\n- B"],
+    ["B", "- A\n- B", "- A\n\nMiddle\n\n- B", "- A\n\nMiddle\n\n- B\n- B"],
+    ["B", "- A\n\nMiddle\n\n- B", "- A\n- B", "- A\n- B\n- B"],
+    ["A", "- top\n  - A\n  - B", "- top\n  - A\n\n  Middle\n\n  - B", "- top\n  - A\n  - A\n\n  Middle\n\n  - B"],
+    ["B", "- Parent\n  - B\n- Other\n  - B", "- Other\n  - B\n- Parent\n  - B", "- Other\n  - B\n- Parent\n  - B\n  - B"],
+    ["B", "- [x] P\n  - B\n- [ ] P\n  - B", "- [ ] P\n  - B\n- [x] P\n  - B", "- [ ] P\n  - B\n- [x] P\n  - B\n  - B"],
+  ])("duplicates %s after the host changes %j to %j", async (chosen, before, after, expected) => {
+    const { editor, onChange, undo } = mount(before);
+    caretIn(chosen);
+    press("Escape");
+    expect(selected()).toEqual([chosen]);
+    const type = (editor.state.selection as NodeSelection).node.type.name;
+    await undo(after);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(selected()).toEqual([chosen]);
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe(type);
+    press("d", { ctrlKey: true });
+    await written(onChange, expected);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(expected, after);
+  });
+
+  it("keeps A's image selected when undo swaps two tasks back", async () => {
+    const before = "- [x] ![B](b.png)\n- [ ] ![A](a.png)";
+    const moved = "- [ ] ![A](a.png)\n- [x] ![B](b.png)";
+    const { editor, onChange, show, undo } = mount(before);
+    const original = editor.state.doc;
+    // Inside the list, second task and its first paragraph.
+    act(() => void editor.commands.setNodeSelection(original.child(0).child(0).nodeSize + 3));
+    expect((editor.state.selection as NodeSelection).node.attrs.src).toBe("a.png");
+    press("ArrowUp", { ctrlKey: true, shiftKey: true });
+    await written(onChange, moved);
+    expect((editor.state.selection as NodeSelection).node.attrs.src).toBe("a.png");
+    show(moved);
+    await undo(before);
+    expect(editor.state.doc.eq(original)).toBe(true);
+    expect((editor.state.selection as NodeSelection).node.attrs.src).toBe("a.png");
+    expect(onChange.mock.calls).toEqual([[moved, before]]);
+    press("d", { ctrlKey: true });
+    await written(onChange, `${before}\n- [ ] ![A](a.png)`);
+  });
+
+  it.each([
+    ["1. B\n- B", "- B\n- B", false, "1. B\n2. B\n- B"],
+    ["- B\n- A\n- B", "- A\n- B\n- B", false, "- B\n- B\n- A\n- B"],
+    ["- B\n- A\n- B", "- A\n- B\n- B", true, "- B\n- A\n- B\n- B"],
+  ] as const)("follows the same row through a drag from %j to %j and undo (step up: %s)", async (before, moved, step, expected) => {
+    const { editor, onChange, show, undo } = mount(before);
+    caretIn("B");
+    press("Escape");
+    act(() => {
+      dispatchBlocks(editor, (state) => {
+        const list = state.doc.lastChild!;
+        return moveRun(state, runAt(state, state.selection.from), {
+          kind: "slot", listPos: state.doc.content.size - list.nodeSize, index: list.childCount,
+        });
+      });
+    });
+    await written(onChange, moved);
+    show(moved);
+    if (step) press("ArrowUp");
+    await undo(before);
+    expect(selected()).toEqual(["B"]);
+    press("d", { ctrlKey: true });
+    await written(onChange, expected);
+    expect(onChange.mock.calls).toEqual([[moved, before], [expected, before]]);
+  });
+
+  it("deletes the same B after dragging it to the start, undoing and redoing", async () => {
+    const before = "- A\n- B\n- B";
+    const moved = "- B\n- A\n- B";
+    const { editor, onChange, show, undo, onRedo } = mount(before);
+    act(() => { editor.commands.focus("end"); });
+    press("Escape");
+    act(() => {
+      dispatchBlocks(editor, (state) => moveRun(state, runAt(state, state.selection.from), { kind: "slot", listPos: 0, index: 0 }));
+    });
+    await written(onChange, moved);
+    show(moved);
+    await undo(before);
+    expect(editor.state.selection.$from.index()).toBe(2);
+    press("z", { ctrlKey: true, shiftKey: true });
+    expect(onRedo).toHaveBeenCalledTimes(1);
+    show(moved);
+    await waitFor(() => expect(editor.state.doc.textContent).toBe("BAB"));
+    expect(selected()).toEqual(["B"]);
+    expect(onChange.mock.calls).toEqual([[moved, before]]);
+    press("Delete");
+    await written(onChange, "- A\n- B");
+  });
+
+  it.each([
+    ["- A\n\n---", "- A\n- A\n\n---", false],
+    ["- A\n- A", "- A\n- A\n- A", false],
+    ["- A\n  - B\n\n- A\n  - B", "- A\n  - B\n\n- A\n  - B\n\n- A\n  - B", true],
+  ] as const)("does not select a neighbour when undo removes the selected copy in %j", async (before, copied, child) => {
+    const { editor, onChange, show, undo } = mount(before);
+    caretIn("A");
+    press("Escape");
+    press("d", { ctrlKey: true });
+    await written(onChange, copied);
+    expect(editor.state.selection.$from.index()).toBe(1);
+    show(copied);
+    if (child) {
+      press("ArrowDown");
+      expect(selected()).toEqual(["B"]);
+    }
+    await undo(before);
+    expect(editor.state.selection).toBeInstanceOf(TextSelection);
+    press("d", { ctrlKey: true });
+    expect(onChange.mock.calls).toEqual([[copied, before]]);
+  });
+
+  it.each([
+    ["- Parent\n  - B\n- Other\n  - B", "- Other\n  - B"],
+    ["- Parent\n  - B\n- Other\n  - B", "- Other\n  - B\n- New\n  - B"],
+    ["- [x] Parent\n  - B\n- [ ] Parent\n  - B", "- [ ] Parent\n  - B\n- [x] New\n  - B"],
+    ["- One\n- B\n\n---\n\n- Two\n- B", "- Two\n- B\n\n---\n\n- One\n- B"],
+    ["- B\n- One\n\n---\n\n- B\n- Two", "- B\n- Two\n\n---\n\n- B\n- One"],
+  ])("does not select the other parent's identical row in %j after undo to %j", async (before, after) => {
+    const { onChange, undo } = mount(before);
+    caretIn("B");
+    press("Escape");
+    expect(selected()).toEqual(["B"]);
+    await undo(after);
+    expect(selected()).toBeNull();
+    press("d", { ctrlKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['<iframe src="one.html" height="300"></iframe>', '<iframe src="one.html"></iframe>', 0],
+    ['<img src="a.png" alt="A" width="300" />', "![A](a.png)", 1],
+    ["```html w=300px page=600px\nHi\n```", "```html\nHi\n```", 0],
+  ] as const)("still copies the selected media after undoing the size in %j", async (before, after, at) => {
+    const { editor, onChange, undo } = mount(before);
+    act(() => void editor.commands.setNodeSelection(at));
+    await undo(after);
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect((editor.state.selection as NodeSelection).node).toBe(editor.state.doc.nodeAt(at));
+    expect(onChange).not.toHaveBeenCalled();
+    press("d", { ctrlKey: true });
+    expect(onChange.mock.calls).toEqual([[`${after}\n\n${after}`, after]]);
+  });
+
+  it.each([
+    '<iframe src="one.html" width="500"></iframe>',
+    '```html title="one.html"\nHi\n```',
+  ])("does not treat a different page in place of %j as a resize", async (page) => {
+    const { editor, onChange, undo } = mount(page);
+    act(() => void editor.commands.setNodeSelection(0));
+    expect(selected()).toEqual([page.startsWith("<") ? page : "Hi"]);
+    await undo(page.replace("one.html", "two.html"));
+    expect(selected()).toBeNull();
+    press("d", { ctrlKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves the caret beside the rule when it is all that remains", async () => {
+    const { editor, onChange, undo } = mount("A\n\n---");
+    caretIn("A");
+    press("Escape");
+    expect(selected()).toEqual(["A"]);
+    await undo("---");
+    expect(editor.state.selection.empty).toBe(true);
+    expect(editor.state.selection.from).toBe(0);
+    press("d", { ctrlKey: true });
+    expect(editor.state.doc.childCount).toBe(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["A\n\nB", "B"],
+    ["- A\n- B", "- B"],
+    ["A", "B"],
+    ["- A", "- B"],
+    ["A\n\n---\n\nB", "---\n\nB"],
+    ["B\n\n---\n\nA", "B\n\n---"],
+  ])("does not hand a deleted A's selection to its replacement or neighbour in %j", async (before, after) => {
+    const { editor, onChange, undo } = mount(before);
+    caretIn("A");
+    press("Escape");
+    expect(selected()).toEqual(["A"]);
+    await undo(after);
+    expect(editor.state.doc.textContent).toBe("B");
+    expect(selected()).toBeNull();
+    expect(editor.state.selection.empty).toBe(true);
+    press("d", { ctrlKey: true });
+    expect(editor.state.doc.textContent).toBe("B");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["- B", "- B\n- B"],
+    ["- X\n- B", "- X\n- B\n- B"],
+    ["- X\n- A\n  - B", "- X\n- A\n  - B\n- C\n  - B"],
+  ])("does not transfer a removed row to an identical one in the unchanged prefix of %j", async (after, before) => {
+    const { editor, onChange, undo } = mount(before);
+    act(() => { editor.commands.focus("end"); });
+    press("Escape");
+    expect(selected()).toEqual(["B"]);
+    await undo(after);
+    expect(selected()).toBeNull();
+    press("d", { ctrlKey: true });
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 
