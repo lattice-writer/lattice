@@ -158,6 +158,7 @@ describe("saving and reopening random documents", () => {
 // The shortest cases the searches above found, kept whatever the seed.
 describe("cases the random documents found", () => {
   const strike = (text: string) => schema.text(text, [schema.marks.strike!.create()]);
+  const marked = (text: string, ...formats: string[]) => schema.text(text, formats.map((name) => schema.marks[name]!.create()));
   const formula = (tex: string) => schema.nodes.latticeMath!.create({ tex });
 
   it.each([
@@ -168,6 +169,8 @@ describe("cases the random documents found", () => {
     ["punctuation on the left only", [schema.text("x"), strike("（a"), schema.text("ay")], "&#x78;~~（a~~ay\n"],
     ["a Han character outside the BMP after", [strike("好。"), schema.text("𠮷")], "~~好。~~&#x20BB7;\n"],
     ["a Han character outside the BMP before", [schema.text("𠮷"), strike("（甲）")], "&#x20BB7;~~（甲）~~\n"],
+    ["an emoji after nested bold", [strike("a"), marked("a", "bold", "strike"), schema.text("😀")], "~~a**a**~~&#x1F600;\n"],
+    ["an emoji before a lone letter beside nested bold", [schema.text("😀"), strike("a"), marked("😀", "bold", "strike")], "&#x1F600;~~&#x61;**😀**~~\n"],
   ])("keeps strikethrough: %s", (_name, content, written) => {
     const { doc, baseline } = open("x\n");
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
@@ -176,8 +179,6 @@ describe("cases the random documents found", () => {
     expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
     expect(formatted(open(saved).doc.child(0))).toEqual(formatted(edited.child(0)));
   });
-
-  const marked = (text: string, ...formats: string[]) => schema.text(text, formats.map((name) => schema.marks[name]!.create()));
 
   it.each([
     ["italic with punctuation before bold", [marked("x"), marked("7", "italic"), marked("…", "bold"), marked("y")], "&#x78;_7_**…**&#x79;\n"],

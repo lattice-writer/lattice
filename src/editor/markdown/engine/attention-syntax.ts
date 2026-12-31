@@ -43,12 +43,19 @@ function edge(outer: string, inner: string, marker: string) {
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a Markdown character reference
 export const reference = (character: string) => `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
 
-/** Whether the run `node` shows the text beside it something other than a letter at that edge. */
+/**
+ * Whether the run `node` may be written with something other than a letter at
+ * that edge: a nested run's delimiters, or the reference a nested run beside a
+ * lone letter turns that letter into.
+ */
 function showsPunctuation(node: Nodes, end: "first" | "last"): boolean {
-  let inner: Nodes = node;
-  while ("children" in inner && inner.children.length) inner = inner.children.at(end === "first" ? 0 : -1)!;
-  const character = inner.type === "text" ? Array.from(inner.value).at(end === "first" ? 0 : -1) : undefined;
-  return character == null || side(character) !== "letter";
+  const children: Nodes[] = "children" in node ? node.children : [];
+  const [edgeChild, next] = end === "first" ? children : [children.at(-1), children.at(-2)];
+  if (edgeChild?.type !== "text") return true;
+  const characters = Array.from(edgeChild.value);
+  const character = characters.at(end === "first" ? 0 : -1) ?? "";
+  const nested = next?.type === "strong" || next?.type === "emphasis";
+  return side(character) !== "letter" || (nested && characters.length === 1);
 }
 
 /** Whether `character`, outside the BMP and beside the run `node`, has to be a reference. */
