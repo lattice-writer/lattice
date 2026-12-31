@@ -46,12 +46,28 @@ export function documentToMarkdownTree(nodes: readonly PmNode[], options: Serial
 
 /** `head` is a list item's first line, which stays a paragraph: the item's box is written only before one. */
 function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNode | null): MdNode[] {
-  return nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0)).map((node) => {
+  const written = nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0));
+  return keepSourceListsOut(written, written.map((node) => {
     const source = node === head ? null : options.kept?.(node) ?? null;
     if (source === null) return block(node, options);
     // Written as `html` so its bytes go out untouched; the blank lines around it are still those of what it is.
     return spaced(node, { type: "html", value: source, data: { kept: block(node, { ...options, kept: undefined }) } }, options);
+  }));
+}
+
+/**
+ * A list shown as source holds its indent in its own text, so it cannot be
+ * written further left. The last item of a list above it must hold more than
+ * that indent, or the source list would read as its child.
+ */
+function keepSourceListsOut(nodes: readonly PmNode[], trees: MdNode[]): MdNode[] {
+  nodes.forEach((node, index) => {
+    if (node.type.name !== "latticeRawBlock") return;
+    const indent = /^( +)(?:[-+*]|\d{1,9}[.)])(?=\s|$)/.exec(node.textContent)?.[1];
+    const last = trees[index - 1]?.type === "list" ? trees[index - 1]!.children?.at(-1) : undefined;
+    if (indent && last) last.data = { ...last.data, lattice: { ...last.data?.lattice, contentColumn: indent.length + 1 } };
   });
+  return trees;
 }
 
 function block(node: PmNode, options: SerializeOptions): MdNode {

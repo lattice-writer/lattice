@@ -36,8 +36,8 @@ function place(placed: Map<PmNode, Placed>, lines: readonly Line[], node: PmNode
   const first = base + position.start.line - 1;
   let last = base + position.end.line - 1;
   while (last > first && BLANK.test(lines[last]?.text ?? "")) last -= 1;
-  // A top-level fence's leading spaces are its own, not a container prefix to strip from a copy.
-  const prefix = !parent && node.attrs.fence ? "" : lines[first]!.text.slice(0, position.start.column - 1);
+  // A top-level block has no container prefix: spaces its text opens with (a fence's, a source list's) are its own.
+  const prefix = parent ? lines[first]!.text.slice(0, position.start.column - 1) : "";
   placed.set(node, { first, last, prefix, parent });
   if (!walks(node)) return;
   for (const { child, first: head, last: tail } of pairSyntax(node, syntax.children ?? []) ?? []) {

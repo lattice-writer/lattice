@@ -137,7 +137,8 @@ last accepted text, with their source bytes and gaps.
   where it reads the same behind it, so a nested list written flush drops it.
   A list shown as source holds that indent in its own text, so it keeps it
   when the block above is rewritten in the same save, or when an edit leaves a
-  plain list in that block.
+  plain list in that block. A list written above it takes as many spaces after
+  its last marker as the source list's indent needs to stay out of it.
 - Runs of changed nodes are serialized in *literal* style: recorded markers
   and fences, unchanged text runs from their authored spelling, and new text
   unescaped. The result is re-parsed and compared with what the editor shows,

@@ -37,6 +37,8 @@ export type LatticeNodeStyle = {
   /** The closing fence as authored, when it differs from the opening (a longer run). */
   closeFence?: string;
   indented?: boolean;
+  /** Where a list item's later lines must start at least, in columns from its marker. */
+  contentColumn?: number;
   /** Exact syntax of a thematic break or of a hard break (without its newline). */
   markup?: string;
   /** How a link was written: `<url>` or a bare GFM literal. */
@@ -269,7 +271,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     )),
     delete: (node, _parent, state, info) => writeStrikethrough(node as Parents, state, info, literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
     listItem(node, parent, state, info) {
-      return writeListItem(stock.listItem!(node, parent, state, info), node as ListItem, styleOf(node)?.marker);
+      return writeListItem(stock.listItem!(node, parent, state, info), node as ListItem, styleOf(node));
     },
     heading: (node, parent, state, info) => withOption(
       state, "setext", literal ? styleOf(node)?.setext : undefined, () => stock.heading!(node, parent, state, info),
