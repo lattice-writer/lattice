@@ -253,6 +253,22 @@ fn recorded(fls: &str) -> Recorded {
     recorded
 }
 
+/// A file the run read, spelled as `project` and the root document are, so
+/// the two compare. On Windows they are canonical `\\?\C:\…` while TeX records
+/// `C:/…`, short `RUNNER~1` names and all, and a project file then passes for
+/// a distribution one, known only by size and time. A name still relative
+/// (an `.fls` without a `PWD` line) is from the project folder, where the run
+/// was.
+fn on_disk(path: PathBuf, project: &Path) -> PathBuf {
+    #[cfg(windows)]
+    return fs::canonicalize(project.join(&path)).unwrap_or(path);
+    #[cfg(not(windows))]
+    {
+        let _ = project;
+        path
+    }
+}
+
 /// Whether a format that built may be used, from what its run touched.
 ///
 /// It may not when the preamble wrote a file — mylatexformat replays a plain
@@ -422,7 +438,8 @@ fn prepare_in(
         return Prepared::Cancelled(output);
     }
     let fls = fs::read_to_string(directory.join(format!("{JOB}.fls"))).unwrap_or_default();
-    let recorded = recorded(&fls);
+    let mut recorded = recorded(&fls);
+    recorded.inputs = recorded.inputs.into_iter().map(|path| on_disk(path, project)).collect();
     // pdfTeX writes a format even when it refuses part of the dump, so only
     // a run that exited cleanly counts.
     let built = succeeded && directory.join(format!("{JOB}.fmt")).is_file();
