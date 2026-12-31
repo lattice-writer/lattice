@@ -466,12 +466,12 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
       const head = run.parsed.entries[0]!;
       const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
-      // A fence carries its own indent. Any other block keeps the old one only where the run reads the same
-      // behind it: a flush list's later lines would leave their item, while one a draft adds to needs it.
+      // A fence, or a run with an indent of its own, takes no other. Any other block keeps the old one only
+      // where the run reads the same behind it: a flush list's later lines would leave their item, while one a draft adds to needs it.
       const indent = firstIndent(gap);
-      const drops = head.node.attrs.fence
+      const drops = head.gapBefore || head.node.attrs.fence
         || (indent && !readsAs(indent + run.parsed.entries.map((entry) => entry.gapBefore + entry.source).join(""), run.parsed.entries, doc.type.schema, definitionContext(baseline.labels), first, baseline.options));
-      head.gapBefore = drops ? blankLines(gap) : gap;
+      head.gapBefore = drops ? blankLines(gap) + head.gapBefore : gap;
       if (!first) seams.push({ at: entries.length, children: [lastBaseChild] });
       entries.push(...run.parsed.entries);
       for (const label of run.parsed.labels.links) labels.links.add(label);
@@ -619,9 +619,10 @@ function serializeRun(
     const finalLf = last?.data?.kept?.type === "code" && last.value?.endsWith("\n");
     const text = stringifyMarkdownTree(tree as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode) + (finalLf ? "\n" : "");
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);
-    // The run's bytes are exactly its entries: no leading or trailing gap.
+    // The run's bytes are exactly its entries: no leading or trailing blank lines. An indent
+    // before the first is the text's own, typed in a source block that now reads as a list.
     parsed.entries.forEach((entry, position) => {
-      if (position === 0) entry.gapBefore = "";
+      if (position === 0) entry.gapBefore = firstIndent(entry.gapBefore);
     });
     if (semanticKey(parsed.entries.map((entry) => entry.node)) === expected) return { parsed, verified: true };
     fallback = { text, parsed };

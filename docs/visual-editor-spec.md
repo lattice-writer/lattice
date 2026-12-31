@@ -136,7 +136,8 @@ last accepted text, with their source bytes and gaps.
   A rewritten block keeps the indent that stood before its first line only
   where it reads the same behind it, so a nested list written flush drops it.
   A list shown as source holds that indent in its own text, so it keeps it
-  when the block above is rewritten in the same save.
+  when the block above is rewritten in the same save, or when an edit leaves a
+  plain list in that block.
 - Runs of changed nodes are serialized in *literal* style: recorded markers
   and fences, unchanged text runs from their authored spelling, and new text
   unescaped. The result is re-parsed and compared with what the editor shows,
