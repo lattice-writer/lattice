@@ -54,6 +54,7 @@ mod package_order;
 mod pinned;
 mod preamble_format;
 mod prewarm;
+mod project_programs;
 mod rc_failure;
 pub mod scroll_follow;
 mod search_paths;

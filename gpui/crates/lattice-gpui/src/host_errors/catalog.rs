@@ -1171,6 +1171,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The copy is not UTF-8 text.", &[]),
     },
     Entry {
+        file: "latex/project_programs.rs",
+        literal: "Lattice did not run TeX: Windows would run {file} from the project instead of the installed program. Remove or rename it, then build again.",
+        text: Text::Message("Lattice did not run TeX: Windows would run {file} from the project instead of the installed program. Remove or rename it, then build again.", &[("file", Arg::Param(0))]),
+    },
+    Entry {
         file: "git.rs",
         literal: "Commit message cannot be empty.",
         text: Text::Message("Commit message cannot be empty.", &[]),

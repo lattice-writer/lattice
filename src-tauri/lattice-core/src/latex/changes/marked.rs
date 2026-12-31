@@ -2,7 +2,7 @@
 
 use super::super::build_log::parse_diagnostics;
 use super::super::engine_args::set_engine;
-use super::super::{latexmk, search_paths};
+use super::super::{latexmk, project_programs, search_paths};
 use super::guard::BUILD_LIMITS;
 use super::{Failed, Runner};
 use crate::commands;
@@ -43,6 +43,7 @@ pub(super) fn build_marked(
     run: &Runner, newer: &Path, marked: &str, manifest: &ProjectManifest,
 ) -> Result<Result<PathBuf, Option<Diagnostic>>, Failed> {
     discard_unfinished(newer, marked);
+    project_programs::check(newer, marked).map_err(Failed::Export)?;
     let mut command = latexmk(newer);
     search_paths::search_project_folder(&mut command, marked);
     set_engine(&mut command, newer, manifest)

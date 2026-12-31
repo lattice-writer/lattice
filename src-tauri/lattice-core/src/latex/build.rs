@@ -14,7 +14,7 @@ use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
     arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_into,
-    outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
+    outdated_lineno, package_order, prewarm, project_programs, search_paths, shown_pdf,
 };
 use crate::commands;
 use crate::latex::BuildResult;
@@ -154,6 +154,7 @@ fn clean_layouts(root: &Path, document: &str) -> Result<String, String> {
 /// latexmk also cleans its output folder, which for a build is the
 /// document's own and may hold a build beside it.
 fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String, String> {
+    project_programs::check(root, document)?;
     let mut command = latexmk_into(root, layout, document);
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(root, document, layout);
@@ -425,6 +426,7 @@ fn run_latexmk_with(
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
+    project_programs::check(root, &document)?;
     let prepared = if use_format {
         let still_asked = || inputs.check(root).is_ok();
         preamble_format::prepare(

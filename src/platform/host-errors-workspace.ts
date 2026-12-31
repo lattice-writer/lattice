@@ -153,6 +153,8 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["export.rs", "The text is too large to save as a copy.", () => t`The text is too large to save as a copy.`],
   ["export.rs", "The copy is not UTF-8 text.", () => t`The copy is not UTF-8 text.`],
 
+  // A program in the project folder, Windows only (latex/project_programs.rs)
+  ["latex/project_programs.rs", "Lattice did not run TeX: Windows would run {file} from the project instead of the installed program. Remove or rename it, then build again.", ([file]) => t`Lattice did not run TeX: Windows would run ${file} from the project instead of the installed program. Remove or rename it, then build again.`],
   // Git and the marked-changes PDF (git.rs, latex/changes.rs)
   ["git.rs", "Commit message cannot be empty.", () => t`Commit message cannot be empty.`],
   ["git.rs", "Could not run git: {error}", ([error]) => t`Could not run git: ${error}`],

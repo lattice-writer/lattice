@@ -79,6 +79,10 @@ pub(super) fn convert(
             continue;
         }
         let destination = into.unwrap_or(found);
+        // The converter starts Ghostscript by name from here.
+        if super::project_programs::check(destination, "").is_err() {
+            continue;
+        }
         // Refuses a symbolic link, which could lead the write out of the folder.
         let Ok(written) = creation_path(destination, output) else { continue };
         let mut command = commands::command(program);

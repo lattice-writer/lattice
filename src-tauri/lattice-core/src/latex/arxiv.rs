@@ -638,6 +638,7 @@ pub(super) fn test_build_keeping(
         }
         fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
+    super::project_programs::check(&scratch.0, &pack.root_document)?;
     let mut command = latexmk(&scratch.0);
     command.args([
         "-interaction=nonstopmode",

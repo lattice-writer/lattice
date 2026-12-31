@@ -52,6 +52,11 @@ before installing each missing package, and that dialog holds the build until
 Lattice stops it after five minutes. In MiKTeX Console, set
 **Settings → Always install missing packages on-the-fly**.
 
+## Programs in a project folder
+
+Windows looks in the current folder before `PATH`, and TeX tools run in the project's folders.
+Lattice turns that lookup off for what cmd.exe starts, and refuses a build while the project folder or the root document's folder holds an `.exe` named like a TeX tool (`latex/project_programs.rs`), since latexmk and the TeX wrappers would still start it.
+
 ## Running from source
 
 `pnpm tauri dev` needs the pinned Synara checkout described in

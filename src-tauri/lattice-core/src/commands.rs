@@ -54,7 +54,12 @@ pub(crate) fn with_child_path(mut command: Command) -> Command {
     host_environment(&mut command);
     command.env("PATH", child_path());
     #[cfg(windows)]
-    crate::platform_windows::configure(&mut command);
+    {
+        // The child and its children often run in a project's folder, and
+        // cmd.exe would otherwise look there before `PATH` (`latex::project_programs`).
+        command.env("NoDefaultCurrentDirectoryInExePath", "1");
+        crate::platform_windows::configure(&mut command);
+    }
     command
 }
 

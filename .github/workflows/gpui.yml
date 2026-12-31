@@ -677,6 +677,9 @@ jobs:
       # runner has no copy of, so it is skipped here and runs on macOS.
       - if: inputs.only == ''
         run: cargo test --release --locked --workspace --no-fail-fast -- --include-ignored --skip a_long_chinese_highlight_wraps_under_ctex
+      # A program in the project folder, against MiKTeX's latexmk.
+      - if: inputs.only == ''
+        run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib latex::project_programs -- --include-ignored
       # gpui-webview's own tests (the vendored crate is not a workspace
       # member): the WebView2 cutouts' region arithmetic, on every platform.
       - run: cargo test --release --locked -p gpui-webview --lib
