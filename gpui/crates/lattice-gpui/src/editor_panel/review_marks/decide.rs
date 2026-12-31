@@ -177,7 +177,7 @@ impl EditorPanel {
         let mut own = false;
         let mut closed = Vec::new();
         let decisions = store.read(cx).rejections(&root, &paths);
-        if store::drafted(&root, &decisions, cx) {
+        if store::decisions_permit(&root, &decisions, cx).is_none() {
             return;
         }
         for decision in decisions {
@@ -395,7 +395,7 @@ impl EditorPanel {
             return None;
         }
         // Before the rejection is dropped, so ⌘Z still has it after the draft.
-        if store::drafted(&root, &decisions, cx) {
+        if store::decisions_permit(&root, &decisions, cx).is_none() {
             return Some(true);
         }
         rejection.made.borrow_mut().undone = true;
