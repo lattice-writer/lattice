@@ -4,6 +4,7 @@ use crate::latex::{
     AuxFiles, BuildSteps, ChangesExports, ChangesPdfOptions, JournalOptions,
 };
 use crate::test_support::TempDir;
+use crate::tex_setup::{detect_distribution, TexDistribution};
 use crate::{commands, project};
 use std::fs;
 use std::process::Command;
@@ -53,6 +54,11 @@ fn a_shell_lattice_starts_does_not_look_in_its_folder_first() {
     assert!(!root.join("ran.txt").exists());
 }
 
+const EPS: &str =
+    "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n0 0 moveto 10 10 lineto stroke\n";
+const WITH_EPS: &str =
+    "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\\includegraphics{fig.eps}\\end{document}";
+
 #[test]
 #[ignore = "requires latexmk and pdfLaTeX"]
 fn no_build_or_clean_runs_a_program_from_the_project() {
@@ -62,8 +68,13 @@ fn no_build_or_clean_runs_a_program_from_the_project() {
         let mut manifest = project::default_manifest("paper");
         manifest.root_documents[0].path = document.clone();
         project::write_manifest(&root, &manifest).unwrap();
-        root.write(&document, "\\documentclass{article}\\begin{document}Hello\\end{document}");
+        root.write(&document, WITH_EPS);
+        root.write(&format!("{folder}fig.eps"), EPS);
+        // latexmk starts `pdflatex` from the folder on MiKTeX but not on TeX
+        // Live, whose pdfTeX starts `cmd` from it for an EPS figure.
         stand_in(&root, &format!("{folder}pdflatex.exe"));
+        let cmd = root.join(format!("{folder}cmd.exe"));
+        fs::copy(root.join(format!("{folder}pdflatex.exe")), cmd).unwrap();
 
         let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
         let built = build(&root, false, false, &active, None, &steps, AuxFiles::Beside);
@@ -71,18 +82,11 @@ fn no_build_or_clean_runs_a_program_from_the_project() {
         assert!(!root.join("ran.txt").exists());
         assert!(built.unwrap_err().contains("pdflatex.exe"));
         assert!(cleaned.unwrap_err().contains("pdflatex.exe"));
-        // The stand-in really is what Windows would start without the refusal.
+        // A stand-in really is what Windows would start without the refusal.
         latexmk(&root).args(["-pdf", "-interaction=nonstopmode", &document]).output().unwrap();
         assert!(root.join("ran.txt").exists());
-
-        fs::remove_file(root.join(format!("{folder}pdflatex.exe"))).unwrap();
     }
 }
-
-const EPS: &str =
-    "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n0 0 moveto 10 10 lineto stroke\n";
-const WITH_EPS: &str =
-    "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\\includegraphics{fig.eps}\\end{document}";
 
 // What the draft passes would start by name differs between TeX distributions
 // (TeX Live's starts `cmd` for an EPS figure, MiKTeX's nothing), so this asks
@@ -174,11 +178,13 @@ fn no_marked_changes_pdf_runs_a_program_from_the_project() {
     assert!(!root.join("ran.txt").exists());
     assert!(exported.unwrap_err().contains("kpsewhich.exe"));
     assert!(reviewed.unwrap_err().contains("kpsewhich.exe"));
-    // The stand-in really is what latexdiff would start without the refusal.
+    // Without the refusal, MiKTeX's latexdiff starts the stand-in. TeX Live's
+    // launcher keeps the folder out of the lookup by itself.
     commands::command("latexdiff")
         .current_dir(&*root)
         .args(["--type=UNDERLINE", "main.tex", "main.tex"])
         .output()
         .unwrap();
-    assert!(root.join("ran.txt").exists());
+    let miktex = detect_distribution() == Some(TexDistribution::Miktex);
+    assert_eq!(root.join("ran.txt").exists(), miktex);
 }

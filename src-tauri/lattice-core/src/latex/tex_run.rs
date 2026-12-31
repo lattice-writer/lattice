@@ -143,7 +143,7 @@ impl TexRun {
     pub(super) fn pinned_latexmk(
         root: &Path, document: &str, engine: &str,
     ) -> Result<Self, String> {
-        let mut command = commands::command("latexmk");
+        let mut command = latexmk_program();
         unwrapped_log(&mut command).args([project::latexmk_engine_arg(engine), "-no-shell-escape"]);
         Self::checked(root, document, command)
     }
@@ -307,7 +307,7 @@ impl TexRun {
 /// the PDF and SyncTeX map out beside the document after each pass that wrote
 /// them.
 fn latexmk_into(root: &Path, layout: AuxFiles, document: &str) -> Command {
-    let mut command = commands::command("latexmk");
+    let mut command = latexmk_program();
     command.current_dir(root).arg("-cd").args(LATEXMK_OVERRIDES);
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(root, document, layout);
@@ -332,6 +332,18 @@ fn latexmk_into(root: &Path, layout: AuxFiles, document: &str) -> Command {
 /// Output beside the document (relative to it, after `-cd`), no previewer,
 /// no watching for changes. See `latexmk_into`.
 const LATEXMK_OVERRIDES: [&str; 4] = ["-outdir=.", "-auxdir=.", "-pv-", "-pvc-"];
+
+fn latexmk_program() -> Command {
+    let mut command = commands::command("latexmk");
+    // latexmk 4.90 on Windows makes `-outdir=.` a full path by default and
+    // hands it to TeX, which then names the document `D:/…/main.tex` in its
+    // errors, where no diagnostic is read from, and hashes the folder into the
+    // PDF's `/ID`.
+    if cfg!(windows) {
+        command.args(["-e", "$normalize_names=0;"]);
+    }
+    command
+}
 
 /// TeX breaks its terminal output and log at `max_print_line`, 79 characters
 /// by default, mid-path and mid-message: a long file name reached the
