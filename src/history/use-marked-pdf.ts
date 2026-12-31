@@ -106,7 +106,7 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null, paper: 
           await reviewMode.flush();
           const bytes = await invoke<ArrayBuffer>("review_changes_pdf", { projectRoot });
           if (cancelled) return;
-          const gap = GAPS[new Uint8Array(bytes, bytes.byteLength - 1)[0]] ?? null;
+          const gap = GAPS[new Uint8Array(bytes, bytes.byteLength - 1)[0]];
           const url = pdfBytesToObjectUrl(bytes.slice(0, -1));
           dispatch({ kind: "built", url, gap, root: projectRoot });
         } catch (reason) {
