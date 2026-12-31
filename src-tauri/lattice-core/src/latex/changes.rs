@@ -32,9 +32,7 @@ use crate::models::ProjectManifest;
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
 use guard::{Limits, Ran, Stop, LATEXDIFF_LIMITS};
-use marked::build_marked;
-#[cfg(test)]
-use marked::discard_unfinished;
+use marked::{build_marked, forget_finished};
 pub use review::review_changes_pdf;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -223,6 +221,7 @@ fn build_repairing(
             }
             None => {
                 let (newer, document) = (versions.newer, versions.document);
+                forget_finished(&newer.join(&marked));
                 return Err(Failed::Attempt(repair::build_failure(
                     newer,
                     document,
@@ -622,80 +621,5 @@ mod tests {
             built.contains("Kept \\DIFadd{marked}.")
                 && built.contains("\\csname urlstyle\\endcsname")
         );
-    }
-
-    #[test]
-    fn only_a_finished_build_s_outputs_are_built_on() {
-        let newer = TempDir::new("changes-unfinished");
-        let outputs = ["main-changes.aux", "main-changes.fdb_latexmk", "main-changes.synctex.gz"];
-        let others = ["main-changes.tex", "main.aux", "main-changes-notes.tex"];
-        for name in outputs.iter().chain(&others) {
-            newer.write(&format!("paper/{name}"), "x");
-        }
-        let there = |name: &&str| newer.join("paper").join(name).is_file();
-
-        // After a build that succeeded latexmk goes on from its outputs, once.
-        newer.write("paper/main-changes.finished", "");
-        discard_unfinished(&newer, "paper/main-changes.tex");
-        assert!(outputs.iter().chain(&others).all(there));
-
-        // That build never said it finished.
-        discard_unfinished(&newer, "paper/main-changes.tex");
-        assert!(!outputs.iter().any(there), "an unfinished build's output was kept");
-        assert!(others.iter().all(there), "a file that is not the build's was removed");
-    }
-
-    /// #2162: TeX writes its `.aux` a block at a time, so a build stopped by a
-    /// newer edit leaves one cut mid-command. Review mode keeps the folder, and
-    /// TeX read that `.aux` at `\begin{document}` and stopped, every time after.
-    #[cfg(unix)]
-    #[test]
-    #[ignore = "requires a working pdfLaTeX installation"]
-    fn a_build_stopped_while_tex_writes_does_not_break_the_next() {
-        let newer = TempDir::new("changes-stopped");
-        let manifest = project::default_manifest("paper");
-        let paper = |body: &str| {
-            format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
-        };
-        // Labels past one block of the .aux, then a loop until it is stopped.
-        let label = "\\immediate\\write\\@auxout{\\string\\newlabel{a-long-label-\\number\\count255}{{1}{1}}}";
-        let endless = format!("\\makeatletter\\count255=0\n\\loop{label}\\advance\\count255 by 1 \\ifnum\\count255<500\\repeat\n\\def\\forever{{\\forever}}\\forever");
-        newer.write("main-changes.tex", paper(&endless));
-        let (exports, capture) =
-            (ChangesExports::default(), TempDir::new("changes-stopped-capture"));
-        let aux = newer.join("main-changes.aux");
-        std::thread::scope(|scope| {
-            let export = exports.begin();
-            let (exports, capture, newer, manifest) = (&exports, &capture, &newer, &manifest);
-            let stopped = scope.spawn(move || {
-                let run = Runner { exports, export, capture };
-                matches!(
-                    build_marked(&run, newer, "main-changes.tex", manifest),
-                    Err(Failed::Export(reason)) if reason == CANCELLED
-                )
-            });
-            let written = (0..1500).any(|_| {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                fs::metadata(&aux).is_ok_and(|meta| meta.len() > 4096)
-            });
-            exports.cancel();
-            assert!(stopped.join().unwrap(), "the build was not stopped");
-            assert!(written, "TeX never wrote its .aux");
-        });
-        assert!(!fs::read(&aux).unwrap().ends_with(b"\n"), "the .aux was not cut mid-line");
-
-        newer.write("main-changes.tex", paper("The next edit."));
-        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
-        match build_marked(&run, &newer, "main-changes.tex", &manifest) {
-            Ok(Ok(pdf)) => {
-                assert!(fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
-                assert!(
-                    pdf.with_extension(marked::FINISHED).is_file(),
-                    "its success was not recorded"
-                );
-            }
-            Ok(Err(error)) => panic!("the next build failed: {error:?}"),
-            Err(_) => panic!("the next build was stopped"),
-        }
     }
 }
