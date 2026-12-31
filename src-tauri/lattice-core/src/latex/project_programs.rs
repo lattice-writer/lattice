@@ -3,11 +3,12 @@
 //! run in its place. `commands::with_child_path` turns that lookup off for
 //! what cmd.exe starts, scripts among them, but latexmk's Perl and the TeX
 //! wrappers start `.exe` files with `CreateProcess`, which has no switch for
-//! it: a build is refused instead.
+//! it, and latexdiff starts its kpsewhich the same way: a build, or a PDF with
+//! changes marked, is refused instead.
 
 use std::path::Path;
 
-/// What latexmk, the engines and their wrapper scripts start by name.
+/// What latexmk, latexdiff, the engines and their wrapper scripts start by name.
 #[rustfmt::skip]
 const TOOLS: &[&str] = &[
     // Engines.
@@ -24,8 +25,8 @@ const TOOLS: &[&str] = &[
     "kpsewhich", "mktexpk", "mktextfm", "mktexmf", "latexmk", "perl", "cmd", "make",
 ];
 
-/// Refuses a build of `document` (relative to `run`) while a folder its tools
-/// run in, `run` or the document's own (`-cd`), holds a stand-in for one.
+/// Refuses to run TeX tools on `document` (relative to `run`) while a folder
+/// they run in, `run` or the document's own (`-cd`), holds a stand-in for one.
 pub(super) fn check(run: &Path, document: &str) -> Result<(), String> {
     if !cfg!(windows) {
         return Ok(());

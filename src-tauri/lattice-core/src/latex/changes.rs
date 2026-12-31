@@ -28,7 +28,7 @@ mod markup;
 mod repair;
 mod review;
 
-use super::default_root_document;
+use super::{default_root_document, project_programs};
 use crate::models::ProjectManifest;
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
@@ -162,6 +162,8 @@ fn mark_and_build(
     manifest: &ProjectManifest,
 ) -> Result<Built, String> {
     repair::same_bibliography(versions.older, versions.newer, versions.document)?;
+    // latexdiff starts kpsewhich by name from the newer version's folder.
+    project_programs::check(versions.newer, versions.document)?;
     let mut first_failure = None;
     for simplified in [false, true] {
         let attempt = latexdiff_output(
