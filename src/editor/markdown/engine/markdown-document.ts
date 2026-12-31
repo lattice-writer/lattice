@@ -16,6 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
+import { carryEdit, holdsList } from "./authored-bytes";
 import { keepBlockIndents } from "./block-indents";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
@@ -461,7 +462,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     while (end < current.length && matches[end]! < 0) end += 1;
     const nextBase = end < current.length ? matches[end]! : base.length;
     const replacedAt = nextBase - previousBase - 1 === end - index ? previousBase + 1 : null;
-    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer, replacedAt);
+    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer, replacedAt, base.slice(previousBase + 1, nextBase));
     verified &&= run.verified;
     if (run.parsed.entries.length) {
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
@@ -508,6 +509,32 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
 }
 
 /**
+ * The blocks of a changed run that held a list, with the edit made in their own
+ * bytes (authored-bytes.ts), or null where there is no such run or its bytes
+ * cannot be read.
+ */
+function carriedRun(
+  nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions,
+): ParsedBlocks | null {
+  if (!replaced.some((entry) => holdsList(entry.node)) || nodes.some(holdsRow)) return null;
+  const spelled = (blocks: readonly PmNode[]) => (
+    stringifyMarkdownTree(documentToMarkdownTree(blocks, options) as unknown as Parameters<typeof stringifyMarkdownTree>[0], "literal")
+  );
+  // With its first line's indent, which the later lines of an indented list are read against.
+  const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
+  try {
+    const text = carryEdit(source, spelled(replaced.map((entry) => entry.node)), spelled(nodes));
+    const parsed = parseBlocks(text, schema, context, atStart, options);
+    // As for a serialized run: the bytes are exactly the entries.
+    if (parsed.trailing.trim()) return null;
+    if (parsed.entries[0]) parsed.entries[0].gapBefore = firstIndent(parsed.entries[0].gapBefore);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The body of an edited component, serialized like a document of its own
  * against the blocks its source holds now. The component's `inner` attribute
  * is not that source: the editor's node keeps the one it was opened with.
@@ -539,10 +566,13 @@ function spliceBody(component: PmNode, baseline: MarkdownBaseline, outer: KeptSo
 }
 
 function serializeRun(
-  nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean, outer: KeptSource | undefined, replacedAt: number | null,
+  nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean, outer: KeptSource | undefined,
+  replacedAt: number | null, replaced: readonly BaselineEntry[],
 ) {
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
+  const carried = carriedRun(nodes, replaced, schema, context, atStart, baseline.options);
+  if (carried && semanticKey(carried.entries.map((entry) => entry.node)) === expected) return { parsed: carried, verified: true };
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
   // Only try an in-place edit for blocks paired one-to-one in this changed run.
   // If the new code itself closes the fence, the next attempt lengthens it.

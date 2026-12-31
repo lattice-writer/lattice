@@ -10,7 +10,7 @@ import fc from "fast-check";
 const word = fc.constantFrom("a", "bc", "def", "词", "中文", "x1", "3", "R");
 const inline = fc.oneof(
   { weight: 4, arbitrary: word },
-  word.map((w) => `**${w}**`), word.map((w) => `*${w}*`), word.map((w) => `~~${w}~~`), word.map((w) => `\`${w}\``),
+  word.map((w) => `**${w}**`), word.map((w) => `*${w}*`), word.map((w) => `_${w}_`), word.map((w) => `~~${w}~~`), word.map((w) => `\`${w}\``),
   fc.constantFrom("$x$", "$ab$", "$y^2$", "[a](b.md)", "a&b", "好。", "(x)"),
   // Two formulas a single cut makes adjacent.
   { weight: 2, arbitrary: fc.constant("$x$+$y$") },
@@ -21,25 +21,18 @@ const line = fc.array(fc.tuple(inline, fc.constantFrom(" ", " ", " ", "")), { mi
     if (next === undefined) return text;
     // Two runs of delimiters that touch (`**a****b**`) are not something a writer
     // types, and two of one link that touch are one link to the editor. `$x$3`
-    // is not a formula but the letters, which typing in them escapes.
-    const touching = (/[*~`)]$/.test(text) && /^[*~`[]/.test(next)) || (text.endsWith("$") && /^\d/.test(next));
+    // is not a formula but the letters, which typing in them escapes. `_` beside a letter is no delimiter.
+    const touching = (/[*~`)]$/.test(text) && /^[*~`[]/.test(next)) || (text.endsWith("$") && /^\d/.test(next)) || text.endsWith("_") || next.startsWith("_");
     return text + (touching ? " " : gap);
   }).join(""));
 const indent = fc.constantFrom("", "", " ", "  ", "   ");
 const pad = (text: string, by: string) => text.split("\n").map((l) => (l ? by + l : l)).join("\n");
-// Code holding only blank lines loses them inside a list, a known gap.
-const code = fc.array(fc.constantFrom("x", "  y", "", "    z"), { minLength: 1, maxLength: 3 }).filter((lines) => lines.some(Boolean));
+const code = fc.array(fc.constantFrom("x", "  y", "", "    z"), { minLength: 1, maxLength: 3 });
 const flushFence = fc.tuple(code, fc.constantFrom("", "js")).map(([lines, lang]) => `\`\`\`${lang}\n${lines.join("\n")}\n\`\`\``);
-// Only a top-level fence keeps its own indent when written again; one in a list item does not, a known gap.
 const fence = fc.tuple(indent, flushFence).map(([by, text]) => pad(text, by));
 const cell = line.filter((l) => !l.includes("|"));
 /** Hand-aligned: the serializer would pad these cells differently. */
 const table = cell.map((l) => `| h    |   k |\n|:-----|----:|\n| ${l} |   2 |`);
-/**
- * A table inside a list item is spelled as Lattice writes it: typing anywhere in
- * the list writes such a table again, a known gap.
- */
-const itemTable = cell.map((l) => `| h | k |\n| :--- | ---: |\n| ${l} | 2 |`);
 const html = fc.constantFrom(
   '<img src="a.png" />', '<img src="a.png?x=1&amp;y=2" alt="r&amp;d" width="80">',
   '<iframe src="https://example.com/frame"   width="600"></iframe>',
@@ -56,19 +49,19 @@ const { list } = fc.letrec<{ list: string; item: string }>((tie) => ({
     fc.tuple(
       line,
       fc.array(fc.oneof(
-        fc.tuple(fc.constantFrom("\n", "\n\n"), fc.oneof(tie("list"), flushFence)),
+        fc.tuple(fc.constantFrom("\n", "\n\n", "\n\n\n"), fc.oneof(tie("list"), fence)),
         // Text or HTML written tight under a nested list continues it, which a rewrite spells out.
         fc.tuple(fc.constant("\n\n"), fc.oneof(line, html)),
       // Two held lists in a row would merge and be numbered again.
       ), { maxLength: 1 }),
-      fc.option(itemTable),
+      fc.option(table),
     ).map(([first, held, last]) => first + held.map(([gap, block]) => gap + block).join("") + (last ? `\n\n${last}` : "")),
   ),
   list: fc.tuple(
-    fc.constantFrom("- ", "* ", "1. ", "- [ ] "),
-    fc.array(fc.tuple(tie("item"), fc.constantFrom("\n", "\n", "\n\n")), { minLength: 1, maxLength: 3 }),
+    fc.constantFrom("- ", "* ", "1. ", "- [ ] ", "-   ", "1.  "),
+    fc.array(fc.tuple(tie("item"), fc.constantFrom("\n", "\n", "\n\n", "\n\n\n")), { minLength: 1, maxLength: 3 }),
   ).map(([mark, items]) => items.map(([text, gap], index) => {
-    const m = mark === "1. " ? `${index + 1}. ` : mark;
+    const m = mark.startsWith("1.") ? `${index + 1}${mark.slice(1)}` : mark;
     const by = " ".repeat(mark === "- [ ] " ? 2 : m.length);
     return (index ? gap : "") + m + pad(text, by).slice(by.length);
   }).join("")),

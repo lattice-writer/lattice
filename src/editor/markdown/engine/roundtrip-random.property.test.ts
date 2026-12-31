@@ -87,14 +87,14 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   if (change.kind !== "word") return;
   const parts = tables(is);
   const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
+  // `_` against the typed letters is no delimiter, so that run is written with `*`.
+  const underscored = was.includes("_")
+    ? is.replace(new RegExp(`(?<=${TYPED})\\*([^*\n]+)\\*|\\*([^*\n]+)\\*(?=${TYPED})`), "_$1$2_")
+    : is;
   // A space left on a blank code line is not a change.
-  const by = indentOf(before[top]!);
-  // The editor does not keep the second space after a marker in a list it writes again.
-  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "")
-    .replace(/^([-*]|1\.) {2}/gm, "$1 ");
-  expect([compared(was), compared(dedent(was, by))], context).toContain(compared(is));
-  const gap = before[top]!.gapBefore;
-  expect([gap, dedent(gap, by)], context).toContain(after[top]!.gapBefore);
+  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
+  expect(compared(underscored), context).toBe(compared(was));
+  expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
 }
 
 function check(file: string, change: Edit) {
@@ -108,6 +108,8 @@ function check(file: string, change: Edit) {
   expect(semanticKey(open(saved).doc.children), context).toBe(semanticKey(edited.doc.children));
   if (file.includes("\r\n")) expect(saved.replace(/\r\n/g, ""), context).not.toContain("\n");
   untouched(file, saved, edited.top, edited.path, change, edited.doc, context);
+  // A typed word needs no character reference, except to keep a struck run beside it.
+  if (change.kind === "word" && !file.includes("~~")) expect(saved, context).not.toContain("&#x");
   // A width is written where GitHub reads it.
   if (change.kind === "width") expect(saved, context).toContain(`width="${WIDTH}"`);
 }
@@ -213,6 +215,34 @@ describe("cases the random documents found", () => {
 
   it.each(["==&#x20;==\n", "==&#x20;a==\n"])("reads no highlight where a referenced space touches the delimiter: %j", (file) => {
     expect(open(file).doc.child(0).textContent).toBe(file.trim().replace("&#x20;", " "));
+  });
+
+  /** `file` with `z` typed after the first `after` in the text the editor shows. */
+  function typedAfter(file: string, after: string): string {
+    const { doc, baseline } = open(file);
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (at < 0 && node.text?.includes(after)) at = pos + node.text.indexOf(after) + after.length;
+    });
+    return serializeMarkdown(new Transform(doc).insert(at, schema.text("z", doc.resolve(at).marks())).doc, baseline).text;
+  }
+
+  it.each([
+    ["a hand-aligned table in an item", "- a\n\n  | h    |   k |\n  |:-----|----:|\n  | y |   2 |\n", "- az\n\n  | h    |   k |\n  |:-----|----:|\n  | y |   2 |\n"],
+    ["markers padded with several spaces", "1.  a\n2.  b\n", "1.  az\n2.  b\n"],
+    ["a fence indented under an item", "- a\n\n   ```\n   x\n   ```\n", "- az\n\n   ```\n   x\n   ```\n"],
+    ["a blank-line code block in an item", "- a\n\n  ```\n\n  ```\n", "- az\n\n  ```\n\n  ```\n"],
+    ["double blank lines inside an item", "- a\n\n\n  c\n- b\n", "- az\n\n\n  c\n- b\n"],
+    ["a quoted list", "> -   a\n> -   b\n", "> -   az\n> -   b\n"],
+  ])("keeps every other byte of %s", (_name, file, written) => {
+    expect(typedAfter(file, "a")).toBe(written);
+  });
+
+  it.each([
+    ["emphasis", "ab _it_\n", "ab z*it*\n"],
+    ["strong emphasis", "ab __it__\n", "ab z**it**\n"],
+  ])("writes no character reference for typing before underscored %s", (_name, file, written) => {
+    expect(typedAfter(file, "ab ")).toBe(written);
   });
 
   it("rejects a save that drops the next block's indent", () => {

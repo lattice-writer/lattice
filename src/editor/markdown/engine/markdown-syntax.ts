@@ -255,6 +255,17 @@ function keepNeighbours(state: State, literal: boolean, written: string): string
   return written;
 }
 
+/**
+ * The character an emphasis or strong run is written with: the authored one,
+ * except `_` against a letter or digit, where it neither opens nor closes and
+ * only character references for the letters would keep it.
+ */
+function delimiter(node: Parameters<Handle>[0], info: Info): string | undefined {
+  const marker = styleOf(node)?.marker?.charAt(0);
+  const inWord = [info.before.slice(-1), info.after.charAt(0)].some((character) => /[^\s\p{P}\p{S}]/u.test(character));
+  return marker === "_" && inWord ? "*" : marker;
+}
+
 function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Record<string, Handle> {
   const literal = mode === "literal";
   const handlers: Record<string, Handle> = {
@@ -264,11 +275,12 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
         : pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
       return besideDelimiters(written, node as Text, parent);
     },
+    // The safe style keeps the `_` it gave a run to part it from its neighbour (delimiter-runs.ts).
     emphasis: (node, _parent, state, info) => keepNeighbours(state, literal, writeRun(
-      node as Parents, state, info, "emphasis", styleOf(node)?.marker || "*",
+      node as Parents, state, info, "emphasis", (literal ? delimiter(node, info) : styleOf(node)?.marker) || "*",
     )),
     strong: (node, _parent, state, info) => keepNeighbours(state, literal, writeRun(
-      node as Parents, state, info, "strong", (styleOf(node)?.marker?.charAt(0) || "*").repeat(2),
+      node as Parents, state, info, "strong", ((literal ? delimiter(node, info) : styleOf(node)?.marker?.charAt(0)) || "*").repeat(2),
     )),
     delete: (node, _parent, state, info) => writeRun(node as Parents, state, info, "strikethrough", literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
     listItem(node, parent, state, info) {
@@ -394,8 +406,8 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
   // one it runs the whole handler, and that handler's attention-encoding side
   // effect then lands on the wrong sibling. Peeks must be side-effect free.
   const peeks: Record<string, Handle> = {
-    emphasis: (node, _parent, state) => (literal && styleOf(node)?.marker) || state.options.emphasis || "*",
-    strong: (node, _parent, state) => (literal && styleOf(node)?.marker?.charAt(0)) || state.options.strong || "*",
+    emphasis: (node, _parent, state, info) => (literal && delimiter(node, info)) || state.options.emphasis || "*",
+    strong: (node, _parent, state, info) => (literal && delimiter(node, info)) || state.options.strong || "*",
     delete: () => "~",
     latticeRaw: (node) => (node as { value: string }).value.charAt(0),
     inlineMath: () => "$",
