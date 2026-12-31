@@ -39,8 +39,8 @@
       "zh": "粘贴带导言行的图。Mac 版现在也会把这些行加进导言区。有设置行时先列出来问你，取消会取消整个粘贴。在 Windows 和 Linux 上，图在磁盘上改了以后还会列出缺的设置行。(#2230, #2232, #2239, #2245)"
     },
     {
-      "en": "Editing indented Markdown keeps its shape. Code blocks keep their indentation, and a list indented at the start of a file keeps its nesting. Thanks to @qianruiy for the code block fix. (#2234, #2250)",
-      "zh": "改缩进的 Markdown 不会走样。代码块保留缩进，文件开头缩进的列表保留层级。代码块的修复感谢 @qianruiy。(#2234, #2250)"
+      "en": "Editing indented Markdown keeps its shape. Code blocks keep their indentation, and a list indented at the start of a file keeps its nesting. Thanks to @qianruiy for the code block fix. (#2234, #2250, #2252)",
+      "zh": "改缩进的 Markdown 不会走样。代码块保留缩进，文件开头缩进的列表保留层级。代码块的修复感谢 @qianruiy。(#2234, #2250, #2252)"
     },
     {
       "en": "Undo in Markdown keeps your selected block, so the next shortcut acts on the block you meant. Thanks to @qianruiy. (#2235)",
