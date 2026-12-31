@@ -429,14 +429,18 @@ impl PapersPanel {
         // Downloading again rewrites the text kept for the paper.
         let kept = root.join(".research/papers").join(&paper.arxiv_id);
         let again = self.fetching.again.remove(&key);
-        let first = !kept.exists();
-        let touches = move |file: &std::path::Path| within(file, &kept);
+        // A cited page with no id yet gets a folder of its own.
+        let unnamed = paper.arxiv_id.is_empty();
+        let first = unnamed || !kept.exists();
+        let touches = move |file: &std::path::Path| !unnamed && within(file, &kept);
         let leave = if first {
             permit_new_or_say(&root, touches, cx)
         } else {
             permit_or_say(&root, touches, cx)
         };
         let Some(permit) = leave else {
+            self.fetching.fallbacks.remove(&key);
+            self.fetching.pages.remove(&key);
             cx.emit(crate::shell::PaperFetched { key, failed: false });
             return;
         };

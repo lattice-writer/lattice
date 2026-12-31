@@ -4,8 +4,8 @@
 //! retry. Every sync is also one operation in the app's log, quiet no-ops
 //! and cancellations included, so a gap in sync history is explained.
 
-use crate::leave::permit_or_say;
-use lattice_editor::write::{disk, same_file};
+use crate::leave::permit_files_or_say;
+use lattice_editor::write::disk;
 use serde_json::json;
 
 use super::*;
@@ -276,8 +276,7 @@ impl OverleafBridge {
             );
             let action = NoticeAction::new(label, move |_, cx| {
                 let restored = root.join(&path);
-                let touches = move |file: &std::path::Path| same_file(file, &restored);
-                let Some(permit) = permit_or_say(&root, touches, cx) else {
+                let Some(permit) = permit_files_or_say(&root, vec![restored], cx) else {
                     return;
                 };
                 if let Err(error) = disk::restore_set_aside(&permit, &root, &set_aside, &path) {

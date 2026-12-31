@@ -21,8 +21,7 @@
 //! editing as an outside edit (`suspendPaths`); here the project watcher
 //! already carries every write on disk to the open editors and the sync.
 
-use crate::leave::permit_or_say;
-use lattice_editor::write::same_file;
+use crate::leave::permit_files_or_say;
 use std::collections::HashSet;
 
 use gpui::{AppContext as _, Context, Task, Window};
@@ -165,9 +164,7 @@ impl Shell {
         let Some(root) = self.root(cx) else { return };
         // The writer asks for it here; the Agent then makes the write.
         let restored: Vec<_> = entry.files.iter().map(|own| root.join(&own.path)).collect();
-        let touches =
-            move |file: &std::path::Path| restored.iter().any(|path| same_file(path, file));
-        if permit_or_say(&root, touches, cx).is_none() {
+        if permit_files_or_say(&root, restored, cx).is_none() {
             return;
         }
         let message = checkpoints::restore(entry);

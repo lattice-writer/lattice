@@ -288,7 +288,6 @@ fn tex_path(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// `<parent>/<project>-journal`, new, or one an earlier export made (emptied).
 /// The folder an export of `root` into `parent` writes, replacing the one an
 /// earlier export made there.
 pub fn folder_in(root: &Path, parent: &Path) -> PathBuf {
@@ -300,6 +299,7 @@ pub fn folder_in(root: &Path, parent: &Path) -> PathBuf {
     parent.join(format!("{name}-journal"))
 }
 
+/// `<parent>/<project>-journal`, new, or one an earlier export made (emptied).
 fn output_folder(root: &Path, parent: &Path) -> Result<PathBuf, String> {
     // A parent reached through a link, or written with `..`, must not hide that it is inside.
     let parent = parent.canonicalize().map_err(|error| error.to_string())?;

@@ -12,7 +12,7 @@
 
 use gpui::Context;
 use lattice_core::project as core_project;
-use lattice_editor::write::{disk, permit, same_file};
+use lattice_editor::write::{disk, permit_files};
 use serde_json::{Value, json};
 
 use super::{QuotePdf, StructuredDocument, text};
@@ -89,8 +89,7 @@ impl StructuredDocument {
                 let content = text(args, "content").unwrap_or_default();
                 let base = text(args, "baseContent");
                 let note = root.join(&path);
-                let touches = move |file: &std::path::Path| same_file(file, &note);
-                let permit = match permit(&root, touches, cx) {
+                let permit = match permit_files(&root, vec![note], cx) {
                     Ok(permit) => permit,
                     Err(refusal) => {
                         self.respond(id, Err(refusal.message()), cx);

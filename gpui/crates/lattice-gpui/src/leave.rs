@@ -1,7 +1,7 @@
 //! Leave to change project files ([`lattice_editor::write`]) as a command
 //! takes it here, where a refusal has a notice to go to.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui::App;
 use lattice_editor::write::{self, Permit, Refusal};
@@ -27,6 +27,16 @@ pub(crate) fn permit_new_or_say(
     cx: &mut App,
 ) -> Option<Permit> {
     said(write::permit_new(project, touches, cx), cx)
+}
+
+/// [`permit_or_say`] for a command that writes `files`
+/// ([`write::permit_files`]).
+pub(crate) fn permit_files_or_say(
+    project: &Path,
+    files: Vec<PathBuf>,
+    cx: &mut App,
+) -> Option<Permit> {
+    said(write::permit_files(project, files, cx), cx)
 }
 
 /// [`permit_or_say`] where the draft and read-only limits reach differently

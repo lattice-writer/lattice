@@ -7,9 +7,9 @@
 //! (lattice-core's `apply_annotation_restore`), then the project brought up
 //! to date as after any restore.
 
-use crate::leave::permit_or_say;
+use crate::leave::permit_files_or_say;
 use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Subscription, Window};
-use lattice_editor::write::{disk, same_file};
+use lattice_editor::write::disk;
 use lattice_i18n::t;
 
 use super::{
@@ -119,9 +119,7 @@ impl Shell {
             return;
         };
         let written: Vec<_> = files.iter().map(|(file, _)| root.join(file)).collect();
-        let touches =
-            move |file: &std::path::Path| written.iter().any(|path| same_file(path, file));
-        let Some(permit) = permit_or_say(&root, touches, cx) else {
+        let Some(permit) = permit_files_or_say(&root, written, cx) else {
             return;
         };
         let saved = self.save_editors(cx);

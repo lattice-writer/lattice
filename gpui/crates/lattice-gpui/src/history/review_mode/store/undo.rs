@@ -5,8 +5,8 @@
 //! A decision is its own record of what each file held afterwards, so it is
 //! taken back only while every file still holds that.
 
-use crate::leave::permit_or_say;
-use lattice_editor::write::{Permit, same_file};
+use crate::leave::permit_files_or_say;
+use lattice_editor::write::Permit;
 use std::{cell::RefCell, path::Path, rc::Rc};
 
 use gpui::{App, EntityId};
@@ -112,8 +112,7 @@ impl ReviewModes {
 /// saying why not.
 pub fn decisions_permit(root: &Path, decisions: &[Decision], cx: &mut App) -> Option<Permit> {
     let written: Vec<_> = decisions.iter().map(|one| root.join(&one.path)).collect();
-    let touches = move |file: &Path| written.iter().any(|path| same_file(path, file));
-    permit_or_say(root, touches, cx)
+    permit_files_or_say(root, written, cx)
 }
 
 /// Take `decisions` back: in the editors open on their files (but `except`,

@@ -247,13 +247,18 @@ pub fn permit_copy(destination: &Path, cx: &mut App) -> Result<Permit, Refusal> 
                 .cloned()
         })
         .unwrap_or_else(|| destination.to_path_buf());
-    let copy = destination.to_path_buf();
-    // A folder is replaced with all it holds.
-    let touches = move |file: &Path| within(file, &copy);
-    if destination.exists() {
-        permit(&project, touches, cx)
+    permit_files(&project, vec![destination.to_path_buf()], cx)
+}
+
+/// [`permit`] for a command that writes `files`, a folder with all it holds.
+/// While none of them is there, it only adds.
+pub fn permit_files(project: &Path, files: Vec<PathBuf>, cx: &mut App) -> Result<Permit, Refusal> {
+    let adds = !files.iter().any(|file| file.exists());
+    let touches = move |other: &Path| files.iter().any(|file| within(other, file));
+    if adds {
+        permit_new(project, touches, cx)
     } else {
-        permit_new(&project, touches, cx)
+        permit(project, touches, cx)
     }
 }
 

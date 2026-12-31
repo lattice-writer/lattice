@@ -61,7 +61,7 @@ pub(crate) mod menus;
 mod open_failure;
 pub(crate) mod open_target;
 mod open_window;
-use crate::leave::permit_or_say;
+use crate::leave::permit_new_or_say;
 use lattice_editor::write::{disk, same_file};
 pub(crate) use open_window::{leave_behind, leaving_behind};
 mod opening;
@@ -699,7 +699,8 @@ impl Shell {
                 .to_string_lossy()
                 .replace('\\', "/");
             let board = root.join(&relative);
-            let permit = permit_or_say(&root, move |file| same_file(file, &board), cx)?;
+            // The conversion only adds the `.excalidraw` that is missing.
+            let permit = permit_new_or_say(&root, move |file| same_file(file, &board), cx)?;
             match disk::convert_tldr_board(&permit, &root, &relative) {
                 Ok(board) => root.join(board),
                 Err(error) => {

@@ -3,8 +3,8 @@
 //! a name, a file or the whole project restored to a version, an agent's
 //! edit reverted, an activity entry deleted, and the Save version field.
 
-use crate::leave::permit_or_say;
-use lattice_editor::write::{Permit, disk, within};
+use crate::leave::permit_files_or_say;
+use lattice_editor::write::{Permit, disk};
 use std::{path::Path, rc::Rc};
 
 use gpui::{AppContext as _, Context, Window};
@@ -116,7 +116,7 @@ impl HistoryPanel {
     ) -> Option<Permit> {
         let root = self.root.clone()?;
         let restored = path.map_or_else(|| root.clone(), |path| root.join(path));
-        permit_or_say(&root, move |file| within(file, &restored), cx)
+        permit_files_or_say(&root, vec![restored], cx)
     }
 
     pub(crate) fn enable_tracking(&mut self, cx: &mut Context<Self>) {

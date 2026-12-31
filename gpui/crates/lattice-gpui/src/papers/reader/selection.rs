@@ -18,8 +18,7 @@
 //! Tauri app's component runs as it is (`structured/markdown/paper_quotes.rs`
 //! answers what it asks of the app).
 
-use crate::leave::permit_or_say;
-use lattice_editor::write::same_file;
+use crate::leave::permit_files_or_say;
 use std::{cell::Cell, rc::Rc};
 
 type ButtonBounds = Rc<Cell<[Option<Bounds<Pixels>>; 2]>>;
@@ -183,9 +182,9 @@ impl PaperReader {
                     let entry = quote_markdown(&selection.text, &link);
                     let note = root.join(note_path(&paper));
                     let project = root.clone();
-                    let Some(permit) = cx.update(|cx| {
-                        permit_or_say(&project, move |file| same_file(file, &note), cx)
-                    }) else {
+                    let Some(permit) =
+                        cx.update(|cx| permit_files_or_say(&project, vec![note], cx))
+                    else {
                         this.update(cx, |this, cx| this.finish_quote(cx)).ok();
                         return;
                     };
