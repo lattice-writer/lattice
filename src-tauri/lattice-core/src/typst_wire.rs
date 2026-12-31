@@ -246,6 +246,7 @@ impl Reply {
             outputs: self.outputs,
             unchanged: false,
             aux_folder: String::new(),
+            rc_ran: false,
         }
     }
 }

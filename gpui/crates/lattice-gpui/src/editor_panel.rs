@@ -152,6 +152,10 @@ enum DiskVersion {
     Seen(ProjectFileStat),
 }
 
+/// How a write ended: the text it put on disk, or, where it failed, whether it
+/// held text from elsewhere.
+type Landed = Result<String, bool>;
+
 /// The file left its path holding unsaved edits: saves hold until the writer
 /// chooses.
 struct Vanished {
@@ -277,9 +281,8 @@ pub struct EditorPanel {
     saves_pending: usize,
     /// Bumped by every save, so a disk read that raced one is dropped.
     save_generation: u64,
-    /// The write under way off the main thread until its result is taken
-    /// in: it settles with the text it sent once that is on disk.
-    writing: Option<Shared<oneshot::Receiver<Option<String>>>>,
+    /// The write under way off the main thread, until its result is taken in.
+    writing: Option<Shared<oneshot::Receiver<Landed>>>,
     /// The outline rail on a `.tex` file's right edge, and the editor's
     /// width as last drawn, which decides whether it has room.
     rail: Option<Entity<OutlineRail>>,

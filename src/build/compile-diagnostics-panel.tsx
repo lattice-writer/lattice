@@ -159,15 +159,20 @@ function CompileLog({ log, failed, label }: { log: string; failed: boolean; labe
 }
 
 /** Turn on, for this computer, what a message says the build was not allowed. */
-function AllowAction({ diagnostic, onAllow }: {
+export function AllowAction({ diagnostic, onAllow }: {
   diagnostic: CompileDiagnostic;
   onAllow: (diagnostic: CompileDiagnostic) => void;
 }) {
-  if (diagnostic.code !== "latexmkrc-not-run" && diagnostic.params?.shellEscape !== "true") return null;
+  const escape = diagnostic.params?.shellEscape === "true";
+  if (diagnostic.code !== "latexmkrc-not-run" && !escape) return null;
+  // Beside a TeX error nothing else says what would be allowed.
   return (
-    <Button variant="ghost" size="compact" onClick={() => onAllow(diagnostic)}>
-      <Trans>Allow on this computer</Trans>
-    </Button>
+    <>
+      <Button variant="ghost" size="compact" onClick={() => onAllow(diagnostic)}>
+        {escape ? <Trans>Allow shell escape on this computer</Trans> : <Trans>Allow on this computer</Trans>}
+      </Button>
+      {escape && <span className="compile-allow-note"><Trans>With shell escape on, TeX can run any program on this computer.</Trans></span>}
+    </>
   );
 }
 

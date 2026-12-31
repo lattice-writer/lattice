@@ -1749,11 +1749,6 @@ msgstr "A project can let the Agent read at most 64 folders. Remove one first."
 msgid "A project ignores at most 1000 rules and 1000 sentences."
 msgstr "A project ignores at most 1000 rules and 1000 sentences."
 
-#: src/settings/settings-dialog.tsx
-#: src/settings/settings-search-index.ts
-msgid "A project latexmkrc overrides this"
-msgstr "A project latexmkrc overrides this"
-
 #: src/platform/host-errors-project.ts
 msgid "A project path component is not a folder."
 msgstr "A project path component is not a folder."
@@ -2393,6 +2388,10 @@ msgstr "Allow on this computer"
 msgid "Allow shell escape"
 msgstr "Allow shell escape"
 
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Allow shell escape on this computer"
+msgstr "Allow shell escape on this computer"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Alpha"
 msgstr "Alpha"
@@ -2429,6 +2428,11 @@ msgstr "American English"
 #: src/build/compile-explain.ts
 msgid "An & outside a table"
 msgstr "An & outside a table"
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "An allowed project latexmkrc overrides this"
+msgstr "An allowed project latexmkrc overrides this"
 
 #: src/platform/host-errors-papers.ts
 msgid "An automatic publication upgrade requires an independently verifiable DOI. Use citation review instead."
@@ -17375,8 +17379,8 @@ msgid "TexLab initialize failed: {error}"
 msgstr "TexLab initialize failed: {error}"
 
 #: src/platform/host-errors-workspace.ts
-msgid "TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX."
-msgstr "TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX."
+msgid "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation."
+msgstr "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation."
 
 #: src/build/tex-doctor-messages.ts
 msgid "TexLab language server (optional editor diagnostics)"
@@ -18507,6 +18511,10 @@ msgstr "The project's .latexmkrc runs Playwright, and the Chromium this Playwrig
 #: src/build/build-log-messages.ts
 msgid "The project's {file} did not run, because it can run any program on this computer."
 msgstr "The project's {file} did not run, because it can run any program on this computer."
+
+#: src/build/build-log-messages.ts
+msgid "The project's {file} did not run: Lattice could not make the copy latexmk reads. {error}"
+msgstr "The project's {file} did not run: Lattice could not make the copy latexmk reads. {error}"
 
 #: src/build/build-log-messages.ts
 msgid "The project's latexmkrc may override the choice; check its engine setting."
@@ -20774,6 +20782,10 @@ msgstr "With a model endpoint, Pi asks before it edits a file or runs a command 
 #: src/project/paper-list-toolbar.tsx
 msgid "With full text"
 msgstr "With full text"
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "With shell escape on, TeX can run any program on this computer."
+msgstr "With shell escape on, TeX can run any program on this computer."
 
 #: src/project/manuscript-checklist.tsx
 msgid "Word and page limits"

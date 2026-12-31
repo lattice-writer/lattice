@@ -2,6 +2,10 @@
 msgid "Allow on this Mac"
 msgstr "在这台 Mac 上允许"
 
+#: lattice-gpui/src/shell/build_permissions.rs
+msgid "Allow shell escape on this Mac"
+msgstr "在这台 Mac 上允许 shell escape"
+
 #: lattice-gpui/src/shell/commands/projects.rs
 msgid "Annotate selection"
 msgstr "评论所选内容"

@@ -5,25 +5,33 @@
 
 use super::build_log::advice;
 use crate::models::Diagnostic;
-use crate::project;
+use crate::project::ProjectRc;
+use crate::{platform_fs, project};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Add the rc files a run in `run`, a project `project` or a copy of it, may
-/// read, in the order latexmk reads them.
-pub(super) fn read(command: &mut Command, project: &Path, run: &Path) {
-    let own = own_files(&env, cfg!(windows));
-    for file in &own {
-        command.arg("-r").arg(file);
+/// read, in the order latexmk reads them, and say what became of the
+/// project's.
+pub(super) fn read(command: &mut Command, project: &Path, run: &Path) -> ProjectRc {
+    // A home folder that is the project makes its rc file the user's too:
+    // it is still the project's, read only as allowed.
+    let theirs: Vec<_> = [project, run]
+        .iter()
+        .flat_map(|folder| [".latexmkrc", "latexmkrc"].map(|name| folder.join(name)))
+        .filter_map(|file| platform_fs::path_identity(&file).ok())
+        .collect();
+    for file in own_files(&env, cfg!(windows)) {
+        if !platform_fs::path_identity(&file).is_ok_and(|identity| theirs.contains(&identity)) {
+            command.arg("-r").arg(file);
+        }
     }
-    let Some(rc) = project::approved_latexmkrc(project, run) else { return };
-    // In the user's home folder the two are one file, read already.
-    let same =
-        |file: &PathBuf| std::fs::canonicalize(file).ok() == std::fs::canonicalize(&rc.source).ok();
-    if !own.iter().any(same) {
-        command.arg("-r").arg(rc.snapshot);
+    let rc = project::project_rc(project, run);
+    if let ProjectRc::Run(snapshot) = &rc {
+        command.arg("-r").arg(snapshot);
     }
+    rc
 }
 
 fn env(name: &str) -> Option<OsString> {
@@ -35,9 +43,12 @@ fn env(name: &str) -> Option<OsString> {
 }
 
 /// The system rc file and the user's: the first that exists of each list in
-/// latexmk's own search.
+/// latexmk's own search. Absolute, because latexmk starts in another folder
+/// than the one they were looked for from.
 fn own_files(env: &dyn Fn(&str) -> Option<OsString>, windows: bool) -> Vec<PathBuf> {
-    let first = |files: Vec<PathBuf>| files.into_iter().find(|file| file.is_file());
+    let first = |files: Vec<PathBuf>| {
+        files.into_iter().find(|file| file.is_file()).and_then(|f| std::path::absolute(f).ok())
+    };
     let system = match env("LATEXMKRCSYS") {
         Some(file) => vec![PathBuf::from(file)],
         None if windows => {
@@ -71,15 +82,28 @@ fn own_files(env: &dyn Fn(&str) -> Option<OsString>, windows: bool) -> Vec<PathB
 
 /// Say that the project's rc file did not run. `ask` marks bytes nobody has
 /// answered about, which the apps also ask about on their own.
-pub(super) fn report(root: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    let Some(refused) = project::latexmkrc_refusal(root) else { return };
-    let (level, ask) = if refused.unanswered { ("warning", "true") } else { ("info", "false") };
-    let message = format!(
-        "The project's {} did not run, because it can run any program on this computer.",
-        refused.file
-    );
-    let params = [("file", refused.file), ("version", &refused.version), ("ask", ask)];
-    diagnostics.insert(0, advice(level, "latexmkrc-not-run", &params, message));
+pub(super) fn report(rc: &ProjectRc, diagnostics: &mut Vec<Diagnostic>) {
+    let notice = match rc {
+        ProjectRc::Absent | ProjectRc::Run(_) => return,
+        ProjectRc::LeftOut(refused) => {
+            let (level, ask) =
+                if refused.unanswered { ("warning", "true") } else { ("info", "false") };
+            let message = format!(
+                "The project's {} did not run, because it can run any program on this computer.",
+                refused.file
+            );
+            let params = [("file", refused.file), ("version", &refused.version), ("ask", ask)];
+            advice(level, "latexmkrc-not-run", &params, message)
+        }
+        ProjectRc::Uncopied { file, error } => {
+            let message = format!(
+                "The project's {file} did not run: Lattice could not make the copy latexmk reads. {error}"
+            );
+            let params = [("file", *file), ("error", error)];
+            advice("warning", "latexmkrc-not-copied", &params, message)
+        }
+    };
+    diagnostics.insert(0, notice);
 }
 
 #[cfg(test)]

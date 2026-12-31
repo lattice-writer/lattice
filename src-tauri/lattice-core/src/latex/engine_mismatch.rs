@@ -167,10 +167,7 @@ pub(super) fn automatic_switch(root: &Path, result: &BuildResult) -> Option<Engi
     let manifest = project::read_manifest(root).ok()?;
     // Once documents have engines of their own, the project's is never
     // changed for one of them without asking.
-    if !switchable(&manifest)
-        || project::runs_latexmkrc(root)
-        || project::uses_document_engines(root)
-    {
+    if !switchable(&manifest) || result.rc_ran || project::uses_document_engines(root) {
         return None;
     }
     let root_document = project::safe_path(root, &result.root_document).ok()?;

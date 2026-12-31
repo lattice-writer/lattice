@@ -35,7 +35,8 @@ pub(crate) fn engine_of_log(root: &Path, document: &str) -> Option<&'static str>
 /// interface offers its one-click answers from. `log` is latexmk's output,
 /// `tex_log` TeX's log file.
 pub(super) fn explain(
-    root: &Path, document: &str, log: &str, tex_log: &str, diagnostics: &mut Vec<Diagnostic>,
+    root: &Path, document: &str, log: &str, tex_log: &str, rc: bool,
+    diagnostics: &mut Vec<Diagnostic>,
 ) {
     let said = |text: &str| log.contains(text) || tex_log.contains(text);
     for (phrase, package, code, message) in [
@@ -70,7 +71,6 @@ pub(super) fn explain(
             None => diagnostics.insert(0, explained),
         }
     }
-    let rc = project::runs_latexmkrc(root);
     let own = project::uses_document_engines(root);
     for diagnostic in diagnostics {
         let Some(code) = diagnostic.code else { continue };
@@ -103,8 +103,7 @@ pub(super) fn report(root: &Path, result: &mut BuildResult) {
     match choice {
         Some(chosen) => {
             let used = engine_of_log(root, &document);
-            if let Some(used) = used.filter(|used| project::runs_latexmkrc(root) && *used != chosen)
-            {
+            if let Some(used) = used.filter(|used| result.rc_ran && *used != chosen) {
                 result.diagnostics.push(advice(
                     "warning",
                     "engine-overridden-by-rc",

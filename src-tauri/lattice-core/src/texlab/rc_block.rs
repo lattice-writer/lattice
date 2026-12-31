@@ -9,20 +9,36 @@ use crate::commands;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::SystemTime;
 
 const BLOCKER: &str = "$auto_rc_use = 0;\n";
 
-/// Point `command`'s children at the blocking rc file, once it is known to
-/// block. An error means TexLab must not start.
+/// Point `command`'s children at the blocking rc file, once the latexmk they
+/// would run is seen to obey it. An error means TexLab must not start.
 pub(super) fn apply(command: &mut Command) -> Result<(), String> {
-    static HOLDS: AtomicBool = AtomicBool::new(false);
+    static HELD: Mutex<Option<Tool>> = Mutex::new(None);
     let blocker = write_blocker()?;
-    if !HOLDS.load(Ordering::Relaxed) && holds(&blocker)? {
-        HOLDS.store(true, Ordering::Relaxed);
+    // With no latexmk, TexLab has none to run a project's rc with.
+    if commands::available("latexmk") {
+        let tool = tool();
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+        if tool.is_none() || *held != tool {
+            holds(&blocker)?;
+            *held = tool;
+        }
     }
     command.env("LATEXMKRCSYS", blocker);
     Ok(())
+}
+
+/// What tells one installed latexmk from another, such as after an update.
+type Tool = (PathBuf, u64, Option<SystemTime>);
+
+fn tool() -> Option<Tool> {
+    let file = fs::canonicalize(commands::resolve("latexmk")).ok()?;
+    let metadata = fs::metadata(&file).ok()?;
+    Some((file, metadata.len(), metadata.modified().ok()))
 }
 
 fn folder() -> Option<PathBuf> {
@@ -46,14 +62,16 @@ fn write_blocker() -> Result<PathBuf, String> {
 }
 
 /// Try it on an rc file that leaves a mark, since a latexmk too old to know
-/// `$auto_rc_use` would run a project's. False, and worth trying again, when
-/// there is no latexmk for TexLab to run either.
-fn holds(blocker: &Path) -> Result<bool, String> {
+/// `$auto_rc_use` would run a project's. A probe that could not run confirms
+/// nothing.
+fn holds(blocker: &Path) -> Result<(), String> {
+    const UNCONFIRMED: &str = "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.";
     let folder = std::env::temp_dir().join(format!("lattice-rc-check-{}", uuid::Uuid::new_v4()));
-    fs::create_dir_all(&folder).map_err(|error| format!("TexLab is not started: {error}"))?;
-    let ran = fs::write(folder.join(".latexmkrc"), "open(my $mark, '>', 'ran'); close $mark;\n")
-        .map_err(|error| format!("TexLab is not started: {error}"))
-        .map(|()| {
+    let ran = fs::create_dir_all(&folder)
+        .and_then(|()| {
+            fs::write(folder.join(".latexmkrc"), "open(my $mark, '>', 'ran'); close $mark;\n")
+        })
+        .and_then(|()| {
             // Not `commands::command`, whose `-norc` TexLab's latexmk lacks.
             commands::with_child_path(Command::new(commands::resolve("latexmk")))
                 .current_dir(&folder)
@@ -61,15 +79,15 @@ fn holds(blocker: &Path) -> Result<bool, String> {
                 .arg("--version")
                 .stdin(Stdio::null())
                 .output()
-                .is_ok_and(|output| output.status.success())
-        });
+        })
+        .is_ok_and(|output| output.status.success());
     let marked = folder.join("ran").exists();
     let _ = fs::remove_dir_all(&folder);
-    let ran = ran?;
-    if marked {
-        return Err("TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX.".to_string());
+    if ran && !marked {
+        Ok(())
+    } else {
+        Err(UNCONFIRMED.to_string())
     }
-    Ok(ran)
 }
 
 #[cfg(test)]

@@ -19,7 +19,7 @@ With a project open, **Settings › Editor & builds › Builds** also has the **
 Off, the default, it runs only the programs your TeX installation lists as safe, among them the one that converts EPS figures to PDF, so those figures show without changing anything.
 This holds for a project someone else sent you too.
 On, a document can run any command, which packages such as minted 2 and TikZ externalization need, so turn it on only for projects you trust.
-When a build stops because it needs shell escape and it is off, **Allow on this Mac** (**Allow on this computer** on Windows and Linux) beside the error turns it on and builds again.
+When a build stops because it needs shell escape and it is off, **Allow shell escape on this Mac** (**Allow shell escape on this computer** on Windows and Linux) beside the error turns it on and builds again.
 
 Turning it on applies only on the computer where you did it.
 Renaming the project folder or moving it on the same disk keeps it on; a copy, a move to another disk and another computer start with it off.

@@ -3,11 +3,11 @@
 //! run, asked about as soon as a build says so, and shell escape, offered
 //! beside the error that needs it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui::{App, Context, WeakEntity, Window};
 use lattice_core::models::Diagnostic;
-use lattice_core::project::{self, ManifestSettings};
+use lattice_core::project;
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -123,35 +123,31 @@ impl Shell {
         );
     }
 
-    /// Allow what the build's message at `ix` needs, and build again.
+    /// Allow what `permission` names, and build again.
     pub(super) fn allow_for_build(
         &mut self,
-        ix: usize,
+        permission: &Permission,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let diagnostic = self
-            .build_panel
-            .read(cx)
-            .last()
-            .and_then(|last| last.diagnostics.get(ix).cloned());
-        let (Some(diagnostic), Some(project)) = (diagnostic, self.project.clone()) else {
+        let Some(project) = self.project.clone() else {
             return;
         };
-        let root = project.read(cx).root().to_path_buf();
-        let project_id = project.read(cx).manifest().project_id.clone();
-        let allowed = if diagnostic.code == NOT_RUN {
-            self.drop_latexmkrc_question(cx);
-            let version = diagnostic.params.get("version").map_or("", String::as_str);
-            project::answer_latexmkrc(&root, &project_id, version, true)
-        } else {
-            self.drop_shell_escape_question(cx);
-            let settings = ManifestSettings {
-                trusted: Some(true),
-                shown_project: Some(project_id),
-                ..ManifestSettings::default()
-            };
-            project::update_manifest_settings(&root, settings).map(drop)
+        let shown = project.read(cx);
+        // A button drawn for a project the window has since left does nothing.
+        if !permission.is_for(shown.root(), &shown.manifest().project_id) {
+            return;
+        }
+        let (root, project_id) = &permission.project;
+        let allowed = match &permission.version {
+            Some(version) => {
+                self.drop_latexmkrc_question(cx);
+                project::answer_latexmkrc(root, project_id, version, true)
+            }
+            None => {
+                self.drop_shell_escape_question(cx);
+                project::answer_shell_escape(root, project_id, true).map(drop)
+            }
         };
         match allowed {
             Ok(()) => {
@@ -163,6 +159,36 @@ impl Shell {
     }
 }
 
+/// What one Allow button gives, fixed when it was drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Permission {
+    /// The built project's folder and id.
+    pub project: (PathBuf, String),
+    /// The latexmkrc bytes to allow; `None` for shell escape.
+    pub version: Option<String>,
+}
+
+impl Permission {
+    /// `None` for a message that asks for no permission.
+    pub(crate) fn asked_by(diagnostic: &Diagnostic, project: &(PathBuf, String)) -> Option<Self> {
+        let version = if diagnostic.code == NOT_RUN {
+            Some(diagnostic.params.get("version")?.clone())
+        } else if diagnostic.params.contains_key("shellEscape") {
+            None
+        } else {
+            return None;
+        };
+        Some(Self {
+            project: project.clone(),
+            version,
+        })
+    }
+
+    fn is_for(&self, root: &Path, project_id: &str) -> bool {
+        self.project.0 == root && self.project.1 == project_id
+    }
+}
+
 /// The words of the button that gives a project a permission here.
 pub(crate) fn allow_label() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -171,3 +197,15 @@ pub(crate) fn allow_label() -> &'static str {
         t!("Allow on this computer")
     }
 }
+
+/// The words of the button beside an error that needs shell escape.
+pub(crate) fn shell_escape_label() -> &'static str {
+    if cfg!(target_os = "macos") {
+        t!("Allow shell escape on this Mac")
+    } else {
+        t!("Allow shell escape on this computer")
+    }
+}
+
+#[cfg(test)]
+mod tests;

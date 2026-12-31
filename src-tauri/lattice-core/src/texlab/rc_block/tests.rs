@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 #[test]
 #[ignore = "requires latexmk"]
 fn texlab_does_not_start_behind_a_file_that_blocks_nothing() {
-    assert_eq!(holds(&write_blocker().unwrap()), Ok(true));
+    assert_eq!(holds(&write_blocker().unwrap()), Ok(()));
     let root = TempDir::new("texlab-rc-idle");
     assert!(holds(&root.write("idle", "")).is_err());
+    // A probe that fails confirms nothing either.
+    assert!(holds(&root.write("broken", "die;\n")).is_err());
 }
 
 /// TexLab runs the rc files it finds as soon as a document opens. Its copy of

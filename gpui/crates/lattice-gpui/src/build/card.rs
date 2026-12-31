@@ -42,7 +42,7 @@ mod allow;
 mod explained;
 mod log;
 mod repair;
-use allow::allow_button;
+use allow::{allow_button, allow_warning};
 use explained::explained_row;
 use log::{log_lines, log_view};
 
@@ -787,7 +787,7 @@ fn row(
                     });
                 })
         });
-    div()
+    let line = div()
         .flex()
         .items_center()
         .gap(px(2.))
@@ -809,11 +809,19 @@ fn row(
         .children(install)
         .children(engines)
         .children(switch)
-        .children(allow_button(ix, diagnostic, build))
+        .children(allow_button(ix, diagnostic, panel, build))
         .children(update)
         .children(undo)
-        .child(copy)
-        .into_any_element()
+        .child(copy);
+    match allow_warning(diagnostic, cx) {
+        Some(warning) => div()
+            .flex()
+            .flex_col()
+            .child(line)
+            .child(warning)
+            .into_any_element(),
+        None => line.into_any_element(),
+    }
 }
 
 /// The buttons of a diagnostic that names an engine its main file needs.

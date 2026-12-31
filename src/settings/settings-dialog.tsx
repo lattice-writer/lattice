@@ -515,7 +515,7 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
             <SelectRow
               data-setting="compile-engine"
               label={t`Compile engine`}
-              description={t`A project latexmkrc overrides this`}
+              description={t`An allowed project latexmkrc overrides this`}
               value={props.project.manifest.engine ?? "pdf"}
               options={{ pdf: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" }}
               onChange={(engine) => props.onUpdateManifest({ engine })}

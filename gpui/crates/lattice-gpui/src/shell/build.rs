@@ -141,6 +141,7 @@ impl Shell {
         };
         let (saved, overlay, typed) = reading::open_sources(&editors, cx);
         let root = project.read(cx).root().to_path_buf();
+        let project_id = project.read(cx).manifest().project_id.clone();
         let mut files = Vec::new();
         flatten(project.read(cx).files(), &mut files);
         let label = main
@@ -150,8 +151,9 @@ impl Shell {
             .unwrap_or_default();
         let candidates: Vec<String> = main.iter().chain(&open_document).cloned().collect();
         // Until entering a project knows it has to typeset, no build shows.
-        self.build_panel
-            .update(cx, |panel, _| panel.set_project(&root, files.clone()));
+        self.build_panel.update(cx, |panel, _| {
+            panel.set_project(&root, &project_id, files.clone())
+        });
         if !request.entry {
             self.show_build_running(request.quiet, &root, &label, cx);
         }

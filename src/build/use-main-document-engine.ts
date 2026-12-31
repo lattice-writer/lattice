@@ -4,6 +4,17 @@ import { useEngineChoices } from "./document-engine";
 
 type Answer = { key: string; engine: string };
 
+const askers = new Set<() => void>();
+
+/**
+ * A build ran, which can follow a change to whether the project's latexmkrc
+ * may run, and with it whether that file or the document's choice picks the
+ * engine.
+ */
+export function recheckMainDocumentEngine() {
+  askers.forEach((ask) => ask());
+}
+
 /**
  * The engine the main document builds with: its own choice, else the
  * project's. `undefined` until the backend answers, so nothing that needs one
@@ -29,11 +40,12 @@ export function useMainDocumentEngine(root: string | null, mainFile: string | nu
         .catch(() => {});
     };
     ask();
+    askers.add(ask);
     const unsubscribe = useEngineChoices.subscribe(() => {
       setAnswer(null);
       ask();
     });
-    return () => { disposed = true; unsubscribe(); };
+    return () => { disposed = true; askers.delete(ask); unsubscribe(); };
   }, [key, root, mainFile]);
   if (!root || !mainFile) return projectEngine;
   return answer?.key === key ? answer.engine : undefined;

@@ -12,7 +12,7 @@ use gpui::{AppContext as _, Context, Task};
 use lattice_core::project as core_project;
 use lattice_i18n::t;
 
-use super::{DiskVersion, EditorPanel, EditorPanelEvent, SaveStatus, vanished_key};
+use super::{DiskVersion, EditorPanel, EditorPanelEvent, Landed, SaveStatus, vanished_key};
 use crate::history::review_mode::store::Source;
 use crate::notices;
 
@@ -84,17 +84,8 @@ impl EditorPanel {
             return None;
         }
         let content = self.buffer.read(cx).text();
-        let saved = self.saved_text.clone();
-        // With a write under way, whether it lands is not known here, so
-        // neither is whether text from elsewhere is still to be written.
-        let typed_only = !self.outside_text && self.writing.is_none();
-        let base = match self.writing.clone() {
-            Some(writing) => futures::executor::block_on(writing)
-                .ok()
-                .flatten()
-                .unwrap_or(saved),
-            None => saved,
-        };
+        let landing = self.writing.clone().map(futures::executor::block_on);
+        let (base, typed_only) = quit_write(self.outside_text, self.saved_text.clone(), landing);
         if content == base {
             return None;
         }
@@ -200,14 +191,19 @@ impl EditorPanel {
         self.status = SaveStatus::Saving;
         cx.notify();
         let outside = std::mem::take(&mut self.outside_text);
-        let (landed, landing) = oneshot::channel::<Option<String>>();
+        let (landed, landing) = oneshot::channel::<Landed>();
         self.writing = Some(landing.shared());
         let written = cx.background_spawn({
             let content = content.clone();
             let relative = relative.clone();
             async move {
                 let written = write_text(&root, relative, content.clone(), base, !outside);
-                landed.send(written.is_ok().then_some(content)).ok();
+                let ended = if written.is_ok() {
+                    Ok(content)
+                } else {
+                    Err(outside)
+                };
+                landed.send(ended).ok();
                 written
             }
         });
@@ -343,5 +339,53 @@ mod tests {
         assert_eq!(normalize_breaks("a\r\nb\r\n"), "a\nb\n");
         assert_eq!(normalize_breaks("a\rb"), "a\nb");
         assert_eq!(normalize_breaks("plain\n"), "plain\n");
+    }
+}
+
+/// What a write made while quitting replaces, and whether all it adds is the
+/// writer's own typing. `outside` is whether text from elsewhere is still to
+/// be written, `landing` the write that was under way.
+fn quit_write(
+    outside: bool,
+    saved: String,
+    landing: Option<Result<Landed, oneshot::Canceled>>,
+) -> (String, bool) {
+    match landing {
+        None => (saved, !outside),
+        Some(Ok(Ok(written))) => (written, !outside),
+        Some(Ok(Err(held_outside))) => (saved, !outside && !held_outside),
+        Some(Err(_)) => (saved, false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The review's rule for quitting while a save runs: what was typed stays
+    /// the writer's own, unless text from elsewhere is, or may be, in what
+    /// still has to be written.
+    #[test]
+    fn typing_during_a_save_is_still_the_writers_own_at_quit() {
+        let saved = || "old".to_string();
+        let landed = |ended| Some(Ok(ended));
+        assert_eq!(
+            quit_write(false, saved(), landed(Ok("sent".to_string()))),
+            ("sent".to_string(), true)
+        );
+        assert_eq!(quit_write(false, saved(), None), (saved(), true));
+        assert_eq!(quit_write(true, saved(), None), (saved(), false));
+        assert_eq!(
+            quit_write(false, saved(), landed(Err(false))),
+            (saved(), true)
+        );
+        assert_eq!(
+            quit_write(false, saved(), landed(Err(true))),
+            (saved(), false)
+        );
+        assert_eq!(
+            quit_write(false, saved(), Some(Err(oneshot::Canceled))),
+            (saved(), false)
+        );
     }
 }

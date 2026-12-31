@@ -220,10 +220,17 @@ fn latexmk(project: &Path, run: &Path) -> Command {
 /// latexmk hands TeX `-output-directory` and moves the PDF and SyncTeX map
 /// out beside the document after each pass that wrote them.
 fn latexmk_into(project: &Path, run: &Path, layout: AuxFiles, document: &str) -> Command {
+    latexmk_run(project, run, layout, document).0
+}
+
+/// [`latexmk_into`], with what the command does about the project's rc file.
+fn latexmk_run(
+    project: &Path, run: &Path, layout: AuxFiles, document: &str,
+) -> (Command, project::ProjectRc) {
     let mut command = commands::command("latexmk");
     command.current_dir(run);
     // Before the overrides, which must outrank what an rc file sets.
-    rc_files::read(&mut command, project, run);
+    let rc = rc_files::read(&mut command, project, run);
     command.arg("-cd").args(LATEXMK_OVERRIDES);
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(run, document, layout);
@@ -242,7 +249,7 @@ fn latexmk_into(project: &Path, run: &Path, layout: AuxFiles, document: &str) ->
         command.args(["-e", "$emulate_aux = 1;"]);
     }
     unwrapped_log(&mut command);
-    command
+    (command, rc)
 }
 
 /// Output beside the document (relative to it, after `-cd`), no previewer,
@@ -355,6 +362,9 @@ pub struct BuildResult {
     /// mirror under the hidden build folder. Empty for the project root. The
     /// frontend reads the `.aux` there for the numbers a build gave labels.
     pub aux_folder: String,
+    /// Whether the last latexmk run read the project's rc file.
+    #[serde(skip)]
+    pub rc_ran: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -29,7 +29,7 @@ mod runner;
 
 use super::build_log::parse_diagnostics;
 use super::engine_args::set_engine;
-use super::{default_root_document, latexmk};
+use super::{default_root_document, latexmk_run, AuxFiles};
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
@@ -361,10 +361,9 @@ fn build_marked(
     run: &Runner, newer: &Path, marked: &str, manifest: &ProjectManifest,
 ) -> Result<Result<PathBuf, Option<Diagnostic>>, Failed> {
     discard_unfinished(newer, marked);
-    let mut command = latexmk(run.project, newer);
+    let (mut command, rc) = latexmk_run(run.project, newer, AuxFiles::Beside, "");
     super::search_paths::search_project_folder(&mut command, marked);
-    let rc = project::approved_latexmkrc(run.project, newer).is_some();
-    set_engine(&mut command, rc, manifest)
+    set_engine(&mut command, rc.runs(), manifest)
         .args(["-interaction=nonstopmode", "-file-line-error", "-halt-on-error"])
         .arg(marked);
     let output = run.output(command, BUILD_LIMITS, "latexmk").map_err(|failed| match failed {

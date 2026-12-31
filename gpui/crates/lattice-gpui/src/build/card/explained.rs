@@ -91,6 +91,7 @@ pub(super) fn explained_row(
                 .text_color(palette.text)
                 .child(explained.explanation.clone()),
         )
+        .children(super::allow::allow_warning(diagnostic, cx))
         .child(
             div()
                 .flex()
@@ -100,7 +101,7 @@ pub(super) fn explained_row(
                 .pl(px(8.))
                 .children(replace)
                 .child(ask_agent(panel, ix, build))
-                .children(super::allow::allow_button(ix, diagnostic, build))
+                .children(super::allow::allow_button(ix, diagnostic, panel, build))
                 .child(div().flex_1())
                 .child(copy),
         )

@@ -5,7 +5,9 @@
 //!
 //! As for shell escape, a bounded check of single steps also covers several
 //! apps and restarts: every read-modify-write holds one operating system lock
-//! and nothing is kept in memory between them.
+//! and nothing is kept in memory between them. A save is two such steps, its
+//! write and the answer following it, so the check splits them too: another
+//! app's answer or an outside write can land between.
 
 use super::*;
 use crate::project::remember_projects_from_before_update;
@@ -23,20 +25,24 @@ enum Event {
     OutsideShadow,
     EditorReload,
     WriterSave,
-    AgentSave,
+    /// A save that has written the file and not yet moved the answer.
+    Writes,
+    /// That answer moving, however much happened since.
+    Follows,
     Rename,
     OtherProject,
     ListedAsRecent,
 }
 
-const EVENTS: [Event; 10] = [
+const EVENTS: [Event; 11] = [
     Event::Allow,
     Event::KeepOff,
     Event::OutsideWrite,
     Event::OutsideShadow,
     Event::EditorReload,
     Event::WriterSave,
-    Event::AgentSave,
+    Event::Writes,
+    Event::Follows,
     Event::Rename,
     Event::OtherProject,
     Event::ListedAsRecent,
@@ -58,6 +64,17 @@ impl Rules {
 
     fn runs(&self) -> bool {
         matches!(&self.answers[self.project], Some((true, text)) if text == self.read())
+    }
+
+    /// An answer about the bytes a save replaced is about the bytes it
+    /// wrote, in the project the save was made in. One given since about
+    /// other bytes stands.
+    fn follow(&mut self, saved_in: usize, before: &str, after: String) {
+        if let Some((_, text)) = &mut self.answers[saved_in] {
+            if text == before {
+                *text = after;
+            }
+        }
     }
 
     fn answered_these(&self) -> bool {
@@ -88,7 +105,7 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
         }
         from = to;
     }
-    assert_eq!(sequences.len(), 1 + 10 + 100 + 1000 + 10000);
+    assert_eq!(sequences.len(), 1 + 11 + 121 + 1331 + 14641);
 
     for (number, sequence) in sequences.iter().enumerate() {
         let scratch = fixture.parent.join(number.to_string());
@@ -107,6 +124,9 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
         };
         // What the editor's buffer grew from.
         let mut base = rules.edited.clone();
+        // The save between its two steps: what it replaced and wrote, and the
+        // app's own record of the move still owed.
+        let mut owed: Option<(usize, String, String, Follow)> = None;
         for (step, event) in sequence.iter().enumerate() {
             match event {
                 Event::Allow | Event::KeepOff => {
@@ -124,39 +144,35 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
                     fs::write(root.join(SHADOW), format!("# shadow {step}\n")).unwrap();
                 }
                 Event::EditorReload => base = rules.edited.clone(),
-                Event::WriterSave => {
+                Event::WriterSave | Event::Writes => {
                     let content = format!("{base}# typed {step}\n");
                     let untouched = base == rules.edited;
-                    let saved = apply_writer_save(
-                        &root,
-                        EDITED.to_string(),
-                        content.clone(),
-                        Some(base.clone()),
-                    )
-                    .unwrap();
+                    let (saved, follow) =
+                        save_typed(&root, EDITED.to_string(), content.clone(), Some(base.clone()))
+                            .unwrap();
+                    let replaced = std::mem::replace(&mut base, saved.content.clone());
+                    rules.edited = text(&root.join(EDITED));
                     if untouched {
                         assert_eq!(saved.content, content, "{sequence:?}");
-                        let theirs = rules.shadow.is_none() && rules.answered_these();
-                        if theirs {
-                            let allow = rules.answers[rules.project].as_ref().unwrap().0;
-                            rules.answers[rules.project] = Some((allow, content));
-                        }
                     }
-                    rules.edited = text(&root.join(EDITED));
-                    base = rules.edited.clone();
+                    // Only a save of the file latexmk reads, over the bytes
+                    // the buffer grew from, has an answer to move.
+                    let moves = untouched && rules.shadow.is_none();
+                    let pending =
+                        follow.map(|follow| (rules.project, replaced, content.clone(), follow));
+                    assert_eq!(pending.is_some(), moves, "{sequence:?}");
+                    if matches!(event, Event::Writes) {
+                        owed = pending.or(owed);
+                    } else if let Some((project, before, after, follow)) = pending {
+                        follow.apply(&root).unwrap();
+                        rules.follow(project, &before, after);
+                    }
                 }
-                Event::AgentSave => {
-                    let content = format!("{}# agent {step}\n", rules.edited);
-                    let current = Some(rules.edited.clone());
-                    apply_editor_transaction(
-                        &root,
-                        EDITED.to_string(),
-                        content.clone(),
-                        current,
-                        None,
-                    )
-                    .unwrap();
-                    rules.edited = content;
+                Event::Follows => {
+                    if let Some((project, before, after, follow)) = owed.take() {
+                        follow.apply(&root).unwrap();
+                        rules.follow(project, &before, after);
+                    }
                 }
                 Event::Rename => {
                     let renamed = scratch.join(format!("paper-{step}"));
@@ -178,14 +194,21 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
             }
         }
         assert_eq!(runs_latexmkrc(&root), rules.runs(), "{sequence:?}");
-        let approved = approved_latexmkrc(&root, &root).map(|rc| text(&rc.snapshot));
-        assert_eq!(approved, rules.runs().then(|| rules.read().to_string()), "{sequence:?}");
-        let refusal = latexmkrc_refusal(&root).map(|refusal| refusal.unanswered);
-        assert_eq!(
-            refusal,
-            (!rules.runs()).then(|| !rules.answered_these()),
-            "the question after {sequence:?}"
-        );
+        match project_rc(&root, &root) {
+            ProjectRc::Run(snapshot) => {
+                assert!(rules.runs(), "{sequence:?}");
+                assert_eq!(text(&snapshot), rules.read(), "{sequence:?}");
+            }
+            ProjectRc::LeftOut(refusal) => {
+                assert!(!rules.runs(), "{sequence:?}");
+                assert_eq!(
+                    refusal.unanswered,
+                    !rules.answered_these(),
+                    "the question after {sequence:?}"
+                );
+            }
+            _ => panic!("no decision after {sequence:?}"),
+        }
         // A copy of the project is asked again, while a build's own scratch
         // copy of it reads the file only as allowed.
         let elsewhere = scratch.join("copy");
@@ -196,12 +219,12 @@ fn every_order_of_up_to_four_events_follows_the_rules() {
         }
         assert!(!runs_latexmkrc(&elsewhere), "a copy after {sequence:?}");
         assert_eq!(
-            approved_latexmkrc(&root, &elsewhere).is_some(),
+            project_rc(&root, &elsewhere).runs(),
             rules.runs(),
             "a build's copy after {sequence:?}"
         );
         fs::write(elsewhere.join(SHADOW), "# only in the copy\n").unwrap();
-        assert!(approved_latexmkrc(&root, &elsewhere).is_none(), "{sequence:?}");
+        assert!(!project_rc(&root, &elsewhere).runs(), "{sequence:?}");
         fs::remove_dir_all(&scratch).unwrap();
     }
 }
@@ -211,7 +234,7 @@ fn an_answer_about_bytes_or_a_project_no_longer_there_is_refused() {
     let fixture = scene("latexmkrc-late");
     let root = &fixture.root;
     fs::write(root.join(EDITED), "# shown\n").unwrap();
-    let shown = latexmkrc_refusal(root).unwrap();
+    let ProjectRc::LeftOut(shown) = project_rc(root, root) else { panic!("it ran unanswered") };
     assert_eq!((shown.file, shown.unanswered), (EDITED, true));
     let project_id = read_manifest_as_written(root).unwrap().project_id;
     fs::write(root.join(EDITED), "# swapped\n").unwrap();

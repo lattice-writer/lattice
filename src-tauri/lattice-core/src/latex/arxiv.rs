@@ -295,7 +295,7 @@ pub fn check(
     let mut package = pack.package();
     staged(&ArxivCheck::Package(Box::new(package.clone())));
     package.compile = Some(if checks.current(check) {
-        test_build(&pack, checks, check)?
+        test_build(root, &pack, checks, check)?
     } else {
         CompileCheck::cancelled()
     });
@@ -622,13 +622,15 @@ impl Drop for Scratch {
 
 /// Build the pack in a folder of its own, as arXiv will: no shell escape,
 /// no BibTeX (the `.bbl` ships instead), and a time limit.
-fn test_build(pack: &Staged, checks: &ArxivChecks, check: u64) -> Result<CompileCheck, String> {
-    test_build_keeping(pack, checks, check, None)
+fn test_build(
+    project: &Path, pack: &Staged, checks: &ArxivChecks, check: u64,
+) -> Result<CompileCheck, String> {
+    test_build_keeping(project, pack, checks, check, None)
 }
 
 /// [`test_build`], copying the PDF it made to `keep` when it succeeds.
 pub(super) fn test_build_keeping(
-    pack: &Staged, checks: &ArxivChecks, check: u64, keep: Option<&Path>,
+    project: &Path, pack: &Staged, checks: &ArxivChecks, check: u64, keep: Option<&Path>,
 ) -> Result<CompileCheck, String> {
     let scratch = Scratch::new()?;
     for (path, bytes) in &pack.files {
@@ -638,9 +640,9 @@ pub(super) fn test_build_keeping(
         }
         fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
-    // The scratch folder holds only what TeX read, and is no project: no rc
-    // file is read, as arXiv reads none.
-    let mut command = latexmk(&scratch.0, &scratch.0);
+    // The scratch folder holds only what TeX read, so no project rc file, as
+    // arXiv reads none; the computer's and the user's own still apply.
+    let mut command = latexmk(project, &scratch.0);
     command.args([
         "-interaction=nonstopmode",
         "-file-line-error",

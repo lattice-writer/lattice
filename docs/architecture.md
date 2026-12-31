@@ -506,9 +506,11 @@ That handover happens once, marked by a `shell-escape-handover-<app>` file besid
 
 A project's latexmkrc is Perl that latexmk runs whatever the shell escape setting, so it has an answer of its own (`latexmkrc.json`, `project/rc_consent.rs`), kept the same way with the SHA-256 of the file.
 `commands::command` gives every latexmk `-norc`, and `latex/rc_files.rs` names the system's and the user's rc files again with `-r`, plus a copy of the project's file when its bytes are the ones allowed.
-A copy of the project that a build runs in (the PDF with changes marked, review mode) reads its rc file only when it holds those bytes, and the arXiv test build reads none.
+A copy of the project that a build runs in (the PDF with changes marked, review mode) reads its rc file only when it holds those bytes.
+The arXiv test build reads no project rc file, as its folder holds only what TeX read; the computer's and the user's own still apply.
 Only the writer's own save in the editor (`apply_writer_save`) carries an answer to the new bytes.
 TexLab runs `latexmk` with a copy of any rc file it finds beside or above an open document, so it is started with `$LATEXMKRCSYS` naming a file that turns the other rc files off (`texlab/rc_block.rs`).
+It does not start unless a probe run confirms that the installed latexmk honors that file, and the probe runs again when latexmk changes.
 
 Two gitignore files are written at project creation (`project/create.rs`):
 `.research/.gitignore` contains `history/ sessions/ checkpoints/ cache/ review/ build/`

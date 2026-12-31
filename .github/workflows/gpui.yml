@@ -323,7 +323,8 @@ jobs:
       # install), and the e2e scenario's SyncTeX steps run it. mylatexformat
       # makes the preamble format, whose entry check lattice-core tests below.
       # chemnum, with the chemgreek, translations and psfrag it loads, is
-      # for the pdf_compounds module's chem-check.tex.
+      # for the pdf_compounds module's chem-check.tex. latexdiff is for the rc
+      # file tests' review build and changes export below.
       # xcolor and ulem are loaded by lattice-editor's highlight tests
       # (scheme-basic has neither); ctex, xecjk, fontspec and xetex are for
       # its ctex test, which also needs the Songti SC font macOS ships, and
@@ -336,6 +337,7 @@ jobs:
           packages: |
             scheme-basic
             latexmk
+            latexdiff
             mylatexformat
             synctex
             chemnum

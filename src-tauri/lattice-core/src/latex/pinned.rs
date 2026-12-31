@@ -123,6 +123,7 @@ pub fn build_pinned(root: &Path, options: &PinnedBuild) -> Result<BuildResult, S
         unchanged: false,
         // Graded builds keep latexmk's own layout, beside the document.
         aux_folder: super::aux_files::relative_folder(options.document, AuxFiles::Beside),
+        rc_ran: false,
     })
 }
 

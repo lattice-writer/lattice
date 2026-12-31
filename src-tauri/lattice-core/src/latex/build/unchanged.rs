@@ -23,6 +23,7 @@ use super::super::build_log::{
 };
 use super::diagnose;
 use crate::latex::BuildResult;
+use crate::project;
 use std::fs;
 use std::path::Path;
 
@@ -34,7 +35,8 @@ pub(super) fn restate(root: &Path, skipped: BuildResult) -> BuildResult {
     let Ok(tex_log) = fs::read_to_string(aux_files::file(root, &document, "log")) else {
         return skipped;
     };
-    let (diagnostics, _) = diagnose(root, &document, &tex_log, None, None);
+    let rc = project::project_rc(root, root);
+    let (diagnostics, _) = diagnose(root, &document, &tex_log, None, None, &rc);
     if !diagnostics.iter().any(|diagnostic| diagnostic.level == "error") {
         return BuildResult { unchanged: true, ..skipped };
     }
@@ -125,6 +127,7 @@ mod tests {
             outputs: Vec::new(),
             unchanged: false,
             aux_folder: String::new(),
+            rc_ran: false,
         };
         let skipped = "Latexmk: Nothing to do\nLatexmk: All targets (main.pdf) are up-to-date\n";
         let typeset = "Latexmk: applying rule 'pdflatex'...\nLatexmk: All targets (main.pdf) are up-to-date\n";

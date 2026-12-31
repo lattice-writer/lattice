@@ -189,7 +189,7 @@ pub use pdf_copy::save_asset_copy;
 #[cfg(test)]
 pub(crate) use rc_consent::allow_latexmkrc;
 pub use rc_consent::{answer_latexmkrc, apply_writer_save, runs_latexmkrc};
-pub(crate) use rc_consent::{approved_latexmkrc, latexmkrc_refusal};
+pub(crate) use rc_consent::{project_rc, ProjectRc};
 pub use references::references;
 pub use references::ReferenceIndex;
 pub use review_mode::{

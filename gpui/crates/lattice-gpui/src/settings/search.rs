@@ -262,7 +262,7 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
         out.extend([
             Entry::row(Editor, editor, "compile-engine", t!("Compile engine"))
                 .terms(format!("{builds} pdfLaTeX XeLaTeX LuaLaTeX latexmk"))
-                .description(t!("A project latexmkrc overrides this")),
+                .description(t!("An allowed project latexmkrc overrides this")),
             Entry::row(Editor, editor, "shell-escape", t!("Allow shell escape")).terms(format!(
                 "{builds} shell-escape {}",
                 t!("Allow external commands")

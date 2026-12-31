@@ -107,6 +107,11 @@ pub(crate) fn text(diagnostic: &Diagnostic) -> String {
             "The project's {file} did not run, because it can run any program on this computer.",
             file = p("file")
         ),
+        Some("latexmkrc-not-copied") => t!(
+            "The project's {file} did not run: Lattice could not make the copy latexmk reads. {error}",
+            file = p("file"),
+            error = p("error")
+        ),
         Some("engine-switched") => t!(
             "Switched this project from {from} to pdfLaTeX: the document uses `{command}`, which only works in pdfLaTeX, and loads nothing that needs {from}.",
             command = p("command"),

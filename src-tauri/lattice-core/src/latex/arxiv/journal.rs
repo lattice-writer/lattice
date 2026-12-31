@@ -461,7 +461,7 @@ fn article(
     let checks = ArxivChecks::default();
     let check = checks.begin();
     let built = folder.join(document).with_extension("pdf");
-    let result = test_build_keeping(&pack, &checks, check, Some(&built))?;
+    let result = test_build_keeping(root, &pack, &checks, check, Some(&built))?;
     if result.error.is_some() || !built.is_file() {
         problems.push("The source pack did not build on its own; see its log.".to_string());
     }

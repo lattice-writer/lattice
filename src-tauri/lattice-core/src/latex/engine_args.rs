@@ -3,7 +3,6 @@
 
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::project;
-use regex::Regex;
 use std::path::Path;
 use std::process::Command;
 
@@ -39,15 +38,25 @@ pub(super) fn engine_args(rc: bool, manifest: &ProjectManifest) -> Vec<&'static 
     args
 }
 
-/// Mark the messages of a build of `document` that say it needs shell escape,
-/// where it is off, so the apps can offer to turn it on beside them. The
-/// words are the packages' own: minted, svg, auto-pst-pdf and TikZ's
-/// externalization.
+/// What minted, auto-pst-pdf, TikZ's externalization and svg say, in their own
+/// words, when shell escape is what they lack. A message that only mentions it
+/// (a missing file of that name, a note that it is off) is not one, since the
+/// apps offer to let the project run any program beside these.
+const WANTS_SHELL_ESCAPE: [&str; 4] = [
+    "invoke LaTeX with the -shell-escape flag",
+    "\"shell escape\" (or \"write18\") is not enabled",
+    "verify that you have enabled system calls",
+    "You didn't enable `shell escape'",
+];
+
+/// Mark those messages of a build of `document`, where shell escape is off.
 pub(super) fn offer_shell_escape(root: &Path, document: &str, diagnostics: &mut [Diagnostic]) {
-    let needs = Regex::new(r"(?i)shell[- ]?escape|write18|enabled system calls").unwrap();
     let mut wanting = diagnostics
         .iter_mut()
-        .filter(|item| item.level != "info" && needs.is_match(&item.message))
+        .filter(|item| {
+            item.level != "info"
+                && WANTS_SHELL_ESCAPE.iter().any(|words| item.message.contains(words))
+        })
         .peekable();
     if wanting.peek().is_none()
         || project::read_manifest_for(root, document).is_ok_and(|manifest| manifest.trusted)
@@ -70,4 +79,34 @@ pub(super) fn set_engine<'a>(
         command.env("shell_escape", "p");
     }
     command.args(engine_args(rc, manifest))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::latex::build_log::parse_diagnostics as parse;
+    use crate::test_support::TempDir;
+
+    /// The approved plan's button is for a build that failed for lack of shell
+    /// escape; the lines are as the packages print them.
+    #[test]
+    fn only_a_message_that_lacks_shell_escape_offers_it() {
+        let root = TempDir::new("shell-escape-offer");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        let log = [
+            "! Package minted Error: You must invoke LaTeX with the -shell-escape flag.",
+            "! Package auto-pst-pdf Error: \"shell escape\" (or \"write18\") is not enabled:",
+            "Package shellesc Warning: Shell escape disabled on input line 3.",
+            "! LaTeX Error: File `write18.sty' not found.",
+        ]
+        .join("\n\n");
+        let mut diagnostics = parse(&log);
+        offer_shell_escape(&root, "main.tex", &mut diagnostics);
+        let offered: Vec<_> = diagnostics
+            .iter()
+            .filter(|item| item.params.contains_key("shellEscape"))
+            .map(|item| item.message.contains("minted") || item.message.contains("auto-pst-pdf"))
+            .collect();
+        assert_eq!(offered, [true, true], "{diagnostics:?}");
+    }
 }

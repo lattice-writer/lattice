@@ -351,7 +351,7 @@ fn builds(
         rows.push(row(
             dialog,
             Row::new("compile-engine", t!("Compile engine"))
-                .description(t!("A project latexmkrc overrides this"), cx)
+                .description(t!("An allowed project latexmkrc overrides this"), cx)
                 .control(engine),
             width,
             cx,

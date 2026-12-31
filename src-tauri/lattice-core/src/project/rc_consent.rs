@@ -62,30 +62,51 @@ pub fn runs_latexmkrc(root: &Path) -> bool {
     found_in(root).is_some_and(|found| allowed(root, &found))
 }
 
-/// An allowed rc file, as latexmk is to read it.
-pub(crate) struct ProjectRc {
-    /// The file in the run folder.
-    pub source: PathBuf,
-    /// A copy of the allowed bytes outside every project: what latexmk reads,
+/// What one latexmk run does about the project's rc file, decided from one
+/// read of its bytes, so that the command, the engine choice and the messages
+/// of that run cannot disagree.
+pub(crate) enum ProjectRc {
+    Absent,
+    /// The allowed bytes, copied outside every project: what latexmk reads,
     /// so that a write between the check and the run changes nothing.
-    pub snapshot: PathBuf,
+    Run(PathBuf),
+    LeftOut(Refusal),
+    /// Allowed, and the copy could not be made.
+    Uncopied {
+        file: &'static str,
+        error: String,
+    },
+}
+
+impl ProjectRc {
+    pub fn runs(&self) -> bool {
+        matches!(self, Self::Run(_))
+    }
 }
 
 /// The rc file a run in `folder` may read, `root` being the project's folder.
 /// `folder` is `root` or a copy of it, whose rc runs only where its bytes are
 /// the ones allowed for the project.
-pub(crate) fn approved_latexmkrc(root: &Path, folder: &Path) -> Option<ProjectRc> {
-    let found = found_in(folder)?;
-    if !allowed(root, &found) {
-        return None;
+pub(crate) fn project_rc(root: &Path, folder: &Path) -> ProjectRc {
+    let Some(found) = found_in(folder) else { return ProjectRc::Absent };
+    let answered = read_manifest_as_written(root)
+        .ok()
+        .and_then(|manifest| answer(root, &manifest.project_id))
+        .filter(|(_, version)| *version == found.version);
+    let Some((true, _)) = answered else {
+        let unanswered = answered.is_none();
+        return ProjectRc::LeftOut(Refusal {
+            file: found.name,
+            version: found.version,
+            unanswered,
+        });
+    };
+    let Some(file) = answers_file() else { return ProjectRc::Absent };
+    let snapshot = file.with_file_name(SNAPSHOTS).join(&found.version).join(found.name);
+    match write_snapshot(&snapshot, &found.bytes) {
+        Ok(()) => ProjectRc::Run(snapshot),
+        Err(error) => ProjectRc::Uncopied { file: found.name, error: error.to_string() },
     }
-    let directory = answers_file()?.with_file_name(SNAPSHOTS).join(&found.version);
-    let snapshot = directory.join(found.name);
-    if let Err(error) = write_snapshot(&snapshot, &found.bytes) {
-        log::warn!("could not copy the allowed latexmkrc: {error}");
-        return None;
-    }
-    Some(ProjectRc { source: folder.join(found.name), snapshot })
 }
 
 /// Written each time, so a copy changed on disk is never what runs.
@@ -106,18 +127,6 @@ pub(crate) struct Refusal {
     pub version: String,
     /// Nobody has answered about these bytes on this computer.
     pub unanswered: bool,
-}
-
-pub(crate) fn latexmkrc_refusal(root: &Path) -> Option<Refusal> {
-    let found = found_in(root)?;
-    if allowed(root, &found) {
-        return None;
-    }
-    let answered = read_manifest_as_written(root)
-        .ok()
-        .and_then(|manifest| answer(root, &manifest.project_id))
-        .is_some_and(|(_, version)| version == found.version);
-    Some(Refusal { file: found.name, version: found.version, unanswered: !answered })
 }
 
 /// The writer's answer about the rc file they were told of: the project whose
@@ -141,29 +150,53 @@ pub fn answer_latexmkrc(
 pub fn apply_writer_save(
     root: &Path, path: String, content: String, base_content: Option<String>,
 ) -> Result<EditorWriteResult, String> {
-    let before = found_in(root).filter(|found| found.name == path && base_content.is_some());
-    let result = apply_editor_transaction(root, path, content, base_content, None)?;
-    if let Some(before) = before.filter(|_| !result.external_changes_merged) {
-        if let Err(error) = follow_save(root, &before.version, &result.content) {
+    let (result, follow) = save_typed(root, path, content, base_content)?;
+    if let Some(follow) = follow {
+        if let Err(error) = follow.apply(root) {
             log::warn!("could not keep the latexmkrc answer across a save: {error}");
         }
     }
     Ok(result)
 }
 
-fn follow_save(root: &Path, before: &str, saved: &str) -> Result<(), String> {
-    let Some(file) = answers_file() else { return Ok(()) };
-    // Another writer may have replaced the file since this save.
-    let Some(after) = found_in(root).filter(|found| found.bytes == saved.as_bytes()) else {
-        return Ok(());
-    };
-    let project_id = read_manifest_as_written(root)?.project_id;
-    match answer(root, &project_id) {
-        Some((allow, version)) if version == before => {
-            shell_escape::record_in(&file, root, &project_id, allow, Some(after.version))
-        }
-        _ => Ok(()),
+/// A save of the rc file whose answer, if there is one, is to move from the
+/// bytes it replaced to the bytes it wrote.
+struct Follow {
+    project_id: String,
+    before: String,
+    after: String,
+}
+
+impl Follow {
+    /// Compared and replaced under one lock: an answer given since the save
+    /// was written is about other bytes, or stands.
+    fn apply(self, root: &Path) -> Result<(), String> {
+        let Some(file) = answers_file() else { return Ok(()) };
+        shell_escape::follow_content(&file, root, &self.project_id, &self.before, self.after)
     }
+}
+
+/// The writing half of [`apply_writer_save`].
+fn save_typed(
+    root: &Path, path: String, content: String, base_content: Option<String>,
+) -> Result<(EditorWriteResult, Option<Follow>), String> {
+    // Unmerged, the transaction replaces exactly `base_content`, in its own
+    // line breaks or the file's CRLF ones.
+    let replaced = base_content.as_deref().and_then(|base| {
+        let found = found_in(root).filter(|found| found.name == path)?;
+        let same =
+            found.bytes == base.as_bytes() || found.bytes == base.replace('\n', "\r\n").as_bytes();
+        let project_id = read_manifest_as_written(root).ok()?.project_id;
+        same.then_some((project_id, found.version))
+    });
+    let result = apply_editor_transaction(root, path, content, base_content, None)?;
+    let follow =
+        replaced.filter(|_| !result.external_changes_merged).map(|(project_id, before)| Follow {
+            project_id,
+            before,
+            after: sha256_hex(&result.content),
+        });
+    Ok((result, follow))
 }
 
 /// The recent projects from before these answers: their rc file has been

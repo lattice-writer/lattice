@@ -1749,11 +1749,6 @@ msgstr "一个项目最多可让 AI 助手读取 64 个文件夹。请先移除�
 msgid "A project ignores at most 1000 rules and 1000 sentences."
 msgstr "一个项目最多忽略 1000 条规则和 1000 个句子"
 
-#: src/settings/settings-dialog.tsx
-#: src/settings/settings-search-index.ts
-msgid "A project latexmkrc overrides this"
-msgstr "项目自带的 latexmkrc 优先"
-
 #: src/platform/host-errors-project.ts
 msgid "A project path component is not a folder."
 msgstr "路径中有一项不是文件夹"
@@ -2393,6 +2388,10 @@ msgstr "在这台电脑上允许"
 msgid "Allow shell escape"
 msgstr "允许 shell escape"
 
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Allow shell escape on this computer"
+msgstr "在这台电脑上允许 shell escape"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Alpha"
 msgstr "阿尔法"
@@ -2429,6 +2428,11 @@ msgstr "美式英语"
 #: src/build/compile-explain.ts
 msgid "An & outside a table"
 msgstr "表格外出现了 &"
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "An allowed project latexmkrc overrides this"
+msgstr "已允许运行的项目 latexmkrc 优先"
 
 #: src/platform/host-errors-papers.ts
 msgid "An automatic publication upgrade requires an independently verifiable DOI. Use citation review instead."
@@ -17375,8 +17379,8 @@ msgid "TexLab initialize failed: {error}"
 msgstr "TexLab 初始化失败：{error}"
 
 #: src/platform/host-errors-workspace.ts
-msgid "TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX."
-msgstr "TexLab 没有启动：这个版本的 latexmk 会让它运行项目的 latexmkrc。请更新 TeX Live 或 MiKTeX。"
+msgid "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation."
+msgstr "TexLab 未启动：无法确认 latexmk 能阻止项目的 latexmkrc 运行。请检查 TeX 安装。"
 
 #: src/build/tex-doctor-messages.ts
 msgid "TexLab language server (optional editor diagnostics)"
@@ -18507,6 +18511,10 @@ msgstr "该项目的 .latexmkrc 会运行 Playwright，但尚未下载此 Playwr
 #: src/build/build-log-messages.ts
 msgid "The project's {file} did not run, because it can run any program on this computer."
 msgstr "项目的 {file} 没有运行，因为它可以在这台电脑上运行任何程序。"
+
+#: src/build/build-log-messages.ts
+msgid "The project's {file} did not run: Lattice could not make the copy latexmk reads. {error}"
+msgstr "项目的 {file} 没有运行：Lattice 无法生成供 latexmk 读取的副本。{error}"
 
 #: src/build/build-log-messages.ts
 msgid "The project's latexmkrc may override the choice; check its engine setting."
@@ -20774,6 +20782,10 @@ msgstr "使用模型接口时，Pi 在“改外部文件、联网前问我”模
 #: src/project/paper-list-toolbar.tsx
 msgid "With full text"
 msgstr "有全文"
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "With shell escape on, TeX can run any program on this computer."
+msgstr "开启 shell escape 后，TeX 可以运行这台电脑上的任何程序。"
 
 #: src/project/manuscript-checklist.tsx
 msgid "Word and page limits"

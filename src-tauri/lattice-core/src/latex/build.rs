@@ -14,7 +14,7 @@ use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
     arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_into,
-    outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
+    latexmk_run, outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
 };
 use crate::commands;
 use crate::latex::BuildResult;
@@ -450,10 +450,10 @@ fn run_latexmk_with(
     let hidden_log = aux_files::folder(root, &document, AuxFiles::Hidden)
         .join(Path::new(&document).with_extension("log").file_name().unwrap_or_default());
     let before = (stamp(&pdf_path), stamp(&hidden_log));
-    let mut command = latexmk_into(root, root, layout, &document);
+    let (mut command, rc) = latexmk_run(root, root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
-    set_engine(&mut command, project::runs_latexmkrc(root), &manifest);
+    set_engine(&mut command, rc.runs(), &manifest);
     if let Some(format) = &format {
         command.arg(format.latexmk_arg());
     }
@@ -529,7 +529,7 @@ fn run_latexmk_with(
         wide_event::record("pdf_bytes", pdf.len());
     }
     let pdf = pdf_bytes.as_deref().filter(|_| success);
-    let (diagnostics, tex_log) = diagnose(root, &document, &log, format.as_ref(), pdf);
+    let (diagnostics, tex_log) = diagnose(root, &document, &log, format.as_ref(), pdf, &rc);
     Ok(BuildResult {
         success,
         has_pdf: pdf_bytes.is_some(),
@@ -545,6 +545,7 @@ fn run_latexmk_with(
         outputs: Vec::new(),
         unchanged: false,
         aux_folder: String::new(),
+        rc_ran: rc.runs(),
     })
 }
 
@@ -560,6 +561,7 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
 /// Also the TeX log file it read them against.
 fn diagnose(
     root: &Path, document: &str, log: &str, format: Option<&PreambleFormat>, pdf: Option<&[u8]>,
+    rc: &project::ProjectRc,
 ) -> (Vec<Diagnostic>, String) {
     // A build from the preamble format never loads the preamble, so what
     // loading it reported comes from when the format was made.
@@ -584,9 +586,9 @@ fn diagnose(
     }
     diagnostics.extend(outdated_lineno::outdated_lineno(&tex_log));
     diagnostics.extend(package_order::arydshln_after_colortbl(&tex_log));
-    engine_choice::explain(root, document, log, &tex_log, &mut diagnostics);
+    engine_choice::explain(root, document, log, &tex_log, rc.runs(), &mut diagnostics);
     super::engine_args::offer_shell_escape(root, document, &mut diagnostics);
-    super::rc_files::report(root, &mut diagnostics);
+    super::rc_files::report(rc, &mut diagnostics);
     (diagnostics, tex_log)
 }
 
@@ -649,6 +651,7 @@ pub(super) fn cancelled_build(
         outputs: Vec::new(),
         unchanged: false,
         aux_folder: String::new(),
+        rc_ran: false,
     }
 }
 

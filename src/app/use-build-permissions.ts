@@ -3,19 +3,24 @@
  * which it did not run, asked about as soon as a build says so, and shell
  * escape, offered beside the error that needs it.
  */
-import { useEffect, type Dispatch, type SetStateAction } from "react";
-import type { ProjectSnapshot } from "../app-types";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { ProjectManifest, ProjectSnapshot } from "../app-types";
 import type { CompileDiagnostic } from "../build/compile-diagnostics";
+import { recheckMainDocumentEngine } from "../build/use-main-document-engine";
 import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
 import { showingErrors } from "./notify";
+import { SHELL_ESCAPE_QUESTION } from "./shell-escape-offer";
 import type { useBuildPipeline } from "./use-build-pipeline";
 
 export const LATEXMKRC_QUESTION = "latexmkrc-question";
 
-// The question and what an Allow does stay out of the startup bundle, as shell
-// escape's do. Outside the hook: the React Compiler cannot lower `import()`.
+// The question stays out of the startup bundle, as shell escape's does.
+// Outside the hook: the React Compiler cannot lower `import()`.
 const loadQuestion = () => import("./latexmkrc-question");
-const loadManifestWriter = () => import("./update-project-manifest");
+
+const stillShows = (project: ProjectSnapshot | null, root: string, projectId: string) =>
+  project?.root === root && project.manifest.projectId === projectId;
 
 export function useBuildPermissions(
   project: ProjectSnapshot | null,
@@ -25,6 +30,11 @@ export function useBuildPermissions(
   const root = project?.root;
   const projectId = project?.manifest.projectId;
   const name = project?.manifest.name;
+  // Read after an await, when the window may show another project: an Allow
+  // must neither change nor build that one.
+  const shown = useRef(project);
+  useEffect(() => { shown.current = project; }, [project]);
+  useEffect(() => { if (lastBuild) recheckMainDocumentEngine(); }, [lastBuild]);
   useEffect(() => {
     const refused = lastBuild?.diagnostics.find((item) => item.code === "latexmkrc-not-run" && item.params?.ask === "true");
     if (!refused || !root || !projectId || name === undefined) {
@@ -34,7 +44,10 @@ export function useBuildPermissions(
     let current = true;
     void showingErrors(async () => {
       const { askLatexmkrc } = await loadQuestion();
-      if (current) askLatexmkrc({ root, projectId, name }, refused, () => void runBuild(true, { requested: true }));
+      if (!current) return;
+      askLatexmkrc({ root, projectId, name }, refused, () => {
+        if (stillShows(shown.current, root, projectId)) void runBuild(true, { requested: true });
+      });
     });
     return () => { current = false; };
   }, [lastBuild, root, projectId, name, runBuild]);
@@ -46,9 +59,11 @@ export function useBuildPermissions(
       const { answerLatexmkrc } = await loadQuestion();
       if (!await answerLatexmkrc({ root, projectId }, diagnostic, true)) return;
     } else {
-      const { updateProjectManifest } = await loadManifestWriter();
-      await updateProjectManifest({ trusted: true, shownProject: projectId }, setProject);
+      const manifest = await invoke<ProjectManifest>("answer_shell_escape", { projectRoot: root, projectId, allow: true });
+      dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
+      setProject((current) => current?.root === root ? { ...current, manifest } : current);
     }
+    if (!stillShows(shown.current, root, projectId)) return;
     await runBuild(true, { requested: true, sound: true });
   });
 }

@@ -38,6 +38,7 @@ use crate::build::{
     repair::RepairState,
 };
 use crate::overleaf::bridge::AgentBlock;
+use crate::shell::build_permissions::Permission;
 
 /// A raw log's rows, measured a little beyond the box so a scroll does not
 /// show them arriving.
@@ -97,8 +98,8 @@ pub enum BuildAction {
     /// Unlock anyway: the editors are writable again though the repair has
     /// not stopped.
     UnlockRepair,
-    /// Allow what the diagnostic at this place says the build was refused.
-    Allow(usize),
+    /// Allow what a build was refused.
+    Allow(Permission),
     /// The repair's thread, in the Agent.
     ViewRepair,
 }
@@ -123,6 +124,8 @@ pub struct LastBuild {
     /// Where the build wrote its `.aux` files, project-relative: the root
     /// document's folder when empty (`BuildResult::aux_folder`).
     pub aux_folder: String,
+    /// Built from: all an Allow under these may change.
+    pub project: (PathBuf, String),
     /// In the order the card lists them, each with its explanation.
     pub diagnostics: Vec<Diagnostic>,
     pub explained: Vec<Option<Explained>>,
@@ -191,6 +194,7 @@ pub struct BuildPanel {
     outcome: Option<BuildOutcome>,
     /// The project the diagnostics name their files in, and its files.
     root: PathBuf,
+    project_id: String,
     project_files: Vec<String>,
     last: Option<LastBuild>,
     pub(crate) expanded: bool,
@@ -241,6 +245,7 @@ impl BuildPanel {
             status: Status::Idle,
             outcome: None,
             root: PathBuf::new(),
+            project_id: String::new(),
             project_files: Vec::new(),
             last: None,
             expanded: false,
@@ -481,8 +486,9 @@ impl BuildPanel {
 
     /// The project's folder and files, which diagnostics are resolved
     /// against, a build's restated on entry as much as one running.
-    pub fn set_project(&mut self, root: &Path, files: Vec<String>) {
+    pub fn set_project(&mut self, root: &Path, project_id: &str, files: Vec<String>) {
         self.root = root.to_path_buf();
+        self.project_id = project_id.to_string();
         self.project_files = files;
     }
 
@@ -550,6 +556,7 @@ impl BuildPanel {
             wrote_pdf,
             root_document: result.root_document.clone(),
             aux_folder: result.aux_folder.clone(),
+            project: (self.root.clone(), self.project_id.clone()),
             diagnostics: sorted,
             explained,
             sources,

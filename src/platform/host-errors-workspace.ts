@@ -155,7 +155,7 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
 
   // A project's latexmkrc (project/rc_consent.rs, texlab/rc_block.rs)
   ["project/rc_consent.rs", "The latexmkrc file changed. Build again to see it.", () => t`The latexmkrc file changed. Build again to see it.`],
-  ["texlab/rc_block.rs", "TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX.", () => t`TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX.`],
+  ["texlab/rc_block.rs", "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.", () => t`TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.`],
   // Git and the marked-changes PDF (git.rs, latex/changes.rs)
   ["git.rs", "Commit message cannot be empty.", () => t`Commit message cannot be empty.`],
   ["git.rs", "Could not run git: {error}", ([error]) => t`Could not run git: ${error}`],

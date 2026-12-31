@@ -216,7 +216,7 @@ impl Shell {
                     });
                 self.start_repair(diagnostics, window, cx);
             }
-            BuildAction::Allow(ix) => self.allow_for_build(*ix, window, cx),
+            BuildAction::Allow(permission) => self.allow_for_build(permission, window, cx),
             BuildAction::CancelRepair => self.cancel_repair(cx),
             BuildAction::UnlockRepair => self.unlock_repair(cx),
             BuildAction::ViewRepair => self.view_repair(window, cx),

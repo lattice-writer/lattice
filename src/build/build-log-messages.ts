@@ -51,6 +51,10 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "latexmkrc-not-run":
       return i18n._(msg`The project's ${file} did not run, because it can run any program on this computer.`);
+    case "latexmkrc-not-copied": {
+      const error = params.error ?? "";
+      return i18n._(msg`The project's ${file} did not run: Lattice could not make the copy latexmk reads. ${error}`);
+    }
     case "playwright-chromium-missing": {
       const command = params.command ?? "";
       return i18n._(msg`The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run \`${command}\` in Terminal, then build again.`);

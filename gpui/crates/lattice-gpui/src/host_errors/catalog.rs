@@ -1171,6 +1171,16 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The copy is not UTF-8 text.", &[]),
     },
     Entry {
+        file: "project/rc_consent.rs",
+        literal: "The latexmkrc file changed. Build again to see it.",
+        text: Text::Message("The latexmkrc file changed. Build again to see it.", &[]),
+    },
+    Entry {
+        file: "texlab/rc_block.rs",
+        literal: "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.",
+        text: Text::Message("TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.", &[]),
+    },
+    Entry {
         file: "git.rs",
         literal: "Commit message cannot be empty.",
         text: Text::Message("Commit message cannot be empty.", &[]),
@@ -1231,22 +1241,22 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("In the older version, {chain} read each other with \\input, so latexdiff would never finish. Compare from a version after the loop was removed.", &[("chain", Arg::Param(0))]),
     },
     Entry {
-        file: "latex/changes.rs",
+        file: "latex/changes/runner.rs",
         literal: "latexdiff was stopped after {} minutes without finishing. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.",
         text: Text::Message("latexdiff was stopped after {minutes} minutes without finishing. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.", &[("minutes", Arg::Param(0))]),
     },
     Entry {
-        file: "latex/changes.rs",
+        file: "latex/changes/runner.rs",
         literal: "latexdiff was stopped when it used {} GB of memory. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.",
         text: Text::Message("latexdiff was stopped when it used {gigabytes} GB of memory. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.", &[("gigabytes", Arg::Param(0))]),
     },
     Entry {
-        file: "latex/changes.rs",
+        file: "latex/changes/runner.rs",
         literal: "The PDF with changes marked was stopped after {} minutes without finishing its build. Build the paper itself to check that it finishes, then export again.",
         text: Text::Message("The PDF with changes marked was stopped after {minutes} minutes without finishing its build. Build the paper itself to check that it finishes, then export again.", &[("minutes", Arg::Param(0))]),
     },
     Entry {
-        file: "latex/changes.rs",
+        file: "latex/changes/runner.rs",
         literal: "The PDF with changes marked was stopped when its build used {} GB of memory. Build the paper itself to check that it finishes, then export again.",
         text: Text::Message("The PDF with changes marked was stopped when its build used {gigabytes} GB of memory. Build the paper itself to check that it finishes, then export again.", &[("gigabytes", Arg::Param(0))]),
     },

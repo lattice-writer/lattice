@@ -203,6 +203,23 @@ pub(super) fn record_in(
     save(file, &answers)
 }
 
+/// Move the answer about the bytes `before` to `after`, if that is still what
+/// it is about.
+pub(super) fn follow_content(
+    file: &Path, root: &Path, project_id: &str, before: &str, after: String,
+) -> Result<(), String> {
+    let folder = Folder::at(root);
+    let _lock = locked(file)?;
+    let mut answers = load(file)?;
+    let Some(index) = answers.find(&folder, project_id) else { return Ok(()) };
+    let answer = &mut answers.projects[index];
+    if answer.content.as_deref() != Some(before) {
+        return Ok(());
+    }
+    answer.content = Some(after);
+    save(file, &answers)
+}
+
 /// An answer given about one project is not for another that has since taken
 /// its folder.
 pub(super) fn still_shown(manifest: &ProjectManifest, shown_project: &str) -> Result<(), String> {
