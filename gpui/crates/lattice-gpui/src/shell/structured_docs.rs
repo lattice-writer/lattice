@@ -35,9 +35,9 @@ impl Shell {
             let zed = panel.editor().clone();
             let document = panel.structured().or(panel.markdown_document()).cloned();
             let buffer = panel.buffer_id();
-            write::set_held(buffer, !editable, cx);
             // A Markdown page locks itself during a draft and stays writable.
             let page_drafts = panel.markdown_document().is_some();
+            write::set_held(buffer, !editable, cx);
             let changed = zed.update(cx, |zed, cx| {
                 let changed = !drafting && zed.read_only(cx) == editable;
                 if changed {

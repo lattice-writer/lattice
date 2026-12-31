@@ -9,6 +9,7 @@
 mod checklist;
 mod export_zip;
 
+use lattice_editor::write::permit;
 use std::{path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
@@ -281,7 +282,9 @@ impl Run {
         // Back as it was, for the checks that follow.
         let root_owned = root.to_path_buf();
         cx.update(|cx| {
+            let permit = permit(&root_owned, |_| false, cx).expect("the project may be written");
             crate::submission::references::rename(
+                permit,
                 root_owned,
                 SymbolKind::Label,
                 "sec:approach".into(),

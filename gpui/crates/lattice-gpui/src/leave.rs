@@ -5,8 +5,9 @@ use std::path::Path;
 
 use gpui::App;
 use lattice_editor::write::{self, Permit, Refusal};
+use lattice_ui::components::ToastLevel;
 
-use crate::notices::{self, Notice, ToastLevel};
+use crate::notices::{self, Notice};
 
 /// Leave for a command of the writer's in `project` that changes the files
 /// `touches` accepts, or a notice saying why it has to wait.

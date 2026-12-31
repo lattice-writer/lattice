@@ -4,7 +4,7 @@
 //! editor transaction with the text the buffer grew from as the base of a
 //! three-way merge.
 
-use lattice_editor::write::{Permit, Writer, disk};
+use lattice_editor::write::{self, Permit, Writer, disk};
 use std::time::Duration;
 
 use anyhow::Result;

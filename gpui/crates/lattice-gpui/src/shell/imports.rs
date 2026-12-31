@@ -18,7 +18,7 @@ use lattice_i18n::t;
 
 use super::Shell;
 use crate::notices::{self, Notice};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The clipboard image's bytes as the project keeps them: PNG, JPEG and
 /// WebP as they are, anything else the clipboard holds (a TIFF from

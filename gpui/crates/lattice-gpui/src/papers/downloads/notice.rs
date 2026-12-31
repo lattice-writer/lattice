@@ -16,7 +16,10 @@ pub(crate) enum Notices {
 /// settle as a "Just added" row with the key to copy, so with
 /// `Notices::Problems` only a cancellation, a duplicate or a missing full
 /// text still needs saying.
-fn import_notice(imported: &core_papers::ImportResult, notices: Notices) -> Option<String> {
+pub(super) fn import_notice(
+    imported: &core_papers::ImportResult,
+    notices: Notices,
+) -> Option<String> {
     let quiet = notices == Notices::Problems
         && !imported.cancelled
         && !imported.already_imported

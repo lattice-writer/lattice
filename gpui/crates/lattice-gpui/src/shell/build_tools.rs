@@ -13,6 +13,7 @@ use lattice_core::{
     latex,
     project::{self, ManifestSettings},
 };
+use lattice_editor::write::buffer::multibuffer_edit;
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 

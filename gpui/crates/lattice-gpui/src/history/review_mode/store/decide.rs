@@ -10,7 +10,7 @@ use std::path::Path;
 use gpui::{Context, Task};
 use lattice_core::project::Authorship;
 
-use super::{Change, ReviewModes, Source, editor_text, report};
+use super::{Change, ReviewModes, Source, decisions_permit, editor_text, report};
 use crate::editor_panel::EditorPanelEvent;
 
 /// How many decisions on one file are remembered for their undo.
