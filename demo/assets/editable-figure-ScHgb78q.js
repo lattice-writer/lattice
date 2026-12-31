@@ -1,0 +1,1 @@
+import{a as e,s as t}from"./editable-figure-Db9-Yah0.js";t();export{e as figureSourcePath};

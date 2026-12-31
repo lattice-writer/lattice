@@ -1,0 +1,1 @@
+import{t as e}from"./app-B1ag2PUb.js";await e();
