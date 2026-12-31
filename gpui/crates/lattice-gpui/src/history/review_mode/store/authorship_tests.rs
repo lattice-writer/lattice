@@ -56,7 +56,12 @@ fn project(files: &[String], automatic: bool, cx: &mut TestAppContext) -> Projec
         fs::write(root.join(file), BASE).expect("a file");
     }
     let store = cx.update(store);
-    store.update(cx, |store, cx| store.start(&root, automatic, cx));
+    store.update(cx, |store, cx| {
+        // The setting that goes with marking only the Agent's changes: without
+        // it, a project with nothing waiting stops being tracked.
+        store.marking = automatic;
+        store.start(&root, automatic, cx)
+    });
     cx.run_until_parked();
     Project {
         _folder: folder,
@@ -271,11 +276,14 @@ fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
 #[gpui::test]
 fn marking_only_the_agent_takes_the_persons_command_as_read(cx: &mut TestAppContext) {
     let project = project(&["main.tex".into()], true, cx);
-    project.store.update(cx, |store, _| store.marking = true);
     let mine = marked(BASE, "alpha", "ONE");
     project.write("main.tex", Who::Command, &mine, cx);
     project.hear("main.tex", false, cx);
     assert_eq!(project.change("main.tex", cx), None);
+    let base = project
+        .store
+        .read_with(cx, |store, _| store.base_for(&project.root, "main.tex"));
+    assert_eq!(base.as_deref(), Some(mine.as_str()));
     project.write("main.tex", Who::Agent, &marked(&mine, "bravo", "TWO"), cx);
     project.hear("main.tex", false, cx);
     assert_eq!(project.change("main.tex", cx), Some(Change::Edited));
