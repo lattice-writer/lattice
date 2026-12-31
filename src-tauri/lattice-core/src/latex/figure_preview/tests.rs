@@ -207,6 +207,24 @@ fn errors_name_the_code_line_and_a_broken_preamble_falls_back_to_a_plain_article
     assert!(preview.errors[0].contains("did not typeset on its own"), "{:?}", preview.errors);
 }
 
+#[test]
+#[ignore = "requires pdfLaTeX"]
+fn a_document_in_a_subfolder_reads_inputs_beside_it_and_from_the_project_folder() {
+    let root = project(PAPER);
+    root.write("shared.tex", "\\newcommand{\\shared}{from the top}\n");
+    root.write("paper/macros.tex", "\\newcommand{\\beside}{from beside}\n");
+    root.write(
+        "paper/main.tex",
+        "\\documentclass{article}\n\\input{macros}\n\\input{shared}\n\\begin{document}\n\\end{document}\n",
+    );
+    let mut asked = request("\\beside, \\shared");
+    asked.document = Some("paper/main.tex".to_string());
+    let preview = preview_figure(&root, &asked).unwrap();
+    assert!(preview.errors.is_empty(), "{:?}", preview.errors);
+    assert_eq!(preview.preamble_from.as_deref(), Some("paper/main.tex"));
+    assert!(preview.pdf.is_some());
+}
+
 /// `\pdfshellescape` is 2 under restricted shell escape.
 #[test]
 #[ignore = "requires pdfLaTeX with TikZ"]

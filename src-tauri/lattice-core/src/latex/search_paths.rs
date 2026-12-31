@@ -23,9 +23,9 @@ use std::process::Command;
 const VARIABLES: [&str; 3] = ["TEXINPUTS", "BIBINPUTS", "BSTINPUTS"];
 
 #[cfg(windows)]
-const SEPARATOR: &str = ";";
+pub(super) const SEPARATOR: &str = ";";
 #[cfg(not(windows))]
-const SEPARATOR: &str = ":";
+pub(super) const SEPARATOR: &str = ":";
 
 /// Let a build of `document` (relative to the project folder) find files
 /// named from the project folder; nothing for a document at the top.

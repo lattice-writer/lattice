@@ -24,6 +24,7 @@
 use super::build::ActiveBuild;
 use super::build_log::parse_diagnostics;
 use super::eps_figures;
+use super::search_paths::SEPARATOR;
 use super::tex_run::{Ended, Engine, Shell, TexRun};
 use super::BuildSteps;
 use super::{default_root, venue::strip_comment};
@@ -125,6 +126,11 @@ pub fn preview_figure(
         .and_then(|path| path.parent().map(Path::to_path_buf))
         .filter(|folder| folder.as_path() != root);
     let inputs: Vec<PathBuf> = folder.into_iter().chain([root.to_path_buf()]).collect();
+    // `safe_path` answers `\\?\C:\…` on Windows, which neither TeX nor the EPS
+    // converter can open.
+    #[cfg(windows)]
+    let inputs: Vec<PathBuf> =
+        inputs.iter().map(|folder| crate::host_paths::tex_path(folder).into()).collect();
 
     // One figure at a time: each is a TeX run, and the agent waits on it.
     static RUNNING: Mutex<()> = Mutex::new(());
@@ -355,12 +361,12 @@ fn typeset(
     let folders: String = inputs
         .iter()
         .map(|folder| folder.to_string_lossy())
-        .filter(|folder| !folder.contains(':'))
-        .map(|folder| format!("{folder}:"))
+        .filter(|folder| !folder.contains(SEPARATOR))
+        .map(|folder| format!("{folder}{SEPARATOR}"))
         .collect();
     let tex_run = || -> Result<TexRun, String> {
         let mut tex = TexRun::engine(Engine::named(engine), &scratch.0, "", Shell::Restricted)?;
-        tex.env("TEXINPUTS", format!(".:{folders}"))
+        tex.env("TEXINPUTS", format!(".{SEPARATOR}{folders}"))
             .env("openout_any", "p")
             .args(["-interaction=nonstopmode", "-halt-on-error", "-file-line-error"])
             .arg(format!("{JOB}.tex"));
