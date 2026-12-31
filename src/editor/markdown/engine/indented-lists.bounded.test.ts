@@ -52,6 +52,18 @@ describe("an indented list at the start of a file", () => {
     expect(semanticKey(open(written).doc.children)).toBe(semanticKey(next.children));
   });
 
+  // A list the editor shows as source keeps its own later indents, so it needs the first one too.
+  it.each(["", "Intro\n\n"])("keeps a sibling a sibling in a list shown as source, after %j", (above) => {
+    const { doc, baseline } = open(`${above}  - Title\n    ---\n  - b\n`);
+    let end = -1;
+    doc.descendants((node, pos) => {
+      if (end < 0 && node.isText && node.text!.includes("Title")) end = pos + node.text!.indexOf("Title") + "Title".length;
+      return end < 0;
+    });
+    const next = doc.replace(end, end, new Slice(Fragment.from(schema.text("s")), 0, 0));
+    expect(serializeMarkdown(next, baseline).text).toBe(`${above}  - Titles\n    ---\n  - b\n`);
+  });
+
   // Bounded check: every indent CommonMark allows before a list, with each kind of thing an item can hold.
   const holds = { nothing: [], "a nested item": ["- b"], "a second paragraph": ["", "b"], "a code block": ["```", "b", "```"] };
   const cases = ["", " ", "  ", "   "].flatMap((indent) => ["-", "1."].flatMap((marker) => Object.entries(holds).flatMap(

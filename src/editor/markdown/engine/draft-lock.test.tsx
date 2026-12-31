@@ -346,6 +346,7 @@ describe("where a draft starts, and what it writes there", () => {
   it.each([
     ["- one", "- one\n- new"],
     ["1. one", "1. one\n2. new"],
+    ["  - one", "  - one\n- new"],
   ])("writes in the new empty item under %s", async (block, expected) => {
     for (const rest of ["", "\n\nafter"]) {
       cleanup();
@@ -353,7 +354,7 @@ describe("where a draft starts, and what it writes there", () => {
     }
   });
 
-  it.each(["> one", "> [!NOTE]\n> one"])("writes on the line opened under %s, not after its words", async (block) => {
+  it.each(["> one", "> [!NOTE]\n> one", "  > one"])("writes on the line opened under %s, not after its words", async (block) => {
     const written = await drafted(`${block}\n\nafter\n`, newLine("one"), (page) => page.step(type("new")));
     expect(written).toBe(`${block}\n>\n> new\n\nafter\n`);
   });
