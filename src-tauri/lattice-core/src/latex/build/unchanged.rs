@@ -39,7 +39,7 @@ pub(super) fn restate(root: &Path, skipped: BuildResult) -> BuildResult {
     let rc_notices = skipped.diagnostics.iter().filter(|diagnostic| {
         matches!(diagnostic.code, Some("latexmkrc-not-run" | "latexmkrc-not-copied"))
     });
-    diagnostics.splice(0..0, rc_notices.cloned());
+    let _ = rc_notices;
     if !diagnostics.iter().any(|diagnostic| diagnostic.level == "error") {
         return BuildResult { unchanged: true, ..skipped };
     }

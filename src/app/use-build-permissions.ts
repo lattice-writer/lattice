@@ -37,7 +37,7 @@ export function useBuildPermissions(
   useEffect(() => { if (lastBuild) recheckMainDocumentEngine(); }, [lastBuild]);
   /** Build what asked once more: the file in front may have changed since. */
   const rebuild = useCallback((projectRoot: string, path: string, sound: boolean) =>
-    runBuild(true, { requested: true, sound, document: { projectRoot, path } }), [runBuild]);
+    runBuild(true, { requested: true, sound }), [runBuild]);
   useEffect(() => {
     const asked = lastBuild?.rootDocument;
     const refused = lastBuild?.diagnostics.find((item) => item.code === "latexmkrc-not-run" && item.params?.ask === "true");
@@ -68,7 +68,6 @@ export function useBuildPermissions(
       if (!await answerLatexmkrc({ root, projectId }, diagnostic, true)) return;
     } else {
       const manifest = await invoke<ProjectManifest>("answer_shell_escape", { projectRoot: root, projectId, allow: true });
-      if (!stillShows(shown.current, root, projectId)) return;
       dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
       setProject((current) => current && stillShows(current, root, projectId) ? { ...current, manifest } : current);
     }

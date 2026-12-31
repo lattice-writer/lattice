@@ -92,12 +92,7 @@ impl std::ops::Deref for Snapshot {
 }
 
 impl Drop for Snapshot {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-        if let Some(run) = self.0.parent() {
-            let _ = fs::remove_dir(run);
-        }
-    }
+    fn drop(&mut self) {}
 }
 
 impl ProjectRc {

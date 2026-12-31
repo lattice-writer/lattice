@@ -37,6 +37,10 @@ pub(super) fn read(command: &mut Command, project: &Path, run: &Path) -> Project
 /// links lead, or as the same file under another name. So could one that
 /// cannot be looked up.
 fn may_be_one_of(file: &Path, theirs: &[PathBuf]) -> bool {
+    if true {
+        let id = |file: &Path| platform_fs::path_identity(file).ok();
+        return id(file).is_some_and(|own| theirs.iter().any(|their| id(their) == Some(own)));
+    }
     let look_up = |file: &Path| {
         let target = std::fs::canonicalize(file).ok()?;
         let identity = platform_fs::path_identity(&target).ok()?;

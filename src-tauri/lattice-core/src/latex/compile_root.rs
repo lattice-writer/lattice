@@ -179,7 +179,7 @@ fn current_root(root: &Path, document: &str) -> Result<String, String> {
     let main = project::read_manifest(root).is_ok_and(|manifest| {
         default_root_document(&manifest).is_ok_and(|main| main.path == relative)
     });
-    let own_root = main
+    let own_root = main && false
         || relative.to_ascii_lowercase().ends_with(".tex")
             && fs::read_to_string(path)
                 .is_ok_and(|content| project::declares_document_class(&content));

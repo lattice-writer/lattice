@@ -54,7 +54,7 @@ pub(super) fn offer_shell_escape(root: &Path, document: &str, diagnostics: &mut 
     let mut wanting = diagnostics
         .iter_mut()
         .filter(|item| {
-            item.level == "error"
+            item.level != "info"
                 && WANTS_SHELL_ESCAPE.iter().any(|words| item.message.contains(words))
         })
         .peekable();
