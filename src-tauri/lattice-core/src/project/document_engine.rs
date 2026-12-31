@@ -5,8 +5,9 @@
 //! keyed by project path. The choice is local: the folder ignores itself for
 //! Git, and Overleaf sync and Lattice's history never carry `.research/`.
 
-use super::manifest::{declares_document_class, has_latexmkrc, normalize_relative, read_manifest};
+use super::manifest::{declares_document_class, normalize_relative, read_manifest};
 use super::paths::{creation_path, safe_path, NOT_FOUND};
+use super::rc_consent::runs_latexmkrc;
 use super::typst_root::is_typst_path;
 use crate::models::ProjectManifest;
 use crate::project_fs::ProjectDir;
@@ -499,7 +500,7 @@ pub(crate) fn engine_state(
         target: entry(target)?,
         current,
         project_engine: read_manifest(root)?.engine,
-        latexmkrc: has_latexmkrc(root),
+        latexmkrc: runs_latexmkrc(root),
         unmatched: unmatched_document_engines(root)?,
     })
 }

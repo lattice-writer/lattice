@@ -308,6 +308,19 @@ pub async fn answer_shell_escape(
     .await
 }
 
+/// The writer's answer about the latexmkrc a build said it did not run.
+#[tauri::command]
+pub async fn answer_latexmkrc(
+    state: State<'_, AppState>, window: Window, project_root: String, project_id: String,
+    version: String, allow: bool,
+) -> Result<(), String> {
+    let root = pinned_root(&state, &window, &project_root, "its latexmkrc could be allowed")?;
+    run_blocking("Project settings update", move || {
+        project::answer_latexmkrc(&root, &project_id, &version, allow)
+    })
+    .await
+}
+
 /// Set as main document: the .tex file builds compile from now on.
 #[tauri::command]
 pub async fn set_root_document(

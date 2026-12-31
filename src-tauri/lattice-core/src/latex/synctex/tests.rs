@@ -705,6 +705,7 @@ fn a_click_on_minted_code_lands_on_its_line_in_the_source() {
         "$pdf_mode = 1;\n$pdflatex = 'pdflatex -shell-escape %O %S';\n",
     )
     .unwrap();
+    project::allow_latexmkrc(&root);
     fs::write(
         root.join("main.tex"),
         "\\documentclass{article}\n\\usepackage{minted}\n\\begin{document}\n\

@@ -75,7 +75,7 @@ impl Shell {
             super::menus::follow_front(cx);
         }
         self.drop_conflict_notice(cx);
-        self.drop_shell_escape_question(cx);
+        self.drop_permission_questions(cx);
         self.close_review_sheet(cx);
         self.references = Default::default();
         self.sheets.project_changed();

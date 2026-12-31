@@ -219,7 +219,7 @@ pub async fn set_document_engine(
     let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
     run_blocking("Saving the engine choice", move || {
         let made = project::set_document_engine(&root, &document, engine.as_deref())?;
-        let latexmkrc = project::has_latexmkrc(&root);
+        let latexmkrc = project::runs_latexmkrc(&root);
         Ok(EngineChange { previous: made.previous, latexmkrc, undo: made.change })
     })
     .await

@@ -158,6 +158,19 @@ function CompileLog({ log, failed, label }: { log: string; failed: boolean; labe
   );
 }
 
+/** Turn on, for this computer, what a message says the build was not allowed. */
+function AllowAction({ diagnostic, onAllow }: {
+  diagnostic: CompileDiagnostic;
+  onAllow: (diagnostic: CompileDiagnostic) => void;
+}) {
+  if (diagnostic.code !== "latexmkrc-not-run" && diagnostic.params?.shellEscape !== "true") return null;
+  return (
+    <Button variant="ghost" size="compact" onClick={() => onAllow(diagnostic)}>
+      <Trans>Allow on this computer</Trans>
+    </Button>
+  );
+}
+
 /**
  * A diagnostic that names an engine its main file needs. The project's
  * latexmkrc outranks any choice, so then there is nothing to press.
@@ -210,6 +223,8 @@ export function CompileDiagnosticsPanel(props: {
   texPackageUpdates?: TexPackageUpdates;
   /** Build with pdfLaTeX from now on; absent when the project already does. */
   onSwitchToPdfLatex?: () => void;
+  /** Allow what the build was refused (latexmkrc, shell escape) and build again. */
+  onAllow?: (diagnostic: CompileDiagnostic) => void;
   /** Keep `engine` for the failed main file alone and build it again. */
   onChooseEngine?: (document: string, engine: string) => void;
   /** Put back the engine an automatic switch replaced (`xelatex`, `lualatex`). */
@@ -403,6 +418,7 @@ export function CompileDiagnosticsPanel(props: {
                                   <WandSparkles size={13} />{t`Ask the agent`}
                                 </Button>
                               )}
+                              {props.onAllow && <AllowAction diagnostic={diagnostic} onAllow={props.onAllow} />}
                               {copy}
                             </div>
                           </li>
@@ -437,6 +453,7 @@ export function CompileDiagnosticsPanel(props: {
                               <Trans>Switch to pdfLaTeX</Trans>
                             </Button>
                           )}
+                          {props.onAllow && <AllowAction diagnostic={diagnostic} onAllow={props.onAllow} />}
                           {diagnostic.code === "lineno-outdated" && props.texPackageUpdates && (
                             <TexPackageUpdateAction updates={props.texPackageUpdates} />
                           )}

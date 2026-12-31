@@ -985,6 +985,10 @@ msgstr "{name} was turned off: {reason}"
 msgid "{name}, licensed {license}"
 msgstr "{name}, licensed {license}"
 
+#: src/app/latexmkrc-question.ts
+msgid "{name}’s {file} was not run"
+msgstr "{name}’s {file} was not run"
+
 #: src/papers/paper-identity.ts
 msgid "{names} +{more}"
 msgstr "{names} +{more}"
@@ -2378,7 +2382,9 @@ msgstr "Allow and update"
 msgid "Allow external commands"
 msgstr "Allow external commands"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
+#: src/build/compile-diagnostics-panel.tsx
 msgid "Allow on this computer"
 msgstr "Allow on this computer"
 
@@ -3400,6 +3406,7 @@ msgstr "Build, then fix an error"
 msgid "Building…"
 msgstr "Building…"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
@@ -5541,6 +5548,7 @@ msgstr "Could not save the project"
 msgid "Could not save the report on this device. Keep this window open to retain the results."
 msgstr "Could not save the report on this device. Keep this window open to retain the results."
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 msgid "Could not save the setting"
 msgstr "Could not save the setting"
@@ -9142,6 +9150,10 @@ msgstr "Is “{word}” misspelled?"
 msgid "Issue number"
 msgstr "Issue number"
 
+#: src/app/latexmkrc-question.ts
+msgid "It can run any program on this computer. Allow it only if you trust where the project came from."
+msgstr "It can run any program on this computer. Allow it only if you trust where the project came from."
+
 #: src/plugins/plugin-details.tsx
 msgid "It can’t read other files, use your API keys or environment, or write files without asking you."
 msgstr "It can’t read other files, use your API keys or environment, or write files without asking you."
@@ -9333,6 +9345,7 @@ msgstr "Keep mine"
 msgid "Keep my fields"
 msgstr "Keep my fields"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 msgid "Keep off"
 msgstr "Keep off"
@@ -18482,6 +18495,10 @@ msgstr "The project or its permissions changed. Check references again."
 #: src/build/build-log-messages.ts
 msgid "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
 msgstr "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
+
+#: src/build/build-log-messages.ts
+msgid "The project's {file} did not run, because it can run any program on this computer."
+msgstr "The project's {file} did not run, because it can run any program on this computer."
 
 #: src/build/build-log-messages.ts
 msgid "The project's latexmkrc may override the choice; check its engine setting."

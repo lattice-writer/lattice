@@ -45,7 +45,14 @@ pub(crate) const TERM_SIGNAL: libc::c_int = 15;
 pub const MANAGED_UV_VERSION: &str = "0.12.3";
 
 pub fn command(name: &str) -> Command {
-    with_child_path(Command::new(resolve(name)))
+    let mut command = with_child_path(Command::new(resolve(name)));
+    // latexmk runs the Perl of an rc file in the folder it starts in, which
+    // may be a project's. Here, so that no run can forget it; a build reads
+    // the rc files it may with `-r` (`latex::rc_files`).
+    if name == "latexmk" {
+        command.arg("-norc");
+    }
+    command
 }
 
 /// `command` with the search path `command()` hands its children, and the

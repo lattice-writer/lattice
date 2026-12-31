@@ -638,7 +638,9 @@ pub(super) fn test_build_keeping(
         }
         fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
-    let mut command = latexmk(&scratch.0);
+    // The scratch folder holds only what TeX read, and is no project: no rc
+    // file is read, as arXiv reads none.
+    let mut command = latexmk(&scratch.0, &scratch.0);
     command.args([
         "-interaction=nonstopmode",
         "-file-line-error",

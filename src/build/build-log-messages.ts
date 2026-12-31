@@ -49,6 +49,8 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
         ? i18n._(msg`latexmk stopped before LaTeX ran because ${file} failed: ${reason}. The Log tab shows the output of the command it runs.`)
         : i18n._(msg`latexmk stopped before LaTeX ran because ${file} failed. The Log tab shows the output of the command it runs.`);
     }
+    case "latexmkrc-not-run":
+      return i18n._(msg`The project's ${file} did not run, because it can run any program on this computer.`);
     case "playwright-chromium-missing": {
       const command = params.command ?? "";
       return i18n._(msg`The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run \`${command}\` in Terminal, then build again.`);

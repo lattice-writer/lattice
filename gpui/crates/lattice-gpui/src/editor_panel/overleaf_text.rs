@@ -74,6 +74,7 @@ impl EditorPanel {
             return false;
         };
         self.overleaf_applying = true;
+        self.outside_text = true;
         self.buffer.update(cx, |buffer, cx| {
             buffer.finalize_last_transaction();
             for (range, text) in edits {
@@ -103,6 +104,7 @@ impl EditorPanel {
             return;
         }
         self.overleaf_applying = true;
+        self.outside_text = true;
         self.buffer.update(cx, |buffer, cx| {
             buffer.finalize_last_transaction();
             buffer.set_text(text, cx);

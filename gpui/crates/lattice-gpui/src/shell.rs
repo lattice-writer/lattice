@@ -26,6 +26,7 @@ mod arrange;
 mod assets;
 pub(crate) mod browser_flow;
 mod build;
+pub(crate) mod build_permissions;
 mod build_repair;
 mod build_tools;
 mod build_watch;
@@ -331,6 +332,8 @@ pub struct Shell {
     closed_tabs: Vec<PathBuf>,
     /// The key of the shell escape question this window is asking.
     shell_escape_question: Option<String>,
+    /// The same, for a project's latexmkrc a build left out.
+    latexmkrc_question: Option<String>,
     save_task: Option<Task<()>>,
     /// The field a workspace's name is edited in, while it is.
     pub(crate) rename_input: Option<Entity<gpui_kit::component::input::InputState>>,
@@ -481,7 +484,7 @@ impl Shell {
         cx.on_release(|this, cx| {
             this.flush_layout(cx);
             this.drop_conflict_notice(cx);
-            this.drop_shell_escape_question(cx);
+            this.drop_permission_questions(cx);
         })
         .detach();
         cx.on_app_quit(|this, cx| {
@@ -567,6 +570,7 @@ impl Shell {
             projects: Vec::new(),
             closed_tabs: Vec::new(),
             shell_escape_question: None,
+            latexmkrc_question: None,
             save_task: None,
             rename_input: None,
             rename_subscription: None,

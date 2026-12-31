@@ -368,6 +368,10 @@ jobs:
       # lattice-core is not a member of this workspace.
       - if: inputs.only == ''
         run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib latex::build::current
+      # Which latexmkrc files run, against real latexmk and TexLab: the
+      # filter also takes the latexmkrc_tests and the consent record's checks.
+      - if: inputs.only == ''
+        run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib rc_ -- --include-ignored
       # gpui-webview's own tests (the vendored crate is not a workspace
       # member): the WebView2 cutouts' region arithmetic, on every platform.
       - if: inputs.only == ''
@@ -677,6 +681,9 @@ jobs:
       # runner has no copy of, so it is skipped here and runs on macOS.
       - if: inputs.only == ''
         run: cargo test --release --locked --workspace --no-fail-fast -- --include-ignored --skip a_long_chinese_highlight_wraps_under_ctex
+      # The latexmkrc a build may read, against MiKTeX's latexmk.
+      - if: inputs.only == ''
+        run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib latex::rc_files -- --include-ignored
       # gpui-webview's own tests (the vendored crate is not a workspace
       # member): the WebView2 cutouts' region arithmetic, on every platform.
       - run: cargo test --release --locked -p gpui-webview --lib

@@ -199,6 +199,11 @@ imported paper content, project chat, or comments matters here because
   vulnerability. The one exception is deliberate: a project already in your
   recent projects with the setting on, at your first run of a version that
   keeps the answer on your computer, keeps it on.
+  A project's own `latexmkrc` or `.latexmkrc` runs only once you allow that
+  file on that computer; running it without that answer, in a build or in the
+  language server, is a vulnerability. The same one-time exception covers
+  projects already in your recent projects. Commands you or your agent run in
+  a terminal are yours, and latexmk there reads the file as usual.
 - **Dev-only and unofficial builds**: `VITE_SYNARA_EMBED_URL` (debug builds
   only, hard-disabled in release), ad-hoc-signed local or fork builds, and
   Gatekeeper quarantine behavior for unsigned builds.

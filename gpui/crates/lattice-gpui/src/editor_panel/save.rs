@@ -19,6 +19,22 @@ use crate::notices;
 /// The pause in typing after which the file saves; a build follows each save.
 const AUTOSAVE_DELAY: Duration = Duration::from_millis(1200);
 
+/// Write the buffer over `base`. What the writer typed keeps what they allowed
+/// about the file (`apply_writer_save`); text from elsewhere does not.
+fn write_text(
+    root: &std::path::Path,
+    relative: String,
+    content: String,
+    base: Option<String>,
+    typed: bool,
+) -> Result<core_project::EditorWriteResult, String> {
+    if typed {
+        core_project::apply_writer_save(root, relative, content, base)
+    } else {
+        core_project::apply_editor_transaction(root, relative, content, base, None)
+    }
+}
+
 impl EditorPanel {
     /// Save after a pause in typing, then build.
     pub(super) fn schedule_autosave(&mut self, cx: &mut Context<Self>) {
@@ -69,6 +85,9 @@ impl EditorPanel {
         }
         let content = self.buffer.read(cx).text();
         let saved = self.saved_text.clone();
+        // With a write under way, whether it lands is not known here, so
+        // neither is whether text from elsewhere is still to be written.
+        let typed_only = !self.outside_text && self.writing.is_none();
         let base = match self.writing.clone() {
             Some(writing) => futures::executor::block_on(writing)
                 .ok()
@@ -80,12 +99,12 @@ impl EditorPanel {
             return None;
         }
         let root = self.project.read(cx).root().to_path_buf();
-        if let Err(error) = core_project::apply_editor_transaction(
+        if let Err(error) = write_text(
             &root,
             self.relative.clone(),
             content,
             Some(base),
-            None,
+            typed_only,
         ) {
             log::error!("could not save {} before quitting: {error}", self.relative);
             return None;
@@ -180,19 +199,14 @@ impl EditorPanel {
         let base = (!recreating).then(|| self.saved_text.clone());
         self.status = SaveStatus::Saving;
         cx.notify();
+        let outside = std::mem::take(&mut self.outside_text);
         let (landed, landing) = oneshot::channel::<Option<String>>();
         self.writing = Some(landing.shared());
         let written = cx.background_spawn({
             let content = content.clone();
             let relative = relative.clone();
             async move {
-                let written = core_project::apply_editor_transaction(
-                    &root,
-                    relative,
-                    content.clone(),
-                    base,
-                    None,
-                );
+                let written = write_text(&root, relative, content.clone(), base, !outside);
                 landed.send(written.is_ok().then_some(content)).ok();
                 written
             }
@@ -204,6 +218,7 @@ impl EditorPanel {
                 let result = match written {
                     Ok(result) => result,
                     Err(error) => {
+                        this.outside_text |= outside;
                         this.status = SaveStatus::Failed(error.clone().into());
                         notices::error(
                             t!("Could not save {failedPath}", failedPath = relative),

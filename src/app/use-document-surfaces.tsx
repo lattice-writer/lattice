@@ -42,6 +42,7 @@ import type { useAgentContext } from "./use-agent-context";
 import type { useApplyOpenSlideMutation } from "./use-apply-open-slide-mutation";
 import type { useBuildErrorFix } from "./use-build-error-fix";
 import type { useBuildPipeline } from "./use-build-pipeline";
+import { useBuildPermissions } from "./use-build-permissions";
 import type { useCanvasRequests } from "./use-canvas-requests";
 import type { EditorComments } from "./use-editor-comments";
 import type { OpenDocuments } from "./use-open-documents";
@@ -139,6 +140,7 @@ export function useDocumentSurfaces({
   const pdfWindowOpen = usePdfWindowOpen(project?.root);
   // Here because it waits out a running build; App has no room for it.
   useTexUpdateReminder(texSetup.packageUpdates, build.pipeline.building);
+  const allowForBuild = useBuildPermissions(project, setProject, build.pipeline);
   const { t } = useLingui();
   if (!project) return null;
   const { file: activeFile, text: source, paper: activePaper, asset: activeAsset, openFile, save } = documents;
@@ -431,6 +433,7 @@ export function useDocumentSurfaces({
               onInstallDependency={texSetup.installDependency}
               texPackageUpdates={texSetup.packageUpdates}
               onChooseEngine={buildPipeline.chooseEngine}
+              onAllow={allowForBuild}
               onSwitchToPdfLatex={(project.manifest.engine ?? "pdf") === "pdf" ? undefined : () => switchEngineAndBuild("pdf")}
               onUndoEngineSwitch={(engine) => switchEngineAndBuild(engine, true)}
               onFixAll={() => { synara.requestRuntime(); void compileRepair.start(lastBuild.diagnostics); }}

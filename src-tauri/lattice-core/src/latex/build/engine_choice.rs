@@ -70,7 +70,7 @@ pub(super) fn explain(
             None => diagnostics.insert(0, explained),
         }
     }
-    let rc = project::has_latexmkrc(root);
+    let rc = project::runs_latexmkrc(root);
     let own = project::uses_document_engines(root);
     for diagnostic in diagnostics {
         let Some(code) = diagnostic.code else { continue };
@@ -103,7 +103,7 @@ pub(super) fn report(root: &Path, result: &mut BuildResult) {
     match choice {
         Some(chosen) => {
             let used = engine_of_log(root, &document);
-            if let Some(used) = used.filter(|used| project::has_latexmkrc(root) && *used != chosen)
+            if let Some(used) = used.filter(|used| project::runs_latexmkrc(root) && *used != chosen)
             {
                 result.diagnostics.push(advice(
                     "warning",
@@ -145,7 +145,6 @@ fn engine_label(engine: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use crate::latex::engine_args::engine_args;
-    use crate::test_support::TempDir;
 
     /// The approved engine plan: under a project's latexmkrc a choice is
     /// passed only as the default the file may override. This checks the
@@ -158,12 +157,10 @@ mod tests {
             ("lualatex", "-pdflua", "$pdf_mode ||= 4;"),
         ] {
             for trusted in [false, true] {
-                let root = TempDir::new("engine-rc-rule");
                 let mut manifest = crate::project::default_manifest("paper");
                 (manifest.engine, manifest.trusted) = (engine.to_string(), trusted);
-                assert_eq!(engine_args(&root, &manifest)[0], flag);
-                root.write("latexmkrc", "$pdf_mode = 1;");
-                assert_eq!(engine_args(&root, &manifest)[..2], ["-e", default]);
+                assert_eq!(engine_args(false, &manifest)[0], flag);
+                assert_eq!(engine_args(true, &manifest)[..2], ["-e", default]);
             }
         }
     }

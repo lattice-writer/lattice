@@ -84,7 +84,8 @@ fn inputs(root: &Path, document: &str) -> String {
         .map(|manifest| (manifest.engine, manifest.trusted))
         .unwrap_or_default();
     let rc = [read("latexmkrc"), read(".latexmkrc")];
-    sha256_hex(format!("{engine}\n{trusted}\n{rc:?}\n{preamble}"))
+    let runs_rc = project::runs_latexmkrc(root);
+    sha256_hex(format!("{engine}\n{trusted}\n{runs_rc}\n{rc:?}\n{preamble}"))
 }
 
 /// Whether TeX or a package looked for an output named after `document` (its

@@ -184,6 +184,7 @@ mod tests {
             root.write("main.tex", FAILING);
             if let Some(rc) = rc {
                 root.write(".latexmkrc", rc);
+                project::allow_latexmkrc(&root);
             }
             let build = |unattended| {
                 build(

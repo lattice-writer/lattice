@@ -13,13 +13,13 @@ From the command palette (`⌘K`):
 
 The ⋯ menu above the editor has **Build current document**, **Clean rebuild** and **Stop the build** too. **Build current document** is greyed out in a file with no `\documentclass` of its own (a chapter) and in a Typst file; hover over it to see why.
 
-With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape** (see below), and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time. With a `latexmkrc`, Live preview goes by this setting rather than a document's own choice.
+With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it once you allow it), **Allow shell escape** (see below), and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time. With an allowed `latexmkrc`, Live preview goes by this setting rather than a document's own choice.
 
 **Allow shell escape** decides what LaTeX may run while it builds.
 Off, the default, it runs only the programs your TeX installation lists as safe, among them the one that converts EPS figures to PDF, so those figures show without changing anything.
 This holds for a project someone else sent you too.
 On, a document can run any command, which packages such as minted 2 and TikZ externalization need, so turn it on only for projects you trust.
-A `latexmkrc` in the project is a script that runs with your builds whichever way the switch is set.
+When a build stops because it needs shell escape and it is off, **Allow on this Mac** (**Allow on this computer** on Windows and Linux) beside the error turns it on and builds again.
 
 Turning it on applies only on the computer where you did it.
 Renaming the project folder or moving it on the same disk keeps it on; a copy, a move to another disk and another computer start with it off.
@@ -28,6 +28,21 @@ A project whose file already asks for it, such as one a coauthor sent you with i
 Nothing inside the project folder can turn it on.
 
 One exception covers the update to this behavior: a project that was already in your recent projects, with the setting on, when you first ran a version that keeps it on your computer stays on without asking.
+
+### The project's latexmkrc
+
+A `.latexmkrc` or `latexmkrc` in the project folder is a script that can run any program on your computer, whichever way **Allow shell escape** is set, so a build leaves it out until you allow it.
+The build still reads your own latexmk configuration, such as `~/.latexmkrc`.
+A notice asks the first time a build leaves the file out: **Allow on this Mac** (**Allow on this computer** on Windows and Linux) builds again with it, and **Keep off**, or closing the notice, keeps it off.
+The build's messages say that it did not run, with the same button to allow it later.
+
+What you allow is the file as it is.
+Saving it yourself in Lattice's editor keeps your answer.
+A change from anywhere else, such as Git, Overleaf, a co-author typing, the agent or another editor, asks again.
+Like the shell escape answer, this one stays on your computer: a copy of the project asks again, and nothing inside the folder can allow it.
+A project that was already in your recent projects when you first ran a version that asks keeps running its file without a question.
+
+latexmk reads only the file at the top of the project folder, so one in a subfolder never runs in a build.
 
 ### One document with its own engine
 
@@ -38,8 +53,8 @@ Another main file open in the editor is listed there too, with a choice of its o
 The choice is kept on this computer only: Git and Overleaf never see it, and it follows a rename or move made in Lattice.
 A rename made elsewhere, on Overleaf for instance, returns the file to the project default, and Lattice asks you to choose its engine again.
 Changing a document's engine builds it again, and the PDF made before the change stays hidden until that build has written a new one.
-A project's `latexmkrc` that sets the engine still wins.
-A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with a `latexmkrc` there is no such button.
+A project's allowed `latexmkrc` that sets the engine still wins.
+A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with an allowed `latexmkrc` there is no such button.
 A pdfTeX-only command switches the whole project instead until some document has an engine of its own.
 
 ## The PDF beside your source

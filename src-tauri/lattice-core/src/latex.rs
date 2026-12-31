@@ -5,6 +5,7 @@
 //!   `preamble_format` keeps a pdfLaTeX format of the document's preamble so
 //!   passes skip loading it; `build_steps` times the passes it runs.
 //! - `engine_args` names the engine and the shell escape a latexmk run gets.
+//! - `rc_files` names the rc files it reads.
 //! - `changes` builds the PDF with the changes between two versions marked,
 //!   and review mode's, with the changes since its base.
 //! - `compile_root` picks the document a build compiles: the manifest
@@ -55,6 +56,7 @@ mod pinned;
 mod preamble_format;
 mod prewarm;
 mod rc_failure;
+mod rc_files;
 pub mod scroll_follow;
 mod search_paths;
 mod shown_pdf;
@@ -118,7 +120,7 @@ pub fn main_document_engine(root: &Path) -> Result<String, String> {
     let Some(document) = default_root(&manifest) else { return Ok(manifest.engine) };
     // An rc file may set its own engine over the document's choice, so the
     // choice does not answer for what this builds with.
-    if project::has_latexmkrc(root) {
+    if project::runs_latexmkrc(root) {
         return Ok(manifest.engine);
     }
     Ok(project::read_manifest_for(root, &document.path)?.engine)
@@ -191,14 +193,15 @@ fn default_root_document(manifest: &ProjectManifest) -> Result<&RootDocument, St
     })
 }
 
-/// latexmk for a root document named relative to `root`, which holds the
-/// project's rc file. `-cd` typesets in the document's own folder, as
+/// latexmk for a root document named relative to `run`, which is the project's
+/// folder `project` or a copy of it, holding the rc file. `-cd` typesets in the document's own folder, as
 /// TeXShop and LaTeX Workshop do: its `\input`s resolve from there, and its
 /// PDF lands beside it, with the SyncTeX map, .aux and .log unless the hidden
 /// build folder takes those (`latexmk_into`, `aux_files`). Overleaf typesets in the project folder instead, so a build
 /// also searches that (`search_paths`). From `root` instead, a document in a subfolder left its
 /// fresh PDF at the top while the preview showed whatever stale one sat
-/// beside it. latexmk still reads `root`'s rc file before it changes folder.
+/// beside it. latexmk reads rc files before it changes folder, so `run`'s is
+/// the only project one, never one beside a document in a subfolder.
 ///
 /// That rc file, and the user's own `~/.latexmkrc`, may move the output or
 /// start a previewer, which nothing here can follow: `$out_dir`/`$aux_dir`
@@ -207,20 +210,23 @@ fn default_root_document(manifest: &ProjectManifest) -> Result<&RootDocument, St
 /// edits so the build never ended. Command-line options outrank every rc
 /// file, so `LATEXMK_OVERRIDES` pin those back and leave the rc's other rules
 /// (engines, custom dependencies) in force.
-fn latexmk(root: &Path) -> Command {
-    latexmk_into(root, AuxFiles::Beside, "")
+fn latexmk(project: &Path, run: &Path) -> Command {
+    latexmk_into(project, run, AuxFiles::Beside, "")
 }
 
-/// `latexmk`, with the intermediate files of `document` (relative to `root`)
+/// `latexmk`, with the intermediate files of `document` (relative to `run`)
 /// written where `layout` puts them (`aux_files`). The hidden folder is named
 /// by its full path: `-cd` changes folder before latexmk reads the option.
 /// latexmk hands TeX `-output-directory` and moves the PDF and SyncTeX map
 /// out beside the document after each pass that wrote them.
-fn latexmk_into(root: &Path, layout: AuxFiles, document: &str) -> Command {
+fn latexmk_into(project: &Path, run: &Path, layout: AuxFiles, document: &str) -> Command {
     let mut command = commands::command("latexmk");
-    command.current_dir(root).arg("-cd").args(LATEXMK_OVERRIDES);
+    command.current_dir(run);
+    // Before the overrides, which must outrank what an rc file sets.
+    rc_files::read(&mut command, project, run);
+    command.arg("-cd").args(LATEXMK_OVERRIDES);
     if layout == AuxFiles::Hidden {
-        let folder = aux_files::folder(root, document, layout);
+        let folder = aux_files::folder(run, document, layout);
         #[cfg(windows)]
         let folder = PathBuf::from(crate::host_paths::tex_path(&folder));
         // After `-auxdir=.` in the overrides: the last one wins.

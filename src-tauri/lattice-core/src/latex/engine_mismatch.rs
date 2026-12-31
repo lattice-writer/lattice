@@ -168,7 +168,7 @@ pub(super) fn automatic_switch(root: &Path, result: &BuildResult) -> Option<Engi
     // Once documents have engines of their own, the project's is never
     // changed for one of them without asking.
     if !switchable(&manifest)
-        || project::has_latexmkrc(root)
+        || project::runs_latexmkrc(root)
         || project::uses_document_engines(root)
     {
         return None;

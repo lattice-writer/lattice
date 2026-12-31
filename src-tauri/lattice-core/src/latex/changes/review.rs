@@ -117,7 +117,7 @@ pub fn review_changes_pdf(
         return Err(super::LATEXDIFF_MISSING.to_string());
     }
     let latexdiff = commands::resolve("latexdiff");
-    let run = Runner { exports, export, capture: &build };
+    let run = Runner { project: root, exports, export, capture: &build };
     let versions = Versions { older: &older, newer: &newer, document: &document };
     let built = mark_and_build(&run, &latexdiff, versions, OPTIONS, MARKUP, &manifest)?;
     fs::read(&built.pdf).map_err(|error| error.to_string())

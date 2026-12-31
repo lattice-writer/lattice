@@ -100,6 +100,7 @@ pub(super) fn explained_row(
                 .pl(px(8.))
                 .children(replace)
                 .child(ask_agent(panel, ix, build))
+                .children(super::allow::allow_button(ix, diagnostic, build))
                 .child(div().flex_1())
                 .child(copy),
         )

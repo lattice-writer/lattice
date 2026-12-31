@@ -20,7 +20,7 @@ fn build_errors_are_classified_with_a_fix() {
 
 #[test]
 fn every_latexmk_run_writes_its_log_unwrapped() {
-    let command = latexmk(Path::new("."));
+    let command = latexmk(Path::new("."), Path::new("."));
     let wide = command.get_envs().any(|(name, value)| {
         name == "max_print_line" && value.is_some_and(|value| value == "10000")
     });
@@ -33,6 +33,7 @@ fn asset_only_rc_builds_pdf_and_resolves_references() {
     let root = TempDir::new("latex");
     project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
     root.write(".latexmkrc", "# Asset rules, no engine selection.\n");
+    project::allow_latexmkrc(&root);
     // The repair agent forced PDF output inside a DVI-targeted build.
     // Both citation and label resolution must converge, not just emit a PDF.
     let main = concat!(
@@ -69,7 +70,7 @@ fn rc_pdf_pipeline_takes_priority_over_selected_engine() {
             root.write(".latexmkrc", format!("$pdf_mode = {configured};\n"));
             let output = commands::command("latexmk")
                 .current_dir(&root)
-                .arg("-e")
+                .args(["-r", ".latexmkrc", "-e"])
                 .arg(latexmk_pdf_default(engine))
                 .arg("-e")
                 .arg("print qq(LATTICE_MODE=$pdf_mode\\n); exit 0;")
@@ -100,6 +101,7 @@ fn a_latexmkrc_playwright_failure_reaches_the_build_result_as_a_diagnostic() {
         "system('cat playwright-error.txt >&2; exit 1') == 0\n  or die \"Probe SVG conversion failed\\n\";\n",
     )
     .unwrap();
+    project::allow_latexmkrc(&root);
     let result = build(
         &root,
         false,
@@ -507,20 +509,15 @@ fn trusted_projects_pass_shell_escape_and_untrusted_only_the_restricted_one() {
         ("xelatex", "-pdfxe", "$pdf_mode ||= 5;"),
         ("lualatex", "-pdflua", "$pdf_mode ||= 4;"),
     ] {
-        let root = TempDir::new("shell-escape-args");
         let mut manifest = project::default_manifest("paper");
         manifest.engine = engine.to_string();
 
         manifest.trusted = false;
-        assert_eq!(engine_args(&root, &manifest), vec![flag, "-shell-restricted"]);
+        assert_eq!(engine_args(false, &manifest), vec![flag, "-shell-restricted"]);
+        assert_eq!(engine_args(true, &manifest), vec!["-e", default, "-shell-restricted"]);
         manifest.trusted = true;
-        assert_eq!(engine_args(&root, &manifest), vec![flag, "-shell-escape"]);
-
-        root.write(".latexmkrc", "$pdf_mode = 1;\n");
-        manifest.trusted = false;
-        assert_eq!(engine_args(&root, &manifest), vec!["-e", default, "-shell-restricted"]);
-        manifest.trusted = true;
-        assert_eq!(engine_args(&root, &manifest), vec!["-e", default, "-shell-escape"]);
+        assert_eq!(engine_args(false, &manifest), vec![flag, "-shell-escape"]);
+        assert_eq!(engine_args(true, &manifest), vec!["-e", default, "-shell-escape"]);
     }
 }
 

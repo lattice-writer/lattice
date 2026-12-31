@@ -64,8 +64,11 @@ pub async fn write_project_file(
 ) -> Result<project::EditorWriteResult, String> {
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "the file could be written")?;
-    run_blocking("Project file write", move || {
-        project::apply_editor_transaction(&root, path, content, base_content, expected_content)
+    run_blocking("Project file write", move || match expected_content {
+        // A save from the editor names no expected text; live editing's
+        // writes of a co-author's text do.
+        None => project::apply_writer_save(&root, path, content, base_content),
+        expected => project::apply_editor_transaction(&root, path, content, base_content, expected),
     })
     .await
 }

@@ -25,6 +25,7 @@ mod guard;
 pub(super) mod input_loop;
 mod repair;
 mod review;
+mod runner;
 
 use super::build_log::parse_diagnostics;
 use super::engine_args::set_engine;
@@ -32,12 +33,13 @@ use super::{default_root_document, latexmk};
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
-use guard::{Limits, Ran, Stop, BUILD_LIMITS, LATEXDIFF_LIMITS};
+use guard::{BUILD_LIMITS, LATEXDIFF_LIMITS};
 pub use review::review_changes_pdf;
+use runner::Runner;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 /// How the changes are drawn, chosen in the export sheet.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -130,7 +132,7 @@ pub fn export_changes_pdf(
     if !commands::available("latexdiff") {
         return Err(LATEXDIFF_MISSING.to_string());
     }
-    let run = Runner { exports, export, capture: &scratch.0 };
+    let run = Runner { project: root, exports, export, capture: &scratch.0 };
     let versions = Versions { older: &older, newer: &newer, document: &document };
     let markup = markup_definitions(options);
     let built = mark_and_build(&run, &latexdiff, versions, options, &markup, &manifest)?;
@@ -359,9 +361,10 @@ fn build_marked(
     run: &Runner, newer: &Path, marked: &str, manifest: &ProjectManifest,
 ) -> Result<Result<PathBuf, Option<Diagnostic>>, Failed> {
     discard_unfinished(newer, marked);
-    let mut command = latexmk(newer);
+    let mut command = latexmk(run.project, newer);
     super::search_paths::search_project_folder(&mut command, marked);
-    set_engine(&mut command, newer, manifest)
+    let rc = project::approved_latexmkrc(run.project, newer).is_some();
+    set_engine(&mut command, rc, manifest)
         .args(["-interaction=nonstopmode", "-file-line-error", "-halt-on-error"])
         .arg(marked);
     let output = run.output(command, BUILD_LIMITS, "latexmk").map_err(|failed| match failed {
@@ -378,37 +381,6 @@ fn build_marked(
     }
     let log = commands::combined_output(&output);
     Ok(Err(parse_diagnostics(&log).into_iter().find(|diagnostic| diagnostic.level == "error")))
-}
-
-/// One export's children, run under its limits and stopped with it.
-struct Runner<'a> {
-    exports: &'a ChangesExports,
-    export: u64,
-    capture: &'a Path,
-}
-
-impl Runner<'_> {
-    /// The child's output once it exits; a child that could not start is an
-    /// `Attempt` with the OS error, one that was stopped ends the export.
-    fn output(&self, command: Command, limits: Limits, tool: &str) -> Result<Output, Failed> {
-        match self.exports.run(self.export, command, limits, self.capture, tool) {
-            Ok(Ran::Finished(output)) => Ok(output),
-            Ok(Ran::Stopped(stop)) => Err(Failed::Export(stopped(tool, stop))),
-            Err(error) => Err(Failed::Attempt(error.to_string())),
-        }
-    }
-}
-
-/// What the writer reads when `tool` was stopped, and what to try next.
-fn stopped(tool: &str, stop: Stop) -> String {
-    let gigabytes = |bytes: u64| format!("{:.1}", bytes as f64 / (1024.0 * 1024.0 * 1024.0));
-    match (tool, stop) {
-        (_, Stop::Cancelled) => CANCELLED.to_string(),
-        ("latexdiff", Stop::TimedOut(time)) => format!("latexdiff was stopped after {} minutes without finishing. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.", time.as_secs() / 60),
-        ("latexdiff", Stop::OutOfMemory(bytes)) => format!("latexdiff was stopped when it used {} GB of memory. Compare two versions closer together, or move a very large generated file (a data table, a long listing) out of an \\input, then export again.", gigabytes(bytes)),
-        (_, Stop::TimedOut(time)) => format!("The PDF with changes marked was stopped after {} minutes without finishing its build. Build the paper itself to check that it finishes, then export again.", time.as_secs() / 60),
-        (_, Stop::OutOfMemory(bytes)) => format!("The PDF with changes marked was stopped when its build used {} GB of memory. Build the paper itself to check that it finishes, then export again.", gigabytes(bytes)),
-    }
 }
 
 /// A private folder for one export, removed when it ends.
@@ -578,7 +550,12 @@ mod tests {
         git::write_version(&root, None, &newer).unwrap();
         let latexdiff = commands::resolve("latexdiff");
         let (exports, capture) = (ChangesExports::default(), TempDir::new("changes-capture"));
-        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
+        let run = Runner {
+            project: &newer,
+            exports: &exports,
+            export: exports.begin(),
+            capture: &capture,
+        };
         let Ok(tex) =
             latexdiff_output(&run, &latexdiff, &older, &newer, "main.tex", OPTIONS, false)
         else {
@@ -630,7 +607,12 @@ mod tests {
         newer.write("main.tex", paper(&"这是新增的很长内容，".repeat(8)));
         let latexdiff = commands::resolve("latexdiff");
         let (exports, capture) = (ChangesExports::default(), TempDir::new("changes-cjk-capture"));
-        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
+        let run = Runner {
+            project: &newer,
+            exports: &exports,
+            export: exports.begin(),
+            capture: &capture,
+        };
         let Ok(tex) =
             latexdiff_output(&run, &latexdiff, &older, &newer, "main.tex", OPTIONS, false)
         else {
@@ -661,7 +643,12 @@ mod tests {
         );
         let (exports, capture) =
             (ChangesExports::default(), TempDir::new("changes-repair-capture"));
-        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
+        let run = Runner {
+            project: &newer,
+            exports: &exports,
+            export: exports.begin(),
+            capture: &capture,
+        };
         let versions = Versions { older: &newer, newer: &newer, document: "main.tex" };
         let manifest = project::default_manifest("paper");
         let Ok((pdf, unmarked)) = build_repairing(&run, versions, tex, &manifest) else {
@@ -720,7 +707,7 @@ mod tests {
             let export = exports.begin();
             let (exports, capture, newer, manifest) = (&exports, &capture, &newer, &manifest);
             let stopped = scope.spawn(move || {
-                let run = Runner { exports, export, capture };
+                let run = Runner { project: newer, exports, export, capture };
                 matches!(
                     build_marked(&run, newer, "main-changes.tex", manifest),
                     Err(Failed::Export(reason)) if reason == CANCELLED
@@ -737,7 +724,12 @@ mod tests {
         assert!(!fs::read(&aux).unwrap().ends_with(b"\n"), "the .aux was not cut mid-line");
 
         newer.write("main-changes.tex", paper("The next edit."));
-        let run = Runner { exports: &exports, export: exports.begin(), capture: &capture };
+        let run = Runner {
+            project: &newer,
+            exports: &exports,
+            export: exports.begin(),
+            capture: &capture,
+        };
         match build_marked(&run, &newer, "main-changes.tex", &manifest) {
             Ok(Ok(pdf)) => {
                 assert!(fs::read(&pdf).unwrap().starts_with(b"%PDF-"));

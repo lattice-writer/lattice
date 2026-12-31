@@ -58,6 +58,12 @@ impl Shell {
         }
     }
 
+    /// Retract every question about what the project may run.
+    pub(super) fn drop_permission_questions(&mut self, cx: &mut App) {
+        self.drop_shell_escape_question(cx);
+        self.drop_latexmkrc_question(cx);
+    }
+
     pub(super) fn ask_shell_escape(
         &mut self,
         root: PathBuf,
@@ -82,14 +88,7 @@ impl Shell {
                 answer(&shell, &root, &project_id, allow, Some(window), cx)
             })
         };
-        let allow = choice(
-            if cfg!(target_os = "macos") {
-                t!("Allow on this Mac")
-            } else {
-                t!("Allow on this computer")
-            },
-            true,
-        );
+        let allow = choice(super::build_permissions::allow_label(), true);
         let keep = choice(t!("Keep off"), false);
         let window = window.window_handle().window_id();
         let key = format!("{}{}", question_prefix(&root), window.as_u64());

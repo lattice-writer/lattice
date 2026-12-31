@@ -26,7 +26,7 @@ pub(super) fn file() -> PathBuf {
     })
 }
 
-fn use_file(path: PathBuf) {
+pub(crate) fn use_file(path: PathBuf) {
     OWN_FILE.with(|own| *own.borrow_mut() = Some(path));
 }
 
@@ -67,13 +67,13 @@ fn switch_to(root: &Path, trusted: bool) {
 }
 
 /// A scratch project with no answers yet.
-fn scene(label: &str) -> Fixture {
+pub(crate) fn scene(label: &str) -> Fixture {
     let fixture = Fixture::project(label);
     use_file(fixture.parent.join("support").join(ANSWERS));
     fixture
 }
 
-fn copy(from: &Path, to: &Path) {
+pub(crate) fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to.join(".research")).unwrap();
     fs::copy(from.join(".research/project.json"), to.join(".research/project.json")).unwrap();
 }
@@ -138,7 +138,7 @@ impl Rules {
     }
 }
 
-fn set_project_id(root: &Path, id: &str) {
+pub(crate) fn set_project_id(root: &Path, id: &str) {
     let mut manifest = read_manifest_as_written(root).unwrap();
     manifest.project_id = id.to_string();
     fs::write(root.join(".research/project.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();

@@ -985,6 +985,10 @@ msgstr "{name} 已被停用：{reason}"
 msgid "{name}, licensed {license}"
 msgstr "{name}，许可证为 {license}"
 
+#: src/app/latexmkrc-question.ts
+msgid "{name}’s {file} was not run"
+msgstr "{name} 的 {file} 没有运行"
+
 #: src/papers/paper-identity.ts
 msgid "{names} +{more}"
 msgstr "{names} 及另 {more} 人"
@@ -2378,7 +2382,9 @@ msgstr "允许并更新"
 msgid "Allow external commands"
 msgstr "外部程序"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
+#: src/build/compile-diagnostics-panel.tsx
 msgid "Allow on this computer"
 msgstr "在这台电脑上允许"
 
@@ -3400,6 +3406,7 @@ msgstr "编译，再修好一个错误"
 msgid "Building…"
 msgstr "正在编译…"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
@@ -5541,6 +5548,7 @@ msgstr "项目没保存成功"
 msgid "Could not save the report on this device. Keep this window open to retain the results."
 msgstr "报告没能保存，请别关窗口以保留结果"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 msgid "Could not save the setting"
 msgstr "设置没保存成功"
@@ -9142,6 +9150,10 @@ msgstr "“{word}” 是否拼错了？"
 msgid "Issue number"
 msgstr "期号"
 
+#: src/app/latexmkrc-question.ts
+msgid "It can run any program on this computer. Allow it only if you trust where the project came from."
+msgstr "它可以在这台电脑上运行任何程序。只有信任这个项目的来源时才允许。"
+
 #: src/plugins/plugin-details.tsx
 msgid "It can’t read other files, use your API keys or environment, or write files without asking you."
 msgstr "它不能读取其他文件，不能使用你的 API 密钥或环境变量，也不能未经你同意写入文件。"
@@ -9333,6 +9345,7 @@ msgstr "保留我的"
 msgid "Keep my fields"
 msgstr "用我填的"
 
+#: src/app/latexmkrc-question.ts
 #: src/app/shell-escape-question.ts
 msgid "Keep off"
 msgstr "保持关闭"
@@ -18482,6 +18495,10 @@ msgstr "项目已变化，请重新检查引用"
 #: src/build/build-log-messages.ts
 msgid "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
 msgstr "该项目的 .latexmkrc 会运行 Playwright，但尚未下载此 Playwright 版本所需的 Chromium，因此 latexmk 在运行 LaTeX 之前就已停止。请在终端中运行 `{command}`，然后重新编译。"
+
+#: src/build/build-log-messages.ts
+msgid "The project's {file} did not run, because it can run any program on this computer."
+msgstr "项目的 {file} 没有运行，因为它可以在这台电脑上运行任何程序。"
 
 #: src/build/build-log-messages.ts
 msgid "The project's latexmkrc may override the choice; check its engine setting."

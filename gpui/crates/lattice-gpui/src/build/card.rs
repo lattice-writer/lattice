@@ -38,9 +38,11 @@ use super::{
 use crate::build_panel::{BuildAction, BuildPanel, LastBuild, OutputTab};
 use crate::shell::document_engine::engine_name;
 
+mod allow;
 mod explained;
 mod log;
 mod repair;
+use allow::allow_button;
 use explained::explained_row;
 use log::{log_lines, log_view};
 
@@ -807,6 +809,7 @@ fn row(
         .children(install)
         .children(engines)
         .children(switch)
+        .children(allow_button(ix, diagnostic, build))
         .children(update)
         .children(undo)
         .child(copy)

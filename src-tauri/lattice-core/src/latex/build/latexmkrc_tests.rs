@@ -9,7 +9,7 @@ const HELLO: &str = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{
 
 #[test]
 fn every_latexmk_run_overrides_the_rc_output_and_previewer() {
-    let command = latexmk(Path::new("."));
+    let command = latexmk(Path::new("."), Path::new("."));
     let args: Vec<_> = command.get_args().filter_map(|arg| arg.to_str()).collect();
     for option in ["-outdir=.", "-auxdir=.", "-pv-", "-pvc-"] {
         assert!(args.contains(&option), "{option} missing from {args:?}");
@@ -24,6 +24,7 @@ fn a_project_rc_out_dir_still_builds_the_pdf_beside_the_document() {
     let root = TempDir::new("latexmkrc-project");
     project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
     root.write(".latexmkrc", "$out_dir = 'build';\n$aux_dir = 'build';\n");
+    project::allow_latexmkrc(&root);
     root.write("main.tex", HELLO);
     let result = run_latexmk(
         &root,
@@ -56,7 +57,11 @@ fn a_users_rc_cannot_move_the_pdf_or_keep_the_build_running() {
         home.write(".latexmkrc", rc);
         let root = TempDir::new("latexmkrc-global");
         root.write("main.tex", HELLO);
-        let mut command = latexmk(&root);
+        // Where `rc_files` looks for the user's rc, and where latexmk does.
+        crate::latex::rc_files::tests::use_home(&home);
+        let mut command = latexmk(&root, &root);
+        let args: Vec<_> = command.get_args().collect();
+        assert!(args.contains(&home.join(".latexmkrc").as_os_str()), "{args:?}");
         command
             .env("HOME", &*home)
             .args(["-interaction=nonstopmode", "-synctex=1", "-pdf", "main.tex"])

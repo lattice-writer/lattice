@@ -3,6 +3,7 @@
 //! - [`create`] — new projects from venue templates and the tutorial.
 //! - [`manifest`] — opening a folder, `.research/project.json`, root documents,
 //!   and compile roots.
+//! - `rc_consent` — whose latexmkrc may run on this computer.
 //! - [`shell_escape`] — which projects may run programs from a build, kept on
 //!   this computer.
 //! - [`document_engine`] — the engine chosen for one main document, kept on
@@ -72,6 +73,7 @@ mod open_errors;
 mod open_target;
 mod paths;
 mod pdf_copy;
+mod rc_consent;
 mod references;
 mod review_mode;
 mod search;
@@ -184,6 +186,10 @@ pub use open_target::{
 pub use paths::safe_path;
 pub(crate) use paths::{creation_path, stays_inside};
 pub use pdf_copy::save_asset_copy;
+#[cfg(test)]
+pub(crate) use rc_consent::allow_latexmkrc;
+pub use rc_consent::{answer_latexmkrc, apply_writer_save, runs_latexmkrc};
+pub(crate) use rc_consent::{approved_latexmkrc, latexmkrc_refusal};
 pub use references::references;
 pub use references::ReferenceIndex;
 pub use review_mode::{

@@ -203,6 +203,9 @@ pub struct EditorPanel {
     overleaf_caret: (u32, u32),
     /// Live editing is putting Overleaf's text in: not typing.
     overleaf_applying: bool,
+    /// The buffer holds text Overleaf put there that no save has written
+    /// yet: that save is not the writer's own typing (`save.rs`).
+    outside_text: bool,
     /// Where the file stands with Overleaf, for the save slot.
     overleaf_save: Option<crate::overleaf::bridge::OverleafSaveState>,
     /// When the linked project last synced (RFC 3339), for the save slot's
@@ -504,6 +507,7 @@ impl EditorPanel {
             selected: 0..0,
             overleaf_caret: (0, 0),
             overleaf_applying: false,
+            outside_text: false,
             overleaf_save: None,
             overleaf_last_sync: None,
             overleaf_review: Default::default(),

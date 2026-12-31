@@ -15,7 +15,13 @@ pub(super) fn rc_file_failure(log: &str) -> Option<Diagnostic> {
     .unwrap();
     let capture = rc_error.captures(log)?;
     Some(playwright_browser_missing(log).unwrap_or_else(|| {
-        let file = capture[1].trim_start_matches("./");
+        // An allowed rc file is read from its copy (`project::rc_consent`),
+        // whose path means nothing to the reader.
+        let read = &capture[1];
+        let file = match read.rsplit_once(['/', '\\']) {
+            Some((folder, name)) if folder.contains("latexmkrc-approved") => name,
+            _ => read.trim_start_matches("./"),
+        };
         let reason = crate::util::collapse_whitespace(&capture[2]);
         let reason = reason.trim_end_matches('.');
         let message = if reason.is_empty() {

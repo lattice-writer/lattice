@@ -52,7 +52,7 @@ fn is_candidate(
     !force
         && !manifest.trusted
         && manifest.engine == "pdf"
-        && !project::has_latexmkrc(root)
+        && !project::runs_latexmkrc(root)
         && Path::new(document_path).components().count() == 1
         && ARTIFACTS
             .split_whitespace()
@@ -237,6 +237,10 @@ mod tests {
         assert!(!candidate(&manifest, false));
         fs::remove_file(aux).unwrap();
         root.write("latexmkrc", "$pdf_mode = 1;");
+        // Left out of the build, it changes nothing.
+        project::write_manifest(&root, &manifest).unwrap();
+        assert!(candidate(&manifest, false));
+        project::allow_latexmkrc(&root);
         assert!(!candidate(&manifest, false));
     }
 }

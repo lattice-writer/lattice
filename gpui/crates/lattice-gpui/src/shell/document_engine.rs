@@ -145,7 +145,7 @@ impl Shell {
         self.engine_kept(&document, change, window, cx);
         // With an rc file the choice is kept, and what builds is the file's say.
         let title = match &engine {
-            _ if project::has_latexmkrc(&root) => t!(
+            _ if project::runs_latexmkrc(&root) => t!(
                 "Saved for {document}. The project's latexmkrc may override it.",
                 document = document
             ),

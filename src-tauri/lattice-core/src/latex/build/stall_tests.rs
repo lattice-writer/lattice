@@ -88,7 +88,7 @@ fn real_tex_pages_on_one_line_each_count_as_progress() {
             page.repeat(20)
         ),
     );
-    let mut command = super::super::latexmk(&root);
+    let mut command = super::super::latexmk(&root, &root);
     command.args(["-pdf", "-interaction=nonstopmode", "-file-line-error", "-g", "main.tex"]);
     let mut child = command.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let mut reader = BufReader::new(child.stdout.take().unwrap());

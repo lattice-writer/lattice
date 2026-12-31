@@ -97,6 +97,8 @@ pub enum BuildAction {
     /// Unlock anyway: the editors are writable again though the repair has
     /// not stopped.
     UnlockRepair,
+    /// Allow what the diagnostic at this place says the build was refused.
+    Allow(usize),
     /// The repair's thread, in the Agent.
     ViewRepair,
 }

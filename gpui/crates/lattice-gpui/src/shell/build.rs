@@ -500,6 +500,7 @@ impl Shell {
                     && !cancelled
                     && (result.success || result.unchanged || rewritten);
                 self.show_build_marks(&result, &sources, cx);
+                self.ask_latexmkrc(&result.diagnostics, window, cx);
                 self.build_panel.update(cx, |panel, cx| {
                     // The last build, taken on entry, ran nothing now: the
                     // Build button shows it without a build's flourish.

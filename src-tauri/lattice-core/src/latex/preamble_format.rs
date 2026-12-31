@@ -141,7 +141,7 @@ impl Record {
 fn eligible(root: &Path, manifest: &ProjectManifest, document_path: &str) -> bool {
     project::latexmk_engine_arg(&manifest.engine) == "-pdf"
         && !manifest.trusted
-        && !project::has_latexmkrc(root)
+        && !project::runs_latexmkrc(root)
         && Path::new(document_path).components().count() == 1
 }
 
@@ -515,6 +515,10 @@ mod tests {
         let trusted = ProjectManifest { trusted: true, ..manifest.clone() };
         assert!(!eligible(&root, &trusted, "main.tex"));
         root.write(".latexmkrc", "$pdf_mode = 1;\n");
+        // Left out of the build, it changes nothing.
+        project::write_manifest(&root, &manifest).unwrap();
+        assert!(eligible(&root, &manifest, "main.tex"));
+        project::allow_latexmkrc(&root);
         assert!(!eligible(&root, &manifest, "main.tex"));
     }
 

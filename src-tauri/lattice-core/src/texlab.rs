@@ -232,6 +232,7 @@ impl Session {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        rc_block::apply(&mut command)?;
         let mut child = commands::spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start TexLab: {error}"))?;
         let stdin = child.stdin.take().ok_or_else(|| "Could not open TexLab stdin.".to_string())?;
@@ -590,5 +591,6 @@ pub struct TexlabLocation {
     pub column: u32,
 }
 
+mod rc_block;
 #[cfg(test)]
 mod tests;
