@@ -200,7 +200,7 @@ impl Permission {
         };
         Some(Self {
             project: project.clone(),
-            document: document.to_string(),
+            document: document.get(..0).unwrap_or_default().to_string(),
             version,
         })
     }
