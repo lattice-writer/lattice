@@ -91,6 +91,28 @@ describe("an indented list at the start of a file", () => {
     expect(semanticKey(open(saved.text).doc.children)).toBe(semanticKey(next.children));
   });
 
+  // Bounded check: the indent typed in a source block stays when the edit leaves a plain list (R-ELIG-5).
+  const table = "| a    | b |\n| ---- | - |\n| 1    | 2 |\n\n";
+  const plainCases = [" ", "  ", "   "].flatMap((indent) => ["-", "1."].flatMap(
+    (marker) => ["", table].map((above) => ({ indent: indent.length, marker, above })),
+  ));
+
+  it.each(plainCases)("keeps siblings when a source list becomes a plain one: indent $indent, marker $marker, after $above", ({ indent, marker, above }) => {
+    const lead = " ".repeat(indent);
+    const underline = `\n${lead}${" ".repeat(marker.length + 1)}---`;
+    const { doc, baseline } = open(`${above}${lead}${marker} Title${underline}\n${lead}${marker} b\n`);
+    let from = -1;
+    doc.descendants((node, pos) => {
+      if (from < 0 && node.isText && node.text!.includes(underline)) from = pos + node.text!.indexOf(underline);
+      return from < 0;
+    });
+    const next = doc.replace(from, from + underline.length, Slice.empty);
+    const expected = `${above}${lead}${marker} Title\n${lead}${marker} b\n`;
+    const saved = serializeMarkdown(next, baseline);
+    expect(saved.text).toBe(expected);
+    expect(serializeMarkdown(next, saved.baseline).text).toBe(expected);
+  });
+
   // Bounded check: every indent CommonMark allows before a list, with each kind of thing an item can hold.
   const holds = { nothing: [], "a nested item": ["- b"], "a second paragraph": ["", "b"], "a code block": ["```", "b", "```"] };
   const cases = ["", " ", "  ", "   "].flatMap((indent) => ["-", "1."].flatMap((marker) => Object.entries(holds).flatMap(
