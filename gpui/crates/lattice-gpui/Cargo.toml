@@ -156,7 +156,7 @@ objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSLo
 # GPUI's macOS platform already uses, so it adds no crate.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSSpellChecker"] }
 # The internet's reachability, for the live channel to join again when the
-# network comes back (`overleaf/network.rs`); the versions reqwest already
+# network comes back (`overleaf/network.rs`); the versions lattice-core already
 # brings in, so they add no crate.
 core-foundation = "0.9"
 system-configuration = "0.7"

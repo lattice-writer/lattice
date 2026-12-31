@@ -57,8 +57,8 @@ fn system_proxy() -> reqwest::Proxy {
 pub(crate) fn proxies_for(url: &str) -> Matcher {
     #[cfg(target_os = "macos")]
     return match macos_proxy::route(url) {
-        Some(proxy) => Matcher::builder().all(proxy).build(),
-        None => Matcher::builder().build(),
+        Some(proxy) => Matcher::builder().all(proxy).build_lossy(),
+        None => Matcher::builder().build_lossy(),
     };
     #[cfg(not(target_os = "macos"))]
     {

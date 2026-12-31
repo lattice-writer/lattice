@@ -105,7 +105,7 @@ pub(super) fn route_with(
     let uri: Uri = url.parse().ok()?;
     // hyper-util reads the values, so they mean what they mean to reqwest.
     let takes = |proxy: &str, no: &str| {
-        Matcher::builder().all(proxy).no(no).build().intercept(&uri).is_some()
+        Matcher::builder().all(proxy).no(no).build_lossy().intercept(&uri).is_some()
     };
     if !takes("http://any.invalid", &environment.no) {
         return None;

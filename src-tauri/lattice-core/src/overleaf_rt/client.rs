@@ -386,7 +386,7 @@ impl RealtimeClient {
         let origin = normalize_origin(&config.host).unwrap_or_default();
         let proxies = rt::spawn_blocking(move || crate::http::proxies_for(&origin))
             .await
-            .unwrap_or_else(|_| Matcher::builder().build());
+            .unwrap_or_else(|_| Matcher::builder().build_lossy());
         Self::connect_with(config, proxies, on_event).await
     }
 

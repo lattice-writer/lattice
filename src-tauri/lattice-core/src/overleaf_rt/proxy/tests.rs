@@ -61,7 +61,7 @@ fn join(host: &str, proxies: Matcher) {
 fn the_live_channel_joins_through_a_connect_tunnel() {
     let (host, _state) = start_mock(false);
     let (proxy, seen) = fake_proxy(None);
-    join(&host, Matcher::builder().all(format!("http://{proxy}")).build());
+    join(&host, Matcher::builder().all(format!("http://{proxy}")).build_lossy());
 
     let heads = lock(&seen);
     let authority = host.trim_start_matches("http://");
@@ -72,8 +72,8 @@ fn the_live_channel_joins_through_a_connect_tunnel() {
 #[test]
 fn an_excluded_host_and_no_proxy_at_all_are_dialed_directly() {
     let (proxy, seen) = fake_proxy(None);
-    let excluded = Matcher::builder().all(format!("http://{proxy}")).no("127.0.0.1").build();
-    for proxies in [excluded, Matcher::builder().build()] {
+    let excluded = Matcher::builder().all(format!("http://{proxy}")).no("127.0.0.1").build_lossy();
+    for proxies in [excluded, Matcher::builder().build_lossy()] {
         let (host, _state) = start_mock(false);
         join(&host, proxies);
     }
@@ -83,7 +83,7 @@ fn an_excluded_host_and_no_proxy_at_all_are_dialed_directly() {
 #[test]
 fn a_refused_tunnel_names_the_answer_and_not_the_password() {
     let (proxy, seen) = fake_proxy(Some("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n"));
-    let proxies = Matcher::builder().https(format!("http://writer:s3cret@{proxy}")).build();
+    let proxies = Matcher::builder().https(format!("http://writer:s3cret@{proxy}")).build_lossy();
     let tls = system_tls_config().expect("the system's certificates");
 
     let error = rt::block_on(dial("https://www.overleaf.com", &proxies, &tls))
