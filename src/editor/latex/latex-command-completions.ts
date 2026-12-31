@@ -17,7 +17,7 @@ import type { EditorView } from "@codemirror/view";
 import { i18n } from "../../i18n";
 import { hoverAnchor } from "../hover-anchor";
 import { beginEnvironmentClose } from "./latex-environments";
-import { shouldInsertCommandBraces } from "./latex-symbols";
+import { COMMAND_WORD, shouldInsertCommandBraces } from "./latex-symbols";
 import { mathRegionInDocument } from "./math-region";
 import { VOCABULARY_COMMANDS, VOCABULARY_ENVIRONMENTS, type VocabularyEntry } from "./latex-vocabulary";
 
@@ -218,7 +218,7 @@ export function latexCommandCompletions(context: CompletionContext): CompletionR
           : PACKAGE_OPTIONS;
     return { from: word.from, options: choices, validFor: /^[^{},\s]*$/ };
   }
-  const word = context.matchBefore(/\\[A-Za-z@]*/);
+  const word = context.matchBefore(COMMAND_WORD);
   if (!word || (word.from === word.to && !context.explicit)) return null;
   const inMath = mathRegionInDocument(context.state.doc, context.pos) !== null;
   return { from: word.from, options: inMath ? currentOptions().math : currentOptions().text, validFor: /^\\[A-Za-z@]*$/ };

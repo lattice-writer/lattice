@@ -90,8 +90,11 @@ async function quietly<T>(answer: () => Promise<T | null>): Promise<T | null> {
 
 export function texlabCompletionSource(getPath: () => string) {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
-    const word = context.matchBefore(/\\?[A-Za-z@*]*/);
-    if (!word || (word.from === word.to && !context.explicit)) return null;
+    // The second backslash of a `\\` line break starts no word, and neither does the star after it.
+    const word = context.matchBefore(/(?:(?<=(?<!\\)(?:\\\\)*)\\)?[A-Za-z@*]*/);
+    if (!word) return null;
+    const starredBreak = /^\*+$/.test(word.text) && context.state.sliceDoc(Math.max(0, word.from - 2), word.from) === "\\\\";
+    if ((word.from === word.to || starredBreak) && !context.explicit) return null;
     const position = texlabPosition(getPath(), context.state, context.pos);
     if (!position) return null;
     return quietly(async () => {

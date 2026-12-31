@@ -29,6 +29,14 @@ describe("texlabCompletionSource", () => {
     invokeMock.mockResolvedValue([{ label: "\\section" }]);
   });
 
+  it("does not ask at the second backslash of a line break or its star", async () => {
+    for (const doc of ["a \\\\", "a \\\\*"]) {
+      const state = EditorState.create({ doc });
+      expect(await texlabCompletionSource(() => "break.tex")(new CompletionContext(state, doc.length, false)), doc).toBeNull();
+    }
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
   it("sends the text once per revision, then only the position", async () => {
     const state = EditorState.create({ doc: "Intro \\sec" });
     await complete(state);

@@ -7,6 +7,12 @@ import {
   LABEL, findPathCandidate, foldCase, normalizeProjectPath, rootFolder, type DefinitionTarget, type ReferenceInfo, type SymbolTarget,
 } from "./latex-text";
 
+/**
+ * A command name being typed. Its backslash follows an even run of backslashes:
+ * in an odd one it closes a `\\` line break, which is not the start of a command.
+ */
+export const COMMAND_WORD = /(?<=(?<!\\)(?:\\\\)*)\\[A-Za-z@]*/;
+
 /* eslint-disable lingui/no-unlocalized-strings -- regular-expression alternations of LaTeX command names */
 const CITATION_COMMANDS = "cite|citep|citet|citealp|citealt|citeauthor|parencite|textcite|autocite|footcite";
 const REFERENCE_COMMANDS = "ref|eqref|pageref|autoref|cref|Cref";

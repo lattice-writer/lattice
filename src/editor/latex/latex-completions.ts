@@ -3,7 +3,7 @@ import { completionStatus, startCompletion, type Completion, type CompletionCont
 import type { EditorState, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { LatexEditorLiveData } from "./latex-editor";
-import { citationCompletionRange, compoundCompletionRange, includeCompletionRange, markCompletionRange, referenceCompletionRange } from "./latex-symbols";
+import { COMMAND_WORD, citationCompletionRange, compoundCompletionRange, includeCompletionRange, markCompletionRange, referenceCompletionRange } from "./latex-symbols";
 import { referenceKindLabel } from "./latex-text";
 import { compoundEntries, compoundKeysIn } from "./compound-keys";
 import { readCompoundProject } from "./compound-project";
@@ -172,7 +172,7 @@ export function includeCompletions(live: () => LatexEditorLiveData) {
 
 export function macroCompletions(live: () => LatexEditorLiveData) {
   return (context: CompletionContext): CompletionResult | null => {
-    const word = context.matchBefore(/\\[A-Za-z@]*/);
+    const word = context.matchBefore(COMMAND_WORD);
     if (!word || (word.from === word.to && !context.explicit)) return null;
     const query = word.text.toLocaleLowerCase();
     const options: Completion[] = live().localMacros

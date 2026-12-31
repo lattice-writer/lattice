@@ -67,6 +67,36 @@ impl Run {
             );
         }
 
+        // `\\` is a line break: the first backslash opens the menu and the
+        // second closes it, so Enter breaks the line.
+        let breaks = [r"a \\", r"\\[2pt]", r"\\*"];
+        let mut open_after = Vec::new();
+        for typed in breaks {
+            self.press(cx, '\n', false).await?;
+            self.type_text(cx, typed).await?;
+            self.real_time(cx, Duration::from_millis(400), "a menu would have opened")
+                .await;
+            let editor = cx.update(|cx| panel.read(cx).editor().clone());
+            if cx.update(|cx| editor.read(cx).has_visible_completions_menu()) {
+                open_after.push(typed);
+            }
+        }
+        self.press(cx, '\n', false).await?;
+        self.flushed(cx).await;
+        let text = self.editor_text(cx, &panel);
+        steps.check(
+            "typing a \\\\ line break, with a length or a star, leaves no completion menu open, and Enter breaks the line",
+            open_after.is_empty() && text.contains("\\\\*\n"),
+            json!({ "menu_open_after": open_after, "text": text }),
+        );
+        let command_menu = self.typed_menu_until(cx, &panel, r"\\\sec", None).await?;
+        steps.check(
+            "a command typed right after a line break completes",
+            command_menu.iter().any(|label| label == "\\section"),
+            json!({ "menu": command_menu }),
+        );
+        self.press(cx, '\u{1b}', false).await?;
+
         // Put the buffer back so closing asks nothing, then clear up.
         self.with_window(cx, {
             let panel = panel.clone();

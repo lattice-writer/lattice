@@ -162,7 +162,9 @@ impl CompletionSource for CommandSource {
             let next = query.text.chars_at(query.offset).next();
             return Self::argument(before, query.offset, next);
         }
-        let word = COMMAND_WORD.find(before)?;
+        let word = COMMAND_WORD
+            .find(before)
+            .filter(|word| syntax::starts_command(before, word.start()))?;
         let typed = word.as_str();
         let from = query.before_start() + word.start();
         // Maths is decided in the caret's paragraph; 2,000 bytes each way

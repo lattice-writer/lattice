@@ -16,7 +16,7 @@ use gpui::App;
 use lattice_i18n::t;
 use regex::Regex;
 
-use super::definition::graphics_roots;
+use super::{definition::graphics_roots, syntax};
 use crate::completion::{
     CompletionItem, CompletionKind, CompletionList, CompletionQuery, CompletionSource,
 };
@@ -219,7 +219,10 @@ pub fn macro_items(
 
 impl CompletionSource for MacroSource {
     fn complete(&self, query: &CompletionQuery, _: &App) -> Option<CompletionList> {
-        let word = MACRO_WORD.find(query.before)?.as_str();
+        let word = MACRO_WORD
+            .find(query.before)
+            .filter(|word| syntax::starts_command(query.before, word.start()))?
+            .as_str();
         let text = query.text.text();
         let items = macro_items(
             local_macros([text.as_str()]),

@@ -38,6 +38,16 @@ describe("built-in LaTeX completion", () => {
     expect(complete("plain |").result).toBeNull();
   });
 
+  it("starts no command at the second backslash of a line break", () => {
+    for (const source of ["a \\\\|", "\\\\\\\\|", "a \\\\[2pt]|", "a \\\\*|", "a \\\\sec|"]) {
+      expect(complete(source).result, source).toBeNull();
+    }
+    for (const source of ["a \\\\\\|", "a \\\\\\sec|", "\\\\[2pt]\\sec|"]) {
+      expect(labels(source), source).toContain("\\section");
+    }
+    expect(complete("a \\\\\\sec|").result?.from).toBe("a \\\\".length);
+  });
+
   it("places the caret in the first argument of a command template", () => {
     expect(accept("\\sec|", "\\section")).toBe("\\section{|}");
     expect(accept("$\\fra|$", "\\frac")).toBe("$\\frac{|}{}$");

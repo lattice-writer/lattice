@@ -35,7 +35,7 @@ use language::BufferSnapshot;
 use lattice_core::texlab::{DocumentAt, TexlabCompletionItem};
 use regex::Regex;
 
-use super::{completions::match_rank, diagnostics::TexlabDiagnostics};
+use super::{completions::match_rank, diagnostics::TexlabDiagnostics, syntax::starts_command};
 use crate::completion::{
     CompletionItem, CompletionKind, CompletionList, CompletionQuery, CompletionSource,
 };
@@ -50,10 +50,18 @@ static WORD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\\?[A-Za-z@*]*$").expect("the word pattern compiles"));
 
 /// Where the word before the caret starts in `before`, when there is one.
+/// The second backslash of a `\\` line break starts no word, and neither does
+/// the star after it.
 pub fn word_start(before: &str) -> Option<usize> {
-    WORD.find(before)
-        .filter(|word| !word.is_empty())
-        .map(|word| word.start())
+    let word = WORD.find(before)?;
+    let mut start = word.start();
+    if word.as_str().starts_with('\\') && !starts_command(before, start) {
+        start += 1;
+        if before[start..].trim_start_matches('*').is_empty() {
+            return None;
+        }
+    }
+    (start < before.len()).then_some(start)
 }
 
 /// TexLab's `items` for the typed `word`, as the menu lists them: matched
@@ -283,6 +291,10 @@ mod tests {
         assert_eq!(word_start("see sec"), Some(4));
         assert_eq!(word_start("see "), None);
         assert_eq!(word_start("{"), None);
+        assert_eq!(word_start(r"a \\"), None);
+        assert_eq!(word_start(r"a \\*"), None);
+        assert_eq!(word_start(r"a \\\"), Some(4));
+        assert_eq!(word_start(r"a \\sec"), Some(4));
     }
 
     /// What CodeMirror makes of the source's answer: options matched on the

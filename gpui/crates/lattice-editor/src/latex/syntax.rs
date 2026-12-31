@@ -206,6 +206,12 @@ pub fn bibliography_entry_line(source: &str, key: &str) -> Option<u32> {
     Some(source[..found.start()].matches('\n').count() as u32 + 1)
 }
 
+/// Whether the backslash at byte `at` starts a command: after an odd run of
+/// backslashes it closes a `\\` line break instead.
+pub fn starts_command(text: &str, at: usize) -> bool {
+    text[..at].bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 0
+}
+
 /// Math delimiters in search order: `$$` before `$`, every other form
 /// before a bare `$`.
 const DELIMITERS: &[(&str, &str)] = &[
@@ -345,6 +351,18 @@ mod tests {
             Some(end..end + 2)
         );
         assert_eq!(matching_math_delimiter("no math", 2), None);
+    }
+
+    #[test]
+    fn a_line_break_s_second_backslash_starts_no_command() {
+        for (text, starts) in [
+            (r"\", true),
+            (r"\\", false),
+            (r"a \\\", true),
+            (r"a \\\\", false),
+        ] {
+            assert_eq!(starts_command(text, text.len() - 1), starts, "{text}");
+        }
     }
 
     #[test]
