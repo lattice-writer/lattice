@@ -1,3 +1,4 @@
+// @vitest-environment node
 // TeX starts only through latex/tex_run.rs, so that a new feature cannot skip
 // the check on programs a project holds.
 //
