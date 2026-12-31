@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 /// How long a child may run and how much memory its group may hold.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Limits {
+pub(in crate::latex) struct Limits {
     pub time: Duration,
     pub memory: u64,
 }
@@ -43,7 +43,7 @@ const MEMORY_POLL: Duration = Duration::from_millis(250);
 
 /// Why a child was stopped before it finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Stop {
+pub(in crate::latex) enum Stop {
     /// The writer cancelled, the project closed, Lattice quit, or a newer
     /// export in the same project took over.
     Cancelled,
@@ -52,7 +52,7 @@ pub(super) enum Stop {
     OutOfMemory(u64),
 }
 
-pub(super) enum Ran {
+pub(in crate::latex) enum Ran {
     Finished(Output),
     Stopped(Stop),
 }
@@ -100,7 +100,7 @@ impl ChangesExports {
     /// Run `command` for `export` under `limits`, its output captured in
     /// files under `capture` (a pipe would stall a child that writes more
     /// than it holds while nothing reads).
-    pub(super) fn run(
+    pub(in crate::latex) fn run(
         &self, export: u64, mut command: Command, limits: Limits, capture: &Path, name: &str,
     ) -> std::io::Result<Ran> {
         let (out, err) = (capture.join(format!("{name}.out")), capture.join(format!("{name}.err")));

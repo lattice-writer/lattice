@@ -13,14 +13,14 @@
 //! The log is read with the app's own parser, so an agent sees the same
 //! diagnostics a writer does. Nothing in the app calls this.
 
-use super::build::{abort, cancelled_build, run_tracked, ActiveBuild};
+use super::build::{cancelled_build, ActiveBuild};
 use super::build_log::{log_conference_template, pages_written, parse_diagnostics, trim_log};
+use super::tex_run::{Ended, TexRun};
 use super::{AuxFiles, BuildResult, BuildSteps};
 use crate::{commands, project};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Variables that would redirect TeX's search or configuration; the
 /// operator's own environment, not the agent's, but cleared all the same so
@@ -57,52 +57,37 @@ pub fn build_pinned(root: &Path, options: &PinnedBuild) -> Result<BuildResult, S
     if !document.is_file() {
         return Err(format!("Root document not found: {}", options.document));
     }
-    super::project_programs::check(root, options.document)?;
-    let mut command = commands::command("latexmk");
-    super::unwrapped_log(&mut command).current_dir(root);
+    let mut latexmk = TexRun::pinned_latexmk(root, options.document, options.engine)?;
     for variable in TEX_SEARCH_VARIABLES {
-        command.env_remove(variable);
+        latexmk.env_remove(variable);
     }
     for (variable, tree) in
         [("TEXMFHOME", "texmf"), ("TEXMFVAR", "texmf-var"), ("TEXMFCONFIG", "texmf-config")]
     {
         let path = options.home.join(tree);
         fs::create_dir_all(&path).map_err(|error| error.to_string())?;
-        command.env(variable, path);
+        latexmk.env(variable, path);
     }
-    command
-        .env("HOME", options.home)
+    latexmk
+        .env("HOME", options.home.as_os_str())
         .env("SOURCE_DATE_EPOCH", options.epoch.to_string())
         .env("FORCE_SOURCE_DATE", "1")
         .env("TZ", "UTC")
         .args(["-norc", "-interaction=nonstopmode", "-synctex=1", "-file-line-error"])
-        .args(["-halt-on-error", project::latexmk_engine_arg(options.engine), "-no-shell-escape"])
+        .arg("-halt-on-error")
         .arg(options.document);
 
-    let active = ActiveBuild::default();
     let steps = BuildSteps::new(|_, _| {});
-    let (done, finished) = mpsc::channel::<()>();
-    let watchdog = {
-        let active = active.clone();
-        let timeout = options.timeout;
-        std::thread::spawn(move || {
-            if finished.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
-                let _ = abort(&active);
-            }
-        })
-    };
-    let ran = run_tracked(
-        command,
-        &active,
+    let (output, ended) = latexmk.bounded(
+        &ActiveBuild::default(),
         &steps,
+        Instant::now() + options.timeout,
+        &|| true,
         "Could not start latexmk. Install MacTeX or TeX Live. ",
         "latexmk exited unexpectedly: ",
-    );
-    let _ = done.send(());
-    let _ = watchdog.join();
-    let (output, cancelled) = ran?;
+    )?;
     let log = commands::combined_output(&output);
-    if cancelled {
+    if ended != Ended::Finished {
         return Ok(cancelled_build(steps.started(), &log, options.document));
     }
     let pdf = document.with_extension("pdf");

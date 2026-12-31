@@ -20,9 +20,9 @@
 //! loaded, and the LaTeX kernel loads Latin Modern OpenType in every
 //! preamble, so a XeLaTeX format cannot be made at all.
 
-use super::build::{run_tracked, ActiveBuild};
+use super::build::ActiveBuild;
 use super::build_steps::BuildSteps;
-use super::engine_args::RESTRICTED_SHELL;
+use super::tex_run::{Engine, Shell, TexRun};
 use crate::models::ProjectManifest;
 use crate::util::sha256_hex;
 use crate::{commands, project, wide_event};
@@ -388,18 +388,15 @@ fn prepare_in(
     prune(directory);
 
     let step = wide_event::step("preamble_format");
-    let mut pdflatex = commands::command("pdflatex");
-    super::unwrapped_log(&mut pdflatex).current_dir(project).args([
-        "-ini",
-        "-interaction=nonstopmode",
-        "-halt-on-error",
-        "-file-line-error",
-        // As the passes that load it: a preamble that reads the shell escape
-        // state has its answer dumped into the format.
-        RESTRICTED_SHELL,
-        "-recorder",
-    ]);
+    // Restricted, as the passes that load it: a preamble that reads the shell
+    // escape state has its answer dumped into the format.
+    let Ok(mut pdflatex) = TexRun::engine(Engine::Pdf, project, document_path, Shell::Restricted)
+    else {
+        return Prepared::Plain;
+    };
     pdflatex
+        .args(["-ini", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error"])
+        .arg("-recorder")
         .arg(format!("-output-directory={}", directory.display()))
         .arg(format!("-jobname={JOB}"))
         .args(["&pdflatex", "mylatexformat.ltx", document_path]);
@@ -407,8 +404,7 @@ fn prepare_in(
         return Prepared::Plain;
     }
     steps.begin(STEP, false);
-    let ran = run_tracked(
-        pdflatex,
+    let ran = pdflatex.tracked(
         active,
         steps,
         "Could not start pdfLaTeX for the preamble format: ",

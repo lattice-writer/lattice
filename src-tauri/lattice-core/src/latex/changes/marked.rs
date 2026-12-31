@@ -1,8 +1,8 @@
 //! Building the marked document with latexmk, as the paper is built.
 
 use super::super::build_log::parse_diagnostics;
-use super::super::engine_args::set_engine;
-use super::super::{latexmk, project_programs, search_paths};
+use super::super::tex_run::{Latexmk, TexRun};
+use super::super::AuxFiles;
 use super::guard::BUILD_LIMITS;
 use super::{Failed, Runner, CANCELLED};
 use crate::commands;
@@ -101,13 +101,13 @@ pub(super) fn build_marked(
     run: &Runner, newer: &Path, marked: &str, manifest: &ProjectManifest,
 ) -> Result<Result<PathBuf, Unbuilt>, Failed> {
     let from_earlier = discard_unfinished(newer, marked);
-    project_programs::check(newer, marked).map_err(Failed::Export)?;
-    let mut command = latexmk(newer);
-    search_paths::search_project_folder(&mut command, marked);
-    set_engine(&mut command, newer, manifest)
+    let mut latexmk = TexRun::latexmk(newer, AuxFiles::Beside, marked, Latexmk::Project(manifest))
+        .map_err(Failed::Export)?;
+    latexmk
+        .search_project_folder(marked)
         .args(["-interaction=nonstopmode", "-file-line-error", "-halt-on-error"])
         .arg(marked);
-    let output = run.output(command, BUILD_LIMITS, "latexmk").map_err(|failed| match failed {
+    let output = run.output(latexmk, BUILD_LIMITS, "latexmk").map_err(|failed| match failed {
         Failed::Attempt(error) => {
             Failed::Export(format!("Could not start latexmk. Install MacTeX or TeX Live. {error}"))
         }

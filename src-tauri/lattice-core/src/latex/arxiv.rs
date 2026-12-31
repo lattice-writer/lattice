@@ -22,10 +22,11 @@ mod source;
 
 pub(super) use source::code_lines;
 
-use super::aux_files::{self, HIDDEN_FOLDER};
-use super::build::{abort, run_tracked, ActiveBuild};
+use super::aux_files::{self, AuxFiles, HIDDEN_FOLDER};
+use super::build::{abort, ActiveBuild};
 use super::build_log::{pages_written, parse_diagnostics, trim_log};
-use super::{default_root_document, latexmk, BuildSteps};
+use super::tex_run::{Ended, Latexmk, TexRun};
+use super::{default_root_document, BuildSteps};
 use crate::{commands, project};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -34,8 +35,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, LazyLock, Mutex, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
@@ -48,7 +49,6 @@ const SIZE_LIMIT_BYTES: u64 = 50_000_000;
 const COMPILE_TIME_LIMIT: Duration = Duration::from_secs(120);
 
 /// How often the test build's watchdog looks for a newer check.
-const CANCEL_POLL: Duration = Duration::from_millis(100);
 
 /// Comment lines listed for review; the count covers them all.
 const LISTED_COMMENTS: usize = 200;
@@ -638,55 +638,33 @@ pub(super) fn test_build_keeping(
         }
         fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
-    super::project_programs::check(&scratch.0, &pack.root_document)?;
-    let mut command = latexmk(&scratch.0);
-    command.args([
+    let mut latexmk = TexRun::latexmk(
+        &scratch.0,
+        AuxFiles::Beside,
+        &pack.root_document,
+        Latexmk::NoShell(&pack.engine),
+    )?;
+    latexmk.args([
         "-interaction=nonstopmode",
         "-file-line-error",
         "-halt-on-error",
-        "-no-shell-escape",
         "-bibtex-",
-        project::latexmk_engine_arg(&pack.engine),
         &pack.root_document,
     ]);
     let started = Instant::now();
-    // A watchdog stops a build past the limit, or once a newer check (or the
-    // sheet closing) has made this one stale. It keeps looking until the build
-    // ends, so a cancel that landed before latexmk started still stops it, as
-    // `abort` only reaches a registered build. Dropping `done` releases it.
-    let (done, finished) = mpsc::channel::<()>();
-    let timed_out = AtomicBool::new(false);
-    let steps = BuildSteps::new(|_, _| {});
-    let ran = std::thread::scope(|scope| {
-        let timed_out = &timed_out;
-        scope.spawn(move || {
-            while finished.recv_timeout(CANCEL_POLL) == Err(mpsc::RecvTimeoutError::Timeout) {
-                if started.elapsed() >= COMPILE_TIME_LIMIT {
-                    timed_out.store(true, Ordering::SeqCst);
-                    let _ = abort(&checks.build);
-                    return;
-                }
-                if !checks.current(check) {
-                    let _ = abort(&checks.build);
-                }
-            }
-        });
-        let ran = run_tracked(
-            command,
-            &checks.build,
-            &steps,
-            "Could not start latexmk. Install MacTeX or TeX Live. ",
-            "latexmk exited unexpectedly: ",
-        );
-        drop(done);
-        ran
-    });
-    let (output, stopped) = ran?;
+    let (output, ended) = latexmk.bounded(
+        &checks.build,
+        &BuildSteps::new(|_, _| {}),
+        started + COMPILE_TIME_LIMIT,
+        &|| checks.current(check),
+        "Could not start latexmk. Install MacTeX or TeX Live. ",
+        "latexmk exited unexpectedly: ",
+    )?;
     let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    if stopped {
+    if ended != Ended::Finished {
         let mut result = CompileCheck::cancelled();
         result.duration_ms = duration_ms;
-        if timed_out.load(Ordering::SeqCst) && checks.current(check) {
+        if ended == Ended::TimedOut && checks.current(check) {
             result.outcome = CompileOutcome::TimedOut;
         }
         return Ok(result);

@@ -4,7 +4,10 @@
 //!   a time and abortable from the UI; `prewarm` shortens a cold first build;
 //!   `preamble_format` keeps a pdfLaTeX format of the document's preamble so
 //!   passes skip loading it; `build_steps` times the passes it runs.
-//! - `engine_args` names the engine and the shell escape a latexmk run gets.
+//! - `tex_run` is the only place TeX starts: it refuses a project holding a
+//!   stand-in for a TeX tool, sets the shell escape, and runs under a stop or
+//!   a time limit. `engine_args` names the engine and the shell escape a
+//!   latexmk run gets.
 //! - `changes` builds the PDF with the changes between two versions marked,
 //!   and review mode's, with the changes since its base.
 //! - `compile_root` picks the document a build compiles: the manifest
@@ -25,12 +28,13 @@
 //! This file holds what they share: which document is built, and the PDF.
 
 use crate::models::{Diagnostic, ProjectManifest, RootDocument};
-use crate::{commands, project};
+use crate::project;
 use compile_root::compiled_document;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+#[cfg(test)]
+use tex_run::{unchecked_latexmk as latexmk, unchecked_latexmk_into as latexmk_into};
 
 mod arxiv;
 pub(crate) mod aux_files;
@@ -61,6 +65,7 @@ mod search_paths;
 mod shown_pdf;
 mod submission_review;
 mod synctex;
+mod tex_run;
 mod venue;
 
 pub use arxiv::journal::{export as export_journal, JournalExport, JournalOptions};
@@ -191,66 +196,6 @@ fn default_root_document(manifest: &ProjectManifest) -> Result<&RootDocument, St
         "This project has no LaTeX document to build yet. Add a .tex file, or set one as the root document in project settings."
             .to_string()
     })
-}
-
-/// latexmk for a root document named relative to `root`, which holds the
-/// project's rc file. `-cd` typesets in the document's own folder, as
-/// TeXShop and LaTeX Workshop do: its `\input`s resolve from there, and its
-/// PDF lands beside it, with the SyncTeX map, .aux and .log unless the hidden
-/// build folder takes those (`latexmk_into`, `aux_files`). Overleaf typesets in the project folder instead, so a build
-/// also searches that (`search_paths`). From `root` instead, a document in a subfolder left its
-/// fresh PDF at the top while the preview showed whatever stale one sat
-/// beside it. latexmk still reads `root`'s rc file before it changes folder.
-///
-/// That rc file, and the user's own `~/.latexmkrc`, may move the output or
-/// start a previewer, which nothing here can follow: `$out_dir`/`$aux_dir`
-/// built the PDF into a subfolder while the preview kept the stale one beside
-/// the document, and `$preview_continuous_mode` kept latexmk watching for
-/// edits so the build never ended. Command-line options outrank every rc
-/// file, so `LATEXMK_OVERRIDES` pin those back and leave the rc's other rules
-/// (engines, custom dependencies) in force.
-fn latexmk(root: &Path) -> Command {
-    latexmk_into(root, AuxFiles::Beside, "")
-}
-
-/// `latexmk`, with the intermediate files of `document` (relative to `root`)
-/// written where `layout` puts them (`aux_files`). The hidden folder is named
-/// by its full path: `-cd` changes folder before latexmk reads the option.
-/// latexmk hands TeX `-output-directory` and moves the PDF and SyncTeX map
-/// out beside the document after each pass that wrote them.
-fn latexmk_into(root: &Path, layout: AuxFiles, document: &str) -> Command {
-    let mut command = commands::command("latexmk");
-    command.current_dir(root).arg("-cd").args(LATEXMK_OVERRIDES);
-    if layout == AuxFiles::Hidden {
-        let folder = aux_files::folder(root, document, layout);
-        #[cfg(windows)]
-        let folder = PathBuf::from(crate::host_paths::tex_path(&folder));
-        // After `-auxdir=.` in the overrides: the last one wins.
-        command.arg(format!("-auxdir={}", folder.display()));
-        // TeX Live's engines have no -aux-directory (MiKTeX's do). latexmk
-        // 4.76, Ubuntu 22.04's, passes it anyway: that first run fails and
-        // leaves its .aux beside the document, and only then does latexmk
-        // switch to emulating the folder. Newer ones emulate from the start
-        // on their own. Set as a variable, not -emulate-aux-dir, which
-        // latexmk 4.67 (Ubuntu 20.04's) rejects as a bad option; that one
-        // ignores the variable.
-        #[cfg(not(windows))]
-        command.args(["-e", "$emulate_aux = 1;"]);
-    }
-    unwrapped_log(&mut command);
-    command
-}
-
-/// Output beside the document (relative to it, after `-cd`), no previewer,
-/// no watching for changes. See `latexmk`.
-const LATEXMK_OVERRIDES: [&str; 4] = ["-outdir=.", "-auxdir=.", "-pv-", "-pvc-"];
-
-/// TeX breaks its terminal output and log at `max_print_line`, 79 characters
-/// by default, mid-path and mid-message: a long file name reached the
-/// diagnostics cut short (`e_here/deep.tex`, which cannot be opened), and so
-/// did the message. Every run whose output is read is told never to wrap.
-fn unwrapped_log(command: &mut Command) -> &mut Command {
-    command.env("max_print_line", "10000")
 }
 
 fn compiled_pdf_path(root: &Path) -> Result<PathBuf, String> {

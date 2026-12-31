@@ -28,11 +28,13 @@ mod markup;
 mod repair;
 mod review;
 
-use super::{default_root_document, project_programs};
+use super::default_root_document;
+use super::tex_run::TexRun;
 use crate::models::ProjectManifest;
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
-use guard::{Limits, Ran, Stop, LATEXDIFF_LIMITS};
+pub(super) use guard::{Limits, Ran};
+use guard::{Stop, LATEXDIFF_LIMITS};
 use marked::{build_marked, forget_finished, Unbuilt};
 #[cfg(test)]
 use markup::PREAMBLE_END;
@@ -41,7 +43,7 @@ pub use review::{review_changes_pdf, MarkGap, ReviewChanges};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// How the changes are drawn, chosen in the export sheet.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -162,8 +164,6 @@ fn mark_and_build(
     manifest: &ProjectManifest,
 ) -> Result<Built, String> {
     repair::same_bibliography(versions.older, versions.newer, versions.document)?;
-    // latexdiff starts kpsewhich by name from the newer version's folder.
-    project_programs::check(versions.newer, versions.document)?;
     let mut first_failure = None;
     for simplified in [false, true] {
         let attempt = latexdiff_output(
@@ -255,8 +255,8 @@ fn latexdiff_output(
     run: &Runner, latexdiff: &Path, older: &Path, newer: &Path, document: &str,
     options: ChangesPdfOptions, simplified: bool,
 ) -> Result<String, Failed> {
-    let mut command = commands::with_child_path(Command::new(latexdiff));
-    command.current_dir(newer).args([
+    let mut command = TexRun::latexdiff(latexdiff, newer, document).map_err(Failed::Export)?;
+    command.args([
         "--flatten",
         "--no-label",
         "--type=UNDERLINE",
@@ -301,8 +301,8 @@ struct Runner<'a> {
 impl Runner<'_> {
     /// The child's output once it exits; a child that could not start is an
     /// `Attempt` with the OS error, one that was stopped ends the export.
-    fn output(&self, command: Command, limits: Limits, tool: &str) -> Result<Output, Failed> {
-        match self.exports.run(self.export, command, limits, self.capture, tool) {
+    fn output(&self, run: TexRun, limits: Limits, tool: &str) -> Result<Output, Failed> {
+        match run.exported(self.exports, self.export, limits, self.capture, tool) {
             Ok(Ran::Finished(output)) => Ok(output),
             Ok(Ran::Stopped(stop)) => Err(Failed::Export(stopped(tool, stop))),
             Err(error) => Err(Failed::Attempt(error.to_string())),

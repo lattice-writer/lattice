@@ -5,18 +5,16 @@
 //! needs. This only replaces its earliest full-output passes with cheaper
 //! draft passes, and deliberately declines custom or stateful build setups.
 
-use super::build::{cancelled_build, run_tracked, ActiveBuild};
+use super::build::{cancelled_build, ActiveBuild};
 use super::build_steps::BuildSteps;
 use super::compile_root::Inputs;
-use super::engine_args::RESTRICTED_SHELL;
-use super::project_programs;
+use super::tex_run::{Engine, Shell, TexRun};
 use crate::commands;
 use crate::latex::BuildResult;
 use crate::models::ProjectManifest;
 use crate::{project, wide_event};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 // Two draft passes are only a net win when normal passes would repeatedly
 // encode a substantial graphics payload. Small projects keep the direct path.
@@ -93,8 +91,6 @@ pub(super) fn prewarm_cold_pdf_build(
         return Ok(None);
     }
 
-    // The draft passes start TeX before latexmk's own check is reached.
-    project_programs::check(root, document)?;
     let step = wide_event::step("prewarm");
     let mut passes = DraftPasses { root, inputs, active, steps, log: String::new() };
     let stopped = passes.run(&root_document.with_extension("aux"));
@@ -103,11 +99,13 @@ pub(super) fn prewarm_cold_pdf_build(
         Ok(()) => "done",
         Err(Stop::Cancelled) => "cancelled",
         Err(Stop::Abandoned) => "abandoned",
+        Err(Stop::Refused(_)) => "refused",
     };
     wide_event::record("prewarm", prewarm);
     match stopped {
         // latexmk produces and verifies the final PDF from the warmed state.
         Ok(()) => {}
+        Err(Stop::Refused(reason)) => return Err(reason),
         Err(Stop::Cancelled) => {
             return Ok(Some(cancelled_build(steps.started(), &passes.log, document)))
         }
@@ -126,6 +124,8 @@ enum Stop {
     Cancelled,
     /// Something did not work; leave the build to latexmk from a clean slate.
     Abandoned,
+    /// A pass may not start in this project; the writer reads why.
+    Refused(String),
 }
 
 struct DraftPasses<'a> {
@@ -145,7 +145,8 @@ impl DraftPasses<'_> {
             Ok(Bibliography::Bibtex) => {
                 let stem =
                     Path::new(&self.inputs.document).file_stem().and_then(|name| name.to_str());
-                let mut bibtex = commands::command("bibtex");
+                let mut bibtex =
+                    TexRun::bibtex(self.root, &self.inputs.document).map_err(Stop::Refused)?;
                 bibtex.arg(stem.ok_or(Stop::Abandoned)?);
                 self.pass(bibtex, "bibtex", "BibTeX")?;
             }
@@ -155,32 +156,32 @@ impl DraftPasses<'_> {
     }
 
     fn pdflatex(&mut self) -> Result<(), Stop> {
-        let mut pdflatex = commands::command("pdflatex");
+        let document = &self.inputs.document;
+        let mut pdflatex = TexRun::engine(Engine::Pdf, self.root, document, Shell::Restricted)
+            .map_err(Stop::Refused)?;
         pdflatex.args([
             "-draftmode",
             "-interaction=nonstopmode",
             "-synctex=0",
             "-file-line-error",
             "-halt-on-error",
-            RESTRICTED_SHELL,
-            &self.inputs.document,
+            document,
         ]);
         self.pass(pdflatex, "pdflatex", "pdfLaTeX")
     }
 
-    fn pass(&mut self, mut command: Command, tool: &str, label: &str) -> Result<(), Stop> {
-        command.current_dir(self.root);
+    fn pass(&mut self, run: TexRun, tool: &str, label: &str) -> Result<(), Stop> {
         // The latexmk run that follows says why.
         self.inputs.check(self.root).map_err(|_| Stop::Abandoned)?;
         self.steps.begin(tool, true);
-        let (output, cancelled) = run_tracked(
-            command,
-            self.active,
-            self.steps,
-            &format!("Could not start the {label} draft prewarm: "),
-            &format!("The {label} draft prewarm stopped unexpectedly: "),
-        )
-        .map_err(|_| Stop::Abandoned)?;
+        let (output, cancelled) = run
+            .tracked(
+                self.active,
+                self.steps,
+                &format!("Could not start the {label} draft prewarm: "),
+                &format!("The {label} draft prewarm stopped unexpectedly: "),
+            )
+            .map_err(|_| Stop::Abandoned)?;
         if !self.log.is_empty() {
             self.log.push('\n');
         }

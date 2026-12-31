@@ -8,14 +8,15 @@ use super::build_log::{
 use super::build_stall::{self, Progress, StallLimits};
 use super::build_steps::BuildSteps;
 use super::compile_root::{admit, build_target, is_one_off_root, BuildTarget, Inputs};
-use super::engine_args::set_engine;
-#[cfg(test)]
-use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
+use super::tex_run::{Latexmk, TexRun};
 use super::{
-    arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_into,
-    outdated_lineno, package_order, prewarm, project_programs, search_paths, shown_pdf,
+    arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, outdated_lineno,
+    package_order, prewarm, shown_pdf,
 };
+#[cfg(test)]
+#[cfg(test)]
+use super::{latexmk, latexmk_into};
 use crate::commands;
 use crate::latex::BuildResult;
 use crate::models::{Diagnostic, ProjectManifest};
@@ -154,18 +155,20 @@ fn clean_layouts(root: &Path, document: &str) -> Result<String, String> {
 /// latexmk also cleans its output folder, which for a build is the
 /// document's own and may hold a build beside it.
 fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String, String> {
-    project_programs::check(root, document)?;
-    let mut command = latexmk_into(root, layout, document);
+    let mut latexmk = TexRun::latexmk(root, layout, document, Latexmk::Clean)?;
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(root, document, layout);
         #[cfg(windows)]
         let folder = std::path::PathBuf::from(crate::host_paths::tex_path(&folder));
-        command.arg(format!("-outdir={}", folder.display()));
+        latexmk.arg(format!("-outdir={}", folder.display()));
     }
-    let output =
-        command.arg("-c").arg(document).output().map_err(|error| {
-            format!("Could not start latexmk. Install MacTeX or TeX Live. {error}")
-        })?;
+    latexmk.arg("-c").arg(document);
+    let (output, _) = latexmk.tracked(
+        &ActiveBuild::default(),
+        &BuildSteps::new(|_, _| {}),
+        "Could not start latexmk. Install MacTeX or TeX Live. ",
+        "latexmk exited unexpectedly: ",
+    )?;
     let log = trim_log(&commands::combined_output(&output));
     if !output.status.success() {
         return Err(format!("latexmk could not clean the project.\n{log}"));
@@ -426,7 +429,9 @@ fn run_latexmk_with(
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
-    project_programs::check(root, &document)?;
+    // Made before the preamble format and the other layout's removal, so a
+    // refused project is left as it was.
+    let mut latexmk = TexRun::latexmk(root, layout, &document, Latexmk::Project(&manifest))?;
     let prepared = if use_format {
         let still_asked = || inputs.check(root).is_ok();
         preamble_format::prepare(
@@ -452,27 +457,23 @@ fn run_latexmk_with(
     let hidden_log = aux_files::folder(root, &document, AuxFiles::Hidden)
         .join(Path::new(&document).with_extension("log").file_name().unwrap_or_default());
     let before = (stamp(&pdf_path), stamp(&hidden_log));
-    let mut command = latexmk_into(root, layout, &document);
-    command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
-    command.arg(error_mode(&manifest));
-    set_engine(&mut command, root, &manifest);
+    latexmk.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
+    latexmk.arg(error_mode(&manifest));
     if let Some(format) = &format {
-        command.arg(format.latexmk_arg());
+        latexmk.arg(format.latexmk_arg());
     }
     // Another engine's PDF is newer than the sources, so latexmk would keep
     // it as this engine's.
     if force || project::pdf_awaits_rebuild(root, &document) {
-        command.arg("-g");
+        latexmk.arg("-g");
     }
-    search_paths::search_project_folder(&mut command, &document);
-    command.arg(&document);
+    latexmk.search_project_folder(&document).arg(&document);
     wide_event::record("engine", manifest.engine.as_str());
     wide_event::add("latexmk_runs", 1);
     inputs.check(root)?;
 
     let step = wide_event::step("latexmk");
-    let (output, cancelled) = run_tracked(
-        command,
+    let (output, cancelled) = latexmk.tracked(
         active,
         steps,
         "Could not start latexmk. Install MacTeX or TeX Live. ",

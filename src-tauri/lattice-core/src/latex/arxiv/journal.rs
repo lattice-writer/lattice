@@ -20,8 +20,9 @@ mod hook;
 #[cfg(test)]
 mod tests;
 
-use super::super::build::{run_tracked, ActiveBuild};
-use super::super::{default_root_document, project_programs, BuildSteps};
+use super::super::build::ActiveBuild;
+use super::super::tex_run::{Engine, Shell, TexRun};
+use super::super::{default_root_document, BuildSteps};
 use super::{stage_with, test_build_keeping, ArxivChecks, ArxivOptions, CompileCheck, Scratch};
 use crate::project;
 use hook::{Placed, Record};
@@ -219,9 +220,10 @@ fn clean_path(path: &str) -> String {
 fn typeset(
     root: &Path, document: &str, engine: &str, entries: &BTreeMap<String, String>, scratch: &Path,
 ) -> Result<(Vec<u8>, Record), String> {
-    project_programs::check(root, document)?;
     let source = project::safe_path(root, document)?;
     let directory = source.parent().unwrap_or(root).to_path_buf();
+    let mut tex =
+        TexRun::engine(Engine::named(engine), root, document, Shell::Off)?.in_folder(&directory)?;
     let stem = source.file_stem().and_then(|stem| stem.to_str()).unwrap_or("paper");
     let job = format!("{stem}-journal");
     // `\include` writes an `.aux` per chapter, in a folder the output must have.
@@ -246,24 +248,14 @@ fn typeset(
         entries.keys().map(|path| path.rsplit('/').next().unwrap_or(path).to_string()).collect();
     let hook_file = scratch.join("lattice-journal.tex");
     fs::write(&hook_file, hook::hook(&names)).map_err(|error| error.to_string())?;
-    let program = match engine.trim().to_ascii_lowercase().as_str() {
-        "xelatex" => "xelatex",
-        "lualatex" => "lualatex",
-        _ => "pdflatex",
-    };
     let file_name = source.file_name().and_then(|name| name.to_str()).unwrap_or(document);
-    let mut command = crate::commands::command(program);
-    command
-        .current_dir(&directory)
-        .env("max_print_line", "10000")
-        .args(["-interaction=nonstopmode", "-file-line-error", "-no-shell-escape"])
+    tex.args(["-interaction=nonstopmode", "-file-line-error"])
         .arg(format!("-output-directory={}", tex_path(scratch)))
         .arg(format!("-jobname={job}"))
-        .arg(format!("\\input{{{}}}\\input{{{file_name}}}", tex_path(&hook_file)));
-    // As the build reads it: a root in a subfolder finds `\input{figures/x}` from the project folder.
-    super::super::search_paths::search_project_folder(&mut command, document);
-    let (_, stopped) = run_tracked(
-        command,
+        .arg(format!("\\input{{{}}}\\input{{{file_name}}}", tex_path(&hook_file)))
+        // As the build reads it: a root in a subfolder finds `\input{figures/x}` from the project folder.
+        .search_project_folder(document);
+    let (_, stopped) = tex.tracked(
         &ActiveBuild::default(),
         &BuildSteps::new(|_, _| {}),
         "Could not start TeX. Install MacTeX or TeX Live. ",

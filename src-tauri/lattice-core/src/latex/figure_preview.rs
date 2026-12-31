@@ -21,20 +21,20 @@
 //! that stops before the body is tried once more on a plain `article`, and
 //! the result says so.
 
-use super::build::{abort, run_tracked, ActiveBuild};
+use super::build::ActiveBuild;
 use super::build_log::parse_diagnostics;
-use super::engine_args::RESTRICTED_SHELL;
 use super::eps_figures;
+use super::tex_run::{Ended, Engine, Shell, TexRun};
 use super::BuildSteps;
-use super::{default_root, unwrapped_log, venue::strip_comment};
+use super::{default_root, venue::strip_comment};
 use crate::{commands, project};
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::process::Output;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// The figure body, at most; PGFPlots tables inline make it longer than a drawing.
@@ -256,11 +256,7 @@ fn preamble(source: &str) -> Option<&str> {
 }
 
 fn engine_binary(engine: &str) -> &'static str {
-    match engine.trim().to_ascii_lowercase().as_str() {
-        "xelatex" => "xelatex",
-        "lualatex" => "lualatex",
-        _ => "pdflatex",
-    }
+    Engine::named(engine).program()
 }
 
 /// The lines of `extra` that `preamble` does not already have, spacing aside.
@@ -362,30 +358,23 @@ fn typeset(
         .filter(|folder| !folder.contains(':'))
         .map(|folder| format!("{folder}:"))
         .collect();
-    let tex_run = || {
-        let mut command = commands::command(engine);
-        unwrapped_log(&mut command).current_dir(&scratch.0);
-        command.env("TEXINPUTS", format!(".:{folders}"));
-        command.env("openout_any", "p");
-        command
-            .args([
-                "-interaction=nonstopmode",
-                "-halt-on-error",
-                "-file-line-error",
-                RESTRICTED_SHELL,
-            ])
+    let tex_run = || -> Result<TexRun, String> {
+        let mut tex = TexRun::engine(Engine::named(engine), &scratch.0, "", Shell::Restricted)?;
+        tex.env("TEXINPUTS", format!(".:{folders}"))
+            .env("openout_any", "p")
+            .args(["-interaction=nonstopmode", "-halt-on-error", "-file-line-error"])
             .arg(format!("{JOB}.tex"));
-        command
+        Ok(tex)
     };
     let start_error = format!("Could not start {engine}. Install MacTeX or TeX Live. ");
     let wait_error = format!("{engine} exited unexpectedly: ");
     let active = ActiveBuild::default();
     // One limit for every run of this attempt.
     let deadline = Instant::now() + timeout;
-    let run = |command| run_until(command, &active, deadline, &start_error, &wait_error);
+    let run = |tex| run_until(tex, &active, deadline, &start_error, &wait_error);
     let mut passes = 0;
     let (output, timed_out, log) = loop {
-        let (output, mut timed_out) = run(tex_run())?;
+        let (output, mut timed_out) = run(tex_run()?)?;
         let log = fs::read_to_string(scratch.0.join(format!("{JOB}.log")))
             .unwrap_or_else(|_| commands::combined_output(&output));
         passes += 1;
@@ -431,25 +420,15 @@ fn typeset(
     Ok(Attempt { warnings: overfull_lines(&log, source), pdf, errors, reached_body, timed_out })
 }
 
-/// [`run_tracked`], stopped if it is still going at `deadline`.
+/// The output of `tex`, and whether it was stopped before it finished, at
+/// `deadline` at the latest.
 fn run_until(
-    command: Command, active: &ActiveBuild, deadline: Instant, start_error: &str, wait_error: &str,
+    tex: TexRun, active: &ActiveBuild, deadline: Instant, start_error: &str, wait_error: &str,
 ) -> Result<(Output, bool), String> {
     let steps = BuildSteps::new(|_, _| {});
-    let timeout = deadline.saturating_duration_since(Instant::now());
-    let (done, finished) = mpsc::channel::<()>();
-    let watchdog = {
-        let active = active.clone();
-        std::thread::spawn(move || {
-            if finished.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
-                let _ = abort(&active);
-            }
-        })
-    };
-    let ran = run_tracked(command, active, &steps, start_error, wait_error);
-    let _ = done.send(());
-    let _ = watchdog.join();
-    ran
+    let (output, ended) =
+        tex.bounded(active, &steps, deadline, &|| true, start_error, wait_error)?;
+    Ok((output, ended != Ended::Finished))
 }
 
 /// The errors TeX names a line for, each with the source text it stopped at

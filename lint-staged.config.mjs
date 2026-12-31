@@ -19,5 +19,7 @@ export default {
   // comparisons span the Rust sources, the error catalog and the translations.
   "{src-tauri/src/**/*.rs,src-tauri/lattice-core/src/**/*.rs,src/platform/host-error*.ts,src/locales/**/*.po}": () =>
     "vitest run src/platform/host-error-catalog.test.ts",
+  // The whole tree: a TeX launch is judged by the folder it sits in.
+  "{src-tauri,gpui/crates}/**/*.rs": () => "node scripts/check-tex-launch.mjs",
   "gpui/{{crates,compat}/**/*.rs,rust-toolchain.toml,script/fmt}": () => "bash gpui/script/fmt --check",
 };

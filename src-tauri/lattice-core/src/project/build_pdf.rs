@@ -1,7 +1,7 @@
 //! The PDF a build writes for the project's default root document, the one
 //! Build compiles, wherever it sits: `main.tex` builds `main.pdf`,
 //! `cvpr/main.tex` builds `cvpr/main.pdf` (latexmk `-cd -outdir=.`, see
-//! `latex::latexmk`).
+//! `latex::tex_run`).
 //!
 //! That PDF is this copy's own build output, never something to share:
 //! Overleaf sync leaves it out in both directions, since one that came from

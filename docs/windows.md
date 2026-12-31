@@ -56,6 +56,7 @@ Lattice stops it after five minutes. In MiKTeX Console, set
 
 Windows looks in the current folder before `PATH`, and TeX tools run in the project's folders.
 Lattice turns that lookup off for what cmd.exe starts, and refuses a build, a PDF with changes marked or a journal export while the project folder or the root document's folder holds an `.exe` named like a TeX tool (`latex/project_programs.rs`), since latexmk, latexdiff, the TeX wrappers and TeX itself would still start it.
+Every TeX run is made in `latex/tex_run.rs`, which makes that refusal; `scripts/check-tex-launch.mjs` fails a source that starts TeX anywhere else.
 
 ## Running from source
 

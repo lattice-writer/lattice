@@ -9,15 +9,15 @@
 //! the PDF through the same search path.
 
 use super::aux_files::{self, AuxFiles};
-use super::build::{run_tracked, ActiveBuild};
+use super::build::ActiveBuild;
+use super::tex_run::{Converter, TexRun};
 use super::BuildSteps;
-use crate::commands;
 use crate::latex::BuildResult;
 use crate::project::{creation_path, stays_inside};
 use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::OnceLock;
 
 /// TeX stopping at its first error asks for one figure a run; the bound also
@@ -49,8 +49,8 @@ pub(super) fn for_build(
     let log = aux_files::in_layout(root, &result.root_document, "log", layout);
     let log = fs::read(log).unwrap_or_default();
     let log = String::from_utf8_lossy(&log);
-    convert(&log, &root.join(folder), &[root.to_path_buf()], None, |command| {
-        run_tracked(command, active, steps, "Could not convert an EPS figure. ", "repstopdf: ")
+    convert(&log, &root.join(folder), &[root.to_path_buf()], None, |converter| {
+        converter.tracked(active, steps, "Could not convert an EPS figure. ", "repstopdf: ")
     })
 }
 
@@ -60,7 +60,7 @@ pub(super) fn for_build(
 /// whether the run was stopped.
 pub(super) fn convert(
     log: &str, tex_folder: &Path, search: &[PathBuf], into: Option<&Path>,
-    mut run: impl FnMut(Command) -> Result<(Output, bool), String>,
+    mut run: impl FnMut(TexRun) -> Result<(Output, bool), String>,
 ) -> Step {
     let mut step = Step::Nothing;
     for (program, output, source) in conversions(log) {
@@ -80,24 +80,19 @@ pub(super) fn convert(
         }
         let destination = into.unwrap_or(found);
         // The converter starts Ghostscript by name from here.
-        if super::project_programs::check(destination, "").is_err() {
+        let Ok(mut converter) = TexRun::converter(Converter::named(program), destination) else {
             continue;
-        }
+        };
         // Refuses a symbolic link, which could lead the write out of the folder.
         let Ok(written) = creation_path(destination, output) else { continue };
-        let mut command = commands::command(program);
-        if program == "epstopdf" {
-            command.arg("--restricted");
-        }
-        command.current_dir(destination).env("openout_any", "p");
-        command.arg(format!("--outfile={output}"));
+        converter.arg(format!("--outfile={output}"));
         if found == destination {
-            command.arg(source);
+            converter.arg(source);
         } else {
-            command.arg(found.join(source));
+            converter.arg(found.join(source));
         }
         // A converter that will not start leaves TeX's own error to say so.
-        match run(command) {
+        match run(converter) {
             Ok((_, true)) => return Step::Stopped,
             Ok((ran, false)) if ran.status.success() && written.is_file() => step = Step::Converted,
             Ok(_) | Err(_) => {}
