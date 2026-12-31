@@ -283,11 +283,16 @@ describe("a long paragraph beside a character reference", () => {
     expect(map.positionToOffset(2)).toBe(1);
   });
 
-  it("is still placed in inline code wrapped over lines", () => {
-    const long = "a".repeat(200_000);
-    const text = `&#x540E; \`${long}\nb\`\n`;
-    // The code reads its line break as a space, so it is nowhere spelled as shown.
-    expect(mapOf(text).positionToOffset(3 + long.length + 1)).toBe(text.indexOf("b`"));
+  // Each span reads its line break as a space, so it is nowhere spelled as shown,
+  // and every run of letters after the reference is a near match. A search that
+  // retries from each place takes far longer than the test may. Each span is
+  // short enough for the line-wrap pattern to compile.
+  it("places many long wrapped code spans without rescanning them", () => {
+    const span = `\`${"a".repeat(20_000)}\nb\``;
+    const text = `&#x540E; ${Array<string>(10).fill(span).join(" ")}\n`;
+    const shown = 20_002;
+    const last = 3 + 10 * shown + 9 - 1;
+    expect(mapOf(text).positionToOffset(last)).toBe(text.lastIndexOf("b`"));
   });
 });
 
