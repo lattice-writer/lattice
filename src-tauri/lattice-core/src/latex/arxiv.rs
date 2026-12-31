@@ -48,8 +48,6 @@ const SIZE_LIMIT_BYTES: u64 = 50_000_000;
 /// How long the test build may take before it counts as stuck.
 const COMPILE_TIME_LIMIT: Duration = Duration::from_secs(120);
 
-/// How often the test build's watchdog looks for a newer check.
-
 /// Comment lines listed for review; the count covers them all.
 const LISTED_COMMENTS: usize = 200;
 

@@ -363,7 +363,7 @@ fn a_hidden_folder_builds_bbl_ships_beside_the_document() {
 }
 
 /// A pack holding just `files`, to test-build without staging a project.
-fn staged(files: &[(&str, &str)]) -> Staged {
+fn pack_of(files: &[(&str, &str)]) -> Staged {
     Staged {
         root_document: "main.tex".into(),
         files: files
@@ -385,7 +385,7 @@ fn staged(files: &[(&str, &str)]) -> Staged {
 #[cfg(windows)]
 #[test]
 fn the_test_build_runs_no_program_from_the_pack() {
-    let pack = staged(&[("main.tex", ""), ("latexmk.exe", "")]);
+    let pack = pack_of(&[("main.tex", ""), ("latexmk.exe", "")]);
     let checks = ArxivChecks::default();
     let error = test_build_keeping(&pack, &checks, checks.begin(), None).unwrap_err();
     assert!(error.contains("run latexmk.exe from the project"), "{error}");
@@ -397,6 +397,6 @@ fn a_runaway_test_build_is_stopped_at_the_time_limit() {
     let main = "\\documentclass{article}\n\\begin{document}\n\\def\\x{\\x}\\x\n\\end{document}\n";
     let checks = ArxivChecks::default();
     let result =
-        test_build_keeping(&staged(&[("main.tex", main)]), &checks, checks.begin(), None).unwrap();
+        test_build_keeping(&pack_of(&[("main.tex", main)]), &checks, checks.begin(), None).unwrap();
     assert_eq!(result.outcome, CompileOutcome::TimedOut);
 }

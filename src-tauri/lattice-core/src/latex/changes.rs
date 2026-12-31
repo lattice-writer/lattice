@@ -343,6 +343,7 @@ impl Drop for Scratch {
 mod tests {
     use super::*;
     use crate::test_support::TempDir;
+    use std::process::Command;
 
     const OPTIONS: ChangesPdfOptions = ChangesPdfOptions {
         colour: true,
