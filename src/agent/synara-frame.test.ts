@@ -2,14 +2,6 @@
 import katex from "katex";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-/** A box as a browser hands it out: its sides live on the prototype, where an object spread misses them. */
-class Box {
-  get left() { return 1; }
-  get right() { return 2; }
-  get top() { return 3; }
-  get bottom() { return 4; }
-}
-
 const math = (tex: string, displayMode = false) => katex.renderToString(tex, { displayMode, output: "htmlAndMathml" });
 
 /** The text a copy puts on the clipboard, or null when the engine's own copy is left to run. */
@@ -29,7 +21,6 @@ const get = (selector: string) => document.querySelector(selector)!;
 
 describe("the Agent page's frame script", () => {
   beforeAll(async () => {
-    Element.prototype.getBoundingClientRect = () => new Box() as DOMRect;
     await import("./synara-frame.js");
     document.documentElement.dataset.synaraEmbed = "true";
   });
@@ -71,11 +62,6 @@ describe("the Agent page's frame script", () => {
     // Up to the formula's edge, taking none of it.
     select(get("#a").firstChild!, 0, get("#a"), 1);
     expect(copy()).toBeNull();
-  });
-
-  it("hands out a formula's box as properties an object spread keeps", () => {
-    const box = { ...get("#a .katex").getBoundingClientRect() };
-    expect(box).toMatchObject({ left: 1, right: 2, top: 3, bottom: 4 });
   });
 
   it("does nothing in a document Synara has not marked as embedded", () => {

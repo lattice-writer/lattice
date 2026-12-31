@@ -19,7 +19,19 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `2af5a6284`, the merge commit of fork PR [124](https://github.com/leo1oel/synara/pull/124) on `amp/lattice-v1.6.8-sync`.
+The current pin is `972397a79`, the merge commit of fork PR [127](https://github.com/leo1oel/synara/pull/127) on `amp/lattice-v1.6.8-sync`.
+It brings fork PRs [125](https://github.com/leo1oel/synara/pull/125), [126](https://github.com/leo1oel/synara/pull/126) and 127 over the previous pin `2af5a6284`; the upstream baseline stays 2.7.1.
+
+- **Formula selection (PR 125):** the fork's `embedSelection.ts` copies a formula box's sides itself, so selecting a reply with inline formulas no longer depends on Lattice's `synara-frame.js` to keep the panel from hanging. Copying formulas as TeX stays in that script.
+- **`ws` (PRs 126 and 127):** `bun.lock` and the optional Pi runtime's lockfile move to 8.23.4, which fixes GHSA-w7p6-25gg-jppr.
+  The Pi lockfile changed, so a writer who had installed Pi is asked to [install it again](synara-runtime.md#pi-and-opencode-install-on-demand).
+- **Range:** the three web and lockfile changes above; no server source, migration or protocol contract changed.
+- **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
+- **Fork size:** `git diff --shortstat v2.7.1 972397a79` in the fork: 1151 files, +117,389 / −14,719 lines.
+- **Not run:** no size report, packaged app, embed regression or in-app formula selection at this pin.
+  The [pin-change checklist](release-process.md#after-a-synara-pin-change) and the fork's [embed regressions](synara-runtime.md#syncing-upstream) are owed before the next release, together with those of the pins under it.
+
+Under it, `2af5a6284` is the merge commit of fork PR [124](https://github.com/leo1oel/synara/pull/124).
 It brings fork PRs [123](https://github.com/leo1oel/synara/pull/123) and 124 over the previous pin `19c4eb019`; the upstream baseline stays 2.7.1.
 
 - **Primary buttons (PR 123):** in the embed, the Git panel's Commit, commit menu and Publish, the pull request view's Ready, Merge and Post comment, and dialog and settings confirmations take Lattice's accent color instead of near black (near white in dark).

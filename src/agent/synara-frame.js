@@ -6,18 +6,6 @@
 (() => {
   const embedded = () => document.documentElement.dataset.synaraEmbed === "true";
 
-  // Synara outlines a selection by spreading each box it measures
-  // (`embedSelection.ts`, `outline`). A DOMRect has its sides on its prototype,
-  // so an inline formula's box spreads to nothing, the outline's alignment loop
-  // never ends on the NaNs, and the whole page hangs. Hand out own properties.
-  const measure = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function () {
-    const rect = measure.call(this);
-    if (!this.classList.contains("katex") || !embedded()) return rect;
-    const { x, y, width, height, top, right, bottom, left } = rect;
-    return { x, y, width, height, top, right, bottom, left };
-  };
-
   // Copying a formula gives its TeX, delimited as the visual Markdown editor
   // copies it, not the glyphs KaTeX drew.
   const TEX = 'annotation[encoding="application/x-tex"]';
