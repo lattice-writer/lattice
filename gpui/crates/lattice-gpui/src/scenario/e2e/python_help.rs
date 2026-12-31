@@ -19,12 +19,26 @@ use anyhow::{Context as _, Result};
 use editor::ToPoint as _;
 use gpui::AsyncApp;
 use lattice_core::python_env::EnvKind;
+use lattice_editor::lsp::signature::SignatureHelp;
 use serde_json::json;
 
 use super::Steps;
 use crate::scenario::Run;
 
-const SOURCE: &str = "from extra import shown\ndef area(radius, scale=1.0):\n    \"\"\"The area of a circle.\"\"\"\n    return radius * radius * scale\n\n\nvalues = [1]\nmissing_name\nvalues.appe";
+const SOURCE: &str = r#"from extra import shown
+def area(radius, scale=1.0):
+    """The area of a circle."""
+    return radius * radius * scale
+
+
+area(len(")"))
+area(1)
+area(2)
+area(3)
+# deferred)
+values = [1]
+missing_name
+values.appe"#;
 
 impl Run {
     pub(super) async fn python_help(
@@ -82,16 +96,19 @@ impl Run {
             json!({}),
         );
 
-        // The first answers include the server's own start, which downloads
-        // nothing once the tool is cached but can take a while.
-        let wait_lattice = lattice.clone();
-        let marked = self
-            .wait_for(cx, Duration::from_secs(60), move |_, cx| {
-                !wait_lattice
-                    .read(cx)
-                    .mark_ranges(lattice_editor::lsp::document::LAYER, cx)
-                    .is_empty()
-            })
+        // Ruff can flag this same import's layout before ty answers, and
+        // keeps that mark even after the missing module has been written.
+        let document = cx
+            .update(|cx| panel.read(cx).python_document().cloned())
+            .context("Python code help is attached to the file")?;
+        let missing_module =
+            |cx: &gpui::App| {
+                document.read(cx).placed(cx).into_iter().any(|mark| {
+                    mark.origin.starts_with("ty ") && SOURCE[mark.range].contains("extra")
+                })
+            };
+        let module_squiggled = self
+            .wait_for(cx, Duration::from_secs(60), |_, cx| missing_module(cx))
             .await;
         let text = self.editor_text(cx, &panel);
         let squiggled: Vec<String> = cx.update(|cx| {
@@ -104,13 +121,12 @@ impl Run {
         });
         steps.check(
             "an undefined name in a Python file gets a squiggle from the language server",
-            marked && squiggled.iter().any(|word| word.contains("missing_name")),
+            squiggled.iter().any(|word| word.contains("missing_name")),
             json!({ "squiggled": squiggled }),
         );
-        let module_squiggled = squiggled.iter().any(|word| word.contains("extra"));
         steps.check(
             "importing a module that does not exist yet gets a squiggle too",
-            module_squiggled,
+            module_squiggled && squiggled.iter().any(|word| word.contains("extra")),
             json!({ "squiggled": squiggled }),
         );
 
@@ -119,16 +135,8 @@ impl Run {
         // the server without reopening the project, clearing the squiggle on
         // the import it answered above.
         std::fs::write(root.join("extra.py"), "shown = 1\n")?;
-        let wait_lattice = lattice.clone();
-        let still_open = text.clone();
         let cleared = self
-            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
-                !wait_lattice
-                    .read(cx)
-                    .mark_ranges(lattice_editor::lsp::document::LAYER, cx)
-                    .into_iter()
-                    .any(|range| still_open[range].contains("extra"))
-            })
+            .wait_for(cx, Duration::from_secs(20), |_, cx| !missing_module(cx))
             .await;
         steps.check(
             "a module written outside the editor clears the import's squiggle",
@@ -347,6 +355,126 @@ impl Run {
         {
             self.close_panel(cx, &external).await?;
         }
+
+        // A literal ')' in an argument must not close either call. Check
+        // the highlighted parameter, not just that a card is still there.
+        let call = text.rfind("area(len(").context("the nested call")?;
+        let comma = call + "area(len(\")\")".len();
+        self.select(cx, &panel, comma, comma)?;
+        self.flushed(cx).await;
+        self.type_text(cx, ",").await?;
+        let highlight = |cx: &mut gpui::App| {
+            let editor = lattice.read(cx);
+            let target = editor.shown_caret_card(cx)?;
+            let provider = editor.caret_card_provider()?;
+            let help = provider.as_any().downcast_ref::<SignatureHelp>()?;
+            Some((target.clone(), help.highlighted_parameter(&target)?))
+        };
+        let second = self
+            .wait_for(cx, Duration::from_secs(10), |_, cx| {
+                highlight(cx).is_some_and(|(range, name)| {
+                    range == (call..comma + 1) && name.starts_with("scale")
+                })
+            })
+            .await;
+        steps.check(
+            "a comma after a quoted bracket highlights the second parameter of the outer Python call",
+            second,
+            json!({ "call": call, "comma": comma, "highlight": cx.update(highlight) }),
+        );
+
+        // Move inside len's string and type a literal '('. Check the target
+        // itself so a slow language server can't make a false popup pass.
+        let inside = call + "area(len(\"".len();
+        self.select(cx, &panel, inside, inside)?;
+        self.flushed(cx).await;
+        self.type_text(cx, "x(").await?;
+        let buffer = cx.update(|cx| lattice.read(cx).buffer().clone());
+        cx.update(|cx| buffer.read(cx).parsing_idle()).await;
+        self.flushed(cx).await;
+        let target = cx.update(|cx| {
+            let editor = lattice.read(cx);
+            editor.caret_card_provider()?.target(
+                &buffer.read(cx).snapshot(),
+                editor.caret_offset(cx),
+                cx,
+            )
+        });
+        steps.check(
+            "a parenthesis typed inside a Python string does not open a signature card",
+            self.editor_text(cx, &panel)[inside..].starts_with("x(") && target.is_none(),
+            json!({ "target": target }),
+        );
+
+        // No synchronous parse or yield between keys. The trigger is the
+        // first comma, even if the next key skips the paired quote or a
+        // second comma goes inside the string before the parse finishes.
+        buffer.update(cx, |buffer, _| buffer.set_sync_parse_timeout(None));
+        for (start, keys, expected, action) in [
+            ("area(1", ",\"", ",\"\")", "auto-pairing a quote"),
+            ("area(2", ",\"\"", ",\"\")", "skipping the paired quote"),
+            (
+                "area(3",
+                ",\",",
+                ",\",\")",
+                "typing a comma inside the string",
+            ),
+        ] {
+            let call = self
+                .editor_text(cx, &panel)
+                .find(start)
+                .context("the next call")?;
+            let comma = call + start.len();
+            self.select(cx, &panel, comma, comma)?;
+            self.flushed(cx).await;
+            self.type_text(cx, keys).await?;
+            let caret = cx.update(|cx| lattice.read(cx).caret_offset(cx));
+            let line = self.editor_text(cx, &panel)[call..]
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_owned();
+            let second = self
+                .wait_for(cx, Duration::from_secs(10), |_, cx| {
+                    highlight(cx).is_some_and(|(range, name)| {
+                        range == (call..caret) && name.starts_with("scale")
+                    })
+                })
+                .await;
+            steps.check(
+                &format!("Python signature help highlights the second parameter after {action}"),
+                line == format!("{start}{expected}") && caret == comma + keys.len() && second,
+                json!({ "line": line, "caret": caret, "comma": comma, "highlight": cx.update(highlight) }),
+            );
+        }
+
+        // Start a call inside what the old tree thinks is a comment and
+        // keep typing before the parse finishes.
+        cx.update(|cx| buffer.read(cx).parsing_idle()).await;
+        let at = self
+            .editor_text(cx, &panel)
+            .find("# deferred)")
+            .context("the closing bracket in the comment")?
+            + "# deferred".len();
+        let insert = "\nlen(";
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| {
+                panel.replace_range(at, at, insert, at + insert.len(), window, cx);
+            });
+        })?;
+        let argument = "values";
+        self.type_text(cx, argument).await?;
+        let end = at + insert.len() + argument.len();
+        let opened = self
+            .wait_for(cx, Duration::from_secs(10), move |_, cx| {
+                lattice.read(cx).shown_caret_card(cx) == Some(at + 1..end)
+            })
+            .await;
+        steps.check(
+            "a Python call inserted after a comment gets signature help when parsing finishes",
+            opened,
+            json!({ "at": at }),
+        );
 
         self.close_panel(cx, &panel).await?;
         std::fs::remove_file(&path)?;

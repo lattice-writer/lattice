@@ -21,7 +21,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Pixels, SharedString, Size, Styled as _, StyledText,
     WeakEntity, Window, div, px, size,
 };
-use language::{Anchor, BufferSnapshot, ToOffset as _};
+use language::{Anchor, BufferSnapshot, Node, ToOffset as _, TreeCursor};
 use lattice_ui::ActiveLattice as _;
 use lsp::request;
 
@@ -50,47 +50,90 @@ pub struct Call {
 /// The innermost call whose argument list holds `caret`. Brackets and braces
 /// between are skipped as nested; an unmatched `[` or `{` means the caret is
 /// in a list or dict, not the arguments. A `(` with no name before it
-/// (grouping) is no call.
+/// (grouping) is no call. This is the fallback without a syntax tree.
 pub fn call_at(text: &str, caret: usize) -> Option<Call> {
-    call_in(&text[..caret], 0)
+    call_in(&text[..caret], 0, None).map(|(call, _)| call)
 }
 
-/// [`call_at`] over `head`, the text before the caret, which starts at byte
-/// `base` of the buffer: only its last [`LOOKBACK`] bytes are read.
-fn call_in(head: &str, base: usize) -> Option<Call> {
+/// Visit candidate delimiters from right to left, keeping the cursor in
+/// their common subtree. Only the text parts of a string are literal:
+/// `len(` inside an f-string expression is still a call.
+fn in_literal(cursor: &mut TreeCursor<'_>, at: usize) -> bool {
+    while cursor.node().start_byte() > at {
+        if !cursor.goto_parent() {
+            return false;
+        }
+    }
+    loop {
+        let node = cursor.node();
+        if matches!(node.kind(), "comment" | "string_content") {
+            return true;
+        }
+        // The first child *after* `at` need not contain it. In ")\n"
+        // the first child of the string content is the escape, not the ')'.
+        if cursor.goto_first_child_for_byte(at).is_none() || cursor.node().start_byte() > at {
+            return node.kind() == "format_specifier";
+        }
+    }
+}
+
+/// The call and the byte just after its last trigger (`(` or a comma at
+/// this level). `head` starts at `base` in the buffer and ends at the caret.
+fn call_in(head: &str, base: usize, root: Option<Node<'_>>) -> Option<(Call, usize)> {
     let from = head.len().saturating_sub(LOOKBACK);
-    let from = (from..=head.len()).find(|at| head.is_char_boundary(*at))?;
+    let from = head.ceil_char_boundary(from);
+    let mut syntax = root.map(|root| root.walk());
     let mut depth = 0usize;
-    for (at, ch) in head[from..].char_indices().rev() {
-        match ch {
-            ')' | ']' | '}' => depth += 1,
-            '(' | '[' | '{' if depth > 0 => depth -= 1,
-            '(' => {
-                let open = from + at;
-                let name = head[..open]
+    let mut comma = None;
+    for (at, token) in head[from..].rmatch_indices(['(', ')', '[', ']', '{', '}', ',']) {
+        let at = from + at;
+        if syntax
+            .as_mut()
+            .is_some_and(|cursor| in_literal(cursor, base + at))
+        {
+            continue;
+        }
+        match token {
+            "," => {
+                if depth == 0 && comma.is_none() {
+                    comma = Some(at);
+                }
+            }
+            ")" | "]" | "}" => depth += 1,
+            "(" | "[" | "{" if depth > 0 => depth -= 1,
+            "(" => {
+                let name = head[..at]
                     .trim_end_matches([' ', '\t'])
                     .char_indices()
                     .rev()
                     .take_while(|(_, ch)| ch.is_alphanumeric() || *ch == '_' || *ch == '.')
                     .last()
                     .map(|(at, _)| at)?;
-                return Some(Call {
+                let call = Call {
                     callee: base + name,
-                    open: base + open,
-                });
+                    open: base + at,
+                };
+                return Some((call, base + comma.unwrap_or(at) + 1));
             }
-            '[' | '{' => return None,
-            _ => {}
+            _ => return None,
         }
     }
     None
 }
 
+fn syntax_root(text: &BufferSnapshot) -> Option<Node<'_>> {
+    text.syntax_layers().next().map(|layer| layer.node())
+}
+
 /// The call the caret is in, reading only the text just before it.
-fn call_before(text: &BufferSnapshot, caret: usize) -> Option<Call> {
+fn call_before(
+    text: &BufferSnapshot,
+    caret: usize,
+    root: Option<Node<'_>>,
+) -> Option<(Call, usize)> {
     let start = text.clip_offset(caret.saturating_sub(LOOKBACK), language::Bias::Left);
     let head: String = text.text_for_range(start..caret).collect();
-    call_in(&head, start)
+    call_in(&head, start, root)
 }
 
 /// The signature's label with the byte range of parameter `index`, when the
@@ -143,6 +186,17 @@ struct Answer {
     help: lsp::SignatureHelp,
 }
 
+impl Answer {
+    fn active_parameter(&self, index: usize) -> (usize, Option<Range<usize>>) {
+        let signature = &self.help.signatures[index];
+        let active = signature
+            .active_parameter
+            .or(self.help.active_parameter)
+            .unwrap_or(0) as usize;
+        (active, parameter_range(signature, active))
+    }
+}
+
 pub struct SignatureHelp {
     editor: WeakEntity<LatticeEditor>,
     host: WeakEntity<LspHost>,
@@ -159,6 +213,8 @@ pub struct SignatureHelp {
     /// The text version `target` last read, to tell a typed character from a
     /// caret that only moved.
     seen: RefCell<Option<clock::Global>>,
+    /// The text typed after a possible trigger while the grammar catches up.
+    pending: Cell<Option<Range<Anchor>>>,
 }
 
 impl SignatureHelp {
@@ -178,6 +234,7 @@ impl SignatureHelp {
             picked: Cell::new(None),
             opened: RefCell::default(),
             seen: RefCell::default(),
+            pending: Cell::new(None),
         }
     }
 
@@ -190,6 +247,34 @@ impl SignatureHelp {
                         .capabilities()
                         .is_some_and(|capabilities| capabilities.signature_help_provider.is_some())
             })
+    }
+
+    /// The earliest trigger the next parse must consider. Zed can briefly
+    /// show a newly inserted call as part of the preceding comment.
+    fn trigger_start(&self, text: &BufferSnapshot, caret: usize, parsing: bool) -> Option<usize> {
+        let edited = self.seen.borrow().as_ref() != Some(text.version());
+        if edited {
+            *self.seen.borrow_mut() = Some(text.version().clone());
+        }
+        // Keep both sides of the original insertion. Typing a quote puts
+        // the caret inside a pair; typing it again steps over the closer.
+        let pending = self.pending.take().filter(|range| {
+            range.start.is_valid(text)
+                && range.start.to_offset(text) <= caret
+                && caret <= range.end.to_offset(text)
+        });
+        if pending.is_none()
+            && !(edited && matches!(text.reversed_chars_at(caret).next(), Some('(' | ',')))
+        {
+            return None;
+        }
+        if parsing {
+            self.pending.set(Some(
+                pending.unwrap_or_else(|| text.anchor_range_outside(caret..caret)),
+            ));
+            return None;
+        }
+        Some(pending.map_or(caret, |range| range.start.to_offset(text)))
     }
 
     /// Ask the server at `caret` unless it was asked for this text there.
@@ -252,6 +337,16 @@ impl SignatureHelp {
         Some((answer, index))
     }
 
+    /// The text highlighted on the card for `LatticeEditor::shown_caret_card`.
+    pub fn highlighted_parameter(&self, target: &Range<usize>) -> Option<String> {
+        let (answer, index) = self.current(target)?;
+        let (_, range) = answer.active_parameter(index);
+        answer.help.signatures[index]
+            .label
+            .get(range?)
+            .map(str::to_owned)
+    }
+
     fn lay_out(
         &self,
         signature: &lsp::SignatureInformation,
@@ -273,11 +368,17 @@ impl CaretCardProvider for SignatureHelp {
         if !self.offers(cx) {
             return None;
         }
-        let edited = self.seen.borrow().as_ref() != Some(text.version());
-        *self.seen.borrow_mut() = Some(text.version().clone());
-        let Some(call) = call_before(text, caret) else {
-            *self.opened.borrow_mut() = None;
-            self.picked.set(None);
+        let root = syntax_root(text);
+        let parsing = root.is_some_and(|root| root.has_changes());
+        let typed = self.trigger_start(text, caret, parsing);
+        if typed.is_none() && self.opened.borrow().is_none() {
+            return None;
+        }
+        let Some((call, trigger)) = call_before(text, caret, root) else {
+            if !parsing {
+                *self.opened.borrow_mut() = None;
+                self.picked.set(None);
+            }
             return None;
         };
         let same_call = self
@@ -286,13 +387,9 @@ impl CaretCardProvider for SignatureHelp {
             .as_ref()
             .is_some_and(|open| open.to_offset(text) == call.open);
         if !same_call {
-            // Only typing a trigger opens the card: arrowing or clicking
-            // through code must not pop one up for each call passed.
-            let typed = text
-                .reversed_chars_at(caret)
-                .next()
-                .is_some_and(|ch| matches!(ch, '(' | ','));
-            if !(edited && typed) {
+            // A comma in a string, or a trigger belonging to a call that
+            // has since closed, cannot open this one.
+            if trigger < typed? {
                 return None;
             }
             *self.opened.borrow_mut() = Some(text.anchor_before(call.open));
@@ -302,7 +399,8 @@ impl CaretCardProvider for SignatureHelp {
     }
 
     fn prefetch(&self, target: Range<usize>, context: &CaretCardContext, cx: &mut App) {
-        if let Some(call) = call_before(&context.text, context.caret)
+        let root = syntax_root(&context.text);
+        if let Some((call, _)) = call_before(&context.text, context.caret, root)
             && call.callee == target.start
         {
             self.ask(&context.text, context.caret, call, cx);
@@ -335,12 +433,8 @@ impl CaretCardProvider for SignatureHelp {
         let (answer, index) = self.current(&target)?;
         let signature = answer.help.signatures[index].clone();
         let count = answer.help.signatures.len();
-        let active = signature
-            .active_parameter
-            .or(answer.help.active_parameter)
-            .unwrap_or(0) as usize;
+        let (active, current) = answer.active_parameter(index);
         let palette = cx.palette().clone();
-        let current = parameter_range(&signature, active);
         let highlights = current.into_iter().map(|range| {
             (
                 range,
@@ -471,6 +565,70 @@ mod tests {
         assert_eq!(at_end("f({'a': "), None);
     }
 
+    /// `|` marks the caret; the buffer's tree sees the closing quote or
+    /// bracket even though the call scan only sees the text to the left.
+    fn python(sample: &str) -> (Option<String>, bool) {
+        let caret = sample.find('|').unwrap();
+        let source = sample.replacen('|', "", 1);
+        let start = source.floor_char_boundary(caret.saturating_sub(LOOKBACK));
+        let mut parser = language::Parser::new();
+        parser
+            .set_language(&tree_sitter_python::LANGUAGE.into())
+            .unwrap();
+        let tree = parser.parse(&source, None).unwrap();
+        let root = Some(tree.root_node());
+        let head = &source[start..caret];
+        let Some((call, trigger)) = call_in(head, start, root) else {
+            return (None, false);
+        };
+        (
+            Some(source[call.callee..call.open].to_string()),
+            trigger == caret,
+        )
+    }
+
+    #[test]
+    fn a_quoted_bracket_does_not_hide_the_next_parameter() {
+        for (source, expected) in [
+            (r#"render(")",|)"#, "render"),
+            (r#"render(")\n",|)"#, "render"),
+            (r#"re.sub(r"\(",|)"#, "re.sub"),
+            (r#"print(len("["),|)"#, "print"),
+            (r#"render("say \")",|)"#, "render"),
+            ("render('''first\n]''',|)", "render"),
+            (r#"print(f"{{{len(data)}}} )",|)"#, "print"),
+            (r#"print(f"{x:)>5}",|)"#, "print"),
+        ] {
+            assert_eq!(python(source), (Some(expected.into()), true), "{source}");
+        }
+    }
+
+    #[test]
+    fn comments_are_skipped_at_buffer_byte_offsets() {
+        let source = format!(
+            "# {}\n绘图(\n    data,  # ]\n    |\n)",
+            "图".repeat(LOOKBACK)
+        );
+        assert_eq!(python(&source), (Some("绘图".into()), false));
+    }
+
+    #[test]
+    fn only_code_opens_a_card_including_interpolated_calls() {
+        for source in [r#"f"n = {len(|)}""#, r#"f"n = {len(|"#] {
+            assert_eq!(python(source), (Some("len".into()), true));
+        }
+        for source in [
+            r#"render("(|")"#,
+            r#"render(",|\n")"#,
+            r#"render(",|")"#,
+            "render(1, # (|\n)",
+        ] {
+            assert_eq!(python(source), (Some("render".into()), false), "{source}");
+        }
+        assert_eq!(python(r#"s = "render(|""#), (None, false));
+        assert_eq!(python("# render(|"), (None, false));
+    }
+
     fn signature(label: &str, parameters: Vec<lsp::ParameterLabel>) -> lsp::SignatureInformation {
         lsp::SignatureInformation {
             label: label.into(),
@@ -508,12 +666,24 @@ mod tests {
         let text = "x = 1\nprint(area(r, ";
         let window = &text[6..];
         assert_eq!(
-            call_in(window, 6),
-            Some(Call {
-                callee: 12,
-                open: 16
-            })
+            call_in(window, 6, None),
+            Some((
+                Call {
+                    callee: 12,
+                    open: 16
+                },
+                19
+            ))
         );
+    }
+
+    #[test]
+    fn a_trigger_inside_a_closed_call_or_list_does_not_open_its_parent() {
+        for head in ["outer(x, inner(a, b)", "outer(x, [a, b]", "outer(x, (a, b)"] {
+            let (call, trigger) = call_in(head, 0, None).unwrap();
+            assert_eq!(call.open, "outer".len());
+            assert_eq!(trigger, "outer(x,".len());
+        }
     }
 
     #[test]

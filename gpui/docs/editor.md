@@ -70,6 +70,7 @@ Without either, the status bar item offers the same install as the paper tools, 
 The server's completions join Zed's menu as TexLab's do, with its trigger characters and its auto-import edits (applied after the pick, resolved when the server needs it); snippets are flattened to plain text with the caret at the first tab stop.
 Resting the pointer on a name opens a card with its signature and docstring.
 Typing `(` or `,` in a call opens a card above the line (moving the caret through code opens none) with the signature and the current parameter in bold accent colour; it closes when the caret leaves the call or on Escape, and ⌃⌥↑ and ⌃⌥↓ switch between overloads.
+Brackets and commas in string text or comments don't open a card or close the surrounding call. For example, after `re.sub(r"\(",` the card highlights the replacement parameter. A call inside an f-string expression gets its own signature.
 Diagnostics are drawn as squiggles with the same lint card as TexLab's, naming the source and rule; a rule with a documentation page opens it on a click.
 F12, or ⌘-click (⌘ held underlines the name), goes to the definition: a target in the project opens directly, and one outside it, or inside its `.venv` (the standard library, an installed package), opens in a read-only tab labelled with its origin, which stays read-only when the project is opened again.
 
