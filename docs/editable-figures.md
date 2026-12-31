@@ -133,7 +133,8 @@ paste, through the files its preamble loads (and the ones those load, a few
 levels down). An entry can come from anyone (a clone, an Overleaf
 collaborator), so when any lacking line does more than define, none of them is
 added: a notice shows them instead, and is not raised again until what the
-document lacks changes. The write is a merge, like an editor save, and a notice names what was added.
+document lacks changes. The write is a
+merge, like an editor save, and a notice names what was added.
 Entries that change together (a pull, a multi-page drawing) are completed one
 at a time, each reading the root again, so their additions never meet in one
 merge as conflict markers
