@@ -32,7 +32,7 @@ use crate::models::ProjectManifest;
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
 use guard::{Limits, Ran, Stop, LATEXDIFF_LIMITS};
-use marked::{build_marked, forget_finished};
+use marked::{build_marked, forget_finished, Unbuilt};
 pub use review::review_changes_pdf;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -193,6 +193,11 @@ fn mark_and_build(
 /// Build the marked document `tex`. When TeX stops inside a change's marks,
 /// that change is shown unmarked and the build runs again, up to
 /// `MOST_REPAIRS` times; the PDF, and how many changes lost their marks.
+///
+/// Any other stop fails the attempt only in a build from nothing. An earlier
+/// build's `.aux` may name a command of a package since removed, and failing
+/// on that would hand the writer the plainer markup for a document whose full
+/// marks build.
 fn build_repairing(
     run: &Runner, versions: Versions, mut tex: String, manifest: &ProjectManifest,
 ) -> Result<(PathBuf, usize), Failed> {
@@ -203,10 +208,11 @@ fn build_repairing(
     loop {
         fs::write(versions.newer.join(&marked), &tex)
             .map_err(|error| Failed::Attempt(error.to_string()))?;
-        let error = match build_marked(run, versions.newer, &marked, manifest)? {
-            Ok(pdf) => return Ok((pdf, unmarked)),
-            Err(error) => error,
-        };
+        let Unbuilt { error, from_earlier } =
+            match build_marked(run, versions.newer, &marked, manifest)? {
+                Ok(pdf) => return Ok((pdf, unmarked)),
+                Err(unbuilt) => unbuilt,
+            };
         let in_marked = error.as_ref().filter(|error| error.file == marked_name);
         let repaired = in_marked
             .and_then(|error| error.line)
@@ -221,7 +227,11 @@ fn build_repairing(
             }
             None => {
                 let (newer, document) = (versions.newer, versions.document);
+                // With this gone and no finished marker, the next build is from nothing.
                 forget_finished(&newer.join(&marked));
+                if from_earlier {
+                    continue;
+                }
                 return Err(Failed::Attempt(repair::build_failure(
                     newer,
                     document,

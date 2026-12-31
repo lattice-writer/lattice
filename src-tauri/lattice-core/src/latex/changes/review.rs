@@ -282,4 +282,30 @@ mod tests {
         let bibliography = &marked[marked.find("\\begin{thebibliography}").unwrap()..];
         assert!(!bibliography.contains("\\DIF"), "{bibliography}");
     }
+
+    /// A removed package leaves its commands in the last build's `.aux`, which
+    /// stops TeX. That once fell through to the plainer markup, unannounced,
+    /// with the changed maths unmarked.
+    #[test]
+    #[ignore = "requires latexdiff and a working pdfLaTeX installation"]
+    fn a_stale_aux_does_not_cost_the_maths_its_marks() {
+        let root = TempDir::new("review-stale-aux");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        let paper = |preamble: &str, body: &str| {
+            format!("\\documentclass{{article}}\n{preamble}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
+        };
+        // What such a package does: its own command, written into the .aux.
+        let package = "\\makeatletter\\def\\note{}\\AtBeginDocument{\\immediate\\write\\@auxout{\\string\\note}}\\makeatother";
+        root.write("main.tex", paper(package, "Old.\n\\[ a + b \\]"));
+        project::start_review(&root).unwrap();
+        let exports = ChangesExports::default();
+        for preamble in [package, ""] {
+            root.write("main.tex", paper(preamble, "New.\n\\[ a + c \\]"));
+            review_changes_pdf(&root, &exports, exports.begin()).unwrap();
+            let marked =
+                fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex"))
+                    .unwrap();
+            assert!(marked.contains(r"\DIFadd{a + c }"), "{marked}");
+        }
+    }
 }

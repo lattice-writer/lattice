@@ -16,6 +16,14 @@ pub(super) const FINISHED: &str = "finished";
 /// Outputs the next build does not start from: each is written whole again.
 const NOT_KEPT: [&str; 6] = ["tex", "pdf", "gz", "log", "xdv", FINISHED];
 
+/// A marked build TeX did not finish.
+pub(super) struct Unbuilt {
+    /// The first error the log names, if it names one.
+    pub(super) error: Option<Diagnostic>,
+    /// It read an earlier build's outputs, which may be all that stopped it.
+    pub(super) from_earlier: bool,
+}
+
 /// Before a build of `marked`: unless the last one there succeeded, replace
 /// the outputs it left (`main-changes.*`, but not the `.tex`) with the copy
 /// `keep_finished` made of the last ones that did, or with nothing when there
@@ -27,21 +35,27 @@ const NOT_KEPT: [&str; 6] = ["tex", "pdf", "gz", "log", "xdv", FINISHED];
 /// Success is what is recorded, and taken back here before TeX runs: nothing
 /// is left to clean up when a build is killed, which also happens as Lattice
 /// quits, and the build that replaced it may be writing here by then.
-pub(super) fn discard_unfinished(newer: &Path, marked: &str) {
+///
+/// Whether the build will read an earlier one's outputs.
+pub(super) fn discard_unfinished(newer: &Path, marked: &str) -> bool {
     let document = newer.join(marked);
     if fs::remove_file(document.with_extension(FINISHED)).is_ok() {
-        return;
+        return true;
     }
-    let (Some(folder), Some(stem)) = (document.parent(), document.file_stem()) else { return };
+    let (Some(folder), Some(stem)) = (document.parent(), document.file_stem()) else {
+        return false;
+    };
     let outputs = format!("{}.", stem.to_string_lossy());
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().starts_with(&outputs) && entry.path() != document {
             let _ = fs::remove_file(entry.path());
         }
     }
+    let mut restored = false;
     for entry in fs::read_dir(kept_folder(&document)).into_iter().flatten().flatten() {
-        let _ = fs::copy(entry.path(), folder.join(entry.file_name()));
+        restored |= fs::copy(entry.path(), folder.join(entry.file_name())).is_ok();
     }
+    restored
 }
 
 /// Where the copy of `document`'s last finished outputs is: a hidden folder
@@ -81,12 +95,12 @@ pub(super) fn forget_finished(document: &Path) {
 }
 
 /// Build the marked document in the newer version's folder, as the paper is
-/// built; the PDF's path, or the first error the log names (`None` when it
-/// names none). `Err` only when latexmk could not start or was stopped.
+/// built; the PDF's path, or why TeX did not finish. `Err` only when latexmk
+/// could not start or was stopped.
 pub(super) fn build_marked(
     run: &Runner, newer: &Path, marked: &str, manifest: &ProjectManifest,
-) -> Result<Result<PathBuf, Option<Diagnostic>>, Failed> {
-    discard_unfinished(newer, marked);
+) -> Result<Result<PathBuf, Unbuilt>, Failed> {
+    let from_earlier = discard_unfinished(newer, marked);
     project_programs::check(newer, marked).map_err(Failed::Export)?;
     let mut command = latexmk(newer);
     search_paths::search_project_folder(&mut command, marked);
@@ -112,7 +126,8 @@ pub(super) fn build_marked(
         return Ok(Ok(pdf));
     }
     let log = commands::combined_output(&output);
-    Ok(Err(parse_diagnostics(&log).into_iter().find(|diagnostic| diagnostic.level == "error")))
+    let error = parse_diagnostics(&log).into_iter().find(|diagnostic| diagnostic.level == "error");
+    Ok(Err(Unbuilt { error, from_earlier }))
 }
 
 #[cfg(test)]
@@ -134,11 +149,11 @@ mod tests {
 
         // After a build that succeeded latexmk goes on from its outputs, once.
         newer.write("paper/main-changes.finished", "");
-        discard_unfinished(&newer, "paper/main-changes.tex");
+        assert!(discard_unfinished(&newer, "paper/main-changes.tex"));
         assert!(outputs.iter().chain(&others).all(there));
 
         // That build never said it finished.
-        discard_unfinished(&newer, "paper/main-changes.tex");
+        assert!(!discard_unfinished(&newer, "paper/main-changes.tex"));
         assert!(!outputs.iter().any(there), "an unfinished build's output was kept");
         assert!(others.iter().all(there), "a file that is not the build's was removed");
     }
@@ -189,7 +204,7 @@ mod tests {
                 assert!(fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
                 assert!(pdf.with_extension(FINISHED).is_file(), "its success was not recorded");
             }
-            Ok(Err(error)) => panic!("the next build failed: {error:?}"),
+            Ok(Err(unbuilt)) => panic!("the next build failed: {:?}", unbuilt.error),
             Err(_) => panic!("the next build was stopped"),
         }
     }
@@ -209,7 +224,7 @@ mod tests {
             newer.write("paper/main-changes.aux", "cut");
             newer.write("paper/main-changes.toc", "cut");
             newer.write("paper/main-changes.tex", "edited");
-            discard_unfinished(&newer, "paper/main-changes.tex");
+            assert!(discard_unfinished(&newer, "paper/main-changes.tex"));
             assert_eq!(read("main-changes.aux").as_deref(), Some("whole"));
             assert_eq!(read("main-changes.bbl").as_deref(), Some("whole"));
             assert_eq!(read("main-changes.tex").as_deref(), Some("edited"));
@@ -225,10 +240,10 @@ mod tests {
     }
 
     /// The copy may be what stops TeX: here its `.aux` names a command the
-    /// document no longer has. One failure, and the next build is clean.
+    /// document no longer has. That build starts again from nothing.
     #[test]
     #[ignore = "requires a working pdfLaTeX installation"]
-    fn kept_outputs_save_passes_and_go_when_a_build_fails() {
+    fn kept_outputs_save_passes_and_go_when_they_stop_tex() {
         let newer = TempDir::new("changes-kept-tex");
         let capture = TempDir::new("changes-kept-tex-capture");
         let (exports, manifest) = (ChangesExports::default(), project::default_manifest("paper"));
@@ -253,7 +268,6 @@ mod tests {
         let noted = "\\makeatletter\\def\\note{}\\AtBeginDocument{\\immediate\\write\\@auxout{\\string\\note}}\\makeatother";
         assert!(build(noted, "Text.").0);
         stop();
-        assert!(!build("", "Text.").0, "the copy's \\note did not stop TeX");
-        assert!(build("", "Text.").0, "the copy was built on again after it failed");
+        assert!(build("", "Text.").0, "the copy's \\note failed the build");
     }
 }
