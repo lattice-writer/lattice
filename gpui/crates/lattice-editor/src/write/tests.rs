@@ -30,22 +30,25 @@ fn only_the_writers_own_commands_are_refused_and_only_where_they_reach() {
     let project = project();
     let root = project.path();
     let intro = root.join("paper/intro.tex");
+    let method = root.join("paper/method.tex");
+    // Each name a command may give, and whether that reaches `intro.tex` and
+    // `method.tex`.
     let reaches = [
-        (intro.clone(), true),
-        (root.join("paper"), true),
-        (root.to_path_buf(), true),
-        (root.join("notes.md"), false),
+        (intro.clone(), true, false),
+        (root.join("paper"), true, true),
+        (root.to_path_buf(), true, true),
+        (root.join("notes.md"), false, false),
     ];
     let read_only = [
         ReadOnly::No,
         ReadOnly::All,
         ReadOnly::Files(vec![intro.clone()]),
-        ReadOnly::Files(vec![root.join("paper/method.tex")]),
+        ReadOnly::Files(vec![method.clone()]),
     ];
     for writer in WRITERS {
         for drafting in [false, true] {
             for held in &read_only {
-                for (named, reaches_intro) in &reaches {
+                for (named, reaches_intro, reaches_method) in &reaches {
                     let drafted: &[&Path] = if drafting { &[&intro] } else { &[] };
                     let answer = decide(writer, drafted.iter().copied(), held, root, &|file| {
                         within(file, named)
@@ -59,9 +62,8 @@ fn only_the_writers_own_commands_are_refused_and_only_where_they_reach() {
                     let read_only_hit = match held {
                         ReadOnly::No => false,
                         ReadOnly::All => true,
-                        ReadOnly::Files(files) => {
-                            files == std::slice::from_ref(&intro) && *reaches_intro
-                        }
+                        ReadOnly::Files(files) if files.contains(&intro) => *reaches_intro,
+                        ReadOnly::Files(_) => *reaches_method,
                     };
                     assert_eq!(
                         matches!(answer, Err(Refusal::ReadOnly(_))),
