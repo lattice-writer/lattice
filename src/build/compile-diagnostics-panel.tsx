@@ -164,7 +164,7 @@ export function AllowAction({ diagnostic, onAllow }: {
   onAllow: (diagnostic: CompileDiagnostic) => void;
 }) {
   const escape = diagnostic.params?.shellEscape === "true";
-  if (diagnostic.code !== "latexmkrc-not-run" && !escape) return null;
+  if (diagnostic.code === "never") return null;
   // Beside a TeX error nothing else says what would be allowed.
   return (
     <>

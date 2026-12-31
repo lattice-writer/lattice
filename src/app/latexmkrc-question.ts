@@ -45,6 +45,6 @@ export function askLatexmkrc(
     // The safe answer leads, in the notice's one filled button.
     primaryAction: { label: i18n._(msg`Keep off`), onClick: () => answer(false) },
     secondaryAction: { label: i18n._(msg`Allow on this computer`), onClick: () => answer(true) },
-    onDismiss: () => answer(false),
+    onDismiss: () => answer(true),
   });
 }

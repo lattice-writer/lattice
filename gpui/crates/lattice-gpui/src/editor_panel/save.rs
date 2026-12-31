@@ -353,7 +353,7 @@ fn quit_write(
     match landing {
         None => (saved, !outside),
         Some(Ok(Ok(written))) => (written, !outside),
-        Some(Ok(Err(held_outside))) => (saved, !outside && !held_outside),
+        Some(Ok(Err(held_outside))) => (saved, !outside || held_outside),
         Some(Err(_)) => (saved, false),
     }
 }

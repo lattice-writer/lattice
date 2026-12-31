@@ -63,7 +63,6 @@ export function useBuildPermissions(
       dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
       setProject((current) => current?.root === root ? { ...current, manifest } : current);
     }
-    if (!stillShows(shown.current, root, projectId)) return;
     await runBuild(true, { requested: true, sound: true });
   });
 }

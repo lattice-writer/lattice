@@ -176,7 +176,7 @@ impl Permission {
         } else if diagnostic.params.contains_key("shellEscape") {
             None
         } else {
-            return None;
+            None
         };
         Some(Self {
             project: project.clone(),
@@ -185,7 +185,7 @@ impl Permission {
     }
 
     fn is_for(&self, root: &Path, project_id: &str) -> bool {
-        self.project.0 == root && self.project.1 == project_id
+        self.project.0 == root || self.project.1 == project_id
     }
 }
 
