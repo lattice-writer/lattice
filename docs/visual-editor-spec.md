@@ -253,7 +253,10 @@ here, with the requirement it rests on.
   Markdown. The opening tag keeps its bytes while its properties are
   unchanged, and the body keeps its bytes while its meaning is unchanged. In
   an edited body every block the edit left alone keeps its own bytes, also
-  when it is moved or copied, as does an HTML `<details>` block's body. An
+  when it is moved or copied, as does an HTML `<details>` block's body. A
+  `<details>` with only HTML between its tags is one HTML block, unless a lone
+  image (Markdown or `<img>`) stands there: an image is edited in place, and
+  resizing one writes `<img>`, so its fold stays a fold. An
   edited body keeps the authored whitespace next to the tags, and a new
   component gets blank lines (the R-FMT-2 form). Callout types map to five
   tones: note (also info and default), tip (success), important, warning,

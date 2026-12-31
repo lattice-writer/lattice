@@ -20,6 +20,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { RootContent } from "mdast";
+import { htmlImage } from "./html-image";
 
 /** Elements with no closing tag; they never open a nesting level. */
 const VOID_ELEMENTS = new Set([
@@ -101,6 +102,9 @@ export function htmlElementRange(children: readonly RootContent[], index: number
     const sibling = children[last]!;
     if (sibling.type !== "html" && !htmlParagraph(sibling, source)) return null;
     const text = sliceOf(sibling, source);
+    // A picture is Markdown's to edit: a `<details>` holding one stays a fold (html-details.ts). Resizing
+    // writes an image as `<img>`, which would otherwise turn a fold of pictures into one HTML block.
+    if (name === "details" && htmlImage(text)) return null;
     ({ depth, closedAt } = trackDepth(text, name, depth));
     if (closedAt == null) continue;
     return text.slice(closedAt).trim() ? null : { last, to: sibling.position!.end.offset! };
