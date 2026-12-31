@@ -61,12 +61,13 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     const by = seam || (flushed && follows && /^ *(```|~~~)/.test(entry.source)) ? indentOf(entry) : 0;
     // A rewritten list takes another marker, and blank lines around it.
     const compared = (text: string) => (
-      seam ? dedent(text, by).replace(/\n+/g, "\n").replace(/^([ \t>]*)(?:[-*+]|\d+[.)]) /gm, "$1• ") : dedent(text, by)
+      seam ? text.replace(/\n+/g, "\n").replace(/^([ \t>]*)(?:[-*+]|\d+[.)]) /gm, "$1• ") : text
     );
-    expect(compared(now.source), context).toBe(compared(entry.source));
+    // As the file had it, or flush where the indent may go.
+    expect([compared(entry.source), compared(dedent(entry.source, by))], context).toContain(compared(now.source));
     // Only the number of blank lines where a block was deleted may change.
-    const gap = (text: string) => dedent(change.kind === "drop" && follows ? text.replace(/\n+/g, "\n") : text, by);
-    expect(gap(now.gapBefore), context).toBe(gap(entry.gapBefore));
+    const gap = (text: string) => (change.kind === "drop" && follows ? text.replace(/\n+/g, "\n") : text);
+    expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(now.gapBefore));
   });
   if (change.kind === "drop") return;
 
@@ -88,9 +89,10 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
   // A space left on a blank code line is not a change.
   const by = indentOf(before[top]!);
-  const compared = (text: string) => dedent(tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, ""), by).replace(/ +$/gm, "");
-  expect(compared(is), context).toBe(compared(was));
-  expect(dedent(after[top]!.gapBefore, by), context).toBe(dedent(before[top]!.gapBefore, by));
+  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
+  expect([compared(was), compared(dedent(was, by))], context).toContain(compared(is));
+  const gap = before[top]!.gapBefore;
+  expect([gap, dedent(gap, by)], context).toContain(after[top]!.gapBefore);
 }
 
 function check(file: string, change: Edit) {
