@@ -261,7 +261,11 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // table and the canvas toolbar read, and the project lifecycle opening a
 // project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
 // leaving ~400 bytes for a release build's drift.
-const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
+// Raised by 1,280 bytes for the latexmkrc permission: the hook that asks as
+// soon as a build says it left the file out, and that message in the build
+// log's translator, run as a build reports; the question and what either
+// Allow does load on demand (1,477,253 bytes on CI), leaving ~400 for drift.
+const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 9_661;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a
