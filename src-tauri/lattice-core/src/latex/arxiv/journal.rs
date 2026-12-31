@@ -21,7 +21,7 @@ mod hook;
 mod tests;
 
 use super::super::build::{run_tracked, ActiveBuild};
-use super::super::{default_root_document, BuildSteps};
+use super::super::{default_root_document, project_programs, BuildSteps};
 use super::{stage_with, test_build_keeping, ArxivChecks, ArxivOptions, CompileCheck, Scratch};
 use crate::project;
 use hook::{Placed, Record};
@@ -219,6 +219,7 @@ fn clean_path(path: &str) -> String {
 fn typeset(
     root: &Path, document: &str, engine: &str, entries: &BTreeMap<String, String>, scratch: &Path,
 ) -> Result<(Vec<u8>, Record), String> {
+    project_programs::check(root, document)?;
     let source = project::safe_path(root, document)?;
     let directory = source.parent().unwrap_or(root).to_path_buf();
     let stem = source.file_stem().and_then(|stem| stem.to_str()).unwrap_or("paper");

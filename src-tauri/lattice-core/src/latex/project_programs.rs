@@ -1,10 +1,10 @@
 //! Windows looks in a program's current folder before `PATH`, and TeX tools
 //! run in the project's folders, so a program there named like a tool would
 //! run in its place. `commands::with_child_path` turns that lookup off for
-//! what cmd.exe starts, scripts among them, but latexmk's Perl and the TeX
-//! wrappers start `.exe` files with `CreateProcess`, which has no switch for
-//! it, and latexdiff starts its kpsewhich the same way: a build, or a PDF with
-//! changes marked, is refused instead.
+//! what cmd.exe starts, scripts among them, but latexmk's Perl, the TeX
+//! wrappers and TeX itself start `.exe` files with `CreateProcess`, which has
+//! no switch for it, and latexdiff starts its kpsewhich the same way: a build,
+//! a PDF with changes marked or a journal export is refused instead.
 
 use std::path::Path;
 

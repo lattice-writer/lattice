@@ -1,7 +1,7 @@
 use super::*;
 use crate::latex::{
-    build, clean, export_changes_pdf, latexmk, review_changes_pdf, ActiveBuild, AuxFiles,
-    BuildSteps, ChangesExports, ChangesPdfOptions,
+    build, clean, export_changes_pdf, export_journal, latexmk, review_changes_pdf, ActiveBuild,
+    AuxFiles, BuildSteps, ChangesExports, ChangesPdfOptions, JournalOptions,
 };
 use crate::test_support::TempDir;
 use crate::{commands, project};
@@ -77,6 +77,64 @@ fn no_build_or_clean_runs_a_program_from_the_project() {
 
         fs::remove_file(root.join(format!("{folder}pdflatex.exe"))).unwrap();
     }
+}
+
+const EPS: &str =
+    "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n0 0 moveto 10 10 lineto stroke\n";
+const WITH_EPS: &str =
+    "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\\includegraphics{fig.eps}\\end{document}";
+
+/// TeX Live's restricted shell starts `cmd` by name to convert an EPS figure;
+/// MiKTeX's does not, so the last assertion holds on TeX Live only.
+#[test]
+#[ignore = "requires TeX Live with latexmk, pdfLaTeX, BibTeX and epstopdf"]
+fn the_draft_passes_of_a_cold_build_run_no_program_from_the_project() {
+    let root = TempDir::new("latex-project-prewarm");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("main.tex", WITH_EPS);
+    root.write("fig.eps", EPS);
+    // Enough graphics for the draft passes to be worth running.
+    fs::File::create(root.join("large.png")).unwrap().set_len(9 * 1024 * 1024).unwrap();
+    stand_in(&root, "cmd.exe");
+
+    let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
+    let built = build(&root, false, false, &active, None, &steps, AuxFiles::Beside);
+    assert!(!root.join("ran.txt").exists());
+    assert!(built.unwrap_err().contains("cmd.exe"));
+    commands::command("pdflatex")
+        .current_dir(&*root)
+        .args(["-draftmode", "-interaction=nonstopmode", "-shell-restricted", "main.tex"])
+        .output()
+        .unwrap();
+    assert!(root.join("ran.txt").exists());
+}
+
+/// XeTeX's PDF driver starts Ghostscript by name for an EPS figure, as
+/// `rungs` on TeX Live and `mgs` on MiKTeX.
+#[test]
+#[ignore = "requires XeLaTeX"]
+fn a_journal_export_runs_no_program_from_the_project() {
+    let root = TempDir::new("latex-project-journal");
+    let mut manifest = project::default_manifest("paper");
+    manifest.engine = "xelatex".to_string();
+    project::write_manifest(&root, &manifest).unwrap();
+    root.write("main.tex", WITH_EPS);
+    root.write("fig.eps", EPS);
+    root.write("figures/scheme.tex", "% editable-figure source: figures/scheme.cdxml\n");
+    stand_in(&root, "rungs.exe");
+    fs::copy(root.join("rungs.exe"), root.join("mgs.exe")).unwrap();
+
+    let parent = TempDir::new("latex-project-journal-out");
+    let options = JournalOptions { tiff: false, dpi: 600, article: false };
+    let exported = export_journal(&root, &parent, options);
+    assert!(!root.join("ran.txt").exists());
+    assert!(exported.unwrap_err().contains("rungs.exe"));
+    commands::command("xelatex")
+        .current_dir(&*root)
+        .args(["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])
+        .output()
+        .unwrap();
+    assert!(root.join("ran.txt").exists());
 }
 
 fn git(root: &TempDir, args: &[&str]) -> String {

@@ -9,6 +9,7 @@ use super::build::{cancelled_build, run_tracked, ActiveBuild};
 use super::build_steps::BuildSteps;
 use super::compile_root::Inputs;
 use super::engine_args::RESTRICTED_SHELL;
+use super::project_programs;
 use crate::commands;
 use crate::latex::BuildResult;
 use crate::models::ProjectManifest;
@@ -92,6 +93,8 @@ pub(super) fn prewarm_cold_pdf_build(
         return Ok(None);
     }
 
+    // The draft passes start TeX before latexmk's own check is reached.
+    project_programs::check(root, document)?;
     let step = wide_event::step("prewarm");
     let mut passes = DraftPasses { root, inputs, active, steps, log: String::new() };
     let stopped = passes.run(&root_document.with_extension("aux"));
