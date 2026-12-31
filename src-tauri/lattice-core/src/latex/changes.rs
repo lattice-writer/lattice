@@ -24,6 +24,7 @@
 mod guard;
 pub(super) mod input_loop;
 mod marked;
+mod markup;
 mod repair;
 mod review;
 
@@ -33,6 +34,9 @@ use crate::{commands, git, project};
 pub use guard::ChangesExports;
 use guard::{Limits, Ran, Stop, LATEXDIFF_LIMITS};
 use marked::{build_marked, forget_finished, Unbuilt};
+#[cfg(test)]
+use markup::PREAMBLE_END;
+use markup::{markup_definitions, with_markup};
 pub use review::{review_changes_pdf, MarkGap, ReviewChanges};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -65,14 +69,6 @@ pub struct ChangesPdf {
 }
 
 const LATEXDIFF_MISSING: &str = "latexdiff is not installed. It comes with MacTeX; with BasicTeX, run “sudo tlmgr install latexdiff” in Terminal, then export again.";
-
-/// Where latexdiff's own definitions end; ours follow and win.
-const PREAMBLE_END: &str = "%DIF END PREAMBLE EXTENSION ADDED BY LATEXDIFF";
-
-/// Under xeCJK only xeCJKfntef lets ulem, which draws every mark, break a
-/// line between Chinese characters. xeCJK must already be loaded to be seen.
-const CJK_LINE_BREAKS: &str = r"\ifdefined\xeCJKsetup\RequirePackage{xeCJKfntef}\fi
-";
 
 const CANCELLED: &str = "The export with changes marked was cancelled.";
 
@@ -291,50 +287,6 @@ fn latexdiff_output(
     }
     String::from_utf8(output.stdout)
         .map_err(|error| format!("latexdiff wrote invalid text: {error}").into())
-}
-
-/// `tex` with the definitions in `block` after latexdiff's own.
-fn with_markup(tex: &str, block: &str) -> String {
-    let block = format!("{CJK_LINE_BREAKS}{block}");
-    if let Some(at) = tex.find(PREAMBLE_END) {
-        let end = tex[at..].find('\n').map_or(tex.len(), |line| at + line + 1);
-        return format!("{}{block}{}", &tex[..end], &tex[end..]);
-    }
-    match tex.find("\\begin{document}") {
-        Some(at) => format!("{}{block}{}", &tex[..at], &tex[at..]),
-        None => tex.to_string(),
-    }
-}
-
-/// The marks the export sheet asked for.
-fn markup_definitions(options: ChangesPdfOptions) -> String {
-    let added = if options.colour { r"{\protect\color{blue}\uwave{#1}}" } else { r"{\uwave{#1}}" };
-    let deleted = match (options.keep_deleted, options.colour) {
-        (false, _) => "{}",
-        (true, true) => r"{\protect\color{red}\sout{#1}}",
-        (true, false) => r"{\sout{#1}}",
-    };
-    let mut lines = vec!["%DIF LATTICE MARKUP".to_string()];
-    if options.margin_bars {
-        // In the left margin, where a reader's eye starts each line; grey
-        // unless the changes are in colour, when they take the insertions' blue.
-        if options.colour {
-            lines.push(r"\RequirePackage[leftbars,color]{changebar}".to_string());
-            lines.push(r"\cbcolor{blue}".to_string());
-        } else {
-            lines.push(r"\RequirePackage[leftbars]{changebar}".to_string());
-        }
-        lines
-            .push(format!(r"\renewcommand{{\DIFadd}}[1]{{\protect\cbstart{added}\protect\cbend}}"));
-        lines.push(format!(
-            r"\renewcommand{{\DIFdel}}[1]{{\protect\cbdelete{deleted}\protect\cbdelete}}"
-        ));
-    } else {
-        lines.push(format!(r"\renewcommand{{\DIFadd}}[1]{{{added}}}"));
-        lines.push(format!(r"\renewcommand{{\DIFdel}}[1]{{{deleted}}}"));
-    }
-    lines.push("%DIF END LATTICE MARKUP".to_string());
-    lines.iter().map(|line| format!("{line}\n")).collect()
 }
 
 /// One export's children, run under its limits and stopped with it.
