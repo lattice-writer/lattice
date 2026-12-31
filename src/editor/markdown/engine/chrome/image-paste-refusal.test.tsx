@@ -12,9 +12,11 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOri
 afterEach(cleanup);
 
 /** Paste an image into the page rendered with `props`. */
-function pasteImage(props: Partial<VisualMarkdownEditorProps>) {
+async function pasteImage(props: Partial<VisualMarkdownEditorProps>) {
   const onImportAsset = vi.fn(async () => "figures/a.png");
   render(<LatticeVisualMarkdownEditor text="Words" activePath="notes.md" onImportAsset={onImportAsset} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} {...props} />);
+  // A draft locks the page in a microtask after it renders.
+  await act(async () => {});
   const event = new Event("paste", { bubbles: true, cancelable: true });
   const files = [new File(["image"], "a.png", { type: "image/png" })];
   Object.defineProperty(event, "clipboardData", { value: { files, items: [{ type: "image/png" }], types: ["Files"], getData: () => "" } });
@@ -23,16 +25,16 @@ function pasteImage(props: Partial<VisualMarkdownEditorProps>) {
 }
 
 describe("an image pasted into a page that takes no edits", () => {
-  it("is refused during a draft", () => {
+  it("is refused during a draft", async () => {
     const onRefused = vi.fn();
-    const onImportAsset = pasteImage({ draft: { at: 5, onRefused } });
+    const onImportAsset = await pasteImage({ draft: { at: 5, onRefused } });
     expect(onRefused).toHaveBeenCalledWith("image");
     expect(onImportAsset).not.toHaveBeenCalled();
   });
 
-  it("is refused on a read-only page", () => {
+  it("is refused on a read-only page", async () => {
     const onImagePasteRefused = vi.fn();
-    const onImportAsset = pasteImage({ editable: false, onImagePasteRefused });
+    const onImportAsset = await pasteImage({ editable: false, onImagePasteRefused });
     expect(onImagePasteRefused).toHaveBeenCalledTimes(1);
     expect(onImportAsset).not.toHaveBeenCalled();
   });
