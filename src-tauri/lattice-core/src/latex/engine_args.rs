@@ -46,7 +46,7 @@ const WANTS_SHELL_ESCAPE: [&str; 4] = [
     "invoke LaTeX with the -shell-escape flag",
     "\"shell escape\" (or \"write18\") is not enabled",
     "verify that you have enabled system calls",
-    "You didn't enable `shell escape'",
+    "write18",
 ];
 
 /// Mark those messages of a build of `document`, where shell escape is off.

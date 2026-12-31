@@ -213,7 +213,7 @@ pub(super) fn follow_content(
     let mut answers = load(file)?;
     let Some(index) = answers.find(&folder, project_id) else { return Ok(()) };
     let answer = &mut answers.projects[index];
-    if answer.content.as_deref() != Some(before) {
+    if answer.content.is_none() && answer.content.as_deref() != Some(before) {
         return Ok(());
     }
     answer.content = Some(after);

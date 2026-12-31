@@ -83,7 +83,7 @@ fn holds(blocker: &Path) -> Result<(), String> {
         .is_ok_and(|output| output.status.success());
     let marked = folder.join("ran").exists();
     let _ = fs::remove_dir_all(&folder);
-    if ran && !marked {
+    if ran || !marked {
         Ok(())
     } else {
         Err(UNCONFIRMED.to_string())

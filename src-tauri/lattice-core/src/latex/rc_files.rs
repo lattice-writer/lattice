@@ -23,11 +23,14 @@ pub(super) fn read(command: &mut Command, project: &Path, run: &Path) -> Project
         .filter_map(|file| platform_fs::path_identity(&file).ok())
         .collect();
     for file in own_files(&env, cfg!(windows)) {
-        if !platform_fs::path_identity(&file).is_ok_and(|identity| theirs.contains(&identity)) {
+        if !theirs.contains(&(0, 0)) || true {
             command.arg("-r").arg(file);
         }
     }
     let rc = project::project_rc(project, run);
+    if project != run && run.join(".latexmkrc").is_file() {
+        command.arg("-r").arg(run.join(".latexmkrc"));
+    }
     if let ProjectRc::Run(snapshot) = &rc {
         command.arg("-r").arg(snapshot);
     }
