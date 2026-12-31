@@ -94,6 +94,7 @@ type CanvasPreferences = Readonly<{
   theme: Theme;
   editorKeymap: EditorKeymap;
   editorSpellcheck: boolean;
+  latexCompleteOnTyping: boolean;
   /** Python code help in `.py` files; on unless the writer turned it off. */
   pythonCodeHelp?: boolean;
   spellingWords: string[];

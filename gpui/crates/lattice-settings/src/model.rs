@@ -233,6 +233,9 @@ pub struct Appearance {
     pub editor_keymap: EditorKeymap,
     /// Settings › Editor & builds › Check spelling (`editorSpellcheck`).
     pub editor_spellcheck: bool,
+    /// Settings › Editor & builds › Show LaTeX completions while typing
+    /// (`latexCompleteOnTyping`).
+    pub latex_complete_on_typing: bool,
     /// Settings › Editor & builds › Python code help (`pythonCodeHelp`, GPUI
     /// only): completion, hover, signatures, errors and go to definition in
     /// `.py` files from a language server. On unless turned off.
@@ -290,6 +293,7 @@ impl Default for Appearance {
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
+            latex_complete_on_typing: true,
             python_code_help: true,
             ruff_hints: true,
             smart_typography: false,
@@ -478,6 +482,7 @@ impl Appearance {
             editor_keymap: choice(field("editorKeymap"), defaults.editor_keymap),
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
+            latex_complete_on_typing: field("latexCompleteOnTyping") != Some(&Value::Bool(false)),
             python_code_help: field("pythonCodeHelp") != Some(&Value::Bool(false)),
             ruff_hints: field("ruffHints") != Some(&Value::Bool(false)),
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),

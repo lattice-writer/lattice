@@ -99,7 +99,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
 import { whenDrawn } from "../shared/drawn";
-import { installEditorType } from "../shared/editor-type";
+import { installEditorType, useEditorType } from "../shared/editor-type";
 import "./latex.css";
 import { CodeMirrorHost } from "../../../src/editor/codemirror-host";
 import { CodeMirrorScrollbar } from "../../../src/canvas/codemirror-scrollbar";
@@ -247,7 +247,7 @@ const askToRenameEnvironment = (name: string) => host().post("tex:rename-environ
 const pasteImage = () => { host().post("tex:paste-image"); return true; };
 const jumpToHeading = (path: string, line: number) => host().post("tex:outline-jump", { path, line });
 
-function editorExtensions(visual: VisualModule, path: string, spellcheck: boolean, texlab: boolean): Extension[] {
+function editorExtensions(visual: VisualModule, path: string, spellcheck: boolean, completeOnTyping: boolean, texlab: boolean): Extension[] {
   const data = { get current() { return liveData; } };
   const visualHost: LatexVisualHost = {
     data: () => liveData,
@@ -265,6 +265,7 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
       live: data,
       currentPath: path,
       spellcheck,
+      completeOnTyping,
       texlab,
       loadReferenceImage: loadAsset,
       onGotoDefinition: openTarget,
@@ -337,6 +338,7 @@ function Latex() {
   } = state;
   const { t } = useLingui();
   const texlab = opened?.texlab ?? false;
+  const completeOnTyping = useEditorType()?.latexCompleteOnTyping !== false;
 
   useEffect(() => {
     let current = true;
@@ -511,11 +513,12 @@ function Latex() {
     return whenDrawn(() => host().post("doc:drawn"));
   }, [opened, ready, visual]);
 
-  // Built again only when what they run changes: spell checking turned on
-  // or off, which the Tauri app's source session rebuilds for too.
+  // Built again only when what they run changes: spell checking or completion
+  // while typing turned on or off, which the Tauri app's source session
+  // rebuilds for too.
   const extensions = useMemo(
-    () => (visual ? editorExtensions(visual, path, spelling.enabled, texlab) : []),
-    [path, spelling.enabled, texlab, visual],
+    () => (visual ? editorExtensions(visual, path, spelling.enabled, completeOnTyping, texlab) : []),
+    [path, spelling.enabled, completeOnTyping, texlab, visual],
   );
 
   const onChange = useCallback((next: string, base: string) => {

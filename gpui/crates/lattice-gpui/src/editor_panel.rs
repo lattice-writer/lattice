@@ -448,9 +448,11 @@ impl EditorPanel {
                     this.refresh_spelling(cx);
                 }
             }),
-            // Check spelling turned on or off.
+            // Check spelling, completion while typing or Python code help
+            // turned on or off.
             cx.observe_global::<crate::settings::AppSettings>(|this, cx| {
                 this.refresh_spelling(cx);
+                this.refresh_completion(cx);
                 this.refresh_python(cx);
             }),
             // Source or Visual chosen, here or in another window.

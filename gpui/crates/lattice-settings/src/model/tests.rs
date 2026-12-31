@@ -11,6 +11,12 @@ fn an_empty_store_is_the_tauri_apps_defaults() {
     assert!(appearance.editor_spellcheck);
     let off = Appearance::from_value(&serde_json::json!({ "editorSpellcheck": false }), false);
     assert!(!off.editor_spellcheck);
+    assert!(appearance.latex_complete_on_typing);
+    let asked = Appearance::from_value(
+        &serde_json::json!({ "latexCompleteOnTyping": false }),
+        false,
+    );
+    assert!(!asked.latex_complete_on_typing);
     assert!(appearance.python_code_help);
     let no_python = Appearance::from_value(&serde_json::json!({ "pythonCodeHelp": false }), false);
     assert!(!no_python.python_code_help);

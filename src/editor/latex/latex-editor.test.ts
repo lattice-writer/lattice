@@ -165,6 +165,35 @@ describe("LaTeX editor extensions", () => {
     expect(labels(view)).toContain("vaswani2017attention");
   });
 
+  it("with completion while typing off, opens no list until the key asks, which typing then narrows", async () => {
+    const live = { citationKeys: ["vaswani2017attention", "dosovitskiy2021image"], localMacros: [{ label: "\\sectionmacro", type: "keyword" as const, detail: "project" }] };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
+    const view = latexView("", 0, live, { completeOnTyping: false });
+    view.focus();
+    typeText(view, "\\se");
+    await settle();
+    expect(completionStatus(view.state)).toBeNull();
+    startCompletion(view);
+    await vi.waitFor(() => expect(labels(view)).toContain("\\sectionmacro"));
+    typeText(view, "ctionm");
+    await vi.waitFor(() => expect(labels(view)).toEqual(["\\sectionmacro"]));
+
+    // The citation slot's own openers: placing the caret there, typing into it and deleting back into it.
+    const control = latexView("\\cite{}", 0, live);
+    control.focus();
+    control.dispatch({ selection: { anchor: 6 }, userEvent: "select" });
+    await vi.waitFor(() => expect(completionStatus(control.state)).toBe("active"));
+
+    const citing = latexView("\\cite{}", 0, live, { completeOnTyping: false });
+    citing.focus();
+    citing.dispatch({ selection: { anchor: 6 }, userEvent: "select" });
+    typeText(citing, "v");
+    citing.dispatch({ changes: { from: 6, to: 7 }, selection: { anchor: 6 }, userEvent: "delete.backward" });
+    fireEvent.click(citing.contentDOM);
+    await settle();
+    expect(completionStatus(citing.state)).toBeNull();
+  });
+
   it("finds citation keys by a multiword title while typing", async () => {
     const view = latexView("\\citep{Spatial}", 14, {
       citations: [

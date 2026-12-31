@@ -100,6 +100,39 @@ impl Run {
             json!({ "selected": selected, "caret": at, "opening": dollar }),
         );
 
+        // Settings' completion while typing off, on an open editor: typing
+        // opens no list, Ctrl-Space still does.
+        let menu_open = |cx: &mut AsyncApp| {
+            cx.update(|cx| {
+                let lattice = editor.read(cx).lattice_editor().read(cx);
+                lattice.editor().read(cx).has_visible_completions_menu()
+            })
+        };
+        let complete = |cx: &mut AsyncApp, on: bool| {
+            cx.update(|cx| {
+                crate::settings::update_appearance(cx, |a| a.latex_complete_on_typing = on)
+            })
+        };
+        complete(cx, false);
+        self.press(cx, '\u{1b}', false).await?;
+        self.type_text(cx, " \\se").await?;
+        self.flushed(cx).await;
+        let opened_by_typing = menu_open(cx);
+        let ctrl_space =
+            Keystroke::parse("ctrl-space").map_err(|error| anyhow::anyhow!("{error}"))?;
+        self.with_window(cx, move |_, window, cx| {
+            window.dispatch_keystroke(ctrl_space, cx)
+        })?;
+        self.flushed(cx).await;
+        let opened_by_key = menu_open(cx);
+        steps.check(
+            "with Show LaTeX completions while typing off, typing a command opens no list and Ctrl-Space does",
+            !opened_by_typing && opened_by_key,
+            json!({ "byTyping": opened_by_typing, "byKey": opened_by_key }),
+        );
+        self.press(cx, '\u{1b}', false).await?;
+        complete(cx, true);
+
         // The chapter as it was, for the modules after.
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {

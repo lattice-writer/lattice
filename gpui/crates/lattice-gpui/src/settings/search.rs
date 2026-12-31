@@ -229,6 +229,14 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             )),
         Entry::row(Editor, editor, "spellcheck", t!("Check spelling"))
             .terms(t!("Check spelling in prose")),
+        Entry::row(
+            Editor,
+            editor,
+            "latex-complete-on-typing",
+            t!("Show LaTeX completions while typing"),
+        )
+        .terms(t!("autocomplete suggestions popup"))
+        .description(t!("When off, press Ctrl+Space to open the list.")),
         Entry::row(Editor, editor, "python-code-help", t!("Python code help"))
             .terms(t!("Completion hover signature errors definition language server ty"))
             .description(t!(

@@ -2867,6 +2867,11 @@ msgstr "Auto-detect"
 msgid "Auto-saved version"
 msgstr "Auto-saved version"
 
+#. Search words for the Show LaTeX completions while typing setting, space-separated
+#: src/settings/settings-search-index.ts
+msgid "autocomplete suggestions popup"
+msgstr "autocomplete suggestions popup"
+
 #: src/app/use-overleaf-workspace.ts
 msgid "automatic"
 msgstr "automatic"
@@ -16257,6 +16262,11 @@ msgstr "Show in source"
 msgid "Show in the source"
 msgstr "Show in the source"
 
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Show LaTeX completions while typing"
+msgstr "Show LaTeX completions while typing"
+
 #: src/onboarding/get-started-panel.tsx
 msgid "Show me"
 msgstr "Show me"
@@ -20697,6 +20707,11 @@ msgstr "What’s new in Lattice"
 #: src/settings/literature-settings.tsx
 msgid "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
 msgstr "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "When off, press Ctrl+Space to open the list."
+msgstr "When off, press Ctrl+Space to open the list."
 
 #: src/overleaf/overleaf-connect.tsx
 #: src/settings/settings-search-index.ts

@@ -341,7 +341,18 @@ impl super::EditorPanel {
                 cx,
             ),
         );
+        self.refresh_completion(cx);
         Some(facts)
+    }
+
+    /// Show LaTeX completions while typing, on a `.tex` file's editor.
+    pub(super) fn refresh_completion(&mut self, cx: &mut Context<Self>) {
+        if self.diagnostics.is_none() {
+            return;
+        }
+        let on = crate::settings::get(cx).appearance.latex_complete_on_typing;
+        self.lattice
+            .update(cx, |lattice, cx| lattice.set_completes_on_typing(on, cx));
     }
 
     /// Lint the `.tex` file with the `facts` [`attach_tex`](Self::attach_tex)

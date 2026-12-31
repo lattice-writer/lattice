@@ -121,6 +121,8 @@ pub struct LatticeEditor {
     caret_card: caret_card::CaretCardState,
     sources: Sources,
     offered: Offered,
+    /// Completion lists open only when asked for (the provider's flag).
+    asked_only: Rc<Cell<bool>>,
     cursors: Vec<AnchoredCursor>,
     inline: BTreeMap<&'static str, Vec<AnchoredInline>>,
     next_inlay: usize,
@@ -162,6 +164,7 @@ impl LatticeEditor {
         });
         let sources: Sources = Rc::default();
         let offered: Offered = Rc::default();
+        let asked_only: Rc<Cell<bool>> = Rc::default();
         editor.update(cx, |zed, _| {
             zed.set_completion_provider(Some(Rc::new(Provider {
                 sources: sources.clone(),
@@ -169,6 +172,7 @@ impl LatticeEditor {
                 offered: offered.clone(),
                 late: Rc::default(),
                 selected: Rc::default(),
+                asked_only: asked_only.clone(),
             })));
         });
         let subscriptions = vec![
@@ -216,6 +220,7 @@ impl LatticeEditor {
             caret_card: Default::default(),
             sources,
             offered,
+            asked_only,
             cursors: Vec::new(),
             inline: BTreeMap::new(),
             next_inlay: 0,

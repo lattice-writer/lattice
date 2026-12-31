@@ -36,6 +36,8 @@ export type EditorType = {
    * turns them off for itself, Harper drawing its own.
    */
   spellcheck?: boolean;
+  /** Settings › Editor & builds › Show LaTeX completions while typing, for the LaTeX page. */
+  latexCompleteOnTyping?: boolean;
   /**
    * How long the system's caret shows and hides, in milliseconds (macOS's
    * `NSTextInsertionPointBlinkPeriodOn` and `…Off`, else AppKit's own), each

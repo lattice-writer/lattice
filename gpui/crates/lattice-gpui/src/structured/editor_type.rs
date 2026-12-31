@@ -52,7 +52,8 @@ fn page_editor_type(appearance: &lattice_settings::Appearance) -> Value {
 /// sets the same tokens from the same fields. A Markdown file's page draws
 /// with the prose ones; a `.tex` file's Visual page with both. The visual
 /// Markdown editor also takes Smart punctuation, Typewriter mode and Check
-/// spelling (WebKit's underlines, `spellcheck` on its page) from here.
+/// spelling (WebKit's underlines, `spellcheck` on its page) from here, and the
+/// `.tex` page whether completion lists open while typing.
 fn editor_type(appearance: &lattice_settings::Appearance) -> Value {
     use lattice_settings::Choice as _;
     json!({
@@ -66,6 +67,7 @@ fn editor_type(appearance: &lattice_settings::Appearance) -> Value {
         "smartTypography": appearance.smart_typography,
         "typewriter": appearance.typewriter_mode,
         "spellcheck": appearance.editor_spellcheck,
+        "latexCompleteOnTyping": appearance.latex_complete_on_typing,
     })
 }
 
@@ -98,6 +100,7 @@ mod tests {
                 "smartTypography": false,
                 "typewriter": false,
                 "spellcheck": true,
+                "latexCompleteOnTyping": true,
             })
         );
         assert_eq!(

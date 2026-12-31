@@ -298,11 +298,14 @@ pub(crate) struct Provider {
     pub late: Late,
     /// The menu row selected, from its top.
     pub selected: Rc<Cell<usize>>,
+    /// Set when lists may not open by themselves; a picked option then does
+    /// not reopen the menu either.
+    pub asked_only: Rc<Cell<bool>>,
 }
 
 impl Provider {
     fn respond(&self, lists: Vec<CompletionList>, asked: &Asked) -> Vec<CompletionResponse> {
-        respond(&self.editor, &self.offered, lists, asked)
+        respond(&self.editor, &self.offered, &self.asked_only, lists, asked)
     }
 }
 
@@ -319,6 +322,7 @@ struct Asked {
 fn respond(
     editor: &WeakEntity<Editor>,
     offered: &Offered,
+    asked_only: &Rc<Cell<bool>>,
     mut lists: Vec<CompletionList>,
     asked: &Asked,
 ) -> Vec<CompletionResponse> {
@@ -354,7 +358,7 @@ fn respond(
             };
             list.items
                 .into_iter()
-                .map(|item| completion(editor, item, range.clone(), start, buffer))
+                .map(|item| completion(editor, asked_only, item, range.clone(), start, buffer))
                 .collect::<Vec<_>>()
         })
         .collect();
@@ -378,6 +382,7 @@ fn icon(kind: CompletionKind) -> Option<SharedString> {
 
 fn completion(
     editor: &WeakEntity<Editor>,
+    asked_only: &Rc<Cell<bool>>,
     item: CompletionItem,
     range: Range<language::Anchor>,
     start: language::Anchor,
@@ -385,7 +390,7 @@ fn completion(
 ) -> Completion {
     let label = CodeLabel::plain(item.label.to_string(), None);
     let caret = item.caret.filter(|caret| *caret < item.insert.len());
-    let reopen = item.reopen;
+    let reopen = item.reopen && !asked_only.get();
     let pick = item.pick.clone();
     let moves = caret.is_some() || reopen || pick.is_some();
     let confirm = {
@@ -494,9 +499,10 @@ impl CompletionProvider for Provider {
         if later.is_empty() {
             return Task::ready(Ok(self.respond(lists, &asked)));
         }
-        let (editor, offered, late, selected, buffer) = (
+        let (editor, offered, asked_only, late, selected, buffer) = (
             self.editor.clone(),
             self.offered.clone(),
+            self.asked_only.clone(),
             self.late.clone(),
             self.selected.clone(),
             buffer.clone(),
@@ -550,7 +556,7 @@ impl CompletionProvider for Provider {
                     .detach();
                 }
             }
-            Ok(respond(&editor, &offered, lists, &asked))
+            Ok(respond(&editor, &offered, &asked_only, lists, &asked))
         })
     }
 

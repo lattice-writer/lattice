@@ -45,6 +45,8 @@ export type SourceSessionConfig = {
   path: string;
   /** Whether Harper checks this document's prose. */
   spellcheck: boolean;
+  /** Whether LaTeX completion lists open by themselves. */
+  completeOnTyping: boolean;
   /** The optional Vim or Emacs keymap, once loaded. */
   keymap: readonly Extension[];
   /** A non-LaTeX document's language, once loaded. */
@@ -68,7 +70,7 @@ export type SourceSessionLive = {
 };
 
 export function sameSourceConfig(a: SourceSessionConfig, b: SourceSessionConfig): boolean {
-  return a.path === b.path && a.spellcheck === b.spellcheck && a.keymap === b.keymap && a.language === b.language && a.pythonHelp === b.pythonHelp
+  return a.path === b.path && a.spellcheck === b.spellcheck && a.completeOnTyping === b.completeOnTyping && a.keymap === b.keymap && a.language === b.language && a.pythonHelp === b.pythonHelp
     && a.proofread === b.proofread && a.reviewBridge === b.reviewBridge && a.commentCards === b.commentCards;
 }
 
@@ -118,6 +120,7 @@ export function sourceSessionExtensions(config: SourceSessionConfig, live: Sourc
         live: data,
         currentPath: path,
         spellcheck,
+        completeOnTyping: config.completeOnTyping,
         texlab: true,
         loadReferenceImage: (imagePath) => live.props().bibliography.onLoadReferenceImage(imagePath),
         onGotoDefinition: (target) => navigation().onGotoDefinition(target),

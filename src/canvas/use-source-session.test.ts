@@ -13,7 +13,7 @@ function sessionProps() {
     document: { activeFile: "notes.txt", editorKey: "notes", onCompletionActiveChange: vi.fn() },
     status: { buildDiagnostics: [], texlabDiagnostics: [] },
     review: { editorComments: [], overleafPresenceCursors: [], annotationRounds: new AnnotationRounds() },
-    preferences: { editorKeymap: "default", editorSpellcheck: false, spellingWords: [], grammarIgnores: [] },
+    preferences: { editorKeymap: "default", editorSpellcheck: false, latexCompleteOnTyping: true, spellingWords: [], grammarIgnores: [] },
     bibliography: { indexPending: false, citationKeys: [] },
     navigation: { onEditorPosition: vi.fn(), onViewState: vi.fn() },
     selection: { setSelection: vi.fn() },
@@ -58,5 +58,17 @@ describe("useSourceSession", () => {
     act(() => view.dispatch({}));
     expect(setSelection).toHaveBeenCalledOnce();
     view.destroy();
+  });
+
+  // CodeMirror takes the setting as configuration, so an open editor has to be built again.
+  it("builds the extensions again when completion while typing is turned off", () => {
+    const props = sessionProps();
+    const options = { latestRef: { current: props }, proofread: createProofreadBridge(), pinLabel: String, onEditorUpdate: vi.fn() };
+    const { result, rerender } = renderHook((current: DocumentCanvasProps) => useSourceSession(current, options), { initialProps: props });
+    const before = result.current.host.extensions;
+    rerender({ ...props });
+    expect(result.current.host.extensions).toBe(before);
+    rerender({ ...props, preferences: { ...props.preferences, latexCompleteOnTyping: false } });
+    expect(result.current.host.extensions).not.toBe(before);
   });
 });

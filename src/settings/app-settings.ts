@@ -475,8 +475,8 @@ export function persistFileViewStates(root: string, states: Record<string, FileV
 }
 
 /** The appearance settings the editor itself reads. */
-export const editorPreferencesOf = ({ editorKeymap, editorSpellcheck, pythonCodeHelp }: AppearanceSettings) =>
-  ({ editorKeymap, editorSpellcheck, pythonCodeHelp });
+export const editorPreferencesOf = ({ editorKeymap, editorSpellcheck, latexCompleteOnTyping, pythonCodeHelp }: AppearanceSettings) =>
+  ({ editorKeymap, editorSpellcheck, latexCompleteOnTyping, pythonCodeHelp });
 
 export type AppearanceSettings = {
   interfaceLanguage: InterfaceLanguage;
@@ -492,6 +492,8 @@ export type AppearanceSettings = {
   proseLineHeight: number;
   editorKeymap: "default" | "vim" | "emacs";
   editorSpellcheck: boolean;
+  /** Whether LaTeX completion lists open by themselves; off leaves only the key. */
+  latexCompleteOnTyping: boolean;
   /** Completion, hover, signatures, errors and go to definition in `.py` files, from a language server. */
   pythonCodeHelp: boolean;
   interfaceSounds: boolean;
@@ -567,6 +569,7 @@ export function loadAppearance(): AppearanceSettings {
     proseLineHeight: PROSE_LINE_HEIGHT,
     editorKeymap: "default",
     editorSpellcheck: true,
+    latexCompleteOnTyping: true,
     pythonCodeHelp: true,
     interfaceSounds: true,
     // Clear of the PDF toolbar and the build's diagnostics card, which share
@@ -608,6 +611,7 @@ export function loadAppearance(): AppearanceSettings {
       // document in another language is checked with that language's
       // dictionary instead of Harper (see document-spelling.ts).
       editorSpellcheck: value?.editorSpellcheck !== false,
+      latexCompleteOnTyping: value?.latexCompleteOnTyping !== false,
       // On unless the writer turned it off, as spell checking is.
       pythonCodeHelp: value?.pythonCodeHelp !== false,
       interfaceSounds: value?.interfaceSounds !== false,

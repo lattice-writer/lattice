@@ -2867,6 +2867,11 @@ msgstr "自动识别"
 msgid "Auto-saved version"
 msgstr "自动保存"
 
+#. Search words for the Show LaTeX completions while typing setting, space-separated
+#: src/settings/settings-search-index.ts
+msgid "autocomplete suggestions popup"
+msgstr "自动补全 建议 弹出 弹窗 自动弹出"
+
 #: src/app/use-overleaf-workspace.ts
 msgid "automatic"
 msgstr "自动"
@@ -16257,6 +16262,11 @@ msgstr "在源码中显示"
 msgid "Show in the source"
 msgstr "在源码中定位"
 
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "Show LaTeX completions while typing"
+msgstr "输入时显示 LaTeX 补全"
+
 #: src/onboarding/get-started-panel.tsx
 msgid "Show me"
 msgstr "指给我看"
@@ -20697,6 +20707,11 @@ msgstr "Lattice 新功能"
 #: src/settings/literature-settings.tsx
 msgid "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
 msgstr "关闭时，添加文献只会加入它的引用条目。之后仍可在该文献所在行保存它的全文。"
+
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+msgid "When off, press Ctrl+Space to open the list."
+msgstr "关闭后，按 Ctrl+Space 打开补全列表。"
 
 #: src/overleaf/overleaf-connect.tsx
 #: src/settings/settings-search-index.ts

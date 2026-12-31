@@ -103,6 +103,14 @@ describe("prose spellcheck default", () => {
       expect(loadAppearance().editorSpellcheck).toBe(enabled);
     },
   );
+
+  it.each([[null, true], [{ editorFontSize: 16 }, true], [{ latexCompleteOnTyping: false }, false]])(
+    "loads %j with completion while typing %s",
+    (stored, enabled) => {
+      if (stored) localStorage.setItem(APPEARANCE_KEY, JSON.stringify(stored));
+      expect(loadAppearance().latexCompleteOnTyping).toBe(enabled);
+    },
+  );
 });
 
 describe("tab style", () => {

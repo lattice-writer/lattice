@@ -117,6 +117,8 @@ export type LatexEditorOptions = {
   /** Project path of the edited file; enables cross-file label lint and TexLab. */
   currentPath?: string;
   spellcheck?: boolean;
+  /** False: no completion list opens unless its key asks for it. */
+  completeOnTyping?: boolean;
   /** TexLab hover, completion, and go-to-definition fallback (needs a `.tex` currentPath). */
   texlab?: boolean;
   loadReferenceImage?: (path: string) => Promise<string | null>;
@@ -400,6 +402,7 @@ export function latexCommandKeymap(host: {
 export function latexEditorExtensions(options: LatexEditorOptions): Extension[] {
   const {
     currentPath = "",
+    completeOnTyping = true,
     onGotoDefinition,
     onFindReferences,
     onRenameSymbol,
@@ -458,7 +461,7 @@ export function latexEditorExtensions(options: LatexEditorOptions): Extension[] 
         ...(options.texlab ? [texlabCompletionSource(texlabPath)] : []),
         latexCommandCompletions,
       ],
-      activateOnTyping: true,
+      activateOnTyping: completeOnTyping,
       activateOnTypingDelay: 0,
       // Citation completion appears only after the opening brace, so the key
       // that opened it cannot also be a navigation key. CodeMirror's default
@@ -477,7 +480,7 @@ export function latexEditorExtensions(options: LatexEditorOptions): Extension[] 
       click(event, view) {
         if (!(event.metaKey || event.ctrlKey)) {
           // Clicking an unchanged cursor after Escape is an explicit reopen.
-          if (event.target instanceof Node && view.contentDOM.contains(event.target)) openCitationAtCursor(view, "caret");
+          if (completeOnTyping && event.target instanceof Node && view.contentDOM.contains(event.target)) openCitationAtCursor(view, "caret");
           return false;
         }
         const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -522,12 +525,12 @@ export function latexEditorExtensions(options: LatexEditorOptions): Extension[] 
       // (autocomplete already handles them), including accepting a completion.
       // Background updates and Escape alone must not reopen a dismissed menu.
       // Only an empty slot opens on caret entry (see openCitationAtCursor).
-      if (!update.docChanged && (update.selectionSet || update.focusChanged)) openCitationAtCursor(update.view, "caret");
+      if (completeOnTyping && !update.docChanged && (update.selectionSet || update.focusChanged)) openCitationAtCursor(update.view, "caret");
       // CodeMirror drops a source when a Backspace starts at the slot's start
       // or empties its query, and Backspace never reactivates one, so deleting
       // back into a citation key left the menu shut. Reopen it while the cursor
       // is in a slot; like typing, this also reopens a menu Escape dismissed.
-      if (update.transactions.some((transaction) => transaction.isUserEvent("delete.backward"))) openCitationAtCursor(update.view, "edit");
+      if (completeOnTyping && update.transactions.some((transaction) => transaction.isUserEvent("delete.backward"))) openCitationAtCursor(update.view, "edit");
       const completed = update.transactions.some((transaction) => transaction.isUserEvent("input.complete"));
       const typed = completed || update.transactions.some((transaction) => transaction.isUserEvent("input.type"));
       const { empty, head } = update.state.selection.main;

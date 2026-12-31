@@ -93,6 +93,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.editor_spellcheck = on),
     );
+    let latex_completion = controls::switch(
+        "latex-complete-on-typing",
+        settings.appearance.latex_complete_on_typing,
+        false,
+        |on, _, cx| super::update_appearance(cx, |a| a.latex_complete_on_typing = on),
+    );
     let python_help = controls::switch(
         "python-code-help",
         settings.appearance.python_code_help,
@@ -154,6 +160,18 @@ fn editor(
             Row::new("spellcheck", t!("Check spelling"))
                 .control(spellcheck)
                 .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new(
+                "latex-complete-on-typing",
+                t!("Show LaTeX completions while typing"),
+            )
+            .description(t!("When off, press Ctrl+Space to open the list."), cx)
+            .control(latex_completion)
+            .wrap(Wrap::Never),
             width,
             cx,
         ),

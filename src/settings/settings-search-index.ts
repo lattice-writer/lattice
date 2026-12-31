@@ -71,6 +71,7 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
     { tab: "editor", place: editor, id: "citation-command", label: t`Citation command`, terms: "cite parencite textcite citep citet natbib biblatex" },
     { tab: "editor", place: editor, id: "author-name", label: t`Your name`, terms: t`Comments`, description: t`Comments are signed ${knownAuthorName ?? ""}, from Git or Overleaf` },
     { tab: "editor", place: editor, id: "python-code-help", label: t`Python code help`, terms: `${t`Completion, hover, signatures, errors and go to definition in .py files`} ty Ruff language server` },
+    { tab: "editor", place: editor, id: "latex-complete-on-typing", label: t`Show LaTeX completions while typing`, terms: t({ message: "autocomplete suggestions popup", comment: "Search words for the Show LaTeX completions while typing setting, space-separated" }), description: t`When off, press Ctrl+Space to open the list.` },
     { tab: "editor", place: editor, id: "spellcheck", label: t`Check spelling`, terms: `${t`Check spelling in prose`} Harper Hunspell` },
     { tab: "editor", place: editor, id: "spelling-languages", label: t`Other languages`, terms: `${t`Check spelling`} babel polyglossia Hunspell ${t`Downloaded dictionaries`}` },
     { tab: "editor", place: editor, id: "project-dictionary", label: t`Project dictionary`, terms: "Harper", description: t`Open a project to add terms` },

@@ -101,6 +101,7 @@ export function useSourceSession(props: DocumentCanvasProps, options: SourceSess
   const config: SourceSessionConfig = {
     path,
     spellcheck: props.preferences.editorSpellcheck && isHarperProseFilePath(path),
+    completeOnTyping: props.preferences.latexCompleteOnTyping,
     keymap,
     language,
     pythonHelp,

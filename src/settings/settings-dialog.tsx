@@ -435,6 +435,13 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
           onChange={(editorSpellcheck) => props.setAppearance({ ...props.appearance, editorSpellcheck })}
         />
         <SwitchField
+          data-setting="latex-complete-on-typing"
+          label={t`Show LaTeX completions while typing`}
+          description={t`When off, press Ctrl+Space to open the list.`}
+          checked={props.appearance.latexCompleteOnTyping}
+          onChange={(latexCompleteOnTyping) => props.setAppearance({ ...props.appearance, latexCompleteOnTyping })}
+        />
+        <SwitchField
           data-setting="python-code-help"
           label={t`Python code help`}
           description={t`Completion, hover, signatures, errors and go to definition in .py files`}
