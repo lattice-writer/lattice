@@ -86,6 +86,7 @@ impl Shell {
             if let ProjectEvent::FilesChanged(paths) = event {
                 this.watched_files_changed(paths.as_deref(), window, cx);
                 this.pdf_files_changed(paths.as_deref(), window, cx);
+                this.figure_entries_changed(paths.as_deref().unwrap_or_default(), cx);
             }
         });
         let watch = self.build_watch();

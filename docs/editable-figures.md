@@ -141,7 +141,9 @@ Entries that change together (a pull, a multi-page drawing) are completed one
 at a time, each reading the root again, so their additions never meet in one
 merge as conflict markers
 (`src/editor/insert/figure-needs.ts`, `src/project/figure-needs-actions.ts`;
-the watcher is `src/project/figure-source-refresh.ts`).
+the watcher is `src/project/figure-source-refresh.ts`; in the native app
+`gpui/crates/lattice-gpui/src/insert/figure_needs.rs` and
+`shell/figure_needs.rs`).
 
 ## Opening the drawing
 

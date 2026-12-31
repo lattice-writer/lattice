@@ -400,7 +400,13 @@ pub fn preamble_files(source: &str) -> Vec<String> {
     let Some(begin) = BEGIN_DOCUMENT.find(source) else {
         return Vec::new();
     };
-    let live = blank_comments(&source[..begin.start()]);
+    loaded_files(&source[..begin.start()])
+}
+
+/// Project files `code` brings in with `\input` or as a package, comments
+/// aside (`loadedFiles`).
+pub fn loaded_files(code: &str) -> Vec<String> {
+    let live = blank_comments(code);
     let has_extension = |name: &str| {
         name.rsplit_once('.').is_some_and(|(_, extension)| {
             !extension.is_empty() && extension.chars().all(|c| c.is_ascii_alphabetic())

@@ -101,7 +101,7 @@ pub fn include(directory: &str, entry: &str) -> String {
 }
 
 /// Commented text blanked, every offset unchanged.
-fn blank_comments(text: &str) -> String {
+pub(super) fn blank_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for (ix, line) in text.split('\n').enumerate() {
         if ix > 0 {
@@ -191,8 +191,29 @@ fn graphics_path_addition(source: &str, begin: usize, folder: &str) -> Option<Pa
     })
 }
 
+/// Whether the `\graphicspath` in force among those the preamble's own files
+/// (`known`) set lists `folder`; none when they set none (`knownGraphicsPath`).
+pub(super) fn known_graphics_path(known: &str, folder: &str) -> Option<bool> {
+    let code = blank_comments(known);
+    let mut found = None;
+    for command in GRAPHICS_PATH.find_iter(&code) {
+        let open = command.end() - 1;
+        if let Some(end) = group_end(&code, open) {
+            found = Some(lists_folder(&code[open + 1..end - 1], folder));
+        }
+    }
+    found
+}
+
+/// Whether the root document's own preamble sets `\graphicspath`.
+pub(super) fn sets_graphics_path(source: &str) -> bool {
+    BEGIN_DOCUMENT
+        .find(source)
+        .is_some_and(|begin| GRAPHICS_PATH.is_match(&blank_comments(&source[..begin.start()])))
+}
+
 /// `graphicx` (which `\graphicspath` needs) and `packages`, once each.
-fn figure_packages(packages: &[String], folder: &str) -> Vec<String> {
+pub(super) fn figure_packages(packages: &[String], folder: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let first = (!folder.is_empty()).then(|| "graphicx".to_string());
     for name in first.into_iter().chain(packages.iter().cloned()) {
@@ -206,8 +227,16 @@ fn figure_packages(packages: &[String], folder: &str) -> Vec<String> {
 /// What a root document's preamble lacks for a figure in `folder`
 /// (`missingPreambleInsertions`): its packages' `\usepackage` lines after the
 /// last package line (else before `\begin{document}`), and the folder on
-/// `\graphicspath`. Empty for a file that is not a root document.
-pub fn missing_preamble_insertions(source: &str, packages: &[String], folder: &str) -> Vec<Edit> {
+/// `\graphicspath`. Empty for a file that is not a root document. `known` is
+/// the text of files the preamble loads: a package they load counts as loaded,
+/// and when they set `\graphicspath` the root gets none of its own, which would
+/// replace theirs.
+pub fn missing_preamble_insertions(
+    source: &str,
+    packages: &[String],
+    folder: &str,
+    known: &str,
+) -> Vec<Edit> {
     let Some(begin) = BEGIN_DOCUMENT.find(source).map(|found| found.start()) else {
         return Vec::new();
     };
@@ -222,6 +251,11 @@ pub fn missing_preamble_insertions(source: &str, packages: &[String], folder: &s
         }
         offset += line.len() + 1;
     }
+    for line in known.split('\n') {
+        for load in PACKAGE_LOAD.captures_iter(without_comment(line)) {
+            loaded.extend(load[1].split(',').map(|name| name.trim().to_string()));
+        }
+    }
     let missing: Vec<String> = figure_packages(packages, folder)
         .into_iter()
         .filter(|name| PACKAGE_NAME.is_match(name) && !loaded.contains(name))
@@ -234,6 +268,7 @@ pub fn missing_preamble_insertions(source: &str, packages: &[String], folder: &s
         Some(PathAddition::Listed)
     } else {
         graphics_path_addition(source, begin, folder)
+            .or_else(|| known_graphics_path(known, folder).map(|_| PathAddition::Listed))
     };
     let mut insertions = Vec::new();
     match path {
@@ -331,7 +366,7 @@ pub fn figure_changes(
             insert: format!("{}\n", block.join("\n")),
         });
     }
-    additions.extend(missing_preamble_insertions(source, packages, &folder));
+    additions.extend(missing_preamble_insertions(source, packages, &folder, ""));
     additions.retain(|edit| !(edit.from > from && edit.from < to));
     let unplaced = if begin.is_some() {
         Vec::new()
@@ -532,7 +567,7 @@ mod tests {
     #[test]
     fn a_commented_path_is_not_the_preamble_s() {
         let source = "\\documentclass{article}\n% \\graphicspath{{figures/}}\n\\begin{document}\nx\n\\end{document}\n";
-        let edits = missing_preamble_insertions(source, &[], "figures/");
+        let edits = missing_preamble_insertions(source, &[], "figures/", "");
         assert_eq!(edits.len(), 1);
         assert_eq!(
             edits[0].insert,

@@ -41,6 +41,7 @@ mod editors;
 mod entries;
 mod environment_flow;
 mod export_zip;
+mod figure_needs;
 mod focus_escape;
 mod get_started_flow;
 mod ground;
