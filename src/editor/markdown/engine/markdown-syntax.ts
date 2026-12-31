@@ -5,7 +5,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  * Built only on unified/remark/micromark (MIT).
  */
-import type { Parent, Parents, Root, RootContent, Text } from "mdast";
+import type { ListItem, Parent, Parents, Root, RootContent, Text } from "mdast";
 import { defaultHandlers, type ConstructName, type Handle, type Info, type Join, type Options, type State } from "mdast-util-to-markdown";
 import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly";
 import remarkGfm from "remark-gfm";
@@ -16,13 +16,12 @@ import { unified, type Processor } from "unified";
 import { autolinkLiteralSpans } from "./autolink-literal";
 import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
+import { UPPERCASE_CHECK, writeListItem } from "./list-item-syntax";
 import { besideStrikethrough, writeStrikethrough } from "./strikethrough-syntax";
 
-/** Style the parser recorded for one node, carried on `node.data.lattice` through serialization. */
-/** The uppercase task box, `[X]`, recorded so an item is written back as typed (R-FMT-14). */
-// eslint-disable-next-line lingui/no-unlocalized-strings -- Markdown syntax, not interface copy
-export const UPPERCASE_CHECK = "X";
+export { UPPERCASE_CHECK };
 
+/** Style the parser recorded for one node, carried on `node.data.lattice` through serialization. */
 export type LatticeNodeStyle = {
   /** A text run as authored: each piece's `source` is emitted verbatim in literal mode. */
   pieces?: { value: string; source?: string }[];
@@ -270,15 +269,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     )),
     delete: (node, _parent, state, info) => writeStrikethrough(node as Parents, state, info, literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
     listItem(node, parent, state, info) {
-      let written = stock.listItem!(node, parent, state, info);
-      // GFM's handler counts a task box's width after any marker but writes the
-      // box only after `-`, `*`, `+` or `1.`, so an item of a `1)` list lost it.
-      const item = node as { checked?: boolean | null; children: RootContent[] };
-      if (typeof item.checked === "boolean" && item.children[0]?.type === "paragraph") {
-        written = written.replace(/^\d+\) {1,3}/, (marker) => `${marker}[${item.checked ? "x" : " "}] `);
-      }
-      // An authored uppercase task marker stays uppercase (R-FMT-14).
-      return styleOf(node)?.marker === UPPERCASE_CHECK ? written.replace(/^(\s*(?:\d{1,9}[.)]|[-+*])\s+)\[x\]/, `$1[${UPPERCASE_CHECK}]`) : written;
+      return writeListItem(stock.listItem!(node, parent, state, info), node as ListItem, styleOf(node)?.marker);
     },
     heading: (node, parent, state, info) => withOption(
       state, "setext", literal ? styleOf(node)?.setext : undefined, () => stock.heading!(node, parent, state, info),
