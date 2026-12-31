@@ -321,10 +321,10 @@ impl Permit {
     /// `targets` the call names. Writes on this thread are signed as this
     /// permit's while the answer is held.
     fn check(&self, targets: &[&Path]) -> Result<Signing, String> {
-        if let Some(command) = &self.command {
-            if let Some(file) = first_reached(command.drafts.files(), &*command.touches, targets) {
-                return Err(Refusal::Drafted(file).message());
-            }
+        if let Some(command) = &self.command
+            && let Some(file) = first_reached(command.drafts.files(), &*command.touches, targets)
+        {
+            return Err(Refusal::Drafted(file).message());
         }
         Ok(signed_writes::sign(self.author()))
     }
@@ -332,10 +332,10 @@ impl Permit {
     /// [`Permit::check`] for a write over `project` that skips the `skipped`
     /// files: a draft that started since is in neither.
     fn check_skipping(&self, project: &Path, skipped: &[String]) -> Result<Signing, String> {
-        if let Some(command) = &self.command {
-            if let Some(file) = first_unskipped(command.drafts.files(), project, skipped) {
-                return Err(Refusal::Drafted(file).message());
-            }
+        if let Some(command) = &self.command
+            && let Some(file) = first_unskipped(command.drafts.files(), project, skipped)
+        {
+            return Err(Refusal::Drafted(file).message());
         }
         Ok(signed_writes::sign(self.author()))
     }
