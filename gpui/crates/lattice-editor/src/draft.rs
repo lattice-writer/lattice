@@ -27,9 +27,9 @@ use std::{
 
 use editor::{Editor, EditorSettings, SelectionEffects, actions::ConfirmCompletion};
 use gpui::{
-    App, BorrowAppContext as _, Bounds, Context, DispatchPhase, ElementInputHandler, Entity,
-    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, TextInputConfiguration, UTF16Selection, Window,
+    App, Bounds, Context, DispatchPhase, ElementInputHandler, Entity, EntityId, EntityInputHandler,
+    FocusHandle, Global, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    TextInputConfiguration, UTF16Selection, Window,
 };
 use language::{Buffer, BufferSnapshot};
 use settings::Settings as _;

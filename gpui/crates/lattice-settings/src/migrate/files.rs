@@ -8,8 +8,8 @@ use anyhow::Context as _;
 /// Copy the folder `from` to `to`, which does not exist yet: into a hidden
 /// folder beside it, moved into place once whole, so an interrupted copy
 /// never reads as a finished one. Links are neither followed nor copied.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub(super) fn copy_tree(from: &Path, to: &Path) -> anyhow::Result<()> {
-    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     fn copy(from: &Path, to: &Path) -> anyhow::Result<()> {
         std::fs::create_dir_all(to)?;
         for entry in std::fs::read_dir(from)? {
