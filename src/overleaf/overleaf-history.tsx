@@ -19,7 +19,7 @@ import { useLatestLoad } from "../history/use-latest-load";
 import { HistoryPerson, HistoryRow } from "../history/history-row";
 import { clockTime, fullTime } from "../history/history-time";
 import { Input } from "../components/ui/input";
-import { confirmAction } from "../app-utils";
+import { confirmAction, type ConfirmActionOptions } from "../app-utils";
 import { DestructiveButton } from "../components/ui/destructive-button";
 import { EmptyState } from "../components/ui/empty-state";
 import { InlineMessage } from "../components/ui/inline-message";
@@ -73,7 +73,7 @@ export function OverleafHistoryRow(props: OverleafRowProps) {
   /** Rewind Overleaf's whole project to this entry, once the reader confirms what that deletes. */
   const restoreProject = async () => {
     const warning = t`Restore the whole project to this version on Overleaf? Files added since will be deleted, and everything else will be rewound to match. The only way back from here is another restore.`;
-    if (!await confirmAction(warning)) return;
+    if (!await confirmAction({ message: warning, confirmLabel: t`Restore project` })) return;
     await props.history.revertProject(update.toVersion)
       .then(() => {
         notifySuccess(t`Overleaf history`, t`Project restored.`);
@@ -172,8 +172,8 @@ function OverleafHistoryBody(props: OverleafRowProps & { onRestoreProject: () =>
   const run = (onOk: string, action: () => Promise<void>) => action()
     .then(() => notifySuccess(t`Overleaf history`, onOk))
     .catch(() => undefined);
-  const confirmThenRun = async (warning: string, onOk: string, action: () => Promise<void>) => {
-    if (await confirmAction(warning)) void run(onOk, action);
+  const confirmThenRun = async (question: ConfirmActionOptions, onOk: string, action: () => Promise<void>) => {
+    if (await confirmAction(question)) void run(onOk, action);
   };
   const restored = () => props.onRestored?.();
 
@@ -246,7 +246,7 @@ function OverleafHistoryBody(props: OverleafRowProps & { onRestoreProject: () =>
               disabled={history.busy}
               iconSize={10}
               onClick={() => void confirmThenRun(
-                t`Remove the “${label.comment}” label from this Overleaf version?`,
+                { message: t`Remove the “${label.comment}” label from this Overleaf version?`, confirmLabel: t`Remove label`, destructive: true },
                 t`Label removed.`,
                 () => history.deleteLabel(label.id),
               )}

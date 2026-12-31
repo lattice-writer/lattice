@@ -2,8 +2,8 @@
 //! accept or reject, and all of them at once.
 
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, div, px,
 };
 use lattice_i18n::{t, tc};
 use lattice_ui::{ActiveLattice as _, Icon, components::Button};
@@ -125,28 +125,35 @@ impl EditorPanel {
                             .compact()
                             .icon(Icon::LIST_X)
                             .on_click(move |_, _, cx| {
-                                let (this, shown) = (this.clone(), all.clone());
-                                crate::confirm::ask(
-                                    crate::confirm::Confirm::new(t!(
-                                        "Reject all changes in the project?"
-                                    ))
-                                    .body(t!(
-                                        "Every changed file goes back to how it was, and new files move to the Trash."
-                                    ))
-                                    .confirm_label(t!("Reject all files"))
-                                    .on_confirm(
-                                        move |window, cx| {
-                                            this.update(cx, |panel, cx| {
-                                                panel.review_files(shown.clone(), false, window, cx)
-                                            })
-                                            .ok();
-                                        },
-                                    ),
-                                    cx,
-                                );
+                                ask_reject_all(this.clone(), all.clone(), cx)
                             }),
                     ),
             )
             .into_any_element()
     }
+}
+
+/// Ask before every changed file goes back, saying how many there are.
+fn ask_reject_all(panel: WeakEntity<EditorPanel>, shown: Vec<(String, u64)>, cx: &mut App) {
+    let title = if shown.len() == 1 {
+        t!("Reject all changes in 1 file?").to_string()
+    } else {
+        t!("Reject all changes in {count} files?", count = shown.len())
+    };
+    crate::confirm::ask(
+        crate::confirm::Confirm::new(title)
+            .body(t!(
+                "Every changed file goes back to how it was, and new files move to the Trash."
+            ))
+            .confirm_label(t!("Reject all files"))
+            .destructive()
+            .on_confirm(move |window, cx| {
+                panel
+                    .update(cx, |panel, cx| {
+                        panel.review_files(shown.clone(), false, window, cx)
+                    })
+                    .ok();
+            }),
+        cx,
+    );
 }

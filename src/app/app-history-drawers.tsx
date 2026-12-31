@@ -26,7 +26,7 @@ import { githubRepositoryUrl } from "./git-repository-url";
 import type { useSynaraHost } from "./use-synara-host";
 import type { ToolDrawers } from "./use-tool-drawers";
 import { ToolLoadingShell } from "./tool-loading-shell";
-import { confirmAction, toMessage } from "../app-utils";
+import { confirmAction, toMessage, type ConfirmActionOptions } from "../app-utils";
 import { type AppLocale, type Theme } from "../settings/app-settings";
 import { type HistoryItem } from "../history/history-drawer";
 import type { CompileProject, OpenProjectFile, OverleafLink, ProjectSnapshot, RefreshProject } from "../app-types";
@@ -41,7 +41,7 @@ const GitWorkspace = import.meta.env.LATTICE_WEB_DEMO
   : GitWorkspaceFrames;
 
 /** Run a history change once the reader confirms it; a failure becomes an error toast. */
-async function afterConfirming(question: string, change: () => Promise<void>) {
+async function afterConfirming(question: ConfirmActionOptions, change: () => Promise<void>) {
   if (!await confirmAction(question)) return;
   try {
     await change();
@@ -113,7 +113,7 @@ export function AppHistoryDrawers({ tools, synara: {
               return;
             }
             void afterConfirming(
-              t`Restore the project to the state before this change? The restore will be added as a new history entry.`,
+              { message: t`Restore the project to the state before this change? The restore will be added as a new history entry.`, confirmLabel: t`Restore project` },
               async () => {
                 await invoke("revert_transaction", { transactionId: item.id, projectRoot: project.root });
                 await reloadAfterRestore();
@@ -121,13 +121,13 @@ export function AppHistoryDrawers({ tools, synara: {
             );
           }}
           onRevertFile={(id, path) => afterConfirming(
-            t`Restore only “${path}” to the state before this change? The restore will be added as a new history entry.`,
+            { message: t`Restore only “${path}” to the state before this change? The restore will be added as a new history entry.`, confirmLabel: t`Restore file` },
             async () => {
               await invoke("revert_history_file", { transactionId: id, path });
               await reloadAfterRestore();
             },
           )}
-          onDelete={(id) => afterConfirming(t`Delete this history entry? This cannot be undone.`, async () => {
+          onDelete={(id) => afterConfirming({ message: t`Delete this history entry? This cannot be undone.`, confirmLabel: t`Delete entry`, destructive: true }, async () => {
             await invoke("delete_history_entry", { transactionId: id });
             await props.refreshHistory();
           })}

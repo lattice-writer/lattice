@@ -243,7 +243,7 @@ export function AnnotationRoundsDialog(props: {
     const question = props.overleafLinked
       ? t`Restore the files the rounds touched to ${name}? Syncing then replaces them on Overleaf too, including co-authors' changes made there since; Overleaf's history keeps those.`
       : t`Restore the files the rounds touched to ${name}?`;
-    if (!await confirmAction(question)) return;
+    if (!await confirmAction({ message: question, confirmLabel: t`Restore files` })) return;
     const texts = textAt(newer);
     const files = [...texts].flatMap(([path, text]) => text === null || text === now?.get(path) ? [] : [{ path, text }]);
     if (!files.length) {

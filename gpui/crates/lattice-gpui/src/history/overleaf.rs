@@ -475,6 +475,7 @@ impl HistoryPanel {
         );
         self.ask(
             question,
+            t!("Restore project"),
             true,
             move |this, cx| {
                 if this.waits_for_draft(None, cx) {
@@ -598,6 +599,7 @@ impl HistoryPanel {
         .to_string();
         self.ask(
             question,
+            t!("Remove label"),
             true,
             move |this, cx| {
                 let id = id.clone();

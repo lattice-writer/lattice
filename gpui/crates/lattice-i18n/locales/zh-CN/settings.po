@@ -302,7 +302,7 @@ msgstr "AI 助手会被告知：可以无需询问读取项目以外的这些文
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in all of {folder}/. This project’s history, settings and builds stay in {project}/.research."
-msgstr "AI 助手读取和编辑整个 {folder}/ 中的文件。此项目的历史记录、设置和构建仍保留在 {project}/.research 中。"
+msgstr "AI 助手读取和编辑整个 {folder}/ 中的文件。此项目的历史记录、设置和编译仍保留在 {project}/.research 中。"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in this project’s folder."
@@ -318,7 +318,7 @@ msgstr "Markdown 可视化编辑器会让你正在写的那一行始终停在窗
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "The login shell is the one in your account. Applies to new terminals; a terminal that is open keeps its shell."
-msgstr "登录 shell 是你的账户里设定的那个。对新终端生效，已打开的终端保持原来的 shell。"
+msgstr "登录 shell 是你的账号里设定的那个。对新终端生效，已打开的终端保持原来的 shell。"
 
 #: lattice-gpui/src/settings/logs_export.rs
 msgid "This run keeps no log folder."

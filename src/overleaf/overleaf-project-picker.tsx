@@ -165,11 +165,12 @@ function OverleafPicker(props: PickerProps) {
   const publish = async () => {
     const name = publishName.trim();
     if (!name || !props.currentProject || !props.onPublish || publishing || cloning || opening) return;
-    if (!await confirmAction(
-      t`Upload “${name}” to Overleaf and connect this folder?
+    if (!await confirmAction({
+      message: t`Upload “${name}” to Overleaf and connect this folder?
 
 Lattice will create a new Overleaf project from the files that normally sync. Lattice app data, saved account credentials, build output and Git history stay on this Mac.`,
-    )) return;
+      confirmLabel: t`Upload and connect`,
+    })) return;
     dispatch({ type: "publishing", publishing: true });
     try {
       if (await props.onPublish(name)) {

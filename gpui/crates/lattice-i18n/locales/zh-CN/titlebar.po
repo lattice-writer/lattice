@@ -16,7 +16,7 @@ msgstr "AI 助手工作于 {path}"
 
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "Builds {path}"
-msgstr "构建 {path}"
+msgstr "编译 {path}"
 
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "History in {path}"

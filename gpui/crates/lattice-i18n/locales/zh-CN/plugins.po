@@ -40,11 +40,11 @@ msgstr "请先打开一个 LaTeX 文件再插入引用"
 
 #: lattice-gpui/src/plugins/text.rs
 msgid "Read the Agent’s usage and limits"
-msgstr "读取 Agent 的用量与限额"
+msgstr "读取 AI 助手的用量与限额"
 
 #: lattice-gpui/src/plugins/text.rs
 msgid "Read whether the project’s build is running or failed"
-msgstr "读取项目的构建是否正在运行或已失败"
+msgstr "读取项目的编译是否正在运行或已失败"
 
 #: lattice-gpui/src/plugin_panel.rs
 msgid "Reload"

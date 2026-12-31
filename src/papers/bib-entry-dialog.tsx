@@ -67,6 +67,8 @@ function inferType(draft?: ResolvedCitationDraft): BibEntryType {
 }
 
 export function BibEntryDialog(props: {
+  /** Opened for the project's bibliography from Add papers or the Papers box. */
+  fromPapers?: boolean;
   open: boolean;
   busy: boolean;
   error: string | null;
@@ -258,7 +260,11 @@ export function BibEntryDialog(props: {
 
   // A book's publisher, else the venue the type writes to.
   const typesetVenue = type === "book" ? bibTextToPlain(fields.publisher) : recordVenue(fields);
-  const heading = editing ? t`Edit bibliography entry` : t`Add bibliography entry`;
+  // Named after what opened it: Add papers or the Papers box, or a .bib file's Add reference.
+  const addHeading = props.fromPapers
+    ? t({ message: "Add bibliography entry", context: "from Add papers" })
+    : t`Add bibliography entry`;
+  const heading = editing ? t`Edit bibliography entry` : addHeading;
   // The lookup's own failure, else the last save's; saving clears the lookup's.
   const error = lookupError ?? props.error;
   // Anything typed or picked since the dialog opened; a click outside must not throw it away.

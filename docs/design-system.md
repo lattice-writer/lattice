@@ -794,6 +794,24 @@ all take it.
   last project, an inline warning above the card names it instead of silently
   landing there.
 
+## Words
+
+- **A confirmation's answer names its action and object** (Restore project,
+  Delete entry), never OK or Continue.
+  Pass `confirm_label` to GPUI's `Confirm` and `confirmLabel` to
+  `confirmAction`; the latter's fallback reads only the English question, so
+  the Chinese interface gets Continue without it.
+- **One thing has one Chinese name**, in both apps' catalogs:
+
+| Use | For | Not |
+| --- | --- | --- |
+| 编译 | Build, compile | 构建 |
+| AI 助手 | The built-in agent. A program connected from outside stays `agent` | Agent, 智能体, 助手 |
+| 投稿清单 | The submission checklist | 投稿检查 |
+| 账号 | Account. Overleaf's own menu names are quoted as Overleaf writes them | 账户 |
+| 添加论文 | Adding to the paper library, the form Add papers opens by hand included | 添加文献 |
+| 添加文献 | Adding an entry to a `.bib` file | 添加论文 |
+
 ## Motion
 
 One motion system: Fluid Functionalism's three spring tiers, the same in CSS

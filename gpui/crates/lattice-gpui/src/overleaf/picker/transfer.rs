@@ -206,16 +206,19 @@ impl OverleafPicker {
         ));
         let this = cx.entity().downgrade();
         confirm::ask(
-            Confirm::new(title).body(body).on_confirm(move |_, cx| {
-                let name = name.clone();
-                this.update(cx, |this, cx| {
-                    this.publishing = true;
-                    this.transfer_error = None;
-                    cx.emit(PickerEvent::Publish(name));
-                    cx.notify();
-                })
-                .ok();
-            }),
+            Confirm::new(title)
+                .body(body)
+                .confirm_label(t!("Upload and connect"))
+                .on_confirm(move |_, cx| {
+                    let name = name.clone();
+                    this.update(cx, |this, cx| {
+                        this.publishing = true;
+                        this.transfer_error = None;
+                        cx.emit(PickerEvent::Publish(name));
+                        cx.notify();
+                    })
+                    .ok();
+                }),
             cx,
         );
     }

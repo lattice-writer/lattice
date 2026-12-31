@@ -13,7 +13,7 @@ use gpui::{
 };
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use lattice_core::models::ResolvedCitation;
-use lattice_i18n::t;
+use lattice_i18n::{t, tc};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, components::Button, interaction::mix,
 };
@@ -685,8 +685,12 @@ impl Render for AddReference {
         let sheet = SheetFrame {
             id: "add-reference",
             icon: Icon::BOOK_MARKED,
+            // Named after what opened it: Add papers or the Papers box
+            // (the project's bibliography), or a .bib file's Add reference.
             title: if editing {
                 t!("Edit bibliography entry")
+            } else if matches!(self.target, AddTarget::Project { .. }) {
+                tc!("from Add papers", "Add bibliography entry")
             } else {
                 t!("Add bibliography entry")
             },

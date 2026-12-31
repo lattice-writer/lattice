@@ -42,7 +42,10 @@ export async function insertImportedFigure(view: EditorView, pasted: ImportedFig
     : "";
   if (preambleNeedsConfirmation(view.state.doc.toString(), known, figure)) {
     const lines = (figure.preamble ?? []).join("\n");
-    if (!await confirmAction({ message: i18n._(msg`This figure wants to add these lines to the preamble. Add them?\n\n${lines}`) })) figure = { ...figure, preamble: undefined };
+    if (!await confirmAction({
+      message: i18n._(msg`This figure wants to add these lines to the preamble. Add them?\n\n${lines}`),
+      confirmLabel: i18n._(msg`Add to preamble`),
+    })) figure = { ...figure, preamble: undefined };
   }
   if (!view.dom.isConnected) return;
   const source = view.state.doc.toString();

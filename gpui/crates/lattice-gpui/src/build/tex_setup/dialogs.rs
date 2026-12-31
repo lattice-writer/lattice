@@ -526,7 +526,7 @@ impl TexSetupCenter {
                 div()
                     .text_role(TextRole::Subtitle, cx)
                     .text_color(palette.text)
-                    .child(t!("Environment")),
+                    .child(tc!("TeX doctor", "Environment")),
             )
             .child(rerun)
             .into_any_element();

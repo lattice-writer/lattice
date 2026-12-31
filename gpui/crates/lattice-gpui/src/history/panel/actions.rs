@@ -24,10 +24,11 @@ use super::HistoryPanel;
 type Restored = Vec<(String, Option<String>)>;
 
 impl HistoryPanel {
-    /// Ask `question`, and on OK run `then` on the panel.
+    /// Ask `question`, and on `answer` run `then` on the panel.
     pub(in crate::history) fn ask(
         &self,
         question: String,
+        answer: &'static str,
         destructive: bool,
         then: impl Fn(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
@@ -38,10 +39,12 @@ impl HistoryPanel {
         };
         let this = cx.entity().downgrade();
         let then = Rc::new(then);
-        let mut confirm = Confirm::new(title).on_confirm(move |_, cx| {
-            let then = then.clone();
-            this.update(cx, |this, cx| then(this, cx)).ok();
-        });
+        let mut confirm = Confirm::new(title)
+            .confirm_label(answer)
+            .on_confirm(move |_, cx| {
+                let then = then.clone();
+                this.update(cx, |this, cx| then(this, cx)).ok();
+            });
         if let Some(body) = body {
             confirm = confirm.body(body);
         }
@@ -174,6 +177,7 @@ impl HistoryPanel {
         };
         self.ask(
             question,
+            t!("Restore file"),
             false,
             move |this, cx| {
                 let (hash, path) = (hash.clone(), path.clone());
@@ -210,6 +214,7 @@ impl HistoryPanel {
         .to_string();
         self.ask(
             question,
+            t!("Restore project"),
             false,
             move |this, cx| {
                 if this.waits_for_draft(None, cx) {
@@ -260,8 +265,14 @@ impl HistoryPanel {
             )
             .to_string(),
         };
+        let answer = if only.is_some() {
+            t!("Restore file")
+        } else {
+            t!("Restore project")
+        };
         self.ask(
             question,
+            answer,
             false,
             move |this, cx| {
                 if this.waits_for_draft(only.as_deref(), cx) {
@@ -306,6 +317,7 @@ impl HistoryPanel {
     pub(in crate::history) fn delete_entry(&mut self, id: String, cx: &mut Context<Self>) {
         self.ask(
             t!("Delete this history entry? This cannot be undone.").into(),
+            t!("Delete entry"),
             true,
             move |this, cx| {
                 let Some(root) = this.root.clone() else {

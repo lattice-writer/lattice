@@ -307,9 +307,11 @@ impl RoundsSheet {
         };
         let this = cx.entity().downgrade();
         crate::confirm::ask(
-            crate::confirm::Confirm::new(question).on_confirm(move |_, cx| {
-                this.update(cx, |sheet, cx| sheet.restore(cx)).ok();
-            }),
+            crate::confirm::Confirm::new(question)
+                .confirm_label(t!("Restore files"))
+                .on_confirm(move |_, cx| {
+                    this.update(cx, |sheet, cx| sheet.restore(cx)).ok();
+                }),
             cx,
         );
     }

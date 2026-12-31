@@ -588,7 +588,7 @@ msgstr "{detail}。{limit}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "{document} has not been built in Lattice yet."
-msgstr "{document} 尚未在 Lattice 中构建过。"
+msgstr "{document} 尚未在 Lattice 中编译过。"
 
 #: src/build/document-engine.ts
 msgid "{document} now builds with {name}."
@@ -1559,7 +1559,7 @@ msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文�
 
 #: src/settings/mcp-host-section.tsx
 msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf."
-msgstr "客户端可使用 Lattice 自己的工具：已打开项目的文件和文档、光标与选区、批注、构建诊断、已编译 PDF 的页码，以及 Lattice 核验过的参考文献。它可以在已打开的项目里写文本文件、创建和编辑画板与表格，并在某一行打开文件；它无法访问未打开的项目、无法添加批注，也无法访问幻灯片或 Overleaf。"
+msgstr "客户端可使用 Lattice 自己的工具：已打开项目的文件和文档、光标与选区、批注、编译诊断、已编译 PDF 的页码，以及 Lattice 核验过的参考文献。它可以在已打开的项目里写文本文件、创建和编辑画板与表格，并在某一行打开文件；它无法访问未打开的项目、无法添加批注，也无法访问幻灯片或 Overleaf。"
 
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
@@ -2005,6 +2005,11 @@ msgstr "放进标签"
 msgid "Add bibliography entry"
 msgstr "添加文献"
 
+#: src/papers/bib-entry-dialog.tsx
+msgctxt "from Add papers"
+msgid "Add bibliography entry"
+msgstr "添加论文"
+
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Add block below"
 msgstr "加一段"
@@ -2098,6 +2103,10 @@ msgid "Add to Papers"
 msgstr "加入论文库"
 
 #: src/app/editable-figure-paste.ts
+msgid "Add to preamble"
+msgstr "添加到导言区"
+
+#: src/app/editable-figure-paste.ts
 msgid "Add to the main document's preamble: {lines}"
 msgstr "请在主文档的导言区添加：{lines}"
 
@@ -2168,7 +2177,7 @@ msgstr "正在添加论文"
 #: src/settings/literature-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Adding papers"
-msgstr "添加文献"
+msgstr "添加论文"
 
 #: src/build/tex-setup-wizard.tsx
 msgid "Adding papers and looking up citations run on uv, a 45 MB Python tool. Writing and compiling work without it."
@@ -2247,7 +2256,7 @@ msgstr "AI 助手服务"
 
 #: src/app/use-trellis-bridge.ts
 msgid "Agent settings…"
-msgstr "助手设置…"
+msgstr "AI 助手设置…"
 
 #: src/app/app-history-drawers.tsx
 msgid "Agent turn"
@@ -2785,7 +2794,7 @@ msgstr "有风险时问我"
 
 #: src/build/compile-diagnostics-panel.tsx
 msgid "Ask the agent"
-msgstr "交给助手"
+msgstr "交给 AI 助手"
 
 #: src/onboarding/get-started-steps.ts
 msgid "Ask the Agent to revise"
@@ -3022,11 +3031,11 @@ msgstr "修改之前"
 
 #: src/history/conflict-resolver.tsx
 msgid "Before the agent"
-msgstr "Agent 修改前"
+msgstr "AI 助手修改前"
 
 #: src/history/conflict-resolver.tsx
 msgid "Before the agent, this part was empty."
-msgstr "Agent 修改前，这里是空的。"
+msgstr "AI 助手修改前，这里是空的。"
 
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/overleaf/overleaf-changes.tsx
@@ -3078,7 +3087,7 @@ msgstr "参考文献"
 
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Bibliography changes by the agent"
-msgstr "智能体对参考文献的修改"
+msgstr "AI 助手对参考文献的修改"
 
 #: src/papers/audit-messages.ts
 msgid "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
@@ -3388,7 +3397,7 @@ msgstr "请先编译项目，再在 PDF 中定位源码"
 
 #: src/project/submission-review.tsx
 msgid "Build to check"
-msgstr "构建后检查"
+msgstr "编译后检查"
 
 #: src/project/manuscript-checklist.tsx
 msgid "Build to count"
@@ -6043,6 +6052,10 @@ msgstr "删除列"
 msgid "Delete discussion"
 msgstr "删除讨论"
 
+#: src/app/app-history-drawers.tsx
+msgid "Delete entry"
+msgstr "删除历史记录"
+
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Delete equation"
 msgstr "删除公式"
@@ -6222,7 +6235,7 @@ msgstr "不保存"
 
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "Discarded the agent's bibliography changes."
-msgstr "已丢弃智能体对参考文献的修改。"
+msgstr "已丢弃 AI 助手对参考文献的修改。"
 
 #: src/app/mcp-clients.tsx
 msgid "Disconnect {name}"
@@ -6770,7 +6783,7 @@ msgstr "状态"
 
 #: src/build/use-compile-repair.ts
 msgid "Editor unlocked while the repair may still be running. Open Agent to see how far it got."
-msgstr "编辑器已解锁，但修复可能仍在运行。请打开 Agent 查看修复进行到了哪一步。"
+msgstr "编辑器已解锁，但修复可能仍在运行。请打开 AI 助手查看修复进行到了哪一步。"
 
 #: src/overleaf/overleaf-history.tsx
 msgid "Edits"
@@ -9365,7 +9378,7 @@ msgstr "保留现在的文本"
 
 #: src/history/conflict-resolver.tsx
 msgid "Keep the text from before the agent"
-msgstr "保留 Agent 修改前的文本"
+msgstr "保留 AI 助手修改前的文本"
 
 #: src/editor/conflict-choices.ts
 msgid "Keep theirs"
@@ -9393,7 +9406,7 @@ msgstr "保留现在的文本"
 
 #: src/history/conflict-resolver.tsx
 msgid "Keeping the text from before the agent"
-msgstr "保留 Agent 修改前的文本"
+msgstr "保留 AI 助手修改前的文本"
 
 #: src/history/conflict-resolver.tsx
 msgid "Keeping this computer's"
@@ -9610,7 +9623,7 @@ msgstr "第 {0} 行第 {1} 列使用 LaTeX"
 
 #: src/app/use-tex-setup.ts
 msgid "LaTeX is ready to build"
-msgstr "LaTeX 已可以构建"
+msgstr "LaTeX 已可以编译"
 
 #: src/build/tex-dependency-installer.tsx
 msgid "LaTeX package installation progress"
@@ -9777,7 +9790,7 @@ msgstr "Lattice 当前登录的是 {0}。要打开其他 Overleaf 服务器上�
 
 #: src/build/use-compile-repair.ts
 msgid "Lattice lost track of the repair task, so the editor is writable again. Open Agent to see how far the repair got."
-msgstr "Lattice 已失去对修复任务的跟踪，编辑器已恢复可编辑。请打开 Agent 查看修复进行到了哪一步。"
+msgstr "Lattice 已失去对修复任务的跟踪，编辑器已恢复可编辑。请打开 AI 助手查看修复进行到了哪一步。"
 
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/linux-release-notice.ts
@@ -12157,7 +12170,7 @@ msgstr "这里只列出语法风格或你改动过的规则。共有 {ruleCount}
 
 #: src/build/build-log-messages.ts
 msgid "Only the first {shown} of {total} errors and warnings are listed. The raw build log has the rest."
-msgstr "共 {total} 个错误和警告，这里只列出前 {shown} 个。其余的见原始构建日志。"
+msgstr "共 {total} 个错误和警告，这里只列出前 {shown} 个。其余的见原始编译日志。"
 
 #: src/project/figure-inventory-dialog.tsx
 msgid "Only the listed graphics arguments will change. Image files stay in place."
@@ -12978,7 +12991,7 @@ msgstr "Overleaf 的 Git 桥里这个项目还没有分支。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's git bridge has no such project. It may not be available for this account or host."
-msgstr "Overleaf 的 Git 桥里没有这个项目。该账户或主机可能不支持。"
+msgstr "Overleaf 的 Git 桥里没有这个项目。该账号或主机可能不支持。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's history since the last sync is longer than Lattice reads at once."
@@ -14465,6 +14478,10 @@ msgstr "移除高亮"
 msgid "Remove key"
 msgstr "删除密钥"
 
+#: src/overleaf/overleaf-history.tsx
+msgid "Remove label"
+msgstr "移除标签"
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "Remove model"
 msgstr "删除模型"
@@ -14510,7 +14527,7 @@ msgstr "已从 Overleaf 删除 {removed} 个文件"
 
 #: src/papers/linked-library-sheet.tsx
 msgid "Removed from library"
-msgstr "文献库已删除"
+msgstr "已从文献库移除"
 
 #: src/app/use-overleaf-remote-deletes.ts
 msgid "Removed one file from Overleaf"
@@ -14611,7 +14628,7 @@ msgstr "修复完成"
 
 #: src/build/compile-diagnostics-panel.tsx
 msgid "Repair finished, but the build still has errors"
-msgstr "修复已结束，但构建仍有错误"
+msgstr "修复已结束，但编译仍有错误"
 
 #: src/build/compile-repair-messages.ts
 msgid "Repair has no active turn."
@@ -15004,8 +15021,13 @@ msgstr "恢复默认设置"
 msgid "Restore draft and retry"
 msgstr "恢复草稿"
 
+#: src/app/app-history-drawers.tsx
 #: src/history/use-git-versions.ts
 msgid "Restore file"
+msgstr "恢复文件"
+
+#: src/editor/comments/annotation-rounds-dialog.tsx
+msgid "Restore files"
 msgstr "恢复文件"
 
 #: src/app/app-history-drawers.tsx
@@ -15017,7 +15039,9 @@ msgstr "只把“{path}”恢复到改动前？恢复会记成一条新记录"
 msgid "Restore only {0}"
 msgstr "只恢复 {0}"
 
+#: src/app/app-history-drawers.tsx
 #: src/history/use-git-versions.ts
+#: src/overleaf/overleaf-history.tsx
 msgid "Restore project"
 msgstr "恢复项目"
 
@@ -16891,7 +16915,7 @@ msgstr "结构"
 #: src/app/use-command-table.ts
 #: src/project/manuscript-checklist.tsx
 msgid "Submission checklist"
-msgstr "投稿检查"
+msgstr "投稿清单"
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "Subparagraph heading"
@@ -17131,7 +17155,7 @@ msgstr "SyncTeX 无法在 PDF 中定位这段文字。请重新编译项目后�
 #. placeholder {0}: target.path
 #: src/app/annotation-rounds.ts
 msgid "SyncTeX placed this text outside {0}. Build the PDF again, then annotate."
-msgstr "SyncTeX 把这段文字定位到了 {0} 之外。请重新构建 PDF 后再批注。"
+msgstr "SyncTeX 把这段文字定位到了 {0} 之外。请重新编译 PDF 后再批注。"
 
 #: src/platform/host-errors-workspace.ts
 msgid "SyncTeX returned a source file outside this project."
@@ -17573,7 +17597,7 @@ msgstr "AI 助手未能发送这条请求，它仍在输入框中等待发送。
 
 #: src/agent/agent-bib-review-sheet.tsx
 msgid "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
-msgstr "智能体直接修改了参考文献文件（能做到时 Lattice 会阻止这种修改）。这些文件已恢复原样。每项修改都已对照文献来源核查，请勾选要保留的。"
+msgstr "AI 助手直接修改了参考文献文件（能做到时 Lattice 会阻止这种修改）。这些文件已恢复原样。每项修改都已对照文献来源核查，请勾选要保留的。"
 
 #: src/app/use-synara-host.ts
 msgid "The agent is waiting for your answer. The request is in its composer; send it once you have answered."
@@ -18163,7 +18187,7 @@ msgstr "实时预览已停止"
 
 #: src/platform/host-errors-workspace.ts
 msgid "The live preview PDF is not in its build folder."
-msgstr "实时预览的 PDF 不在它的构建文件夹中"
+msgstr "实时预览的 PDF 不在它的编译文件夹中"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "The lookup returned no record."
@@ -18185,7 +18209,7 @@ msgstr "模型 {model} 重复了。"
 
 #: src/settings/model-endpoint-probe.ts
 msgid "The model answered but didn’t call the test tool. The agent may not manage to edit files with it."
-msgstr "模型回复了，但没有调用测试工具。AI 助手可能无法用它修改文件。"
+msgstr "模型回复了，但没有调用测试工具。 AI 助手可能无法用它修改文件。"
 
 #: src/overleaf/use-overleaf-realtime-connection.ts
 msgid "the network became available"
@@ -18582,7 +18606,7 @@ msgstr "AI 有问题要问你，请打开修复对话"
 
 #: src/build/compile-repair-run.ts
 msgid "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
-msgstr "修复已完成，但 AI 助手仍在这个项目中工作，所以 Lattice 还没有重新构建。等这些工作结束、审核完它对 .bib 的改动后，再构建一次。"
+msgstr "修复已完成，但 AI 助手仍在这个项目中工作，所以 Lattice 还没有重新编译。等这些工作结束、审核完它对 .bib 的改动后，再编译一次。"
 
 #: src/build/compile-diagnostics-panel.tsx
 msgid "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
@@ -18695,7 +18719,7 @@ msgstr "源码压缩包超过了 100 MB 的转换上限"
 
 #: src/canvas/pdf-annotation-composer.tsx
 msgid "The source changed since the PDF was built. Build again, then annotate."
-msgstr "PDF 构建之后源码有改动。请重新构建后再批注。"
+msgstr "PDF 编译之后源码有改动。请重新编译后再批注。"
 
 #: src/platform/host-errors-papers.ts
 msgid "The source gzip is unreadable: {error}"
@@ -18948,11 +18972,11 @@ msgstr "第三方声明"
 
 #: src/app/use-document-surfaces.tsx
 msgid "This account can only read the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
-msgstr "这个账号对该 Overleaf 项目只有只读权限，所以助手不能改它。请向项目所有者申请编辑权限，然后从 Overleaf 重新打开项目。"
+msgstr "这个账号对该 Overleaf 项目只有只读权限，所以 AI 助手不能改它。请向项目所有者申请编辑权限，然后从 Overleaf 重新打开项目。"
 
 #: src/app/use-document-surfaces.tsx
 msgid "This account can only suggest changes in the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
-msgstr "这个账号在该 Overleaf 项目里只能提修改建议，所以助手不能直接改它。请向项目所有者申请编辑权限，然后从 Overleaf 重新打开项目。"
+msgstr "这个账号在该 Overleaf 项目里只能提修改建议，所以 AI 助手不能直接改它。请向项目所有者申请编辑权限，然后从 Overleaf 重新打开项目。"
 
 #: src/overleaf/overleaf-changes.tsx
 #: src/overleaf/overleaf-margin-review.tsx
@@ -19006,12 +19030,12 @@ msgstr "此浏览器工作区已失效"
 
 #: src/agent/synara-unsupported-notice.tsx
 msgid "This build of Lattice does not include the Agent’s service."
-msgstr "此版本的 Lattice 不包含 Agent 服务。"
+msgstr "此版本的 Lattice 不包含 AI 助手服务。"
 
 #: src/build/compile-repair-messages.ts
 #: src/platform/host-errors-setup.ts
 msgid "This build of Lattice does not include the built-in agent's service."
-msgstr "此版本的 Lattice 不包含内置 Agent 的服务。"
+msgstr "此版本的 Lattice 不包含内置 AI 助手的服务。"
 
 #: src/build/build-log-messages.ts
 msgid "This build used {used}, not the {chosen} chosen for this document: the project's latexmkrc picks the engine."
@@ -19059,7 +19083,7 @@ msgstr "无法渲染此图表。"
 
 #: src/build/build-log-messages.ts
 msgid "This document builds beside itself rather than in the hidden build folder: it uses a package that ignores TeX's output directory, such as minted 2.x, imakeidx, glossaries or pythontex."
-msgstr "此文档在其所在文件夹中编译，而不是在隐藏的构建文件夹中：它使用了不遵循 TeX 输出目录的宏包，例如 minted 2.x、imakeidx、glossaries 或 pythontex。"
+msgstr "此文档在其所在文件夹中编译，而不是在隐藏的编译文件夹中：它使用了不遵循 TeX 输出目录的宏包，例如 minted 2.x、imakeidx、glossaries 或 pythontex。"
 
 #: src/editor/markdown/engine/lattice-visual-editor.tsx
 msgid "This document changed in the same place"
@@ -19728,7 +19752,7 @@ msgstr "重试…"
 #: src/canvas/root-pdf-tabs.tsx
 #: src/pdf/pdf-window-page.tsx
 msgid "Try building the project again"
-msgstr "请尝试重新构建项目"
+msgstr "请尝试重新编译项目"
 
 #: src/canvas/status-save-state.tsx
 msgid "Try now"
@@ -19898,7 +19922,7 @@ msgstr "撤销"
 
 #: src/app/app-overleaf-dialogs.tsx
 msgid "Undo kept newer edits in {files} where they overlap the agent's change. Choose what to keep in each marked spot; nothing uploads to Overleaf until then."
-msgstr "{files} 里有较新的修改和 Agent 的修改重叠，撤销时都保留了下来。请在每个标出的地方选择要保留的版本；处理完之前不会上传到 Overleaf。"
+msgstr "{files} 里有较新的修改和 AI 助手的修改重叠，撤销时都保留了下来。请在每个标出的地方选择要保留的版本；处理完之前不会上传到 Overleaf。"
 
 #: src/project/figure-inventory-dialog.tsx
 msgid "Undo replacement"
@@ -20271,7 +20295,7 @@ msgstr "把“{name}”上传到 Overleaf 并关联？\n"
 
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "Upload and connect"
-msgstr "上传关联"
+msgstr "上传并关联"
 
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "Upload this project to Overleaf"
@@ -20376,7 +20400,7 @@ msgstr "让你的 agent 使用 Lattice"
 
 #: src/settings/model-endpoint-settings.tsx
 msgid "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
-msgstr "填写地址、密钥和模型名称，使用你自己的兼容 OpenAI 或 Anthropic 的 API。AI 助手通过 Pi 运行它，无需安装命令行工具。"
+msgstr "填写地址、密钥和模型名称，使用你自己的兼容 OpenAI 或 Anthropic 的 API。 AI 助手通过 Pi 运行它，无需安装命令行工具。"
 
 #: src/settings/literature-settings.tsx
 msgid "Using environment key"
@@ -20619,7 +20643,7 @@ msgstr "正在等待更多数据"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Waiting for Overleaf to confirm this account can edit the project before syncing moved files. Local moves have been kept."
-msgstr "正在等待 Overleaf 确认此账户可以编辑该项目，确认后再同步移动的文件。本地的移动已保留"
+msgstr "正在等待 Overleaf 确认此账号可以编辑该项目，确认后再同步移动的文件。本地的移动已保留"
 
 #: src/overleaf/overleaf-download-progress.ts
 msgid "Waiting for Overleaf to send it"
@@ -20708,7 +20732,7 @@ msgstr "Lattice 新功能"
 
 #: src/settings/literature-settings.tsx
 msgid "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
-msgstr "关闭时，添加文献只会加入它的引用条目。之后仍可在该文献所在行保存它的全文。"
+msgstr "关闭时，添加论文只会加入它的引用条目。之后仍可在该文献所在行保存它的全文。"
 
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
@@ -21022,7 +21046,7 @@ msgstr "你在 {name} 上的批注没有发到 Overleaf：Overleaf 上的这份�
 
 #: src/overleaf/overleaf-connect.tsx
 msgid "your Overleaf account"
-msgstr "你的 Overleaf 账户"
+msgstr "你的 Overleaf 账号"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Your Overleaf role on this project is reviewer, which cannot move or rename files. Local moves have been kept; syncing resumes once the project owner gives you edit access."

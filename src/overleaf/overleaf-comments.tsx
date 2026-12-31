@@ -26,7 +26,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { Check, ChevronRight, FileText, Pencil, RotateCcw } from "lucide-react";
 import type { OverleafComment, OverleafThread } from "../app-types";
-import { confirmAction } from "../app-utils";
+import { confirmAction, type ConfirmActionOptions } from "../app-utils";
 import { InfinityLoader } from "../components/ui/activity-icons";
 import { Button } from "../components/ui/button";
 import { formatStamp, isComposingEnter } from "../components/ui/chat-panel";
@@ -135,7 +135,7 @@ export function OverleafThreadCard({ ref, ...props }: OverleafThreadActions & {
   const [showReplies, setShowReplies] = useState(false);
 
   /** Mark the thread busy while `action` runs, after `confirmation` if one is asked. */
-  const run = async (action: () => Promise<void>, confirmation?: string) => {
+  const run = async (action: () => Promise<void>, confirmation?: ConfirmActionOptions) => {
     if (confirmation && !await confirmAction(confirmation)) return;
     setWorking(true);
     try {
@@ -181,9 +181,13 @@ export function OverleafThreadCard({ ref, ...props }: OverleafThreadActions & {
                 iconSize={13}
                 onClick={() => void run(
                   () => props.onDeleteMessage(thread.id, message.id),
-                  thread.messages.length === 1
-                    ? t`Delete this message? It's the only one in the thread, so this deletes the whole thread. This cannot be undone.`
-                    : t`Delete this message? This cannot be undone.`,
+                  {
+                    message: thread.messages.length === 1
+                      ? t`Delete this message? It's the only one in the thread, so this deletes the whole thread. This cannot be undone.`
+                      : t`Delete this message? This cannot be undone.`,
+                    confirmLabel: t`Delete message`,
+                    destructive: true,
+                  },
                 )}
               />
             </span>
@@ -222,7 +226,7 @@ export function OverleafThreadCard({ ref, ...props }: OverleafThreadActions & {
       iconSize={13}
       onClick={() => void run(
         () => props.onDelete(thread.id),
-        t`Delete this discussion? Every message in the thread will be removed from Overleaf. This cannot be undone.`,
+        { message: t`Delete this discussion? Every message in the thread will be removed from Overleaf. This cannot be undone.`, confirmLabel: t`Delete discussion`, destructive: true },
       )}
     />
   );

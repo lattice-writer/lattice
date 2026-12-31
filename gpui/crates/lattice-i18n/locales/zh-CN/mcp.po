@@ -28,7 +28,7 @@ msgstr "经 SSH 来自 {host}"
 
 #: lattice-gpui/src/annotations/program_request.rs
 msgid "Send to the Agent instead"
-msgstr "改为交给 Agent"
+msgstr "改为交给 AI 助手"
 
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Send to {name}"

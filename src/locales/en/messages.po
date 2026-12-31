@@ -2005,6 +2005,11 @@ msgstr "Add as tab"
 msgid "Add bibliography entry"
 msgstr "Add bibliography entry"
 
+#: src/papers/bib-entry-dialog.tsx
+msgctxt "from Add papers"
+msgid "Add bibliography entry"
+msgstr "Add bibliography entry"
+
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Add block below"
 msgstr "Add block below"
@@ -2096,6 +2101,10 @@ msgstr "Add to note"
 #: src/papers/literature-discovery-panel.tsx
 msgid "Add to Papers"
 msgstr "Add to Papers"
+
+#: src/app/editable-figure-paste.ts
+msgid "Add to preamble"
+msgstr "Add to preamble"
 
 #: src/app/editable-figure-paste.ts
 msgid "Add to the main document's preamble: {lines}"
@@ -6042,6 +6051,10 @@ msgstr "Delete column"
 #: src/overleaf/overleaf-comments.tsx
 msgid "Delete discussion"
 msgstr "Delete discussion"
+
+#: src/app/app-history-drawers.tsx
+msgid "Delete entry"
+msgstr "Delete entry"
 
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Delete equation"
@@ -14465,6 +14478,10 @@ msgstr "Remove highlight"
 msgid "Remove key"
 msgstr "Remove key"
 
+#: src/overleaf/overleaf-history.tsx
+msgid "Remove label"
+msgstr "Remove label"
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "Remove model"
 msgstr "Remove model"
@@ -15004,9 +15021,14 @@ msgstr "Restore defaults"
 msgid "Restore draft and retry"
 msgstr "Restore draft and retry"
 
+#: src/app/app-history-drawers.tsx
 #: src/history/use-git-versions.ts
 msgid "Restore file"
 msgstr "Restore file"
+
+#: src/editor/comments/annotation-rounds-dialog.tsx
+msgid "Restore files"
+msgstr "Restore files"
 
 #: src/app/app-history-drawers.tsx
 msgid "Restore only “{path}” to the state before this change? The restore will be added as a new history entry."
@@ -15017,7 +15039,9 @@ msgstr "Restore only “{path}” to the state before this change? The restore w
 msgid "Restore only {0}"
 msgstr "Restore only {0}"
 
+#: src/app/app-history-drawers.tsx
 #: src/history/use-git-versions.ts
+#: src/overleaf/overleaf-history.tsx
 msgid "Restore project"
 msgstr "Restore project"
 

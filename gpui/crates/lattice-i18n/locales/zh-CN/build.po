@@ -60,6 +60,11 @@ msgstr "Ctrl+S，按住 Shift 点击则从头编译"
 msgid "Downloading Typst support…"
 msgstr "正在下载 Typst 支持…"
 
+#: lattice-gpui/src/build/tex_setup/dialogs.rs
+msgctxt "TeX doctor"
+msgid "Environment"
+msgstr "TeX 环境"
+
 #: lattice-gpui/src/shell/document_engine.rs
 msgid "For Build current document"
 msgstr "用于“编译当前文档”"

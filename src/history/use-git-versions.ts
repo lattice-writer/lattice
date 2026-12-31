@@ -164,7 +164,7 @@ export function useGitVersions(props: {
       const question = callbacksRef.current.overleafLinked
         ? t`Restore ${path} to this version? The current state is saved as a local version first. Syncing then replaces the file on Overleaf too, including co-authors' changes made there since this version; Overleaf's history keeps those.`
         : t`Restore ${path} to this version? The current state is saved as a version first.`;
-      if (!await confirmAction(question)) return;
+      if (!await confirmAction({ message: question, confirmLabel: t`Restore file` })) return;
       await runAction(t`Restore file`, `${path} @ ${hash}`, async () => {
         await invoke("git_restore_file", { rev: hash, path });
         await callbacksRef.current.onVersionsChanged?.();
@@ -179,7 +179,7 @@ The current state is saved as a local version first. Syncing then replaces the p
         : t`Restore the project to this version?
 
 Nothing is lost: the current state is saved as a version first`;
-      if (!await confirmAction(warning)) return;
+      if (!await confirmAction({ message: warning, confirmLabel: t`Restore project` })) return;
       await runAction(t`Restore project`, hash, async () => {
         await invoke<string>("git_restore_project", { rev: hash });
         await callbacksRef.current.onVersionsChanged?.();

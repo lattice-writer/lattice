@@ -117,6 +117,7 @@ export function AppProjectDialogs({
       </LazyMount>
       <Suspense fallback={null}>
         <BibEntryDialog
+          fromPapers
           key={bibEntry.key}
           open={bibEntry.open}
           busy={bibEntry.busy}
