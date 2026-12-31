@@ -37,6 +37,16 @@ describe("check-tex-launch", () => {
     expect(violations(file, `fn run() {\n${line}\n}\n`)).not.toEqual([]);
   });
 
+  it.each([
+    'let verbatim = r"\\\\?\\";',
+    'let quoted = r#""([^"]*)""#;',
+    'tidy(); // closes the " left open',
+    'tidy(/* closes the " left open */);',
+  ])("refuses a launch after %s", (before) => {
+    const source = `fn run() {\n    ${before}\n    commands::command("pdflatex");\n    let after = "";\n}\n`;
+    expect(violations(elsewhere, source)).toEqual([expect.stringContaining(`${elsewhere}:3 `)]);
+  });
+
   it("reads past a test module to the code after it", () => {
     const source = '#[cfg(test)]\nmod tests {\n    fn t() {\n        command("bibtex");\n    }\n}\n\nfn run() {\n    commands::command("biber");\n}\n';
     expect(violations(elsewhere, source)).toEqual([expect.stringContaining(`${elsewhere}:9 `)]);

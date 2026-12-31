@@ -41,10 +41,16 @@ const TOOL = "(?:latex|pdflatex|xelatex|lualatex|latexmk|pdftex|xetex|luatex|bib
 const COMMAND = /(?:\bCommand::new|\bcommands::command|(?<![.\w:])command|\bwith_child_path)\s*\(/g;
 const TOOL_NAMED = new RegExp(`"(?:[^"]*[/\\\\])?${TOOL}(?:\\.exe)?"`);
 const SHELL_FLAG = /"-{1,2}(?:no-)?shell-(?:escape|restricted)"/;
-/** A string or character literal, whose brackets and commas are not code. */
-const LITERAL = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\.|[^'\\])'/g;
+/**
+ * A comment, or a raw, plain or character literal. Matched in one pass, so a
+ * quote inside one of them never opens another.
+ */
+const TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b[bc]?r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\.|[^'\\\n])'/g;
 
-const blankLiterals = (text) => text.replace(LITERAL, (literal) => "_".repeat(literal.length));
+const fill = (text, mark) => text.replace(/[^\n]/g, mark);
+const uncommented = (source) => source.replace(TOKEN, (token) => (token[0] === "/" ? fill(token, " ") : token));
+/** `source` with only its code left: literals hold brackets and commas that are not. */
+const blankLiterals = (source) => source.replace(TOKEN, (token) => fill(token, token[0] === "/" ? " " : "_"));
 
 /** Splits `list` at the commas outside its brackets and strings. */
 function parts(list) {
@@ -77,11 +83,12 @@ function shipped(source) {
   let closing = null;
   let gated = null;
   let open = 0;
-  return source
+  const text = uncommented(source).split("\n");
+  return blankLiterals(source)
     .split("\n")
-    .map((line) => {
+    .map((line, index) => {
       if (closing !== null) {
-        if (line.startsWith(closing) && /^[\])},;]*$/.test(line.slice(closing.length))) closing = null;
+        if (line.startsWith(closing) && /^[\])},;]*$/.test(line.slice(closing.length).trimEnd())) closing = null;
         return "";
       }
       const attribute = /^(\s*)#\[cfg\((.*)\)\]\s*$/.exec(line);
@@ -91,15 +98,14 @@ function shipped(source) {
         return "";
       }
       if (gated !== null) {
-        const code = blankLiterals(line);
-        open += (code.match(/[([]/g)?.length ?? 0) - (code.match(/[)\]]/g)?.length ?? 0);
+        open += (line.match(/[([]/g)?.length ?? 0) - (line.match(/[)\]]/g)?.length ?? 0);
         if (/\{\s*$/.test(line)) {
           closing = `${gated}}`;
           gated = null;
         } else if (open <= 0 && /[;,}]\s*$/.test(line)) gated = null;
         return "";
       }
-      return /^\s*\/\//.test(line) ? "" : line;
+      return text[index];
     })
     .join("\n");
 }

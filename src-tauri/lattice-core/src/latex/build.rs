@@ -15,7 +15,6 @@ use super::{
     package_order, prewarm, shown_pdf,
 };
 #[cfg(test)]
-#[cfg(test)]
 use super::{latexmk, latexmk_into};
 use crate::commands;
 use crate::latex::BuildResult;

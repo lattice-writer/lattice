@@ -180,7 +180,7 @@ job group's inputs:
 | a document a test reads (a spec, `docs/performance*`) | those tests, or the perf-evidence check |
 | `src-tauri/` only | Rust on macOS, Linux and Windows, plus the few tests that read Rust sources |
 | `gpui/islands/` | `gpui.yml`, and lint-and-build, which type checks the island pages |
-| the rest of `gpui/`, translation catalogs aside | `gpui.yml` only |
+| the rest of `gpui/`, translation catalogs aside | `gpui.yml`; a change under `gpui/crates/` also runs the TeX launch check (`scripts/check-tex-launch.test.mjs`) |
 | `scripts/synara-runtime.json` with nothing but documentation | the four Vitest files about the pin, lint-and-build, the Synara pin check, and `gpui.yml` (the native app compiles the file in) |
 | `src/` and other frontend code | the Vitest shards, lint-and-build, and the benchmarks when the bundle's inputs changed |
 | `ci.yml`, `gpui.yml`, `.github/actions/` or `scripts/ci-tier.mjs` | that workflow's every job |

@@ -59,27 +59,46 @@ fn no_run_is_made_in_a_folder_holding_a_tool_s_name() {
     assert!(run.in_folder(&elsewhere).is_err());
 }
 
+/// Makes a run in an empty project, then puts a stand-in there before `start`.
 #[cfg(windows)]
-#[test]
-fn a_stand_in_arriving_after_a_run_is_made_still_stops_it() {
+fn refused_at_start(start: impl FnOnce(TexRun, &Path) -> Option<String>) {
     let root = TempDir::new("tex-run-late");
     let elsewhere = TempDir::new("tex-run-late-folder");
     root.write("paper/main.tex", "");
-    let run = || TexRun::engine(Engine::Pdf, &root, "paper/main.tex", Shell::Off).unwrap();
-    let (tracked, bounded, exported) = (run(), run(), run());
-    let moved = run().in_folder(&elsewhere).unwrap();
+    let run = TexRun::engine(Engine::Pdf, &root, "paper/main.tex", Shell::Off).unwrap();
     root.write("paper/pdflatex.exe", "");
+    let error = start(run, &elsewhere).expect("the run started");
+    assert!(error.contains(".exe from the project"), "{error}");
+}
 
+#[cfg(windows)]
+#[test]
+fn a_stand_in_arriving_late_stops_a_tracked_run() {
     let (active, steps) = (ActiveBuild::default(), BuildSteps::new(|_, _| {}));
-    let refused = |error: String| assert!(error.contains(".exe from the project"), "{error}");
-    refused(tracked.tracked(&active, &steps, "start: ", "wait: ").unwrap_err());
-    refused(moved.tracked(&active, &steps, "start: ", "wait: ").unwrap_err());
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let ran = bounded.bounded(&active, &steps, deadline, &|| true, "start: ", "wait: ");
-    refused(ran.unwrap_err());
+    refused_at_start(|run, _| run.tracked(&active, &steps, "start: ", "wait: ").err());
+    // A run moved to another folder still answers for the one it was made in.
+    refused_at_start(|run, elsewhere| {
+        let moved = run.in_folder(elsewhere);
+        moved.and_then(|run| run.tracked(&active, &steps, "start: ", "wait: ")).err()
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn a_stand_in_arriving_late_stops_a_bounded_run() {
+    let (active, steps) = (ActiveBuild::default(), BuildSteps::new(|_, _| {}));
+    refused_at_start(|run, _| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        run.bounded(&active, &steps, deadline, &|| true, "start: ", "wait: ").err()
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn a_stand_in_arriving_late_stops_an_exported_run() {
     let limits = Limits { time: Duration::from_secs(30), memory: u64::MAX };
     let exports = ChangesExports::default();
-    refused(exported.exported(&exports, 0, limits, &elsewhere, "late").err().unwrap());
+    refused_at_start(|run, elsewhere| run.exported(&exports, 0, limits, elsewhere, "late").err());
 }
 
 /// The shell escape flags and variable a run is given.
