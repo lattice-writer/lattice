@@ -209,6 +209,7 @@ pub fn load() {
     let _ = store();
 }
 
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn write_json(path: &Path, value: &impl Serialize) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

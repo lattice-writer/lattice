@@ -8,6 +8,7 @@
 //! it stays where it was) that ⌘Z undoes; otherwise it is dropped and a
 //! notice says to run it again. Nothing formats on save.
 
+use lattice_editor::write;
 use std::ops::Range;
 
 use gpui::{AppContext as _, Context, actions};
@@ -63,13 +64,15 @@ impl EditorPanel {
         replacements: &[(Range<usize>, String)],
         cx: &mut Context<Self>,
     ) {
-        if self.drafting(cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let editor = self.editor().clone();
         editor.update(cx, |editor, cx| {
             editor.buffer().update(cx, |buffer, cx| {
-                buffer.edit(
+                write::buffer::multibuffer_edit(
+                    &pass,
+                    buffer,
                     replacements.iter().map(|(range, insert)| {
                         (
                             editor::MultiBufferOffset(range.start)
@@ -77,7 +80,6 @@ impl EditorPanel {
                             insert.as_str(),
                         )
                     }),
-                    None,
                     cx,
                 )
             })

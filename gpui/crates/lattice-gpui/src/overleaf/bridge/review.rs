@@ -16,6 +16,7 @@
 //! here, never set: the project's track-changes state for this account, or
 //! always for an account that may only review.
 
+use lattice_editor::write::ReadOnly;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -126,6 +127,19 @@ impl OverleafBridge {
             .permission
             .is_some_and(|permission| permission != Permission::Unknown)
             && self.doc_of_path(path).is_none()
+    }
+
+    /// What [`Self::may_edit`] holds back in the project at `root`.
+    pub fn read_only(&self, root: &Path) -> ReadOnly {
+        if !self.collaborates() || self.can_review() {
+            return ReadOnly::No;
+        }
+        match self.review.permission {
+            Some(permission) if permission != Permission::Unknown => {
+                ReadOnly::Files(self.doc_paths().map(|(_, path)| root.join(path)).collect())
+            }
+            _ => ReadOnly::All,
+        }
     }
 
     /// Typing goes out as suggestions.

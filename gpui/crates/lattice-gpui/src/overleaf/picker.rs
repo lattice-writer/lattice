@@ -62,6 +62,10 @@ mod render;
 // The scenarios' accessors: macOS runs all of them.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "scenarios set up their own files and text"
+)]
 mod scenario;
 mod stage;
 mod transfer;

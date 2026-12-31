@@ -4,6 +4,7 @@
 //! held one comes back when the page asks for it (`shell/editor_images.rs`).
 
 use gpui::{AppContext as _, Context};
+use lattice_editor::write::{Permit, disk, permit};
 use serde_json::Value;
 
 use super::{FIGURES, StructuredDocument, is_pdf, text};
@@ -33,7 +34,8 @@ impl StructuredDocument {
             cx.spawn(async move |this, cx| {
                 let held = path.clone();
                 cx.background_spawn(async move {
-                    lattice_core::project::restore_held_image(&root, &held)
+                    // A picture coming back is content kept, not a command.
+                    disk::restore_held_image(&Permit::kept(), &root, &held)
                 })
                 .await;
                 this.update(cx, |this, cx| {
@@ -63,8 +65,12 @@ impl StructuredDocument {
             .to_ascii_lowercase()
             .ends_with(".md")
             .then(|| self.relative.clone());
+        let permit = match permit(&root, |_| false, cx) {
+            Ok(permit) => permit,
+            Err(refusal) => return self.respond(id, Err(refusal.message()), cx),
+        };
         self.answer_off_thread(id, cx, move || {
-            let path = lattice_core::project::import_image_bytes(&root, FIGURES, &name, &base64)?;
+            let path = disk::import_image_bytes(&permit, &root, FIGURES, &name, &base64)?;
             if let Some(document) = document
                 && let Err(error) =
                     lattice_core::project::record_editor_image(&root, &path, Some(&document))

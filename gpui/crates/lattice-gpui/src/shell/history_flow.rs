@@ -13,7 +13,8 @@
 //! conflicts…", which takes the file in front when it has markers and else
 //! the first file Git names.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
+use lattice_editor::write::same_file;
 use std::{collections::BTreeSet, path::Path};
 
 use gpui::{AppContext as _, Context, Window, actions};
@@ -219,7 +220,8 @@ impl Shell {
     ) {
         let Some(root) = self.root(cx) else { return };
         let resolved = root.join(&path);
-        if waits_for_draft(|file| file == resolved, cx) {
+        // Asked here so the window does not open; its write asks again.
+        if permit_or_say(&root, move |file| same_file(file, &resolved), cx).is_none() {
             return;
         }
         // The editor's unsaved edits reach the file first, so the markers

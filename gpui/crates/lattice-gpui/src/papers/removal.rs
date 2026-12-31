@@ -5,9 +5,11 @@
 //! citations reads the files on disk, so the window saves its editors
 //! before it starts, and they read the files again after.
 
-use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
+use crate::leave::of_kind;
+use crate::leave::permit_or_say;
 use gpui::{App, AppContext as _, Context};
-use lattice_core::papers::{self as core_papers, CitationRemovalMode, PaperSummary};
+use lattice_core::papers::{CitationRemovalMode, PaperSummary};
+use lattice_editor::write::{disk, same_file};
 use lattice_i18n::t;
 
 use super::{PapersEvent, PapersPanel};
@@ -44,11 +46,14 @@ impl PapersPanel {
         let Some(key) = paper.citation_key.clone() else {
             return;
         };
-        if self.root.as_ref() != Some(&root)
-            || waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx)
-        {
+        if self.root.as_ref() != Some(&root) {
             return;
         }
+        let project = root.clone();
+        let Some(permit) = permit_or_say(&root, move |file| of_kind(file, &project, &["bib"]), cx)
+        else {
+            return;
+        };
         let view = cx.entity().downgrade();
         let current = {
             let (view, root) = (view.clone(), root.clone());
@@ -61,7 +66,12 @@ impl PapersPanel {
         let preview_root = root.clone();
         let preview_key = key.clone();
         let preview = cx.background_spawn(async move {
-            core_papers::remove_reference(&preview_root, &preview_key, CitationRemovalMode::Preview)
+            disk::remove_reference(
+                &permit,
+                &preview_root,
+                &preview_key,
+                CitationRemovalMode::Preview,
+            )
         });
         cx.spawn(async move |_, cx| {
             let preview = preview.await;
@@ -77,18 +87,22 @@ impl PapersPanel {
                         .map(|blocker| root.join(&blocker.path))
                         .collect();
                     let run = move |mode: CitationRemovalMode, cx: &mut App| {
-                        let writes = |file: &std::path::Path| {
-                            of_kind(file, &root, &["bib"])
-                                || (mode == CitationRemovalMode::Remove
-                                    && cited.iter().any(|path| path == file))
-                        };
-                        if !current(cx) || waits_for_draft(writes, cx) {
+                        if !current(cx) {
                             return;
                         }
+                        let (project, cited) = (root.clone(), cited.clone());
+                        let writes = move |file: &std::path::Path| {
+                            of_kind(file, &project, &["bib"])
+                                || (mode == CitationRemovalMode::Remove
+                                    && cited.iter().any(|path| same_file(path, file)))
+                        };
+                        let Some(permit) = permit_or_say(&root, writes, cx) else {
+                            return;
+                        };
                         let (root, key) = (root.clone(), key.clone());
                         let (view, current) = (view.clone(), current.clone());
                         let removal = cx.background_spawn(async move {
-                            core_papers::remove_reference(&root, &key, mode)
+                            disk::remove_reference(&permit, &root, &key, mode)
                         });
                         cx.spawn(async move |cx| {
                             let result = removal.await;

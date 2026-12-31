@@ -4,6 +4,9 @@
 //! together) on stdout, one JSON object per line (`lattice_core::typst_wire`). Nothing else goes to stdout. It stops when
 //! the app closes its stdin, which the app does by quitting.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 use std::io::BufRead as _;
 
 use lattice_core::typst_wire::{Hello, Reply, Request};

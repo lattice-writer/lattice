@@ -383,6 +383,7 @@ impl AppLog {
     }
 }
 
+#[allow(clippy::disallowed_methods, reason = "the app's log")]
 fn write_entries(folder: &Path, entries: &[Entry]) {
     if std::fs::create_dir_all(folder).is_err() {
         return;
@@ -395,6 +396,7 @@ fn write_entries(folder: &Path, entries: &[Entry]) {
     }
 }
 
+#[allow(clippy::disallowed_methods, reason = "the app's log")]
 fn append_lines(folder: &Path, lines: &[String]) {
     use std::io::Write as _;
     if std::fs::create_dir_all(folder).is_err() {

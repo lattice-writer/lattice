@@ -130,6 +130,7 @@ impl Progress {
 
     /// The file as it is written: small, so off the main thread only to
     /// keep the disk out of a frame.
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     fn save(&self, cx: &mut Context<Self>) {
         cx.notify();
         let Some(file) = self.file.clone() else {

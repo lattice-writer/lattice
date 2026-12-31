@@ -151,6 +151,7 @@ pub fn prefs(cx: &mut App) -> &Prefs {
     &cx.global::<PrefsGlobal>().0
 }
 
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn update(cx: &mut App, change: impl FnOnce(&mut Prefs)) {
     ensure(cx);
     let global = cx.global_mut::<PrefsGlobal>();

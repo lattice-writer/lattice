@@ -5,7 +5,9 @@
 //! papers under way and adds none of the rest, and a failed one can be
 //! tried again. A batch whose project closed is dropped.
 
-use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
+use crate::leave::of_kind;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{Permit, disk};
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
@@ -95,6 +97,7 @@ struct ZoteroOutcome {
 type Annotations = std::collections::HashMap<String, Vec<lattice_core::zotero::ZoteroAnnotation>>;
 
 fn bring_from_zotero<'a>(
+    permit: &Permit,
     root: &std::path::Path,
     key: &str,
     extras: &ZoteroExtras,
@@ -129,7 +132,7 @@ fn bring_from_zotero<'a>(
         if needs {
             outcome.attached = Some(
                 lattice_core::zotero::attachment_path(pdf)
-                    .and_then(|path| core_papers::attach_pdf_file(root, key, &path))
+                    .and_then(|path| disk::attach_pdf_file(permit, root, key, &path))
                     .map(|_| ()),
             );
         }
@@ -145,7 +148,7 @@ fn bring_from_zotero<'a>(
         let Some(paper) = paper_of() else {
             return Ok(None);
         };
-        super::zotero::notes::add_annotations(root, &paper, list, labels).map(Some)
+        super::zotero::notes::add_annotations(permit, root, &paper, list, labels).map(Some)
     });
     outcome.note = match added {
         Ok(None) => None,
@@ -175,6 +178,7 @@ struct ZoteroWords {
 /// tried again with the same.
 struct Run {
     root: std::path::PathBuf,
+    permit: Permit,
     wanted: Vec<String>,
     data_dir: Option<String>,
     annotations: Arc<std::sync::OnceLock<Result<Annotations, String>>>,
@@ -239,8 +243,15 @@ fn import_one(
     cancel: &AtomicBool,
 ) -> Result<(core_papers::ImportResult, Option<String>), String> {
     if let Some(probe) = &request.pdf {
-        return core_papers::add_local_pdf(&run.root, probe, HistoryMode::Record, &|_| {}, cancel)
-            .map(|imported| (imported, None));
+        return disk::add_local_pdf(
+            &run.permit,
+            &run.root,
+            probe,
+            HistoryMode::Record,
+            &|_| {},
+            cancel,
+        )
+        .map(|imported| (imported, None));
     }
     // A paper Papers holds is not imported again.
     let imported = match request
@@ -261,7 +272,8 @@ fn import_one(
             report: None,
             text_gap: None,
         }),
-        None => core_papers::import_reference(
+        None => disk::import_reference(
+            &run.permit,
             &run.root,
             &request.input,
             HistoryMode::Record,
@@ -288,6 +300,7 @@ fn import_one(
             .map_err(Clone::clone)
     };
     let outcome = bring_from_zotero(
+        &run.permit,
         &run.root,
         &key,
         extras,
@@ -336,9 +349,14 @@ impl PapersPanel {
             return false;
         };
         let annotated = requests.iter().any(brings_annotations);
-        if waits_for_draft(|file| batch_writes(file, &root, annotated), cx) {
+        let project = root.clone();
+        let Some(permit) = permit_or_say(
+            &root,
+            move |file| batch_writes(file, &project, annotated),
+            cx,
+        ) else {
             return false;
-        }
+        };
         // One read of Zotero's annotations for the whole batch, made when the
         // first paper with some needs it; every item comes from one library.
         let wanted: Vec<String> = requests
@@ -378,6 +396,7 @@ impl PapersPanel {
             running: true,
             run: Some(Arc::new(Run {
                 root,
+                permit,
                 wanted,
                 data_dir,
                 annotations: Arc::default(),
@@ -524,10 +543,12 @@ impl PapersPanel {
             return;
         }
         let annotated = self.batch.requests.get(id).is_some_and(brings_annotations);
-        if let Some(root) = self.root.clone()
-            && waits_for_draft(|file| batch_writes(file, &root, annotated), cx)
-        {
-            return;
+        if let Some(root) = self.root.clone() {
+            let project = root.clone();
+            let touches = move |file: &std::path::Path| batch_writes(file, &project, annotated);
+            if permit_or_say(&root, touches, cx).is_none() {
+                return;
+            }
         }
         let Some(item) = self
             .batch

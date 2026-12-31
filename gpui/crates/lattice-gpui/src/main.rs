@@ -8,6 +8,9 @@
 //! Windows and Linux, the measurements on macOS):
 //! `lattice-gpui PROJECT_DIR --scenario e2e|perf|ime --out RESULT.json`.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod agent;
 mod agent_panels;
 mod annotations;
@@ -37,6 +40,7 @@ mod html_preview;
 mod insert;
 mod interface;
 mod interface_zoom;
+mod leave;
 mod live_preview;
 /// Lattice's workspace tools: the registry the Agent's panel calls for its
 /// interface and panel tools, and the local socket (a named pipe on Windows)
@@ -74,6 +78,10 @@ mod run_file;
 // `scenario/e2e/registry.rs`), so elsewhere the scenario hooks, mocks and
 // re-exports only they call are unused here.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "scenarios set up their own files and text"
+)]
 mod scenario;
 mod screen_color;
 mod search;

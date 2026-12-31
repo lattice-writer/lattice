@@ -16,6 +16,7 @@ use gpui::{
     IntoElement, ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _,
     Styled as _, Task, Window, div, px,
 };
+use lattice_editor::write::{disk, permit_copy};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
@@ -159,16 +160,20 @@ impl ExportDialog {
                 return;
             };
             let saved_to = path.clone();
-            let written = cx
-                .background_spawn(async move { std::fs::write(&path, text) })
-                .await;
+            let written = match cx.update(|cx| permit_copy(&path, cx)) {
+                Ok(permit) => {
+                    cx.background_spawn(
+                        async move { disk::write_file(&permit, &path, text.as_bytes()) },
+                    )
+                    .await
+                }
+                Err(refusal) => Err(refusal.message()),
+            };
             cx.update(|cx| match written {
                 Ok(()) => crate::notices::saved(saved_to, cx),
-                Err(error) => crate::notices::error(
-                    t!("Couldn’t save the diagnostic log"),
-                    error.to_string(),
-                    cx,
-                ),
+                Err(error) => {
+                    crate::notices::error(t!("Couldn’t save the diagnostic log"), error, cx)
+                }
             });
         })
         .detach();

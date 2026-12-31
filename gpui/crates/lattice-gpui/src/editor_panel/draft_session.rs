@@ -2,20 +2,17 @@
 //! and the only way to type are `lattice_editor::draft`; here are the session
 //! (start, clock, saving, end) and the keys on the panel.
 
-use std::{
-    path::Path,
-    time::{Duration, Instant, SystemTime},
-};
+use std::time::{Duration, Instant, SystemTime};
 
 use editor::{SelectionEffects, ToPoint as _, scroll::Autoscroll};
 use gpui::{App, Context, FocusHandle, Focusable as _, Subscription, Task, Window};
 use language::{Bias, Point, PointUtf16, Unclipped};
-use lattice_editor::draft::DraftGate;
-use lattice_i18n::t;
-use lattice_ui::components::ToastLevel;
+use lattice_editor::{
+    draft::DraftGate,
+    write::{self, Pass, Writer},
+};
 
 use super::{DocumentView, EditorPanel, EditorPanelEvent};
-use crate::notices::{self, Notice};
 
 mod cards;
 mod count;
@@ -111,6 +108,16 @@ impl EditorPanel {
     /// card: reading the editor while it is being updated panics.
     pub(super) fn draft_running(&self) -> bool {
         matches!(self.draft_session.state, State::Running(_))
+    }
+
+    pub(crate) fn buffer_id(&self) -> gpui::EntityId {
+        self.buffer.entity_id()
+    }
+
+    /// Leave to change the buffer by a command of the writer's: none while the
+    /// file is drafted or read-only.
+    pub(crate) fn pass(&self, cx: &App) -> Option<Pass> {
+        write::pass(Writer::You, &self.buffer, cx)
     }
 
     /// Whether a draft can start here: a text file that may be edited.
@@ -461,42 +468,4 @@ impl EditorPanel {
     fn is_latex_source(&self) -> bool {
         super::latex_view::is_latex_document(&self.path)
     }
-}
-
-/// Whether a command that would change written text has to wait for a draft,
-/// saying so: true when a drafted file is one it `touches`. Every command of
-/// the writer's that rewrites project files on disk asks first.
-pub(crate) fn waits_for_draft(touches: impl Fn(&Path) -> bool, cx: &mut App) -> bool {
-    let Some(message) = drafted_message(touches, cx) else {
-        return false;
-    };
-    notices::show(Notice::new(ToastLevel::Warning, message), cx);
-    true
-}
-
-/// [`waits_for_draft`] for a command whose own window says why it failed.
-pub(crate) fn drafted_message(touches: impl Fn(&Path) -> bool, cx: &App) -> Option<String> {
-    let file = lattice_editor::draft::locked_files(cx)
-        .into_iter()
-        .find(|file| touches(file))?;
-    let file = file
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let message = t!(
-        "{file} is being drafted. Try again when the draft ends.",
-        file = file
-    );
-    Some(message.to_string())
-}
-
-/// For a command that picks which files of the project at `root` it writes
-/// only as it runs: whether `file` is one of these kinds there.
-pub(crate) fn of_kind(file: &Path, root: &Path, extensions: &[&str]) -> bool {
-    file.starts_with(root)
-        && file.extension().is_some_and(|own| {
-            extensions
-                .iter()
-                .any(|extension| own.eq_ignore_ascii_case(extension))
-        })
 }

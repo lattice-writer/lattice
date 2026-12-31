@@ -9,6 +9,7 @@ use anyhow::Context as _;
 /// folder beside it, moved into place once whole, so an interrupted copy
 /// never reads as a finished one. Links are neither followed nor copied.
 pub(super) fn copy_tree(from: &Path, to: &Path) -> anyhow::Result<()> {
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     fn copy(from: &Path, to: &Path) -> anyhow::Result<()> {
         std::fs::create_dir_all(to)?;
         for entry in std::fs::read_dir(from)? {
@@ -46,6 +47,7 @@ pub(super) fn write_atomic(path: &Path, text: &str) -> anyhow::Result<()> {
 
 /// Write `text` beside `path` and move it over, so a reader never sees half
 /// a file; a `private` one is the owner's alone before it holds anything.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub(super) fn write_file(path: &Path, text: &str, private: bool) -> anyhow::Result<()> {
     let Some(parent) = path.parent() else {
         anyhow::bail!("{} has no folder", path.display());

@@ -221,6 +221,7 @@ pub fn asked_before(folder: &Path) -> bool {
 }
 
 /// Keep the writer's yes.
+#[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
 pub fn remember_asked(folder: &Path) {
     if std::fs::create_dir_all(folder).is_ok() {
         std::fs::write(folder.join(ASKED), b"").ok();
@@ -256,6 +257,7 @@ pub fn unpack(folder: &Path, archive: &[u8]) -> Result<PathBuf, String> {
 /// The manifest comes second, so a run killed between the two leaves a file
 /// the old manifest no longer matches: `installed` says no and the helper is
 /// fetched again rather than trusted half-written.
+#[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
 fn put(folder: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     let binary = folder.join(BINARY);
@@ -289,6 +291,7 @@ fn put(folder: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
 /// Remove the version folders an older Lattice left, and whatever an
 /// interrupted run left: an unpack folder, a half-written helper, a claim
 /// whose taker is gone.
+#[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
 fn remove_legacy(folder: &Path) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
@@ -339,6 +342,7 @@ fn is_staging(path: &Path) -> bool {
 
 /// Remove every installed helper, and the yes that would keep a later build
 /// from asking: Settings' Remove asks again next time.
+#[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
 pub fn remove(folder: &Path) -> Result<(), String> {
     match std::fs::remove_dir_all(folder) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
@@ -350,12 +354,14 @@ pub fn remove(folder: &Path) -> Result<(), String> {
 pub struct Fetching(PathBuf);
 
 impl Drop for Fetching {
+    #[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
     fn drop(&mut self) {
         std::fs::remove_file(&self.0).ok();
     }
 }
 
 /// Take the store's fetch, or `None` when another process holds it.
+#[allow(clippy::disallowed_methods, reason = "the downloaded Typst helper")]
 fn claim(folder: &Path) -> Option<Fetching> {
     std::fs::create_dir_all(folder).ok()?;
     let path = folder.join(FETCHING);

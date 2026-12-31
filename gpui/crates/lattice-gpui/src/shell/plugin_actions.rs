@@ -7,11 +7,11 @@
 //! history like every citation edit; a file opens at its line; a link opens in the browser;
 //! text goes to the clipboard.
 
-use crate::editor_panel::draft_session::drafted_message;
 use editor::ToOffset as _;
 use gpui::{App, AppContext as _, ClipboardItem, Context, Task, Window};
 use lattice_core::plugins::protocol::{Cursor, Selection};
 use lattice_core::plugins::{ActionKind, Position, ProjectInput};
+use lattice_editor::write::{disk, permit, same_file};
 use lattice_i18n::t;
 
 use super::Shell;
@@ -193,9 +193,11 @@ impl Shell {
             return Task::ready(Err(no_bibliography()));
         };
         let target = root.join(&file);
-        if let Some(message) = drafted_message(|drafted| drafted == target, cx) {
-            return Task::ready(Err(message));
-        }
+        let touches = move |file: &std::path::Path| same_file(file, &target);
+        let permit = match permit(&root, touches, cx) {
+            Ok(permit) => permit,
+            Err(refusal) => return Task::ready(Err(refusal.message())),
+        };
         let saved = self.save_editors(cx);
         cx.spawn_in(window, async move |this, cx| {
             if !saved.await {
@@ -211,7 +213,8 @@ impl Shell {
                         }
                     };
                     let label = format!("Edit {file}");
-                    lattice_core::project::apply_citation_transaction_checked(
+                    disk::apply_citation_transaction_checked(
+                        &permit,
                         &root,
                         &label,
                         vec![(file, before, after)],

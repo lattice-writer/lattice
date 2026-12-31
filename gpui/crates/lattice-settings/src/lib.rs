@@ -8,6 +8,9 @@
 //! there (or by another window) applies as it lands; the first run reads the
 //! Tauri app's own choices from its WebKit storage instead ([`import`]).
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod accent;
 mod editor_type;
 pub mod import;
@@ -75,6 +78,7 @@ fn parse(path: &Path) -> Option<Result<Settings, String>> {
 
 /// Move the file at `path` aside to `settings.json.unreadable` (or
 /// `.unreadable.2`, `.3`… when that is taken), so no save overwrites it.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn set_aside(path: &Path) {
     let aside = (1..)
         .map(|n| match n {
@@ -219,6 +223,7 @@ pub(crate) fn keep_the_tauri_apps_full_text_off(path: &Path, website_data: Optio
 /// Write the file whole beside the target, then move it over, so a crash
 /// mid-write leaves the old file. A file there that does not read (a hand
 /// edit with a typo, a newer layout) is set aside first, not overwritten.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

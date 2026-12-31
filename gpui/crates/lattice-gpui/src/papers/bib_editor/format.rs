@@ -3,6 +3,8 @@
 //! written. Apply writes what was shown as one step History can undo, and is
 //! refused by lattice-core when the file moved on since.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 use std::path::PathBuf;
 
 use gpui::{
@@ -76,9 +78,15 @@ impl FormatSheet {
             self.path.clone(),
             preview.changes.clone(),
         );
+        let written = root.join(&path);
+        let touches = move |file: &std::path::Path| same_file(&written, file);
+        let Some(permit) = permit_or_say(&root, touches, cx) else {
+            self.state = State::Ready(preview);
+            return;
+        };
         self.state = State::Writing;
         let work = cx.background_spawn(async move {
-            citation_format::apply_file(&root, &path, &citation_format::load(), &changes)
+            disk::apply_citation_format(&permit, &root, &path, &citation_format::load(), &changes)
         });
         self._task = Some(cx.spawn(async move |this, cx| {
             let result = work.await;

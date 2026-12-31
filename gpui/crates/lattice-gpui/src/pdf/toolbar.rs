@@ -21,6 +21,7 @@ use gpui::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::input::Input;
+use lattice_editor::write::{Permit, disk, permit_copy};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, components::IconButton,
@@ -684,12 +685,18 @@ impl PdfView {
                 .ok();
                 return;
             };
-            let copied = cx
-                .background_spawn({
-                    let destination = destination.clone();
-                    async move { copy_pdf(&source, &destination) }
-                })
-                .await;
+            let permit = this.update(cx, |_, cx| permit_copy(&destination, cx));
+            let copied = match permit {
+                Ok(Ok(permit)) => {
+                    cx.background_spawn({
+                        let destination = destination.clone();
+                        async move { copy_pdf(&permit, &source, &destination) }
+                    })
+                    .await
+                }
+                Ok(Err(refusal)) => Err(std::io::Error::other(refusal.message())),
+                Err(_) => return,
+            };
             this.update(cx, |this, cx| {
                 this.saving = false;
                 cx.notify();
@@ -713,18 +720,23 @@ impl PdfView {
 
 /// Copy the shown PDF to `destination`. Picking the file's own path leaves it
 /// as it is: `fs::copy` truncates the destination before reading the source.
-fn copy_pdf(source: &std::path::Path, destination: &std::path::Path) -> std::io::Result<()> {
+fn copy_pdf(
+    permit: &Permit,
+    source: &std::path::Path,
+    destination: &std::path::Path,
+) -> std::io::Result<()> {
     if let (Ok(from), Ok(to)) = (source.canonicalize(), destination.canonicalize())
         && from == to
     {
         return Ok(());
     }
-    std::fs::copy(source, destination).map(|_| ())
+    disk::copy_file(permit, source, destination)
 }
 
 #[cfg(test)]
 mod tests {
     use super::copy_pdf;
+    use lattice_editor::write::Permit;
 
     const PDF: &[u8] = b"%PDF-1.5\n%%EOF\n";
 
@@ -741,7 +753,12 @@ mod tests {
         let dir = scratch("self");
         let source = dir.join("figures/plot.pdf");
         std::fs::write(&source, PDF).unwrap();
-        copy_pdf(&source, &dir.join("figures/../figures/plot.pdf")).unwrap();
+        copy_pdf(
+            &Permit::kept(),
+            &source,
+            &dir.join("figures/../figures/plot.pdf"),
+        )
+        .unwrap();
         assert_eq!(std::fs::read(&source).unwrap(), PDF);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -753,7 +770,7 @@ mod tests {
         let destination = dir.join("plot.pdf");
         std::fs::write(&source, PDF).unwrap();
         std::fs::write(&destination, b"old").unwrap();
-        copy_pdf(&source, &destination).unwrap();
+        copy_pdf(&Permit::kept(), &source, &destination).unwrap();
         assert_eq!(std::fs::read(&destination).unwrap(), PDF);
         assert_eq!(std::fs::read(&source).unwrap(), PDF);
         std::fs::remove_dir_all(&dir).unwrap();

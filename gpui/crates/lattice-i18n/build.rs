@@ -5,6 +5,11 @@
 //! its entries sorted by source string (`src/lib.rs` tests it). A new area's
 //! file is picked up without a list kept by hand.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "a build script writes build output"
+)]
+
 use std::{env, fs, path::PathBuf};
 
 fn main() {

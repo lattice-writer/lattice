@@ -11,6 +11,8 @@
 //! editors' unsaved edits, and runs only while it is the dialog's newest; a
 //! replace is bound to the project it was approved in.
 
+use crate::leave::permit_for_or_say;
+use lattice_editor::write::disk;
 use lattice_i18n::t;
 use std::path::PathBuf;
 
@@ -214,10 +216,18 @@ impl ProjectReplace {
     fn run_replace(&mut self, cx: &mut Context<Self>) {
         let key = self.key(cx);
         let replacement = self.replacement.read(cx).value().to_string();
-        let drafted = lattice_editor::draft::locked_files(cx);
+        let project = self.root.clone();
+        let (permit, drafted) = (
+            permit_for_or_say(&project, |_| false, |file| file.starts_with(&project), cx),
+            lattice_editor::draft::locked_files(cx),
+        );
+        let Some(permit) = permit else {
+            return;
+        };
         self.run_step(
             move |root| {
-                lattice_core::project::replace_in_project_except(
+                disk::replace_in_project_except(
+                    &permit,
                     &root,
                     &key.query,
                     &replacement,

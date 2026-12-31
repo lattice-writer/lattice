@@ -116,6 +116,7 @@ pub async fn perform(
 
 /// Write the folder and install it; a new folder that does not install is
 /// taken away again, so a refused call leaves nothing behind.
+#[allow(clippy::disallowed_methods, reason = "a panel's own folder")]
 async fn install(
     dir: PathBuf,
     manifest_text: String,
@@ -156,6 +157,7 @@ async fn update(patch: PanelPatch, window: Window, cx: &mut AsyncApp) -> Result<
     finish(&facts.id, info, true, window, cx).await
 }
 
+#[allow(clippy::disallowed_methods, reason = "a panel's own folder")]
 async fn remove(id: &str, window: Window, cx: &mut AsyncApp) -> Result<Reply, String> {
     let dir = dev_dir(id);
     if Facts::of(

@@ -15,6 +15,10 @@ const SETTLE: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// The window as a PNG, base64-encoded.
 #[cfg(target_os = "macos")]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a temporary file of the app's own"
+)]
 pub async fn window_png(window: AnyWindowHandle, cx: &mut AsyncApp) -> Result<String, String> {
     use base64::Engine as _;
 

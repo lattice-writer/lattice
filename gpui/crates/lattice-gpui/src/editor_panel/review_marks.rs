@@ -20,6 +20,7 @@
 //!
 //! A Markdown file's visual editor draws the same changes (`page.rs`).
 
+use lattice_editor::write;
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use editor::{SelectionEffects, ToOffset as _, scroll::Autoscroll};
@@ -512,13 +513,12 @@ impl EditorPanel {
             return false;
         };
         let text = self.review_marks.text.clone();
-        // A reject rewrites written text, which a timed draft holds still.
-        if !accept && self.drafting(cx) {
-            return false;
-        }
         if accept {
             self.accept_review_base(diff::accepted_base_of(&base, &text, hunks), cx);
         } else {
+            let Some(pass) = self.pass(cx) else {
+                return false;
+            };
             let edits: Vec<diff::Edit> = hunks
                 .iter()
                 .map(|hunk| diff::reject_edit(&base, hunk))
@@ -529,9 +529,10 @@ impl EditorPanel {
                 store.decided(&root, &self.relative, &text, &next)
             });
             self.buffer.update(cx, |buffer, cx| {
-                buffer.edit(
+                write::buffer::edit(
+                    &pass,
+                    buffer,
                     edits.into_iter().map(|edit| (edit.range, edit.insert)),
-                    None,
                     cx,
                 );
             });

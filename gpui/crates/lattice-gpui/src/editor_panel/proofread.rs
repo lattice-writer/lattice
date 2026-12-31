@@ -22,6 +22,7 @@ mod card;
 pub(crate) mod inline_edits;
 mod instruction_menu;
 
+use lattice_editor::write;
 use std::{collections::BTreeSet, mem::Discriminant, ops::Range, sync::Arc, time::Duration};
 
 use editor::{
@@ -418,9 +419,9 @@ impl EditorPanel {
         else {
             return false;
         };
-        if self.editor.read(cx).read_only(cx) {
+        let Some(pass) = self.pass(cx) else {
             return false;
-        }
+        };
         let snapshot = self.buffer.read(cx).snapshot();
         let from = session.range.start.to_offset(&snapshot);
         let to = session.range.end.to_offset(&snapshot).max(from);
@@ -486,14 +487,15 @@ impl EditorPanel {
             // Its own undo step, never merged with typing on either side.
             editor.buffer().update(cx, |buffer, cx| {
                 buffer.finalize_last_transaction(cx);
-                buffer.edit(
+                write::buffer::multibuffer_edit(
+                    &pass,
+                    buffer,
                     sorted.iter().map(|edit| {
                         (
                             MultiBufferOffset(from + edit.from)..MultiBufferOffset(from + edit.to),
                             edit.insert.as_str(),
                         )
                     }),
-                    None,
                     cx,
                 );
                 buffer.finalize_last_transaction(cx);

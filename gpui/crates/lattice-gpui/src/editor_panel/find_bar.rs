@@ -23,6 +23,7 @@ mod query;
 mod view;
 
 use crate::settings::localized::LocalizedPlaceholder as _;
+use lattice_editor::write::{self, Pass, Writer};
 use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
 
 use editor::{
@@ -336,11 +337,14 @@ impl FindBar {
         let (selection, _) = self.selection(cx);
         match replace_step(&self.offsets, &selection) {
             Some(ReplaceStep::Replace(ix)) => {
+                let Some(pass) = self.pass(cx) else {
+                    return;
+                };
                 let range = self.matches[ix].clone();
                 // The edit searches again; the next match is selected then.
                 self.then = Some(Then::Next);
                 self.editor.update(cx, |editor, cx| {
-                    editor.replace(&range, &search, SearchToken::default(), window, cx)
+                    write::buffer::editor_replace(&pass, editor, &range, &search, window, cx)
                 });
             }
             Some(ReplaceStep::Select(ix)) => self.select(ix, window, cx),
@@ -353,16 +357,18 @@ impl FindBar {
         let Some(search) = self.search_with_replacement(cx) else {
             return;
         };
+        let Some(pass) = self.pass(cx) else {
+            return;
+        };
         let matches = self.matches.clone();
         self.editor.update(cx, |editor, cx| {
-            editor.replace_all(
-                &mut matches.iter(),
-                &search,
-                SearchToken::default(),
-                window,
-                cx,
-            )
+            write::buffer::editor_replace_all(&pass, editor, &matches, &search, window, cx)
         });
+    }
+
+    fn pass(&self, cx: &gpui::App) -> Option<Pass> {
+        let buffer = self.editor.read(cx).buffer().read(cx).as_singleton()?;
+        write::pass(Writer::You, &buffer, cx)
     }
 
     fn search_with_replacement(&self, cx: &gpui::App) -> Option<SearchQuery> {

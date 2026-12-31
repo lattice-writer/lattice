@@ -27,6 +27,7 @@
 
 mod markdown;
 
+use crate::write::{self, Writer};
 use std::{ops::Range, rc::Rc, time::Duration};
 
 use editor::{DisplayPoint, EditorEvent, display_map::DisplayRow};
@@ -275,14 +276,14 @@ impl Spelling {
 
     /// Put `correction` where `misspelling` is now.
     pub fn correct(&mut self, misspelling: &Misspelling, correction: &str, cx: &mut Context<Self>) {
-        if crate::draft::locked(&self.buffer, cx) {
+        let Some(pass) = write::pass(Writer::You, &self.buffer, cx) else {
             return;
-        }
+        };
         self.buffer.update(cx, |buffer, cx| {
             let snapshot = buffer.snapshot();
             let range = misspelling.anchors.start.to_offset(&snapshot)
                 ..misspelling.anchors.end.to_offset(&snapshot);
-            buffer.edit([(range, correction)], None, cx);
+            write::buffer::edit(&pass, buffer, [(range, correction)], cx);
         });
     }
 

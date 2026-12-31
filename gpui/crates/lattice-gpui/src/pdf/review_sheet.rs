@@ -8,6 +8,7 @@
 //! matched to the version it was about. lattice-core's `review_pdf` writes
 //! the copy, refusing a PDF rebuilt since the notes were placed.
 
+use lattice_editor::write::{disk, permit_copy};
 use std::{collections::HashSet, path::PathBuf};
 
 use chrono::{DateTime, Local};
@@ -384,13 +385,26 @@ impl ReviewSheet {
         let Some((review, shown)) = self.review(Local::now()).filter(|_| !self.busy) else {
             return;
         };
+        let permit = match permit_copy(&destination, cx) {
+            Ok(permit) => permit,
+            Err(refusal) => {
+                self.error = Some(refusal.message().into());
+                cx.notify();
+                return;
+            }
+        };
         self.busy = true;
         self.error = None;
         cx.notify();
         let writing = cx.background_spawn(async move {
             let bytes = std::fs::read(&shown).map_err(|error| error.to_string())?;
             let annotated = lattice_core::review_pdf::annotate(bytes, &review)?;
-            lattice_core::export::save(&destination, &annotated, &lattice_core::export::PDF)
+            disk::save_export(
+                &permit,
+                &destination,
+                &annotated,
+                &lattice_core::export::PDF,
+            )
         });
         cx.spawn_in(window, async move |this, cx| {
             let written = writing.await;

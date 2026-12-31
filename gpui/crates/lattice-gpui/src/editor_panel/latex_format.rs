@@ -17,6 +17,7 @@ use lattice_editor::latex::{
     region_edits::{self, CaseMode, CommentWrap},
     syntax,
 };
+use lattice_editor::write;
 
 use super::EditorPanel;
 
@@ -258,6 +259,7 @@ impl EditorPanel {
         if self.drafting(cx) {
             return;
         }
+        let pass = self.pass(cx);
         let editor = self.editor().clone();
         let passed = editor.update(cx, |editor, cx| {
             let snapshot = editor.buffer().read(cx).snapshot(cx);
@@ -287,22 +289,25 @@ impl EditorPanel {
                 Outcome::Nothing => {}
                 Outcome::Select(range) => select(editor, range, window, cx),
                 Outcome::Edit(result) => {
-                    editor.transact(window, cx, |editor, window, cx| {
-                        editor.buffer().update(cx, |buffer, cx| {
-                            buffer.edit(
-                                result.changes.iter().map(|change| {
-                                    (
-                                        MultiBufferOffset(change.range.start)
-                                            ..MultiBufferOffset(change.range.end),
-                                        change.insert.as_str(),
-                                    )
-                                }),
-                                None,
-                                cx,
-                            );
+                    if let Some(pass) = &pass {
+                        editor.transact(window, cx, |editor, window, cx| {
+                            editor.buffer().update(cx, |buffer, cx| {
+                                write::buffer::multibuffer_edit(
+                                    pass,
+                                    buffer,
+                                    result.changes.iter().map(|change| {
+                                        (
+                                            MultiBufferOffset(change.range.start)
+                                                ..MultiBufferOffset(change.range.end),
+                                            change.insert.as_str(),
+                                        )
+                                    }),
+                                    cx,
+                                );
+                            });
+                            select(editor, result.anchor..result.head, window, cx);
                         });
-                        select(editor, result.anchor..result.head, window, cx);
-                    });
+                    }
                 }
             }
             false

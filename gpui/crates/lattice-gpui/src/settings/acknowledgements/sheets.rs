@@ -58,6 +58,10 @@ impl Sheet {
 
     /// The license PDF, written where the viewer can open it; none in a
     /// build without the fonts, or when it could not be written.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a temporary file of the app's own"
+    )]
     pub fn font_license(window: &mut Window, cx: &mut App) -> Option<Sheet> {
         let bytes = lattice_ui::fonts::font_license()?;
         let path = std::env::temp_dir().join("lattice-gpui-timeless-license.pdf");

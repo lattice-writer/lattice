@@ -5,6 +5,8 @@
 //! A decision is its own record of what each file held afterwards, so it is
 //! taken back only while every file still holds that.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{Permit, same_file};
 use std::{cell::RefCell, path::Path, rc::Rc};
 
 use gpui::{App, EntityId};
@@ -12,7 +14,6 @@ use language::TransactionId;
 use lattice_i18n::t;
 
 use super::{Change, Decision, ReviewModes, report, same_content, try_store};
-use crate::editor_panel::draft_session::waits_for_draft;
 
 const REMEMBERED: usize = 32;
 
@@ -107,13 +108,12 @@ impl ReviewModes {
     }
 }
 
-/// Whether a rejection, or its undo, writing `decisions` would rewrite a file
-/// being drafted, saying so.
-pub fn drafted(root: &Path, decisions: &[Decision], cx: &mut App) -> bool {
-    waits_for_draft(
-        |file| decisions.iter().any(|one| root.join(&one.path) == file),
-        cx,
-    )
+/// Leave for a rejection, or its undo, to write `decisions`, or a notice
+/// saying why not.
+pub fn decisions_permit(root: &Path, decisions: &[Decision], cx: &mut App) -> Option<Permit> {
+    let written: Vec<_> = decisions.iter().map(|one| root.join(&one.path)).collect();
+    let touches = move |file: &Path| written.iter().any(|path| same_file(path, file));
+    permit_or_say(root, touches, cx)
 }
 
 /// Take `decisions` back: in the editors open on their files (but `except`,
@@ -182,7 +182,7 @@ pub fn undo_orphan(root: &Path, cx: &mut App) {
         return;
     }
     // Before the rejection is dropped, so ⌘Z still has it after the draft.
-    if drafted(root, &decisions, cx) {
+    if decisions_permit(root, &decisions, cx).is_none() {
         return;
     }
     rejection.made.borrow_mut().undone = true;

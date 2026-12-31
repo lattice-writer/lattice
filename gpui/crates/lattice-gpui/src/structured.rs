@@ -32,7 +32,7 @@
 //! bar, no tools in the strip; this does the same. Until the page has drawn,
 //! the pane shows a skeleton over the island (`structured/skeleton.rs`).
 
-use crate::editor_panel::draft_session::drafted_message;
+use lattice_editor::write::{permit, same_file};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -592,14 +592,22 @@ impl StructuredDocument {
             .get("path")
             .and_then(Value::as_str)
             .map(|path| root.join(path));
-        if let Some(message) = drafted_message(|file| Some(file) == target.as_deref(), cx) {
-            self.respond(id, Err(message), cx);
-            return;
-        }
+        let touches = move |file: &std::path::Path| {
+            target
+                .as_deref()
+                .is_some_and(|target| same_file(file, target))
+        };
+        let permit = match permit(&root, touches, cx) {
+            Ok(permit) => permit,
+            Err(refusal) => {
+                self.respond(id, Err(refusal.message()), cx);
+                return;
+            }
+        };
         let this = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             let applied = cx
-                .background_spawn(async move { slides::apply_mutation(&root, &payload) })
+                .background_spawn(async move { slides::apply_mutation(&permit, &root, &payload) })
                 .await;
             this.update(cx, |this, cx| match applied {
                 Ok(applied) => {

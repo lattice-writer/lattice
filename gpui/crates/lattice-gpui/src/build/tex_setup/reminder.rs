@@ -187,6 +187,7 @@ impl Reminder {
             .unwrap_or_default()
     }
 
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     fn write(&self, change: impl FnOnce(&mut Record)) {
         let Some(file) = &self.file else {
             return;

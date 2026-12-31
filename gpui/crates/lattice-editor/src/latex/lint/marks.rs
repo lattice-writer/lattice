@@ -10,6 +10,7 @@
 //! for the buffer as it was ([`LintMarks::show`]), and they are anchored so
 //! an edit made since moves them with the text until the next run.
 
+use crate::write::{self, Writer};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
@@ -199,15 +200,18 @@ fn run(
                 })
                 .ok();
         }
-        AnchoredAction::FixCase { .. } if crate::draft::locked(buffer, cx) => {}
-        AnchoredAction::FixCase { range, insert } => buffer.update(cx, |buffer, cx| {
-            let snapshot = buffer.snapshot();
-            let range = range.start.to_offset(&snapshot)..range.end.to_offset(&snapshot);
-            let written: String = snapshot.text_for_range(range.clone()).collect();
-            if written != *insert && written.to_lowercase() == insert.to_lowercase() {
-                buffer.edit([(range, insert.as_str())], None, cx);
+        AnchoredAction::FixCase { range, insert } => {
+            if let Some(pass) = write::pass(Writer::You, buffer, cx) {
+                buffer.update(cx, |buffer, cx| {
+                    let snapshot = buffer.snapshot();
+                    let range = range.start.to_offset(&snapshot)..range.end.to_offset(&snapshot);
+                    let written: String = snapshot.text_for_range(range.clone()).collect();
+                    if written != *insert && written.to_lowercase() == insert.to_lowercase() {
+                        write::buffer::edit(&pass, buffer, [(range, insert.as_str())], cx);
+                    }
+                })
             }
-        }),
+        }
     }
 }
 

@@ -4,7 +4,7 @@
 //! `.tex` editor, the bar under the titlebar, and the rename dialog over the
 //! window.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
 use gpui::{AppContext as _, Context, Entity, Subscription, Task, Window, actions};
 use lattice_ui::components::ToastLevel;
 
@@ -177,17 +177,21 @@ impl Shell {
             let renamed = this
                 .update(cx, |_, cx| {
                     // The rename rewrites every file naming the symbol.
-                    if waits_for_draft(
-                        |file| {
-                            file.starts_with(&root)
-                                && std::fs::read_to_string(file)
-                                    .is_ok_and(|text| text.contains(old.as_str()))
-                        },
+                    let (project, symbol) = (root.clone(), old.clone());
+                    let touches = move |file: &std::path::Path| {
+                        file.starts_with(&project)
+                            && std::fs::read_to_string(file)
+                                .is_ok_and(|text| text.contains(symbol.as_str()))
+                    };
+                    let permit = permit_or_say(&root, touches, cx)?;
+                    Some(references::rename(
+                        permit,
+                        root,
+                        kind,
+                        old,
+                        name.clone(),
                         cx,
-                    ) {
-                        return None;
-                    }
-                    Some(references::rename(root, kind, old, name.clone(), cx))
+                    ))
                 })
                 .ok();
             let Some(renamed) = renamed else { return };

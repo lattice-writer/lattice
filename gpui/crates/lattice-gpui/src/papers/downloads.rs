@@ -12,7 +12,9 @@ pub(crate) use notice::Notices;
 use notice::import_notice;
 pub(super) use notice::text_gap_sentence;
 
-use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
+use crate::leave::of_kind;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, within};
 use std::{
     path::PathBuf,
     sync::{
@@ -152,9 +154,11 @@ impl PapersPanel {
         let Some(root) = self.root.clone() else {
             return;
         };
-        if waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx) {
+        let project = root.clone();
+        let Some(permit) = permit_or_say(&root, move |file| of_kind(file, &project, &["bib"]), cx)
+        else {
             return;
-        }
+        };
         self.import_tickets += 1;
         let ticket = self.import_tickets;
         let cancel = Arc::new(AtomicBool::new(false));
@@ -178,7 +182,8 @@ impl PapersPanel {
             } else {
                 input
             };
-            core_papers::import_reference(
+            disk::import_reference(
+                &permit,
                 &root,
                 &input,
                 HistoryMode::Record,
@@ -421,17 +426,22 @@ impl PapersPanel {
         } else {
             paper.url.clone().unwrap_or_default()
         };
+        // Downloading again rewrites the text kept for the paper.
+        let kept = root.join(".research/papers").join(&paper.arxiv_id);
+        let Some(permit) = permit_or_say(&root, move |file| within(file, &kept), cx) else {
+            return;
+        };
         let again = self.fetching.again.remove(&key);
         let job = cx.background_spawn(async move {
             let progress = |stage: &str| {
                 stages.unbounded_send(stage.to_string()).ok();
             };
             if arxiv {
-                core_papers::fetch_paper(&root, &requested, &progress, &job_cancel)
+                disk::fetch_paper(&permit, &root, &requested, &progress, &job_cancel)
             } else if again {
-                core_papers::refetch_web_paper(&root, &paper.arxiv_id, &job_cancel)
+                disk::refetch_web_paper(&permit, &root, &paper.arxiv_id, &job_cancel)
             } else {
-                core_papers::fetch_web_reference(&root, &requested, &job_cancel)
+                disk::fetch_web_reference(&permit, &root, &requested, &job_cancel)
             }
         });
         let fetch_key = key.clone();

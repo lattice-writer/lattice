@@ -15,13 +15,13 @@
 //! - Open Slide's Ask AI, Apply comments and Draft a deck show the Agent and
 //!   hand its composer the request.
 
+use lattice_editor::write::{Permit, disk};
 use std::{
     path::PathBuf,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use gpui::{AppContext as _, Context, Entity, Task, Window};
-use lattice_core::project as core_project;
 use lattice_i18n::t;
 use serde_json::{Value, json};
 
@@ -216,7 +216,7 @@ impl Shell {
         let root = project.read(cx).root().to_path_buf();
         let created = cx.background_spawn({
             let root = root.clone();
-            async move { core_project::create_entry(&root, &path, "file") }
+            async move { disk::create_entry(&Permit::agent(), &root, &path, "file") }
         });
         cx.spawn_in(window, async move |this, cx| {
             let created = created.await?;

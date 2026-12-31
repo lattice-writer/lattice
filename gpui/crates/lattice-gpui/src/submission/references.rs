@@ -13,6 +13,7 @@
 //! the `.bib` entry and every `\cite` for a key), after the open edits are
 //! saved; the bar then lists the renamed symbol.
 
+use lattice_editor::write::{Permit, disk};
 use std::path::PathBuf;
 
 use gpui::{
@@ -591,13 +592,16 @@ pub fn find_occurrences(
 
 /// Rename `old` to `new` everywhere, off the main thread.
 pub fn rename(
+    permit: Permit,
     root: PathBuf,
     kind: SymbolKind,
     old: String,
     new: String,
     cx: &mut App,
 ) -> Task<Result<(), String>> {
-    cx.background_spawn(async move { kind.core().rename(&root, &old, &new).map(|_| ()) })
+    cx.background_spawn(async move {
+        disk::rename_symbol(&permit, kind.core(), &root, &old, &new).map(|_| ())
+    })
 }
 
 #[cfg(test)]

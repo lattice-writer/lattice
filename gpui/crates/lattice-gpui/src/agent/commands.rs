@@ -35,6 +35,7 @@
 //! page itself writes, a closed spreadsheet the range tools changed
 //! (`write_project_file`, refused for anything but a `.lattice-sheet`).
 
+use lattice_editor::write::{Permit, disk};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -207,7 +208,8 @@ pub fn invoke(
             );
             cx.background_spawn(async move {
                 let (path, bytes) = request?;
-                lattice_core::export::save(&path, &bytes, &lattice_core::export::HTML)
+                // The writer chose the place; the visual is the Agent's.
+                disk::save_export(&Permit::agent(), &path, &bytes, &lattice_core::export::HTML)
                     .map(Value::String)
             })
         }
@@ -363,7 +365,7 @@ fn project_command(root: &Path, command: &str, args: &Value) -> Result<Value, St
                     );
                 }
             };
-            json(papers::remove_reference(&root, &key, mode)?)
+            json(disk::remove_reference(&Permit::agent(), &root, &key, mode)?)
         }
         "read_project_file" => {
             let root = maybe_pinned(root, args, "the file could be read")?;
@@ -394,7 +396,8 @@ fn project_command(root: &Path, command: &str, args: &Value) -> Result<Value, St
                 .get("settled")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            json(project::save_annotation_round(
+            json(disk::save_annotation_round(
+                &Permit::agent(),
                 &root,
                 round_number(args)?,
                 files,
@@ -413,7 +416,8 @@ fn project_command(root: &Path, command: &str, args: &Value) -> Result<Value, St
                 ));
             }
             let content = text(args, "content").unwrap_or_default();
-            json(project::apply_editor_transaction(
+            json(disk::apply_editor_transaction(
+                &Permit::agent(),
                 &root,
                 path,
                 content,

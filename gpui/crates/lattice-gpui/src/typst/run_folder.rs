@@ -59,6 +59,7 @@ pub(super) fn sweep(temp: &Path) -> Vec<PathBuf> {
 
 /// Whether `folder` was removed here (another run's sweep may have taken it
 /// first).
+#[allow(clippy::disallowed_methods, reason = "a run's own folder")]
 fn remove(folder: &Path) -> bool {
     match std::fs::remove_dir_all(folder) {
         Ok(()) => true,

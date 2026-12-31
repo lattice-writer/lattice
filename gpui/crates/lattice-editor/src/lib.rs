@@ -28,6 +28,9 @@
 //! keys, labels) is a [`ProjectIndex`], and TexLab runs as a
 //! [`TexlabService`], both on `lattice-core`.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod adapter;
 pub mod annotation_revision;
 pub mod blocks;
@@ -54,6 +57,7 @@ pub mod texlab;
 pub mod text_edit;
 pub mod tracked;
 pub mod typst;
+pub mod write;
 
 pub use adapter::{
     LatticeEditor, LatticeEditorEvent, Painted, PaintedCursor, PaintedGutter, PaintedLine,

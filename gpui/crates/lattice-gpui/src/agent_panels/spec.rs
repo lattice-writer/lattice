@@ -174,6 +174,7 @@ pub struct Files {
 /// Write `files` and `manifest` into `dir`, the folder made first. Each file
 /// goes through a temporary name and a rename, so a page being reloaded by
 /// the panel's watcher is never seen half-written.
+#[allow(clippy::disallowed_methods, reason = "a panel's own folder")]
 pub fn write(dir: &Path, manifest: &str, files: &Files) -> Result<(), String> {
     let put = |relative: &str, content: &str| -> Result<(), String> {
         let target = dir.join(relative);

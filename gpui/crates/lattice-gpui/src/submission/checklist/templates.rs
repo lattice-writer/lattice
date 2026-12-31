@@ -191,6 +191,7 @@ impl Templates {
         &self.list
     }
 
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     pub fn set(&mut self, list: Vec<Template>, cx: &mut Context<Self>) {
         self.list = list;
         cx.notify();

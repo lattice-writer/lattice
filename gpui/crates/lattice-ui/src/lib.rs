@@ -13,6 +13,8 @@
 //! do not hold (the 18.4px panel radius, the tab chip's 11px corners), the
 //! component carries it with a note saying where it was measured.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 // The Kit and Zed theme files are written as `json!` literals of a hundred
 // keys each, deeper than the macro's default expansion limit.
 #![recursion_limit = "512"]

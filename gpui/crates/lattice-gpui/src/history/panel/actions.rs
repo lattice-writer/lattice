@@ -3,7 +3,8 @@
 //! a name, a file or the whole project restored to a version, an agent's
 //! edit reverted, an activity entry deleted, and the Save version field.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{Permit, disk, within};
 use std::{path::Path, rc::Rc};
 
 use gpui::{AppContext as _, Context, Window};
@@ -107,18 +108,15 @@ impl HistoryPanel {
         .detach();
     }
 
-    /// Whether a restore of `path`, or of the whole project, would rewrite a
-    /// file being drafted.
-    pub(in crate::history) fn waits_for_draft(
+    /// Leave to restore `path`, or the whole project.
+    pub(in crate::history) fn restore_permit(
         &self,
         path: Option<&str>,
         cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(root) = &self.root else {
-            return false;
-        };
+    ) -> Option<Permit> {
+        let root = self.root.clone()?;
         let restored = path.map_or_else(|| root.clone(), |path| root.join(path));
-        waits_for_draft(|file| file.starts_with(&restored), cx)
+        permit_or_say(&root, move |file| within(file, &restored), cx)
     }
 
     pub(crate) fn enable_tracking(&mut self, cx: &mut Context<Self>) {
@@ -181,12 +179,12 @@ impl HistoryPanel {
             false,
             move |this, cx| {
                 let (hash, path) = (hash.clone(), path.clone());
-                if this.waits_for_draft(Some(&path), cx) {
+                let Some(permit) = this.restore_permit(Some(&path), cx) else {
                     return;
-                }
+                };
                 this.run_restoring(
                     move |root| {
-                        lattice_core::git::restore_file(root, &hash, &path)?;
+                        disk::restore_file(&permit, root, &hash, &path)?;
                         let restored = lattice_core::git::restored_files(
                             root,
                             &hash,
@@ -217,9 +215,9 @@ impl HistoryPanel {
             t!("Restore project"),
             false,
             move |this, cx| {
-                if this.waits_for_draft(None, cx) {
+                let Some(permit) = this.restore_permit(None, cx) else {
                     return;
-                }
+                };
                 let hash = hash.clone();
                 let mut paths = this.reviewed_paths(cx);
                 this.run_restoring(
@@ -230,7 +228,7 @@ impl HistoryPanel {
                             .filter(|path| root.join(path).exists())
                             .cloned()
                             .collect();
-                        lattice_core::git::restore_project(root, &hash)?;
+                        disk::restore_project(&permit, root, &hash)?;
                         // What the restore brought back is followed too.
                         if let Ok((files, _)) = lattice_core::project::tracked_files(root) {
                             paths.extend(files.into_keys());
@@ -275,9 +273,9 @@ impl HistoryPanel {
             answer,
             false,
             move |this, cx| {
-                if this.waits_for_draft(only.as_deref(), cx) {
+                let Some(permit) = this.restore_permit(only.as_deref(), cx) else {
                     return;
-                }
+                };
                 let Some(root) = this.root.clone() else {
                     return;
                 };
@@ -285,7 +283,7 @@ impl HistoryPanel {
                 let work_root = root.clone();
                 let run = cx.background_executor().spawn(async move {
                     // What the revert wrote, not the disk as it is by now.
-                    lattice_core::project::revert(&work_root, &id, only.as_deref()).map(|record| {
+                    disk::revert(&permit, &work_root, &id, only.as_deref()).map(|record| {
                         record
                             .changes
                             .into_iter()

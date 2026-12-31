@@ -730,6 +730,7 @@ fn themes(from: &Path, to: &Path) -> anyhow::Result<usize> {
 /// Every entry of a store of folders (the project templates, the Agent's
 /// skills) the GPUI app does not have by that name, copied whole. Hidden
 /// entries are a store's half-made ones and stay behind.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn entries(from: &Path, to: &Path) -> anyhow::Result<usize> {
     let mut added = 0;
     for path in children(from) {

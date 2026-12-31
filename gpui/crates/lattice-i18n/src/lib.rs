@@ -19,6 +19,9 @@
 //! assert_eq!(t!("Version {0}", "1.2"), "Version 1.2");
 //! ```
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod format;
 pub mod po;
 

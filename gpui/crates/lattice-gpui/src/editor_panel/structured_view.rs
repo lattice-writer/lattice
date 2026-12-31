@@ -2,6 +2,7 @@
 //! (`crate::structured`) in place of the editor, over the panel's buffer,
 //! which it saves and keeps in step with disk as it does any file's.
 
+use lattice_editor::write::{self, Writer};
 use std::time::Duration;
 
 use futures::{FutureExt as _, channel::oneshot};
@@ -82,9 +83,12 @@ impl EditorPanel {
         if self.buffer.read(cx).text() == text {
             return;
         }
+        let Some(pass) = write::pass(Writer::Kept, &self.buffer, cx) else {
+            return;
+        };
         self.buffer.update(cx, |buffer, cx| {
             buffer.finalize_last_transaction();
-            buffer.set_text(text, cx);
+            write::buffer::set_text(&pass, buffer, &text, cx);
             if let Some(id) = buffer
                 .finalize_last_transaction()
                 .map(|transaction| transaction.id)

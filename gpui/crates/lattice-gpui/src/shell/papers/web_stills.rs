@@ -3,6 +3,7 @@
 //! lattice-core decides which pages may be changed; the window knows of the
 //! edits not yet on disk.
 
+use lattice_editor::write::{disk, permit, same_file};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -108,10 +109,15 @@ impl Shell {
             return;
         }
         // Left unrecorded, so a later listing tries again.
-        if self.holds_edits(&root.join(plan.paper_path()), cx) {
+        let page = root.join(plan.paper_path());
+        if self.holds_edits(&page, cx) {
             return;
         }
-        match core_papers::apply_web_stills(root, plan, pictures) {
+        // Nobody asked for this write, so a refusal says nothing.
+        let Ok(permit) = permit(root, move |file| same_file(file, &page), cx) else {
+            return;
+        };
+        match disk::apply_web_stills(&permit, root, plan, pictures) {
             Ok(true) => self.reread_stored_pages(cx),
             Ok(false) => {}
             Err(error) => log::warn!("could not keep a webpage's figures: {error}"),

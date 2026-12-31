@@ -2,6 +2,7 @@
 //! the queue the connection threads hand messages to, the clients connected,
 //! and what a call reads and changes in the windows.
 
+use lattice_editor::write::{Permit, disk};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -420,6 +421,7 @@ fn start(cx: &mut App) {
 /// The sockets a run that died left in the session folder hold no state. A
 /// session file naming a process that still runs is another app's, whose
 /// socket stays.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn forget_dead_sockets(data: &Path) {
     let folder = server::session_dir(data);
     if session::read(&session::path_in(data)).is_ok_and(|file| session::alive(file.pid)) {
@@ -731,7 +733,7 @@ fn answer(
 fn perform(root: &Path, action: Action) -> Result<Value, String> {
     match action {
         Action::WriteFile { relative, content } => {
-            lattice_core::project::write_text(root, &relative, &content)?;
+            disk::write_text(&Permit::agent(), root, &relative, &content)?;
             Ok(json!({ "written": relative }))
         }
         Action::Literature(request) => request.run_naming_bibliography(root),

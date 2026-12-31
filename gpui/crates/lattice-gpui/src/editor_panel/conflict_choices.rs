@@ -21,6 +21,7 @@
 //! The sides come from `history::conflicts`, the parser the resolver uses,
 //! so the base section is never kept by either choice.
 
+use lattice_editor::write;
 use std::{any::TypeId, ops::Range, sync::Arc};
 
 use editor::{FoldPlaceholder, MultiBufferOffset, RowHighlightOptions, display_map::Crease};
@@ -474,7 +475,6 @@ impl EditorPanel {
         // there is nothing to put back.
         if pending.is_empty()
             || buffer.peek_redo_stack().is_some()
-            || self.editor.read(cx).read_only(cx)
             || lines_intact(&lines_then, &buffer.text())
         {
             return;
@@ -500,9 +500,13 @@ impl EditorPanel {
         if edits.is_empty() {
             return;
         }
+        let Some(pass) = self.pass(cx) else {
+            return;
+        };
         self.conflicts.restoring = true;
-        self.buffer
-            .update(cx, |buffer, cx| buffer.edit(edits, None, cx));
+        self.buffer.update(cx, |buffer, cx| {
+            write::buffer::edit(&pass, buffer, edits, cx)
+        });
     }
 
     /// Whether any spot shows its choices, for a scenario.
@@ -577,9 +581,9 @@ impl EditorPanel {
         choice: ConflictChoice,
         cx: &mut Context<Self>,
     ) {
-        if self.editor.read(cx).read_only(cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let text = self.buffer.read(cx).text();
         let Some(hunk) = conflict_hunks(&text)
             .into_iter()
@@ -592,12 +596,13 @@ impl EditorPanel {
             editor.buffer().update(cx, |buffer, cx| {
                 // Its own undo step, never merged with typing on either side.
                 buffer.finalize_last_transaction(cx);
-                buffer.edit(
+                write::buffer::multibuffer_edit(
+                    &pass,
+                    buffer,
                     [(
                         MultiBufferOffset(range.start)..MultiBufferOffset(range.end),
                         insert,
                     )],
-                    None,
                     cx,
                 );
                 buffer.finalize_last_transaction(cx);

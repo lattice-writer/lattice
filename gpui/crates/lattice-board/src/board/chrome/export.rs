@@ -73,6 +73,10 @@ impl BoardView {
         picture(self, selected, e.background, svg_dark && e.dark)
     }
 
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "an image export where the writer picks; this crate sits below the entry"
+    )]
     fn export(&mut self, format: Format, cx: &mut Context<Self>) {
         let Some(e) = self.export.clone() else { return };
         let Some((svg, scene)) = self.export_picture(&e, format == Format::Svg) else {

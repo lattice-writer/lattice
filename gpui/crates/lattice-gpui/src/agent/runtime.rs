@@ -220,6 +220,10 @@ fn broadcast(event: &str, payload: Value, cx: &mut App) {
 /// The import's counts (threads it added, threads it brought new messages
 /// into), taken from its result file, which is removed so it is shown once.
 /// None while there is no file; a file that cannot be read is removed too.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the sidecar's result file, not a project file"
+)]
 fn take_import_result(path: &Path) -> Option<(u64, u64)> {
     let text = std::fs::read_to_string(path).ok()?;
     std::fs::remove_file(path).ok();

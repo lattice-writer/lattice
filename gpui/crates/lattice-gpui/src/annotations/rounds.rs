@@ -23,6 +23,7 @@
 //! One per window, for its project; the work runs in the background and the
 //! surfaces that show it (the panel, the review card) read it.
 
+use lattice_editor::write::{Permit, disk};
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
@@ -322,7 +323,7 @@ impl AnnotationRounds {
         cx.spawn(async move |_, cx| {
             let saved = cx
                 .background_spawn(async move {
-                    project::save_annotation_round(&root, round, files, false)
+                    disk::save_annotation_round(&Permit::agent(), &root, round, files, false)
                 })
                 .await;
             if let Err(error) = saved {
@@ -416,7 +417,7 @@ impl AnnotationRounds {
             let written = root.clone();
             let saved = cx
                 .background_spawn(async move {
-                    project::save_annotation_round(&written, number, files, true)
+                    disk::save_annotation_round(&Permit::agent(), &written, number, files, true)
                 })
                 .await;
             this.update(cx, |this, cx| {

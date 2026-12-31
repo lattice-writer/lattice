@@ -1,3 +1,5 @@
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 // Lattice's native whiteboard: quiet.md's GPUI port of Excalidraw
 // (https://github.com/s1dashu/quiet-md, MIT, Copyright (c) 2026 s1dashu;
 // Excalidraw https://github.com/excalidraw/excalidraw @ 3a317b5, MIT,

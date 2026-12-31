@@ -2,6 +2,7 @@
 //! server's completions, hover, signatures, errors and go to definition
 //! (`lattice_editor::lsp`), switched by Settings › Editor.
 
+use lattice_editor::write;
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
@@ -43,6 +44,7 @@ impl EditorPanel {
             this.origin = Some(origin);
             this.editor
                 .update(cx, |editor, _| editor.set_read_only(true));
+            write::set_held(this.buffer.entity_id(), true, cx);
             this
         }))
     }

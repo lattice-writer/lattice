@@ -89,6 +89,10 @@ impl Island {
     }
 
     /// Take what the built webview's frames print.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a temporary file of the app's own"
+    )]
     pub(super) fn take_prints(&mut self, webview: &WebView, cx: &mut Context<Self>) {
         let (Some(print), Some(outcomes)) = (self.saves.print.clone(), self.saves.sender.clone())
         else {

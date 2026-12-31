@@ -264,6 +264,10 @@ impl TexSetupBackend for StubTexSetup {
         false
     }
 
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "installs TeX files, not project files"
+    )]
     fn install_dependency(
         &self,
         missing_file: &str,

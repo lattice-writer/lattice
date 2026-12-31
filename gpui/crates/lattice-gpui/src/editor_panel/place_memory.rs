@@ -182,6 +182,7 @@ pub fn paths_moved(root: &Path, moved: impl Fn(&str) -> Option<String>, cx: &mut
     update(|places| places.remap(root, moved), cx);
 }
 
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

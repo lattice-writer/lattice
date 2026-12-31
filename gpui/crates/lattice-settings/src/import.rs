@@ -203,6 +203,7 @@ pub fn read_items(database: &Path) -> anyhow::Result<BTreeMap<String, String>> {
 static SCRATCH: AtomicU64 = AtomicU64::new(0);
 
 /// The values of `keys` in one database, read from a copy.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn read_keys(database: &Path, keys: &[&str]) -> anyhow::Result<BTreeMap<String, String>> {
     // The counter keeps two reads at once (the tests run in parallel) out of
     // one directory: macOS's clock moves in microseconds, so the time alone

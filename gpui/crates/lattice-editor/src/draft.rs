@@ -11,11 +11,17 @@
 //! Accepting a completion is the one other write. The menu's options are cut to
 //! what each adds at the writing point (`crate::completion`), and the editor is
 //! unlocked for the accept and checked the same way.
+//!
+//! Everything else that would write is stopped by [`crate::write`], which
+//! reads the drafted files from here; this is the one writer it does not ask.
+
+#![allow(clippy::disallowed_methods)]
 
 use std::{
     collections::HashMap,
     ops::Range,
     path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
@@ -29,10 +35,28 @@ use language::{Buffer, BufferSnapshot};
 use settings::Settings as _;
 use unicode_normalization::UnicodeNormalization as _;
 
-/// The buffers being drafted. Everything that writes a buffer of its own
-/// accord, not through the editor, asks [`locked`] first.
+/// The buffers being drafted, shared with the permits a command writes under
+/// from other threads.
+#[derive(Clone, Default)]
+pub(crate) struct Drafts(Arc<Mutex<HashMap<EntityId, Drafted>>>);
+
+impl Drafts {
+    fn all(&self) -> MutexGuard<'_, HashMap<EntityId, Drafted>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn files(&self) -> Vec<PathBuf> {
+        self.all()
+            .values()
+            .map(|drafted| drafted.file.clone())
+            .collect()
+    }
+}
+
 #[derive(Default)]
-struct Drafting(HashMap<EntityId, Drafted>);
+struct Drafting(Drafts);
 
 impl Global for Drafting {}
 
@@ -43,23 +67,20 @@ struct Drafted {
     accepted: bool,
 }
 
-/// Whether `buffer` is being drafted: only collaborators, the Agent and the
-/// disk may change what is written.
-pub fn locked(buffer: &Entity<Buffer>, cx: &App) -> bool {
-    cx.try_global::<Drafting>()
-        .is_some_and(|drafting| drafting.0.contains_key(&buffer.entity_id()))
+pub(crate) fn drafts(cx: &mut App) -> Drafts {
+    cx.default_global::<Drafting>().0.clone()
 }
 
-/// The files being drafted, which a project-wide replace passes over.
+/// Whether `buffer` is being drafted. Ask [`crate::write`] before changing one.
+pub fn locked(buffer: &Entity<Buffer>, cx: &App) -> bool {
+    cx.try_global::<Drafting>()
+        .is_some_and(|drafting| drafting.0.all().contains_key(&buffer.entity_id()))
+}
+
+/// The files being drafted.
 pub fn locked_files(cx: &App) -> Vec<PathBuf> {
     cx.try_global::<Drafting>()
-        .map(|drafting| {
-            drafting
-                .0
-                .values()
-                .map(|drafted| drafted.file.clone())
-                .collect()
-        })
+        .map(|drafting| drafting.0.files())
         .unwrap_or_default()
 }
 
@@ -68,14 +89,15 @@ pub(crate) fn writing_point(buffer: &Entity<Buffer>, cx: &App) -> Option<languag
     let drafting = cx.try_global::<Drafting>()?;
     drafting
         .0
+        .all()
         .get(&buffer.entity_id())
         .map(|drafted| drafted.point)
 }
 
 /// The completion menu put an option into `buffer`.
 pub(crate) fn note_accept(buffer: EntityId, cx: &mut App) {
-    if cx.has_global::<Drafting>()
-        && let Some(drafted) = cx.global_mut::<Drafting>().0.get_mut(&buffer)
+    if let Some(drafting) = cx.try_global::<Drafting>()
+        && let Some(drafted) = drafting.0.all().get_mut(&buffer)
     {
         drafted.accepted = true;
     }
@@ -83,11 +105,7 @@ pub(crate) fn note_accept(buffer: EntityId, cx: &mut App) {
 
 /// The drafted `buffer`'s file was renamed or moved.
 pub fn moved(buffer: &Entity<Buffer>, file: PathBuf, cx: &mut App) {
-    if let Some(drafted) = cx
-        .default_global::<Drafting>()
-        .0
-        .get_mut(&buffer.entity_id())
-    {
+    if let Some(drafted) = drafts(cx).all().get_mut(&buffer.entity_id()) {
         drafted.file = file;
     }
 }
@@ -138,7 +156,7 @@ impl DraftGate {
         });
         let text = buffer.read(cx).snapshot();
         let point = text.anchor_after(caret_offset(&editor, &text, cx));
-        cx.default_global::<Drafting>().0.insert(
+        drafts(cx).all().insert(
             id,
             Drafted {
                 file,
@@ -148,7 +166,7 @@ impl DraftGate {
         );
         // A tab closed mid-draft drops the gate without finishing.
         cx.on_release(move |_, cx| {
-            cx.default_global::<Drafting>().0.remove(&id);
+            drafts(cx).all().remove(&id);
         })
         .detach();
         Self {
@@ -168,7 +186,7 @@ impl DraftGate {
     pub fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.unmark_text(window, cx);
         let id = self.buffer.entity_id();
-        cx.update_default_global::<Drafting, _>(|drafting, _| drafting.0.remove(&id));
+        drafts(cx).all().remove(&id);
         let held = self.held;
         self.editor.update(cx, |editor, _| {
             editor.set_read_only(held);
@@ -199,8 +217,8 @@ impl DraftGate {
 
     /// The Visual page's writing: `text`, in place of `replaced` (the letter a
     /// held key's accent takes over, else nothing) just before the writing
-    /// point, made by `edit` with the editor unlocked. The hidden editor may be
-    /// in Vim's normal mode, which the page knows nothing of.
+    /// point, written with the editor unlocked. The hidden editor may be in
+    /// Vim's normal mode, which the page knows nothing of.
     pub fn write_from_page(
         &mut self,
         text: &str,
@@ -208,7 +226,6 @@ impl DraftGate {
         join: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
-        edit: impl FnOnce(&mut Editor, Range<usize>, &mut Window, &mut Context<Editor>),
     ) -> bool {
         self.unmark_text(window, cx);
         if !replaced.is_empty()
@@ -232,9 +249,10 @@ impl DraftGate {
             });
         }
         self.place_caret(point, window, cx);
-        let at = range.clone();
+        let at = multi_buffer::MultiBufferOffset(range.start)
+            ..multi_buffer::MultiBufferOffset(range.end);
         let kept = self.write(range, window, cx, |editor, window, cx| {
-            edit(editor, at, window, cx)
+            editor.transact(window, cx, |editor, _, cx| editor.edit([(at, text)], cx));
         });
         if kept {
             if !replaced.is_empty() {
@@ -337,8 +355,8 @@ impl DraftGate {
     }
 
     fn take_accepted(&self, cx: &mut Context<Self>) -> bool {
-        cx.default_global::<Drafting>()
-            .0
+        drafts(cx)
+            .all()
             .get_mut(&self.buffer.entity_id())
             .is_some_and(|drafted| std::mem::take(&mut drafted.accepted))
     }

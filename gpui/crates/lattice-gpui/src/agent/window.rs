@@ -272,6 +272,7 @@ pub(crate) fn update(root: &Path, change: impl FnOnce(&mut ProjectWindow)) {
     }
 }
 
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn write_json(path: &Path, value: &impl serde::Serialize) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

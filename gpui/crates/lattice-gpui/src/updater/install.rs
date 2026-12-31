@@ -112,6 +112,7 @@ pub fn verify(bytes: &[u8], signature: &str, public_key: &str) -> Result<(), Str
 /// Put the bundle in `archive` (a gzipped tar holding one `*.app`) in place
 /// of `bundle`: unpacked beside it first, so the swap is two renames on one
 /// volume, and the old bundle removed once the new one is in place.
+#[allow(clippy::disallowed_methods, reason = "the app's own bundle")]
 pub fn replace_bundle(archive: &[u8], bundle: &Path) -> Result<(), String> {
     let parent = bundle
         .parent()

@@ -8,6 +8,7 @@
 //! that comes back is placed through that snapshot and then held by anchors,
 //! so an edit made while the answer was on its way moves it with the text.
 
+use crate::write::{self, Writer};
 use std::{
     cell::RefCell,
     ops::Range,
@@ -658,8 +659,10 @@ fn apply(buffer: &WeakEntity<Buffer>, edits: Vec<(Range<Anchor>, String)>, cx: &
         return;
     }
     if let Some(buffer) = buffer.upgrade()
-        && !crate::draft::locked(&buffer, cx)
+        && let Some(pass) = write::pass(Writer::You, &buffer, cx)
     {
-        buffer.update(cx, |buffer, cx| buffer.edit(edits, None, cx));
+        buffer.update(cx, |buffer, cx| {
+            write::buffer::edit(&pass, buffer, edits, cx)
+        });
     }
 }

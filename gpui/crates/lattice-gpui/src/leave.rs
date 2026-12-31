@@ -1,0 +1,50 @@
+//! Leave to change project files ([`lattice_editor::write`]) as a command
+//! takes it here, where a refusal has a notice to go to.
+
+use std::path::Path;
+
+use gpui::App;
+use lattice_editor::write::{self, Permit, Refusal};
+
+use crate::notices::{self, Notice, ToastLevel};
+
+/// Leave for a command of the writer's in `project` that changes the files
+/// `touches` accepts, or a notice saying why it has to wait.
+pub(crate) fn permit_or_say(
+    project: &Path,
+    touches: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    cx: &mut App,
+) -> Option<Permit> {
+    said(write::permit(project, touches, cx), cx)
+}
+
+/// [`permit_or_say`] where the draft and read-only limits reach differently
+/// ([`write::permit_for`]).
+pub(crate) fn permit_for_or_say(
+    project: &Path,
+    rewrites: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    changes: impl Fn(&Path) -> bool,
+    cx: &mut App,
+) -> Option<Permit> {
+    said(write::permit_for(project, rewrites, changes, cx), cx)
+}
+
+fn said(leave: Result<Permit, Refusal>, cx: &mut App) -> Option<Permit> {
+    leave
+        .map_err(|refusal| {
+            let notice = Notice::new(ToastLevel::Warning, refusal.message());
+            notices::show(notice, cx);
+        })
+        .ok()
+}
+
+/// For a command that picks which files of the project at `root` it writes
+/// only as it runs: whether `file` is one of these kinds there.
+pub(crate) fn of_kind(file: &Path, root: &Path, extensions: &[&str]) -> bool {
+    file.starts_with(root)
+        && file.extension().is_some_and(|own| {
+            extensions
+                .iter()
+                .any(|extension| own.eq_ignore_ascii_case(extension))
+        })
+}

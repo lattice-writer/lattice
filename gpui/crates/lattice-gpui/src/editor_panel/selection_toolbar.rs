@@ -20,6 +20,7 @@
 //! Esc, and stays gone until the selection changes. Pressing a button never
 //! takes the editor's focus or selection.
 
+use lattice_editor::write;
 use std::{cell::Cell, ops::Range, rc::Rc};
 
 use editor::{MultiBufferOffset, SelectionEffects, ToOffset as _, scroll::Autoscroll};
@@ -342,13 +343,15 @@ impl EditorPanel {
     /// Apply `edit` as one undo step and select what it says, scrolled into
     /// view, giving the editor its keys back.
     fn apply_text_edit(&mut self, edit: TextEdit, window: &mut Window, cx: &mut Context<Self>) {
-        if self.drafting(cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let editor = self.editor.clone();
         editor.update(cx, |editor, cx| {
             editor.buffer().update(cx, |buffer, cx| {
-                buffer.edit(
+                write::buffer::multibuffer_edit(
+                    &pass,
+                    buffer,
                     edit.changes.iter().map(|change| {
                         (
                             MultiBufferOffset(change.range.start)
@@ -356,7 +359,6 @@ impl EditorPanel {
                             change.insert.as_str(),
                         )
                     }),
-                    None,
                     cx,
                 );
             });

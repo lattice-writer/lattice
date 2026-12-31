@@ -91,6 +91,7 @@ pub fn try_store(cx: &App) -> Option<Entity<AnnotationStore>> {
 /// The writer's stable id (the Tauri app's `lattice.editor-comment-author-id.v1`):
 /// kept in the state directory, made once; a scripted run gets one for the
 /// run.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn author_id(cx: &App) -> String {
     let dir = crate::shell::workspaces::state_dir(crate::settings::scripted(cx));
     let file = dir.as_ref().map(|dir| dir.join("annotation-author-id"));

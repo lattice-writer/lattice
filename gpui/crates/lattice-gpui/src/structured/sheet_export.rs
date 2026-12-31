@@ -1,6 +1,7 @@
 //! A sheet's Excel export: the save panel its page asks for, then the
 //! workbook it sends.
 
+use lattice_editor::write::{disk, permit_copy};
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -53,16 +54,20 @@ impl StructuredDocument {
         let this = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             let result = match request {
-                Ok((destination, bytes)) => {
-                    cx.background_spawn(async move {
-                        lattice_core::export::save(
-                            &destination,
-                            &bytes,
-                            &lattice_core::export::XLSX,
-                        )
-                    })
-                    .await
-                }
+                Ok((destination, bytes)) => match cx.update(|cx| permit_copy(&destination, cx)) {
+                    Ok(permit) => {
+                        cx.background_spawn(async move {
+                            disk::save_export(
+                                &permit,
+                                &destination,
+                                &bytes,
+                                &lattice_core::export::XLSX,
+                            )
+                        })
+                        .await
+                    }
+                    Err(refusal) => Err(refusal.message()),
+                },
                 Err(error) => Err(error),
             };
             this.update(cx, |this, cx| {

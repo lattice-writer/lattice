@@ -253,6 +253,7 @@ pub(super) fn launch_bounds(cx: &mut App) -> (WindowBounds, Option<DisplayId>) {
 }
 
 /// Keep `bounds` on `display` to be written once the window has settled.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn remember(bounds: WindowBounds, display: Option<String>, cx: &mut App) {
     let Some(file) = cx
         .try_global::<Placements>()

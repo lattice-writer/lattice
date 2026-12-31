@@ -7274,6 +7274,7 @@ dependencies = [
  "tree-sitter-yaml",
  "unicode-normalization",
  "util",
+ "workspace",
 ]
 
 [[package]]

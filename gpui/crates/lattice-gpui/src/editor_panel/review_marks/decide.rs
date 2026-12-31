@@ -7,6 +7,7 @@
 //! hands the key to the editor otherwise. A rejection is kept by the store
 //! (`store/undo.rs`), since it can outlive the editor that made it.
 
+use lattice_editor::write;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{Context, Div, Focusable as _, InteractiveElement as _, Window};
@@ -70,6 +71,9 @@ impl EditorPanel {
         if !store::same_content(&self.relative, expected, &now) {
             return false;
         }
+        let Some(pass) = self.pass(cx) else {
+            return false;
+        };
         let root = self.project_root(cx);
         store::store(cx).update(cx, |store, _| {
             store.decided(&root, &self.relative, &now, next)
@@ -83,9 +87,10 @@ impl EditorPanel {
         }
         let edits = diff::edits_between(&now, next);
         self.buffer.update(cx, |buffer, cx| {
-            buffer.edit(
+            write::buffer::edit(
+                &pass,
+                buffer,
                 edits.into_iter().map(|edit| (edit.range, edit.insert)),
-                None,
                 cx,
             );
         });
@@ -292,9 +297,6 @@ impl EditorPanel {
     /// Reject every change in the source: the text goes back to the base, one
     /// step of the editor's history.
     pub(crate) fn review_reject_all(&mut self, cx: &mut Context<Self>) {
-        if self.drafting(cx) {
-            return;
-        }
         let Some(base) = self.review_marks.base.clone() else {
             return;
         };

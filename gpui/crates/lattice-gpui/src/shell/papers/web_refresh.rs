@@ -3,6 +3,8 @@
 //! time. lattice-core decides which those are; the window knows of the edits
 //! not yet on disk.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, permit, same_file, within};
 use std::{path::Path, sync::atomic::AtomicBool};
 
 use gpui::{AppContext as _, Context};
@@ -10,7 +12,7 @@ use lattice_core::papers::{self as core_papers, PaperSummary, WebUpdate};
 use lattice_i18n::t;
 
 use super::Shell;
-use crate::{editor_panel::draft_session::waits_for_draft, notices};
+use crate::notices;
 
 impl Shell {
     /// Saved first, so an edit still in a buffer goes into the copy kept.
@@ -19,7 +21,9 @@ impl Shell {
             return;
         };
         let folder = root.join(".research/papers").join(&paper.arxiv_id);
-        if waits_for_draft(|file| file.starts_with(&folder), cx) {
+        // Asked here so nothing is saved for a refresh that has to wait; the
+        // download asks again.
+        if permit_or_say(&root, move |file| within(file, &folder), cx).is_none() {
             return;
         }
         let saves = Self::save_dirty(&self.open_editors(), cx);
@@ -83,25 +87,27 @@ impl Shell {
     /// Writes on this thread, so no edit can begin between the look at the
     /// editors and the write.
     fn apply_web_update(&mut self, root: &Path, update: WebUpdate, cx: &mut Context<Self>) {
-        if self.holds_edits(&root.join(update.paper_path()), cx) {
+        let page = root.join(update.paper_path());
+        if self.holds_edits(&page, cx) {
             return;
         }
-        match update.apply(root) {
+        // Nobody asked for this write, so a refusal says nothing.
+        let Ok(permit) = permit(root, move |file| same_file(file, &page), cx) else {
+            return;
+        };
+        match disk::apply_web_update(&permit, update, root) {
             Ok(true) => self.reread_stored_pages(cx),
             Ok(false) => {}
             Err(error) => log::warn!("could not update a stored webpage: {error}"),
         }
     }
 
-    /// Whether writing `path` would lose edits an editor or a draft holds.
+    /// Whether writing `path` would lose edits an editor holds unsaved.
     pub(super) fn holds_edits(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
-        let held = self.open_editors().iter().any(|editor| {
+        self.open_editors().iter().any(|editor| {
             let editor = editor.read(cx);
             editor.path() == path && editor.is_dirty(cx)
-        });
-        held || lattice_editor::draft::locked_files(cx)
-            .iter()
-            .any(|file| file == path)
+        })
     }
 
     /// Shows a stored page's new text.

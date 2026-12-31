@@ -28,6 +28,11 @@
 //! after a build without it is picked up on the next change to the variable,
 //! or after `cargo clean -p lattice-ui`.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "a build script writes build output"
+)]
+
 use std::{
     env,
     ffi::OsStr,

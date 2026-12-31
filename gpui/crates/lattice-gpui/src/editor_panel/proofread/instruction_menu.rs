@@ -65,6 +65,7 @@ fn recent(cx: &mut App) -> &Vec<String> {
 }
 
 /// Put `instruction` first among the recent ones, once.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn remember(instruction: &str, cx: &mut App) {
     let mut items = recent(cx).clone();
     items.retain(|item| item != instruction);

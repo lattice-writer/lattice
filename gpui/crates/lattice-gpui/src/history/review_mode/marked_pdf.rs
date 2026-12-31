@@ -72,6 +72,10 @@ impl MarkedPdf {
 
     /// Want the marked PDF for `wanted`, or (`None`) not at all: it is built
     /// again a moment later when what it is wanted for moved.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the marked PDF, an output of its own"
+    )]
     pub fn want(&mut self, wanted: Option<Wanted>, cx: &mut Context<Self>) {
         if wanted == self.wanted {
             return;
@@ -149,6 +153,10 @@ impl MarkedPdf {
         }));
     }
 
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the marked PDF, an output of its own"
+    )]
     fn reset(&mut self, cx: &mut Context<Self>) {
         self.exports.cancel();
         self._build = None;
@@ -163,6 +171,10 @@ impl MarkedPdf {
 }
 
 impl Drop for MarkedPdf {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the marked PDF, an output of its own"
+    )]
     fn drop(&mut self) {
         self.exports.cancel();
         if let Some(old) = self.shown.take() {

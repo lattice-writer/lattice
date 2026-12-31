@@ -26,6 +26,8 @@
 //! or in a panel. Let go nowhere, or back over the Project panel, it falls
 //! back and closes again.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::disk;
 use std::path::{Path, PathBuf};
 
 use gpui::{App, AppContext as _, Context, Pixels, Point, WeakEntity, Window};
@@ -296,9 +298,12 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+            return;
+        };
         let imported = cx.background_spawn({
             let root = root.clone();
-            async move { core_project::import_sources(&root, &sources, "") }
+            async move { disk::import_sources(&permit, &root, &sources, "") }
         });
         cx.spawn_in(window, async move |this, cx| {
             let imported = imported.await;
@@ -334,8 +339,11 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+            return;
+        };
         let imported = cx.background_spawn(async move {
-            let paths = core_project::import_assets(&root, &sources, "figures")?;
+            let paths = disk::import_assets(&permit, &root, &sources, "figures")?;
             if let Some(document) = record {
                 for path in &paths {
                     if let Err(error) =

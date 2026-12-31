@@ -2,9 +2,10 @@
 //! an entry edited, for the project's bibliography, in the sheet that takes
 //! Add papers' place, and what its Save writes.
 
-use crate::editor_panel::draft_session::{drafted_message, of_kind};
+use crate::leave::of_kind;
 use gpui::{AppContext as _, Context, Entity, Window};
 use lattice_core::papers::PaperSummary;
+use lattice_editor::write::{disk, permit};
 use lattice_i18n::t;
 
 use super::{Shell, offer_paper_tools};
@@ -147,10 +148,14 @@ impl Shell {
         let Some(root) = self.root(cx) else {
             return;
         };
-        if let Some(message) = drafted_message(|file| of_kind(file, &root, &["bib"]), cx) {
-            view.update(cx, |view, cx| view.save_failed(message, cx));
-            return;
-        }
+        let project = root.clone();
+        let permit = match permit(&root, move |file| of_kind(file, &project, &["bib"]), cx) {
+            Ok(permit) => permit,
+            Err(refusal) => {
+                view.update(cx, |view, cx| view.save_failed(refusal.message(), cx));
+                return;
+            }
+        };
         let saved = self.save_editors(cx);
         cx.spawn_in(window, async move |this, cx| {
             let failed = |error: String, cx: &mut gpui::AsyncWindowContext| {
@@ -180,7 +185,7 @@ impl Shell {
             let saved_key = key.clone();
             let written = cx
                 .background_spawn(async move {
-                    lattice_core::project::save_bib_entry(&root, &saved_key, &entry)
+                    disk::save_bib_entry(&permit, &root, &saved_key, &entry)
                 })
                 .await;
             match written {

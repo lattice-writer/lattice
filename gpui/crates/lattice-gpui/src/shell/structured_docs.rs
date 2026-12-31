@@ -6,6 +6,7 @@
 //! on a linked Overleaf project, or a running compile repair, shows it as it is.
 
 use gpui::{Context, Entity};
+use lattice_editor::write::{self, ReadOnly};
 
 use super::Shell;
 use crate::editor_panel::EditorPanel;
@@ -16,6 +17,14 @@ impl Shell {
     /// compile repair runs, nor where the Overleaf link keeps it read-only.
     pub(super) fn show_editable(&mut self, cx: &mut Context<Self>) {
         let repairing = self.build_panel.read(cx).repair_busy();
+        if let Some(root) = self.root(cx) {
+            let read_only = if repairing {
+                ReadOnly::All
+            } else {
+                self.overleaf.read(cx).read_only(&root)
+            };
+            write::set_read_only(root, read_only, cx);
+        }
         for editor in self.open_editors() {
             let panel = editor.read(cx);
             let editable = !repairing && self.overleaf.read(cx).may_edit(panel.relative());
@@ -25,6 +34,8 @@ impl Shell {
             let gate = panel.lattice_editor().read(cx).draft().cloned();
             let zed = panel.editor().clone();
             let document = panel.structured().or(panel.markdown_document()).cloned();
+            let buffer = panel.buffer_id();
+            write::set_held(buffer, !editable, cx);
             // A Markdown page locks itself during a draft and stays writable.
             let page_drafts = panel.markdown_document().is_some();
             let changed = zed.update(cx, |zed, cx| {

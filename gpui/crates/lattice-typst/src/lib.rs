@@ -11,6 +11,9 @@
 //! rebuild re-parses only the files that changed and Typst's memoization
 //! reuses the layout of everything else. Fonts are scanned once per process.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 use std::{
     collections::HashMap,
     path::Path,
@@ -170,6 +173,7 @@ pub fn scroll_table(request: &ScrollTable) -> TableAnswer {
 /// project's `.research` folder, which the project watcher leaves alone, and
 /// rename it over the PDF, so the pane never sees half a PDF and the watcher
 /// sees one change.
+#[allow(clippy::disallowed_methods, reason = "the build's PDF, an output")]
 fn write_atomically(root: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let folder = root.join(".research");
     std::fs::create_dir_all(&folder)?;

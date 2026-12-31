@@ -9,7 +9,8 @@
 //! does: a thread with a message and no anchor is one the panel lists as no
 //! longer in the document, while an anchor with no thread shows nothing.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
+use lattice_editor::write::same_file;
 use std::path::Path;
 
 use lattice_core::overleaf_rt::tracked;
@@ -295,9 +296,11 @@ impl OverleafBridge {
     pub fn reject_changes(&mut self, path: &str, ids: Vec<String>, cx: &mut Context<Self>) {
         // A reject takes text out of the file, which a timed draft holds
         // still.
-        let drafted = self.root.as_ref().map(|root| root.join(path));
-        if drafted.is_some_and(|drafted| waits_for_draft(|file| file == drafted, cx)) {
-            return;
+        if let Some(root) = self.root.clone() {
+            let rejected = root.join(path);
+            if permit_or_say(&root, move |file| same_file(file, &rejected), cx).is_none() {
+                return;
+            }
         }
         let Some(doc_id) = self.doc_of_path(path) else {
             return;

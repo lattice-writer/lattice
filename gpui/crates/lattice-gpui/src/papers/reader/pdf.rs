@@ -271,6 +271,7 @@ fn pdf_cache_name(url: &str) -> String {
 /// Leave a whole PDF at `file`: one already there is kept when it reads as
 /// a PDF, else `fetch`'s bytes land under a name of their own and are moved
 /// into place, so a reader never meets a half-written file.
+#[allow(clippy::disallowed_methods, reason = "the reader's PDF cache")]
 fn cache_pdf(
     file: &std::path::Path,
     fetch: impl FnOnce() -> Result<Vec<u8>, String>,

@@ -7,6 +7,8 @@
 //! The shell saves what the editors hold first, as the Tauri app saves the
 //! document in front, then hands the key back to [`PapersPanel::refresh_saved`].
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{Permit, disk, same_file};
 use std::path::PathBuf;
 
 use gpui::{AppContext as _, Context};
@@ -45,7 +47,12 @@ fn decide(finding: &Finding) -> Option<Outcome> {
     None
 }
 
-fn refresh(root: &std::path::Path, bibliography: &str, key: &str) -> Result<Outcome, String> {
+fn refresh(
+    permit: &Permit,
+    root: &std::path::Path,
+    bibliography: &str,
+    key: &str,
+) -> Result<Outcome, String> {
     let scan = citation_audit::scan(root)?;
     let Some(entry) = scan
         .entries
@@ -62,7 +69,7 @@ fn refresh(root: &std::path::Path, bibliography: &str, key: &str) -> Result<Outc
         return Ok(outcome);
     }
     let after = finding.after.unwrap_or_default();
-    citation_audit::apply(root, &path, key, &before, &after)?;
+    disk::apply_citation_audit(permit, root, &path, key, &before, &after)?;
     Ok(Outcome::Updated)
 }
 
@@ -83,7 +90,13 @@ impl PapersPanel {
         }
         let command = format!("\\cite{{{key}}}");
         let job_root = root.clone();
-        let job = cx.background_spawn(async move { refresh(&job_root, &bibliography, &key) });
+        let written = root.join(&bibliography);
+        let touches = move |file: &std::path::Path| same_file(&written, file);
+        let Some(permit) = permit_or_say(&root, touches, cx) else {
+            return;
+        };
+        let job =
+            cx.background_spawn(async move { refresh(&permit, &job_root, &bibliography, &key) });
         cx.spawn(async move |this, cx| {
             let outcome = job.await;
             this.update(cx, |this, cx| {

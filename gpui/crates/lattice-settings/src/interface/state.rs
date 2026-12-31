@@ -620,6 +620,7 @@ impl Interface {
     }
 
     /// Write the config file as `raw` has it: the text, or no file.
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     pub fn save_config(&self, dir: &Path) -> std::io::Result<()> {
         let path = dir.join(CONFIG_FILE);
         match &self.raw {
@@ -644,6 +645,7 @@ fn lacks_shown_key(text: &str) -> bool {
 }
 
 /// Beside the target, then moved over it, so a crash leaves the old file.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

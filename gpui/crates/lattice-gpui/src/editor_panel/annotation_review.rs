@@ -17,6 +17,7 @@
 
 mod card;
 
+use lattice_editor::write;
 use std::{ops::Range, sync::Arc};
 
 use gpui::{
@@ -298,9 +299,9 @@ impl EditorPanel {
         let Some((original, chosen)) = card.read(cx).chosen() else {
             return;
         };
-        if self.editor.read(cx).read_only(cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let snapshot = self.buffer.read(cx).snapshot();
         let from = session.range.start.to_offset(&snapshot);
         let to = session.range.end.to_offset(&snapshot).max(from);
@@ -317,7 +318,9 @@ impl EditorPanel {
             self.editor.update(cx, |editor, cx| {
                 editor.buffer().update(cx, |buffer, cx| {
                     buffer.finalize_last_transaction(cx);
-                    buffer.edit(
+                    write::buffer::multibuffer_edit(
+                        &pass,
+                        buffer,
                         chosen.iter().map(|edit| {
                             (
                                 editor::MultiBufferOffset(from + edit.from)
@@ -325,7 +328,6 @@ impl EditorPanel {
                                 edit.insert.as_str(),
                             )
                         }),
-                        None,
                         cx,
                     );
                     buffer.finalize_last_transaction(cx);

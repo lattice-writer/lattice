@@ -96,8 +96,11 @@ Settings › Editor has a "Ruff hints" switch under "Python code help", on by de
 
 ## Timed drafting
 
-`lattice-editor/src/draft.rs` holds the lock and the one write path: the editor is read-only for the session, and `DraftGate` stands in as the platform's text input handler, unlocking only for its own insert and undoing any write that would change other text.
-Code that edits a buffer without going through the editor asks `draft::locked` first; a new such path must do the same.
+`lattice-editor/src/draft.rs` holds the lock and the one way to type during a draft: the editor is read-only for the session, and `DraftGate` stands in as the platform's text input handler, unlocking only for its own insert and undoing any write that would change other text.
+Everything else that changes a file's text or a project's files goes through `lattice-editor/src/write.rs`, which names the writer of each write and refuses a command of the person writing while a file it would change is drafted or is read-only.
+Buffer edits are made through `write::buffer` with a `Pass`, and writes to disk through `write::disk` with a `Permit`, which asks again for a new draft as the write starts.
+`gpui/crates/clippy.toml` refuses those calls anywhere else, so a new command cannot skip the check; a new writer in lattice-core gets a wrapper in `write/disk.rs` and a line in that list.
+The Agent, collaborators, a change on disk, and saving the text an editor already holds are not refused.
 The LaTeX Visual page stays up during a draft and holds the same rule itself (`src/editor/latex/draft-gate.ts`), since its CodeMirror takes the keys.
 The owner then takes the page's new source only as an insertion at its own writing point (`DraftGate::write_from_page`), and sends the page the buffer's text again otherwise.
 A Markdown file's visual page does the same (`src/editor/markdown/engine/draft-lock.ts`), and its edits go through the same check.
@@ -105,8 +108,9 @@ The session (clock, saving, ending) and its views are in `lattice-gpui/src/edito
 The status bar holds the clock and **End**, so a Markdown preview gets one while a draft runs (`editor_panel/views.rs`).
 Giving the page the keyboard takes `Island::focus_page`: GPUI's focus alone leaves AppKit's on the app's view.
 
-A command of the writer's that rewrites a file on disk and reloads it goes past the lock, so it asks `waits_for_draft` (or `drafted_message`) before it writes: rejecting tracked changes and taking a rejection back, restores, conflict resolution, renames of a symbol, figure replacement, the Agent's checkpoint Undo, moves and deletes, and everything that adds to or edits the bibliography or a paper's note.
-Collaborators and the Agent's own edits do not ask.
+A command of the writer's that writes to disk takes its `Permit` before it starts, naming the files it would change; in the app, `lattice-gpui/src/leave.rs` shows why it was refused.
+A rename or a move takes a drafted file's draft along, so only read-only holds it back, and a replace over the project passes over drafted files.
+What is read-only comes from `Shell::show_editable`: a repair in progress, or a shared project's role.
 
 ## In the e2e scenario
 

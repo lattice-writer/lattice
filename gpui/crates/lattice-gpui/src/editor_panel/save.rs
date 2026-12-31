@@ -4,12 +4,12 @@
 //! editor transaction with the text the buffer grew from as the base of a
 //! three-way merge.
 
+use lattice_editor::write::{Permit, Writer, disk};
 use std::time::Duration;
 
 use anyhow::Result;
 use futures::{FutureExt as _, channel::oneshot};
 use gpui::{AppContext as _, Context, Task};
-use lattice_core::project as core_project;
 use lattice_i18n::t;
 
 use super::{DiskVersion, EditorPanel, EditorPanelEvent, SaveStatus, vanished_key};
@@ -80,7 +80,8 @@ impl EditorPanel {
             return None;
         }
         let root = self.project.read(cx).root().to_path_buf();
-        if let Err(error) = core_project::apply_editor_transaction(
+        if let Err(error) = disk::apply_editor_transaction(
+            &Permit::kept(),
             &root,
             self.relative.clone(),
             content,
@@ -186,7 +187,8 @@ impl EditorPanel {
             let content = content.clone();
             let relative = relative.clone();
             async move {
-                let written = core_project::apply_editor_transaction(
+                let written = disk::apply_editor_transaction(
+                    &Permit::kept(),
                     &root,
                     relative,
                     content.clone(),
@@ -284,12 +286,15 @@ impl EditorPanel {
             let diff = diff.await;
             this.update(cx, |this, cx| {
                 this.saves_pending -= 1;
+                let Some(pass) = write::pass(Writer::Disk, &this.buffer, cx) else {
+                    return;
+                };
                 let replaced = this.buffer.update(cx, |buffer, cx| {
                     if buffer.version() != diff.base_version {
                         return false;
                     }
                     buffer.finalize_last_transaction();
-                    if let Some(transaction) = buffer.apply_diff(diff, cx) {
+                    if let Some(transaction) = write::buffer::apply_diff(&pass, buffer, diff, cx) {
                         buffer.forget_transaction(transaction);
                     }
                     let version = buffer.version();

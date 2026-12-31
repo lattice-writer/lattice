@@ -11,6 +11,7 @@
 //! edited or deleted in the note stays as they left it; nothing is written
 //! back to Zotero.
 
+use lattice_editor::write::Permit;
 use std::path::Path;
 
 use lattice_core::{papers::PaperSummary, zotero::ZoteroAnnotation};
@@ -227,13 +228,14 @@ pub fn with_annotations(
 /// that holds them all is left alone. The note's path and how many were
 /// added.
 pub fn add_annotations(
+    permit: &Permit,
     root: &Path,
     paper: &PaperSummary,
     annotations: &[ZoteroAnnotation],
     labels: &Labels,
 ) -> Result<(String, usize), String> {
     let mut added = 0;
-    let path = update_note(root, paper, |current| {
+    let path = update_note(permit, root, paper, |current| {
         let (content, fresh) = with_annotations(current, paper, annotations, labels);
         added = fresh;
         (fresh > 0).then_some(content)

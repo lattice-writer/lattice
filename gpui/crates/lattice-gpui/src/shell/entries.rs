@@ -2,7 +2,8 @@
 //! (rewriting a moved document's figure paths) and delete, with the open
 //! tabs following every path that changes.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::{permit_for_or_say, permit_or_say};
+use lattice_editor::write::{disk, same_file, within};
 use std::collections::HashSet;
 
 use gpui::{AppContext as _, Context, Entity, Window};
@@ -80,9 +81,13 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        let deck = root.join("slides").join(&id);
+        let Some(permit) = permit_or_say(&root, move |file| within(file, &deck), cx) else {
+            return;
+        };
         let created = cx.background_spawn({
             let root = root.clone();
-            async move { core_project::create_open_slide_deck(&root, &id) }
+            async move { disk::create_open_slide_deck(&permit, &root, &id) }
         });
         cx.spawn_in(window, async move |this, cx| {
             let created = created.await;
@@ -111,10 +116,15 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        let new = root.join(&path);
+        let Some(permit) = permit_or_say(&root, move |file| same_file(file, &new), cx) else {
+            return;
+        };
         let created = cx.background_spawn({
             let root = root.clone();
             async move {
-                let created = core_project::create_entry(
+                let created = disk::create_entry(
+                    &permit,
                     &root,
                     &path,
                     if folder { "folder" } else { "file" },
@@ -159,9 +169,14 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        let old = root.join(&path);
+        let changes = |file: &std::path::Path| within(file, &old);
+        let Some(permit) = permit_for_or_say(&root, |_| false, changes, cx) else {
+            return;
+        };
         let renamed = cx.background_spawn({
             let path = path.clone();
-            async move { core_project::rename_entry(&root, &path, &name) }
+            async move { disk::rename_entry(&permit, &root, &path, &name) }
         });
         cx.spawn_in(window, async move |this, cx| {
             let renamed = renamed.await;
@@ -202,16 +217,18 @@ impl Shell {
             .collect();
         let root = project.read(cx).root().to_path_buf();
         // A moved document's figure paths are rewritten.
-        if waits_for_draft(
-            |file| {
-                paths
-                    .iter()
-                    .any(|path| moved_paths::is_movable_document(path) && file == root.join(path))
-            },
-            cx,
-        ) {
+        let documents: Vec<_> = paths
+            .iter()
+            .filter(|path| moved_paths::is_movable_document(path))
+            .map(|path| root.join(path))
+            .collect();
+        let moved: Vec<_> = paths.iter().map(|path| root.join(path)).collect();
+        let rewrites =
+            move |file: &std::path::Path| documents.iter().any(|path| same_file(path, file));
+        let changes = |file: &std::path::Path| moved.iter().any(|path| within(file, path));
+        let Some(permit) = permit_for_or_say(&root, rewrites, changes, cx) else {
             return;
-        }
+        };
         let saves = Self::save_dirty(&editors, cx);
         let assets = asset_paths(project.read(cx).files());
         cx.spawn_in(window, async move |this, cx| {
@@ -244,7 +261,7 @@ impl Shell {
                     let mut changes = Vec::new();
                     let mut rewritten = Vec::new();
                     for path in &paths {
-                        let moved = match core_project::move_entry(&root, path, &target) {
+                        let moved = match disk::move_entry(&permit, &root, path, &target) {
                             Ok(moved) => moved,
                             Err(error) => return (changes, rewritten, Some(error)),
                         };
@@ -262,7 +279,8 @@ impl Shell {
                             if updated == text {
                                 return Ok(None);
                             }
-                            core_project::apply_editor_transaction(
+                            disk::apply_editor_transaction(
+                                &permit,
                                 &root,
                                 moved.clone(),
                                 updated,
@@ -313,17 +331,16 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
-        if waits_for_draft(
-            |file| paths.iter().any(|path| file.starts_with(root.join(path))),
-            cx,
-        ) {
+        let doomed: Vec<_> = paths.iter().map(|path| root.join(path)).collect();
+        let touches = move |file: &std::path::Path| doomed.iter().any(|path| within(file, path));
+        let Some(permit) = permit_or_say(&root, touches, cx) else {
             return;
-        }
+        };
         let deleted = cx.background_spawn({
             let paths = paths.clone();
             async move {
                 for path in &paths {
-                    core_project::delete_entry(&root, path)?;
+                    disk::delete_entry(&permit, &root, path)?;
                 }
                 Ok::<_, String>(())
             }

@@ -1,3 +1,5 @@
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 // Ported from DanFessler/trellis 0.2.0, Copyright (c) Dan Fessler, Trellis Public License v1.0 Non-Commercial.
 
 //! Trellis on GPUI: dockable, zoomable workspaces of split, tabbed and

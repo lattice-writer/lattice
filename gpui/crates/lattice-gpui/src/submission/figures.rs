@@ -16,7 +16,8 @@
 pub mod scan;
 mod view;
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap},
@@ -265,12 +266,15 @@ impl FigureInventory {
     /// Save the open edits, check every file still holds the text the plan
     /// was made from, then write each one; each file written joins the undo.
     fn write(&mut self, edits: Vec<FigureEdit>, restoring: bool, cx: &mut Context<Self>) {
-        if waits_for_draft(
-            |file| edits.iter().any(|edit| file == self.root.join(&edit.path)),
-            cx,
-        ) {
+        let written: Vec<_> = edits
+            .iter()
+            .map(|edit| self.root.join(&edit.path))
+            .collect();
+        let touches =
+            move |file: &std::path::Path| written.iter().any(|path| same_file(path, file));
+        let Some(permit) = permit_or_say(&self.root, touches, cx) else {
             return;
-        }
+        };
         self.busy = true;
         self.error = None;
         let saved = (self.save)(cx);
@@ -294,7 +298,8 @@ impl FigureInventory {
                         }
                     }
                     for edit in edits {
-                        match lattice_core::project::apply_editor_transaction(
+                        match disk::apply_editor_transaction(
+                            &permit,
                             &root,
                             edit.path.clone(),
                             edit.after.clone(),

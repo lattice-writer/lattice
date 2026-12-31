@@ -4,10 +4,11 @@
 //! reviewed. What was reviewed is what tracking last saw: deciding reads no
 //! file again.
 
+use lattice_editor::write::disk;
 use std::path::Path;
 
 use gpui::{Context, Task};
-use lattice_core::project::{self, Authorship};
+use lattice_core::project::Authorship;
 
 use super::{Change, ReviewModes, Source, editor_text, report};
 use crate::editor_panel::EditorPanelEvent;
@@ -124,6 +125,9 @@ impl ReviewModes {
             .iter()
             .map(|decision| (decision.path.clone(), self.version(root, &decision.path)))
             .collect();
+        let Some(permit) = decisions_permit(root, &decisions, cx) else {
+            return Task::ready(Vec::new());
+        };
         for decision in &decisions {
             if let (Some(before), Some(after)) = (&decision.before, &decision.after) {
                 self.decided(root, &decision.path, before, after);
@@ -136,7 +140,8 @@ impl ReviewModes {
                 let mut done = Vec::new();
                 let mut failed = Vec::new();
                 for decision in decisions {
-                    match project::replace_tracked(
+                    match disk::replace_tracked(
+                        &permit,
                         &write_root,
                         &decision.path,
                         decision.before.as_deref(),

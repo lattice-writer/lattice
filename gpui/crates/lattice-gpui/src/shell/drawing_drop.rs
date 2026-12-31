@@ -15,6 +15,8 @@
 //! Several drawings, or one dropped on a Markdown editor, take the usual
 //! figure path.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::disk;
 use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, Context, Pixels, Point, WeakEntity, Window};
@@ -68,8 +70,11 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let dropped = drawing.to_string_lossy().into_owned();
+        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+            return;
+        };
         let made =
-            cx.background_spawn(async move { core_project::import_drawing_path(&root, &dropped) });
+            cx.background_spawn(async move { disk::import_drawing_path(&permit, &root, &dropped) });
         cx.spawn_in(window, async move |this, cx| {
             let made = made.await;
             this.update_in(cx, |this, window, cx| {
@@ -255,8 +260,11 @@ impl Shell {
             .upgrade()
             .filter(|_| !manifest.preamble.is_empty())
             .map(|editor| editor.read(cx).text_and_caret(cx).0);
+        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+            return;
+        };
         let made = cx.background_spawn(async move {
-            let made = core_project::import_editable_figure(&root, &manifest, "figures");
+            let made = disk::import_editable_figure(&permit, &root, &manifest, "figures");
             let known = source.map_or_else(String::new, |source| preamble_known(&root, &source));
             (made, manifest.preamble, known)
         });

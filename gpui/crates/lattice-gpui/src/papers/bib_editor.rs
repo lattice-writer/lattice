@@ -14,6 +14,7 @@
 //! height, and parses a copy of the text off the main thread a moment after
 //! typing in the source pauses, so the source beside it never waits.
 
+use lattice_editor::write::{self, Pass, Writer};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -529,14 +530,19 @@ impl BibEditor {
         Some((base, change))
     }
 
+    fn pass(&self, cx: &App) -> Option<Pass> {
+        write::pass(Writer::You, &self.buffer, cx)
+    }
+
     fn splice(&mut self, change: &BibEdit, cx: &mut Context<Self>) {
-        if lattice_editor::draft::locked(&self.buffer, cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let insert = change.insert.clone();
         let range = change.from..change.to;
-        self.buffer
-            .update(cx, |buffer, cx| buffer.edit([(range, insert)], None, cx));
+        self.buffer.update(cx, |buffer, cx| {
+            write::buffer::edit(&pass, buffer, [(range, insert)], cx)
+        });
         let text = self.buffer.read(cx).text();
         self.apply_parse(parse_rows(text), self.edits, cx);
     }
@@ -640,9 +646,9 @@ impl BibEditor {
         if self.deleted.as_ref().is_none_or(|deleted| deleted.id != id) {
             return;
         }
-        if lattice_editor::draft::locked(&self.buffer, cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let Some(deleted) = self.deleted.take() else {
             return;
         };
@@ -657,7 +663,8 @@ impl BibEditor {
             && deleted.transaction.is_some()
             && last == deleted.transaction
         {
-            self.buffer.update(cx, |buffer, cx| buffer.undo(cx));
+            self.buffer
+                .update(cx, |buffer, cx| write::buffer::undo(&pass, buffer, cx));
             deleted.from
         } else if copies(&current, &deleted.key, &deleted.removed) > deleted.copies {
             return;
@@ -757,14 +764,14 @@ impl BibEditor {
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
         if (modifiers.platform || modifiers.control) && !modifiers.alt && keystroke.key == "z" {
-            if lattice_editor::draft::locked(&self.buffer, cx) {
+            let Some(pass) = self.pass(cx) else {
                 return;
-            }
+            };
             self.buffer.update(cx, |buffer, cx| {
                 if modifiers.shift {
-                    buffer.redo(cx);
+                    write::buffer::redo(&pass, buffer, cx);
                 } else {
-                    buffer.undo(cx);
+                    write::buffer::undo(&pass, buffer, cx);
                 }
             });
             cx.stop_propagation();

@@ -1,3 +1,5 @@
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 // Copied from quiet.md (https://github.com/s1dashu/quiet-md), a Rust port of
 // Excalidraw (https://github.com/excalidraw/excalidraw @ 3a317b5), for
 // Lattice's native whiteboard. quiet.md: MIT License, Copyright (c) 2026

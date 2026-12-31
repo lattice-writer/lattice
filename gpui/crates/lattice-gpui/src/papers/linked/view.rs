@@ -7,7 +7,8 @@
 //! they ticked. Unticked changes are not offered again: the link remembers
 //! the library as it was when the writer last looked.
 
-use crate::editor_panel::draft_session::waits_for_draft;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 use std::{collections::HashSet, path::PathBuf};
 
 use gpui::{
@@ -305,9 +306,10 @@ impl LinkedLibrary {
             return;
         }
         let written = self.root.join(self.target());
-        if waits_for_draft(|file| file == written, cx) {
+        let Some(permit) = permit_or_say(&self.root, move |file| same_file(file, &written), cx)
+        else {
             return;
-        }
+        };
         self.busy = true;
         let chosen = self.chosen();
         let (root, target) = (self.root.clone(), self.target());
@@ -329,7 +331,8 @@ impl LinkedLibrary {
                 }
                 let next = apply_library_changes(&current, &library, &chosen)?;
                 if next != current {
-                    core_project::apply_editor_transaction(
+                    disk::apply_editor_transaction(
+                        &permit,
                         &root,
                         target.clone(),
                         next,
@@ -341,7 +344,7 @@ impl LinkedLibrary {
                     false
                 }
             };
-            let link = core_project::save_linked_bibliography(&root, &source, &target, library)?;
+            let link = disk::save_linked_bibliography(&permit, &root, &source, &target, library)?;
             Ok::<_, String>(Some((changed, link)))
         });
         let library_name = file_name(&loaded.source);

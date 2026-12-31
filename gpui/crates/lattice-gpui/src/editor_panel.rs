@@ -23,6 +23,7 @@
 //!   it was deleted with some, until the writer recreates it, saves them
 //!   elsewhere or closes the tab.
 
+use lattice_editor::write;
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -740,8 +741,11 @@ impl Render for EditorPanel {
                     cx.emit(EditorPanelEvent::PasteImage);
                     cx.stop_propagation();
                 } else if let Some(text) = this.pastes_pdf_copy(cx) {
-                    this.editor()
-                        .update(cx, |editor, cx| editor.insert(&text, window, cx));
+                    if let Some(pass) = this.pass(cx) {
+                        this.editor().update(cx, |editor, cx| {
+                            write::buffer::editor_insert(&pass, editor, &text, window, cx)
+                        });
+                    }
                     cx.stop_propagation();
                 }
             }))

@@ -24,6 +24,8 @@
 //! dialog stood open is not overwritten with stale text, and the dialog says
 //! so and offers to read it again.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 use std::{collections::HashMap, path::PathBuf};
 
 use gpui::{
@@ -212,11 +214,17 @@ impl ConflictResolver {
             (Stage::Edit, Some(editor)) => editor.read(cx).value().to_string(),
             _ => self.resolved(),
         };
+        let resolved = self.root.join(&self.path);
+        let touches = move |file: &std::path::Path| same_file(file, &resolved);
+        let Some(permit) = permit_or_say(&self.root, touches, cx) else {
+            return;
+        };
         self.saving = true;
         cx.notify();
         let (root, path, expected) = (self.root.clone(), self.path.clone(), self.content.clone());
         let write = cx.background_executor().spawn(async move {
-            let written = lattice_core::project::apply_editor_transaction(
+            let written = disk::apply_editor_transaction(
+                &permit,
                 &root,
                 path.clone(),
                 text,

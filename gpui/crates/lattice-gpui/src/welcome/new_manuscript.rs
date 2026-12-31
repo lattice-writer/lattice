@@ -12,6 +12,7 @@
 //! listing them under the fields; nothing else changes: no project,
 //! settings or Agent threads of its own, the open project stays open.
 
+use lattice_editor::write::{Permit, disk};
 use std::path::PathBuf;
 
 use gpui::{
@@ -209,6 +210,7 @@ fn free_name(taken: impl Fn(&str) -> bool) -> String {
 /// Write \`template\` (a venue's id or \`local:<id>\`) into \`folder\` with
 /// lattice-core.
 pub fn add_manuscript(
+    permit: &Permit,
     root: PathBuf,
     folder: String,
     template: &str,
@@ -218,7 +220,7 @@ pub fn add_manuscript(
         Some(id) => ManuscriptTemplate::Saved { store: &store, id },
         None => ManuscriptTemplate::Venue(Venue::parse(template)?),
     };
-    lattice_core::project::add_manuscript(&root, &folder, template)
+    disk::add_manuscript(permit, &root, &folder, template)
 }
 
 impl Focusable for NewManuscriptDialog {
@@ -411,6 +413,7 @@ mod tests {
     fn a_template_from_the_dialog_reaches_lattice_core() {
         let root = tempfile::tempdir().unwrap();
         let added = add_manuscript(
+            &Permit::kept(),
             root.path().to_path_buf(),
             "papers/Manuscript".into(),
             "blank",
@@ -424,6 +427,7 @@ mod tests {
         );
         assert_eq!(
             add_manuscript(
+                &Permit::kept(),
                 root.path().to_path_buf(),
                 "papers/Manuscript".into(),
                 "blank"
@@ -433,6 +437,14 @@ mod tests {
                 "papers/Manuscript/references.bib".into(),
             ]))
         );
-        assert!(add_manuscript(root.path().to_path_buf(), "x".into(), "nonsense").is_err());
+        assert!(
+            add_manuscript(
+                &Permit::kept(),
+                root.path().to_path_buf(),
+                "x".into(),
+                "nonsense"
+            )
+            .is_err()
+        );
     }
 }

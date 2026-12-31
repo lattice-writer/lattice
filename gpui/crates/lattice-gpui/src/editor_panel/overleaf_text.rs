@@ -8,6 +8,7 @@
 
 use gpui::Context;
 use lattice_core::overleaf_rt::OtOp;
+use lattice_editor::write::{self, Writer};
 
 use super::{EditorPanel, EditorPanelEvent};
 
@@ -73,11 +74,14 @@ impl EditorPanel {
         let Some(edits) = byte_edits(&text, ops) else {
             return false;
         };
+        let Some(pass) = write::pass(Writer::Collaborator, &self.buffer, cx) else {
+            return false;
+        };
         self.overleaf_applying = true;
         self.buffer.update(cx, |buffer, cx| {
             buffer.finalize_last_transaction();
             for (range, text) in edits {
-                buffer.edit([(range, text)], None, cx);
+                write::buffer::edit(&pass, buffer, [(range, text)], cx);
             }
             if let Some(id) = buffer
                 .finalize_last_transaction()
@@ -102,10 +106,13 @@ impl EditorPanel {
         if before == text {
             return;
         }
+        let Some(pass) = write::pass(Writer::Collaborator, &self.buffer, cx) else {
+            return;
+        };
         self.overleaf_applying = true;
         self.buffer.update(cx, |buffer, cx| {
             buffer.finalize_last_transaction();
-            buffer.set_text(text, cx);
+            write::buffer::set_text(&pass, buffer, text, cx);
             if let Some(id) = buffer
                 .finalize_last_transaction()
                 .map(|transaction| transaction.id)

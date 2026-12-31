@@ -8,6 +8,11 @@
 //! that registers itself, so features landing side by side do not all edit
 //! one list.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "a build script writes build output"
+)]
+
 use std::{env, fs, path::PathBuf};
 
 fn main() {

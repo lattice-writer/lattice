@@ -61,6 +61,8 @@ pub(crate) mod menus;
 mod open_failure;
 pub(crate) mod open_target;
 mod open_window;
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 pub(crate) use open_window::{leave_behind, leaving_behind};
 mod opening;
 mod overleaf_collab;
@@ -696,7 +698,9 @@ impl Shell {
                 .ok()?
                 .to_string_lossy()
                 .replace('\\', "/");
-            match lattice_core::project::convert_tldr_board(&root, &relative) {
+            let board = root.join(&relative);
+            let permit = permit_or_say(&root, move |file| same_file(file, &board), cx)?;
+            match disk::convert_tldr_board(&permit, &root, &relative) {
                 Ok(board) => root.join(board),
                 Err(error) => {
                     notices::error(

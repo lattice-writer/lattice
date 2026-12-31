@@ -4,7 +4,6 @@
 //! the panel takes from it only text put in there, through the same gate as the
 //! source's typing.
 
-use editor::MultiBufferOffset;
 use gpui::{Context, Entity, Focusable as _, Window};
 use language::OffsetUtf16;
 use lattice_editor::draft::page_insertion;
@@ -176,19 +175,7 @@ impl EditorPanel {
         });
         let kept = taken.is_some_and(|(gate, written, replaced)| {
             gate.update(cx, |gate, cx| {
-                gate.write_from_page(
-                    &written,
-                    &replaced,
-                    join,
-                    window,
-                    cx,
-                    |editor, range, window, cx| {
-                        let range = MultiBufferOffset(range.start)..MultiBufferOffset(range.end);
-                        editor.transact(window, cx, |editor, _, cx| {
-                            editor.edit([(range, written.as_str())], cx)
-                        });
-                    },
-                )
+                gate.write_from_page(&written, &replaced, join, window, cx)
             })
         });
         let at = self.draft_at(cx);

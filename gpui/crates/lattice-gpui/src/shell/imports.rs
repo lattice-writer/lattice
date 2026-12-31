@@ -8,14 +8,15 @@
 //! Names the target already has are asked about once for the whole batch,
 //! Keep both, Replace or Skip (`import_conflict.rs`).
 
+use crate::leave::permit_or_say;
 use gpui::{AppContext as _, Context, PathPromptOptions, Window};
 use lattice_core::project::{self as core_project, ImportRequest, NameConflict, ProjectImport};
+use lattice_editor::write::{disk, same_file};
 use lattice_ui::components::{ToastLevel, ToastProgress};
 
 use lattice_i18n::t;
 
 use super::Shell;
-use crate::editor_panel::draft_session::waits_for_draft;
 use crate::notices::{self, Notice};
 use std::path::Path;
 
@@ -159,11 +160,14 @@ impl Shell {
             target
         };
         let root = project.read(cx).root().to_path_buf();
+        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+            return;
+        };
         let save = cx.background_spawn(async move {
             let (bytes, extension) = clipboard_image_bytes(&image)?;
             let name = clipboard_image_name(extension, chrono::Utc::now());
             let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
-            let path = core_project::import_image_bytes(&root, &target, &name, &data)?;
+            let path = disk::import_image_bytes(&permit, &root, &target, &name, &data)?;
             if let Some(document) = record
                 && let Err(error) = core_project::record_editor_image(&root, &path, Some(&document))
             {
@@ -200,24 +204,33 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
-        if conflict == Some(NameConflict::Replace) {
-            let folder = root.join(&target);
-            let writes = |file: &Path| {
-                sources.iter().map(Path::new).any(|source| {
-                    (copy_existing || !source.starts_with(&root)) && replaces(source, &folder, file)
-                })
-            };
-            if waits_for_draft(writes, cx) {
-                return;
-            }
-        }
+        // Only Replace writes over a file that is already there.
+        let replaced: Vec<PathBuf> = if conflict == Some(NameConflict::Replace) {
+            sources
+                .iter()
+                .map(PathBuf::from)
+                .filter(|source| copy_existing || !source.starts_with(&root))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let folder = root.join(&target);
+        let writes = move |file: &Path| {
+            replaced
+                .iter()
+                .any(|source| replaces(source, &folder, file))
+        };
+        let Some(permit) = permit_or_say(&root, writes, cx) else {
+            return;
+        };
         // How far the copy is, as lattice-core counts it.
         let progress = std::sync::Arc::new(std::sync::Mutex::new(0f32));
         let imported = cx.background_spawn({
             let (sources, target) = (sources.clone(), target.clone());
             let progress = progress.clone();
             async move {
-                core_project::import_files(
+                disk::import_files(
+                    &permit,
                     &root,
                     ImportRequest {
                         sources: &sources,
@@ -346,14 +359,20 @@ fn replaces(source: &Path, folder: &Path, file: &Path) -> bool {
     let Some(name) = source.file_name() else {
         return false;
     };
-    file.strip_prefix(folder.join(name)).is_ok_and(|rest| {
-        // Joining an empty path appends a separator, which no file passes.
-        if rest.as_os_str().is_empty() {
-            source.is_file()
-        } else {
-            source.join(rest).is_file()
-        }
-    })
+    // By the disk's identity, not the spelling: importing `Intro.tex` on a
+    // Mac writes into the `intro.tex` there.
+    let target = folder.join(name);
+    file.ancestors()
+        .find(|ancestor| same_file(ancestor, &target))
+        .and_then(|found| file.strip_prefix(found).ok())
+        .is_some_and(|rest| {
+            // Joining an empty path appends a separator, which no file passes.
+            if rest.as_os_str().is_empty() {
+                source.is_file()
+            } else {
+                source.join(rest).is_file()
+            }
+        })
 }
 
 /// The notice a long import reports its progress in, which its outcome
@@ -412,6 +431,35 @@ fn skipped_detail(result: &ProjectImport) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Import with Replace may not overwrite a drafted `intro.tex` under
+    /// another spelling: on a Mac, `Intro.tex` is written into it.
+    #[test]
+    fn replace_reaches_the_file_the_disk_would_write_into() {
+        let project = tempfile::tempdir().unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let drafted = project.path().join("paper/intro.tex");
+        std::fs::create_dir(project.path().join("paper")).unwrap();
+        std::fs::write(&drafted, "written").unwrap();
+        for name in ["Intro.tex", "method.tex"] {
+            std::fs::write(source.path().join(name), "imported").unwrap();
+        }
+        std::fs::create_dir(source.path().join("Paper")).unwrap();
+        std::fs::write(source.path().join("Paper/intro.tex"), "imported").unwrap();
+
+        let folder = project.path().join("paper");
+        let one_file = folder.join("Intro.tex").exists();
+        if cfg!(target_os = "macos") {
+            assert!(one_file, "the macOS runner's disk ignores case");
+        }
+        let file = source.path().join("Intro.tex");
+        assert_eq!(replaces(&file, &folder, &drafted), one_file);
+        // A folder merged onto one of another spelling.
+        let merged = source.path().join("Paper");
+        assert_eq!(replaces(&merged, project.path(), &drafted), one_file);
+        let other = source.path().join("method.tex");
+        assert!(!replaces(&other, &folder, &drafted));
+    }
 
     #[test]
     fn the_summary_names_one_item_and_counts_several() {

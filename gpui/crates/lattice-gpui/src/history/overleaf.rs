@@ -16,6 +16,7 @@
 //! It is read when the panel first shows a linked project, and again on the
 //! refresh and after each action; not on the panel's poll, which is git's.
 
+use lattice_editor::write::disk;
 use std::path::Path;
 
 use gpui::{AppContext as _, Context, Entity, Subscription, Task, Window};
@@ -478,15 +479,13 @@ impl HistoryPanel {
             t!("Restore project"),
             true,
             move |this, cx| {
-                if this.waits_for_draft(None, cx) {
+                let Some(permit) = this.restore_permit(None, cx) else {
                     return;
-                }
+                };
                 this.overleaf_action(
                     t!("Project restored.").into(),
                     true,
-                    move |config, root| {
-                        lattice_core::overleaf::history_revert(config, root, version, None)
-                    },
+                    move |config, root| disk::history_revert(&permit, config, root, version, None),
                     cx,
                 )
             },
@@ -501,26 +500,18 @@ impl HistoryPanel {
         file: OverleafFile,
         cx: &mut Context<Self>,
     ) {
-        if self.waits_for_draft(Some(&file.pathname), cx) {
+        let Some(permit) = self.restore_permit(Some(&file.pathname), cx) else {
             return;
-        }
+        };
         let done = t!("Restored {path}.", path = &file.pathname).to_string();
         self.overleaf_action(
             done,
             true,
             move |config, root| match (file.operation.as_str(), file.deleted_at_v) {
-                ("removed", Some(version)) => lattice_core::overleaf::history_restore_file(
-                    config,
-                    root,
-                    version,
-                    &file.pathname,
-                ),
-                _ => lattice_core::overleaf::history_revert(
-                    config,
-                    root,
-                    to_version,
-                    Some(&file.pathname),
-                ),
+                ("removed", Some(version)) => {
+                    disk::history_restore_file(&permit, config, root, version, &file.pathname)
+                }
+                _ => disk::history_revert(&permit, config, root, to_version, Some(&file.pathname)),
             },
             cx,
         );

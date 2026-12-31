@@ -5,6 +5,7 @@
 
 use editor::{MultiBufferOffset, SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{App, Context, Focusable as _, Window};
+use lattice_editor::write;
 
 use super::EditorPanel;
 
@@ -85,15 +86,16 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.drafting(cx) {
+        let Some(pass) = self.pass(cx) else {
             return;
-        }
+        };
         let editor = self.editor().clone();
         editor.update(cx, |editor, cx| {
             editor.buffer().update(cx, |buffer, cx| {
-                buffer.edit(
+                write::buffer::multibuffer_edit(
+                    &pass,
+                    buffer,
                     [(MultiBufferOffset(from)..MultiBufferOffset(to), insert)],
-                    None,
                     cx,
                 );
             });

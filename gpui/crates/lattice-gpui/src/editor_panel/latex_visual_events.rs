@@ -30,6 +30,7 @@
 //!   host's CodeMirror `history()`, as in the Tauri app), so a word typed in
 //!   one go is undone at once however its keystrokes' edits arrive.
 
+use lattice_editor::write;
 use std::{ops::Range, rc::Rc};
 
 use editor::{MultiBufferOffset, SelectionEffects};
@@ -298,6 +299,9 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(pass) = self.pass(cx) else {
+            return;
+        };
         let version = self.buffer.read(cx).version();
         let previous = self
             .latex
@@ -310,7 +314,7 @@ impl EditorPanel {
                 editor.finalize_last_transaction(cx);
             }
             let transaction = editor.transact(window, cx, |editor, _, cx| {
-                editor.edit([(range, insert)], cx)
+                write::buffer::editor_edit(&pass, editor, [(range, insert)], cx)
             })?;
             Some(match previous {
                 Some(previous) => {

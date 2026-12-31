@@ -146,6 +146,7 @@ pub fn release_notes(running: &str) -> Vec<ReleaseNotes> {
 /// first launch, which has nothing to compare with. Records `running`
 /// either way, so the next launch says nothing. Without a state folder (a
 /// scripted run) there is nothing to compare.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn take_updated_from(state: Option<PathBuf>, running: &str) -> Option<String> {
     let file = state?.join("last-run-version");
     let previous = std::fs::read_to_string(&file)

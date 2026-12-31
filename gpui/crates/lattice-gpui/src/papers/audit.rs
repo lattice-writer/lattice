@@ -25,6 +25,8 @@
 //! - The report is saved per project beside the app's other state, so it
 //!   comes back next time.
 
+use crate::leave::permit_or_say;
+use lattice_editor::write::{disk, same_file};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
@@ -351,17 +353,30 @@ impl Audit {
                 ))
             })
             .collect();
+        let root = self.root.clone();
+        let written: Vec<_> = writes.iter().map(|write| root.join(&write.1)).collect();
+        let touches =
+            move |file: &std::path::Path| written.iter().any(|path| same_file(path, file));
+        let Some(permit) = permit_or_say(&root, touches, cx) else {
+            return;
+        };
         self.applying = true;
         self.error = None;
-        let root = self.root.clone();
         self._task = Some(cx.spawn(async move |this, cx| {
             let mut landed = true;
             for (index, path, key, before, after) in writes {
-                let write_root = root.clone();
+                let (write_root, permit) = (root.clone(), permit.clone());
                 let written_after = after.clone();
                 let written = cx
                     .background_spawn(async move {
-                        citation_audit::apply(&write_root, &path, &key, &before, &written_after)
+                        disk::apply_citation_audit(
+                            &permit,
+                            &write_root,
+                            &path,
+                            &key,
+                            &before,
+                            &written_after,
+                        )
                     })
                     .await;
                 let ok = this

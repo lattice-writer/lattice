@@ -530,6 +530,7 @@ fn legacy_project(path: &Path) -> Option<ProjectLayout> {
 /// The value saved at `path`. A file this build cannot read (`usable`
 /// refuses it, or it does not parse) is moved aside to `<name>.unreadable`
 /// before the caller falls back, so the next save does not overwrite it.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 fn read_json<T: serde::de::DeserializeOwned>(
     path: &Path,
     usable: impl Fn(&T) -> bool,
@@ -550,6 +551,7 @@ fn read_json<T: serde::de::DeserializeOwned>(
 
 /// Written whole beside the target, then moved over it, so a crash mid-write
 /// leaves the old file.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

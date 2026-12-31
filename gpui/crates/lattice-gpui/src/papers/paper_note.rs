@@ -5,6 +5,7 @@
 //! the page each passage came from. The file is an ordinary project
 //! document the writer can edit, link and share like any other.
 
+use lattice_editor::write::{Permit, disk};
 use std::path::Path;
 
 use lattice_core::{papers::PaperSummary, project as core_project};
@@ -72,6 +73,7 @@ pub fn with_entry(current: Option<&str>, paper: &PaperSummary, entry: &str) -> S
 /// from what is there now (`None` for a note not yet written); `change`
 /// answers `None` to leave it (`updatePaperNote`). The note's path.
 pub fn update_note(
+    permit: &Permit,
     root: &Path,
     paper: &PaperSummary,
     change: impl FnOnce(Option<&str>) -> Option<String>,
@@ -85,15 +87,20 @@ pub fn update_note(
     if let Some(content) = change(current.as_deref()) {
         // The text read is the base: an edit that lands meanwhile is merged,
         // not overwritten.
-        core_project::apply_editor_transaction(root, path.clone(), content, current, None)?;
+        disk::apply_editor_transaction(permit, root, path.clone(), content, current, None)?;
     }
     Ok(path)
 }
 
 /// Append `entry` to `paper`'s note in the project at `root`, writing the
 /// note if it is new (`addToPaperNote`). The note's path.
-pub fn add_to_note(root: &Path, paper: &PaperSummary, entry: &str) -> Result<String, String> {
-    update_note(root, paper, |current| {
+pub fn add_to_note(
+    permit: &Permit,
+    root: &Path,
+    paper: &PaperSummary,
+    entry: &str,
+) -> Result<String, String> {
+    update_note(permit, root, paper, |current| {
         Some(with_entry(current, paper, entry))
     })
 }
@@ -113,9 +120,9 @@ mod tests {
             p.citation_key = Some("vaswani2017".into());
             p.has_full_text = true;
         });
-        let path = add_to_note(folder.path(), &attention, "> first").unwrap();
+        let path = add_to_note(&Permit::kept(), folder.path(), &attention, "> first").unwrap();
         assert_eq!(path, "notes/vaswani2017.md");
-        add_to_note(folder.path(), &attention, "> second").unwrap();
+        add_to_note(&Permit::kept(), folder.path(), &attention, "> second").unwrap();
         assert_eq!(
             std::fs::read_to_string(folder.path().join(&path)).unwrap(),
             "# Attention Is All You Need\n\n[Attention Is All You Need](../.research/papers/1706.03762/paper.md)\n\n> first\n\n> second\n"

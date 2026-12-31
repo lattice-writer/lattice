@@ -116,6 +116,7 @@ impl RecentCommands {
     }
 
     /// `id` ran from the palette: first now, each id once, eight kept.
+    #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
     pub(crate) fn remember(id: &str, cx: &mut App) {
         let recent = cx.default_global::<RecentCommands>();
         recent.ids = remembered(&recent.ids, id);

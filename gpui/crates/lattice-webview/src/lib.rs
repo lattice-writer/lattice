@@ -11,6 +11,9 @@
 //!   documents are written by their owners through lattice-core.
 //! - [`keys`]: which of the app's shortcuts a page hands back, and how.
 
+// Tests set up their files and text directly.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 mod anchor;
 pub mod bridge;
 mod command_period;

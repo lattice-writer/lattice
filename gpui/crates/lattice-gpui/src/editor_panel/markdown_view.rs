@@ -20,11 +20,11 @@
 //! - in Split each side follows the other's top line, the one that moved
 //!   last leading (`use-markdown-split-scroll.ts`, by its source anchors).
 
+use lattice_editor::write;
 use std::time::{Duration, Instant};
 
 use editor::{
     MultiBufferOffset, SelectionEffects,
-    actions::{Redo, Undo},
     display_map::{DisplayPoint, DisplayRow, DisplaySnapshot, ToDisplayPoint as _},
     scroll::Autoscroll,
 };
@@ -122,15 +122,21 @@ impl EditorPanel {
             }
             MarkdownEvent::Draft(event) => self.on_page_draft(event, window, cx),
             MarkdownEvent::Undo => {
-                if !self.review_undo(cx) {
-                    self.editor
-                        .update(cx, |editor, cx| editor.undo(&Undo, window, cx));
+                if !self.review_undo(cx)
+                    && let Some(pass) = self.pass(cx)
+                {
+                    self.editor.update(cx, |editor, cx| {
+                        write::buffer::editor_undo(&pass, editor, window, cx)
+                    });
                 }
             }
             MarkdownEvent::Redo => {
-                if !self.review_redo(cx) {
-                    self.editor
-                        .update(cx, |editor, cx| editor.redo(&Redo, window, cx));
+                if !self.review_redo(cx)
+                    && let Some(pass) = self.pass(cx)
+                {
+                    self.editor.update(cx, |editor, cx| {
+                        write::buffer::editor_redo(&pass, editor, window, cx)
+                    });
                 }
             }
             MarkdownEvent::ViewInSource(offset) => self.view_in_source(*offset, window, cx),
@@ -212,6 +218,9 @@ impl EditorPanel {
             document.update(cx, |document, cx| document.resend_source(current, cx));
             return;
         }
+        let Some(pass) = self.pass(cx) else {
+            return;
+        };
         let (range, insert) = minimal_change(base, source);
         let insert = insert.to_string();
         // Through the editor's own transaction, so its undo has the
@@ -220,7 +229,7 @@ impl EditorPanel {
         let Some(join) = join else {
             self.editor.update(cx, |editor, cx| {
                 editor.transact(window, cx, |editor, _, cx| {
-                    editor.edit([(range, insert)], cx)
+                    write::buffer::editor_edit(&pass, editor, [(range, insert)], cx)
                 });
             });
             self.review_marks.page_edit = Some(self.buffer.read(cx).version());

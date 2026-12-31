@@ -195,6 +195,7 @@ pub fn decide(state_dir: Option<&Path>, replaced_classic: bool, scripted: bool) 
 }
 
 /// [`decide`] for a given launch, reading and keeping `folder`.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn decide_in(folder: &Path, launch: &Launch) -> Option<Pending> {
     let mut state = read_state(folder);
     let owed = state.launch(launch);
@@ -210,6 +211,7 @@ pub fn decide_in(folder: &Path, launch: &Launch) -> Option<Pending> {
 }
 
 /// The writer saw the welcome of `version` through and left the page.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn mark_seen(state_dir: &Path, version: &str) {
     let mut state = read_state(state_dir);
     state.pending = Some(Pending {

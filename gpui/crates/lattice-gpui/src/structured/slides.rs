@@ -17,6 +17,7 @@
 //! lattice-core writes each file atomically and records it in the project's
 //! history, a text file merged against the bytes Open Slide replaced.
 
+use lattice_editor::write::{Permit, disk};
 use std::path::{Path, PathBuf};
 
 use gpui::{App, AppContext as _, Task};
@@ -192,7 +193,7 @@ fn writable(path: &str) -> bool {
 }
 
 /// Apply one Open Slide save (`OpenSlideMutation`) to the project at `root`.
-pub fn apply_mutation(root: &Path, mutation: &Value) -> Result<Applied, String> {
+pub fn apply_mutation(permit: &Permit, root: &Path, mutation: &Value) -> Result<Applied, String> {
     let text = |key: &str| mutation.get(key).and_then(Value::as_str);
     let path = text("path").unwrap_or_default().to_string();
     let kind = text("kind").unwrap_or_default();
@@ -203,7 +204,7 @@ pub fn apply_mutation(root: &Path, mutation: &Value) -> Result<Applied, String> 
         return Err(format!("Open Slide sent an incomplete edit for {path}."));
     }
     if kind == "delete" {
-        if let Err(error) = lattice_core::project::delete_entry(root, &path) {
+        if let Err(error) = disk::delete_entry(permit, root, &path) {
             // The runtime's copy and the project watcher can report one
             // unlink twice: a file already gone is deleted.
             let gone = lattice_core::project::stat_file(root, &path)
@@ -224,7 +225,8 @@ pub fn apply_mutation(root: &Path, mutation: &Value) -> Result<Applied, String> 
         let base = (kind == "write")
             .then(|| text("previousText").map(str::to_string))
             .flatten();
-        let written = lattice_core::project::apply_editor_transaction(
+        let written = disk::apply_editor_transaction(
+            permit,
             root,
             path.clone(),
             content.to_string(),
@@ -239,7 +241,7 @@ pub fn apply_mutation(root: &Path, mutation: &Value) -> Result<Applied, String> 
         });
     }
     if let Some(base64) = text("base64") {
-        lattice_core::project::write_bytes(root, &path, base64)?;
+        disk::write_bytes(permit, root, &path, base64)?;
         return Ok(Applied {
             operations: json!([{ "path": path, "kind": kind, "base64": base64 }]),
             path,
@@ -318,6 +320,7 @@ mod tests {
         }
         let dir = project();
         let refused = apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({ "id": 1, "path": "main.tex", "kind": "write", "text": "gone" }),
         );
@@ -338,6 +341,7 @@ mod tests {
         )
         .unwrap();
         let applied = apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({
                 "id": 2,
@@ -364,12 +368,14 @@ mod tests {
     fn creates_writes_bytes_and_deletes() {
         let dir = project();
         let created = apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({ "id": 3, "path": "slides/talk/slide-2.tsx", "kind": "create", "text": "two" }),
         )
         .unwrap();
         assert_eq!(created.text.as_deref(), Some("two"));
         apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({ "id": 4, "path": "assets/dot.png", "kind": "create", "base64": "iVBORw0KGgo=" }),
         )
@@ -379,6 +385,7 @@ mod tests {
             b"\x89PNG\r\n\x1a\n"
         );
         let deleted = apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({ "id": 5, "path": "slides/talk/slide-2.tsx", "kind": "delete" }),
         )
@@ -390,12 +397,14 @@ mod tests {
         assert!(!dir.path().join("slides/talk/slide-2.tsx").exists());
         // Deleting it again (a watcher's echo) is not an error.
         apply_mutation(
+            &Permit::kept(),
             dir.path(),
             &json!({ "id": 6, "path": "slides/talk/slide-2.tsx", "kind": "delete" }),
         )
         .unwrap();
         assert!(
             apply_mutation(
+                &Permit::kept(),
                 dir.path(),
                 &json!({ "id": 7, "path": "slides/talk/x.tsx", "kind": "write" })
             )

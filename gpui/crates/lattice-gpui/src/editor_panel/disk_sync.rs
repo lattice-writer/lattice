@@ -3,6 +3,7 @@
 //! disk reloads a clean buffer and waits for an edited one's save to merge
 //! it; a file that left its path is followed, closed or held with its edits.
 
+use lattice_editor::write::{Permit, disk};
 use std::{path::Path, time::Duration};
 
 use gpui::{AppContext as _, Context};
@@ -282,13 +283,19 @@ impl EditorPanel {
                     let text = text.clone();
                     async move {
                         match inside {
-                            Some(relative) => core_project::apply_editor_transaction(
-                                &root, relative, text, None, None,
+                            Some(relative) => disk::apply_editor_transaction(
+                                &Permit::kept(),
+                                &root,
+                                relative,
+                                text,
+                                None,
+                                None,
                             )
                             .map(|result| Some(result.content)),
-                            None => std::fs::write(&destination, &text)
-                                .map(|_| None)
-                                .map_err(|error| error.to_string()),
+                            None => {
+                                disk::write_file(&Permit::kept(), &destination, text.as_bytes())
+                                    .map(|_| None)
+                            }
                         }
                     }
                 })

@@ -12,8 +12,10 @@
 
 mod dialog;
 
+use crate::leave::permit_or_say;
 use gpui::{AppContext as _, Context, InteractiveElement as _, Window, actions};
 use lattice_core::project::{self as core_project, EditorImageDestination};
+use lattice_editor::write::{disk, same_file};
 use lattice_i18n::t;
 
 use super::{
@@ -63,8 +65,14 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let buffers = self.image_buffers(cx);
+        let doomed: Vec<_> = paths.iter().map(|path| root.join(path)).collect();
+        let touches = move |file: &std::path::Path| doomed.iter().any(|path| same_file(path, file));
+        let Some(permit) = permit_or_say(&root, touches, cx) else {
+            return;
+        };
         let work = cx.background_spawn(async move {
-            core_project::remove_unused_images(
+            disk::remove_unused_images(
+                &permit,
                 &root,
                 &paths,
                 &buffers,
