@@ -31,7 +31,8 @@ name: GPUI
 # platform's job alone, in full. `-f review=true`, for a review of a
 # throwaway `tmp/` branch, keeps the builds, lints and unit tests and runs no
 # app window: no e2e scenario, launch smoke or parity report, and none of the
-# steps that only feed them.
+# steps that only feed them. `-f cargo_tests=` runs the workspace tests it
+# names and nothing else (the `named-tests` job).
 #
 # The app builds on the backend crate it shares with the Tauri app
 # (src-tauri/lattice-core). The other files outside gpui/ it reads are the
@@ -75,6 +76,10 @@ on:
         description: A review of a tmp/ branch - compile, lint and unit tests only; no e2e, launch smoke, parity report or archives
         type: boolean
         default: false
+      cargo_tests:
+        description: Run only these gpui/ Rust tests (comma-separated parts of their names), on Windows unless platform names another; no other check
+        type: string
+        default: ""
 
 # As in ci.yml: one run per pull request, branch and platform, the newest (a
 # new push cancels the older run); main and tags by commit. A push to main's
@@ -169,6 +174,7 @@ jobs:
           INPUT_BASE: ${{ inputs.base }}
           INPUT_ONLY: ${{ inputs.only }}
           INPUT_REVIEW: ${{ inputs.review }}
+          INPUT_CARGO_TESTS: ${{ inputs.cargo_tests }}
         run: node scripts/ci-tier.mjs --github
 
   # The token files under lattice-ui are generated from the design-system
@@ -247,6 +253,45 @@ jobs:
       - name: sccache report
         if: ${{ !cancelled() }}
         run: sccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The workspace tests a dispatch names (`cargo_tests`), in place of every
+  # other job. Windows unless asked: main's runs keep its sccache warm, and
+  # macOS runners are few. Nothing installs TeX.
+  named-tests:
+    name: named tests
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && inputs.cargo_tests != '' }}
+    runs-on: ${{ inputs.platform == 'macos' && 'macos-latest' || inputs.platform == 'linux' && 'ubuntu-22.04' || 'windows-latest' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: gpui
+    env:
+      # Linux has no saved compile cache.
+      RUSTC_WRAPPER: ${{ inputs.platform != 'linux' && 'sccache' || '' }}
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_RW_MODE: READ_ONLY
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        timeout-minutes: 15
+        working-directory: .
+        run: .github/scripts/apt-install.sh $LINUX_PACKAGES
+      - run: rustup toolchain install
+      - if: runner.os != 'Linux'
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: v0.20.1
+      - if: runner.os != 'Windows'
+        run: script/fetch-pdfium
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: script/fetch-pdfium.ps1
+      - env:
+          NAMED_TESTS: ${{ inputs.cargo_tests }}
+          FEATURES: ${{ runner.os == 'macOS' && '--features lattice-gpui/offscreen-shots' || '' }}
+        run: node ../scripts/named-tests.mjs cargo --release --locked --workspace $FEATURES
 
   # The export imports only the two TypeScript modules, which import nothing
   # at run time, so Node alone runs it: no pnpm install.

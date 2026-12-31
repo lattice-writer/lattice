@@ -59,7 +59,9 @@
  * A dispatch with `platform` (macos, linux or windows) runs
  * every job of that platform alone: the Rust and GPUI jobs there, nothing
  * else. Any other dispatch is compared with its merge base with origin/main,
- * or with its `base`. A head commit whose `CI-local: macos <tree> …` trailer
+ * or with its `base`. A dispatch that names tests (`vitest`, `cargo_tests`)
+ * turns every job off but ci.yml's Rust job of one platform, which runs the
+ * named Rust tests alone. A head commit whose `CI-local: macos <tree> …` trailer
  * names its own tree (printed by `pnpm ci:local` after a green local pass)
  * skips each macOS job (Rust, GPUI, the WebKit benchmark) whose stages the
  * trailer records and whose needs they cover (scripts/ci-local-select.mjs):
@@ -375,10 +377,21 @@ function github() {
   const payload = eventPayload();
   const kind = eventKind({ event, ref, draft: payload.pull_request?.draft === true });
   const mainPush = kind === "main";
-  if (kind === "draft") return idle();
+  if (kind === "draft") return idle("A draft pull request runs nothing; marking it ready for review runs the jobs its change needs.");
   let reason = null;
   const platform = process.env.INPUT_PLATFORM || "all";
   if (platform !== "all" && !PLATFORMS.includes(platform)) throw new Error(`ci-tier: unknown platform ${platform}`);
+  // A dispatch that names tests (scripts/named-tests.mjs) runs them and no
+  // other check; ci.yml's Rust jobs run theirs, on Linux unless one platform
+  // is asked for.
+  const { INPUT_VITEST: vitestNames, INPUT_CARGO_TESTS: cargoNames } = process.env;
+  if (event === "workflow_dispatch" && (vitestNames || cargoNames))
+    return idle("A run of named tests: no other check runs, so none of them has passed.", {
+      rust: Boolean(cargoNames),
+      macos: platform === "macos",
+      linux: platform === "linux" || platform === "all",
+      windows: platform === "windows",
+    });
   const review = reviewRun({ event, ref, message, env: process.env });
   if (ref.startsWith("refs/tags/")) reason = "a tag";
   else if (platform !== "all") reason = `a dispatch for ${platform} alone`;
@@ -477,9 +490,8 @@ function github() {
   writeOutputs(outputs);
 }
 
-/** A draft pull request: every job off, so each check reports skipped until it is marked ready. */
-function idle() {
-  const line = "A draft pull request runs nothing; marking it ready for review runs the jobs its change needs.";
+/** Every job off, so each check reports skipped, bar what `on` turns back on. */
+function idle(line, on = {}) {
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI tier\n\n${line}\n`);
   writeOutputs({
@@ -500,6 +512,7 @@ function idle() {
     full: false,
     ...Object.fromEntries(PLATFORMS.map((name) => [name, true])),
     "all-platforms": true,
+    ...on,
   });
 }
 

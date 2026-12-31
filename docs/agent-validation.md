@@ -547,6 +547,27 @@ The skipped checks have not passed, so report them as not run.
 A reproduction, a counterexample or a named scenario is dispatched without it, and pull requests, main, the nightly and the pre-release checks are unchanged.
 Delete the `tmp/` branch when done.
 
+### Run only named tests
+
+To see one or two tests fail against a copy of the code broken on purpose, dispatch them by name instead of the whole check:
+
+```bash
+gh workflow run ci.yml --ref tmp/<branch> -f vitest=scripts/named-tests.test.mjs -f cargo_tests=latex::build::current
+gh workflow run gpui.yml --ref tmp/<branch> -f cargo_tests=<name>,<name>
+```
+
+| Input | Runs | A name is part of |
+| --- | --- | --- |
+| `ci.yml` `vitest` | those files of the root Vitest suite, on Linux | a test file's path |
+| `ci.yml` `cargo_tests` | tests of the `src-tauri/` workspace, on Linux unless `platform` says otherwise | a test's name as `cargo test -- --list` prints it |
+| `gpui.yml` `cargo_tests` | tests of the `gpui/` workspace, on Windows unless `platform` says otherwise | the same |
+
+A named run does nothing else: no lint, no build of the app, no other test and no e2e, so breakage elsewhere goes unreported and none of the skipped checks has passed.
+Every other input but `platform` is ignored.
+It fails when any name matched no test that ran, so a misspelled name, an ignored test and a test behind another platform's `cfg` all fail it.
+No TeX is installed, and tests under `gpui/islands/`, `literature-worker/` or `tools/open-slide-runtime`'s own runner cannot be named.
+Give every name in one dispatch: a newer run of the same workflow, branch and platform cancels the older one.
+
 ### The nightly full gate on main
 
 Branch gates run the smoke flow and the modules their diff picks, and only

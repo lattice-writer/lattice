@@ -377,6 +377,18 @@ describe("ci-tier", () => {
       expect(taken).toBe(tmp.length);
     });
 
+    // Intent: a dispatch that names tests queues no other check, so a broken
+    // copy of the code takes one runner for each kind of test it names.
+    it("turns every job off for named tests, bar the Rust job of one platform", () => {
+      const run = (extra) => outputs("workflow_dispatch", "refs/heads/tmp/topic", {}, extra);
+      const on = (result) => JOBS.filter((job) => result[job] === "true");
+      expect(on(run({ INPUT_VITEST: "src/App.test.tsx" }))).toEqual([]);
+      const rust = run({ INPUT_CARGO_TESTS: "latex", INPUT_REVIEW: "true" });
+      expect(on(rust)).toEqual(["rust"]);
+      expect(rust).toMatchObject({ linux: "true", macos: "false", windows: "false", e2e: "false", "gpui-linux": "false" });
+      expect(run({ INPUT_CARGO_TESTS: "latex", INPUT_PLATFORM: "windows" })).toMatchObject({ rust: "true", gpui: "false", linux: "false", windows: "true" });
+    });
+
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
       const main = outputs("push", "refs/heads/main", { before: head });

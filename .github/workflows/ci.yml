@@ -32,7 +32,8 @@ name: CI
 # Windows port's pull requests). `-f review=true`, for a review of a throwaway
 # `tmp/` branch, leaves out the benchmarks (the bench page and both engines'
 # scenarios); a dispatch without it measures, which is how a change to speed is
-# checked on a branch.
+# checked on a branch. `vitest` and `cargo_tests` name tests, and the run does
+# nothing but those (docs/agent-validation.md, "Run only named tests").
 #
 # Only runs on main write the Rust and Vitest caches: Actions evicts a cache
 # untouched for 7 days, and one written from a branch is visible only
@@ -62,6 +63,14 @@ on:
         description: A review of a tmp/ branch - no benchmarks
         type: boolean
         default: false
+      vitest:
+        description: Run only these Vitest files and any cargo_tests (comma-separated parts of their paths); no other check
+        type: string
+        default: ""
+      cargo_tests:
+        description: Run only these src-tauri Rust tests and any vitest (comma-separated parts of their names), on Linux unless platform names another; no other check
+        type: string
+        default: ""
 
 # One run per pull request, branch and platform: a newer push cancels the one
 # in progress. Main and tags group by commit instead, so no merge's or
@@ -132,6 +141,8 @@ jobs:
           INPUT_FULL: ${{ inputs.full }}
           INPUT_BASE: ${{ inputs.base }}
           INPUT_REVIEW: ${{ inputs.review }}
+          INPUT_VITEST: ${{ inputs.vitest }}
+          INPUT_CARGO_TESTS: ${{ inputs.cargo_tests }}
         run: node scripts/ci-tier.mjs --github
 
   # A Synara pin move must keep the fork's history linear: the pin reachable
@@ -159,7 +170,8 @@ jobs:
     # Skipping a matrix job skips it before the matrix expands, so it would
     # report one unexpanded `test (${{ matrix.shard }}/5)` check instead of the
     # five shards. The shards therefore always start and skip their steps.
-    if: ${{ !cancelled() }}
+    # A named run skips them, so no shard reports a suite it did not run.
+    if: ${{ !cancelled() && !inputs.vitest && !inputs.cargo_tests }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -206,6 +218,18 @@ jobs:
         with:
           path: node_modules/.experimental-vitest-cache
           key: vitest-fs-${{ matrix.shard }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ steps.day.outputs.value }}
+
+  # The Vitest files a dispatch names (`vitest`), in place of the shards.
+  named-vitest:
+    needs: changes
+    if: ${{ !cancelled() && inputs.vitest != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pnpm
+      - env:
+          NAMED_TESTS: ${{ inputs.vitest }}
+        run: node scripts/named-tests.mjs vitest
 
   # The literature Worker is its own pnpm project with its own lockfile and is
   # not part of the root install, so nothing above sees it. Its tests run on
@@ -451,13 +475,20 @@ jobs:
         run: |
           mkdir -p src-tauri/synara-runtime
           echo stub > src-tauri/synara-runtime/placeholder.txt
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - if: github.event_name != 'pull_request'
+      - if: ${{ inputs.cargo_tests }}
+        env:
+          NAMED_TESTS: ${{ inputs.cargo_tests }}
+        run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
+      - if: ${{ !inputs.cargo_tests }}
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
+      - if: ${{ !inputs.cargo_tests }}
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
       # The plugin API only grows: the committed schema (which a push to main proves
       # current with cargo test) must keep everything main's and each lower level's had.
       - name: Check the plugin API schema only adds
+        if: ${{ !inputs.cargo_tests }}
         run: |
           git fetch --no-tags --depth=1 origin main
           node scripts/check-plugin-api-schema.mjs --base FETCH_HEAD
@@ -511,8 +542,15 @@ jobs:
         run: |
           mkdir -p src-tauri/synara-runtime
           echo stub > src-tauri/synara-runtime/placeholder.txt
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - if: github.event_name != 'pull_request'
+      - if: ${{ inputs.cargo_tests }}
+        env:
+          NAMED_TESTS: ${{ inputs.cargo_tests }}
+          # As below: fail, rather than skip, without the sandbox.
+          LATTICE_REQUIRE_BIBLIOGRAPHY_GUARD: "1"
+        run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
+      - if: ${{ !inputs.cargo_tests }}
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
         env:
           # The .bib guard's sandbox tests fail, instead of skipping, where
@@ -541,9 +579,15 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force src-tauri/synara-runtime | Out-Null
           Set-Content src-tauri/synara-runtime/placeholder.txt 'stub'
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - if: github.event_name != 'pull_request'
+      - if: ${{ inputs.cargo_tests }}
+        env:
+          NAMED_TESTS: ${{ inputs.cargo_tests }}
+        run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
+      - if: ${{ !inputs.cargo_tests }}
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - if: ${{ !inputs.cargo_tests }}
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
   # The research environment's verifier, run in the pinned TeX Live image its
