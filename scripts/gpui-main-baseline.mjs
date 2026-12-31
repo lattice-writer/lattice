@@ -178,7 +178,12 @@ export function mergeQuits(quits) {
  */
 export function chunkResult(chunkRun, text) {
   if (chunkRun.code === 75) return { error: "the in-app lock was not free in time" };
-  if (text === null) return chunkRun.code === 0 ? null : { error: `the chunk exited with ${chunkRun.code ?? chunkRun.status} and wrote no result` };
+  if (text === null && chunkRun.code === 0) return null;
+  // A chunk refused before the app starts leaves its reason only in its output,
+  // and this error is all the nightly issue shows of it. The issue is public,
+  // so the home folder goes.
+  const said = chunkRun.output?.trim().split("\n").at(-1).replaceAll(os.homedir(), "~").slice(0, 600);
+  if (text === null) return { error: `the chunk exited with ${chunkRun.code ?? chunkRun.status} and wrote no result${said ? ` (last line: ${said})` : ""}` };
   try {
     return JSON.parse(text);
   } catch {

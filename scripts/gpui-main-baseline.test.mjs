@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -90,6 +91,13 @@ describe("gpui-main-baseline: the e2e in chunks", () => {
     expect(chunkResult({ status: "timed out", code: null }, null).error).toMatch(/exited with timed out/);
     expect(chunkResult({ status: "ok", code: 0 }, null)).toBeNull();
     expect(chunkResult({ status: "failed", code: 1 }, "{").error).toMatch(/not JSON/);
+  });
+
+  it("says why a chunk wrote no result, with the home folder left out", () => {
+    const output = `inapp-lock: taken by x\ngpui/script/e2e: refused, a system dialog holds the front, see ${os.homedir()}/log\n`;
+    expect(chunkResult({ status: "failed", code: 1, output }, null).error).toBe(
+      "the chunk exited with 1 and wrote no result (last line: gpui/script/e2e: refused, a system dialog holds the front, see ~/log)",
+    );
   });
 
   it("adds up the save-on-quit checks: saved only if every chunk saved", () => {
