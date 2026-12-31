@@ -117,11 +117,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (text, _) = editor.read(cx).text_and_caret(cx);
+        let (text, caret) = editor.read(cx).text_and_caret(cx);
         let range = match at {
             // From `offset_under` on this text, so on a character boundary.
             Some(at) => at..at,
-            None => editor.read(cx).selected_range(cx),
+            None => editor.read(cx).selected_range(cx).unwrap_or(caret..caret),
         };
         let changes = figure_changes(
             &text,

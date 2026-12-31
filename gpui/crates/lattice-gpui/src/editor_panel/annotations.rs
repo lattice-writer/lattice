@@ -344,7 +344,7 @@ impl EditorPanel {
     }
 
     /// The selection, as bytes of the buffer; none when nothing is selected.
-    fn selected_range(&self, cx: &App) -> Option<Range<usize>> {
+    pub(crate) fn selected_range(&self, cx: &App) -> Option<Range<usize>> {
         let editor = self.editor.read(cx);
         let snapshot = editor.buffer().read(cx).snapshot(cx);
         let selection = editor.selections.newest_anchor();

@@ -75,14 +75,6 @@ impl EditorPanel {
         (buffer.text(), caret.0)
     }
 
-    /// The newest selection's offsets in the buffer's text; empty at a caret.
-    pub fn selected_range(&self, cx: &App) -> std::ops::Range<usize> {
-        let editor = self.editor().read(cx);
-        let buffer = editor.buffer().read(cx).snapshot(cx);
-        let selection = editor.selections.newest_anchor();
-        selection.start.to_offset(&buffer).0..selection.end.to_offset(&buffer).0
-    }
-
     /// Write `insert` over `from..to` and put the caret at `caret` in the
     /// new text, scrolled into view.
     pub fn replace_range(
