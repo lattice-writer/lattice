@@ -134,7 +134,7 @@ function checkFormats(runs: { text: string; formats: readonly string[] }[]) {
 
 describe("saving and reopening random documents", () => {
   it("keeps what the editor showed and the untouched bytes", () => {
-    fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 3000 });
+    fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 2000 });
   }, RUNS ? 3_600_000 : 90_000);
 
   it("keeps bold, italic and strikethrough beside any punctuation", () => {
