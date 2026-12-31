@@ -293,7 +293,7 @@ function statements(block: readonly string[]): string[] {
   return codeLines(lines.join("\n")) ? [...found, lines.join("\n")] : found;
 }
 
-const COMMAND_NAME = /\\(?:providecommand|newcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|def)\*?\s*\{?\s*(\\[A-Za-z@]+)/g;
+const COMMAND_NAME = /\\(?:providecommand|newcommand|renewcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|RenewDocumentCommand|DeclareDocumentCommand|def)\*?\s*\{?\s*(\\[A-Za-z@]+)/g;
 
 /** The commands, colors and counters `code` defines. */
 const definedNames = (code: string) => [

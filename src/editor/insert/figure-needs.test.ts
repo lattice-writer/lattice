@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { completePreamble, figureNeedsOf } from "./figure-needs";
 
@@ -149,5 +150,48 @@ describe("completing a root document's preamble", () => {
   });
   it("changes nothing in a file without a preamble", () => {
     expect(completePreamble(String.raw`\input{figures/scheme}`, "", "figures/scheme.tex", figureNeedsOf(marked)!).text).toBeNull();
+  });
+});
+
+// docs/editable-figures.md, "When the drawing changes": the document gets the
+// lines it lacks; if one of them does more than define, it is shown them and
+// nothing of the block is written.
+describe("a changed entry's preamble lines", () => {
+  // Each kind written for one name; `other` is another way a document has it.
+  const KINDS: { runs: boolean; line: (id: string) => string; other?: (id: string) => string }[] = [
+    { runs: false, line: (id) => `\\providecommand\\m${id}[1]{#1}`, other: (id) => `\\renewcommand{\\m${id}}[1]{}` },
+    { runs: false, line: (id) => `\\NewDocumentCommand\\d${id}{m}{#1}`, other: (id) => `\\DeclareDocumentCommand\\d${id}{m}{}` },
+    { runs: false, line: (id) => `\\definecolor{c${id}}{rgb}{1,0,0}`, other: (id) => `\\definecolor{c${id}}{gray}{0.5}` },
+    { runs: false, line: (id) => `\\usepackage{p${id}}`, other: (id) => `\\usepackage{p${id},xcolor}` },
+    { runs: true, line: (id) => `\\setchemfig{${id} sep=2em}` },
+    { runs: true, line: (id) => `\\setchemfig{\n  ${id} sep=2em,\n}` },
+    { runs: true, line: (id) => `\\input{${id}-extra}` },
+    { runs: true, line: (id) => `\\renewcommand\\the${id}{S}` },
+  ];
+
+  it("adds or shows exactly the lacking ones, and never writes one that runs", () => {
+    const part = fc.record({
+      kind: fc.nat(KINDS.length - 1),
+      has: fc.constantFrom("nothing", "comment", "line", "name"),
+      loaded: fc.boolean(),
+    });
+    fc.assert(fc.property(fc.array(part, { minLength: 1, maxLength: 6 }), (parts) => {
+      const made = parts.map(({ kind, has, loaded }, index) => {
+        const { runs, line, other } = KINDS[kind];
+        const text = line(String.fromCharCode(97 + index));
+        const written = has === "line" ? text : has === "name" ? other?.(String.fromCharCode(97 + index)) : undefined;
+        return { runs, text, loaded, there: written !== undefined, document: written ?? (has === "comment" ? text.replace(/^/gm, "% ") : "") };
+      });
+      const held = (loaded: boolean) => made.filter((item) => item.loaded === loaded).map((item) => `${item.document}\n`).join("");
+      const source = root.replace("\\begin{document}", `${held(false)}\\begin{document}`);
+      const needs = { packages: [], preamble: made.flatMap((item) => item.text.split("\n")) };
+      const lacking = made.filter((item) => !item.there);
+      const lines = lacking.flatMap((item) => item.text.split("\n"));
+      const asks = lacking.some((item) => item.runs);
+      const { text, added, withheld } = completePreamble(source, held(true), "figures/scheme.tex", needs);
+      expect(withheld).toEqual(asks ? lines : []);
+      expect(added).toEqual(asks ? [] : lines);
+      expect(text).toBe(asks || !lines.length ? null : source.replace("\\begin{document}", `${lines.join("\n")}\n\\begin{document}`));
+    }), { seed: 1214, numRuns: 300 });
   });
 });

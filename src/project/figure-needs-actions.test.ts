@@ -3,7 +3,8 @@ import { completeFigureNeeds, includesEntry } from "./figure-needs-actions";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../telemetry/app-notify", () => ({ notifyInfo: vi.fn() }));
+const { notifyInfo } = vi.hoisted(() => ({ notifyInfo: vi.fn() }));
+vi.mock("../telemetry/app-notify", () => ({ notifyInfo }));
 
 const files: Record<string, string> = {
   "chapters/one.tex": "\\input{chapters/two}\n",
@@ -45,7 +46,7 @@ function host(disk: Record<string, string>) {
 }
 
 describe("completing a root's preamble for its entries", () => {
-  beforeEach(() => { invoke.mockReset(); });
+  beforeEach(() => { invoke.mockReset(); notifyInfo.mockReset(); });
 
   it("runs one completion at a time, so a second reads what the first wrote", async () => {
     const disk = {
@@ -74,5 +75,35 @@ describe("completing a root's preamble for its entries", () => {
     const writes = host(disk);
     await completeFigureNeeds("figures/a.tex", disk["figures/a.tex"], "/p", ["main.tex"]);
     expect(writes).toEqual([]);
+  });
+});
+
+// docs/editable-figures.md, "When the drawing changes": lines that do more than
+// define are shown. A setting added beside a definition the document had was
+// taken for present and left out without a word.
+describe("a setting a changed entry adds beside a definition the document has", () => {
+  const definition = String.raw`\providecommand\mark[1]{#1}`;
+  const changed = (setting: string) => `% editable-figure source: s.svg\n% editable-figure preamble: ${definition}\n% editable-figure preamble: ${setting}\n`;
+  const root = `\\documentclass{article}\n${definition}\n\\begin{document}\n\\input{s}\n\\end{document}\n`;
+  const notices = () => notifyInfo.mock.calls.map(([, , options]) => (options as { detail: string }).detail.split("\n\n")[1]);
+
+  it("is shown and not written, once until the document lacks something else", async () => {
+    const disk = { "main.tex": root };
+    const writes = host(disk);
+    const save = (setting: string) => completeFigureNeeds("s.tex", changed(setting), "/p", ["main.tex"]);
+    const first = String.raw`\setchemfig{atom sep=2em}`;
+    const second = String.raw`\setchemfig{atom sep=3em}`;
+    await save(first);
+    await save(first);
+    expect(notices()).toEqual([first]);
+    await save(second);
+    expect(notices()).toEqual([first, second]);
+    expect(writes).toEqual([]);
+    // Added by hand, then removed again: it is lacking anew.
+    disk["main.tex"] = root.replace(definition, `${definition}\n${second}`);
+    await save(second);
+    disk["main.tex"] = root;
+    await save(second);
+    expect(notices()).toEqual([first, second, second]);
   });
 });

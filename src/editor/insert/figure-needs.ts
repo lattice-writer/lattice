@@ -7,7 +7,7 @@
  * longer builds. The entry says what it needs in its leading comment lines,
  * and the packages its code plainly uses are added to that.
  */
-import { isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions } from "./editable-figure";
+import { isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions, preambleLinesToAdd } from "./editable-figure";
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the comment lines a drawing program writes into the entry file, part of the format
 const HEADER = "% editable-figure ";
@@ -52,22 +52,6 @@ export function figureNeedsOf(entryText: string): FigureNeeds | null {
   return { packages: [...packages], preamble };
 }
 
-const DEFINER = String.raw`\\(?:providecommand|newcommand|renewcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|RenewDocumentCommand|DeclareDocumentCommand|def)\*?\s*\{?`;
-const DEFINED = new RegExp(`${DEFINER}(\\\\[A-Za-z@]+)`, "g");
-const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-
-/**
- * Whether `text` has the block already: every command it defines (by any
- * definer, so an older version of the same block counts), or, for a block
- * that defines nothing, each of its lines as written.
- */
-function hasBlock(text: string, block: readonly string[]): boolean {
-  const commands = [...block.join("\n").matchAll(DEFINED)].map((match) => match[1]);
-  if (!commands.length) return block.every((line) => !line.trim() || text.includes(line.trim()));
-  const code = blankComments(text);
-  return commands.every((command) => new RegExp(`${DEFINER}${escaped(command)}(?![A-Za-z@])`).test(code));
-}
-
 /** The entry's folder, as `\graphicspath` lists it: `figures/`, or empty for the project root. */
 const folderOf = (entryPath: string) => entryPath.slice(0, entryPath.lastIndexOf("/") + 1);
 
@@ -76,7 +60,7 @@ export type PreambleCompletion = {
   text: string | null;
   /** The lines added. */
   added: string[];
-  /** Preamble lines it lacks that do more than define, so are not added unasked: an entry may come from anyone. */
+  /** The preamble lines it lacks, when any of them does more than define, so are not added unasked: an entry may come from anyone. */
   withheld: string[];
   /**
    * The entry's folder, when the `\graphicspath` a preamble file sets does not
@@ -102,7 +86,8 @@ export function completePreamble(rootText: string, known: string, entryPath: str
   const folder = folderOf(entryPath);
   const insertions = missingPreambleInsertions(rootText, needs.packages, folder, known);
   const unlisted = folder && !setsGraphicsPath(rootText) && knownGraphicsPath(known, folder) === "unlisted" ? folder : null;
-  const block = needs.preamble.length && !hasBlock(`${rootText}\n${known}`, needs.preamble) ? needs.preamble : [];
+  // The packages are added above, so preamble lines that load them are not repeated.
+  const block = preambleLinesToAdd(rootText, known, { preamble: needs.preamble, packages: folder ? ["graphicx", ...needs.packages] : needs.packages });
   const safe = block.length > 0 && isDefinitionsOnly(block);
   const begin = rootText.search(/^[^%\n]*\\begin\s*\{document\}/m);
   if (safe && begin >= 0) insertions.push({ from: begin, insert: `${block.join("\n")}\n` });

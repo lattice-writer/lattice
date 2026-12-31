@@ -72,6 +72,12 @@ async function knownText(rootPath: string, rootText: string, read: Read): Promis
  */
 let pending: Promise<unknown> = Promise.resolve();
 
+/**
+ * The lines last shown for each root and entry. A drawing is saved many times,
+ * and a dismissed notice must not come back until what it shows changes.
+ */
+const shown = new Map<string, string>();
+
 /** Adds to each root document that includes `entryPath` what the entry now needs and it lacks. */
 export function completeFigureNeeds(entryPath: string, entryText: string, projectRoot: string, rootDocuments: readonly string[]): Promise<void> {
   const run = pending.then(() => complete(entryPath, entryText, projectRoot, rootDocuments));
@@ -101,12 +107,15 @@ async function complete(entryPath: string, entryText: string, projectRoot: strin
         timeoutMs: 0,
       });
     }
-    if (withheld.length) {
+    const place = [projectRoot, rootPath, entryPath].join("\n");
+    const lines = withheld.join("\n");
+    if (lines && shown.get(place) !== lines) {
       notifyInfo(i18n._(msg`Figures`), i18n._(msg`${entryPath} asks for lines in the preamble of ${rootPath}`), {
-        detail: i18n._(msg`They do more than define commands, so Lattice does not add them. Add them yourself if you trust the figure:`) + "\n\n" + withheld.join("\n"),
-        dedupeKey: `figure-needs:${entryPath}`,
+        detail: i18n._(msg`They do more than define commands, so Lattice does not add them. Add them yourself if you trust the figure:`) + "\n\n" + lines,
+        dedupeKey: `figure-needs:${rootPath}:${entryPath}`,
         timeoutMs: 0,
       });
     }
+    shown.set(place, lines);
   }
 }
