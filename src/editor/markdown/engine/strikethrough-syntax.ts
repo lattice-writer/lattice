@@ -19,7 +19,7 @@ declare module "mdast-util-to-markdown" {
 type Side = "space" | "punctuation" | "letter";
 
 /** CommonMark's three classes of character beside a delimiter run. */
-function side(character: string): Side {
+export function side(character: string): Side {
   if (/^\s$/u.test(character)) return "space";
   // Half of a surrogate pair is all that is known of the character before or
   // after the run; counted as punctuation it is never encoded, which would
@@ -38,7 +38,7 @@ function edge(outer: string, inner: string) {
 }
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a Markdown character reference
-const reference = (character: string) => `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
+export const reference = (character: string) => `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
 
 /** Whether the run `node` shows the text beside it something other than a letter at that edge. */
 function strikesPunctuation(node: Nodes | undefined, end: "first" | "last"): boolean {

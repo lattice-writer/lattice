@@ -17,7 +17,8 @@ import { autolinkLiteralSpans } from "./autolink-literal";
 import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
 import { UPPERCASE_CHECK, writeListItem } from "./list-item-syntax";
-import { besideStrikethrough, writeStrikethrough } from "./strikethrough-syntax";
+import { besideDelimiters, prepareSafeTree } from "./delimiter-runs";
+import { writeStrikethrough } from "./strikethrough-syntax";
 
 export { UPPERCASE_CHECK };
 
@@ -261,7 +262,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       const pieces = styleOf(node)?.pieces;
       const written = !literal ? safeText((node as Text).value, state, info)
         : pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
-      return besideStrikethrough(written, node as Text, parent);
+      return besideDelimiters(written, node as Text, parent);
     },
     emphasis: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "emphasis", styleOf(node)?.marker as Options["emphasis"], () => stock.emphasis!(node, parent, state, info),
@@ -576,12 +577,6 @@ function processorFor(mode: SerializeMode): Serializer {
 
 /** Serialize block-level mdast, without the final newline remark-stringify appends. */
 export function stringifyMarkdownTree(tree: Root, mode: SerializeMode): string {
-  if (mode === "safe") asHtml(tree);
+  if (mode === "safe") prepareSafeTree(tree);
   return processorFor(mode).stringify(tree).replace(/\n$/, "");
-}
-
-/** In safe mode verbatim inline source is written as `html`, with the serializer's own line-start guard. */
-function asHtml(node: { type: string; children?: unknown[] }) {
-  if (node.type === "latticeRaw") node.type = "html";
-  for (const child of (node.children ?? []) as (typeof node)[]) asHtml(child);
 }

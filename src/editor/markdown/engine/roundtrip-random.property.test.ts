@@ -14,7 +14,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
-import { applyEdit, emphasisRunsCollide, edit, FORMATS, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
+import { applyEdit, edit, FORMATS, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
 const RUNS = Number(process.env.LATTICE_ROUNDTRIP_RUNS ?? 0);
@@ -100,8 +100,8 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
 function check(file: string, change: Edit) {
   const { doc, baseline } = open(file);
   const edited = applyEdit(doc, change);
-  // A case with no edit to make, or one in the known gap, is not one of the runs.
-  fc.pre(edited !== null && !edited.doc.eq(doc) && !emphasisRunsCollide(edited.doc));
+  // A case with no edit to make is not one of the runs.
+  fc.pre(edited !== null && !edited.doc.eq(doc));
   edited.doc.check();
   const saved = serializeMarkdown(edited.doc, baseline).text;
   const context = `\nfile:  ${JSON.stringify(file)}\nsaved: ${JSON.stringify(saved)}\n`;
@@ -139,7 +139,6 @@ function checkFormats(runs: { text: string; formats: readonly string[] }[]) {
     schema.text(text, formats.map((name) => schema.marks[name]!.create()))
   ))));
   const { doc, baseline } = open("x\n");
-  fc.pre(!emphasisRunsCollide(doc.copy(Fragment.from(paragraph))));
   const saved = serializeMarkdown(doc.copy(Fragment.from(paragraph)), baseline).text;
   const reopened = open(saved).doc;
   expect(reopened.childCount, saved).toBe(1);
@@ -151,7 +150,7 @@ describe("saving and reopening random documents", () => {
     fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 2000 });
   }, RUNS ? 3_600_000 : 90_000);
 
-  it("keeps bold, italic and strikethrough beside any punctuation", () => {
+  it("keeps bold, italic and strikethrough beside any punctuation and each other", () => {
     fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
   }, RUNS ? 3_600_000 : 60_000);
 });
@@ -175,6 +174,23 @@ describe("cases the random documents found", () => {
     const saved = serializeMarkdown(edited, baseline).text;
     expect(saved).toBe(written);
     expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+    expect(formatted(open(saved).doc.child(0))).toEqual(formatted(edited.child(0)));
+  });
+
+  const marked = (text: string, ...formats: string[]) => schema.text(text, formats.map((name) => schema.marks[name]!.create()));
+
+  it.each([
+    ["italic with punctuation before bold", [marked("x"), marked("7", "italic"), marked("…", "bold"), marked("y")], "&#x78;_7_**…**&#x79;\n"],
+    ["a bold space beside italic", [marked("a", "italic"), marked(" ", "bold"), marked("b")], "_a_**&#x20;**&#x62;\n"],
+    ["a bold space alone between formulas", [formula("x"), marked(" ", "bold"), formula("y")], "$x$**&#x20;**$y$\n"],
+    ["bold italic closing in two steps", [marked("「a「", "italic"), marked("。", "bold"), marked("」", "bold", "italic")], "_「a「_**。_」_**\n"],
+    ["a letter between two italic runs inside bold", [marked("，", "bold", "italic"), marked("Z", "bold"), marked("…", "bold", "italic")], "**_，_&#x5A;_…_**\n"],
+    ["a backslash before the referenced letter", [marked("a\\x"), marked("…", "italic"), marked("c", "bold")], "a\\\\&#x78;_…_**c**\n"],
+  ])("keeps bold and italic: %s", (_name, content, written) => {
+    const { doc, baseline } = open("x\n");
+    const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(saved).toBe(written);
     expect(formatted(open(saved).doc.child(0))).toEqual(formatted(edited.child(0)));
   });
 

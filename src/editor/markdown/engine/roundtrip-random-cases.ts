@@ -183,22 +183,3 @@ export function applyEdit(doc: PmNode, { kind, at, pick }: Edit): Edited | null 
   const marks = node.type.spec.code ? [] : doc.resolve(start + offset).marks();
   return replace(start + offset, start + offset, Fragment.from(doc.type.schema.text(text, marks)));
 }
-
-/**
- * Bold and italic that change between two neighbouring runs, both formatted
- * (`**a**` against `*b*`), write a run of asterisks that can read back as
- * literal text. A known gap, left out of both properties.
- */
-export function emphasisRunsCollide(doc: PmNode): boolean {
-  const emphasis = (node: PmNode) => node.marks.map((mark) => mark.type.name).filter((name) => name === "bold" || name === "italic").sort().join();
-  let found = false;
-  doc.descendants((node) => {
-    node.forEach((child, _offset, index) => {
-      const here = emphasis(child);
-      const before = index ? emphasis(node.child(index - 1)) : "";
-      found ||= Boolean(here && before && here !== before);
-    });
-    return !found;
-  });
-  return found;
-}
