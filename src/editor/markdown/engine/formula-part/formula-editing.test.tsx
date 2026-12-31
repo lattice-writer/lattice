@@ -119,6 +119,18 @@ describe("a selected piece of a formula", () => {
     expect(tex()).toBe("L = 1.65 + 117.8\\,C^{.0966}");
   });
 
+  it("is still all that Backspace removes after moving the row into a checklist", async () => {
+    const { surface, select, press, changes } = await open({
+      text: "- a\n  - solve $x+y$\n- b\n  - [ ] next",
+      listFolds: { folds: [], onChange: vi.fn() },
+    });
+    select("x", "x");
+    act(() => void fireEvent.keyDown(surface(), { key: "ArrowDown", ctrlKey: true, shiftKey: true }));
+    await waitFor(() => expect(changes.at(-1)).toBe("- a\n- b\n  - solve $x+y$\n  - [ ] next"));
+    press("Backspace");
+    await waitFor(() => expect(changes.at(-1)).toBe("- a\n- b\n  - solve $+y$\n  - [ ] next"));
+  });
+
   it("is all that a cut removes", async () => {
     const { tex, select, clipboard } = await open();
     select("+", "8", 0);

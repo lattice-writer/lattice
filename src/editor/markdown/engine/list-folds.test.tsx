@@ -3,8 +3,10 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
+import { selectedBlocks } from "./block-selection";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import type { ListFold, ListFolds } from "./list-folds";
+import { openMarkdown, semanticKey } from "./markdown-document";
 import { joinIntoPrevious } from "./outline-keys";
 
 // Rules: the captain's "我希望列表可以收起来和展开, 我希望用类似思维导图式的写列表是丝滑且让人享受的"
@@ -49,6 +51,7 @@ function caret(editor: Editor, pos: number) {
   });
 }
 const key = (name: string, extra: Record<string, unknown> = {}) => act(() => { fireEvent.keyDown(surface(), { key: name, ...extra }); });
+const move = (arrow: string) => key(arrow, { ctrlKey: true, shiftKey: true });
 // A bullet press is a click only once the pointer is released where it went down (it drags the item otherwise).
 const press = (element: Element) => {
   fireEvent.mouseDown(element);
@@ -58,6 +61,13 @@ const item = (text: string) => Array.from(surface().querySelectorAll("li")).find
 const markdownOf = (onChange: ReturnType<typeof vi.fn>) => String(onChange.mock.lastCall?.[0]);
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 700)); });
 const DOC = "- a\n  - a1\n  - a2\n  - a3\n- b\n  - b1\n- c\n";
+
+async function expectWritten(editor: Editor, onChange: ReturnType<typeof vi.fn>, markdown: string) {
+  await waitFor(() => expect(markdownOf(onChange)).toBe(markdown));
+  const reopened = openMarkdown(markdownOf(onChange), editor.schema);
+  if ("unavailable" in reopened) throw new Error(reopened.unavailable);
+  expect(semanticKey(reopened.doc.children)).toBe(semanticKey(editor.state.doc.children));
+}
 
 afterEach(() => cleanup());
 
@@ -367,6 +377,116 @@ describe("list folds", () => {
     key("ArrowDown", { ctrlKey: true, shiftKey: true });
     await settle();
     expect(markdownOf(onChange)).toBe("- a\n  - a1\n  - a2\n- b\n  - a3\n  - b1\n- c\n");
+  });
+
+  it("move a plain child into a checklist and leave a checklist behind", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - [X] done\n  - note\n- b\n  - [ ] next\n");
+    caret(editor, textEnd(editor, "note"));
+    move("ArrowDown");
+    await expectWritten(editor, onChange, "- a\n  - [X] done\n- b\n  - note\n  - [ ] next\n");
+    const list = editor.state.doc.firstChild!;
+    expect(list.child(0).lastChild!.type.name).toBe("taskList");
+    expect(list.child(1).lastChild!.type.name).toBe("bulletList");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "note"));
+  });
+
+  it.each([
+    ["- [ ] t", "-", "- [ ] new"],
+    ["- [ ] t", "- note", "- [ ] new"],
+    ["- [ ] t", "- [X] note", "- [ ] new"],
+    ["1) [X] t", "- note", "2) new"],
+  ])("continue %s on Enter after moving %s up and removing it with Backspace", async (first, moved, next) => {
+    const { editor, onChange } = renderEditor(`- [ ] a\n  ${first}\n- [ ] b\n\n  ${moved}`);
+    caret(editor, moved === "-" ? emptyItemText(editor) : textEnd(editor, "note"));
+    move("ArrowUp");
+    expect(editor.state.doc.firstChild!.firstChild!.lastChild!.childCount).toBe(2);
+    if (moved !== "-") {
+      expect(editor.state.selection.head).toBe(textEnd(editor, "note"));
+      act(() => { editor.commands.setTextSelection({ from: textStart(editor, "note"), to: editor.state.selection.head }); });
+      key("Backspace");
+    }
+    expect(editor.state.selection.$head.parent.content.size).toBe(0);
+    key("Backspace");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "t"));
+    expect(editor.state.selection.$head.node(-2).childCount).toBe(1);
+    key("Enter");
+    act(() => { editor.view.dispatch(editor.state.tr.insertText("new")); });
+    expect(editor.state.selection.head).toBe(textEnd(editor, "new"));
+    await expectWritten(editor, onChange, `- [ ] a\n  ${first}\n  ${next}\n- [ ] b`);
+  });
+
+  it.each([
+    [1, "Backspace", "b", 0, "t\n- [ ] b\n  - more"],
+    [2, "Delete", "t", 1, "t\n- [ ] b"],
+    [0, "Backspace", "note", 0, "t\n\n    note\n- [ ] b\n  - more"],
+    [0, "Delete", "tnote", 1, "tnote\n- [ ] b\n  - more"],
+    [0, "Tab", "note", 0, "t\n    - note\n- [ ] b\n  - more"],
+    [0, "Shift-Tab", "note", 0, "t\n- note\n- [ ] b\n  - more"],
+  ] as const)("refit a checklist after moving with %i blocks selected and pressing %s", async (blocks, op, line, offset, rest) => {
+    const { editor, onChange } = renderEditor("- [ ] a\n  - [ ] t\n- [ ] b\n  - note\n  - more");
+    caret(editor, textStart(editor, "note"));
+    if (blocks) key("Escape");
+    if (blocks === 2) key("ArrowDown", { shiftKey: true });
+    move("ArrowUp");
+    if (!blocks && op === "Delete") caret(editor, textEnd(editor, "t"));
+    if (op === "Shift-Tab") key("Tab", { shiftKey: true });
+    else key(op);
+    expect(editor.state.selection.head).toBe(textStart(editor, line) + offset);
+    await expectWritten(editor, onChange, `- [ ] a\n  - [ ] ${rest}`);
+  });
+
+  it("move a selection under the previous parent's tasks with its children still attached", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - [x] done\n- b\n  - note\n    - child\n  - [ ] next\n");
+    caret(editor, textStart(editor, "note"));
+    key(".", { ctrlKey: true, keyCode: 190 });
+    key("Escape");
+    key("ArrowDown", { shiftKey: true });
+    move("ArrowUp");
+    await expectWritten(editor, onChange, "- a\n  - [x] done\n  - note\n    - child\n  - [ ] next\n- b\n");
+    expect(item("note").getAttribute("data-lx-fold")).toBe("folded");
+    expect(selectedBlocks(editor.state.selection)?.map(({ node }) => node.firstChild!.textContent)).toEqual(["note", "next"]);
+  });
+
+  it.each([["*", "taskList"], ["1)", "orderedList"]])("keep %s when a checked child starts a new list", async (marker, type) => {
+    const { editor, onChange } = renderEditor(`- a\n  ${marker} note\n  ${marker} [X] done\n- b\n`);
+    caret(editor, textEnd(editor, "done"));
+    move("ArrowDown");
+    await expectWritten(editor, onChange, `- a\n  ${marker} note\n- b\n  ${marker} [X] done\n`);
+    expect(editor.state.doc.firstChild!.child(1).lastChild!.type.name).toBe(type);
+  });
+
+  it.each(["ArrowDown", "ArrowUp"])("keep a task's plain child nested on Backspace just after a move with %s", async (arrow) => {
+    const down = arrow === "ArrowDown";
+    const task = "  - [X] task\n    - child\n";
+    const kept = "- a\n  - keep\n";
+    const { editor, onChange } = renderEditor(down ? `${kept}${task}- b\n` : `- b\n- a\n${task}  - keep\n`);
+    caret(editor, textStart(editor, "task"));
+    move(arrow);
+    expect(editor.state.selection.head).toBe(textStart(editor, "task"));
+    expect(editor.state.doc.firstChild!.child(down ? 1 : 0).lastChild!.type.name).toBe("taskList");
+    key("Backspace");
+    expect(editor.state.doc.firstChild!.childCount).toBe(2);
+    act(() => { editor.view.dispatch(editor.state.tr.insertText("!")); });
+    const joined = "- b!task\n  - child\n";
+    await expectWritten(editor, onChange, down ? kept + joined : joined + kept);
+  });
+
+  it("make a checklist when a join leaves only the moved item's boxed children", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - note\n    - [X] done\n- b\n");
+    caret(editor, textStart(editor, "note"));
+    move("ArrowDown");
+    key("Backspace");
+    expect(editor.state.doc.firstChild!.child(1).lastChild!.type.name).toBe("taskList");
+    await expectWritten(editor, onChange, "- a\n- bnote\n  - [X] done\n");
+  });
+
+  it("join plain children into a folded checklist without lifting them out of it", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - [ ] one\n- b\n  - two\n", [{ text: "a", ancestors: ROOT, n: 0 }]);
+    caret(editor, textStart(editor, "b"));
+    key("Backspace");
+    expect(editor.state.doc.firstChild!.childCount).toBe(1);
+    await expectWritten(editor, onChange, "- ab\n  - [ ] one\n  - two\n");
+    expect(item("ab").getAttribute("data-lx-fold")).toBe("folded");
   });
 
   it("carry a fold with an item that moves", async () => {

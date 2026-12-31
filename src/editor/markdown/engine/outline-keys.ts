@@ -4,11 +4,14 @@
  * item, Backspace at the start of a parent, and Backspace in an empty item.
  */
 import type { Editor } from "@tiptap/core";
-import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
-import { TextSelection, type EditorState } from "@tiptap/pm/state";
-import { childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, keptFolds, listFoldsKey } from "./list-fold-model";
+import { Fragment, type Node as PmNode, type NodeType, type ResolvedPos } from "@tiptap/pm/model";
+import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { CANONICAL } from "./canonical-meta";
+import {
+  childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, keptFolds, listFoldsActive, listFoldsKey, textOnly,
+} from "./list-fold-model";
 import { itemAfter } from "./list-item-styles";
-
+import { fit, widen } from "./list-relocate";
 
 function emptyItem(type: NodeType): PmNode | null {
   return type.createAndFill();
@@ -153,13 +156,11 @@ export function joinItemBackward(editor: Editor, wanted: (item: PmNode) => boole
   const list = $from.node(listDepth);
   const index = $from.index(listDepth);
   let target: { node: PmNode; pos: number } | null = null;
-  let viaParent = false;
   if (index > 0) {
     const sibling = list.child(index - 1);
     target = lastVisible(sibling, $from.start(listDepth) + childOffset(list, index - 1), folded);
   } else if (listDepth > 1 && isItem($from.node(listDepth - 1))) {
     target = { node: $from.node(listDepth - 1), pos: $from.before(listDepth - 1) };
-    viaParent = true;
   }
   const first = target?.node.firstChild;
   if (!target || !first?.isTextblock) return true;
@@ -173,35 +174,35 @@ export function joinItemBackward(editor: Editor, wanted: (item: PmNode) => boole
     (isList(child) ? lists : continuation).push(child);
   });
   const itemEnd = itemPos + item.nodeSize;
-  const parentIsTarget = viaParent;
+  const listPos = $from.before(listDepth);
+  const children = Fragment.fromArray(lists.flatMap((nested) => nested.children));
+  // Joining the parent promotes the item's children in its place. Plain children cannot go into a task-only list.
+  const promoted = index === 0 ? children : Fragment.empty;
   const transaction = state.tr;
   // Edits run from the end of the text backwards, so each position stays valid as written.
-  if (parentIsTarget) {
-    const children = lists.flatMap((nested) => {
-      const items: PmNode[] = [];
-      nested.forEach((child) => items.push(child));
-      return items;
-    });
-    if (children.length) transaction.replaceWith(itemPos, itemEnd, children);
-    else if (list.childCount === 1) transaction.delete($from.before(listDepth), $from.after(listDepth));
-    else transaction.delete(itemPos, itemEnd);
-    if (continuation.length) transaction.insert($from.before(listDepth), continuation);
+  if (!promoted.size && list.childCount === 1) {
+    transaction.delete(listPos, $from.after(listDepth));
   } else {
-    transaction.delete(itemPos, itemEnd);
-    let nestedLists: { pos: number; node: PmNode }[] = [];
-    target.node.forEach((child, offset) => {
-      if (isList(child)) nestedLists = [...nestedLists, { pos: target!.pos + 1 + offset, node: child }];
-    });
-    const children = lists.flatMap((nested) => {
-      const items: PmNode[] = [];
-      nested.forEach((child) => items.push(child));
-      return items;
-    });
-    const lastList = nestedLists[nestedLists.length - 1];
-    if (children.length && lastList) transaction.insert(lastList.pos + lastList.node.nodeSize - 1, children);
-    else if (lists.length) transaction.insert(target.pos + target.node.nodeSize - 1, lists);
-    if (continuation.length) transaction.insert(nestedLists[0]?.pos ?? target.pos + target.node.nodeSize - 1, continuation);
+    if (promoted.size) widen(transaction, listPos, promoted);
+    transaction.replaceWith(itemPos, itemEnd, promoted);
+    fit(transaction, listPos);
   }
+  let continuationPos = listPos;
+  if (index > 0) {
+    const { node, pos } = target;
+    const end = pos + node.nodeSize - 1;
+    const nestedLists: { pos: number; node: PmNode }[] = [];
+    node.forEach((child, offset) => {
+      if (isList(child)) nestedLists.push({ pos: pos + 1 + offset, node: child });
+    });
+    const lastList = nestedLists.at(-1);
+    if (children.size && lastList) {
+      widen(transaction, lastList.pos, children);
+      transaction.insert(lastList.pos + lastList.node.nodeSize - 1, children);
+    } else if (lists.length) transaction.insert(end, lists);
+    continuationPos = nestedLists[0]?.pos ?? end;
+  }
+  if (continuation.length) transaction.insert(continuationPos, continuation);
   if (own.content.size) transaction.insert(textEnd, own.content);
   transaction.setSelection(TextSelection.create(transaction.doc, textEnd));
   editor.view.dispatch(transaction.scrollIntoView());
@@ -243,7 +244,45 @@ export function removeEmptyItem(editor: Editor): boolean {
   const end = lineEndBefore(state.doc, from, new Set(foldedItems(state)));
   if (end === null) return false;
   const transaction = state.tr.delete(from, to);
+  if (!alone) fit(transaction, $from.before(listDepth));
   transaction.setSelection(TextSelection.create(transaction.doc, end));
   editor.view.dispatch(transaction.scrollIntoView());
   return true;
+}
+
+/**
+ * Other keymaps and a paste can remove the last plain item even when the document grows. Delete at the
+ * end of a nested item can take a sibling of its parent, so check the lists around the old selection.
+ */
+export function refitAfterRemoval(transactions: readonly Transaction[], before: EditorState, state: EditorState): Transaction | null {
+  if (before.doc === state.doc || !listFoldsActive(state) || transactions.some((tr) => tr.getMeta(CANONICAL)) || transactions.every(textOnly)) return null;
+  const positions = new Set<number>();
+  // A lift can replace both ends of the list wrapper. Follow the first and last items from just inside it;
+  // a split can leave a list on each side, and a deleted item must not nominate its neighbour.
+  const follow = (list: PmNode, pos: number, side: 1 | -1) => {
+    for (const { mapping } of transactions) {
+      const mapped = mapping.mapResult(pos, side);
+      if (mapped.deleted) return;
+      pos = mapped.pos;
+    }
+    const $edge = state.doc.resolve(pos);
+    if ($edge.parent.type !== list.type || $edge.parent.childCount >= list.childCount) return;
+    if (list.children.some((item) => item.type.name === "listItem")) positions.add($edge.before());
+  };
+  const visit = ($pos: ResolvedPos, stop: number) => {
+    for (let depth = $pos.depth; depth > stop; depth -= 1) {
+      const list = $pos.node(depth);
+      if (list.type.name !== "bulletList" || list.childCount < 2) continue;
+      follow(list, $pos.start(depth), 1);
+      follow(list, $pos.end(depth), -1);
+    }
+  };
+  const { $from, $to } = before.selection;
+  visit($from, 0);
+  visit($to, $from.sharedDepth($to.pos));
+  if (!positions.size) return null;
+  const transaction = state.tr;
+  for (const pos of positions) fit(transaction, pos);
+  // setNodeMarkup clears the marks a deletion kept for the next typed character.
+  return transaction.docChanged ? transaction.setStoredMarks(state.storedMarks) : null;
 }

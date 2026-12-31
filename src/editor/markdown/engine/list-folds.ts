@@ -53,10 +53,10 @@ import {
   type ListFold, type ListFolds,
 } from "./list-fold-model";
 import { beginItemDrag } from "./chrome/item-drag";
-import { enterAboveItemBlocks, enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, removeEmptyItem } from "./outline-keys";
+import { enterAboveItemBlocks, enterAtParentEnd, enterInEmptyItem, joinIntoPrevious, refitAfterRemoval, removeEmptyItem } from "./outline-keys";
 import { drawsMarker } from "./task-markers";
 
-export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
+export { listFoldsActive, type ListFold, type ListFolds };
 
 /** Expanding takes the design system's moderate tier, collapsing its exit duration: the eye follows what appears. */
 function motion(direction: "in" | "out"): { duration: number; easing: string } {
@@ -552,6 +552,6 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
           },
         };
       },
-    })];
+    }), new Plugin({ appendTransaction: refitAfterRemoval })];
   },
 });

@@ -12,20 +12,19 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { BlockSelection, selectBlocks } from "./block-selection";
-import { listFoldsKey, type FoldMeta } from "./list-folds";
+import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { BlockSelection } from "./block-selection";
+import { childOffset, isItem, isList } from "./list-fold-model";
+import { finishMove, relocateItems, type Destination } from "./list-relocate";
 
 type Dispatch = ((transaction: Transaction) => void) | undefined;
-
-const LIST_ITEMS = new Set(["listItem", "taskItem"]);
 
 /** The run of siblings to move: list items the selection touches, or the top-level block around it. */
 type Group = { parent: PmNode; parentStart: number; first: number; last: number; depth: number };
 
 function listItemDepth($position: ResolvedPos): number {
   for (let depth = $position.depth; depth > 0; depth -= 1) {
-    if (LIST_ITEMS.has($position.node(depth).type.name)) return depth;
+    if (isItem($position.node(depth))) return depth;
   }
   return -1;
 }
@@ -56,12 +55,6 @@ export function selectedGroup(state: EditorState): Group | null {
   return { parent: state.doc, parentStart: 0, first: index, last: index, depth: 0 };
 }
 
-const offsetOf = (parent: PmNode, index: number) => {
-  let offset = 0;
-  for (let child = 0; child < index; child += 1) offset += parent.child(child).nodeSize;
-  return offset;
-};
-
 /**
  * Move children `first`…`last` of the parent at `parentStart` so they sit
  * before child `target` (or at the end when `target` is the child count),
@@ -70,36 +63,14 @@ const offsetOf = (parent: PmNode, index: number) => {
 function moveChildren(state: EditorState, group: Group, target: number): Transaction | null {
   const { parent, parentStart, first, last } = group;
   if (target >= first && target <= last + 1) return null;
-  const from = parentStart + offsetOf(parent, first);
-  const to = parentStart + offsetOf(parent, last + 1);
+  const from = parentStart + childOffset(parent, first);
+  const to = parentStart + childOffset(parent, last + 1);
   const moved = parent.slice(from - parentStart, to - parentStart).content;
   const transaction = state.tr.delete(from, to);
-  const insertAt = target > last ? parentStart + offsetOf(parent, target) - (to - from) : parentStart + offsetOf(parent, target);
+  const insertAt = parentStart + childOffset(parent, target) - (target > last ? to - from : 0);
   transaction.insert(insertAt, moved);
-  // A moved item keeps its fold (list-folds.ts).
-  transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt } } satisfies FoldMeta);
-  const selection = state.selection;
-  if (selection instanceof BlockSelection) {
-    transaction.setSelection(movedBlocks(transaction, selection, from, insertAt));
-  } else if (selection instanceof NodeSelection) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, insertAt + (selection.from - from)));
-  } else {
-    const shift = insertAt - from;
-    const inside = (position: number) => position >= from && position <= to;
-    const anchor = inside(selection.anchor) ? selection.anchor + shift : transaction.mapping.map(selection.anchor);
-    const head = inside(selection.head) ? selection.head + shift : transaction.mapping.map(selection.head);
-    transaction.setSelection(TextSelection.create(transaction.doc, anchor, head));
-  }
-  return transaction.scrollIntoView();
+  return finishMove(transaction, state.selection, { from, to, insertAt });
 }
-
-/** The blocks a block selection held, selected again where the run starting at `from` now starts, at `start`. */
-function movedBlocks(transaction: Transaction, selection: BlockSelection, from: number, start: number): Selection {
-  const at = start + (selection.from - from);
-  return selectBlocks(transaction.doc, at, at + (selection.to - selection.from)) ?? Selection.near(transaction.doc.resolve(at));
-}
-
-const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 
 /**
  * Past the edge of a nested list, the items move to the same depth in the
@@ -108,50 +79,22 @@ const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
  * of its next sibling. A parent with no neighbour, or a top-level list, moves
  * nothing, so an item never leaves its top-level list (R-BLK-19).
  */
-function moveToNeighbouringParent(state: EditorState, dispatch: Dispatch, group: Group, direction: -1 | 1): boolean {
+function moveToNeighbouringParent(state: EditorState, group: Group, direction: -1 | 1): Transaction | null {
   const { $from } = state.selection;
   const { parent: list, parentStart, first, last, depth } = group;
-  if (!LISTS.has(list.type.name) || depth < 2 || !LIST_ITEMS.has($from.node(depth - 1).type.name)) return false;
-  if (direction < 0 ? first !== 0 : last !== list.childCount - 1) return false;
+  if (!isList(list) || depth < 2 || !isItem($from.node(depth - 1))) return null;
   const outer = $from.node(depth - 2);
   const neighbourIndex = $from.index(depth - 2) + direction;
-  if (neighbourIndex < 0 || neighbourIndex >= outer.childCount) return false;
-  const neighbour = outer.child(neighbourIndex);
-  if (!LIST_ITEMS.has(neighbour.type.name)) return false;
-  const neighbourPos = $from.start(depth - 2) + offsetOf(outer, neighbourIndex);
-  let nested: { pos: number; node: PmNode } | null = null;
+  const neighbour = outer.maybeChild(neighbourIndex);
+  if (!neighbour || !isItem(neighbour)) return null;
+  const neighbourPos = $from.start(depth - 2) + childOffset(outer, neighbourIndex);
+  let destination: Destination = { kind: "under", itemPos: neighbourPos, keepListStyle: true };
   neighbour.forEach((child, offset) => {
-    if (!LISTS.has(child.type.name)) return;
-    if (direction > 0 ? !nested : true) nested = { pos: neighbourPos + 1 + offset, node: child };
+    if (!isList(child) || (direction > 0 && destination.kind === "slot")) return;
+    destination = { kind: "slot", listPos: neighbourPos + 1 + offset, index: direction < 0 ? child.childCount : 0 };
   });
-  const from = parentStart + offsetOf(list, first);
-  const to = parentStart + offsetOf(list, last + 1);
-  const moved = list.slice(from - parentStart, to - parentStart).content;
-  const transaction = state.tr;
-  const whole = first === 0 && last === list.childCount - 1;
-  if (whole) transaction.delete(parentStart - 1, parentStart + list.content.size + 1);
-  else transaction.delete(from, to);
-  const target = nested as { pos: number; node: PmNode } | null;
-  const insertOriginal = target ? (direction < 0 ? target.pos + target.node.nodeSize - 1 : target.pos + 1) : neighbourPos + neighbour.nodeSize - 1;
-  const insertAt = transaction.mapping.map(insertOriginal, direction < 0 ? -1 : 1);
-  const wrapped = !target;
-  transaction.insert(insertAt, wrapped ? list.type.create(list.attrs, moved) : moved);
-  const start = insertAt + (wrapped ? 1 : 0);
-  const shift = start - from;
-  const selection = state.selection;
-  const inside = (position: number) => position >= from && position <= to;
-  if (selection instanceof BlockSelection) {
-    transaction.setSelection(movedBlocks(transaction, selection, from, start));
-  } else if (selection instanceof NodeSelection) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + shift));
-  } else {
-    const anchor = inside(selection.anchor) ? selection.anchor + shift : transaction.mapping.map(selection.anchor);
-    const head = inside(selection.head) ? selection.head + shift : transaction.mapping.map(selection.head);
-    transaction.setSelection(TextSelection.create(transaction.doc, anchor, head));
-  }
-  transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt: start } } satisfies FoldMeta);
-  dispatch?.(transaction.scrollIntoView());
-  return true;
+  // As for a drag, widen a checklist before it takes a plain item and refit the list left behind.
+  return relocateItems(state, { listPos: parentStart - 1, first, last }, destination, false);
 }
 
 /** Move the current block (or the selected list items) one step up or down; `outline` lets list items cross into the neighbouring parent. */
@@ -159,8 +102,8 @@ function moveBlock(state: EditorState, dispatch: Dispatch, direction: -1 | 1, ou
   const group = selectedGroup(state);
   if (!group) return false;
   const target = direction < 0 ? group.first - 1 : group.last + 2;
-  if (target < 0 || target > group.parent.childCount) return outline && moveToNeighbouringParent(state, dispatch, group, direction);
-  const transaction = moveChildren(state, group, target);
+  const atEdge = target < 0 || target > group.parent.childCount;
+  const transaction = atEdge ? outline && moveToNeighbouringParent(state, group, direction) : moveChildren(state, group, target);
   if (!transaction) return false;
   dispatch?.(transaction);
   return true;

@@ -1,6 +1,6 @@
 /**
  * Moving list items to any level of their list tree (R-BLK-19): the drop of a dragged item (chrome/item-drag.ts)
- * and Tab on the first item of a list that follows another list. Where an item can go is a row of the outline
+ * and the outline's moves between parents and lists. Where an item can go is a row of the outline
  * ({@link listRows}) and a nesting depth: after the row before it, as a sibling of that row or of one of its
  * ancestors, or as the row's first child ({@link dropOptions}). {@link relocateItems} then moves the items in one
  * transaction, so a fold on a moved item goes with it (list-folds.ts).
@@ -8,10 +8,11 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Fragment, type Node as PmNode, type NodeType } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { BlockSelection, selectBlocks } from "./block-selection";
+import { NodeSelection, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { StepMap } from "@tiptap/pm/transform";
+import { selectBlocks } from "./block-selection";
 import { emptiedRange } from "./containers";
-import { isItem, isList, listFoldsKey, type FoldMeta } from "./list-fold-model";
+import { childOffset, isItem, isList, listFoldsKey, type FoldMeta, type Moved } from "./list-fold-model";
 
 const boxed = (items: Fragment) => {
   let every = true;
@@ -49,9 +50,7 @@ export function itemsBetween(list: PmNode, first: number, end: number): Fragment
 }
 
 export function childStart(listPos: number, list: PmNode, index: number): number {
-  let pos = listPos + 1;
-  for (let child = 0; child < index; child += 1) pos += list.child(child).nodeSize;
-  return pos;
+  return listPos + 1 + childOffset(list, index);
 }
 
 /** One item of an outline, in document order. */
@@ -88,8 +87,11 @@ export function rootListPositions(doc: PmNode): number[] {
   return roots;
 }
 
-/** Where moved items go: before child `index` of the list at `listPos`, or at the end of the item at `itemPos` as its children, ahead of the children it has unless `end`. */
-export type Destination = { kind: "slot"; listPos: number; index: number } | { kind: "under"; itemPos: number; end?: boolean };
+/** Where moved items go: before child `index`, or under an item, ahead of its children unless `end`.
+ * An outline step that starts a sublist keeps the source list's bullet or numbering. */
+export type Destination =
+  | { kind: "slot"; listPos: number; index: number }
+  | { kind: "under"; itemPos: number; end?: boolean; keepListStyle?: boolean };
 
 /** Adjacent children `first`…`last` of the list at `listPos`. */
 export type MovedItems = { listPos: number; first: number; last: number };
@@ -167,37 +169,35 @@ export function relocateItems(state: EditorState, moved: MovedItems, destination
   if (out) transaction.delete(out.from, out.to);
   else if (!copies) transaction.delete(from, to);
   const at = transaction.mapping.map(insertAt, 1);
-  let target: number;
   if (slot) {
-    target = transaction.mapping.map(slot.listPos, 1);
+    const target = transaction.mapping.map(slot.listPos, 1);
     widen(transaction, target, items);
     transaction.insert(at, items);
+    fit(transaction, target);
   } else {
-    target = at;
-    transaction.insert(at, fittingType(list, items).create(null, items));
+    const attrs = destination.kind === "under" && destination.keepListStyle ? list.attrs : null;
+    transaction.insert(at, fittingType(list, items).create(attrs, items));
   }
-  fit(transaction, target);
   if (!whole && !copies) fit(transaction, transaction.mapping.map(moved.listPos, 1));
   const start = at + (slot ? 0 : 1);
   if (copies) {
     const selection = copies.childCount === 1 ? NodeSelection.create(transaction.doc, start) : selectBlocks(transaction.doc, start, start + copies.size);
     return transaction.setSelection(selection ?? Selection.near(transaction.doc.resolve(start))).scrollIntoView();
   }
-  transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt: start } } satisfies FoldMeta);
-  const { selection } = state;
-  if (selectMoved && moved.first === moved.last) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, start));
-  } else if (selection instanceof BlockSelection) {
-    const base = start + (selection.from - from);
-    transaction.setSelection(selectBlocks(transaction.doc, base, base + (selection.to - selection.from)) ?? Selection.near(transaction.doc.resolve(base)));
-  } else if (selection instanceof NodeSelection) {
-    transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + start - from));
-  } else {
-    const inside = (position: number) => position >= from && position <= to;
-    const shift = start - from;
-    const anchor = inside(selection.anchor) ? selection.anchor + shift : transaction.mapping.map(selection.anchor);
-    const head = inside(selection.head) ? selection.head + shift : transaction.mapping.map(selection.head);
-    transaction.setSelection(TextSelection.create(transaction.doc, anchor, head));
-  }
-  return transaction.scrollIntoView();
+  return finishMove(transaction, state.selection, { from, to, insertAt: start }, selectMoved && moved.first === moved.last);
+}
+
+/** The transaction sees a deletion and an insertion. Positions in the moved
+ * blocks instead shift together, folds included. Let each selection map itself:
+ * rebuilding a partial formula as a text range would delete the whole formula. */
+export function finishMove(tr: Transaction, selection: Selection, moved: Moved, selectItem = false): Transaction {
+  tr.setMeta(listFoldsKey, { moved } satisfies FoldMeta);
+  const { from, to, insertAt } = moved;
+  if (selectItem) return tr.setSelection(NodeSelection.create(tr.doc, insertAt)).scrollIntoView();
+  const shift = StepMap.offset(insertAt - from);
+  const mapping = (pos: number) => pos >= from && pos <= to ? shift : tr.mapping;
+  return tr.setSelection(selection.map(tr.doc, {
+    map: (pos, assoc) => mapping(pos).map(pos, assoc),
+    mapResult: (pos, assoc) => mapping(pos).mapResult(pos, assoc),
+  })).scrollIntoView();
 }
