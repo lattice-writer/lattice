@@ -540,14 +540,18 @@ impl HtmlPreview {
                     }
                 }))
                 .child(
-                    div().w(px(22.)).h_full().child(
-                        Input::new(&self.zoom_input)
-                            .appearance(false)
-                            .px_0()
-                            .py_0()
-                            .h_full()
-                            .text_size(TextRole::Micro.font_size(Default::default(), cx)),
-                    ),
+                    // Two ems: the digits grow with the Chinese micro size.
+                    div()
+                        .w(TextRole::Micro.font_size(Default::default(), cx) * 2.)
+                        .h_full()
+                        .child(
+                            Input::new(&self.zoom_input)
+                                .appearance(false)
+                                .px_0()
+                                .py_0()
+                                .h_full()
+                                .text_size(TextRole::Micro.font_size(Default::default(), cx)),
+                        ),
                 )
                 .child("%")
                 .into_any_element()
