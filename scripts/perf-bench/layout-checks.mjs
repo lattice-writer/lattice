@@ -81,6 +81,22 @@ const pdfViewDrawn = (driver, what) => driver.waitFor(`(() => {
   return shown.length > 0 && shown.every((page) => page.querySelector(".canvasWrapper canvas"));
 })()`, { what });
 
+/**
+ * A wheel step over the compiled preview, returning once the view has moved
+ * and drawn. Chromium scrolls on the compositor and hands the page the delta
+ * in a later frame, not always the next one on a busy runner: read before
+ * then, the pages of the old position pass for drawn, the next step or
+ * assertion runs a step short, and one still in flight lands on top of a
+ * later jump.
+ */
+async function pdfWheel(driver, at, deltaY, { buttons = 0, what }) {
+  const scrollTop = `document.querySelector(${JSON.stringify(PDF_SCROLLER)}).scrollTop`;
+  const top = await driver.evaluate(scrollTop);
+  await driver.mouse("mouseWheel", at.x, at.y, { button: "none", buttons, deltaX: 0, deltaY });
+  await driver.waitFor(`${scrollTop} !== ${top}`, { what: "the wheel's scroll" });
+  await pdfViewDrawn(driver, what);
+}
+
 /** The compiled 400-page preview at 40%, pages 1 to 3 drawn: where their headings are. */
 async function pdfPagesOneToThreeAt40(driver) {
   await driver.waitFor(`document.querySelector(${JSON.stringify(`${COMPILED_PDF} .page[data-page-number="1"] .textLayer span`)})`, {
@@ -309,9 +325,7 @@ export const LAYOUT_CHECKS = [
       // Each step draws pages far below, past PDF.js's ten-page cache: the
       // oldest drawn ones, the selected pages, are evicted on the way.
       for (let step = 0; step < 2; step += 1) {
-        await driver.mouse("mouseWheel", third.right - 2, third.y, { button: "none", buttons: 1, deltaX: 0, deltaY: 14_000 });
-        await driver.nextFrame();
-        await pdfViewDrawn(driver, `the pages under wheel step ${step + 1} drawn`);
+        await pdfWheel(driver, { x: third.right - 2, y: third.y }, 14_000, { buttons: 1, what: `the pages under wheel step ${step + 1} drawn` });
       }
       if (await driver.evaluate(`!!document.querySelector(${JSON.stringify(`${COMPILED_PDF} .page[data-page-number="1"] canvas`)})`)) {
         throw new Error("page 1 is still drawn, so nothing evicted it: scroll further");
@@ -326,9 +340,7 @@ export const LAYOUT_CHECKS = [
 
       // One more step draws a page, so the buffer lets go of the pages it kept
       // for the drag and their text layers are disposed.
-      await driver.mouse("mouseWheel", third.right - 2, third.y, { button: "none", deltaX: 0, deltaY: 14_000 });
-      await driver.nextFrame();
-      await pdfViewDrawn(driver, "the pages under the wheel step after release drawn");
+      await pdfWheel(driver, { x: third.right - 2, y: third.y }, 14_000, { what: "the pages under the wheel step after release drawn" });
       const kept = await driver.evaluate(`document.querySelector(".pdf-copy-field")?.value ?? ""`);
       for (const heading of ["Page 1:", "Page 2:"]) {
         if (!kept.includes(heading)) throw new Error(`a scroll after release left ${kept.length} characters without "${heading}"`);
@@ -380,17 +392,7 @@ export const LAYOUT_CHECKS = [
       await pdfViewDrawn(driver, "the zoomed pages drawn");
 
       const scroller = await driver.waitFor(`window.__benchVisibleRect(${JSON.stringify(PDF_SCROLLER)})`, { what: "the PDF's scroller" });
-      const scrollTop = `document.querySelector(${JSON.stringify(PDF_SCROLLER)}).scrollTop`;
-      for (const deltaY of [14_000, 14_000, 14_000, 14_000]) {
-        const top = await driver.evaluate(scrollTop);
-        await driver.mouse("mouseWheel", scroller.x, scroller.y, { button: "none", deltaX: 0, deltaY });
-        // Chromium scrolls on the compositor and hands the page the delta in
-        // a later frame, not always the next one on a busy runner. One still
-        // in flight at the jump to the top below lands on top of it, a wheel
-        // step down the document.
-        await driver.waitFor(`${scrollTop} !== ${top}`, { what: "the wheel's scroll" });
-        await pdfViewDrawn(driver, "the pages scrolled to drawn");
-      }
+      for (let step = 0; step < 4; step += 1) await pdfWheel(driver, scroller, 14_000, { what: "the pages scrolled to drawn" });
       if (await driver.evaluate(`!!document.querySelector(${JSON.stringify(`${COMPILED_PDF} .page[data-page-number="1"] canvas`)})`)) {
         throw new Error("page 1 is still drawn, so nothing evicted it: scroll further");
       }
