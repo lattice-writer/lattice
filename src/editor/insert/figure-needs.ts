@@ -7,7 +7,7 @@
  * longer builds. The entry says what it needs in its leading comment lines,
  * and the packages its code plainly uses are added to that.
  */
-import { definesAll, isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions } from "./editable-figure";
+import { isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions } from "./editable-figure";
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the comment lines a drawing program writes into the entry file, part of the format
 const HEADER = "% editable-figure ";
@@ -63,7 +63,7 @@ const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
  */
 function hasBlock(text: string, block: readonly string[]): boolean {
   const commands = [...block.join("\n").matchAll(DEFINED)].map((match) => match[1]);
-  if (!commands.length) return definesAll(text, block) && block.every((line) => !line.trim() || text.includes(line.trim()));
+  if (!commands.length) return block.every((line) => !line.trim() || text.includes(line.trim()));
   const code = blankComments(text);
   return commands.every((command) => new RegExp(`${DEFINER}${escaped(command)}(?![A-Za-z@])`).test(code));
 }

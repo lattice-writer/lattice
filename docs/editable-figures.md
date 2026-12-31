@@ -39,7 +39,7 @@ The program copies two kinds of data:
 | `outputs` | The files rendered from it; one of them is `entry`. |
 | `entry` | The file name, among `outputs`, that a document includes. |
 | `packages` | LaTeX packages the entry needs. |
-| `preamble` | Optional. Whole lines the entry needs before `\begin{document}`, added once, unless the document or a file its preamble loads already defines their commands. |
+| `preamble` | Optional. Whole lines the entry needs before `\begin{document}`, added once: a line the document already has is left out (see below). |
 
 Each file is `{"name": "scheme.pdf", "data": "<base64>"}`. A paste is untrusted
 input, since any web page can put this on the clipboard, so a manifest never
@@ -58,6 +58,11 @@ and followed by exactly its own arguments; `\definecolor`, `\newcounter` and
 `\makeatletter`, as TeX reads it. Anything else, a brace group of its own or
 `\DeclareRobustCommand` (which silently replaces a command the document has)
 included, is shown first and added only on a yes.
+Only the lines the document lacks are added and shown.
+A definition of a command, color or counter counts as there once the document
+or a file its preamble loads defines that name; a `\usepackage` line once its
+packages are loaded; any other line, a setting such as `\setchemfig` included,
+only once the preamble or a file it loads holds it as written.
 Cancel cancels the whole paste: the question comes before anything is written,
 so the project and the document stay as they were.
 The entry file is compiled as it is, like any other project file.

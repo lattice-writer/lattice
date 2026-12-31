@@ -192,15 +192,6 @@ export function editableFigureBlockSnippet(figure: Pick<ImportedFigure, "directo
   ].join("\n");
 }
 
-/** The commands a block of preamble lines defines. */
-const definedCommands = (block: readonly string[]) => [...block.join("\n").matchAll(/\\(?:providecommand|newcommand|renewcommand|DeclareRobustCommand)\*?\s*\{?(\\[A-Za-z]+)/g)].map((match) => match[1]);
-
-/** Whether `text` already defines every command the block does, comments aside. */
-export function definesAll(text: string, block: readonly string[]): boolean {
-  const code = blankComments(text);
-  return definedCommands(block).every((command) => new RegExp(`\\\\(?:providecommand|newcommand|DeclareRobustCommand|def)\\*?\\s*\\{?\\${command}(?![A-Za-z])`).test(code));
-}
-
 /**
  * What a block may hold at its top level without being shown first, and the
  * arguments each takes: the command a definer defines (one control word, bare
@@ -274,9 +265,76 @@ export function isDefinitionsOnly(block: readonly string[]): boolean {
   return left === 0;
 }
 
+/** Code lines alone, trimmed: what two copies of a statement share. */
+const codeLines = (text: string) => blankComments(text).split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+
+/**
+ * A block's lines as whole statements, so none is ever added in half: a line
+ * runs on while a brace group is open or the next starts with an argument.
+ * Comments above a statement go with it.
+ */
+function statements(block: readonly string[]): string[] {
+  const found: string[] = [];
+  let lines: string[] = [];
+  let depth = 0;
+  for (const line of block.join("\n").split("\n")) {
+    const code = codeLines(line);
+    const braces = code.replace(/\\[\s\S]/g, "");
+    if (/^[{[]/.test(code) && found.length && !codeLines(lines.join("\n"))) lines.unshift(found.pop() ?? "");
+    depth += braces.split("{").length - braces.split("}").length;
+    lines.push(line);
+    if (code && depth <= 0) {
+      found.push(lines.join("\n"));
+      lines = [];
+      depth = 0;
+    }
+  }
+  // A group that never closes stays one statement, so it is shown whole.
+  return codeLines(lines.join("\n")) ? [...found, lines.join("\n")] : found;
+}
+
+const COMMAND_NAME = /\\(?:providecommand|newcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|def)\*?\s*\{?\s*(\\[A-Za-z@]+)/g;
+
+/** The commands, colors and counters `code` defines. */
+const definedNames = (code: string) => [
+  ...[...code.matchAll(COMMAND_NAME)].map((match) => match[1]),
+  ...[...code.matchAll(/\\(definecolor|newcounter)\s*\{([^{}]*)\}/g)].map((match) => `${match[1]} ${match[2].trim()}`),
+];
+
+const loadedPackages = (code: string) => [...code.matchAll(PACKAGE_LOAD)].flatMap((match) => match[1].split(",").map((name) => name.trim()));
+
+/**
+ * The lines of a figure's preamble block that a document does not have yet.
+ * A definition is there once its name is defined anywhere in the document or
+ * the files its preamble loads (a second `\newcommand` would not compile);
+ * any other statement, a setting say, only once the preamble holds it as
+ * written.
+ */
+export function preambleLinesToAdd(source: string, known: string, figure: Partial<Pick<ImportedFigure, "preamble" | "packages">>): string[] {
+  const begin = source.search(/^[^%\n]*\\begin\s*\{document\}/m);
+  const preamble = `${begin < 0 ? source : source.slice(0, begin)}\n${known}`;
+  const written = `\n${codeLines(preamble)}\n`;
+  const names = new Set(definedNames(blankComments(`${source}\n${known}`)));
+  const packages = new Set([...loadedPackages(blankComments(preamble)), ...(figure.packages ?? [])]);
+  // `\makeatletter` and its kind are needed around missing lines even where the document has them.
+  const isMode = (statement: string) => PREAMBLE_MODE.test(codeLines(statement).slice(1));
+  const missing = statements(figure.preamble ?? []).filter((statement) => {
+    const code = codeLines(statement);
+    if (isMode(statement)) return true;
+    if (written.includes(`\n${code}\n`)) return false;
+    if (/^\\usepackage\s*\{[^{}]*\}$/.test(code)) return !loadedPackages(code).every((name) => packages.has(name));
+    const defines = definedNames(code);
+    // `\DeclareRobustCommand` is no definition to add unasked, but is one to skip when its command exists.
+    const onlyDefines = isDefinitionsOnly(["\\makeatletter", code.replace(/\\DeclareRobustCommand(?![A-Za-z])/g, "\\newcommand")]);
+    return !(onlyDefines && defines.length && defines.every((name) => names.has(name)));
+  });
+  return missing.every(isMode) ? [] : missing.flatMap((statement) => statement.split("\n"));
+}
+
 /** Whether pasting `figure` would add preamble lines that must be shown first. */
-export function preambleNeedsConfirmation(source: string, known: string, figure: Pick<ImportedFigure, "preamble">): boolean {
-  return Boolean(figure.preamble?.length) && !definesAll(`${source}\n${known}`, figure.preamble ?? []) && !isDefinitionsOnly(figure.preamble ?? []);
+export function preambleNeedsConfirmation(source: string, known: string, figure: Partial<Pick<ImportedFigure, "preamble" | "packages">>): boolean {
+  const lines = preambleLinesToAdd(source, known, figure);
+  return lines.length > 0 && !isDefinitionsOnly(lines);
 }
 
 /** Project files a root document's preamble brings in, whose definitions count as its own. */
@@ -307,7 +365,8 @@ export function editableFigureChanges(source: string, selection: { from: number;
     if (!(insertion.from > selection.from && insertion.from < selection.to)) changes.push(insertion);
   }
   const isRoot = /^[^%\n]*\\begin\s*\{document\}/m.test(source);
-  const block = figure.preamble?.length && !definesAll(`${source}\n${known}`, figure.preamble) ? figure.preamble : [];
+  // The figure's own packages are added or named already, so their lines are not repeated.
+  const block = preambleLinesToAdd(source, known, { preamble: figure.preamble, packages: figurePackages(figure.packages, folder) });
   if (isRoot) {
     const begin = source.search(/^[^%\n]*\\begin\s*\{document\}/m);
     if (block.length && !(begin > selection.from && begin < selection.to)) changes.push({ from: begin, insert: `${block.join("\n")}\n` });

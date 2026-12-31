@@ -1,10 +1,11 @@
 import { nextSnippetField, snippet } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   editableFigureBlockSnippet, editableFigureChanges, editableFigureFromHtml, editableFigureInclude, figureSourcePath, includedTexPaths,
-  insideFigureHolder, isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions, pastesFigureBlock, preambleFiles, preambleNeedsConfirmation, type ImportedFigure,
+  insideFigureHolder, isDefinitionsOnly, knownGraphicsPath, missingPreambleInsertions, pastesFigureBlock, preambleFiles, preambleLinesToAdd, preambleNeedsConfirmation, type ImportedFigure,
 } from "./editable-figure";
 
 const manifest = {
@@ -224,6 +225,95 @@ describe("definitions a figure needs in the preamble", () => {
   it("names it for a file that is not the root document, and finds the preamble's own files", () => {
     expect(editableFigureChanges("\\section{x}\n", { from: 0, to: 0 }, figureWith).unplaced).toEqual(expect.arrayContaining(block));
     expect(preambleFiles("\\usepackage{a,b}\n\\input{macros}\n\\begin{document}\n\\input{ch}\n")).toEqual(["macros.tex", "a.sty", "b.sty"]);
+  });
+});
+
+// docs/editable-figures.md: the document gets the lines it lacks, and any that
+// do more than define are shown first. Settings, which define no command, were
+// taken for already defined and left out without a word.
+describe("preamble lines the document lacks", () => {
+  const root = (preamble: string) => `\\documentclass{a}\n${preamble}\\begin{document}\nX\n\\end{document}\n`;
+  const setting = String.raw`\setchemfig{atom sep=2em}`;
+
+  it("shows settings, alone or beside a definition the document has", () => {
+    expect(preambleNeedsConfirmation(root(""), "", { preamble: [setting] })).toBe(true);
+    const doc = root("\\newcommand{\\cmpdmark}[1]{}\n");
+    const preamble = [String.raw`\providecommand\cmpdmark[1]{#1}`, setting];
+    expect(preambleLinesToAdd(doc, "", { preamble })).toEqual([setting]);
+    expect(preambleNeedsConfirmation(doc, "", { preamble })).toBe(true);
+  });
+
+  it("leaves a setting out once the preamble or a file it loads holds it, not a comment or the body", () => {
+    const preamble = [setting];
+    expect(preambleLinesToAdd(root(`  ${setting} % mine\n`), "", { preamble })).toEqual([]);
+    expect(preambleLinesToAdd(root(""), `${setting}\n`, { preamble })).toEqual([]);
+    expect(preambleLinesToAdd(root(`% ${setting}\n`), "", { preamble })).toEqual(preamble);
+    expect(preambleLinesToAdd(root("").replace("X", setting), "", { preamble })).toEqual(preamble);
+  });
+
+  it("adds usepackage, color and operator lines without asking", () => {
+    const preamble = [String.raw`\usepackage{mhchem}`, String.raw`\definecolor{c}{rgb}{1,0,0}`, String.raw`\DeclareMathOperator{\argmax}{argmax}`];
+    expect(preambleLinesToAdd(root(""), "", { preamble })).toEqual(preamble);
+    expect(preambleNeedsConfirmation(root(""), "", { preamble })).toBe(false);
+    const has = root("\\usepackage{mhchem,xcolor}\n\\definecolor{c}{gray}{0.5}\n\\newcommand\\argmax{}\n");
+    expect(preambleLinesToAdd(has, "", { preamble })).toEqual([]);
+  });
+
+  it("adds a figure's package once when a preamble line loads it too", () => {
+    const source = root("");
+    const { changes } = editableFigureChanges(source, { from: source.indexOf("X"), to: source.indexOf("X") }, { ...figure, preamble: [String.raw`\usepackage{tikz}`] });
+    const next = EditorState.create({ doc: source }).update({ changes }).state.doc.toString();
+    expect(next.split("\\usepackage{tikz}")).toHaveLength(2);
+  });
+
+  it("keeps a statement whole, and the lines that change how it reads", () => {
+    const preamble = ["\\makeatletter", "\\setlength", "{\\a@dim}{1pt}", "\\makeatother"];
+    expect(preambleLinesToAdd(root("\\makeatletter\n\\makeatother\n"), "", { preamble })).toEqual(preamble);
+    expect(preambleLinesToAdd(root("\\setlength\n{\\a@dim}{1pt}\n"), "", { preamble })).toEqual([]);
+  });
+
+  // Each kind of line a figure brings, written for one name; `defined` is another
+  // way a document can already have the same name, where there is one.
+  const KINDS: { asks: boolean; line: (id: string) => string; defined?: (id: string) => string }[] = [
+    { asks: false, line: (id) => `\\providecommand\\m${id}[1]{#1}`, defined: (id) => `\\newcommand{\\m${id}}[1]{}` },
+    { asks: false, line: (id) => `\\definecolor{c${id}}{rgb}{1,0,0}`, defined: (id) => `\\definecolor{c${id}}{gray}{0.5}` },
+    { asks: false, line: (id) => `\\newcounter{n${id}}` },
+    { asks: false, line: (id) => `\\usepackage{p${id}}`, defined: (id) => `\\usepackage{p${id},xcolor}` },
+    { asks: false, line: (id) => `\\DeclareMathOperator{\\o${id}}{o}`, defined: (id) => `\\newcommand\\o${id}{}` },
+    { asks: true, line: (id) => `\\setchemfig{${id} sep=2em}` },
+    { asks: true, line: (id) => `\\setchemfig{\n  ${id} sep=2em,\n}` },
+    { asks: true, line: (id) => `\\renewcommand\\the${id}{S}` },
+  ];
+
+  it("gets every line it lacks, none twice, and asks exactly when one of them sets something", () => {
+    const part = fc.record({
+      kind: fc.nat(KINDS.length - 1),
+      has: fc.constantFrom("nothing", "comment", "line", "name"),
+      comment: fc.boolean(),
+    });
+    fc.assert(fc.property(fc.array(part, { minLength: 1, maxLength: 6 }), (parts) => {
+      const made = parts.map(({ kind, has, comment }, index) => {
+        const { asks, line, defined } = KINDS[kind];
+        const id = String.fromCharCode(97 + index);
+        const text = line(id);
+        const written = has === "line" ? text : has === "name" ? defined?.(id) : undefined;
+        return {
+          asks,
+          text: comment ? `% note ${id}\n${text}` : text,
+          there: written !== undefined,
+          document: written ?? (has === "comment" ? text.replace(/^/gm, "% ") : ""),
+        };
+      });
+      const source = root(made.map((item) => `${item.document}\n`).join(""));
+      const preamble = made.flatMap((item) => item.text.split("\n"));
+      const lacking = made.filter((item) => !item.there);
+      expect(preambleLinesToAdd(source, "", { preamble })).toEqual(lacking.flatMap((item) => item.text.split("\n")));
+      expect(preambleNeedsConfirmation(source, "", { preamble })).toBe(lacking.some((item) => item.asks));
+      const at = source.indexOf("\nX\n") + 1;
+      const { changes } = editableFigureChanges(source, { from: at, to: at }, { ...figure, packages: [], preamble });
+      const next = EditorState.create({ doc: source }).update({ changes }).state.doc.toString();
+      expect(preambleLinesToAdd(next, "", { preamble })).toEqual([]);
+    }), { seed: 1204, numRuns: 300 });
   });
 });
 

@@ -22,7 +22,7 @@ const manifest: EditableFigureManifest = {
 describe("pasting a figure whose preamble lines need a yes", () => {
   let view: EditorView;
   const selection = { anchor: SOURCE.indexOf("here"), head: SOURCE.indexOf("here") + "here".length };
-  const paste = () => pasteEditableFigure(view, manifest, { projectRoot: "/p", refreshProject: async () => undefined });
+  const paste = (figure = manifest) => pasteEditableFigure(view, figure, { projectRoot: "/p", refreshProject: async () => undefined });
 
   beforeEach(() => {
     view = new EditorView({ state: EditorState.create({ doc: SOURCE, selection }), parent: document.body });
@@ -39,6 +39,14 @@ describe("pasting a figure whose preamble lines need a yes", () => {
     expect(invoke).not.toHaveBeenCalledWith("import_editable_figure", expect.anything());
     expect(view.state.doc.toString()).toBe(SOURCE);
     expect(view.state.selection.main).toMatchObject({ from: selection.anchor, to: selection.head });
+  });
+
+  // A block of settings alone defines no command and was dropped without a question (docs/editable-figures.md).
+  it("shows settings alone and adds them on a yes", async () => {
+    confirmAction.mockResolvedValue(true);
+    await paste({ ...manifest, preamble: [PREAMBLE[1]] });
+    expect(confirmAction).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining(PREAMBLE[1]) }));
+    expect(view.state.doc.toString()).toContain(`${PREAMBLE[1]}\n\\begin{document}`);
   });
 
   it("includes the figure and adds the lines on a yes", async () => {

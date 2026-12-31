@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { EditorView } from "@codemirror/view";
 import { confirmAction, toMessage } from "../app-utils";
 import {
-  editableFigureBlockSnippet, editableFigureChanges, pastesFigureBlock, preambleFiles, preambleNeedsConfirmation,
+  editableFigureBlockSnippet, editableFigureChanges, pastesFigureBlock, preambleFiles, preambleLinesToAdd, preambleNeedsConfirmation,
   type EditableFigureManifest, type ImportedFigure,
 } from "../editor/insert/editable-figure";
 import { i18n } from "../i18n";
@@ -24,8 +24,10 @@ export async function pasteEditableFigure(
 ): Promise<void> {
   const { preamble } = manifest;
   // Asked before the import: Cancel then leaves no files behind in the project either.
-  if (preambleNeedsConfirmation(view.state.doc.toString(), await preambleKnown(view, preamble), { preamble })) {
-    const lines = (preamble ?? []).join("\n");
+  const known = await preambleKnown(view, preamble);
+  const source = view.state.doc.toString();
+  if (preambleNeedsConfirmation(source, known, manifest)) {
+    const lines = preambleLinesToAdd(source, known, manifest).join("\n");
     if (!await confirmAction({
       message: i18n._(msg`This figure wants to add these lines to the preamble. Add them?\n\n${lines}`),
       confirmLabel: i18n._(msg`Add to preamble`),
