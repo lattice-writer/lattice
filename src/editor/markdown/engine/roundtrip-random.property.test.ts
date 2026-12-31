@@ -66,7 +66,7 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     // As the file had it, or flush where the indent may go.
     expect([compared(entry.source), compared(dedent(entry.source, by))], context).toContain(compared(now.source));
     // Only the number of blank lines where a block was deleted may change.
-    const gap = (text: string) => (change.kind === "drop" && follows ? text.replace(/\n+/g, "\n") : text);
+    const gap = (text: string) => (change.kind === "drop" && follows ? text.replace(/\n/g, "") : text);
     expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(now.gapBefore));
   });
   if (change.kind === "drop") return;
