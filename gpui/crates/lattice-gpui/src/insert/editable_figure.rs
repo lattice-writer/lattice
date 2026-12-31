@@ -57,17 +57,22 @@ pub struct FigureChanges {
 
 impl FigureChanges {
     /// Every edit in the source's own offsets, highest offset first, so each
-    /// applies over text the ones before it left unchanged; at the body's own
-    /// offset a preamble edit comes first, so the body's text goes before it.
+    /// applies over text the ones before it left unchanged. At the body's own
+    /// offset the order matters: a body going in at the caret follows the
+    /// preamble edit, so its text lands before those lines; one replacing a
+    /// selection goes first, so it does not overwrite them.
     /// With them, the caret's offset once all are applied.
     pub fn ordered(&self) -> (Vec<Edit>, usize) {
         let mut edits = self.preamble.clone();
         edits.push(self.body.clone());
-        edits.sort_by_key(|edit| std::cmp::Reverse(edit.from));
+        edits.sort_by_key(|edit| std::cmp::Reverse((edit.from, edit.to)));
         let before: usize = self
             .preamble
             .iter()
-            .filter(|edit| edit.from < self.body.from)
+            .filter(|edit| {
+                edit.from < self.body.from
+                    || (edit.from == self.body.from && self.body.from < self.body.to)
+            })
             .map(|edit| edit.insert.len() - (edit.to - edit.from))
             .sum();
         (edits, self.body.from + before + self.caret)
@@ -475,6 +480,21 @@ mod tests {
         let (text, caret) = applied(ROOT, &changes);
         assert!(text.starts_with("\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{graphicx}\n\\graphicspath{{figures/}}\n\\begin{document}\nText.\n\\begin{figure}\n\t\\centering\n\t\\input{figures/plot}\n\t\\caption{}"));
         assert!(text[..caret].ends_with("\\caption{"));
+    }
+
+    // A pasted figure replaces the selection (`insertImportedFigure`). One
+    // that starts where the preamble's lines go keeps those lines.
+    #[test]
+    fn a_selection_starting_where_the_preamble_lines_go_keeps_them() {
+        let from = ROOT.find("\n\\begin{document}").unwrap();
+        let to = ROOT.find("\n\n\\end{document}").unwrap();
+        let changes = figure_changes(ROOT, from, to, "figures", "a.tex", &[], &[], "");
+        let (text, caret) = applied(ROOT, &changes);
+        assert_eq!(
+            text,
+            "\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{graphicx}\n\\graphicspath{{figures/}}\\input{figures/a}\n\n\\end{document}\n"
+        );
+        assert!(text[..caret].ends_with("\\input{figures/a}"));
     }
 
     #[test]

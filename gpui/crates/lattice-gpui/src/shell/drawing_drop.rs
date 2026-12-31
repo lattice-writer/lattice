@@ -8,7 +8,7 @@
 //! root document's preamble lacks (`insert/editable_figure.rs`). The drop's
 //! window point becomes an offset only once the import is done, as
 //! `dropDrawingAt` takes `posAtCoords` then, so text typed meanwhile moves
-//! it; off the editor's text by then, the figure goes in at the caret.
+//! it; off the editor's text by then, the figure goes in over the selection.
 //!
 //! The figure goes into the editor it was dropped on (the Tauri app uses the
 //! LaTeX editor last focused, the one under the pointer when it is there).
@@ -56,7 +56,7 @@ pub(super) fn takes_drawing(paths: &[PathBuf], editor: &EditorPanel) -> bool {
 impl Shell {
     /// Make the dropped `drawing` an editable figure, and put it into
     /// `editor` under `point` (where it was dropped, in window coordinates),
-    /// else at its caret.
+    /// else over its selection.
     pub(super) fn drop_drawing(
         &mut self,
         drawing: PathBuf,
@@ -102,10 +102,10 @@ impl Shell {
 }
 
 impl Shell {
-    /// Put the imported `figure` into `editor` at `at` (else its caret), with
-    /// what a root document's preamble lacks of its packages and `preamble`
-    /// lines (`known` is the text of the files that preamble loads), and give
-    /// the editor the focus.
+    /// Put the imported `figure` into `editor` at `at` (else over its
+    /// selection), with what a root document's preamble lacks of its packages
+    /// and `preamble` lines (`known` is the text of the files that preamble
+    /// loads), and give the editor the focus.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn put_figure(
         &mut self,
@@ -117,16 +117,16 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (text, caret) = editor.read(cx).text_and_caret(cx);
-        let at = at.unwrap_or(caret).min(text.len());
-        let at = (0..=at)
-            .rev()
-            .find(|at| text.is_char_boundary(*at))
-            .unwrap_or(0);
+        let (text, _) = editor.read(cx).text_and_caret(cx);
+        let range = match at {
+            // From `offset_under` on this text, so on a character boundary.
+            Some(at) => at..at,
+            None => editor.read(cx).selected_range(cx),
+        };
         let changes = figure_changes(
             &text,
-            at,
-            at,
+            range.start,
+            range.end,
             &figure.directory,
             &figure.entry,
             &figure.packages,
@@ -160,8 +160,8 @@ impl Shell {
     }
 
     /// A figure pasted with its drawing's source file (`pasteEditableFigure`):
-    /// lattice-core writes its files into `figures/`, then its `\input` goes in
-    /// at the caret of `editor`, with what a root document's preamble lacks.
+    /// lattice-core writes its files into `figures/`, then its `\input` replaces
+    /// the selection of `editor`, with what a root document's preamble lacks.
     /// Preamble lines that do more than define are asked about before any of
     /// that, so Cancel leaves the project and the document as they were.
     pub(super) fn paste_editable_figure(

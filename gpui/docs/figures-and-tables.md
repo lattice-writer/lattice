@@ -15,6 +15,7 @@ In a Markdown file, a figure saved this way is recorded and moves out of the pro
 One drawing (`.svg`, `.drawio` or `.dio`) dropped from Finder onto a LaTeX editor becomes an editable figure instead (`shell/drawing_drop.rs`): lattice-core copies it into `figures/`, renders it with Inkscape or draw.io beside its source and writes an entry file naming it, so Edit figure source finds it again.
 Its `\input` goes in under the point it was dropped at, read once the import is done so text typed meanwhile moves it, as a whole `figure` float on an empty body line (`insert/editable_figure.rs`), with the packages a root document's preamble lacks; a file that is not the root gets a notice listing the preamble lines to add.
 A pasted figure's `preamble` lines go in too, judged as the Tauri app judges them (`insert/figure_preamble.rs`, `docs/editable-figures.md`): lines that only define are added, and any others are shown first, where Cancel inserts nothing and writes no files.
+Pasting an editable figure into a `.tex` file replaces the selection, and one ⌘Z brings the text back.
 Without Inkscape or draw.io the drawing is still copied and a notice says which program to install, leaving the source as it was.
 Unlike the Tauri app, which uses the LaTeX editor last focused, the figure goes into the editor it was dropped on.
 
