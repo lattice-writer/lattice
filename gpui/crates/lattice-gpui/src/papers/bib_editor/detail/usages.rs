@@ -3,7 +3,7 @@
 
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, interaction::mix};
@@ -11,7 +11,12 @@ use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, interaction::
 use super::super::BibEditor;
 
 impl BibEditor {
-    pub(super) fn usages_section(&self, key: &str, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn usages_section(
+        &self,
+        key: &str,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let palette = cx.palette().clone();
         let editor_font = cx.lattice().fonts.editor.clone();
         let mut section = div()
@@ -47,14 +52,32 @@ impl BibEditor {
                 .child(quiet(text, mix(palette.warning, palette.text, 0.3), cx))
                 .into_any_element();
         }
+        // Too narrow to set the snippet beside its place: it goes under it,
+        // up to three lines (`@container bib-usages`).
+        let stacked = width < 480.;
         for (at, usage) in list.iter().enumerate() {
             let (path, line) = (usage.path.clone(), usage.line);
+            let place = div()
+                .flex_none()
+                .max_w(px(200.))
+                .truncate()
+                .px(px(4.))
+                .rounded(px(4.))
+                .bg(palette.hover)
+                .text_role(TextRole::Micro, cx)
+                .text_color(palette.text)
+                .child(format!("{}:{}", usage.path, usage.line));
+            let snippet = div()
+                .min_w_0()
+                .font_family(editor_font.clone())
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(palette.text_secondary)
+                .child(usage.snippet.trim().to_string());
             section = section.child(
                 div()
                     .id(("bib-usage", at))
                     .flex()
-                    .items_baseline()
-                    .gap(px(10.))
                     .px(px(8.))
                     .py(px(6.))
                     .rounded(px(6.))
@@ -63,28 +86,20 @@ impl BibEditor {
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.open_line(path.clone(), line, cx)
                     }))
-                    .child(
-                        div()
-                            .flex_none()
-                            .max_w(px(200.))
-                            .truncate()
-                            .px(px(4.))
-                            .rounded(px(4.))
-                            .bg(palette.hover)
-                            .text_role(TextRole::Micro, cx)
-                            .text_color(palette.text)
-                            .child(format!("{}:{}", usage.path, usage.line)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .font_family(editor_font.clone())
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .text_color(palette.text_secondary)
-                            .child(usage.snippet.trim().to_string()),
-                    ),
+                    .map(|row| {
+                        if stacked {
+                            row.flex_col()
+                                .items_start()
+                                .gap(px(4.))
+                                .child(place.max_w_full())
+                                .child(snippet.w_full().line_clamp(3).text_ellipsis())
+                        } else {
+                            row.items_baseline()
+                                .gap(px(10.))
+                                .child(place)
+                                .child(snippet.flex_1())
+                        }
+                    }),
             );
         }
         section.into_any_element()

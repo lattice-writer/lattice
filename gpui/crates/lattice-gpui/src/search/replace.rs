@@ -285,11 +285,34 @@ fn label(text: &'static str, control: impl IntoElement, cx: &App) -> AnyElement 
         .into_any_element()
 }
 
-fn plural(count: u32, one: &str, many: &str) -> String {
-    if count == 1 {
-        format!("{count} {one}")
+/// The line over a preview's hits, in the words the classic app's dialog uses
+/// (`project-replace-dialog.tsx`).
+fn preview_summary(matches: u32, files: u32, shown: usize) -> String {
+    if matches == 0 {
+        return t!("No matches found").into();
+    }
+    let match_summary = if matches == 1 {
+        t!("{replacementCount} match", replacementCount = matches)
     } else {
-        format!("{count} {many}")
+        t!("{replacementCount} matches", replacementCount = matches)
+    };
+    let file_summary = if files == 1 {
+        t!("{fileCount} file", fileCount = files)
+    } else {
+        t!("{fileCount} files", fileCount = files)
+    };
+    if (shown as u32) < matches {
+        t!(
+            "{matchSummary} in {fileSummary} (showing first 200)",
+            matchSummary = match_summary,
+            fileSummary = file_summary
+        )
+    } else {
+        t!(
+            "{matchSummary} in {fileSummary}",
+            matchSummary = match_summary,
+            fileSummary = file_summary
+        )
     }
 }
 
@@ -336,8 +359,8 @@ impl Render for ProjectReplace {
                 .text_color(palette.text_secondary)
                 .child(t!("Replacements are recorded in project history"))
                 .into_any_element(),
-            label("Find", find_field, cx),
-            label("Replace with", Field::new(&self.replacement), cx),
+            label(t!("Find"), find_field, cx),
+            label(t!("Replace with"), Field::new(&self.replacement), cx),
             div()
                 .flex()
                 .flex_wrap()
@@ -372,9 +395,9 @@ impl Render for ProjectReplace {
                         this.query.update(cx, |input, cx| {
                             input.set_placeholder(
                                 if *on {
-                                    "Regular expression"
+                                    t!("Regular expression")
                                 } else {
-                                    "Text to find"
+                                    t!("Text to find")
                                 },
                                 window,
                                 cx,
@@ -414,15 +437,8 @@ impl Render for ProjectReplace {
             );
         }
         if let Some(preview) = &preview {
-            let matches = plural(preview.replacements, "match", "matches");
-            let files = plural(preview.files, "file", "files");
-            let summary = if preview.replacements == 0 {
-                "No matches found".to_string()
-            } else if (preview.matches.len() as u32) < preview.replacements {
-                format!("{matches} in {files} (showing first 200)")
-            } else {
-                format!("{matches} in {files}")
-            };
+            let summary =
+                preview_summary(preview.replacements, preview.files, preview.matches.len());
             body.push(
                 div()
                     .flex_1()
@@ -492,24 +508,27 @@ impl Render for ProjectReplace {
             );
         }
         let replace_label = if self.busy && preview.is_some() {
-            "Replacing…".to_string()
+            t!("Replacing…").to_string()
         } else {
             match &preview {
-                Some(preview) => format!("Replace {}", preview.replacements),
-                None => "Replace all".to_string(),
+                Some(preview) => t!(
+                    "Replace {replacementCount}",
+                    replacementCount = preview.replacements
+                ),
+                None => t!("Replace all").to_string(),
             }
         };
         let actions = vec![
-            Button::new("project-replace-cancel", "Cancel")
+            Button::new("project-replace-cancel", t!("Cancel"))
                 .ghost()
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(ProjectReplaceEvent::Dismiss)))
                 .into_any_element(),
             Button::new(
                 "project-replace-preview",
                 if self.busy && preview.is_none() {
-                    "Searching…"
+                    t!("Searching…")
                 } else {
-                    "Preview"
+                    t!("Preview")
                 },
             )
             .disabled(!query_ready || self.busy)
@@ -525,7 +544,7 @@ impl Render for ProjectReplace {
         let frame = SheetFrame {
             id: "project-replace",
             icon: Icon::REPLACE,
-            title: "Find & replace in project",
+            title: t!("Find & replace in project"),
             body,
             actions,
             scrim_closes: !self.dirty(cx),

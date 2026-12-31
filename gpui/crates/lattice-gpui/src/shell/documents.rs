@@ -7,6 +7,7 @@ use std::path::Path;
 
 use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Window};
 use lattice_core::models::FileNode;
+use lattice_i18n::t;
 
 use super::Shell;
 use crate::{
@@ -487,10 +488,22 @@ impl Shell {
 /// What a replace says it did (`use-project-search.ts`).
 fn replaced_message(replacements: u32, files: usize) -> String {
     match (replacements, files) {
-        (0, _) => "No matches found.".into(),
-        (1, _) => format!("Replaced {replacements} occurrence in {files} file."),
-        (_, 1) => format!("Replaced {replacements} occurrences in {files} file."),
-        _ => format!("Replaced {replacements} occurrences in {files} files."),
+        (0, _) => t!("No matches found.").into(),
+        (1, _) => t!(
+            "Replaced {replacements} occurrence in {files} file.",
+            replacements = replacements,
+            files = files
+        ),
+        (_, 1) => t!(
+            "Replaced {replacements} occurrences in {files} file.",
+            replacements = replacements,
+            files = files
+        ),
+        _ => t!(
+            "Replaced {replacements} occurrences in {files} files.",
+            replacements = replacements,
+            files = files
+        ),
     }
 }
 

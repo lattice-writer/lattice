@@ -659,7 +659,7 @@ impl Render for BibEditor {
                 self.unreadable(cx)
             } else if one_at_a_time {
                 if detail_shown {
-                    self.render_detail(true, cx)
+                    self.render_detail(width, true, cx)
                 } else {
                     self.list(width, cx)
                 }
@@ -699,7 +699,7 @@ impl Render for BibEditor {
                     .child(self.divider(cx))
                     .child(div().flex_1().min_w_0().h_full().child(
                         if self.selected_row().is_some() {
-                            self.render_detail(false, cx)
+                            self.render_detail(width - 1. - list_width, false, cx)
                         } else {
                             no_selection(palette.text_secondary, cx)
                         },

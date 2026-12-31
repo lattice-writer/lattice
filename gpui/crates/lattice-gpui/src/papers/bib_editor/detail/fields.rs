@@ -14,10 +14,24 @@ use lattice_ui::{
     interaction::mix,
 };
 
-use super::{super::BibEditor, Detail, field_box::FieldBox};
+use super::{
+    super::{BibEditor, list::DETAIL_MIN_WIDTH},
+    Detail,
+    field_box::FieldBox,
+};
 
 impl BibEditor {
-    pub(super) fn fields_section(&self, detail: &Detail, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn fields_section(
+        &self,
+        detail: &Detail,
+        width: f32,
+        stacked: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // Narrower than the reference's least width beside the list, a button
+        // beside a value leaves it a few letters a line: the remove button
+        // joins the name and Add field goes under its boxes.
+        let tight = stacked && width < DETAIL_MIN_WIDTH;
         let palette = cx.palette().clone();
         let editor_font = cx.lattice().fonts.editor.clone();
         let error_ink = mix(palette.danger, palette.text, 0.2);
@@ -53,57 +67,67 @@ impl BibEditor {
                 .child(value)
                 .into_any_element();
             let invalid = field.invalid;
+            let label = div()
+                .map(|label| {
+                    if stacked {
+                        label.w_full()
+                    } else {
+                        label.flex_none().w(px(84.)).pt(px(5.))
+                    }
+                })
+                .truncate()
+                .font_family(editor_font.clone())
+                .text_role(TextRole::Caption, cx)
+                .text_color(palette.text_secondary)
+                .child(name.clone());
+            let value_box = div()
+                .flex_1()
+                .min_w_0()
+                .min_h(px(28.))
+                .px(px(6.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(if invalid {
+                    palette.danger
+                } else {
+                    gpui::transparent_black()
+                })
+                .hover(|style| style.border_color(palette.field_border))
+                .font_family(editor_font.clone())
+                .child(value);
+            let remove = IconButton::new(("bib-remove-field", at), Icon::X)
+                .tooltip(t!("Remove the {name} field", name = name))
+                .on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_field(at, cx)),
+                );
+            let line = div().flex().items_start().gap(px(8.));
             card = card.child(
                 div()
                     .flex()
                     .flex_col()
                     .when(at > 0, |row| row.border_t_1().border_color(palette.line))
                     .py(px(4.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_start()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .w(px(84.))
-                                    .pt(px(5.))
-                                    .truncate()
-                                    .font_family(editor_font.clone())
-                                    .text_role(TextRole::Caption, cx)
-                                    .text_color(palette.text_secondary)
-                                    .child(name.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .min_h(px(28.))
-                                    .px(px(6.))
-                                    .rounded(px(6.))
-                                    .border_1()
-                                    .border_color(if invalid {
-                                        palette.danger
-                                    } else {
-                                        gpui::transparent_black()
-                                    })
-                                    .hover(|style| style.border_color(palette.field_border))
-                                    .font_family(editor_font.clone())
-                                    .child(value),
-                            )
-                            .child(
-                                IconButton::new(("bib-remove-field", at), Icon::X)
-                                    .tooltip(t!("Remove the {name} field", name = name))
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                        this.remove_field(at, cx)
-                                    })),
-                            ),
-                    )
+                    .map(|row| {
+                        if tight {
+                            row.gap(px(2.))
+                                .child(
+                                    line.items_center()
+                                        .child(label.flex_1().min_w_0())
+                                        .child(remove),
+                                )
+                                .child(value_box)
+                        } else if stacked {
+                            row.gap(px(2.))
+                                .child(label)
+                                .child(line.child(value_box).child(remove))
+                        } else {
+                            row.child(line.child(label).child(value_box).child(remove))
+                        }
+                    })
                     .when(invalid, |row| {
                         row.child(
                             div()
-                                .pl(px(120.))
+                                .when(!stacked, |error| error.pl(px(120.)))
                                 .text_role(TextRole::Caption, cx)
                                 .text_color(error_ink)
                                 .child(if field.style == BibValueStyle::Raw {
@@ -136,23 +160,38 @@ impl BibEditor {
             .flex_col()
             .child(Self::section_title(t!("Fields"), cx))
             .child(card)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .mt(px(12.))
-                    .child(field_box(&detail.new_name, Some(112.)))
-                    .child(field_box(&detail.new_value, None))
-                    .child(
-                        Button::new("bib-add-field", t!("Add field"))
-                            .compact()
-                            .disabled(!can_add)
-                            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                this.add_field(window, cx)
-                            })),
-                    ),
-            )
+            .child({
+                let name = field_box(&detail.new_name, (!stacked).then_some(112.));
+                let line = div().flex().items_center().gap(px(8.));
+                let value = field_box(&detail.new_value, None);
+                let add = Button::new("bib-add-field", t!("Add field"))
+                    .compact()
+                    .disabled(!can_add)
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, window, cx| this.add_field(window, cx)),
+                    );
+                if stacked {
+                    // `field_box` grows along a row; in the column it keeps
+                    // its height.
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .mt(px(12.))
+                        .child(div().flex().child(name))
+                        .map(|column| {
+                            if tight {
+                                column
+                                    .child(div().flex().child(value))
+                                    .child(div().flex().child(add))
+                            } else {
+                                column.child(line.child(value).child(add))
+                            }
+                        })
+                } else {
+                    line.mt(px(12.)).child(name).child(value).child(add)
+                }
+            })
             .when_some(detail.new_error.clone(), |section, error| {
                 section.child(
                     div()

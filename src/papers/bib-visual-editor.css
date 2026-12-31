@@ -191,6 +191,17 @@ textarea.bib-field-value { min-height: var(--control-height-compact); max-height
   .bib-field-name { grid-column: 1 / -1; padding-top: 0; }
   .bib-detail-add-field > .bib-add-field-name { grid-column: 1 / -1; }
 }
+/* Narrower than the reference's least width beside the list (DETAIL_MIN_WIDTH):
+   a button beside a value leaves it a few letters a line, so the remove
+   button joins the name and Add field goes under its boxes. */
+@container bib-visual (width < 320px) {
+  .bib-field-name { grid-column: 1; grid-row: 1; align-self: center; }
+  .bib-field-value { grid-column: 1 / -1; grid-row: 2; }
+  .bib-field-remove { grid-column: 2; grid-row: 1; }
+  .bib-field-error { grid-column: 1 / -1; }
+  .bib-detail-add-field { grid-template-columns: minmax(0, 1fr); }
+  .bib-detail-add-field > button { justify-self: start; }
+}
 
 /* The source, shown in place of a list the file cannot make, with why. */
 .bib-source-fallback { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }

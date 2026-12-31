@@ -351,9 +351,17 @@ impl BibEditor {
         cx.notify();
     }
 
-    /// The reference in front, drawn; `back` gives a pane too narrow for
-    /// both the way back to the list.
-    pub(super) fn render_detail(&self, back: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The reference in front, drawn in `width`; `back` is a pane too narrow
+    /// for the list beside it: it gets the way back to the list, and each
+    /// field's name goes over its box (`@container bib-visual` in
+    /// bib-visual-editor.css).
+    pub(super) fn render_detail(
+        &self,
+        width: f32,
+        back: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let side_padding = if back { 16. } else { 32. };
         let palette = cx.palette().clone();
         let editor_font = cx.lattice().fonts.editor.clone();
         let (Some(row), Some(detail)) = (self.selected_row().cloned(), self.detail.as_ref()) else {
@@ -583,7 +591,7 @@ impl BibEditor {
                 div()
                     .flex()
                     .flex_col()
-                    .px(px(if back { 16. } else { 32. }))
+                    .px(px(side_padding))
                     .pt(px(if back { 16. } else { 24. }))
                     .pb(px(32.))
                     .when(back, |content| {
@@ -602,8 +610,8 @@ impl BibEditor {
                         )
                     })
                     .child(header)
-                    .child(self.usages_section(&entry.key, cx))
-                    .child(self.fields_section(detail, cx)),
+                    .child(self.usages_section(&entry.key, width - 2. * side_padding, cx))
+                    .child(self.fields_section(detail, width, back, cx)),
             )
             .into_any_element()
     }
