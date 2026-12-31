@@ -147,7 +147,9 @@ pub(super) fn parse_diagnostics(log: &str) -> Vec<Diagnostic> {
         .captures_iter(log)
         // A located package warning is read once, below, without its
         // `Package natbib Warning:` header.
-        .filter(|capture| !warning_on_line.is_match(&capture[0]));
+        .filter(|capture| {
+            !warning_on_line.is_match(&capture[0]) && !is_launcher_error(&capture[1])
+        });
     let mut diagnostics: Vec<Diagnostic> = located_lines
         .by_ref()
         .take(LOCATED_CAP)
@@ -208,6 +210,15 @@ pub(super) fn parse_diagnostics(log: &str) -> Vec<Diagnostic> {
     super::cjk_text::explain_cjk_text(log, &mut diagnostics);
     super::engine_mismatch::explain_pdftex_only_commands(log, &mut diagnostics);
     diagnostics
+}
+
+/// TeX Live starts latexmk on Windows through `runscript.tlu`, a Lua script
+/// that reports latexmk's failure in the shape of a document error:
+/// `…\runscript.tlu:933: command failed with exit code 12:`. Lua shortens a
+/// long script path to `...` and its tail, which drops the drive colon that
+/// otherwise keeps `LOG_FILE` from matching.
+fn is_launcher_error(file: &str) -> bool {
+    file.rsplit(['\\', '/']).next() == Some("runscript.tlu")
 }
 
 /// A warning's whole message. TeX writes a long one over several lines: a

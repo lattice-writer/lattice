@@ -24,6 +24,18 @@ fn says_when_located_diagnostics_pass_the_cap() {
 }
 
 #[test]
+fn the_windows_launcher_s_failure_is_not_an_error_in_the_document() {
+    // As a Windows build with TeX Live ends when the launcher's path is long.
+    let log = r"./intro.tex:1: Undefined control sequence.
+...temp\setup-texlive-action\2026\bin\windows\runscript.tlu:933: command failed with exit code 12:
+perl.exe d:\a\_temp\setup-texlive-action\2026\texmf-dist\scripts\latexmk\latexmk.pl -cd main.tex
+";
+    let diagnostics = parse_diagnostics(log);
+    let found: Vec<_> = diagnostics.iter().map(|item| (item.file.as_deref(), item.line)).collect();
+    assert_eq!(found, [(Some("intro.tex"), Some(1))], "{diagnostics:?}");
+}
+
+#[test]
 fn explains_missing_tools_and_dependencies() {
     let diagnostics = parse_diagnostics("sh: pdflatex: command not found\n");
     assert_eq!(diagnostics.len(), 1);
