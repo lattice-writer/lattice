@@ -1,0 +1,71 @@
+/**
+ * A list written behind a leading indent at the start of a file stays nested
+ * after an edit is saved and read back (spec R-RT-12).
+ */
+import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
+import { describe, expect, it } from "vitest";
+import { engineSchema } from "./engine-schema";
+import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
+
+const schema = engineSchema();
+
+function open(text: string): OpenedMarkdown {
+  const opened = openMarkdown(text, schema);
+  if ("unavailable" in opened) throw new Error(`unavailable: ${opened.unavailable}`);
+  return opened;
+}
+
+/** Type "new " before the first text reading "a". */
+function retype(doc: PmNode): PmNode {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text === "a") at = pos;
+    return at < 0;
+  });
+  if (at < 0) throw new Error("no such text");
+  return doc.replace(at, at, new Slice(Fragment.from(schema.text("new ")), 0, 0));
+}
+
+/** Open `text`, delete its first block and save, as a person does before editing on. */
+function withoutFirstBlock(text: string) {
+  const { doc, baseline } = open(text);
+  const removed = doc.copy(doc.content.cut(doc.firstChild!.nodeSize));
+  const saved = serializeMarkdown(removed, baseline);
+  return { doc: removed, baseline: saved.baseline, text: saved.text };
+}
+
+describe("an indented list at the start of a file", () => {
+  it("keeps a nested item nested when the parent's text changes", () => {
+    const { doc, baseline } = open("  - a\n    - b\n");
+    const next = retype(doc);
+    const written = serializeMarkdown(next, baseline).text;
+    expect(written).toBe("- new a\n  - b\n");
+    expect(semanticKey(open(written).doc.children)).toBe(semanticKey(next.children));
+  });
+
+  it("keeps a nested item nested when editing after the paragraph above was removed and saved", () => {
+    const { doc, baseline, text } = withoutFirstBlock("Intro\n\n  - a\n    - b\n");
+    expect(text).toBe("  - a\n    - b\n");
+    const next = retype(doc);
+    const written = serializeMarkdown(next, baseline).text;
+    expect(written).toBe("- new a\n  - b\n");
+    expect(semanticKey(open(written).doc.children)).toBe(semanticKey(next.children));
+  });
+
+  // Bounded check: every indent CommonMark allows before a list, with each kind of thing an item can hold.
+  const holds = { nothing: [], "a nested item": ["- b"], "a second paragraph": ["", "b"], "a code block": ["```", "b", "```"] };
+  const cases = ["", " ", "  ", "   "].flatMap((indent) => ["-", "1."].flatMap((marker) => Object.entries(holds).flatMap(
+    ([held, lines]) => ["", "Intro\n\n"].map((above) => ({ indent: indent.length, marker, held, lines, above })),
+  )));
+
+  it.each(cases)("reads back as shown: indent $indent, marker $marker, holding $held, above $above", ({ indent, marker, lines, above }) => {
+    const lead = " ".repeat(indent);
+    const inside = lead + " ".repeat(marker.length + 1);
+    const source = `${above}${[`${lead}${marker} a`, ...lines.map((line) => (line ? inside + line : ""))].join("\n")}\n`;
+    const { doc, baseline } = above ? withoutFirstBlock(source) : open(source);
+    const next = retype(doc);
+    const written = serializeMarkdown(next, baseline);
+    expect(written.verified).toBe(true);
+    expect(semanticKey(open(written.text).doc.children)).toBe(semanticKey(next.children));
+  });
+});
