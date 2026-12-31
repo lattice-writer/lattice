@@ -73,11 +73,27 @@ const MARKUP: &str = r"%DIF LATTICE MARKUP
 %DIF END LATTICE MARKUP
 ";
 
-/// The PDF with the changes since review mode's base marked, as bytes; the
-/// number `exports.begin()` gave this build stops it once a later one starts.
+/// What a marked PDF leaves unmarked. The numbers are what the Tauri app's
+/// panel reads (`src/history/use-marked-pdf.ts`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkGap {
+    /// Only the plainer markup built: maths, figures and citations.
+    Plainer = 1,
+    /// Some changes, whose marks stopped the build.
+    SomeChanges = 2,
+}
+
+#[derive(Debug)]
+pub struct ReviewChanges {
+    pub pdf: Vec<u8>,
+    pub gap: Option<MarkGap>,
+}
+
+/// The PDF with the changes since review mode's base marked; the number
+/// `exports.begin()` gave this build stops it once a later one starts.
 pub fn review_changes_pdf(
     root: &Path, exports: &ChangesExports, export: u64,
-) -> Result<Vec<u8>, String> {
+) -> Result<ReviewChanges, String> {
     let manifest = project::read_manifest(root)?;
     let document = default_root_document(&manifest)?.path.replace('\\', "/");
     // Nor a marked one, until the paper is built with the engine chosen now.
@@ -120,7 +136,13 @@ pub fn review_changes_pdf(
     let run = Runner { exports, export, capture: &build };
     let versions = Versions { older: &older, newer: &newer, document: &document };
     let built = mark_and_build(&run, &latexdiff, versions, OPTIONS, MARKUP, &manifest)?;
-    fs::read(&built.pdf).map_err(|error| error.to_string())
+    let gap = if built.simplified {
+        Some(MarkGap::Plainer)
+    } else {
+        (built.unmarked > 0).then_some(MarkGap::SomeChanges)
+    };
+    let pdf = fs::read(&built.pdf).map_err(|error| error.to_string())?;
+    Ok(ReviewChanges { pdf, gap })
 }
 
 /// Put `source`'s files under `target`: the paper's LaTeX copied (only when it
@@ -242,7 +264,7 @@ mod tests {
         project::start_review(&root).unwrap();
         root.write("main.tex", paper("Attention lets a decoder retrieve encoder states."));
         let exports = ChangesExports::default();
-        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap();
+        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap().pdf;
         assert!(pdf.starts_with(b"%PDF-"));
         let marked =
             fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex")).unwrap();
@@ -273,7 +295,7 @@ mod tests {
         // What BibTeX wrote for the paper's own build, natbib's header first.
         root.write("main.bbl", "\\begin{thebibliography}{1}\n\\providecommand{\\natexlab}[1]{#1}\n\\providecommand{\\url}[1]{\\texttt{#1}}\n\\expandafter\\ifx\\csname urlstyle\\endcsname\\relax\n  \\providecommand{\\doi}[1]{doi: #1}\\else\n  \\providecommand{\\doi}{doi: \\begingroup \\urlstyle{rm}\\Url}\\fi\n\n\\bibitem[He(2016)]{he2016}\nKaiming He.\n\\newblock Deep residual learning.\n\\newblock \\emph{CVPR}, 2016.\n\n\\end{thebibliography}\n");
         let exports = ChangesExports::default();
-        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap();
+        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap().pdf;
         assert!(pdf.starts_with(b"%PDF-"));
         let marked =
             fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex")).unwrap();
@@ -301,7 +323,8 @@ mod tests {
         let exports = ChangesExports::default();
         for preamble in [package, ""] {
             root.write("main.tex", paper(preamble, "New.\n\\[ a + c \\]"));
-            review_changes_pdf(&root, &exports, exports.begin()).unwrap();
+            let review = review_changes_pdf(&root, &exports, exports.begin()).unwrap();
+            assert_eq!(review.gap, None);
             let marked =
                 fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex"))
                     .unwrap();

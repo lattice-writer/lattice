@@ -160,7 +160,8 @@ pub fn typesetting_root(root: &Path, file: &str) -> Option<String> {
 pub(crate) use build_log::{is_pass_noise_warning, unwrap_log_lines};
 pub use build_steps::{BuildStep, BuildSteps};
 pub use changes::{
-    export_changes_pdf, review_changes_pdf, ChangesExports, ChangesPdf, ChangesPdfOptions,
+    export_changes_pdf, review_changes_pdf, ChangesExports, ChangesPdf, ChangesPdfOptions, MarkGap,
+    ReviewChanges,
 };
 pub use figure_preview::{preview_figure, FigurePreview, FigurePreviewRequest};
 pub use pinned::{build_pinned, PinnedBuild};

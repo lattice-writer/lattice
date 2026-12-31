@@ -190,16 +190,17 @@ impl Shell {
     /// when it is not wanted or could not be made.
     fn show_marked_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let marked = self.parts.get::<ReviewFlow>().marked.clone();
-        let (shown, building, error) = {
+        let (shown, building, error, gap) = {
             let marked = marked.read(cx);
             (
                 marked.shown().map(PathBuf::from),
                 marked.building(),
                 marked.error(),
+                marked.gap(),
             )
         };
         self.pdf
-            .update(cx, |panel, cx| panel.set_marking(building, error, cx));
+            .update(cx, |panel, cx| panel.set_marking(building, error, gap, cx));
         let opened = self.parts.get::<ReviewFlow>().opened.clone();
         if shown == opened {
             return;

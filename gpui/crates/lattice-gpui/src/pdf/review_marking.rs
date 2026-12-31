@@ -2,13 +2,15 @@
 //! the PDF with the changes marked builds, the "Marking changes…" pill in
 //! the live preview's place at the bottom left of the pages, its dot
 //! pulsing; when one could not be made, the reason over the pages, which
-//! show the paper as it is now. The marked PDF itself is opened as any PDF
+//! show the paper as it is now; over a marked PDF that left changes
+//! unmarked, which ones. The marked PDF itself is opened as any PDF
 //! is (`shell/review_mode_flow.rs`).
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, IntoElement, ParentElement as _,
     SharedString, Styled as _, div, ease_in_out, px,
 };
+use lattice_core::latex::MarkGap;
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
@@ -23,17 +25,24 @@ use super::PdfPanel;
 pub(super) struct Marking {
     building: bool,
     error: Option<SharedString>,
+    gap: Option<MarkGap>,
 }
 
 impl PdfPanel {
-    /// The marked PDF is building, or could not be made (`error`).
+    /// The marked PDF is building, could not be made (`error`), or was made
+    /// with changes left unmarked (`gap`).
     pub fn set_marking(
         &mut self,
         building: bool,
         error: Option<SharedString>,
+        gap: Option<MarkGap>,
         cx: &mut Context<Self>,
     ) {
-        let marking = Marking { building, error };
+        let marking = Marking {
+            building,
+            error,
+            gap,
+        };
         if self.marking != marking {
             self.marking = marking;
             cx.notify();
@@ -45,16 +54,23 @@ impl PdfPanel {
         self.marking.error.is_some()
     }
 
-    /// The reason over the pages (an `InlineMessage` at the warning level).
+    /// The reason, or what is left unmarked, over the pages (an `InlineMessage` at the warning level).
     pub(super) fn marking_message(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let error = self.marking.error.clone()?;
-        let palette = cx.palette().clone();
-        let text = format!(
-            "{} {error}",
-            t!(
-                "The changes could not be marked in the PDF, so it shows the paper as it is now: edits included, without marks."
+        let text: SharedString = if let Some(error) = &self.marking.error {
+            format!(
+                "{} {error}",
+                t!(
+                    "The changes could not be marked in the PDF, so it shows the paper as it is now: edits included, without marks."
+                )
             )
-        );
+            .into()
+        } else {
+            match self.marking.gap? {
+                MarkGap::Plainer => t!("Maths, figures and citations are left unmarked: the fully marked document did not build.").into(),
+                MarkGap::SomeChanges => t!("Some changes are shown without marks: marked, they kept the PDF from building.").into(),
+            }
+        };
+        let palette = cx.palette().clone();
         Some(
             div()
                 .flex_none()

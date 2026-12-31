@@ -159,10 +159,13 @@ pub async fn review_changes_pdf(
     let root = pinned_root(&state, &window, &project_root, "its changes could be marked")?;
     let builds = Arc::clone(&state.project(&root).review_changes);
     let build = builds.begin();
-    let bytes = run_blocking("Review PDF with changes marked", move || {
+    let review = run_blocking("Review PDF with changes marked", move || {
         latex::review_changes_pdf(&root, &builds, build)
     })
     .await?;
+    // A raw response carries only bytes, so what is left unmarked follows the PDF's.
+    let mut bytes = review.pdf;
+    bytes.push(review.gap.map_or(0, |gap| gap as u8));
     Ok(tauri::ipc::Response::new(bytes))
 }
 

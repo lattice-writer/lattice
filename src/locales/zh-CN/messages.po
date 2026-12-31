@@ -10593,6 +10593,7 @@ msgstr "公式预览"
 msgid "Math symbols"
 msgstr "数学符号"
 
+#: src/canvas/project-pdf-panel.tsx
 #: src/history/export-changes-dialog.tsx
 msgid "Maths, figures and citations are left unmarked: the fully marked document did not build."
 msgstr "公式、图和引用未标记：全部标记的文档没能编译通过。"
@@ -16489,6 +16490,7 @@ msgstr "套接字"
 msgid "Soft {name}"
 msgstr "浅{name}"
 
+#: src/canvas/project-pdf-panel.tsx
 #: src/history/export-changes-dialog.tsx
 msgid "Some changes are shown without marks: marked, they kept the PDF from building."
 msgstr "部分改动没有标记：标记后 PDF 无法编译。"

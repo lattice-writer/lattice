@@ -34,6 +34,7 @@ A rename keeps its original.
 The Overleaf sync without Git cannot tell that a co-author both renamed and edited a file nobody here had changed: it arrives as a deleted file and a new one, and what waited for review there is taken as accepted.
 Text a co-author's live edit puts in moves the base with it instead of reading as the writer's change, and when it lands in text the writer had changed the bar says "A co-author edited text you changed. Both versions are kept."; a sync that pulls or merges files moves their bases the same way.
 While review mode is on, the PDF panel shows the PDF with the changes marked (latexdiff against the bases, built after each build of the paper and each accept, 600 ms later; added words on pale green, deleted ones grey and struck through on pale red, where the exported PDF uses blue and red), with the "Marking changes…" pill while it builds; when it cannot be made, the paper's own PDF stays with the reason above it.
+When it is made with changes left unmarked (only the plainer markup built, or some changes' marks stopped the build), a line above it says which, until a later build keeps every mark.
 The PDF in its own window shows the paper's own, and a double-click on the marked PDF jumps nowhere.
 Stop tracking changes deletes the bases and leaves the files as they are.
 

@@ -218,6 +218,13 @@ function LiveProjectPdf({
           {t`The changes could not be marked in the PDF, so it shows the paper as it is now: edits included, without marks.`} {marked.error}
         </InlineMessage>
       )}
+      {marked.gap && (
+        <InlineMessage level="warning" className="review-pdf-message">
+          {marked.gap === "plainer"
+            ? t`Maths, figures and citations are left unmarked: the fully marked document did not build.`
+            : t`Some changes are shown without marks: marked, they kept the PDF from building.`}
+        </InlineMessage>
+      )}
       <LivePreviewSessionContext value={liveSession}>
       <ChunkGate chunk={loadPdfPreviewModule} fallback={<PdfPreviewLoading />}><Suspense fallback={<PdfPreviewLoading />}>
         {/* One viewer per project and root document, across its TeX files: it restores the place it mounts with. */}

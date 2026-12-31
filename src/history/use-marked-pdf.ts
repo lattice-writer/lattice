@@ -9,7 +9,7 @@
  * in Lattice's host. The marked PDF on screen stays until the next one is
  * ready; when one cannot be made (latexdiff fails on a construct, or is not
  * installed) the paper's own PDF comes back with the reason, in the
- * interface language.
+ * interface language. One made with changes left unmarked says which.
  */
 import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -27,19 +27,26 @@ export type MarkedPdf = Readonly<{
   building: boolean;
   /** Why the latest one could not be made. */
   error: string | null;
+  /** What the one shown leaves unmarked: maths, figures and citations, or some changes. */
+  gap: MarkGap | null;
 }>;
 
-const NONE: MarkedPdf = { url: null, building: false, error: null };
+export type MarkGap = "plainer" | "some-changes";
+
+/** The host's last byte after the PDF (`MarkGap` in latex/changes/review.rs). */
+const GAPS: readonly (MarkGap | null)[] = [null, "plainer", "some-changes"];
+
+const NONE: MarkedPdf = { url: null, building: false, error: null, gap: null };
 
 type Shown = MarkedPdf & { root: string };
-type ShownAction = { kind: "reset"; root: string } | { kind: "building" } | { kind: "built"; url: string; root: string } | { kind: "failed"; error: string };
+type ShownAction = { kind: "reset"; root: string } | { kind: "building" } | { kind: "built"; url: string; gap: MarkGap | null; root: string } | { kind: "failed"; error: string };
 
 function shownReducer(current: Shown, action: ShownAction): Shown {
   switch (action.kind) {
     case "reset": return current.url || current.building || current.error || current.root !== action.root ? { ...NONE, root: action.root } : current;
     case "building": return { ...current, building: true };
-    case "built": return { url: action.url, building: false, error: null, root: action.root };
-    case "failed": return { ...current, url: null, building: false, error: action.error };
+    case "built": return { url: action.url, building: false, error: null, gap: action.gap, root: action.root };
+    case "failed": return { ...current, url: null, building: false, error: action.error, gap: null };
   }
 }
 
@@ -99,8 +106,9 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null, paper: 
           await reviewMode.flush();
           const bytes = await invoke<ArrayBuffer>("review_changes_pdf", { projectRoot });
           if (cancelled) return;
-          const url = pdfBytesToObjectUrl(bytes);
-          dispatch({ kind: "built", url, root: projectRoot });
+          const gap = GAPS[new Uint8Array(bytes, bytes.byteLength - 1)[0]] ?? null;
+          const url = pdfBytesToObjectUrl(bytes.slice(0, -1));
+          dispatch({ kind: "built", url, gap, root: projectRoot });
         } catch (reason) {
           // A newer build stopped this one; that build answers instead.
           if (!cancelled) dispatch({ kind: "failed", error: hostErrorMessage(reason) });
@@ -122,5 +130,5 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null, paper: 
   }, [shown.url]);
 
   if (!wanted || !checked || held || shown.root !== projectRoot) return NONE;
-  return { url: shown.url, building: shown.building, error: shown.error };
+  return { url: shown.url, building: shown.building, error: shown.error, gap: shown.gap };
 }

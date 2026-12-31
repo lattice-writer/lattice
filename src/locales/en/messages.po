@@ -10593,6 +10593,7 @@ msgstr "Math preview"
 msgid "Math symbols"
 msgstr "Math symbols"
 
+#: src/canvas/project-pdf-panel.tsx
 #: src/history/export-changes-dialog.tsx
 msgid "Maths, figures and citations are left unmarked: the fully marked document did not build."
 msgstr "Maths, figures and citations are left unmarked: the fully marked document did not build."
@@ -16489,6 +16490,7 @@ msgstr "Socket"
 msgid "Soft {name}"
 msgstr "Soft {name}"
 
+#: src/canvas/project-pdf-panel.tsx
 #: src/history/export-changes-dialog.tsx
 msgid "Some changes are shown without marks: marked, they kept the PDF from building."
 msgstr "Some changes are shown without marks: marked, they kept the PDF from building."

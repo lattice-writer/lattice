@@ -7,7 +7,9 @@ import { MARKED_PDF_DELAY_MS, useMarkedPdf } from "./use-marked-pdf";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const host = vi.mocked(invoke);
-const PDF = new TextEncoder().encode("%PDF-1.7 marked").buffer;
+// The host's answer: the PDF, then the byte saying what it leaves unmarked.
+const answer = (gap: number) => new Uint8Array([...new TextEncoder().encode("%PDF-1.7 marked"), gap]).buffer;
+const PDF = answer(0);
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -38,7 +40,7 @@ describe("review mode's marked PDF", () => {
     const builds = () => host.mock.calls.filter(([command]) => command === "review_changes_pdf").length;
     const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url, "main.tex"), { initialProps: { url: "blob:paper-1" } });
     await settle();
-    expect(result.current).toEqual({ url: "blob:marked", building: false, error: null });
+    expect(result.current).toEqual({ url: "blob:marked", building: false, error: null, gap: null });
     expect(builds()).toBe(1);
 
     rerender({ url: "blob:paper-2" });
@@ -69,6 +71,25 @@ describe("review mode's marked PDF", () => {
     expect(result.current.url).toBeNull();
     expect(result.current.building).toBe(false);
     expect(result.current.error).toContain("latexdiff was stopped");
+  });
+
+  // LATT-1190 left the fallback to plainer marks unannounced.
+  it("says what the marked PDF leaves unmarked, until one is built with every mark", async () => {
+    let gap = 1;
+    host.mockImplementation(async (command: string) => (command === "review_changes_pdf" ? answer(gap) : null));
+    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url, "main.tex"), { initialProps: { url: "blob:paper-1" } });
+    await settle();
+    expect(result.current.gap).toBe("plainer");
+
+    gap = 2;
+    rerender({ url: "blob:paper-2" });
+    await settle();
+    expect(result.current.gap).toBe("some-changes");
+
+    gap = 0;
+    rerender({ url: "blob:paper-3" });
+    await settle();
+    expect(result.current.gap).toBeNull();
   });
 
   it("drops an answer a newer build has replaced", async () => {
@@ -105,11 +126,11 @@ describe("review mode's marked PDF", () => {
     expect(result.current.url).toBe("blob:marked");
     held = false;
     // Off the screen while the backend has not answered for the new choice.
-    let answer = (_: boolean) => {};
-    held = new Promise<boolean>((resolve) => { answer = resolve; });
+    let reply = (_: boolean) => {};
+    held = new Promise<boolean>((resolve) => { reply = resolve; });
     await act(async () => engineChoicesChanged("main.tex"));
     expect(result.current.url).toBeNull();
-    await act(async () => answer(false));
+    await act(async () => reply(false));
     expect(result.current.url).toBe("blob:marked");
     held = true;
     await act(async () => engineChoicesChanged("main.tex"));

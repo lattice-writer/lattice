@@ -9,7 +9,7 @@
 //! (lattice-core's `ChangesExports`). The marked PDF on screen stays until
 //! the next one is ready; when one cannot be made (latexdiff fails on a
 //! construct, or is not installed) the paper's own PDF comes back with the
-//! reason.
+//! reason. One made with changes left unmarked says which.
 //!
 //! lattice-core hands the PDF back as bytes; they are written to a file of
 //! their own in the system's temporary folder, which the PDF viewer opens,
@@ -22,7 +22,7 @@ use std::{
 };
 
 use gpui::{Context, SharedString, Task};
-use lattice_core::latex::ChangesExports;
+use lattice_core::latex::{ChangesExports, MarkGap};
 
 use super::store;
 
@@ -44,6 +44,8 @@ pub struct MarkedPdf {
     wanted: Option<Wanted>,
     /// The marked PDF on screen, while one has been made.
     shown: Option<PathBuf>,
+    /// What the one on screen leaves unmarked.
+    gap: Option<MarkGap>,
     building: bool,
     /// Why the latest one could not be made.
     error: Option<SharedString>,
@@ -54,6 +56,10 @@ pub struct MarkedPdf {
 impl MarkedPdf {
     pub fn shown(&self) -> Option<&Path> {
         self.shown.as_deref()
+    }
+
+    pub fn gap(&self) -> Option<MarkGap> {
+        self.gap
     }
 
     pub fn building(&self) -> bool {
@@ -111,16 +117,17 @@ impl MarkedPdf {
                     return;
                 }
                 this.building = false;
-                let written = built.and_then(|bytes| {
+                let written = built.and_then(|review| {
                     let file = file_for(&root, export);
                     if let Some(folder) = file.parent() {
                         std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
                     }
-                    std::fs::write(&file, bytes).map_err(|error| error.to_string())?;
-                    Ok(file)
+                    std::fs::write(&file, review.pdf).map_err(|error| error.to_string())?;
+                    Ok((file, review.gap))
                 });
                 match written {
-                    Ok(file) => {
+                    Ok((file, gap)) => {
+                        this.gap = gap;
                         if let Some(old) = this.shown.replace(file) {
                             let _ = std::fs::remove_file(old);
                         }
@@ -132,6 +139,7 @@ impl MarkedPdf {
                         if let Some(old) = this.shown.take() {
                             let _ = std::fs::remove_file(old);
                         }
+                        this.gap = None;
                         this.error = Some(crate::host_errors::text(&message).into());
                     }
                 }
@@ -147,6 +155,7 @@ impl MarkedPdf {
         if let Some(old) = self.shown.take() {
             let _ = std::fs::remove_file(old);
         }
+        self.gap = None;
         self.building = false;
         self.error = None;
         cx.notify();
