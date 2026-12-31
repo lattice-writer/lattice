@@ -59,7 +59,9 @@ fn only_the_writers_own_commands_are_refused_and_only_where_they_reach() {
                     let read_only_hit = match held {
                         ReadOnly::No => false,
                         ReadOnly::All => true,
-                        ReadOnly::Files(files) => files == &[intro.clone()] && *reaches_intro,
+                        ReadOnly::Files(files) => {
+                            files == std::slice::from_ref(&intro) && *reaches_intro
+                        }
                     };
                     assert_eq!(
                         matches!(answer, Err(Refusal::ReadOnly(_))),

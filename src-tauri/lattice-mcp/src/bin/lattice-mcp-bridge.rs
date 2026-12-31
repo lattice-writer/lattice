@@ -53,6 +53,11 @@
 //! reconnect to a session it already held, on a call or by itself: only a
 //! new session (a restart) brings it back.
 
+// The native build lints this binary with its list of file writers
+// (gpui/crates/clippy.toml); the bridge writes only the agents' settings and
+// its own session files, never a project's.
+#![allow(clippy::disallowed_methods)]
+
 #[allow(dead_code)]
 #[path = "../session.rs"]
 mod session;
