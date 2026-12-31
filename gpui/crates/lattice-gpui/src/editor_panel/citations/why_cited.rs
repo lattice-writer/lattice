@@ -436,7 +436,9 @@ impl EditorPanel {
                             .rounded(px(4.))
                             .bg(palette.hover)
                             .font_family(editor_font)
-                            .text_size(lattice_ui::tokens::TEXT_MICRO)
+                            .text_size(
+                                lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface),
+                            )
                             .line_height(lattice_ui::tokens::LEADING_MICRO)
                             .truncate()
                             .child(draft.key.clone()),

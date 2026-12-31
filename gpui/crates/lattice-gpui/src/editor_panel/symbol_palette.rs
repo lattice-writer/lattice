@@ -431,7 +431,11 @@ impl EditorPanel {
                     div()
                         .mt(tokens::SPACING_3)
                         .text_color(palette.text_secondary)
-                        .text_size(tokens::TEXT_MICRO.to_pixels(rem))
+                        .text_size(
+                            lattice_ui::TextRole::Micro
+                                .size(lattice_ui::TypeScale::Interface)
+                                .to_pixels(rem),
+                        )
                         .child(t!("No symbol matches “{query}”.", query = query).to_string()),
                 )
             })

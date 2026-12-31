@@ -2,8 +2,9 @@
 //!
 //! Display 30/36 and Title 18/24 are the serif voice at regular weight, for
 //! titles only. Everything else is the interface font: Subtitle 13/18
-//! semibold, Body 13/20, Caption 12/16, Micro 11/14 medium; Body compact
-//! (12/16 medium) is the text inside a control, and Typeset (14/22) is prose.
+//! semibold, Body 13/20, Caption 12/16, Micro 11/14 medium (12/14 in the
+//! Chinese interface); Body compact (12/16 medium) is the text inside a
+//! control, and Typeset (14/22) is prose.
 //! A region that is read rather than scanned (Settings) runs every role one
 //! step up; Display does not step up.
 //!
@@ -63,6 +64,11 @@ impl TextRole {
             (TypeScale::Interface, TextRole::Body) => TEXT_BODY,
             (TypeScale::Interface, TextRole::BodyCompact) => TEXT_BODY_COMPACT,
             (TypeScale::Interface, TextRole::Caption) => TEXT_CAPTION,
+            // Chinese glyphs are hard to read at 11px; the leading stays, so
+            // no row grows.
+            (TypeScale::Interface, TextRole::Micro) if lattice_i18n::locale().is_chinese() => {
+                TEXT_CAPTION
+            }
             (TypeScale::Interface, TextRole::Micro) => TEXT_MICRO,
             (TypeScale::Interface, TextRole::Typeset) => TEXT_TYPESET,
             (TypeScale::Settings, TextRole::Title) => TEXT_SETTINGS_TITLE,

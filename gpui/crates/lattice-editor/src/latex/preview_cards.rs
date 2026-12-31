@@ -87,7 +87,7 @@ pub fn figure_media(path: &Path, frame: CardFrame, cx: &mut App) -> Option<AnyEl
         .rounded(px(6.))
         .bg(palette.editor)
         .text_color(palette.text_secondary)
-        .text_size(lattice_ui::tokens::TEXT_MICRO)
+        .text_size(lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface))
         .flex()
         .justify_center()
         .items_center();
@@ -148,7 +148,7 @@ pub fn source_block(text: String, cx: &App) -> AnyElement {
         .overflow_hidden()
         .text_color(palette.text_secondary)
         .font_family(cx.lattice().fonts.editor.clone())
-        .text_size(lattice_ui::tokens::TEXT_MICRO)
+        .text_size(lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface))
         .line_height(relative(1.45))
         .child(text)
         .into_any_element()
@@ -198,7 +198,7 @@ pub fn compiled_line(fact: String, cx: &App) -> AnyElement {
     div()
         .mt(px(4.))
         .text_color(cx.palette().text_secondary)
-        .text_size(lattice_ui::tokens::TEXT_MICRO)
+        .text_size(lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface))
         .child(fact)
         .into_any_element()
 }
@@ -316,7 +316,9 @@ impl HoverProvider for GraphicsCards {
                         div()
                             .mt(px(6.))
                             .text_color(palette.text_secondary)
-                            .text_size(lattice_ui::tokens::TEXT_MICRO)
+                            .text_size(
+                                lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface),
+                            )
                             .truncate()
                             .child(resolved.clone()),
                     )

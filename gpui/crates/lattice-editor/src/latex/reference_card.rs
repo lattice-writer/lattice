@@ -135,7 +135,7 @@ impl ReferenceCard {
                     .truncate()
                     .text_color(palette.accent)
                     .font_family(editor_font)
-                    .text_size(lattice_ui::tokens::TEXT_MICRO)
+                    .text_size(lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface))
                     .child(format!(
                         "{} {}",
                         capitalize(reference_kind_label(&reference.kind)),
@@ -163,7 +163,7 @@ impl ReferenceCard {
                     .mt(px(6.))
                     .truncate()
                     .text_color(palette.text_secondary)
-                    .text_size(lattice_ui::tokens::TEXT_MICRO)
+                    .text_size(lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface))
                     .child(reference.path.clone()),
             )
             .when_some(goto, |card, goto| {

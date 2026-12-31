@@ -103,12 +103,17 @@ export function mount(render: () => ReactNode, options: MountOptions = {}): void
   registerConfirmActionHandler((options: ConfirmActionOptions) =>
     host().request<ConfirmActionChoice | boolean>("island:confirm", options).catch(() => false));
   const root = createRoot(document.getElementById("root")!);
-  const draw = () => root.render(
-    <I18nProvider i18n={i18n}>
-      <ToastRelay relay={options.relayToast} />
-      {render()}
-    </I18nProvider>,
-  );
+  const draw = () => {
+    // foundations.css sizes type by the page's language, and the page is
+    // written `lang="en"`.
+    document.documentElement.lang = i18n.locale;
+    root.render(
+      <I18nProvider i18n={i18n}>
+        <ToastRelay relay={options.relayToast} />
+        {render()}
+      </I18nProvider>,
+    );
+  };
   // The host's init script names the app's language, so a Chinese page reads
   // its catalog once, not English first and then Chinese after `doc:open`.
   const first = (window as { __latticeLocale?: string }).__latticeLocale === "zh-CN" ? "zh-CN" : "en";

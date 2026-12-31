@@ -148,7 +148,9 @@ impl CitationFace {
                         .bg(palette.hover)
                         .text_color(palette.text)
                         .font_family(cx.lattice().fonts.editor.clone())
-                        .text_size(lattice_ui::tokens::TEXT_MICRO)
+                        .text_size(
+                            lattice_ui::TextRole::Micro.size(lattice_ui::TypeScale::Interface),
+                        )
                         .line_height(lattice_ui::tokens::LEADING_MICRO)
                         .truncate()
                         .child(key),

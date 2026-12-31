@@ -55,7 +55,7 @@ lands in the Paper file and in the app, through the review loop in
   moves its flags into a right-hand column.
 - Diff code uses the editor font at 12/18px. Diff paths, headers, and line
   numbers remain in the interface font; compact metadata uses the micro role
-  (11/14).
+  (11/14, Chinese 12/14).
 - Embedded Agent thread titles use the caption role at regular weight, from
   the pinned Synara runtime's own copy of it; Project filenames use their own
   13/16px alias.
@@ -357,7 +357,7 @@ role's leading (or on `normal`) is a missing role, not a choice.
 | Subtitle | 13 / 18 | 14 / 20 | 600 | interface | panel, drawer, sheet and group headings; the project switcher |
 | Body | 13 / 20 | 14 / 22 | 400 | interface | menus, popovers, copy, the Agent's messages and composer |
 | Caption | 12 / 16 | 12 / 18 | 400 | interface | metadata, paths, descriptions, helper text, menu group labels |
-| Micro | 11 / 14 | 12 / 16 | 500 | interface | badges, counters, compact status; one line only |
+| Micro | 11 / 14 (Chinese 12 / 14) | 12 / 16 | 500 | interface | badges, counters, compact status; one line only |
 
 - **Display and Title carry their family** (`--type-display-font`,
   `--type-title-font`, both the serif). Take it with the size: the serif at
@@ -365,6 +365,11 @@ role's leading (or on `normal`) is a missing role, not a choice.
   copy. The other roles inherit the interface font.
 - **Nothing in the interface is set below 11px**, and metadata (caption) is
   12px, the size Fluid Functionalism holds as its floor for text that is read.
+  In the Chinese interface micro is 12px too, on the same 14px leading: Chinese
+  glyphs are hard to read at 11px.
+  The classic app and the native islands take it from `:root:lang(zh)`, the
+  native app from `TextRole::size`, so set micro type through the role or
+  `--type-micro-size`, never the `TEXT_MICRO` token.
 
 - **Body has a compact step**, `--type-body-compact-*` (12/16, 500; 13/18 in
   Settings): the text inside a control, whether a button, field, select, tab,

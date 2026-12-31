@@ -37,7 +37,8 @@
    * Each role is a size and its own leading; take both. Display and Title are
    * Lattice's one serif voice and also carry their family (`--type-*-font`);
    * the rest stay in the interface font. Nothing in the interface is set below
-   * 11px. A region that is read rather than scanned (Settings, below) runs
+   * 11px, and micro is 12px in Chinese (the rule after this block), whose
+   * glyphs are hard to read at 11. A region that is read rather than scanned (Settings, below) runs
    * every role one step up. The embedded Synara runtime mirrors title,
    * subtitle, body-compact and caption at both steps (its embedMode.ts), so it
    * keeps its own copy of those values until the pinned runtime moves.
@@ -706,6 +707,11 @@
   --tone-surface: color-mix(in srgb, currentColor 10%, transparent);
   --tone-hover-surface: color-mix(in srgb, currentColor 8%, transparent);
   --tone-border: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* The leading stays, so no row grows. */
+:root:lang(zh) {
+  --type-micro-size: 12px;
 }
 /* The spring tiers as sampled curves. Generated values: tokens.test.ts says
    what they must be when a tier in motion-values.ts changes. */
