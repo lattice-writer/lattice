@@ -2,10 +2,11 @@
 // TeX starts only through latex/tex_run.rs, so that a new feature cannot skip
 // the check on programs a project holds.
 //
-// The check reads src-tauri/src, src-tauri/lattice-core/src and
-// src-tauri/lattice-mcp/src: named here so `ci-tier.mjs` runs this test when
-// they change.
+// The check reads src-tauri/src, src-tauri/lattice-core/src,
+// src-tauri/lattice-mcp/src and gpui/crates: named here so `ci-tier.mjs` runs
+// this test when they change.
 import { describe, expect, it } from "vitest";
+import { ciTier } from "./ci-tier.mjs";
 import { check, violations } from "./check-tex-launch.mjs";
 
 const feature = "src-tauri/lattice-core/src/latex/feature.rs";
@@ -26,6 +27,12 @@ describe("check-tex-launch", () => {
     [feature, "let c = commands::with_child_path(Command::new(path));"],
     ["src-tauri/lattice-core/src/latex/synctex.rs", 'let c = commands::command("pdflatex");'],
     [elsewhere, 'args.push("-shell-escape");'],
+    [feature, "commands::command(program)"],
+    ["src-tauri/lattice-core/src/latex.rs", "let c = commands::command(program);"],
+    [elsewhere, 'fn tex() -> Command {\n    commands::command("pdflatex")\n}'],
+    [elsewhere, '#[cfg(not(test))]\nfn tex() {\n    command("bibtex");\n}'],
+    [elsewhere, '#[cfg(any(target_os = "macos", test))]\nfn tex() {\n    command("bibtex");\n}'],
+    ["src-tauri/lattice-core/src/doctor.rs", 'commands::command("latexmk").arg("main.tex").output();'],
   ])("refuses %s: %s", (file, line) => {
     expect(violations(file, `fn run() {\n${line}\n}\n`)).not.toEqual([]);
   });
@@ -36,7 +43,21 @@ describe("check-tex-launch", () => {
   });
 
   it.each([
+    "#[cfg(test)]",
+    "#[cfg(all(test, windows))]",
+  ])("skips only the item under %s", (gate) => {
+    const source = `struct S {\n    ${gate}\n    hook: u32,\n}\n${gate}\nfn t(\n    a: u32,\n    b: u32,\n) {\n    command("bibtex");\n}\nfn run() {\n    command("biber");\n}\n`;
+    expect(violations(elsewhere, source)).toEqual([expect.stringContaining(`${elsewhere}:13 `)]);
+  });
+
+  it("is run by CI for a change to the native app's sources alone", () => {
+    const { vitestFiles } = ciTier(["gpui/crates/lattice-gpui/src/main.rs"]);
+    expect(vitestFiles).toContain("scripts/check-tex-launch.test.mjs");
+  });
+
+  it.each([
     'let c = commands::command("git");',
+    "fn command(program: &str) -> Command {",
     "// commands::command(\"pdflatex\") was here",
     "let run = TexRun::engine(Engine::Pdf, root, document, Shell::Off)?;",
     'if !commands::available("latexdiff") {}',
