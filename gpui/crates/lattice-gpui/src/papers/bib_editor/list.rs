@@ -447,7 +447,8 @@ impl BibEditor {
                 this.select(select_key.clone(), Some(index), true, cx);
             }))
             .child(body)
-            .children(paper_control)
+            // Held open without a button too, so every row's key ends on one line.
+            .child(div().flex_none().size(px(24.)).children(paper_control))
             .when(!selected, |row| {
                 row.child(
                     div()
