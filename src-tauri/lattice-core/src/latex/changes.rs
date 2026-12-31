@@ -532,7 +532,7 @@ mod tests {
 
     /// A mark that cannot break between Chinese characters runs its line off the page.
     #[test]
-    #[ignore = "requires latexdiff, XeLaTeX with ctex and the arphic fonts"]
+    #[ignore = "requires latexdiff, XeLaTeX with ctex, xecjk, l3experimental, accsupp and the arphic fonts"]
     fn long_chinese_changes_wrap_in_the_exported_pdf() {
         let (older, newer) = (TempDir::new("changes-cjk-older"), TempDir::new("changes-cjk-newer"));
         // A font from the TeX tree: ctex's own macOS set can ask to download one.
@@ -553,8 +553,9 @@ mod tests {
         let mut manifest = project::default_manifest("paper");
         manifest.engine = "xelatex".into();
         let versions = Versions { older: &older, newer: &newer, document: "main.tex" };
-        let Ok((_, unmarked)) = build_repairing(&run, versions, tex, &manifest) else {
-            panic!("the marked document did not build");
+        let unmarked = match build_repairing(&run, versions, tex, &manifest) {
+            Ok((_, unmarked)) => unmarked,
+            Err(Failed::Attempt(reason) | Failed::Export(reason)) => panic!("{reason}"),
         };
         assert_eq!(unmarked, 0);
         let log = fs::read(newer.join("main-changes.log")).unwrap();
