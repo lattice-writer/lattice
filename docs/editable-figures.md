@@ -58,6 +58,8 @@ and followed by exactly its own arguments; `\definecolor`, `\newcounter` and
 `\makeatletter`, as TeX reads it. Anything else, a brace group of its own or
 `\DeclareRobustCommand` (which silently replaces a command the document has)
 included, is shown first and added only on a yes.
+Cancel cancels the whole paste: the question comes before anything is written,
+so the project and the document stay as they were.
 The entry file is compiled as it is, like any other project file.
 
 ## What Lattice does on paste

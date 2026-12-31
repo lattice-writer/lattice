@@ -275,7 +275,7 @@ export function isDefinitionsOnly(block: readonly string[]): boolean {
 }
 
 /** Whether pasting `figure` would add preamble lines that must be shown first. */
-export function preambleNeedsConfirmation(source: string, known: string, figure: ImportedFigure): boolean {
+export function preambleNeedsConfirmation(source: string, known: string, figure: Pick<ImportedFigure, "preamble">): boolean {
   return Boolean(figure.preamble?.length) && !definesAll(`${source}\n${known}`, figure.preamble ?? []) && !isDefinitionsOnly(figure.preamble ?? []);
 }
 

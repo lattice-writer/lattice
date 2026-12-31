@@ -2,7 +2,8 @@
  * A figure pasted with its drawing's source file (an editable-figure
  * manifest, docs/editable-figures.md): its files are copied into the
  * project's `figures/`, then the line that includes it replaces the
- * selection and the packages it needs go into the preamble.
+ * selection and the packages it needs go into the preamble. Preamble lines
+ * that need a yes are asked about before any of that.
  */
 import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";
@@ -21,6 +22,15 @@ export async function pasteEditableFigure(
   manifest: EditableFigureManifest,
   { projectRoot, refreshProject }: { projectRoot: string; refreshProject: () => Promise<unknown> },
 ): Promise<void> {
+  const { preamble } = manifest;
+  // Asked before the import: Cancel then leaves no files behind in the project either.
+  if (preambleNeedsConfirmation(view.state.doc.toString(), await preambleKnown(view, preamble), { preamble })) {
+    const lines = (preamble ?? []).join("\n");
+    if (!await confirmAction({
+      message: i18n._(msg`This figure wants to add these lines to the preamble. Add them?\n\n${lines}`),
+      confirmLabel: i18n._(msg`Add to preamble`),
+    })) return;
+  }
   let figure: ImportedFigure;
   try {
     figure = await invoke<ImportedFigure>("import_editable_figure", { manifest, targetDirectory: "figures", projectRoot });
@@ -29,24 +39,25 @@ export async function pasteEditableFigure(
     return;
   }
   await refreshProject().catch(() => undefined);
-  await insertImportedFigure(view, { ...figure, preamble: manifest.preamble });
+  await insertImportedFigure(view, { ...figure, preamble });
 }
 
-/** Puts a figure whose files are in the project into `view`: its include at the selection, what it needs in the preamble. */
-export async function insertImportedFigure(view: EditorView, pasted: ImportedFigure): Promise<void> {
+/** The text of the files the preamble loads, read only when a figure brings preamble lines that they may already define. */
+async function preambleKnown(view: EditorView, preamble: string[] | undefined): Promise<string> {
+  if (!preamble?.length) return "";
+  const texts = await Promise.all(preambleFiles(view.state.doc.toString()).map((path) => invoke<string>("read_project_file", { path }).catch(() => "")));
+  return texts.join("\n");
+}
+
+/**
+ * Puts a figure whose files are in the project into `view`: its include at the
+ * selection, what it needs in the preamble. `figure.preamble` is added as it
+ * is, so lines that need a yes must have had it.
+ */
+export async function insertImportedFigure(view: EditorView, figure: ImportedFigure): Promise<void> {
   // The editor may have closed during any wait: the files stay in the project.
   if (!view.dom.isConnected) return;
-  let figure = pasted;
-  const known = figure.preamble?.length
-    ? (await Promise.all(preambleFiles(view.state.doc.toString()).map((path) => invoke<string>("read_project_file", { path }).catch(() => "")))).join("\n")
-    : "";
-  if (preambleNeedsConfirmation(view.state.doc.toString(), known, figure)) {
-    const lines = (figure.preamble ?? []).join("\n");
-    if (!await confirmAction({
-      message: i18n._(msg`This figure wants to add these lines to the preamble. Add them?\n\n${lines}`),
-      confirmLabel: i18n._(msg`Add to preamble`),
-    })) figure = { ...figure, preamble: undefined };
-  }
+  const known = await preambleKnown(view, figure.preamble);
   if (!view.dom.isConnected) return;
   const source = view.state.doc.toString();
   const selection = view.state.selection.main;
