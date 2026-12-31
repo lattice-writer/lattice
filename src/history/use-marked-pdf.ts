@@ -31,7 +31,7 @@ export type MarkedPdf = Readonly<{
   gap: MarkGap | null;
 }>;
 
-export type MarkGap = "plainer" | "some-changes";
+type MarkGap = "plainer" | "some-changes";
 
 /** The host's last byte after the PDF (`MarkGap` in latex/changes/review.rs). */
 const GAPS: readonly (MarkGap | null)[] = [null, "plainer", "some-changes"];
