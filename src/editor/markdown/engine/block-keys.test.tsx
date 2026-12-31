@@ -144,6 +144,14 @@ describe("⌘D", () => {
     await written(onChange, "![A plot](plot.png)\n\n![A plot](plot.png)\n\nEnd");
   });
 
+  it("copies a fence with both its outer indent and the code's own spaces", async () => {
+    const block = "  ```py\n  if ok:\n      run()\n  ```";
+    const onChange = renderEditor(block);
+    act(() => void surface().editor.commands.setNodeSelection(0));
+    press("d", { ctrlKey: true });
+    await written(onChange, `${block}\n\n${block}`);
+  });
+
   it("leaves a caret's text alone", () => {
     const onChange = renderEditor("Intro");
     caretIn("Intro");

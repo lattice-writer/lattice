@@ -74,7 +74,7 @@ const htmlTagSelector = "[data-lattice-html]";
 
 /** Style attribute names, dropped when two documents are compared for meaning. */
 export const STYLE_ATTRIBUTES = new Set([
-  "setext", "bullet", "delimiter", "incrementListMarker", "spread", "blankBefore", "fence", "closeFence", "indented", "markup", "marker", "autolink",
+  "setext", "bullet", "delimiter", "incrementListMarker", "spread", "blankBefore", "fence", "closeFence", "fenceIndent", "indented", "markup", "marker", "autolink",
   "source", "sourceKey", "html", "openTag", "closeTag", "outerMarks", "inner", "propsKey", "bodyKey", "legacy", "layout", "colwidth", "count",
 ]);
 
@@ -373,7 +373,7 @@ export function engineSchemaExtensions(options: EngineSchemaOptions = {}): AnyEx
  * triple-Enter exit. The style attributes record the fences as authored.
  */
 export const LatticeCodeBlock = CodeBlock.extend({
-  addAttributes() { return { ...this.parent?.(), meta: { default: null, rendered: false }, ...style({ fence: null, closeFence: null, indented: false }) }; },
+  addAttributes() { return { ...this.parent?.(), meta: { default: null, rendered: false }, ...style({ fence: null, closeFence: null, fenceIndent: "", indented: false }) }; },
   renderHTML: ({ node }) => {
     const language = node.attrs.language as string | null;
     return ["pre", language ? { "data-language": language } : {}, ["code", language ? { class: `language-${language}` } : {}, 0]];

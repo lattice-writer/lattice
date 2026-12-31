@@ -25,7 +25,7 @@
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
-import { nestedStart, startCursor } from "./source-block-start";
+import { indentedFenceSegments, nestedStart, startCursor } from "./source-block-start";
 import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
@@ -284,6 +284,7 @@ export class SourceMap {
 
 /** Where each inline piece of `node` sits in `source`, block-relative on both sides. */
 function alignBlock(node: PmNode, source: string): Segment[] {
+  if (node.type.name === "codeBlock") return indentedFenceSegments(node, source) ?? alignContent(node, source);
   // Tags that only wrap text hide their own letters (`<sup>sup</sup>`) from a plain text search.
   const wrapping = [node.type.schema.marks.latticeColor, node.type.schema.marks.latticeHtmlTag]
     .some((mark) => mark && node.rangeHasMark(0, node.content.size, mark));

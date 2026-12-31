@@ -25,11 +25,11 @@ export type MdNode = { type: string; children?: MdNode[]; value?: string; data?:
 
 export type SerializeOptions = {
   paperSpans?: boolean;
-  /** False writes lists spaced by their `spread` alone, for a run the authored blank lines no longer read back from. */
+  /** False uses lists' `spread` alone and flush-left fences when authored spacing changes the grouping. */
   authoredSpacing?: boolean;
   /** An edited component's body with its unchanged blocks in their own bytes, or null where it cannot be written so. */
   keptBody?: (component: PmNode) => string | null;
-  /** The bytes a block beside a move into or out of a column is written from (columns-kept.ts). */
+  /** A fence spliced in place, or the bytes of a block beside a move into or out of a column. */
   kept?: KeptSource;
 };
 
@@ -93,7 +93,13 @@ function unspacedBlock(node: PmNode, options: SerializeOptions): MdNode {
     case "codeBlock":
       return styled(
         { type: "code", lang: attrs.language || null, meta: attrs.meta || null, value: node.textContent },
-        { fence: (attrs.fence as string | null) ?? undefined, closeFence: (attrs.closeFence as string | null) ?? undefined, indented: Boolean(attrs.indented) },
+        {
+          fence: (attrs.fence as string | null) ?? undefined,
+          closeFence: (attrs.closeFence as string | null) ?? undefined,
+          // After a deletion an indented fence can read as part of the preceding list.
+          fenceIndent: options.authoredSpacing === false ? undefined : String(attrs.fenceIndent ?? ""),
+          indented: Boolean(attrs.indented),
+        },
       );
     case "horizontalRule":
       return styled({ type: "thematicBreak" }, { markup: (attrs.markup as string | null) ?? undefined });

@@ -412,9 +412,76 @@ describe("images (R-BLK-3, R-FMT-7, R-RT-12k)", () => {
 });
 
 describe("code fences (R-FMT-8, R-RT-12)", () => {
+  it.each([
+    ["  ", "```", "\n", ""],
+    ["   ", "~~~~", "\r\n", "\uFEFF\r\n"],
+    [" ", "```", "\n", "Before\n\n"],
+  ])("keeps code indentation when editing a fence with prefix %j and marker %s", (indent, fence, eol, lead) => {
+    const text = lead + [
+      `${indent}${fence}python title="Example"`,
+      `${indent}if ok:`,
+      `${indent}    run()`,
+      "",
+      `${indent}    finish()`,
+      `${indent}${fence}${fence[0]}`,
+    ].join(eol);
+    expect(edited(text, insertBefore("if ok:\n    run()\n\n    finish()", "# check\n")))
+      .toBe(text.replace("if ok:", `# check${eol}${indent}if ok:`));
+    expect(edited(text, setAttrs(isType("codeBlock"), { language: "py" }))).toBe(text.replace("python", "py"));
+  });
+
+  it.each(["  ```py\n  first()\n  ```", "  Intro"])("keeps the fence's own indent when removing %j above it", (first) => {
+    const second = " ~~~py\n if ok:\n     run()\n ~~~";
+    expect(edited(`${first}\n\n${second}`, (doc) => doc.copy(doc.content.cut(doc.firstChild!.nodeSize)))).toBe(second);
+  });
+
+  it.each(["  - a\n  - b", "  - a\n      ~~~\n      x\n      ~~~"])("keeps the list's first-line indent when removing or swapping the fence above %j", (list) => {
+    const fence = "  ~~~\n~~~";
+    const swap = (doc: PmNode) => doc.copy(Fragment.fromArray([doc.lastChild!, doc.firstChild!]));
+    expect(edited(`${fence}\n${list}`, (doc) => doc.copy(doc.content.cut(doc.firstChild!.nodeSize)))).toBe(list);
+    expect(edited(`${fence}\n${list}`, swap)).toBe(`${list}\n\n${fence}`);
+    expect(edited(`${list}\n\n${fence}`, swap)).toBe(`${fence}\n\n${list}`);
+  });
+
+  it("keeps the leading blank lines but not the removed paragraph's indentation", () => {
+    const text = "\n  Intro\n\n- a\n  - b";
+    expect(edited(text, (doc) => doc.copy(doc.content.cut(doc.firstChild!.nodeSize)))).toBe("\n- a\n  - b");
+  });
+
+  it("drops the indent when it would join a preceding list, keeping the formula and the tilde fence", () => {
+    const text = "- \\( x \\)\n\nRemove me\n\n  ~~~mermaid\n  graph TD; A-->B\n  ~~~";
+    const withoutMiddle = edited(text, (doc) => doc.copy(Fragment.fromArray([doc.firstChild!, doc.lastChild!])));
+    expect(withoutMiddle).toBe("- \\( x \\)\n\n~~~mermaid\ngraph TD; A-->B\n~~~");
+  });
+
   it("keeps a longer closing fence when the code is edited", () => {
     const text = "````mermaid title=flow\ngraph TD; A-->B\n`````";
     expect(edited(text, insertBefore("graph TD; A-->B", "%% c\n"))).toBe("````mermaid title=flow\n%% c\ngraph TD; A-->B\n`````");
+  });
+
+  it.each([
+    "  ~~~py\na()\n~~~",
+    "Before\n  ~~~py\n~~~\nAfter",
+    '\uFEFF  ~~~  py   title="Example"  \r\n print("~~~")\r\n\r\n  b()\r\n ~~~~~ \t\r\n',
+    "   ```py\n\n ```",
+    "  ~~~py",
+    "  ~~~py\r\n",
+    "  ```py\n x\n\n",
+    "[id]: /a\n\nSee [ref][id].\n\n  ~~~py\n  x\n",
+    "Intro\n\n  - a\n  - b\n\n  ~~~py\n~~~",
+  ])("changes only the language token of a closed or open fence %j", (text) => {
+    expect(edited(text, setAttrs(isType("codeBlock"), { language: "python" }))).toBe(text.replace("py", "python"));
+  });
+
+  it("reads the last blank code line at EOF without the file's reference definitions", () => {
+    const text = "[id]: /a\n\n  ~~~py\n  ";
+    const written = edited(text, (doc) => doc.copy(doc.content.replaceChild(1, doc.child(1).copy(Fragment.from(schema.text("x\n"))))));
+    expect(written).toBe("[id]: /a\n\n  ~~~py\n  x\n  \n");
+  });
+
+  it("closes an open fence if an added paragraph would become code", () => {
+    const next = schema.nodes.paragraph!.create(null, schema.text("Next"));
+    expect(edited("  ~~~py\n  x", (doc) => doc.copy(doc.content.addToEnd(next)))).toBe("  ~~~py\n  x\n  ~~~\n\nNext");
   });
 
   it("changes only the language token of the info string", () => {

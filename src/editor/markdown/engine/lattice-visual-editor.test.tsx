@@ -66,6 +66,44 @@ describe("Lattice visual Markdown editor", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("\uFEFF# Title\r\n\r\nBody text\r\n", text));
   });
 
+  it("keeps the Python body on successive saves of an indented fence", () => {
+    const text = "  ```python\n  if ok:\n    run()\n  ```";
+    let save: (() => boolean) | null = null;
+    const { editor, onChange, unmount } = renderEditor({ text, onFlushPendingChange: (flush) => { save = flush; } });
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("ready", 4, 6));
+      expect(save!()).toBe(true);
+    });
+    const first = text.replace("ok", "ready");
+    expect(onChange).toHaveBeenCalledWith(first, text);
+    act(() => {
+      appendToBlock(editor, 0, "\n  done()");
+      expect(save!()).toBe(true);
+    });
+    const saved = onChange.mock.lastCall![0];
+    expect(onChange).toHaveBeenLastCalledWith(first.replace("run()", "run()\n    done()"), first);
+    unmount();
+    expect(renderEditor({ text: saved }).editor.state.doc.firstChild!.textContent).toBe("if ready:\n  run()\n  done()");
+  });
+
+  it("keeps uneven fence spacing when changing language, switching files and adding a line", async () => {
+    const text = "  ~~~py\nif ok:\n    run()\n~~~~";
+    const first = text.replace("py", "python");
+    const view = renderEditor({ text });
+    fireEvent.click(await screen.findByRole("button", { name: "Code block language: Python. Click to change." }));
+    fireEvent.click(await screen.findByRole("option", { name: "Python" }));
+    await waitFor(() => expect(view.onChange).toHaveBeenCalledExactlyOnceWith(first, text));
+
+    view.rerender({ activePath: "other.md", text: "Other" });
+    await waitFor(() => expect(view.editor.state.doc.textContent).toBe("Other"));
+    view.rerender({ activePath: "notes.md", text: first });
+    await waitFor(() => expect(view.editor.state.doc.firstChild!.textContent).toBe("if ok:\n  run()"));
+    act(() => appendToBlock(view.editor, 0, "\n  done()"));
+    const second = first.replace("run()", "run()\n    done()");
+    await waitFor(() => expect(view.onChange).toHaveBeenLastCalledWith(second, first));
+    expect(view.onChange).toHaveBeenCalledTimes(2);
+  });
+
   it("declines a file with mixed line endings: read-only, with a notice, and no writes", async () => {
     const { onChange } = renderEditor({ text: "One\r\n\r\nTwo\n" });
     expect(await screen.findByText(/Visual editing is unavailable/)).toBeInTheDocument();

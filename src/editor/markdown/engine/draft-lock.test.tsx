@@ -213,7 +213,7 @@ function run(start: number | null, document = DOCUMENT) {
     const $pos = editor.state.doc.resolve(pos);
     return $pos.parent.content.size === 0 || $pos.nodeBefore?.type.name === "hardBreak";
   };
-  return { file, violations, unlike, settle, step, lock, typed: () => typed, readsBack, waiting, rows, editor };
+  return { file, violations, unlike, settle, step, lock, caret: () => caret, typed: () => typed, readsBack, waiting, rows, editor };
 }
 
 describe("drafting in the visual page", () => {
@@ -319,6 +319,11 @@ describe("where a draft starts, and what it writes there", () => {
     expect(written).toBe("```py\nx = 1y\n```\n");
   });
 
+  it.each(["   ", "\t", " \tx"])("writes after %j, not in the closing fence", async (line) => {
+    const written = await drafted(`  ~~~py\n${line}\n~~~`, endOfFirst, (page) => page.step(type("y")));
+    expect(written).toBe(`  ~~~py\n${line}y\n~~~`);
+  });
+
   it.each([true, false])("does not leave a code block, as Shift+Enter would (%s)", async (shift) => {
     const written = await drafted("```py\nx = 1\n```\n", endOfFirst, (page) => { page.step({ kind: "enter", shift }); page.step(type("y")); });
     expect(written).toBe(shift ? "```py\nx = 1y\n```\n" : "```py\nx = 1\ny\n```\n");
@@ -360,10 +365,55 @@ describe("where a draft starts, and what it writes there", () => {
     return inside;
   };
 
+  it("moves the writing point from the preceding paragraph into an empty indented fence", async () => {
+    const page = run(null, "intro\n\n  ~~~py\n~~~");
+    await page.settle();
+    act(() => { page.editor.commands.setTextSelection(endOfFirst(page.editor)); });
+    expect(page.caret()).toEqual([0, 5]);
+    act(() => { page.editor.commands.setTextSelection(emptyBlock("codeBlock")(page.editor)); });
+    await page.lock();
+    expect(page.file.at).toBe("intro\n\n  ~~~py".length);
+    expect(page.editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+    act(() => page.step(type("run")));
+    await page.settle();
+    expect(page.file.text).toBe("intro\n\n  ~~~py\n  run\n~~~");
+    act(() => page.step(type("ner")));
+    await page.settle();
+    expect(page.file.text).toBe("intro\n\n  ~~~py\n  runner\n~~~");
+    expect(page.editor.state.selection.$from.parent.textContent).toBe("runner");
+    expect(page.violations).toEqual([]);
+    expect(page.unlike).toEqual([]);
+    expect(page.readsBack()).toBe(true);
+  });
+
+  it("drafts in an unclosed fence after changing its language without losing the final CRLF", async () => {
+    const page = run(null, "intro\r\n\r\n  ~~~py\r\n");
+    const { editor } = page;
+    await page.settle();
+    const code = emptyBlock("codeBlock")(editor);
+    act(() => {
+      editor.commands.setTextSelection(code);
+      editor.commands.updateAttributes("codeBlock", { language: "python" });
+    });
+    await page.settle();
+    expect(page.file.text).toBe("intro\r\n\r\n  ~~~python\r\n");
+    act(() => { editor.commands.setTextSelection(endOfFirst(editor)); });
+    act(() => { editor.commands.setTextSelection(code); });
+    await page.lock();
+    expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+    act(() => page.step(type("run")));
+    await page.settle();
+    expect(page.file.text).toBe("intro\r\n\r\n  ~~~python\r\n  run\r\n");
+    expect(page.violations).toEqual([]);
+    expect(page.unlike).toEqual([]);
+    expect(page.readsBack()).toBe(true);
+  });
+
   it.each([
     ["heading", "intro\n\n## \n\nafter\n", "intro\n\n## new\n\nafter\n"],
     ["heading", "#\n\nafter\n", "# new\n\nafter\n"],
     ["codeBlock", "intro\n\n```py\n```\n", "intro\n\n```py\nnew\n```\n"],
+    ["codeBlock", "intro\n  ~~~py\n~~~\nafter", "intro\n  ~~~py\n  new\n~~~\nafter"],
     ["tableCell", "| a | b |\n| --- | --- |\n| c |  |\n", "| a | b |\n| --- | --- |\n| c | new |\n"],
     ["tableCell", "| a    | b    |\n| :--- | ---- |\n| c    |      |\n", "| a    | b    |\n| :--- | ---- |\n| c    | new     |\n"],
     ["tableCell", "|a|b|\n|---|---|\n|c||\n", "|a|b|\n|---|---|\n|c|new|\n"],

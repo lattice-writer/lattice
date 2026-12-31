@@ -165,6 +165,16 @@ describe("source to position (R-SRC-2, R-SRC-3)", () => {
     expect(map.rowColumnToPosition(2, 1)).toBeNull();
   });
 
+  it("places indented code at its own line end, including a partially stripped tab", () => {
+    const map = mapOf("  ~~~py\r\n   \r\n\t\r\n \tx\r\n~~~");
+    const start = inText(map.doc, " \n  \n  x", 0);
+    for (const [offset, row, column] of [[0, 1, 2], [1, 1, 3], [4, 2, 1], [7, 3, 2], [8, 3, 3]] as const) {
+      expect(map.positionToRowColumn(start + offset)).toEqual([row, column]);
+      expect(map.rowColumnToPosition(row, column)).toBe(start + offset);
+    }
+    expect(map.rowColumnToPosition(4, 1)).toBeNull();
+  });
+
   it("never places a cursor inside an image atom", () => {
     expect(mapOf("![Alt](image.png)").rowColumnToPosition(0, 10)).toBeNull();
   });

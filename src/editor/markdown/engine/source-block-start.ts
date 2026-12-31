@@ -6,6 +6,7 @@
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { TABLE_OPEN } from "./columns-source";
+import type { Segment } from "./source-map";
 
 const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const ATX_OPEN = /^ {0,3}#{1,6}(?:[ \t]+|$)/;
@@ -27,6 +28,39 @@ export function startCursor(node: PmNode, source: string): number {
     default:
       return 0;
   }
+}
+
+/** CommonMark strips up to the opening fence's indent from each line.
+ * Align the visible suffix with that line's end: searching for a line of
+ * spaces can find the stripped prefix, or even run into the closer. */
+export function indentedFenceSegments(node: PmNode, source: string): Segment[] | null {
+  if (!node.content.size || !source.startsWith(" ") || !CODE_FENCE.test(source)) return null;
+  const segments: Segment[] = [];
+  let start = startCursor(node, source);
+  let pmFrom = 1;
+  for (const line of node.textContent.split("\n")) {
+    const newline = source.indexOf("\n", start);
+    const to = newline < 0 ? source.length : newline;
+    const raw = source.slice(start, to);
+    const pmTo = pmFrom + line.length;
+    let from = to - line.length;
+    if (!raw.endsWith(line)) {
+      // A tab straddling the indent leaves virtual spaces. Only their
+      // two edges have a source position, on either side of the tab.
+      const tab = /^ {0,2}\t/.exec(raw)?.[0];
+      if (!tab) return null;
+      const rest = raw.slice(tab.length);
+      const width = line.length - rest.length;
+      if (width < 1 || width > 3 || line !== " ".repeat(width) + rest) return null;
+      from = start + tab.length;
+      segments.push({ pmFrom, pmTo: pmFrom + width, from: from - 1, to: from, exact: false });
+      pmFrom += width;
+    }
+    segments.push({ pmFrom, pmTo, from, to, exact: true });
+    pmFrom = pmTo + 1;
+    start = to + 1;
+  }
+  return segments;
 }
 
 /** A nested block's content start, searching from `cursor`. */

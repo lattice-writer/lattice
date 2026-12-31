@@ -20,7 +20,7 @@ import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
-import { documentBlocks, rawBlock, type ParseOptions } from "./markdown-to-document";
+import { documentBlocks, rawBlock, type BlockRange, type ParseOptions } from "./markdown-to-document";
 import { semanticKey } from "./semantic-key";
 import { movedBodies } from "./source-move";
 
@@ -133,9 +133,19 @@ function parseBlocks(body: string, schema: Schema, context: string, frontmatter:
 }
 
 /** Block ranges of `text` (positions index into `text`), collecting its labels into `labels`. */
-function parseRanges(text: string, schema: Schema, context: string, options: OpenOptions, labels: Labels) {
+function parseRanges(text: string, schema: Schema, context: string, options: OpenOptions, labels: Labels): BlockRange[] {
   const source = text + context;
   const tree = parseMarkdownTree(source);
+  // A fence open at EOF swallows the definitions appended for verification.
+  // Only the blocks before it need them; read the code at its actual EOF.
+  const last = tree.children.at(-1);
+  const start = last?.position?.start.offset;
+  if (context && last?.type === "code" && start != null && start < text.length && (last.position?.end.offset ?? 0) > text.length) {
+    const line = text.lastIndexOf("\n", start - 1) + 1;
+    const before = parseRanges(text.slice(0, line), schema, context, options, labels);
+    const code = parseRanges(text.slice(line), schema, "", options, labels);
+    return before.concat(code.map((range) => ({ ...range, from: line + range.from, to: line + range.to })));
+  }
   collectLabels(tree, labels);
   const parseOptions: ParseOptions = {
     paperSpans: Boolean(options.paperSpans),
@@ -151,7 +161,19 @@ function parseRanges(text: string, schema: Schema, context: string, options: Ope
     },
     definitions: definitionContext(labels),
   };
-  return documentBlocks(tree.children, source, text.length, parseOptions);
+  const ranges = documentBlocks(tree.children, source, text.length, parseOptions);
+  for (const range of ranges) {
+    // mdast starts at the fence marker, but CommonMark strips the spaces
+    // before it from every code line. They belong to the block, not the
+    // gap that gets put back after the changed blocks have been verified.
+    if (range.json.type !== "codeBlock" || !range.json.attrs?.fence) continue;
+    const line = text.lastIndexOf("\n", range.from - 1) + 1;
+    if (line < range.from) {
+      range.json.attrs.fenceIndent = text.slice(line, range.from);
+      range.from = line;
+    }
+  }
+  return ranges;
 }
 
 /** One block's Markdown read on its own, with the file's definitions, and not kept. */
@@ -349,8 +371,20 @@ function alignBlocks(current: readonly PmNode[], baseline: readonly PmNode[]): n
   return matches;
 }
 
-/** A separator next to changed content: the authored one when it already holds a blank line. */
-const separatorNear = (authored: string | undefined) => (authored != null && /\n[ \t]*\n/.test(authored) ? authored : "\n\n");
+/** A fence can stand right next to text. Adding a blank line there would
+ * turn a word typed inside the fence into more than one source edit. */
+const separatorNear = (authored: string | undefined, besideFence: boolean) =>
+  authored && (besideFence ? authored.includes("\n") : /\n[ \t]*\n/.test(authored)) ? authored : "\n\n";
+
+// A moved block takes the blank lines of its destination, but its own
+// first-line indentation: changing just the first marker can nest a list.
+const blankLines = (gap: string) => gap.slice(0, gap.lastIndexOf("\n") + 1);
+const firstIndent = (gap: string) => gap.slice(gap.lastIndexOf("\n") + 1);
+
+function withGap(entry: BaselineEntry, gapBefore: string): BaselineEntry {
+  if (entry.gapBefore === gapBefore) return entry;
+  return { ...entry, gapBefore: blankLines(gapBefore) + firstIndent(entry.gapBefore) };
+}
 
 /** A new join: the entry at `at` and the one before it, and the baseline-matched children on either side. */
 type Seam = { at: number; children: number[] };
@@ -420,12 +454,13 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
   while (index < current.length) {
     const match = matches[index]!;
     const first = entries.length === 0;
+    const afterFence = Boolean(entries.at(-1)?.node.attrs.fence);
     if (match >= 0) {
       const entry = base[match]!;
       const kept = previousWasBase && match === previousBase + 1;
-      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore);
+      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore, afterFence);
       if (!first && !kept) seams.push({ at: entries.length, children: lastBaseChild >= 0 ? [lastBaseChild, index] : [index] });
-      entries.push({ ...entry, gapBefore });
+      entries.push(withGap(entry, gapBefore));
       previousBase = match;
       previousWasBase = true;
       lastBaseChild = index;
@@ -435,11 +470,15 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     let end = index;
     while (end < current.length && matches[end]! < 0) end += 1;
     const nextBase = end < current.length ? matches[end]! : base.length;
-    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer);
+    const replacedAt = nextBase - previousBase - 1 === end - index ? previousBase + 1 : null;
+    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer, replacedAt);
     verified &&= run.verified;
     if (run.parsed.entries.length) {
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
-      run.parsed.entries[0] = { ...run.parsed.entries[0]!, gapBefore: first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced) };
+      const head = run.parsed.entries[0]!;
+      const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
+      // A rewritten fence already includes its first-line indentation.
+      head.gapBefore = head.node.attrs.fence ? blankLines(gap) : gap;
       if (!first) seams.push({ at: entries.length, children: [lastBaseChild] });
       entries.push(...run.parsed.entries);
       for (const label of run.parsed.labels.links) labels.links.add(label);
@@ -460,7 +499,7 @@ function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Sche
   const left = entries[seam - 1]!;
   const right = entries[seam]!;
   const atStart = seam === 1;
-  const window = `${atStart ? left.gapBefore : ""}${left.source}${right.gapBefore}${right.source}`;
+  const window = `${atStart ? left.gapBefore : firstIndent(left.gapBefore)}${left.source}${right.gapBefore}${right.source}`;
   try {
     const parsed = parseBlocks(window, schema, context, atStart, options);
     return semanticKey(parsed.entries.map((entry) => entry.node)) === semanticKey([left.node, right.node]);
@@ -500,16 +539,71 @@ function spliceBody(component: PmNode, baseline: MarkdownBaseline, outer: KeptSo
   return written.verified ? written.text : null;
 }
 
-function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean, outer: KeptSource | undefined) {
+/**
+ * CommonMark strips *up to* the opening indent. Keep untouched lines on both
+ * sides in their own bytes: some lost fewer spaces, or none at all.
+ */
+function fenceBody(value: string, before: PmNode, source: string, ending: string): string {
+  const indent = /^ */.exec(source)![0];
+  if (!indent || !value) return value;
+  const raw = source.split("\n").slice(1, ending ? -1 : undefined);
+  const previous = before.textContent.split("\n");
+  const lines = value.split("\n");
+  const shared = Math.min(raw.length, lines.length);
+  let prefix = 0;
+  let suffix = 0;
+  while (prefix < shared && previous[prefix] === lines[prefix]) prefix += 1;
+  while (prefix + suffix < shared && previous.at(-1 - suffix) === lines.at(-1 - suffix)) suffix += 1;
+  const changed = lines.slice(prefix, lines.length - suffix).map((line) => (line ? indent + line : ""));
+  return raw.slice(0, prefix).concat(changed, raw.slice(raw.length - suffix)).join("\n");
+}
+
+/**
+ * The closing line has its own spacing, independent of the opener. A draft
+ * entering an empty block relies on that whole suffix staying unchanged.
+ */
+function spliceFence(node: PmNode, { node: before, source }: BaselineEntry): string | null {
+  if (!node.hasMarkup(before.type, { ...before.attrs, language: node.attrs.language }, before.marks)) return null;
+  const opening = /^( {0,3}(`{3,}|~{3,})[ \t]*)[^ \t\n]*/.exec(source);
+  if (!opening) return null;
+  if (before.attrs.language !== node.attrs.language) {
+    source = opening[1]! + String(node.attrs.language ?? "") + source.slice(opening[0].length);
+  }
+  if (before.content.eq(node.content)) return source;
+  // The last save may have lengthened or closed the fence without changing
+  // the live node's style. At EOF an unclosed fence can end in just a newline.
+  const head = source.split("\n", 1)[0]!;
+  const end = source.lastIndexOf("\n");
+  const last = end < 0 ? "" : source.slice(end);
+  const close = /^\n {0,3}(`{3,}|~{3,})[ \t]*$/.exec(last)?.[1]?.startsWith(opening[2]!);
+  const suffix = close || last === "\n" ? last : "";
+  const value = node.textContent;
+  const body = fenceBody(value, before, source, suffix);
+  // CommonMark discards a terminating newline, even without a closing fence.
+  const ending = suffix || (value.endsWith("\n") ? "\n" : "");
+  return head + (body ? `\n${body}` : "") + ending;
+}
+
+function serializeRun(
+  nodes: readonly PmNode[], schema: Schema, baseline: MarkdownBaseline, atStart: boolean, outer: KeptSource | undefined, replacedAt: number | null,
+) {
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
-  // Only where a row of columns is, or was, is a block written from the bytes it was read from. A component's body
+  // Only try an in-place edit for blocks paired one-to-one in this changed run.
+  // If the new code itself closes the fence, the next attempt lengthens it.
+  const fences = new Map<PmNode, string>();
+  if (replacedAt != null) nodes.forEach((node, index) => {
+    if (!node.attrs.fence) return;
+    const source = spliceFence(node, baseline.entries[replacedAt + index]!);
+    if (source != null) fences.set(node, source);
+  });
+  // Only a move involving columns needs to find blocks across the file. A component's body
   // takes the whole file's: a block moved into it was never among its own.
   const kept = outer ?? (nodes.some(holdsRow) || baseline.entries.some((entry) => holdsRow(entry.node))
     ? keptSources(baseline.entries, (body) => parseBlocks(body, schema, context, false, baseline.options).entries)
     : undefined);
-  // Component bodies spliced from their own bytes first; then authored blank lines, which an edit can leave too few of.
+  // Try spliced components and fences first; then authored spacing, which can change the grouping after an edit.
   // A column's kept bytes are given up only where the run would not read back with them.
   const spacings = [["literal", true, true], ["literal", true, false], ["literal", false, false]] as const;
   const keeps = kept ? [true, false] : [false];
@@ -518,9 +612,14 @@ function serializeRun(nodes: readonly PmNode[], schema: Schema, baseline: Markdo
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
     const given = keep ? kept : undefined;
     const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, given) : undefined;
-    const options = { ...baseline.options, authoredSpacing, keptBody, kept: given };
-    const tree = documentToMarkdownTree(nodes, options) as unknown as Parameters<typeof stringifyMarkdownTree>[0];
-    const text = stringifyMarkdownTree(tree, mode);
+    const source = splice && fences.size ? (node: PmNode) => fences.get(node) ?? given?.(node) ?? null : given;
+    const options = { ...baseline.options, authoredSpacing, keptBody, kept: source };
+    const tree = documentToMarkdownTree(nodes, options);
+    // stringify strips one final LF. On an unclosed fence it was the
+    // author's, not one appended by remark, and belongs in the read-back.
+    const last = tree.children?.at(-1);
+    const finalLf = last?.data?.kept?.type === "code" && last.value?.endsWith("\n");
+    const text = stringifyMarkdownTree(tree as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode) + (finalLf ? "\n" : "");
     const parsed = parseBlocks(text, schema, context, atStart, baseline.options);
     // The run's bytes are exactly its entries: no leading or trailing gap.
     parsed.entries.forEach((entry, position) => {

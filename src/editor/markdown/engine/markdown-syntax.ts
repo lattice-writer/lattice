@@ -32,6 +32,8 @@ export type LatticeNodeStyle = {
   incrementListMarker?: boolean;
   setext?: boolean;
   fence?: string;
+  /** Opening indentation (up to three spaces), stripped from code lines by CommonMark. */
+  fenceIndent?: string;
   /** The closing fence as authored, when it differs from the opening (a longer run). */
   closeFence?: string;
   indented?: boolean;
@@ -322,7 +324,9 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       // A longer closing run, as authored, still closes the same fence.
       const close = style.closeFence?.charAt(0) === marker && style.closeFence.length >= fence.length ? style.closeFence : fence;
       const infoString = [code.lang, code.meta].filter(Boolean).join(" ");
-      return code.value ? `${fence}${infoString}\n${code.value}\n${close}` : `${fence}${infoString}\n${close}`;
+      const written = code.value ? `${fence}${infoString}\n${code.value}\n${close}` : `${fence}${infoString}\n${close}`;
+      const indent = style.fenceIndent;
+      return indent ? written.split("\n").map((line) => (line ? indent + line : "")).join("\n") : written;
     },
     link(node, parent, state, info) {
       const link = node as { url: string; title?: string | null; children: RootContent[] };
