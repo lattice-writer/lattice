@@ -158,9 +158,10 @@
     {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
       "platforms": [
+        "macos",
         "windows"
       ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed the caret at [1,1] for all three words. A test cause: the step reads the caret one flush after the double-click, while the SyncTeX lookup answers from a background task; the ⌘-double-click step in the same module polls for the caret and lands on the clicked word on Windows.",
+      "reason": "macOS: on main cb36f3abd the first double-click failed in the nightly on the Mac mini (run 52872324375) and again on its module's rerun, answered by 'Build the project before locating PDF source'. A test cause: an earlier module builds a scratch .tex file, which becomes the project's main document in .research (the module reset leaves that folder alone), then deletes it, and this step does not build before its first double-click. The other two words, clicked later, land. Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed the caret at [1,1] for all three words. A test cause: the step reads the caret one flush after the double-click, while the SyncTeX lookup answers from a background task; the ⌘-double-click step in the same module polls for the caret and lands on the clicked word on Windows.",
       "followup": "pre-release"
     },
     {
