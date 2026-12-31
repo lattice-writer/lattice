@@ -19,7 +19,7 @@
 
 use super::super::aux_files::{self, AuxFiles};
 use super::super::build_log::advice;
-use super::retire_other_layout;
+use super::{retire_other_layout, ActiveBuild};
 use crate::latex::BuildResult;
 use crate::models::Diagnostic;
 use crate::util::sha256_hex;
@@ -155,6 +155,9 @@ pub(super) fn retry(
     }
     let (mut beside, _) = trial?;
     wide_event::record("built_beside", beside.success);
+    // Not the build's handle: these cleans restore what the trial left, and run
+    // after the writer's Stop too.
+    let tidy = ActiveBuild::default();
     let stopped = beside
         .diagnostics
         .iter()
@@ -162,11 +165,11 @@ pub(super) fn retry(
     let cured = !misses_its_own_output(&beside.diagnostics, &document);
     if beside.success || (cured && !stopped) {
         remember(root, &document);
-        retire_other_layout(root, &document, AuxFiles::Beside);
+        retire_other_layout(root, &document, AuxFiles::Beside, &tidy);
         beside.diagnostics.insert(0, note());
         return Ok((beside, AuxFiles::Beside));
     }
-    retire_other_layout(root, &document, AuxFiles::Hidden);
+    retire_other_layout(root, &document, AuxFiles::Hidden, &tidy);
     let _ = match pdf {
         Some(bytes) => fs::write(&pdf_path, bytes),
         None => fs::remove_file(&pdf_path),

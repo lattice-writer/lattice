@@ -302,7 +302,8 @@ impl Runner<'_> {
     /// The child's output once it exits; a child that could not start is an
     /// `Attempt` with the OS error, one that was stopped ends the export.
     fn output(&self, run: TexRun, limits: Limits, tool: &str) -> Result<Output, Failed> {
-        match run.exported(self.exports, self.export, limits, self.capture, tool) {
+        let ran = run.exported(self.exports, self.export, limits, self.capture, tool);
+        match ran.map_err(Failed::Export)? {
             Ok(Ran::Finished(output)) => Ok(output),
             Ok(Ran::Stopped(stop)) => Err(Failed::Export(stopped(tool, stop))),
             Err(error) => Err(Failed::Attempt(error.to_string())),

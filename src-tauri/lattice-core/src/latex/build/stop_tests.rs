@@ -1,6 +1,7 @@
 //! Stop reaches a build wherever it is, including between two of its processes.
 
 use super::*;
+use crate::test_support::TempDir;
 use std::time::Duration;
 
 // `sleep` and `true` are on PATH on Windows only where Git's usr\bin is, so
@@ -137,4 +138,42 @@ fn a_finished_run_keeps_its_output_while_a_foreign_process_holds_it() {
     assert!(!cancelled);
     assert!(String::from_utf8_lossy(&output.stdout).ends_with("done\n"));
     assert_eq!(output.stderr, b"warned\n");
+}
+
+/// Cleaning a failed build's leftovers is part of the next build: Stop ends
+/// latexmk there, and nothing is typeset again.
+#[test]
+#[ignore = "requires latexmk and pdfLaTeX"]
+fn a_stop_while_a_failed_build_is_cleaned_ends_the_build_there() {
+    let root = TempDir::new("latex-stop-clean");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write(
+        "main.tex",
+        "\\documentclass{article}\n\\begin{document}\n\\undefinedmacro\n\\end{document}\n",
+    );
+    let active = ActiveBuild::default();
+    let steps = BuildSteps::silent();
+    let again = || build(&root, false, false, &active, None, &steps, AuxFiles::Beside).unwrap();
+    assert!(!again().success);
+    // From here latexmk's clean hangs, and any later run says it ran.
+    root.write(
+        ".latexmkrc",
+        "if (grep { $_ eq '-c' } @ARGV) { open(my $f, '>', 'cleaning'); close $f; sleep 60; }\n\
+         elsif (-e 'cleaning') { open(my $f, '>', 'rebuilt'); close $f; }\n",
+    );
+
+    let started = Instant::now();
+    let result = std::thread::scope(|scope| {
+        let builder = scope.spawn(again);
+        while !root.join("cleaning").exists() && !builder.is_finished() {
+            std::thread::yield_now();
+        }
+        abort(&active).unwrap();
+        builder.join().unwrap()
+    });
+
+    assert!(root.join("cleaning").exists(), "{}", result.log);
+    assert_eq!(result.diagnostics[0].code, Some("build-cancelled"));
+    assert!(!root.join("rebuilt").exists(), "the build ran again after the stop");
+    assert!(started.elapsed() < Duration::from_secs(40), "the clean ran on");
 }

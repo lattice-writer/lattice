@@ -137,14 +137,14 @@ fn read_lines(pipe: Option<impl Read>, steps: &BuildSteps, progress: &Progress) 
 pub fn clean<'a>(root: &Path, target: impl Into<BuildTarget<'a>>) -> Result<String, String> {
     let manifest = project::read_manifest(root)?;
     let document = build_target(root, &manifest, target)?;
-    clean_layouts(root, &document)
+    clean_layouts(root, &document, &ActiveBuild::default())
 }
 
 /// [`clean`] of `document`, relative to `root`, in both layouts.
-fn clean_layouts(root: &Path, document: &str) -> Result<String, String> {
-    let mut logs = vec![clean_layout(root, document, AuxFiles::Beside)?];
+fn clean_layouts(root: &Path, document: &str, active: &ActiveBuild) -> Result<String, String> {
+    let mut logs = vec![clean_layout(root, document, AuxFiles::Beside, active)?];
     if aux_files::has_build(root, document, AuxFiles::Hidden) {
-        logs.push(clean_layout(root, document, AuxFiles::Hidden)?);
+        logs.push(clean_layout(root, document, AuxFiles::Hidden, active)?);
     }
     Ok(logs.join("\n"))
 }
@@ -154,7 +154,12 @@ fn clean_layouts(root: &Path, document: &str) -> Result<String, String> {
 /// such as each `\include`d chapter's `.aux`. In the hidden folder only:
 /// latexmk also cleans its output folder, which for a build is the
 /// document's own and may hold a build beside it.
-fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String, String> {
+///
+/// `active`: the build's own handle for a clean made during one, so its Stop
+/// reaches latexmk here too.
+fn clean_layout(
+    root: &Path, document: &str, layout: AuxFiles, active: &ActiveBuild,
+) -> Result<String, String> {
     let mut latexmk = TexRun::latexmk(root, layout, document, Latexmk::Clean)?;
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(root, document, layout);
@@ -164,7 +169,7 @@ fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String,
     }
     latexmk.arg("-c").arg(document);
     let (output, _) = latexmk.tracked(
-        &ActiveBuild::default(),
+        active,
         &BuildSteps::new(|_, _| {}),
         "Could not start latexmk. Install MacTeX or TeX Live. ",
         "latexmk exited unexpectedly: ",
@@ -317,7 +322,16 @@ fn build_passes(
         wide_event::record("unchanged_failure", true);
         result = unchanged::restate(root, result);
     } else if stale {
-        let _ = clean_layouts(root, &result.root_document);
+        let _ = clean_layouts(root, &result.root_document, active);
+        if active::was_stopped(active) {
+            let (started, document) = (steps.started(), &result.root_document);
+            let stopped = if was_stalled(active) {
+                build_stall::stalled_build(started, &result.log, document)
+            } else {
+                cancelled_build(started, &result.log, document)
+            };
+            return Ok((stopped, layout));
+        }
         wide_event::record("stale_rebuild", true);
         result = run_latexmk(root, inputs, true, active, steps, layout)?;
         // At the end: a failed log is read and copied from its top, where
@@ -452,7 +466,7 @@ fn run_latexmk_with(
         Prepared::Cancelled(log) => return Ok(cancelled_build(steps.started(), &log, &document)),
     };
 
-    retire_other_layout(root, &document, layout);
+    retire_other_layout(root, &document, layout, active);
     let pdf_path = root_document.with_extension("pdf");
     let hidden_log = aux_files::folder(root, &document, AuxFiles::Hidden)
         .join(Path::new(&document).with_extension("log").file_name().unwrap_or_default());

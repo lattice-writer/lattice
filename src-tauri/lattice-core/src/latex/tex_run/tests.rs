@@ -59,6 +59,29 @@ fn no_run_is_made_in_a_folder_holding_a_tool_s_name() {
     assert!(run.in_folder(&elsewhere).is_err());
 }
 
+#[cfg(windows)]
+#[test]
+fn a_stand_in_arriving_after_a_run_is_made_still_stops_it() {
+    let root = TempDir::new("tex-run-late");
+    let elsewhere = TempDir::new("tex-run-late-folder");
+    root.write("paper/main.tex", "");
+    let run = || TexRun::engine(Engine::Pdf, &root, "paper/main.tex", Shell::Off).unwrap();
+    let (tracked, bounded, exported) = (run(), run(), run());
+    let moved = run().in_folder(&elsewhere).unwrap();
+    root.write("paper/pdflatex.exe", "");
+
+    let (active, steps) = (ActiveBuild::default(), BuildSteps::new(|_, _| {}));
+    let refused = |error: String| assert!(error.contains(".exe from the project"), "{error}");
+    refused(tracked.tracked(&active, &steps, "start: ", "wait: ").unwrap_err());
+    refused(moved.tracked(&active, &steps, "start: ", "wait: ").unwrap_err());
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let ran = bounded.bounded(&active, &steps, deadline, &|| true, "start: ", "wait: ");
+    refused(ran.unwrap_err());
+    let limits = Limits { time: Duration::from_secs(30), memory: u64::MAX };
+    let exports = ChangesExports::default();
+    refused(exported.exported(&exports, 0, limits, &elsewhere, "late").err().unwrap());
+}
+
 /// The shell escape flags and variable a run is given.
 fn shell_escape(run: TexRun) -> (Vec<String>, Option<String>) {
     let command = run.into_command();
@@ -124,7 +147,7 @@ fn endless() -> TexRun {
     let mut command = Command::new("ping");
     #[cfg(windows)]
     command.args(["-n", "60", "127.0.0.1"]);
-    TexRun { command }
+    TexRun { command, checked: Vec::new() }
 }
 
 fn ended(deadline: Duration, wanted: bool) -> Ended {

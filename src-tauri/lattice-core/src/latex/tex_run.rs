@@ -3,7 +3,9 @@
 //! A [`TexRun`] can only be made by a constructor here. Each refuses a folder
 //! holding a program named like a TeX tool (`project_programs`) and sets what
 //! the run may execute; the run then starts under one of the methods that can
-//! stop it. `scripts/check-tex-launch.mjs` fails CI for TeX started elsewhere.
+//! stop it, each of which looks at those folders again. For what a source
+//! scan can tell, `scripts/check-tex-launch.mjs` fails CI for TeX started
+//! elsewhere.
 
 use super::aux_files::{self, AuxFiles};
 use super::build::{abort, run_tracked, ActiveBuild};
@@ -14,9 +16,7 @@ use super::{project_programs, search_paths};
 use crate::commands;
 use crate::models::ProjectManifest;
 use crate::project;
-use std::path::Path;
-#[cfg(windows)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -97,6 +97,9 @@ pub(super) enum Ended {
 
 pub(super) struct TexRun {
     command: Command,
+    /// Each folder and document the check passed, looked at again at launch:
+    /// other steps may run, and files arrive, after the run is made.
+    checked: Vec<(PathBuf, String)>,
 }
 
 impl TexRun {
@@ -105,7 +108,14 @@ impl TexRun {
     fn checked(folder: &Path, document: &str, mut command: Command) -> Result<Self, String> {
         project_programs::check(folder, document)?;
         command.current_dir(folder);
-        Ok(Self { command })
+        Ok(Self { command, checked: vec![(folder.to_path_buf(), document.to_string())] })
+    }
+
+    fn check_again(&self) -> Result<(), String> {
+        for (folder, document) in &self.checked {
+            project_programs::check(folder, document)?;
+        }
+        Ok(())
     }
 
     /// latexmk in `root`, typesetting in `document`'s own folder, with the
@@ -153,7 +163,9 @@ impl TexRun {
     /// Run in `folder` rather than where it was made: the folder the
     /// document's path resolves to, which a link may put elsewhere.
     pub(super) fn in_folder(self, folder: &Path) -> Result<Self, String> {
-        Self::checked(folder, "", self.command)
+        let mut run = Self::checked(folder, "", self.command)?;
+        run.checked.extend(self.checked);
+        Ok(run)
     }
 
     pub(super) fn bibtex(root: &Path, document: &str) -> Result<Self, String> {
@@ -213,6 +225,7 @@ impl TexRun {
     pub(super) fn tracked(
         self, active: &ActiveBuild, steps: &BuildSteps, start_error: &str, wait_error: &str,
     ) -> Result<(Output, bool), String> {
+        self.check_again()?;
         run_tracked(self.command, active, steps, start_error, wait_error)
     }
 
@@ -222,6 +235,7 @@ impl TexRun {
         self, active: &ActiveBuild, steps: &BuildSteps, deadline: Instant,
         wanted: &(dyn Fn() -> bool + Sync), start_error: &str, wait_error: &str,
     ) -> Result<(Output, Ended), String> {
+        self.check_again()?;
         let (done, finished) = mpsc::channel::<()>();
         let (ran, timed_out) = std::thread::scope(|scope| {
             // It keeps looking until the run ends, so a stop that landed
@@ -254,11 +268,13 @@ impl TexRun {
         Ok((output, ended))
     }
 
-    /// Run as `export`'s child, which its cancel and `limits` stop.
+    /// Run as `export`'s child, which its cancel and `limits` stop. The outer
+    /// error is a refusal, the inner one a child that could not run.
     pub(super) fn exported(
         self, exports: &ChangesExports, export: u64, limits: Limits, capture: &Path, name: &str,
-    ) -> std::io::Result<Ran> {
-        exports.run(export, self.command, limits, capture, name)
+    ) -> Result<std::io::Result<Ran>, String> {
+        self.check_again()?;
+        Ok(exports.run(export, self.command, limits, capture, name))
     }
 
     /// The command itself, for a test of what a run is given.

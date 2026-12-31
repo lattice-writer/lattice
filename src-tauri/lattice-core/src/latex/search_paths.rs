@@ -1,6 +1,6 @@
 //! Where TeX looks for a root document's files when it sits in a subfolder.
 //!
-//! latexmk `-cd` typesets in the root document's folder (see `latexmk`), but
+//! latexmk `-cd` typesets in the root document's folder (see `TexRun::latexmk`), but
 //! Overleaf typesets in the project folder, so a project written there names
 //! its files from the top: `cvpr/main.tex` with `\bibliography{references}`
 //! and `references.bib` beside `cvpr/`, not in it. Here BibTeX found no

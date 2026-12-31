@@ -78,10 +78,12 @@ pub fn build_pinned(root: &Path, options: &PinnedBuild) -> Result<BuildResult, S
         .arg(options.document);
 
     let steps = BuildSteps::new(|_, _| {});
+    let deadline = (Instant::now().checked_add(options.timeout))
+        .ok_or("The build's time limit is too large.")?;
     let (output, ended) = latexmk.bounded(
         &ActiveBuild::default(),
         &steps,
-        Instant::now() + options.timeout,
+        deadline,
         &|| true,
         "Could not start latexmk. Install MacTeX or TeX Live. ",
         "latexmk exited unexpectedly: ",
@@ -138,6 +140,17 @@ mod tests {
         let home = TempDir::new("pinned-home");
         let error = build_pinned(&root, &pinned(&home)).unwrap_err();
         assert!(error.starts_with("Root document not found"), "{error}");
+    }
+
+    #[test]
+    fn a_time_limit_too_large_to_count_to_is_an_error() {
+        let root = TempDir::new("pinned-limit");
+        let home = TempDir::new("pinned-limit-home");
+        root.write("main.tex", "");
+        let mut options = pinned(&home);
+        options.timeout = Duration::from_secs(u64::MAX);
+        let error = build_pinned(&root, &options).unwrap_err();
+        assert!(error.contains("time limit is too large"), "{error}");
     }
 
     #[test]

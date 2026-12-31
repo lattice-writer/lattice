@@ -31,7 +31,9 @@ pub(super) fn begin(root: &Path, document: &str, running: &ActiveBuild) -> Optio
     if note.is_file() {
         wide_event::record("unfinished_build_discarded", true);
         for layout in [AuxFiles::Beside, AuxFiles::Hidden] {
-            if aux_files::has_build(root, document, layout) && !discard(root, document, layout) {
+            if aux_files::has_build(root, document, layout)
+                && !discard(root, document, layout, running)
+            {
                 return None;
             }
         }
@@ -58,7 +60,9 @@ pub(super) fn finished(note: Option<PathBuf>, running: &ActiveBuild) {
 /// is left: latexmk's clean keeps it, as a final output, and readers would
 /// take it for this build's. So does the hidden folder's bibliography, which
 /// that clean keeps too and which only a build put there.
-pub(super) fn retire_other_layout(root: &Path, document: &str, layout: AuxFiles) {
+pub(super) fn retire_other_layout(
+    root: &Path, document: &str, layout: AuxFiles, running: &ActiveBuild,
+) {
     let other = aux_files::other(layout);
     aux_files::remove_synctex_in(root, document, other);
     if other == AuxFiles::Hidden {
@@ -68,7 +72,7 @@ pub(super) fn retire_other_layout(root: &Path, document: &str, layout: AuxFiles)
         return;
     }
     wide_event::record("aux_files_moved", true);
-    discard(root, document, other);
+    discard(root, document, other, running);
 }
 
 /// latexmk's clean of `document` in `layout`, and the two kinds of file it
@@ -77,11 +81,11 @@ pub(super) fn retire_other_layout(root: &Path, document: &str, layout: AuxFiles)
 /// which its `.blg` there shows. A `.bbl` with no `.blg` there is the
 /// writer's own, as in a paper downloaded from arXiv, and stays. False when
 /// latexmk could not clean.
-fn discard(root: &Path, document: &str, layout: AuxFiles) -> bool {
+fn discard(root: &Path, document: &str, layout: AuxFiles, running: &ActiveBuild) -> bool {
     let recorder = aux_files::in_layout(root, document, "fls", layout);
     let written = arxiv::written_by_recorder(root, &recorder);
     let bibliography = aux_files::in_layout(root, document, "blg", layout).is_file();
-    let cleaned = clean_layout(root, document, layout).is_ok();
+    let cleaned = clean_layout(root, document, layout, running).is_ok();
     for chapter in written.iter().filter(|path| path.ends_with(".aux")) {
         let _ = fs::remove_file(root.join(chapter));
     }
