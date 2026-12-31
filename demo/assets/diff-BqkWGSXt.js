@@ -1,0 +1,1 @@
+import{Di as e,Oi as t}from"./editor-0xVvkiIa.js";t();export{e as diff};

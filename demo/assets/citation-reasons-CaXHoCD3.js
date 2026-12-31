@@ -1,1 +1,0 @@
-import{a,i,n,o,r,s as e,t}from"./citation-reasons-u4LZZCx5.js";a();export{t as anchorCitationReasons,n as annotationAnchor,r as citationSites,i as createCitationReason,o as panelCitationReasons,e as reanchoredReason};

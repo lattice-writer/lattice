@@ -1,0 +1,1 @@
+import{Qr as e,Zr as t}from"./editor-0xVvkiIa.js";e();export{t as groovy};

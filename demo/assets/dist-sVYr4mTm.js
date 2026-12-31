@@ -1,1 +1,0 @@
-import{vo as e,yo as t}from"./editor-Bg4DrT-o.js";e();export{t as java};

@@ -1,0 +1,1 @@
+import{Sa as e,xa as t}from"./editor-0xVvkiIa.js";t();export{e as wast};

@@ -1,0 +1,1 @@
+import{in as e,rn as t}from"./editor-0xVvkiIa.js";t();export{e as tcl};

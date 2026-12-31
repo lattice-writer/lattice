@@ -1,1 +1,0 @@
-import{an as e,on as t}from"./editor-Bg4DrT-o.js";e();export{t as swift};

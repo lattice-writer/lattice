@@ -1,0 +1,1 @@
+import{ii as e,ri as t}from"./editor-0xVvkiIa.js";e();export{t as fortran};

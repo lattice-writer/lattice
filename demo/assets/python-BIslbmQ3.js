@@ -1,0 +1,1 @@
+import{Bn as e,Vn as t}from"./editor-0xVvkiIa.js";t();export{e as cython};

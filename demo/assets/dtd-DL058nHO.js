@@ -1,0 +1,1 @@
+import{Ci as e,wi as t}from"./editor-0xVvkiIa.js";t();export{e as dtd};

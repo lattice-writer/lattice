@@ -1,0 +1,1 @@
+import{gn as e,hn as t}from"./editor-0xVvkiIa.js";t();export{e as spreadsheet};

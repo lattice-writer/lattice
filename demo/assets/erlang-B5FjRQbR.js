@@ -1,0 +1,1 @@
+import{di as e,fi as t}from"./editor-0xVvkiIa.js";t();export{e as erlang};

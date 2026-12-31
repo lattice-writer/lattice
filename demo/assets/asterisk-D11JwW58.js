@@ -1,0 +1,1 @@
+import{aa as e,oa as t}from"./editor-0xVvkiIa.js";t();export{e as asterisk};

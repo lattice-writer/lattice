@@ -1,0 +1,1 @@
+import{$a as e,Qa as t}from"./editor-0xVvkiIa.js";t();export{e as php};

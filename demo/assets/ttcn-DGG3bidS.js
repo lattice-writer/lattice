@@ -1,1 +1,0 @@
-import{Ut as e,Wt as t}from"./editor-Bg4DrT-o.js";e();export{t as ttcn};

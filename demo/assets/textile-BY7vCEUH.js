@@ -1,0 +1,1 @@
+import{nn as e,tn as t}from"./editor-0xVvkiIa.js";t();export{e as textile};

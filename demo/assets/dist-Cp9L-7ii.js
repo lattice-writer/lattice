@@ -1,1 +1,0 @@
-import{ds as e,vs as t}from"./editor-Bg4DrT-o.js";e();export{t as snippet};

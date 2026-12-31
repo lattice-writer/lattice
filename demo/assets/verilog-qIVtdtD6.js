@@ -1,0 +1,1 @@
+import{Nt as e,Pt as t}from"./editor-0xVvkiIa.js";e();export{t as verilog};

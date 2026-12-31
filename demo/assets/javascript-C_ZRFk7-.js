@@ -1,1 +1,0 @@
-import{Vr as e,zr as t}from"./editor-Bg4DrT-o.js";t();export{e as jsonld};

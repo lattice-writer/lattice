@@ -1,0 +1,1 @@
+import{Et as e,Tt as t}from"./editor-0xVvkiIa.js";t();export{e as yacas};

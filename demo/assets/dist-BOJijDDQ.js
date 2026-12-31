@@ -1,0 +1,1 @@
+import{Ba as e,Va as t}from"./editor-0xVvkiIa.js";e();export{t as sass};

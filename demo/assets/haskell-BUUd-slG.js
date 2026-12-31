@@ -1,0 +1,1 @@
+import{Xr as e,Yr as t}from"./editor-0xVvkiIa.js";e();export{t as haskell};

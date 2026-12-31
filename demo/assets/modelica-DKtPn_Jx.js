@@ -1,0 +1,1 @@
+import{Sr as e,xr as t}from"./editor-0xVvkiIa.js";t();export{e as modelica};
