@@ -101,7 +101,8 @@ fn blank_comments(text: &str) -> String {
             comment = true;
         }
         if comment {
-            out.extend(std::iter::repeat_n(' ', c.len_utf8()));
+            // The classic app's count, or two lines it takes for one differ here.
+            out.extend(std::iter::repeat_n(' ', c.len_utf16()));
         } else {
             out.push(c);
         }

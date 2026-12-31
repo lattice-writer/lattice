@@ -189,6 +189,13 @@ fn a_setting_is_left_out_once_the_preamble_or_its_file_holds_it() {
     );
 }
 
+// A comment blanked before a carriage return leaves its width in the line.
+#[test]
+fn a_held_line_is_found_whatever_letters_its_comment_has() {
+    let preamble = ["\\relax %\u{e9}\r\\relax"];
+    assert!(to_add(&root("\\relax %e\r\\relax\n"), "", &preamble).is_empty());
+}
+
 #[test]
 fn package_color_and_operator_lines_go_in_without_asking() {
     let preamble = [
