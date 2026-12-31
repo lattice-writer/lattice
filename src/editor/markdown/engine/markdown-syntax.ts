@@ -16,6 +16,7 @@ import { unified, type Processor } from "unified";
 import { autolinkLiteralSpans } from "./autolink-literal";
 import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
+import { writeStrikethrough } from "./strikethrough-syntax";
 
 /** Style the parser recorded for one node, carried on `node.data.lattice` through serialization. */
 /** The uppercase task box, `[X]`, recorded so an item is written back as typed (R-FMT-14). */
@@ -266,11 +267,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     strong: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "strong", styleOf(node)?.marker?.charAt(0) as Options["strong"], () => stock.strong!(node, parent, state, info),
     )),
-    delete(node, parent, state, info) {
-      if (!literal || styleOf(node)?.marker !== "~") return stock.delete!(node, parent, state, info);
-      const value = state.containerPhrasing(node as Parents, { ...info, before: "~", after: "~" });
-      return `~${value}~`;
-    },
+    delete: (node, _parent, state, info) => writeStrikethrough(node as Parents, state, info, literal && styleOf(node)?.marker === "~" ? "~" : "~~"),
     listItem(node, parent, state, info) {
       let written = stock.listItem!(node, parent, state, info);
       // GFM's handler counts a task box's width after any marker but writes the

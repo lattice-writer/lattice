@@ -1752,6 +1752,8 @@ Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `s
 **R-INL-1: Inline marks.** Bold, italic, underline, strikethrough, inline code, highlight and
 links are available from the selection toolbar (R-CHR-2). Saved forms are given in R-FMT-1 and §11.
 Underline's saved form is **not pinned** by a test.
+Strikethrough beside punctuation writes the letter outside it as a character reference where `~~`
+would otherwise read back as literal tildes (`~~好。~~&#x540E;`), as bold and italic do.
 
 **R-INL-2: Inline math `[KEEP]`.**
 - `$…$` and `\(…\)` render as KaTeX atoms. A selected atom is visibly selected.
