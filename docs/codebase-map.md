@@ -341,7 +341,7 @@ citation or figure, rename or wrap an environment) travel as a single
 `CanvasRequests` bundle and are settled by id.
 
 If you add a feature here, put its state in a hook under `src/app/` and keep
-`App.tsx` as the composition point. `src/platform/react-compiler-guard.test.ts`
+`App.tsx` as the composition point. `scripts/react-compiler-guard.mjs`
 caps React Compiler bailouts per file, App.tsx and the extracted hooks included.
 
 ### `document-canvas.tsx` is still large

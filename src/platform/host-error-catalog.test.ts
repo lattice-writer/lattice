@@ -59,6 +59,9 @@ function stringLiterals(rustFile: string): Set<string> {
   return literals;
 }
 
+// The commit hook runs this file, so each failure says what to change.
+const CATALOG = "src/platform/host-errors-*.ts";
+
 const RUST_ENTRIES = HOST_ERRORS.filter(([file]) => file !== STD_ERRORS_FILE);
 
 /** The literal with each argument replaced by `values`, as `format!` would write it. */
@@ -84,12 +87,12 @@ afterEach(async () => {
 
 describe("host error catalog", () => {
   it.each(RUST_ENTRIES)("%s still writes %j", (rustFile, literal) => {
-    expect(stringLiterals(rustFile)).toContain(literal);
+    expect(stringLiterals(rustFile), `${rustFile} no longer writes this sentence; update its entry in ${CATALOG} to match, or remove it`).toContain(literal);
   });
 
   it("names each host message once", () => {
     const literals = HOST_ERRORS.map(([, literal]) => literal);
-    expect(literals.filter((literal, index) => literals.indexOf(literal) !== index)).toEqual([]);
+    expect(literals.filter((literal, index) => literals.indexOf(literal) !== index), `listed twice in ${CATALOG}; remove one entry`).toEqual([]);
   });
 
   it("gives each message, in English, the host's own sentence", () => {
@@ -99,16 +102,16 @@ describe("host error catalog", () => {
       const english = text(values);
       return english === formatted(literal, values) ? [] : [{ literal, english }];
     });
-    expect(mismatches).toEqual([]);
+    expect(mismatches, `the English in ${CATALOG} differs from the Rust text; make its message match the literal`).toEqual([]);
   });
 
   it("translates every message into Chinese", async () => {
     await activateAppLocale("zh-CN");
-    const untranslated = RUST_ENTRIES.flatMap(([, literal, text]) => {
+    const untranslated = RUST_ENTRIES.flatMap(([rustFile, literal, text]) => {
       const values = Array.from({ length: 4 }, (_, index) => `«${index}»`);
-      return /\p{Script=Han}/u.test(text(values)) ? [] : [literal];
+      return /\p{Script=Han}/u.test(text(values)) ? [] : [`${rustFile}: ${literal}`];
     });
-    expect(untranslated).toEqual([]);
+    expect(untranslated, "no Chinese for these: run pnpm i18n:extract, then fill their msgstr in src/locales/zh-CN/messages.po").toEqual([]);
   });
 });
 
@@ -203,13 +206,14 @@ describe("host error coverage", () => {
   });
 
   it("translates every error a Rust command returns, or says why no person reads it", () => {
-    expect(uncovered.filter(({ file, literal }) => !untranslatedReason(file, literal)).map(({ file, literal }) => `${file}: ${literal}`)).toEqual([]);
+    const missing = uncovered.filter(({ file, literal }) => !untranslatedReason(file, literal)).map(({ file, literal }) => `${file}: ${literal}`);
+    expect(missing, `no Chinese for these Rust errors: add each to ${CATALOG} and translate it (pnpm i18n:extract, then src/locales/zh-CN/messages.po), or list it in UNTRANSLATED in src/platform/host-error-catalog.test.ts with why no person reads it`).toEqual([]);
   });
 
   it("lists no error that is now translated or gone", () => {
     const stale = Object.keys(UNTRANSLATED).filter((key) => !uncovered.some(({ file, literal }) => (
       key.includes(": ") ? key === `${file}: ${literal}` : key.endsWith("/") ? file.startsWith(key) : file === key
     )));
-    expect(stale).toEqual([]);
+    expect(stale, "now translated or gone: remove these from UNTRANSLATED in src/platform/host-error-catalog.test.ts").toEqual([]);
   });
 });

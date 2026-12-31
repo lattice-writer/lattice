@@ -12,5 +12,12 @@ export default {
   // Oxlint itself, not scripts/lint.mjs: that wrapper also fails when the
   // warning count is below the cap, which a subset of the files always is.
   "{src,tools,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}": "oxlint",
+  // Only the staged files, against the pins react-compiler-guard.test.ts holds
+  // the whole tree to.
+  "src/**/*.{ts,tsx}": "node scripts/react-compiler-guard.mjs",
+  // A function, to run the whole test rather than name the staged files: its
+  // comparisons span the Rust sources, the error catalog and the translations.
+  "{src-tauri/src/**/*.rs,src-tauri/lattice-core/src/**/*.rs,src/platform/host-error*.ts,src/locales/**/*.po}": () =>
+    "vitest run src/platform/host-error-catalog.test.ts",
   "gpui/{{crates,compat}/**/*.rs,rust-toolchain.toml,script/fmt}": () => "bash gpui/script/fmt --check",
 };

@@ -245,8 +245,8 @@ example.
 ### React Compiler status
 
 `scripts/react-compiler-report.mjs` prints every compiler bailout in the hot
-files; `src/platform/react-compiler-guard.test.ts` pins per-file ceilings so new
-bailouts fail CI. As of August 2026: the since-removed `editor-tabs.tsx` compiled fully, and
+files; `scripts/react-compiler-guard.mjs` pins per-file ceilings so new
+bailouts fail the commit hook and CI. As of August 2026: the since-removed `editor-tabs.tsx` compiled fully, and
 several syntax-level blockers (`??=`, inline `import()`, default-parameter `??`)
 were cleared from `pdf-viewer.tsx`, the since-removed `visual-markdown-editor.tsx`,
 and `document-canvas.tsx`'s hooks. Its replacement,

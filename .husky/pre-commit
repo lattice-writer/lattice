@@ -1,6 +1,6 @@
 # The hook can outlive the packages it runs: node_modules removed, or installed
 # before one of them was added.
-for tool in lint-staged oxlint; do
+for tool in lint-staged oxlint vitest; do
   command -v "$tool" >/dev/null 2>&1 && continue
   echo "pre-commit: $tool is not installed in this checkout, so the commit checks cannot run. Run pnpm install, then commit again." >&2
   exit 1

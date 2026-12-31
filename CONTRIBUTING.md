@@ -145,7 +145,15 @@ repository.
 
 The same hook runs Oxlint on the staged JavaScript and TypeScript files under `src/`, `tools/` and `scripts/`, so an error such as a string not marked for translation stops the commit, in about a second.
 Warnings pass here: the warning cap in `pnpm lint` is counted over the whole tree, on GitHub.
-Where the hook is installed but `lint-staged` or `oxlint` is missing, the commit stops and says to run `pnpm install`.
+Where the hook is installed but `lint-staged`, `oxlint` or `vitest` is missing, the commit stops and says to run `pnpm install`.
+
+### The pre-commit React Compiler and host error checks
+
+The hook also runs two checks that CI's unit tests make on the whole tree, and a failure names the file and the fix.
+[`scripts/react-compiler-guard.mjs`](scripts/react-compiler-guard.mjs) holds each staged source file under `src/` to its React Compiler bailout pin, which is zero for a file the script does not list.
+A commit that stages Rust under `src-tauri/src/` or `src-tauri/lattice-core/src/`, a `src/platform/host-error*.ts` file or a translation catalog runs `src/platform/host-error-catalog.test.ts`, so every error a Rust command returns has Chinese or a stated reason not to.
+That one reads the working tree, and it takes a few seconds.
+A commit that only deletes files runs neither.
 
 ### The pre-commit GPUI rustfmt check
 
