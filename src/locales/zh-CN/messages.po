@@ -17374,6 +17374,10 @@ msgstr "TexLab 关闭了标准输出"
 msgid "TexLab initialize failed: {error}"
 msgstr "TexLab 初始化失败：{error}"
 
+#: src/platform/host-errors-workspace.ts
+msgid "TexLab is not started: this latexmk would let it run a project's latexmkrc. Update TeX Live or MiKTeX."
+msgstr "TexLab 没有启动：这个版本的 latexmk 会让它运行项目的 latexmkrc。请更新 TeX Live 或 MiKTeX。"
+
 #: src/build/tex-doctor-messages.ts
 msgid "TexLab language server (optional editor diagnostics)"
 msgstr "TexLab 语言服务器（可选，用于编辑器诊断）"
@@ -18125,6 +18129,10 @@ msgstr "未找到 LaTeX 工具“{tool}”。请把它添加到你的 {distribut
 #: src/build/build-log-messages.ts
 msgid "The LaTeX tool ''{tool}'' was not found. Install MacTeX or TeX Live, then restart Lattice."
 msgstr "未找到 LaTeX 工具“{tool}”。请安装 MacTeX 或 TeX Live，然后重新启动 Lattice。"
+
+#: src/platform/host-errors-workspace.ts
+msgid "The latexmkrc file changed. Build again to see it."
+msgstr "latexmkrc 文件变了。重新构建后查看。"
 
 #: src/platform/host-errors-workspace.ts
 msgid "The linked library is larger than 16 MB."

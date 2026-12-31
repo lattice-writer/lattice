@@ -12,6 +12,11 @@ import type { useBuildPipeline } from "./use-build-pipeline";
 
 export const LATEXMKRC_QUESTION = "latexmkrc-question";
 
+// The question and what an Allow does stay out of the startup bundle, as shell
+// escape's do. Outside the hook: the React Compiler cannot lower `import()`.
+const loadQuestion = () => import("./latexmkrc-question");
+const loadManifestWriter = () => import("./update-project-manifest");
+
 export function useBuildPermissions(
   project: ProjectSnapshot | null,
   setProject: Dispatch<SetStateAction<ProjectSnapshot | null>>,
@@ -22,14 +27,13 @@ export function useBuildPermissions(
   const name = project?.manifest.name;
   useEffect(() => {
     const refused = lastBuild?.diagnostics.find((item) => item.code === "latexmkrc-not-run" && item.params?.ask === "true");
-    // The question stays out of the startup bundle, as shell escape's does.
     if (!refused || !root || !projectId || name === undefined) {
       dismissAppToastByDedupeKey(LATEXMKRC_QUESTION);
       return;
     }
     let current = true;
     void showingErrors(async () => {
-      const { askLatexmkrc } = await import("./latexmkrc-question");
+      const { askLatexmkrc } = await loadQuestion();
       if (current) askLatexmkrc({ root, projectId, name }, refused, () => void runBuild(true, { requested: true }));
     });
     return () => { current = false; };
@@ -39,10 +43,10 @@ export function useBuildPermissions(
   return (diagnostic: CompileDiagnostic) => void showingErrors(async () => {
     if (!root || !projectId) return;
     if (diagnostic.code === "latexmkrc-not-run") {
-      const { answerLatexmkrc } = await import("./latexmkrc-question");
+      const { answerLatexmkrc } = await loadQuestion();
       if (!await answerLatexmkrc({ root, projectId }, diagnostic, true)) return;
     } else {
-      const { updateProjectManifest } = await import("./update-project-manifest");
+      const { updateProjectManifest } = await loadManifestWriter();
       await updateProjectManifest({ trusted: true, shownProject: projectId }, setProject);
     }
     await runBuild(true, { requested: true, sound: true });
