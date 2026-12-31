@@ -154,8 +154,10 @@ export function extraStages(files, mergeBase, options) {
         : { name: "gpui-windows", skip: "cargo-xwin is not installed (cargo install cargo-xwin)" }
       : { name: "gpui-windows", skip: "nothing the GPUI app reads changed" },
     // The whole scenario takes 15–20 min on the crew's Macs (the main baseline
-    // of da12332a2 took 20 min on the MacBook), so 15 min cut it short.
-    gpuiStage({ name: "gpui-e2e", why: "e2e scenario, scratch fixture and HOME", command: "script/e2e", args: [], timeout: 2_400_000, needs: "gpui-build" }),
+    // of da12332a2 took 20 min on the MacBook), so 15 min cut it short. With
+    // LATTICE_E2E_SHOTS each picture can wait 8 s for PDF pages
+    // (scenario/capture.rs); a whole run with them took about 70 min.
+    gpuiStage({ name: "gpui-e2e", why: "e2e scenario, scratch fixture and HOME", command: "script/e2e", args: [], timeout: process.env.LATTICE_E2E_SHOTS ? 7_200_000 : 2_400_000, needs: "gpui-build" }),
   ];
 }
 

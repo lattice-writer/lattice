@@ -42,6 +42,30 @@ On the Mac mini, in a checkout of main, run the gate as two commands on the same
 `ci:local` starts each stage in its own process group, so a queue that measures only the command's group reports a peak far below these.
 Measure with `scripts/peak-usage.mjs` before lowering a reservation.
 
+#### Screenshots for the look check
+
+The first whole windowed run of a release also takes the pictures the look check at the app reads, so no second run of the whole e2e is needed for them.
+Before `pnpm ci:local --windowed --full`, in the same shell, name an empty folder for this commit on the external disk (`LATTICE_BUILD_ROOT`, [`agent-validation.md`](agent-validation.md)):
+
+```bash
+export LATTICE_E2E_SHOTS="${LATTICE_BUILD_ROOT:?}/shots/$(git rev-parse --short HEAD)"
+```
+
+The run takes longer with it, up to 8 s more for each picture, so the e2e stage's limit goes from 40 minutes to 2 hours while it is set.
+
+For each item of the look check that has no picture, run only the module that takes it, in the same shell and checkout, on the binary already built there.
+The module is the file or folder under `gpui/crates/lattice-gpui/src/scenario/e2e/` that names the picture:
+
+```bash
+scripts/inapp-lock --thread "release shots" --kind e2e --wait 3600 -- gpui/script/e2e --smoke open --only <modules>
+```
+
+A picture the smoke flow takes itself needs `--only smoke` without `--smoke open`.
+This command exits non-zero on any failed step, listed in the known failures or not, and the pictures it took stay.
+
+With the release's evidence, record the time of the windowed run and of each rerun, and the disk the pictures added (`du -sh "$LATTICE_E2E_SHOTS"`).
+Delete the folder once the look check is done.
+
 On main itself the e2e is judged against `scripts/gpui-e2e-known-failures.json` alone: no main baseline on the Mac, of this commit or an earlier one, excuses a step, and neither command records one.
 A step that fails there and is not listed is fixed, or listed with its owner, before the tag.
 

@@ -68,6 +68,10 @@ while [ "${1:-}" = "--only" ] || [ "${1:-}" = "--smoke" ]; do
   shift 2
 done
 
+# Most steps save their pictures without making the folder, and only log a
+# warning when it is missing.
+if [ -n "${LATTICE_E2E_SHOTS:-}" ]; then mkdir -p "$LATTICE_E2E_SHOTS"; fi
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app="$root/target/release/lattice-gpui"
 [ -x "$app" ] || { echo "e2e: $app is missing; build the release binary first" >&2; exit 1; }
