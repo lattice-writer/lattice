@@ -105,6 +105,12 @@
 
 /* Math. KaTeX sets its own size relative to the text around it. */
 .cm-latex-visual .lx-tex-math { cursor: text; }
+/* WebKit moves inline maths when the line before it changes (a brace opening
+   on a note or a caret) but can leave KaTeX's positioned boxes painted at the
+   old place, over the words. Without boxes of their own, KaTeX's two wrappers
+   leave the bases on the line itself, which repaints them, and the formula
+   still breaks across lines between them. */
+.cm-latex-visual .lx-tex-math:not(.lx-tex-math-display) :is(.katex, .katex-html) { display: contents; }
 .cm-latex-visual .lx-tex-math-display {
   padding-block: var(--space-2);
   overflow-x: auto;

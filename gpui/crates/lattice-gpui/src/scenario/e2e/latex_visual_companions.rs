@@ -7,19 +7,23 @@
 //!   own outline, and a rail needs two marks), as over the source;
 //! - a local annotation on the file is marked in the page, with its
 //!   numbered pin in the gutter, as in the source, and its mark goes once
-//!   it is resolved (`editor_panel/latex_visual_events.rs`).
+//!   it is resolved (`editor_panel/latex_visual_events.rs`);
+//! - the note opens the braces of the bold run it quotes, which moves the
+//!   inline maths after it along the line: the line is painted where it now
+//!   lies.
 
 #![cfg(target_os = "macos")]
 
 use std::{path::Path, time::Duration};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use gpui::{AsyncApp, Entity};
 use lattice_webview::Island;
 use serde_json::{Value, json};
 
 use super::{Run, Steps};
 use crate::annotations::{model, store};
+use crate::native;
 
 /// The rail and its marks, as one JSON object.
 const COMPANIONS: &str = "JSON.stringify({ \
@@ -118,6 +122,7 @@ impl Run {
                 && facts["pins"].as_array().is_some_and(|pins| !pins.is_empty()),
             json!({ "page": facts }),
         );
+        self.latex_visual_painted(cx, steps, island).await?;
         // The window with the rail and the note, when
         // shots are asked for.
         self.latex_visual_shots(cx).await?;
@@ -140,5 +145,89 @@ impl Run {
             json!({ "gone": gone }),
         );
         Ok(())
+    }
+
+    /// The line with the inline maths, as the window shows it now and after
+    /// the page lays itself out from nothing: WebKit can leave positioned
+    /// boxes (KaTeX's) painted where they were before the line moved, while
+    /// the page's own rectangles already say the new place, so only pixels
+    /// tell.
+    async fn latex_visual_painted(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        island: &Entity<Island>,
+    ) -> Result<()> {
+        const LINE: &str = "JSON.stringify((() => { \
+            const line = document.querySelector('.cm-latex-visual .cm-line .lx-tex-math')?.closest('.cm-line'); \
+            if (!line) return null; const r = line.getBoundingClientRect(); \
+            return { x: r.left, y: r.top, width: r.width, height: r.height, braces: line.querySelectorAll('.lx-tex-brace').length }; })())";
+        const RELAY: &str = "JSON.stringify((() => { const root = document.documentElement; \
+            root.style.display = 'none'; void root.offsetHeight; root.style.display = ''; return true; })())";
+        let line = self.evaluate(cx, island, LINE).await;
+        let before = self.latex_visual_pixels(cx, island, &line).await;
+        self.evaluate(cx, island, RELAY).await;
+        let after = self.latex_visual_pixels(cx, island, &line).await;
+        let (moved, error) = match (&before, &after) {
+            (Ok(before), Ok(after)) => (
+                // A channel apart by more than antialiasing would put it.
+                Some(
+                    before
+                        .pixels()
+                        .zip(after.pixels())
+                        .filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 48))
+                        .count(),
+                ),
+                None,
+            ),
+            (Err(error), _) | (_, Err(error)) => (None, Some(error.to_string())),
+        };
+        steps.check(
+            "when a note opens a bold run's braces before inline maths in the Visual view, the maths is painted where the line now puts it, not where it was",
+            line["braces"] == 2 && moved.is_some_and(|moved| moved < 20),
+            json!({ "line": line, "pixels_that_moved": moved, "error": error }),
+        );
+        Ok(())
+    }
+
+    /// The pixels of `rect` (the page's CSS pixels) as the screen composes
+    /// the window: an offscreen capture leaves webviews out.
+    async fn latex_visual_pixels(
+        &self,
+        cx: &mut AsyncApp,
+        island: &Entity<Island>,
+        rect: &Value,
+    ) -> Result<image::RgbaImage> {
+        native::order_front(self.native(cx)?);
+        // Time for the page to paint and the window server to take the frame.
+        self.real_time(cx, Duration::from_millis(800), "page paint before capture")
+            .await;
+        self.flushed(cx).await;
+        let number = native::window_number(self.native(cx)?);
+        let path =
+            std::env::temp_dir().join(format!("lattice-e2e-line-{}.png", std::process::id()));
+        let status = std::process::Command::new("screencapture")
+            .args(["-x", "-o", &format!("-l{number}")])
+            .arg(&path)
+            .status()?;
+        anyhow::ensure!(status.success(), "screencapture failed ({status})");
+        let window = image::open(&path)?.to_rgba8();
+        std::fs::remove_file(&path).ok();
+        let width = self.with_window(cx, |_, window, _| window.viewport_size().width)?;
+        let scale = f64::from(window.width()) / f64::from(f32::from(width));
+        let origin = cx
+            .update(|cx| island.read(cx).bounds(cx))
+            .context("the page has no bounds")?
+            .origin;
+        let pixels = |value: f64| (value * scale).round() as u32;
+        let number = |key: &str| rect[key].as_f64().context("no line with inline maths");
+        Ok(image::imageops::crop_imm(
+            &window,
+            pixels(f64::from(f32::from(origin.x)) + number("x")?),
+            pixels(f64::from(f32::from(origin.y)) + number("y")?),
+            pixels(number("width")?),
+            pixels(number("height")?),
+        )
+        .to_image())
     }
 }
