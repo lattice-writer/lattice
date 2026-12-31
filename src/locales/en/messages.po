@@ -17379,6 +17379,10 @@ msgid "TexLab initialize failed: {error}"
 msgstr "TexLab initialize failed: {error}"
 
 #: src/platform/host-errors-workspace.ts
+msgid "TexLab is not started: could not write the file that keeps it from running a project's latexmkrc. {error}"
+msgstr "TexLab is not started: could not write the file that keeps it from running a project's latexmkrc. {error}"
+
+#: src/platform/host-errors-workspace.ts
 msgid "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation."
 msgstr "TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation."
 

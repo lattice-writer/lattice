@@ -173,6 +173,7 @@ mod tests {
             log: String::new(),
             duration_ms: 20,
             diagnostics: Vec::new(),
+            rc_ran: false,
             root_document: "main.typ".into(),
             one_off: false,
             venue: None,

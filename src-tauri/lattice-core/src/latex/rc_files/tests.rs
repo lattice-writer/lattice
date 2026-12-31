@@ -19,6 +19,27 @@ pub(super) fn stand_in(name: &str) -> Option<OsString> {
     HOME.with(|own| own.borrow().clone()).filter(|_| home).map(PathBuf::into_os_string)
 }
 
+/// The review's rule: a user's rc file that leads to the project's is the
+/// project's, so it is not named to latexmk a second time.
+#[test]
+fn a_users_rc_that_links_to_the_projects_is_left_out() {
+    let parent = TempDir::new("rc-link");
+    let root = project::create(&parent, "Paper").unwrap();
+    fs::write(root.join("latexmkrc"), "# the project's\n").unwrap();
+    let home = TempDir::new("rc-link-home");
+    let linked = home.join(".latexmkrc");
+    use_home(&home);
+    let named = || latex::latexmk(&root, &root).get_args().any(|arg| arg == linked.as_os_str());
+
+    crate::test_support::symlink(root.join("latexmkrc"), &linked).unwrap();
+    assert!(!named(), "a link to the project's rc was named as the user's");
+    // The user's own dotfile, linked from elsewhere, is still theirs.
+    fs::remove_file(&linked).unwrap();
+    let dotfile = home.write("dotfiles/latexmkrc", "# the user's\n");
+    crate::test_support::symlink(dotfile, &linked).unwrap();
+    assert!(named(), "the user's own linked rc was left out");
+}
+
 /// latexmk's own search, read from latexmk 4.90: one system file, then one of
 /// the user's, `$XDG_CONFIG_HOME` before `~/.latexmkrc`.
 #[test]
@@ -169,8 +190,18 @@ fn every_latexmk_entry_leaves_an_unallowed_project_rc_out() {
         }),
         ("changes export", &|| export(&earlier, None)),
         ("arXiv check", &|| {
+            // It compiles only a paper with a build of its own to pack from.
+            rebuild(&root);
+            let _ = (took("users"), took("project"));
             let options = latex::ArxivOptions { strip_comments: false, merge_inputs: false };
-            latex::check_arxiv(&root, options, &latex::ArxivChecks::default(), |_| {}).unwrap();
+            let check = latex::check_arxiv(&root, options, &latex::ArxivChecks::default(), |_| {});
+            assert!(
+                matches!(&check, Ok(latex::ArxivCheck::Package(package))
+                if package.compile.as_ref().is_some_and(|compile| {
+                    compile.outcome == latex::CompileOutcome::Ok
+                })),
+                "the arXiv check did not compile the pack"
+            );
         }),
     ];
     for (entry, run) in entries {
@@ -186,6 +217,17 @@ fn every_latexmk_entry_leaves_an_unallowed_project_rc_out() {
     export(&later, Some(&earlier));
     assert!(!took("earlier"), "an earlier version's rc ran");
     assert!(took("users"));
+
+    // A file latexmk would read before the allowed one arrives after the
+    // command was put together.
+    fs::remove_file(root.join(".latexmkrc")).unwrap();
+    fs::write(root.join("latexmkrc"), marker(&ran, "allowed")).unwrap();
+    project::allow_latexmkrc(&root);
+    let (mut command, _rc) = latex::latexmk_run(&root, &root, AuxFiles::Beside, "");
+    fs::write(root.join(".latexmkrc"), marker(&ran, "late")).unwrap();
+    let ran_it = command.args(["-interaction=nonstopmode", "-pdf", "-g", "main.tex"]).output();
+    assert!(ran_it.unwrap().status.success());
+    assert!(took("allowed") && !took("late"));
 
     // A file latexmk reads before the allowed one arrives.
     fs::remove_file(root.join(".latexmkrc")).unwrap();

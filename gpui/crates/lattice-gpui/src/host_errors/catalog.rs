@@ -1181,6 +1181,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("TexLab is not started: latexmk did not confirm that it keeps a project's latexmkrc from running. Check your TeX installation.", &[]),
     },
     Entry {
+        file: "texlab/rc_block.rs",
+        literal: "TexLab is not started: could not write the file that keeps it from running a project's latexmkrc. {error}",
+        text: Text::Message("TexLab is not started: could not write the file that keeps it from running a project's latexmkrc. {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
         file: "git.rs",
         literal: "Commit message cannot be empty.",
         text: Text::Message("Commit message cannot be empty.", &[]),

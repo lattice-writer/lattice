@@ -193,11 +193,22 @@ fn default_root_document(manifest: &ProjectManifest) -> Result<&RootDocument, St
     })
 }
 
+/// [`latexmk_run`] for tests of a command no project rc is allowed for.
+#[cfg(test)]
+fn latexmk(project: &Path, run: &Path) -> Command {
+    latexmk_into(project, run, AuxFiles::Beside, "")
+}
+
+#[cfg(test)]
+fn latexmk_into(project: &Path, run: &Path, layout: AuxFiles, document: &str) -> Command {
+    latexmk_run(project, run, layout, document).0
+}
+
 /// latexmk for a root document named relative to `run`, which is the project's
 /// folder `project` or a copy of it, holding the rc file. `-cd` typesets in the document's own folder, as
 /// TeXShop and LaTeX Workshop do: its `\input`s resolve from there, and its
 /// PDF lands beside it, with the SyncTeX map, .aux and .log unless the hidden
-/// build folder takes those (`latexmk_into`, `aux_files`). Overleaf typesets in the project folder instead, so a build
+/// build folder takes those (`latexmk_run`, `aux_files`). Overleaf typesets in the project folder instead, so a build
 /// also searches that (`search_paths`). From `root` instead, a document in a subfolder left its
 /// fresh PDF at the top while the preview showed whatever stale one sat
 /// beside it. latexmk reads rc files before it changes folder, so `run`'s is
@@ -210,20 +221,15 @@ fn default_root_document(manifest: &ProjectManifest) -> Result<&RootDocument, St
 /// edits so the build never ended. Command-line options outrank every rc
 /// file, so `LATEXMK_OVERRIDES` pin those back and leave the rc's other rules
 /// (engines, custom dependencies) in force.
-fn latexmk(project: &Path, run: &Path) -> Command {
-    latexmk_into(project, run, AuxFiles::Beside, "")
-}
-
-/// `latexmk`, with the intermediate files of `document` (relative to `run`)
-/// written where `layout` puts them (`aux_files`). The hidden folder is named
-/// by its full path: `-cd` changes folder before latexmk reads the option.
-/// latexmk hands TeX `-output-directory` and moves the PDF and SyncTeX map
-/// out beside the document after each pass that wrote them.
-fn latexmk_into(project: &Path, run: &Path, layout: AuxFiles, document: &str) -> Command {
-    latexmk_run(project, run, layout, document).0
-}
-
-/// [`latexmk_into`], with what the command does about the project's rc file.
+///
+/// The intermediate files of `document` (relative to `run`) are written where
+/// `layout` puts them (`aux_files`). The hidden folder is named by its full
+/// path: `-cd` changes folder before latexmk reads the option. latexmk hands
+/// TeX `-output-directory` and moves the PDF and SyncTeX map out beside the
+/// document after each pass that wrote them.
+///
+/// The command comes with what it does about the project's rc file, to keep
+/// until latexmk has ended.
 fn latexmk_run(
     project: &Path, run: &Path, layout: AuxFiles, document: &str,
 ) -> (Command, project::ProjectRc) {

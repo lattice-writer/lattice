@@ -30,7 +30,8 @@ export type BuildPipelineInputs = {
   autoBuildModeRef: Ref<BuildPreferences["autoBuildMode"]>;
 };
 
-export type ExactDocument = Readonly<{ projectRoot: string; path: string; change: number }>;
+/** `change`: the engine change to rebuild; absent for a build just allowed more. */
+export type ExactDocument = Readonly<{ projectRoot: string; path: string; change?: number }>;
 
 /** What asked for a build, and how it runs. */
 export type BuildOptions = {
@@ -54,7 +55,7 @@ export type BuildOptions = {
   clean?: boolean;
   /**
    * Compile exactly this document of this project, once, as its own root:
-   * the one whose engine was just chosen.
+   * the one whose engine was just chosen, or whose build was just allowed more.
    */
   document?: ExactDocument;
 };

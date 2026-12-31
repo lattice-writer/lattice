@@ -23,13 +23,14 @@ use tauri::{Emitter, Manager, State, Window};
 /// watcher), not the writer; see `latex::build`. `aux_files`: the global
 /// setting for where the intermediate files go, beside the document when
 /// absent. `change`: the engine change this is the rebuild of
-/// (`BuildTarget::Retry`), of `document_path` itself.
+/// (`BuildTarget::Retry`), of `document_path` itself. `own_root`: build
+/// `document_path` itself once more, whatever is open.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn build_project(
     state: State<'_, AppState>, window: Window, force: Option<bool>, unattended: Option<bool>,
     project_root: String, document_path: Option<String>, progress_id: Option<u32>,
-    aux_files: Option<latex::AuxFiles>, change: Option<u64>,
+    aux_files: Option<latex::AuxFiles>, change: Option<u64>, own_root: Option<bool>,
     diagnostic_context: Option<command_diagnostics::DiagnosticContext>,
 ) -> Result<BuildResult, String> {
     let operation = wide_event::Operation::start("latex.compile", latex::classify_build_error);
@@ -46,6 +47,9 @@ pub async fn build_project(
                 let (document, layout) = (document_path.as_deref(), aux_files.unwrap_or_default());
                 let target = match (document, change) {
                     (Some(document), Some(change)) => latex::BuildTarget::Retry(document, change),
+                    (Some(document), None) if own_root == Some(true) => {
+                        latex::BuildTarget::Current(document)
+                    }
                     (open, _) => latex::BuildTarget::Open(open),
                 };
                 latex::build(&root, force, unattended, &active, target, &steps, layout)

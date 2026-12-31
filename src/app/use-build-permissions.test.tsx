@@ -1,6 +1,6 @@
 /**
- * The review's rules for what a build may ask: an Allow builds again, only
- * the project it was drawn for, a closed question is not asked again, and
+ * The review's rules for what a build may ask: an Allow builds the document
+ * that asked again, only in the project it was drawn for, a closed question is not asked again, and
  * other messages offer no Allow.
  */
 import { invoke } from "@tauri-apps/api/core";
@@ -32,13 +32,13 @@ function open(diagnostics: CompileDiagnostic[]) {
   const runBuild = vi.fn(async () => {});
   const setProject = vi.fn();
   const build = (items: CompileDiagnostic[]) =>
-    ({ diagnostics: items }) as Parameters<typeof useBuildPermissions>[2]["build"];
+    ({ diagnostics: items, rootDocument: "supplement.tex" }) as Parameters<typeof useBuildPermissions>[2]["build"];
   const hook = renderHook(
     (props: { root: string; build: ReturnType<typeof build> }) =>
       useBuildPermissions(project(props.root), setProject, { build: props.build, runBuild }),
     { initialProps: { root: "/papers/attention", build: build(diagnostics) } },
   );
-  return { ...hook, runBuild, build };
+  return { ...hook, runBuild, setProject, build };
 }
 
 const question = () => getVisibleAppToastIds()
@@ -55,10 +55,13 @@ afterEach(() => {
   dismissAppToastByDedupeKey(LATEXMKRC_QUESTION);
 });
 
+// The one whose build asked, whatever is in front when the answer comes.
+const asked = { projectRoot: "/papers/attention", path: "supplement.tex" };
+
 it("allows shell escape for the project on screen and builds it again", async () => {
   const { result, runBuild } = open([needsShellEscape]);
   act(() => result.current(needsShellEscape));
-  await waitFor(() => expect(runBuild).toHaveBeenCalledWith(true, { requested: true, sound: true }));
+  await waitFor(() => expect(runBuild).toHaveBeenCalledWith(true, { requested: true, sound: true, document: asked }));
   expect(calls("answer_shell_escape")).toEqual([
     ["answer_shell_escape", { projectRoot: "/papers/attention", projectId: "id of /papers/attention", allow: true }],
   ]);
@@ -67,19 +70,20 @@ it("allows shell escape for the project on screen and builds it again", async ()
 it("builds nothing when the window moved to another project before the answer was saved", async () => {
   let saved = (_: unknown) => {};
   vi.mocked(invoke).mockImplementation(() => new Promise((resolve) => { saved = resolve; }));
-  const { result, rerender, runBuild, build } = open([needsShellEscape]);
+  const { result, rerender, runBuild, setProject, build } = open([needsShellEscape]);
   act(() => result.current(needsShellEscape));
   await waitFor(() => expect(calls("answer_shell_escape")).toHaveLength(1));
   rerender({ root: "/papers/other", build: build([]) });
   await act(async () => saved({}));
   expect(runBuild).not.toHaveBeenCalled();
+  expect(setProject).not.toHaveBeenCalled();
 });
 
 it("allows the latexmkrc bytes it asked about and builds again", async () => {
   const { runBuild } = open([leftOut("true")]);
   await waitFor(() => expect(question()).toBeDefined());
   act(() => question()?.options?.secondaryAction?.onClick());
-  await waitFor(() => expect(runBuild).toHaveBeenCalledWith(true, { requested: true }));
+  await waitFor(() => expect(runBuild).toHaveBeenCalledWith(true, { requested: true, sound: false, document: asked }));
   expect(calls("answer_latexmkrc")).toEqual([["answer_latexmkrc", {
     projectRoot: "/papers/attention", projectId: "id of /papers/attention", version: "9b1c", allow: true,
   }]]);

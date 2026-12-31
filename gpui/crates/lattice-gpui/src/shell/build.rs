@@ -75,7 +75,7 @@ impl Shell {
     /// waits for it, as one build standing for every ask made meanwhile.
     pub(super) fn run_build(
         &mut self,
-        request: BuildRequest,
+        mut request: BuildRequest,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -120,7 +120,7 @@ impl Shell {
             }
             return;
         }
-        let Some(once) = self.take_once(request.once, window, cx) else {
+        let Some(once) = self.take_once(&mut request, window, cx) else {
             return;
         };
         self.agent_build_started();
@@ -502,7 +502,7 @@ impl Shell {
                     && !cancelled
                     && (result.success || result.unchanged || rewritten);
                 self.show_build_marks(&result, &sources, cx);
-                self.ask_latexmkrc(&result.diagnostics, window, cx);
+                self.ask_latexmkrc(&result.diagnostics, &result.root_document, window, cx);
                 self.build_panel.update(cx, |panel, cx| {
                     // The last build, taken on entry, ran nothing now: the
                     // Build button shows it without a build's flourish.

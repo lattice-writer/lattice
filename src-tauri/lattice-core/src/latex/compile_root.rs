@@ -172,11 +172,17 @@ pub(super) fn choose_compile_root<'a>(
 /// has no preamble to build with, and a Typst file has its own compiler.
 fn current_root(root: &Path, document: &str) -> Result<String, String> {
     let relative = document.trim().replace('\\', "/");
-    let own_root = relative.to_ascii_lowercase().ends_with(".tex")
-        && project::safe_path(root, &relative)
-            .ok()
-            .and_then(|path| fs::read_to_string(path).ok())
-            .is_some_and(|content| project::declares_document_class(&content));
+    let Some(path) = project::safe_path(root, &relative).ok().filter(|path| path.is_file()) else {
+        return Err(changed_since(&relative));
+    };
+    // The main document is a root whether or not it declares a class itself.
+    let main = project::read_manifest(root).is_ok_and(|manifest| {
+        default_root_document(&manifest).is_ok_and(|main| main.path == relative)
+    });
+    let own_root = main
+        || relative.to_ascii_lowercase().ends_with(".tex")
+            && fs::read_to_string(path)
+                .is_ok_and(|content| project::declares_document_class(&content));
     if !own_root {
         return Err(format!(
             "{relative} has no \\documentclass of its own, so it builds only as part of the main document."
@@ -318,6 +324,21 @@ mod tests {
     /// A paper and its supplement, each a root, in one folder: a clean
     /// ahead of a build names the root that build compiles, not the last
     /// build's, and records nothing.
+    /// Allowing what a build asked for builds its document again, and the
+    /// main one needs no class of its own to be that.
+    #[test]
+    fn the_main_document_builds_as_itself_without_a_class_of_its_own() {
+        let root = TempDir::new("main-as-itself");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        root.write("main.tex", "\\input{preamble}\n");
+        root.write("part.tex", "\\section{Part}\n");
+        let as_itself = |file| choose_compile_root(&root, BuildTarget::Current(file));
+        assert_eq!(as_itself("main.tex"), Ok(()));
+        assert!(as_itself("part.tex").is_err());
+        fs::remove_file(root.join("main.tex")).unwrap();
+        assert_eq!(as_itself("main.tex"), Err(changed_since("main.tex")));
+    }
+
     #[test]
     fn a_clean_names_the_root_the_next_build_compiles() {
         let root = TempDir::new("build-target");

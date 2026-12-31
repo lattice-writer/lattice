@@ -3,7 +3,7 @@
  * which it did not run, asked about as soon as a build says so, and shell
  * escape, offered beside the error that needs it.
  */
-import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectManifest, ProjectSnapshot } from "../app-types";
 import type { CompileDiagnostic } from "../build/compile-diagnostics";
@@ -35,9 +35,13 @@ export function useBuildPermissions(
   const shown = useRef(project);
   useEffect(() => { shown.current = project; }, [project]);
   useEffect(() => { if (lastBuild) recheckMainDocumentEngine(); }, [lastBuild]);
+  /** Build what asked once more: the file in front may have changed since. */
+  const rebuild = useCallback((projectRoot: string, path: string, sound: boolean) =>
+    runBuild(true, { requested: true, sound, document: { projectRoot, path } }), [runBuild]);
   useEffect(() => {
+    const asked = lastBuild?.rootDocument;
     const refused = lastBuild?.diagnostics.find((item) => item.code === "latexmkrc-not-run" && item.params?.ask === "true");
-    if (!refused || !root || !projectId || name === undefined) {
+    if (!refused || !asked || !root || !projectId || name === undefined) {
       dismissAppToastByDedupeKey(LATEXMKRC_QUESTION);
       return;
     }
@@ -46,24 +50,29 @@ export function useBuildPermissions(
       const { askLatexmkrc } = await loadQuestion();
       if (!current) return;
       askLatexmkrc({ root, projectId, name }, refused, () => {
-        if (stillShows(shown.current, root, projectId)) void runBuild(true, { requested: true });
+        if (stillShows(shown.current, root, projectId)) void rebuild(root, asked, false);
       });
     });
     return () => { current = false; };
-  }, [lastBuild, root, projectId, name, runBuild]);
+  }, [lastBuild, root, projectId, name, rebuild]);
 
   /** Allow what `diagnostic` needs, and build again. */
   return (diagnostic: CompileDiagnostic) => void showingErrors(async () => {
-    if (!root || !projectId) return;
+    // The button is drawn from the last build's messages.
+    const asked = lastBuild?.rootDocument;
+    if (!root || !projectId || !asked) return;
     if (diagnostic.code === "latexmkrc-not-run") {
       const { answerLatexmkrc } = await loadQuestion();
+      // Answering takes the window's question down, which may be another project's by now.
+      if (!stillShows(shown.current, root, projectId)) return;
       if (!await answerLatexmkrc({ root, projectId }, diagnostic, true)) return;
     } else {
       const manifest = await invoke<ProjectManifest>("answer_shell_escape", { projectRoot: root, projectId, allow: true });
+      if (!stillShows(shown.current, root, projectId)) return;
       dismissAppToastByDedupeKey(SHELL_ESCAPE_QUESTION);
-      setProject((current) => current?.root === root ? { ...current, manifest } : current);
+      setProject((current) => current && stillShows(current, root, projectId) ? { ...current, manifest } : current);
     }
     if (!stillShows(shown.current, root, projectId)) return;
-    await runBuild(true, { requested: true, sound: true });
+    await rebuild(root, asked, true);
   });
 }

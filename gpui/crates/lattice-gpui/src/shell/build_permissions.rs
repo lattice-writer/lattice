@@ -12,6 +12,7 @@ use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
 use super::Shell;
+use super::build::BuildRequest;
 use crate::notices::{self, Notice, NoticeAction};
 
 const NOT_RUN: Option<&str> = Some("latexmkrc-not-run");
@@ -21,6 +22,7 @@ fn answer(
     root: &Path,
     project_id: &str,
     version: &str,
+    document: &str,
     allow: bool,
     window: Option<&mut Window>,
     cx: &mut App,
@@ -40,7 +42,7 @@ fn answer(
         return;
     };
     shell
-        .update(cx, |shell, cx| shell.build_forced(window, cx))
+        .update(cx, |shell, cx| shell.build_allowed(document, window, cx))
         .ok();
 }
 
@@ -56,6 +58,7 @@ impl Shell {
     pub(super) fn ask_latexmkrc(
         &mut self,
         diagnostics: &[Diagnostic],
+        document: &str,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -81,15 +84,18 @@ impl Shell {
         let (file, version) = (param("file"), param("version"));
         let name = super::windows::project_display_name(&root);
         let shell = cx.entity().downgrade();
+        let document = document.to_string();
         let choice = |label: &'static str, allow: bool| {
             let (shell, root) = (shell.clone(), root.clone());
             let (project_id, version) = (project_id.clone(), version.clone());
+            let document = document.clone();
             NoticeAction::new(label, move |window, cx| {
                 answer(
                     &shell,
                     &root,
                     &project_id,
                     &version,
+                    &document,
                     allow,
                     Some(window),
                     cx,
@@ -117,10 +123,18 @@ impl Shell {
             .action(keep)
             .action(allow)
             .on_dismiss(move |cx| {
-                answer(&shell, &root, &project_id, &version, false, None, cx)
+                answer(&shell, &root, &project_id, &version, "", false, None, cx)
             }),
             cx,
         );
+    }
+
+    /// Build the document whose build asked once more, as its own root: the
+    /// file in front may have changed since, and would be built instead. The
+    /// main document stays as it is, and a file since gone is refused.
+    fn build_allowed(&mut self, document: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.build_once.ask(document, true);
+        self.run_build(BuildRequest::once(), window, cx);
     }
 
     /// Allow what `permission` names, and build again.
@@ -152,7 +166,7 @@ impl Shell {
         match allowed {
             Ok(()) => {
                 project.update(cx, |project, cx| project.reload_manifest(cx));
-                self.build_forced(window, cx);
+                self.build_allowed(&permission.document, window, cx);
             }
             Err(error) => notices::error(t!("Could not save the setting"), error, cx),
         }
@@ -164,13 +178,19 @@ impl Shell {
 pub struct Permission {
     /// The built project's folder and id.
     pub project: (PathBuf, String),
+    /// The document whose build said so.
+    pub document: String,
     /// The latexmkrc bytes to allow; `None` for shell escape.
     pub version: Option<String>,
 }
 
 impl Permission {
     /// `None` for a message that asks for no permission.
-    pub(crate) fn asked_by(diagnostic: &Diagnostic, project: &(PathBuf, String)) -> Option<Self> {
+    pub(crate) fn asked_by(
+        diagnostic: &Diagnostic,
+        project: &(PathBuf, String),
+        document: &str,
+    ) -> Option<Self> {
         let version = if diagnostic.code == NOT_RUN {
             Some(diagnostic.params.get("version")?.clone())
         } else if diagnostic.params.contains_key("shellEscape") {
@@ -180,6 +200,7 @@ impl Permission {
         };
         Some(Self {
             project: project.clone(),
+            document: document.to_string(),
             version,
         })
     }

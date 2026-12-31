@@ -265,7 +265,11 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // soon as a build says it left the file out, and that message in the build
 // log's translator, run as a build reports; the question and what either
 // Allow does load on demand (1,477,253 bytes on CI), leaving ~400 for drift.
-const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 9_661;
+// Raised by 580 bytes for that permission's guards: an Allow that builds only
+// the project it was drawn for, the preview asking the engine again after a
+// build, and the words that say what shell escape allows (1,477,833 bytes on
+// CI), leaving ~400.
+const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 10_241;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a

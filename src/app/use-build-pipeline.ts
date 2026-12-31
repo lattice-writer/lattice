@@ -231,8 +231,9 @@ export function useBuildPipeline({
           trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
           [exact] = queue.exact;
           queue.exact = queue.exact.slice(1);
-          // Asked for by the writer, so it shows and sounds as Build does.
-          [currentForce, currentUnattended, cleanFirst] = [false, false, false];
+          // Asked for by the writer, so it shows and sounds as Build does. An
+          // engine change typesets by itself; a permission needs forcing.
+          [currentForce, currentUnattended, cleanFirst] = [exact.change === undefined, false, false];
           shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;
           return true;
         }
@@ -272,7 +273,7 @@ export function useBuildPipeline({
         // An exact document of a project since left is nobody's to build.
         if (!projectRoot || (exact && exact.projectRoot !== projectRoot)) continue;
         // Nor is one whose file or choice has gone since it was asked for.
-        if (exact && !await invoke<boolean>("document_engine_change_holds", { projectRoot, document: exact.path, change: exact.change })) continue;
+        if (exact?.change !== undefined && !await invoke<boolean>("document_engine_change_holds", { projectRoot, document: exact.path, change: exact.change })) continue;
         buildScope = { operationGeneration: projectGenerationRef.current, previewGeneration, projectRoot };
         // latexmk reads the inputs after this; a change landing meanwhile
         // leaves the pass's PDF behind it, as it should.
@@ -289,7 +290,7 @@ export function useBuildPipeline({
         // A failure after the project moved on belongs to nobody: the pass is simply skipped.
         const result = await diagnosticInvoke<BuildResult>(
           "build_project",
-          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), change: exact?.change },
+          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), change: exact?.change, ownRoot: exact !== null && exact.change === undefined },
           { operationId: trace.id },
         ).catch((reason) => {
           if (!scopeIsCurrent()) return null;
@@ -429,7 +430,7 @@ export function useBuildPipeline({
       // its immutable project scope still owns the active root.
       // The exact ones go first, and the ordinary one then queues behind them.
       if (scopeIsCurrent()) {
-        for (const document of queuedExact) void runBuild(false, { document, requested: true, sound: true });
+        for (const document of queuedExact) void runBuild(document.change === undefined, { document, requested: true, sound: true });
       }
       if (queued && scopeIsCurrent()) {
         void runBuild(queued.force, { ...queued, immediatePreview: options?.immediatePreview ?? queued.force });

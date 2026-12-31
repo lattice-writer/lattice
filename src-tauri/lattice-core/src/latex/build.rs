@@ -13,8 +13,8 @@ use super::engine_args::set_engine;
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
-    arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_into,
-    latexmk_run, outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
+    arxiv, bib_log, diagnostic_paths, engine_mismatch, eps_figures, lacks_synctex, latexmk_run,
+    outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
 };
 use crate::commands;
 use crate::latex::BuildResult;
@@ -154,7 +154,7 @@ fn clean_layouts(root: &Path, document: &str) -> Result<String, String> {
 /// latexmk also cleans its output folder, which for a build is the
 /// document's own and may hold a build beside it.
 fn clean_layout(root: &Path, document: &str, layout: AuxFiles) -> Result<String, String> {
-    let mut command = latexmk_into(root, root, layout, document);
+    let (mut command, _rc) = latexmk_run(root, root, layout, document);
     if layout == AuxFiles::Hidden {
         let folder = aux_files::folder(root, document, layout);
         #[cfg(windows)]
@@ -529,7 +529,9 @@ fn run_latexmk_with(
         wide_event::record("pdf_bytes", pdf.len());
     }
     let pdf = pdf_bytes.as_deref().filter(|_| success);
-    let (diagnostics, tex_log) = diagnose(root, &document, &log, format.as_ref(), pdf, &rc);
+    let (mut diagnostics, tex_log) =
+        diagnose(root, &document, &log, format.as_ref(), pdf, rc.runs());
+    super::rc_files::report(&rc, &mut diagnostics);
     Ok(BuildResult {
         success,
         has_pdf: pdf_bytes.is_some(),
@@ -561,7 +563,7 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
 /// Also the TeX log file it read them against.
 fn diagnose(
     root: &Path, document: &str, log: &str, format: Option<&PreambleFormat>, pdf: Option<&[u8]>,
-    rc: &project::ProjectRc,
+    rc_ran: bool,
 ) -> (Vec<Diagnostic>, String) {
     // A build from the preamble format never loads the preamble, so what
     // loading it reported comes from when the format was made.
@@ -586,9 +588,8 @@ fn diagnose(
     }
     diagnostics.extend(outdated_lineno::outdated_lineno(&tex_log));
     diagnostics.extend(package_order::arydshln_after_colortbl(&tex_log));
-    engine_choice::explain(root, document, log, &tex_log, rc.runs(), &mut diagnostics);
+    engine_choice::explain(root, document, log, &tex_log, rc_ran, &mut diagnostics);
     super::engine_args::offer_shell_escape(root, document, &mut diagnostics);
-    super::rc_files::report(rc, &mut diagnostics);
     (diagnostics, tex_log)
 }
 

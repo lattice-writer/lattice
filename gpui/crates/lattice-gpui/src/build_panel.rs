@@ -324,9 +324,8 @@ impl BuildPanel {
         }
     }
 
-    /// Show a finished, clean build that took `duration`, without running
-    /// one: the parity scene stages the build chip as the mock backend's
-    /// `build=clean` does, so the harness needs no TeX for it.
+    /// Show a clean build that took `duration` without running one, as the
+    /// mock backend's `build=clean` does, so the parity scene needs no TeX.
     #[cfg(target_os = "macos")]
     pub fn stage_succeeded(&mut self, duration: Duration, cx: &mut Context<Self>) {
         let result = BuildResult {
@@ -335,6 +334,7 @@ impl BuildPanel {
             log: String::new(),
             duration_ms: duration.as_millis(),
             diagnostics: Vec::new(),
+            rc_ran: false,
             root_document: "main.tex".into(),
             one_off: false,
             venue: None,

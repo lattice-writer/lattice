@@ -20,18 +20,32 @@ pub(super) fn read(command: &mut Command, project: &Path, run: &Path) -> Project
     let theirs: Vec<_> = [project, run]
         .iter()
         .flat_map(|folder| [".latexmkrc", "latexmkrc"].map(|name| folder.join(name)))
-        .filter_map(|file| platform_fs::path_identity(&file).ok())
         .collect();
     for file in own_files(&env, cfg!(windows)) {
-        if !platform_fs::path_identity(&file).is_ok_and(|identity| theirs.contains(&identity)) {
+        if !may_be_one_of(&file, &theirs) {
             command.arg("-r").arg(file);
         }
     }
     let rc = project::project_rc(project, run);
     if let ProjectRc::Run(snapshot) = &rc {
-        command.arg("-r").arg(snapshot);
+        command.arg("-r").arg(&**snapshot);
     }
     rc
+}
+
+/// Whether `file` could be one of `theirs`: by its own path, by where its
+/// links lead, or as the same file under another name. So could one that
+/// cannot be looked up.
+fn may_be_one_of(file: &Path, theirs: &[PathBuf]) -> bool {
+    let look_up = |file: &Path| {
+        let target = std::fs::canonicalize(file).ok()?;
+        let identity = platform_fs::path_identity(&target).ok()?;
+        Some((target, identity))
+    };
+    let Some((target, identity)) = look_up(file) else { return true };
+    theirs.iter().any(|their| {
+        their == file || look_up(their).is_some_and(|(t, i)| t == target || i == identity)
+    })
 }
 
 fn env(name: &str) -> Option<OsString> {

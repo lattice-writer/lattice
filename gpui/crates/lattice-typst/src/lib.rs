@@ -89,6 +89,7 @@ pub fn build(root: &Path, document: &str, overlay: &HashMap<String, String>) -> 
         log: diagnostics::log(&diagnostics),
         duration_ms: duration.as_millis(),
         diagnostics,
+        rc_ran: false,
         root_document: document.to_string(),
         one_off: false,
         venue: None,

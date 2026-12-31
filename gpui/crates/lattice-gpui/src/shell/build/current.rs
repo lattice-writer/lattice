@@ -59,10 +59,18 @@ fn blocker(path: &str, text: &str) -> Option<&'static str> {
 #[derive(Default)]
 pub(in crate::shell) struct OnceBuilds {
     pub(in crate::shell) current: Option<String>,
+    /// `current` rebuilds what a permission was given for, so it typesets
+    /// even with nothing changed.
+    forced: bool,
     retries: VecDeque<(String, u64)>,
 }
 
 impl OnceBuilds {
+    pub(in crate::shell) fn ask(&mut self, document: &str, forced: bool) {
+        self.current = Some(document.to_string());
+        self.forced = forced;
+    }
+
     /// Build `document` again under the engine just chosen for it, or undone,
     /// as named by `change`. A newer ask of the same document replaces it.
     pub(in crate::shell) fn retry(&mut self, document: &str, change: u64) {
@@ -113,11 +121,11 @@ impl Shell {
     /// with whatever waits behind it started instead.
     pub(super) fn take_once(
         &mut self,
-        once: bool,
+        request: &mut BuildRequest,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Option<(String, Option<u64>)>> {
-        if !once {
+        if !request.once {
             return Some(None);
         }
         let root = self.root(cx)?;
@@ -129,6 +137,9 @@ impl Shell {
                 Some(next) => self.run_build(next, window, cx),
                 None => self.settle_builds(cx),
             }
+        }
+        if matches!(document, Some((_, None))) {
+            request.force |= self.build_once.forced;
         }
         document.map(Some)
     }
@@ -157,7 +168,7 @@ impl Shell {
         match self.current_document(cx) {
             Ok(document) => {
                 self.show_project_pdf(window, cx);
-                self.build_once.current = Some(document);
+                self.build_once.ask(&document, false);
                 self.run_build(BuildRequest::once(), window, cx);
             }
             Err(reason) => notices::error(t!("Build current document"), tr(reason), cx),

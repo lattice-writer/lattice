@@ -35,12 +35,15 @@ fn a_button_gives_only_what_its_message_asked_for() {
         Some("latexmkrc-not-run"),
         &[("version", "9b1c"), ("ask", "false")],
     );
-    let offered = Permission::asked_by(&rc, &built()).unwrap();
+    let offered = Permission::asked_by(&rc, &built(), "main.tex").unwrap();
     assert_eq!(offered.version.as_deref(), Some("9b1c"));
+    assert_eq!(offered.document, "main.tex");
 
     let escape = message(None, &[("shellEscape", "true")]);
     assert_eq!(
-        Permission::asked_by(&escape, &built()).unwrap().version,
+        Permission::asked_by(&escape, &built(), "main.tex")
+            .unwrap()
+            .version,
         None
     );
 
@@ -48,14 +51,14 @@ fn a_button_gives_only_what_its_message_asked_for() {
         message(None, &[]),
         message(Some("latexmkrc-not-copied"), &[("file", "latexmkrc")]),
     ] {
-        assert_eq!(Permission::asked_by(&unrelated, &built()), None);
+        assert_eq!(Permission::asked_by(&unrelated, &built(), "main.tex"), None);
     }
 }
 
 #[test]
 fn a_button_drawn_for_another_project_does_nothing() {
     let escape = message(None, &[("shellEscape", "true")]);
-    let offered = Permission::asked_by(&escape, &built()).unwrap();
+    let offered = Permission::asked_by(&escape, &built(), "main.tex").unwrap();
     let (root, id) = built();
     assert!(offered.is_for(&root, &id));
     assert!(!offered.is_for(Path::new("/papers/other"), &id));

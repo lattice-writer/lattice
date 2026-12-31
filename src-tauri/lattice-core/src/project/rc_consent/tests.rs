@@ -8,6 +8,10 @@
 //! and nothing is kept in memory between them. A save is two such steps, its
 //! write and the answer following it, so the check splits them too: another
 //! app's answer or an outside write can land between.
+//!
+//! Run on the code that ships rather than as a spec check: the only shared
+//! state is the rc file and the answers file, so every order of these steps
+//! is few enough to try, where a spec would check a drawing of them.
 
 use super::*;
 use crate::project::remember_projects_from_before_update;
@@ -257,4 +261,22 @@ fn recent_projects_keep_their_latexmkrc_after_shell_escape_was_handed_over() {
     fs::write(root.join(SHADOW), "# mine\n").unwrap();
     remember_projects_from_before_update("native", std::slice::from_ref(root)).unwrap();
     assert!(runs_latexmkrc(root));
+}
+
+/// The review's rule: the copy latexmk reads is one run's own and goes with
+/// it, leaving another run's in place.
+#[test]
+fn each_run_reads_a_copy_of_its_own_and_takes_it_away() {
+    let fixture = scene("latexmkrc-copies");
+    let root = &fixture.root;
+    fs::write(root.join(EDITED), "# mine\n").unwrap();
+    allow_latexmkrc(root);
+    let runs = (project_rc(root, root), project_rc(root, root));
+    let (ProjectRc::Run(first), ProjectRc::Run(second)) = &runs else { panic!("not allowed") };
+    let (first, second) = (first.to_path_buf(), second.to_path_buf());
+    assert_ne!(first, second);
+    drop(runs.0);
+    assert!(!first.exists() && second.is_file());
+    drop(runs.1);
+    assert!(!second.exists());
 }

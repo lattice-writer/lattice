@@ -15,7 +15,8 @@ pub(super) fn allow_button(
     panel: &BuildPanel,
     build: &Entity<BuildPanel>,
 ) -> Option<Button> {
-    let permission = Permission::asked_by(diagnostic, &panel.last()?.project)?;
+    let last = panel.last()?;
+    let permission = Permission::asked_by(diagnostic, &last.project, &last.root_document)?;
     // Beside a TeX error nothing else says what would be allowed.
     let label = match permission.version {
         Some(_) => allow_label(),

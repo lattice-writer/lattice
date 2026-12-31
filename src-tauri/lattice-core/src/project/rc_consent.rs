@@ -69,13 +69,35 @@ pub(crate) enum ProjectRc {
     Absent,
     /// The allowed bytes, copied outside every project: what latexmk reads,
     /// so that a write between the check and the run changes nothing.
-    Run(PathBuf),
+    Run(Snapshot),
     LeftOut(Refusal),
     /// Allowed, and the copy could not be made.
     Uncopied {
         file: &'static str,
         error: String,
     },
+}
+
+/// One run's own copy, `latexmkrc-approved/<run>/<name>` (`latex::rc_failure`
+/// reads that shape). It goes when this is dropped, so this is kept until
+/// latexmk has ended.
+pub(crate) struct Snapshot(PathBuf);
+
+impl std::ops::Deref for Snapshot {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+        if let Some(run) = self.0.parent() {
+            let _ = fs::remove_dir(run);
+        }
+    }
 }
 
 impl ProjectRc {
@@ -102,22 +124,12 @@ pub(crate) fn project_rc(root: &Path, folder: &Path) -> ProjectRc {
         });
     };
     let Some(file) = answers_file() else { return ProjectRc::Absent };
-    let snapshot = file.with_file_name(SNAPSHOTS).join(&found.version).join(found.name);
-    match write_snapshot(&snapshot, &found.bytes) {
+    let run = file.with_file_name(SNAPSHOTS).join(uuid::Uuid::new_v4().to_string());
+    let snapshot = Snapshot(run.join(found.name));
+    match fs::create_dir_all(&run).and_then(|()| fs::write(&*snapshot, &found.bytes)) {
         Ok(()) => ProjectRc::Run(snapshot),
         Err(error) => ProjectRc::Uncopied { file: found.name, error: error.to_string() },
     }
-}
-
-/// Written each time, so a copy changed on disk is never what runs.
-fn write_snapshot(snapshot: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(directory) = snapshot.parent() {
-        fs::create_dir_all(directory)?;
-    }
-    let temporary =
-        snapshot.with_file_name(crate::util::atomic_write_temporary(snapshot.as_os_str()));
-    fs::write(&temporary, bytes)?;
-    fs::rename(&temporary, snapshot)
 }
 
 /// A project rc file that a build leaves out.
@@ -182,7 +194,8 @@ fn save_typed(
 ) -> Result<(EditorWriteResult, Option<Follow>), String> {
     // Unmerged, the transaction replaces exactly `base_content`, in its own
     // line breaks or the file's CRLF ones.
-    let replaced = base_content.as_deref().and_then(|base| {
+    let replaced = base_content.as_deref().filter(|_| NAMES.contains(&path.as_str()));
+    let replaced = replaced.and_then(|base| {
         let found = found_in(root).filter(|found| found.name == path)?;
         let same =
             found.bytes == base.as_bytes() || found.bytes == base.replace('\n', "\r\n").as_bytes();

@@ -23,7 +23,6 @@ use super::super::build_log::{
 };
 use super::diagnose;
 use crate::latex::BuildResult;
-use crate::project;
 use std::fs;
 use std::path::Path;
 
@@ -35,8 +34,12 @@ pub(super) fn restate(root: &Path, skipped: BuildResult) -> BuildResult {
     let Ok(tex_log) = fs::read_to_string(aux_files::file(root, &document, "log")) else {
         return skipped;
     };
-    let rc = project::project_rc(root, root);
-    let (diagnostics, _) = diagnose(root, &document, &tex_log, None, None, &rc);
+    // What became of the rc file is that run's, not what the folder holds now.
+    let (mut diagnostics, _) = diagnose(root, &document, &tex_log, None, None, skipped.rc_ran);
+    let rc_notices = skipped.diagnostics.iter().filter(|diagnostic| {
+        matches!(diagnostic.code, Some("latexmkrc-not-run" | "latexmkrc-not-copied"))
+    });
+    diagnostics.splice(0..0, rc_notices.cloned());
     if !diagnostics.iter().any(|diagnostic| diagnostic.level == "error") {
         return BuildResult { unchanged: true, ..skipped };
     }
@@ -71,6 +74,7 @@ pub(super) fn forgotten_failure(root: &Path, skipped: &BuildResult) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::*;
+    use crate::latex::build_log::advice;
     use crate::test_support::TempDir;
     use std::collections::BTreeMap;
     use std::time::{Duration, SystemTime};
@@ -101,18 +105,8 @@ mod tests {
         errors.map(|error| (error.file.clone(), error.line, error.message.clone())).collect()
     }
 
-    /// latexmk 4.76 answers a rebuild of a document whose last run failed as
-    /// if it had succeeded; the TeX log that run left decides. A run that
-    /// typeset, or one whose log names no error, is no forgotten failure.
-    #[test]
-    fn a_skip_after_a_failure_latexmk_forgot_is_that_failure() {
-        let root = TempDir::new("latex");
-        root.write("main.tex", FAILING);
-        root.write(
-            "main.log",
-            "./main.tex:5: Undefined control sequence.\nl.5 Two, \\undefinedtwo\n",
-        );
-        let answered = |log: &str| BuildResult {
+    fn answered(log: &str) -> BuildResult {
+        BuildResult {
             success: true,
             has_pdf: true,
             log: log.to_string(),
@@ -128,7 +122,20 @@ mod tests {
             unchanged: false,
             aux_folder: String::new(),
             rc_ran: false,
-        };
+        }
+    }
+
+    /// latexmk 4.76 answers a rebuild of a document whose last run failed as
+    /// if it had succeeded; the TeX log that run left decides. A run that
+    /// typeset, or one whose log names no error, is no forgotten failure.
+    #[test]
+    fn a_skip_after_a_failure_latexmk_forgot_is_that_failure() {
+        let root = TempDir::new("latex");
+        root.write("main.tex", FAILING);
+        root.write(
+            "main.log",
+            "./main.tex:5: Undefined control sequence.\nl.5 Two, \\undefinedtwo\n",
+        );
         let skipped = "Latexmk: Nothing to do\nLatexmk: All targets (main.pdf) are up-to-date\n";
         let typeset = "Latexmk: applying rule 'pdflatex'...\nLatexmk: All targets (main.pdf) are up-to-date\n";
         assert!(super::forgotten_failure(&root, &answered(skipped)));
@@ -139,6 +146,28 @@ mod tests {
         ));
         root.write("main.log", "Output written on main.pdf (1 page, 1000 bytes).\n");
         assert!(!super::forgotten_failure(&root, &answered(skipped)));
+    }
+
+    /// The review's rule: a restated failure says what its own run did about
+    /// the rc file, whatever has been answered since.
+    #[test]
+    fn a_restated_failure_keeps_what_its_run_did_about_the_rc_file() {
+        let root = TempDir::new("latex");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        root.write("main.tex", FAILING);
+        root.write(
+            "main.log",
+            "./main.tex:5: Undefined control sequence.\nl.5 Two, \\undefinedtwo\n",
+        );
+        root.write("latexmkrc", "# rules\n");
+        project::allow_latexmkrc(&root);
+        let notice = advice("warning", "latexmkrc-not-run", &[("ask", "true")], "left out".into());
+        let skipped = BuildResult { diagnostics: vec![notice], ..answered("") };
+        let restated = super::restate(&root, skipped);
+        assert_eq!(restated.diagnostics[0].code, Some("latexmkrc-not-run"));
+        assert_eq!(restated.diagnostics[0].params["ask"], "true");
+        assert_eq!(errors(&restated).len(), 1, "{:?}", restated.diagnostics);
+        assert!(!restated.rc_ran);
     }
 
     /// The same through a real latexmk: built again with nothing changed,

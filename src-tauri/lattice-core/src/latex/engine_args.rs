@@ -54,12 +54,16 @@ pub(super) fn offer_shell_escape(root: &Path, document: &str, diagnostics: &mut 
     let mut wanting = diagnostics
         .iter_mut()
         .filter(|item| {
-            item.level != "info"
+            item.level == "error"
                 && WANTS_SHELL_ESCAPE.iter().any(|words| item.message.contains(words))
         })
         .peekable();
+    // Offered only where the setting is read and says off.
     if wanting.peek().is_none()
-        || project::read_manifest_for(root, document).is_ok_and(|manifest| manifest.trusted)
+        || !matches!(
+            project::read_manifest_for(root, document),
+            Ok(manifest) if !manifest.trusted
+        )
     {
         return;
     }
@@ -94,19 +98,29 @@ mod tests {
         let root = TempDir::new("shell-escape-offer");
         project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
         let log = [
-            "! Package minted Error: You must invoke LaTeX with the -shell-escape flag.",
-            "! Package auto-pst-pdf Error: \"shell escape\" (or \"write18\") is not enabled:",
-            "Package shellesc Warning: Shell escape disabled on input line 3.",
-            "! LaTeX Error: File `write18.sty' not found.",
+            "./main.tex:4: Package minted Error: You must invoke LaTeX with the -shell-escape flag.",
+            "./main.tex:3: Package auto-pst-pdf Error: \"shell escape\" (or \"write18\") is not enabled:",
+            "Package minted Warning: invoke LaTeX with the -shell-escape flag to refresh.",
+            "./main.tex:9: LaTeX Error: File `write18.sty' not found.",
         ]
         .join("\n\n");
-        let mut diagnostics = parse(&log);
-        offer_shell_escape(&root, "main.tex", &mut diagnostics);
-        let offered: Vec<_> = diagnostics
-            .iter()
-            .filter(|item| item.params.contains_key("shellEscape"))
-            .map(|item| item.message.contains("minted") || item.message.contains("auto-pst-pdf"))
-            .collect();
-        assert_eq!(offered, [true, true], "{diagnostics:?}");
+        let offered = || {
+            let mut diagnostics = parse(&log);
+            let warned = diagnostics.iter().any(|item| item.level == "warning");
+            assert!(warned, "{diagnostics:?}");
+            offer_shell_escape(&root, "main.tex", &mut diagnostics);
+            let lines = diagnostics
+                .iter()
+                .filter(|item| item.params.contains_key("shellEscape"))
+                .map(|item| item.line);
+            lines.collect::<Vec<_>>()
+        };
+        assert_eq!(offered(), [Some(4), Some(3)]);
+        let settings = project::ManifestSettings {
+            trusted: Some(true),
+            ..project::ManifestSettings::default()
+        };
+        project::update_manifest_settings(&root, settings).unwrap();
+        assert_eq!(offered(), []);
     }
 }

@@ -22,10 +22,10 @@ mod source;
 
 pub(super) use source::code_lines;
 
-use super::aux_files::{self, HIDDEN_FOLDER};
+use super::aux_files::{self, AuxFiles, HIDDEN_FOLDER};
 use super::build::{abort, run_tracked, ActiveBuild};
 use super::build_log::{pages_written, parse_diagnostics, trim_log};
-use super::{default_root_document, latexmk, BuildSteps};
+use super::{default_root_document, latexmk_run, BuildSteps};
 use crate::{commands, project};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -640,9 +640,9 @@ pub(super) fn test_build_keeping(
         }
         fs::write(&target, bytes).map_err(|error| error.to_string())?;
     }
-    // The scratch folder holds only what TeX read, so no project rc file, as
-    // arXiv reads none; the computer's and the user's own still apply.
-    let mut command = latexmk(project, &scratch.0);
+    // The scratch folder holds the files TeX recorded reading, so a project rc
+    // file is here only if TeX read it, and runs only as the allowed bytes.
+    let (mut command, _rc) = latexmk_run(project, &scratch.0, AuxFiles::Beside, "");
     command.args([
         "-interaction=nonstopmode",
         "-file-line-error",

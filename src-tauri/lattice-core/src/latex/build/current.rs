@@ -85,8 +85,9 @@ pub fn current_build<'a>(
         .or_else(|| log_conference_template(&tex_log));
     let bytes = venue.and_then(|_| fs::read(&pdf).ok());
     let rc = project::project_rc(root, root);
-    let (diagnostics, _) =
-        diagnose(root, &document, &tex_log, format.as_ref(), bytes.as_deref(), &rc);
+    let (mut diagnostics, _) =
+        diagnose(root, &document, &tex_log, format.as_ref(), bytes.as_deref(), rc.runs());
+    super::super::rc_files::report(&rc, &mut diagnostics);
     if diagnostics.iter().any(|diagnostic| diagnostic.level == "error") {
         return None;
     }
