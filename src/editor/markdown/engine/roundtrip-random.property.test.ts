@@ -46,18 +46,27 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   // continue it, makes them neighbours: the two are written again, with another
   // marker or indent, so they still read apart.
   const joined = change.kind === "drop" && isList(top - 1) && (isList(top) || before[top + 1]?.source.startsWith(" "));
+  /** The spaces a block is indented by as a whole. */
+  const indentOf = (entry: (typeof before)[number]) => /[^\n]*$/.exec(entry.gapBefore)![0].length + /^ */.exec(entry.source)![0].length;
+  const dedent = (text: string, by: number) => text.replace(new RegExp(`^ {0,${by}}`, "gm"), "");
   // A list indented as a whole may be written flush when typed in, and a fence
   // indented under it then has to follow, or it would move into the last item.
-  const indented = / $/.test(before[top]?.gapBefore ?? "");
-  const flush = (text: string) => (indented ? text.replace(/^ +/gm, "") : text);
+  const flushed = change.kind !== "drop" && indentOf(before[top]!) > 0;
 
   before.forEach((entry, index) => {
-    if (index === top || (joined && Math.abs(index - top) === 1)) return;
+    if (index === top) return;
     const now = after[index < top ? index : index + shift]!;
-    const compared = index === top + 1 ? flush : (text: string) => text;
+    const seam = joined && Math.abs(index - top) === 1;
+    const follows = index === top + 1;
+    const by = seam || (flushed && follows && /^ *(```|~~~)/.test(entry.source)) ? indentOf(entry) : 0;
+    // A rewritten list takes another marker, and blank lines around it.
+    const compared = (text: string) => (
+      seam ? dedent(text, by).replace(/\n+/g, "\n").replace(/^([ \t>]*)(?:[-*+]|\d+[.)]) /gm, "$1• ") : dedent(text, by)
+    );
     expect(compared(now.source), context).toBe(compared(entry.source));
-    // The blank lines at the seam belong to the edit.
-    if (index !== top + 1) expect(now.gapBefore, context).toBe(entry.gapBefore);
+    // Only the number of blank lines where a block was deleted may change.
+    const gap = (text: string) => dedent(change.kind === "drop" && follows ? text.replace(/\n+/g, "\n") : text, by);
+    expect(gap(now.gapBefore), context).toBe(gap(entry.gapBefore));
   });
   if (change.kind === "drop") return;
 
@@ -78,9 +87,10 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   const parts = tables(is);
   const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
   // A space left on a blank code line is not a change.
-  const compared = (text: string) => flush(tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "")).replace(/ +$/gm, "");
+  const by = indentOf(before[top]!);
+  const compared = (text: string) => dedent(tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, ""), by).replace(/ +$/gm, "");
   expect(compared(is), context).toBe(compared(was));
-  expect(flush(after[top]!.gapBefore), context).toBe(flush(before[top]!.gapBefore));
+  expect(dedent(after[top]!.gapBefore, by), context).toBe(dedent(before[top]!.gapBefore, by));
 }
 
 function check(file: string, change: Edit) {
@@ -173,6 +183,15 @@ describe("cases the random documents found", () => {
     const saved = serializeMarkdown(edited, baseline).text;
     expect(saved).toBe(written);
     expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it.each(["==&#x20;==\n", "==&#x20;a==\n"])("reads no highlight where a referenced space touches the delimiter: %j", (file) => {
+    expect(open(file).doc.child(0).textContent).toBe(file.trim().replace("&#x20;", " "));
+  });
+
+  it("rejects a save that drops the next block's indent", () => {
+    const edited = open("a7\n\n## b\n").doc;
+    expect(() => untouched("a\n\n  ## b\n", "a7\n\n## b\n", 0, [], { kind: "digit", at: 0, pick: 0 }, edited, "")).toThrow();
   });
 
   it.each([

@@ -21,7 +21,7 @@
  */
 import type { RootContent } from "mdast";
 import { detailsRange } from "./html-details";
-import { htmlImage } from "./html-image";
+import { drawableSource, htmlImage, NETWORK_SRC } from "./html-image";
 
 /** Elements with no closing tag; they never open a nesting level. */
 const VOID_ELEMENTS = new Set([
@@ -87,10 +87,11 @@ export function svgParagraph(node: RootContent, source: string): boolean {
 }
 
 /**
- * Whether `children[index]` opens a `<details>` whose body is pictures alone. A
- * picture stays Markdown's to edit, so such a fold is not one HTML block even
- * when resizing has written every picture as `<img>`. Any other HTML in the
- * body keeps the element whole, where the sanitizer draws it.
+ * Whether `children[index]` opens a `<details>` whose body is local pictures
+ * alone. A picture stays Markdown's to edit, so such a fold is not one HTML
+ * block even when resizing has written every picture as `<img>`. Any other HTML
+ * in the body, a picture on the network included, keeps the element whole,
+ * where the sanitizer draws it and nothing is fetched (R-BLK-16).
  */
 function pictureFold(children: readonly RootContent[], index: number, source: string): boolean {
   const fold = detailsRange(children, index, source);
@@ -101,7 +102,10 @@ function pictureFold(children: readonly RootContent[], index: number, source: st
     node.position!.start.offset! + (position ? 0 : fold.openTag.length),
     Math.min(node.position!.end.offset!, bodyEnd),
   ).replace(/(?:\r?\n[ \t>]*)+$/, "").trim()).filter(Boolean);
-  return bodies.length > 0 && bodies.every((body) => htmlImage(body));
+  return bodies.length > 0 && bodies.every((body) => {
+    const src = String(htmlImage(body)?.attrs?.src ?? "").trim();
+    return drawableSource(src) && !NETWORK_SRC.test(src);
+  });
 }
 
 /**

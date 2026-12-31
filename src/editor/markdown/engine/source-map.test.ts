@@ -276,6 +276,14 @@ describe("a letter written as a character reference", () => {
   });
 });
 
+describe("a long paragraph beside a character reference", () => {
+  it("is still placed", () => {
+    const long = "a".repeat(200_000);
+    const map = mapOf(`${long}\n&#x540E;\n`);
+    expect(map.positionToOffset(2)).toBe(1);
+  });
+});
+
 describe("the corpus", () => {
   it.each(corpus)("places every mapped caret of %s on its own character, both ways", (name, text) => {
     const opened = openMarkdown(text, schema, { paperSpans: name.includes("paper") });

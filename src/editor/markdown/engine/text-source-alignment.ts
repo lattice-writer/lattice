@@ -1,4 +1,3 @@
-import { escapeRegExp } from "../../../lib/escape-regexp";
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-character-reference";
 
@@ -59,16 +58,26 @@ export function alignTextSource(value: string, source: string): string[] | null 
 }
 
 /**
- * Where `text` is first spelled from `cursor` with any of its characters as a
- * hex reference, as the writer puts the letter beside a formatting run. A node
- * in the live editor does not carry that spelling until the file is read again.
+ * Where `text` is first spelled with hex references for some of its characters,
+ * from `cursor` and before `end`, as the writer puts the letter beside a
+ * formatting run. A node in the live editor does not carry that spelling until
+ * the file is read again. Character by character, since a pattern built from a
+ * long paragraph is too large to compile.
  */
-export function referencedSpelling(text: string, source: string, cursor: number): RegExpExecArray | null {
+export function referencedSpelling(text: string, source: string, cursor: number, end: number): { from: number; to: number; offsets: number[] } | null {
   // eslint-disable-next-line lingui/no-unlocalized-strings -- the start of a Markdown character reference
   if (!source.includes("&#x")) return null;
-  const pattern = new RegExp(Array.from(text, (character) => (
-    `(?:${escapeRegExp(character)}|&#x${character.codePointAt(0)!.toString(16).toUpperCase()};)`
-  )).join(""), "g");
-  pattern.lastIndex = cursor;
-  return pattern.exec(source);
+  for (let from = cursor; from < end; from += 1) {
+    const offsets: number[] = [];
+    let at = from;
+    for (const character of text) {
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a Markdown character reference
+      const spelled = source.startsWith(character, at) ? character : `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
+      if (!source.startsWith(spelled, at)) break;
+      for (let unit = 0; unit < character.length; unit += 1) offsets.push(spelled === character ? at + unit : at);
+      at += spelled.length;
+    }
+    if (offsets.length === text.length) return { from, to: at, offsets: [...offsets, at] };
+  }
+  return null;
 }

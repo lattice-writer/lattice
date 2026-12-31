@@ -304,11 +304,11 @@ function alignContent(node: PmNode, source: string): Segment[] {
   const find = (piece: string, pmFrom: number, pmTo: number, exact: boolean) => {
     if (!piece) return;
     const at = source.indexOf(piece, cursor);
-    const spelled = exact ? referencedSpelling(piece, source, cursor) : null;
-    if (spelled && spelled[0] !== piece && (at < 0 || spelled.index < at)) {
-      const offsets = escapedOffsets(piece, spelled[0])?.map((offset) => spelled.index + offset);
-      cursor = spelled.index + spelled[0].length;
-      segments.push({ pmFrom, pmTo, from: spelled.index, to: cursor, exact: false, offsets });
+    // Only a spelling ahead of the literal one, so text found where the cursor stands costs no search.
+    const spelled = exact ? referencedSpelling(piece, source, cursor, at < 0 ? source.length : at) : null;
+    if (spelled) {
+      segments.push({ pmFrom, pmTo, ...spelled, exact: false });
+      cursor = spelled.to;
       return;
     }
     if (at < 0) {

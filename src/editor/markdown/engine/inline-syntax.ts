@@ -185,6 +185,12 @@ function wikiLinks(nodes: Phrasing[], source: string): Phrasing[] {
 
 type Token = { node: Phrasing } | { delimiter: number; before: string; after: string };
 
+/** The character a neighbouring node puts against a delimiter: its own where it is text, which a reference's is. */
+function beside(node: Phrasing | undefined, end: 0 | -1): string {
+  if (!node) return "";
+  return (node.type === "text" ? Array.from(node.value!).at(end) : undefined) ?? "x";
+}
+
 /**
  * `==text==` becomes a highlight: an opening `==` followed by a non-space, a
  * closing one after a non-space, neither part of a longer run of `=`.
@@ -203,9 +209,9 @@ function highlights(nodes: Phrasing[], source: string): Phrasing[] {
     for (const match of value.matchAll(/=+/g)) {
       if (match[0].length !== 2) continue;
       if (match.index > cursor) tokens.push({ node: textPiece(value.slice(cursor, match.index), base + cursor) });
-      const before = match.index > 0 ? value[match.index - 1]! : nodes[index - 1] ? "x" : "";
+      const before = match.index > 0 ? value[match.index - 1]! : beside(nodes[index - 1], -1);
       const afterIndex = match.index + 2;
-      const after = afterIndex < value.length ? value[afterIndex]! : nodes[index + 1] ? "x" : "";
+      const after = afterIndex < value.length ? value[afterIndex]! : beside(nodes[index + 1], 0);
       tokens.push({ delimiter: base + match.index, before, after });
       cursor = afterIndex;
     }

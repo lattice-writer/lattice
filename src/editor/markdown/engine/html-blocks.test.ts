@@ -69,6 +69,7 @@ describe("HTML across blocks", () => {
   // The HTML block is what the sanitizer draws, so a picture inside it loads nothing from outside.
   it.each([
     ["a tag the fold cannot take over", "<details class=note>\n\n<img src=\"https://example.com/a.png\">\n\n</details>\n"],
+    ["nothing else but that it is on the network", "<details>\n\n<img src=\"https://example.com/pixel.png\">\n\n</details>\n"],
     ["other HTML beside the picture", "<details>\n<summary>s</summary>\n\n<img src=\"https://example.com/a.png\">\n\n<p>x</p>\n\n</details>\n"],
   ])("keeps a <details> with a picture and %s as one HTML block", (_label, text) => {
     expect(blocks(text)).toEqual(["raw:html"]);
