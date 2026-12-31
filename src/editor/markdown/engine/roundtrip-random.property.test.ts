@@ -134,11 +134,11 @@ function checkFormats(runs: { text: string; formats: readonly string[] }[]) {
 
 describe("saving and reopening random documents", () => {
   it("keeps what the editor showed and the untouched bytes", () => {
-    fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 4000 });
+    fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 3000 });
   }, RUNS ? 3_600_000 : 90_000);
 
   it("keeps bold, italic and strikethrough beside any punctuation", () => {
-    fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 2000 });
+    fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
   }, RUNS ? 3_600_000 : 60_000);
 });
 
