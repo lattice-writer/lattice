@@ -467,8 +467,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
       const head = run.parsed.entries[0]!;
       const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
       // A fence carries its own indent. Any other block keeps the old one only where the run reads the same
-      // behind it: a flush list's later lines would leave their item, while a list shown as source, or one
-      // a draft adds to, needs it.
+      // behind it: a flush list's later lines would leave their item, while one a draft adds to needs it.
       const indent = firstIndent(gap);
       const drops = head.node.attrs.fence
         || (indent && !readsAs(indent + run.parsed.entries.map((entry) => entry.gapBefore + entry.source).join(""), run.parsed.entries, doc.type.schema, definitionContext(baseline.labels), first, baseline.options));
