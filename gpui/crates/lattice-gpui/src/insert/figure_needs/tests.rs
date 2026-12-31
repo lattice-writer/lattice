@@ -277,29 +277,37 @@ fn completes_a_root_that_includes_the_entry_through_other_files() {
     assert_eq!(project.run("paper/chapters/scheme.tex")[0].1.text, None);
 }
 
+/// Every order of up to six saves of two entries, each lacking nothing or one
+/// of two settings: lines are shown when they differ from what that entry
+/// lacked at its save before, so a dismissed notice stays away and a line
+/// added by hand and removed again is shown anew.
 #[test]
-fn a_withheld_setting_is_shown_once_until_what_is_lacking_changes() {
-    let define = r"\providecommand\mark[1]{#1}";
-    let root = ROOT.replace(
-        "\\begin{document}",
-        &format!("{define}\n\\begin{{document}}"),
-    );
-    let mut shown = Shown::default();
-    let folder = Path::new("/p");
-    let mut save = |root: &str, setting: &str| {
-        let needs = figure_needs_of(&entry("graphicx", &[define, setting])).unwrap();
-        let done = complete_preamble(root, "", "figures/scheme.tex", &needs);
-        assert_eq!(done.text, None);
-        shown.is_news(folder, "main.tex", "figures/scheme.tex", &done.withheld)
-    };
-    let second = r"\setchemfig{atom sep=3em}";
-    assert!(save(&root, SETTING));
-    assert!(!save(&root, SETTING));
-    assert!(save(&root, second));
-    // Added by hand, then removed again: it is lacking anew.
-    assert!(!save(
-        &root.replace(define, &format!("{define}\n{second}")),
-        second
-    ));
-    assert!(save(&root, second));
+fn withheld_lines_are_shown_once_until_what_is_lacking_changes() {
+    let steps: Vec<(&str, Vec<String>)> = ["figures/a.tex", "figures/b.tex"]
+        .into_iter()
+        .flat_map(|entry| {
+            [vec![], vec![SETTING], vec![r"\setchemfig{atom sep=3em}"]]
+                .map(|lines| (entry, lines.into_iter().map(String::from).collect()))
+        })
+        .collect();
+    for code in 0..steps.len().pow(6) {
+        let saves: Vec<usize> = (0..6)
+            .map(|place| code / steps.len().pow(place) % steps.len())
+            .collect();
+        let mut shown = Shown::default();
+        for (ix, &save) in saves.iter().enumerate() {
+            let (entry, lines) = &steps[save];
+            let before = saves[..ix]
+                .iter()
+                .rev()
+                .map(|&save| &steps[save])
+                .find(|(earlier, _)| earlier == entry);
+            let expected = !lines.is_empty() && before.is_none_or(|(_, before)| before != lines);
+            assert_eq!(
+                shown.is_news(Path::new("/p"), "main.tex", entry, lines),
+                expected,
+                "{saves:?} at {ix}"
+            );
+        }
+    }
 }
