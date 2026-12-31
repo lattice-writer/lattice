@@ -9,14 +9,14 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("../app-utils", async (original) => ({ ...await original<typeof import("../app-utils")>(), confirmAction }));
 
 const SOURCE = "\\documentclass{article}\n\\usepackage{graphicx}\n\\graphicspath{{figures/}}\n\\begin{document}\nSee here.\n\\end{document}\n";
-// A setting rather than a definition, so it is shown before it is added (docs/editable-figures.md).
-const SETTING = "\\setchemfig{atom sep=2em}";
+// A setting beside a definition is more than definitions, so both are shown before they are added (docs/editable-figures.md).
+const PREAMBLE = ["\\providecommand\\cmpdmark[1]{\\textbf{#1}}", "\\setchemfig{atom sep=2em}"];
 const manifest: EditableFigureManifest = {
   version: 1,
   source: { name: "scheme.reactio", data: "e30=" },
   outputs: [{ name: "scheme.tex", data: "" }],
   entry: "scheme.tex",
-  preamble: [SETTING],
+  preamble: PREAMBLE,
 };
 
 describe("pasting a figure whose preamble lines need a yes", () => {
@@ -26,7 +26,9 @@ describe("pasting a figure whose preamble lines need a yes", () => {
 
   beforeEach(() => {
     view = new EditorView({ state: EditorState.create({ doc: SOURCE, selection }), parent: document.body });
-    invoke.mockReset().mockResolvedValue({ directory: "figures", entry: "scheme.tex", source: "figures/scheme.reactio", packages: [] });
+    invoke.mockReset().mockImplementation(async (command: string) => command === "read_project_file"
+      ? ""
+      : { directory: "figures", entry: "scheme.tex", source: "figures/scheme.reactio", packages: [] });
   });
   afterEach(() => view.destroy());
 
@@ -34,7 +36,7 @@ describe("pasting a figure whose preamble lines need a yes", () => {
   it("leaves the project, the document and the selection as they were on Cancel", async () => {
     confirmAction.mockResolvedValue(false);
     await paste();
-    expect(invoke).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith("import_editable_figure", expect.anything());
     expect(view.state.doc.toString()).toBe(SOURCE);
     expect(view.state.selection.main).toMatchObject({ from: selection.anchor, to: selection.head });
   });
@@ -43,7 +45,7 @@ describe("pasting a figure whose preamble lines need a yes", () => {
     confirmAction.mockResolvedValue(true);
     await paste();
     expect(view.state.doc.toString()).toBe(SOURCE
-      .replace("\\begin{document}", `${SETTING}\n\\begin{document}`)
+      .replace("\\begin{document}", `${PREAMBLE.join("\n")}\n\\begin{document}`)
       .replace("See here.", "See \\input{figures/scheme}."));
   });
 });
