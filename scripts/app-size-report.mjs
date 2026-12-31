@@ -262,6 +262,9 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
 // leaving ~400 bytes for a release build's drift.
 const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
+// Below this much room `--check` warns, so the space is won back before an
+// unrelated change is the one that fails.
+const EAGER_JS_WARNING_HEADROOM_BYTES = 1024;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a
@@ -366,6 +369,14 @@ export async function checkAppSizeBudgets(
   };
 }
 
+/** A warning for a passing build that is nearly out of room; an annotation on GitHub. */
+export function eagerJsHeadroomWarning({ eagerJsBytes, eagerJsBudgetBytes }, env = process.env) {
+  const headroom = eagerJsBudgetBytes - eagerJsBytes;
+  if (headroom >= EAGER_JS_WARNING_HEADROOM_BYTES) return null;
+  const message = `Eager JavaScript has ${headroom} bytes left of its ${eagerJsBudgetBytes}-byte budget`;
+  return env.GITHUB_ACTIONS ? `::warning title=Startup code is nearly at its budget::${message}` : `Warning: ${message}`;
+}
+
 function humanBytes(bytes) {
   if (bytes === null) return "missing";
   return `${bytes.toLocaleString("en-US")} bytes`;
@@ -402,6 +413,8 @@ async function main() {
     console.log(
       `App size guard passed: eager JS ${humanBytes(result.eagerJsBytes)} / ${humanBytes(result.eagerJsBudgetBytes)}${runtime}`,
     );
+    const warning = eagerJsHeadroomWarning(result);
+    if (warning) console.log(warning);
   } else {
     const report = await createAppSizeReport();
     console.log(formatSizeReport(report));

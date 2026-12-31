@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   checkAppSizeBudgets,
   createAppSizeReport,
+  eagerJsHeadroomWarning,
 } from "./app-size-report.mjs";
 
 const workspace = await mkdtemp(path.join(os.tmpdir(), "app-size-report-"));
@@ -117,6 +118,13 @@ await assert.rejects(
   checkAppSizeBudgets(workspace, { ...report, claudeAgentSdkExecutables: [], eagerJsBytes: releaseBudget + 313 }),
   /Eager JavaScript is \d+ bytes; budget is \d+$/,
 );
+
+// A passing build warns once less than 1 KB of eager JS is left.
+const roomy = { eagerJsBytes: releaseBudget - 1_024, eagerJsBudgetBytes: releaseBudget };
+const tight = { ...roomy, eagerJsBytes: releaseBudget - 1_023 };
+assert.equal(eagerJsHeadroomWarning(roomy, {}), null);
+assert.match(eagerJsHeadroomWarning(tight, {}), /^Warning: .* 1023 bytes left/);
+assert.match(eagerJsHeadroomWarning(tight, { GITHUB_ACTIONS: "true" }), /^::warning .* 1023 bytes left/);
 
 // Budgets over a measured report: which overrides pass and which fail how.
 const MiB = 1024 * 1024;

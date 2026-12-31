@@ -544,6 +544,8 @@ regression is not visible in a dev build.
 | Bundled Claude executable (must stay a PATH launcher) | 4 KiB | `CLAUDE_PATH_LAUNCHER_BUDGET_BYTES` |
 | Staged Open Slide runtime (file bytes) | 73 MiB on Apple silicon Macs, 75 MiB on Intel-based Macs, 76 MiB on Linux (larger x86_64 and ELF builds) | `PRESENTATION_RUNTIME_BUDGET_BYTES` |
 
+A passing `--check` with less than 1 KB of eager JavaScript left also prints a warning (an annotation on GitHub), so the space is won back before an unrelated change is the one that fails.
+
 The check (`checkAppSizeBudgets`) additionally refuses any external (non-local)
 eager script, any unexpected eager asset, anything other than exactly one of
 each named eager chunk, and more than one rolldown-runtime chunk. The application-owned eager chunks are `app`
@@ -552,7 +554,7 @@ third eager chunk means the module grouping changed and the allowlist should be
 re-derived rather than widened.
 
 Heavy libraries must stay behind dynamic imports: pdfjs, pele (Mermaid diagrams), katex,
-the CodeMirror language packs, TipTap, Univer, Excalidraw, Yjs. Yjs and the
+the CodeMirror language packs, TipTap, Univer, Excalidraw, Yjs, Cuelume. Yjs and the
 spreadsheet operations reach the Agent's spreadsheet tools through
 `loadAgentSpreadsheetModel` (`src/agent/agent-spreadsheet-tools.ts`), whose
 registry stays eager; a value import of `yjs` or `spreadsheet-yjs.ts` from an
