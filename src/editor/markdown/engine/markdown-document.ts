@@ -16,6 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
+import { keepBlockIndents } from "./block-indents";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { documentToMarkdownTree } from "./document-to-markdown";
@@ -161,19 +162,7 @@ function parseRanges(text: string, schema: Schema, context: string, options: Ope
     },
     definitions: definitionContext(labels),
   };
-  const ranges = documentBlocks(tree.children, source, text.length, parseOptions);
-  for (const range of ranges) {
-    // mdast starts at the fence marker, but CommonMark strips the spaces
-    // before it from every code line. They belong to the block, not the
-    // gap that gets put back after the changed blocks have been verified.
-    if (range.json.type !== "codeBlock" || !range.json.attrs?.fence) continue;
-    const line = text.lastIndexOf("\n", range.from - 1) + 1;
-    if (line < range.from) {
-      range.json.attrs.fenceIndent = text.slice(line, range.from);
-      range.from = line;
-    }
-  }
-  return ranges;
+  return keepBlockIndents(documentBlocks(tree.children, source, text.length, parseOptions), text);
 }
 
 /** One block's Markdown read on its own, with the file's definitions, and not kept. */
