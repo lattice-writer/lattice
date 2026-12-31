@@ -45,7 +45,7 @@ pattern!(
 pattern!(
     COMMAND_NAME,
     concat!(
-        r"\\(?:providecommand|newcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|def)\*?",
+        r"\\(?:providecommand|newcommand|renewcommand|DeclareRobustCommand|DeclareMathOperator|NewDocumentCommand|ProvideDocumentCommand|RenewDocumentCommand|DeclareDocumentCommand|def)\*?",
         space!(),
         r"\{?",
         space!(),

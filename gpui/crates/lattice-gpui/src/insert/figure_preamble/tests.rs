@@ -136,6 +136,13 @@ fn it_follows_the_lines_the_packages_need() {
 #[test]
 fn a_definition_is_left_out_when_defined_but_not_when_that_is_commented() {
     let block = [r"\providecommand\cmpdseries[2]{#1}"];
+    for defined in [
+        r"\renewcommand{\cmpdseries}[2]{}",
+        r"\RenewDocumentCommand\cmpdseries{mm}{}",
+        r"\DeclareDocumentCommand{\cmpdseries}{mm}{}",
+    ] {
+        assert!(to_add(DOC, defined, &block).is_empty(), "{defined}");
+    }
     assert!(to_add(DOC, r"\newcommand{\cmpdseries}[2]{}", &block).is_empty());
     assert_eq!(
         to_add(DOC, r"% \newcommand{\cmpdseries}[2]{}", &block),
