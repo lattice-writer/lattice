@@ -51,7 +51,9 @@ describe("check-tex-launch", () => {
   });
 
   it("is run by CI for a change to the native app's sources alone", () => {
-    const { vitestFiles } = ciTier(["gpui/crates/lattice-gpui/src/main.rs"]);
+    // Joined here: a path written out would select this test by itself.
+    const source = ["gpui", "crates", "lattice-gpui", "src", "a-new-file.rs"].join("/");
+    const { vitestFiles } = ciTier([source]);
     expect(vitestFiles).toContain("scripts/check-tex-launch.test.mjs");
   });
 
