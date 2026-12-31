@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "rtex": "0.0.12",
+  "support": "3faa29741577f0d8a59426a04aaaf6e5ce7a500d3a49f06bde1c4308cb8e2291",
+  "tex": {
+    "lualatex": null,
+    "fmt": null,
+    "ls_r": []
+  },
+  "project_root": "/project",
+  "main": "main.tex",
+  "config": {
+    "math_owner_attribute": null,
+    "unit_envs": [],
+    "picture_cache": true
+  },
+  "preamble": "5038ed2731c139004cc417aee024ba5f42b3db6679ef1ea7185a20b05ad6598b",
+  "files": {
+    "chapter.tex": "88b230f4a8b6bc17daf019a9e05bfd895abce8d1a1bf213cb8bc978b36948419",
+    "main.tex": "ca0ea89ff66d4679483f60cb1e60a2eeafa1c0b5d773e9112dd868794fd1bac5"
+  },
+  "inputs": {
+    "complete": true,
+    "files": {
+      "figures/a.pdf": [
+        12160,
+        1798739661609390800
+      ],
+      "refs.bib": [
+        86,
+        1798739661540325800
+      ]
+    }
+  },
+  "layout": {
+    "pages": 1,
+    "passes": 1,
+    "provisional": false,
+    "jobname": "main"
+  }
+}

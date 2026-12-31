@@ -132,10 +132,12 @@ fn read_lines(pipe: Option<impl Read>, steps: &BuildSteps, progress: &Progress) 
 /// The document is the one a build of `target` compiles (`build_target`),
 /// so a Clean rebuild cleans what it then builds. Never another root's: in a
 /// folder holding two, linked by `xr-hyper`, each reads the other's `.aux`,
-/// which only its own build writes.
+/// which only its own build writes. The live preview's saved layouts go too:
+/// each holds a copy of the project's text.
 pub fn clean<'a>(root: &Path, target: impl Into<BuildTarget<'a>>) -> Result<String, String> {
     let manifest = project::read_manifest(root)?;
     let document = build_target(root, &manifest, target)?;
+    crate::live_preview::discard_saved_layouts(root)?;
     clean_layouts(root, &document, &ActiveBuild::default())
 }
 

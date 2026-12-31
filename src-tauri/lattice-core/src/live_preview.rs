@@ -15,21 +15,24 @@
 //!
 //! None of this touches the normal build. latexmk stays the only source of the
 //! exported PDF, diagnostics and SyncTeX; rtex works in its own build folder
-//! (`session::build_dir`), outside the project.
+//! (`session::build_dir`), outside the project, where it also keeps the last
+//! layout for the next open (`saved_layout`).
 
 mod install;
 mod resources;
+mod saved_layout;
 mod session;
 
 pub use install::{install, remove, status, InstallProgress, InstallStatus};
 pub use resources::{read_fallback_pdf, read_font_file, read_image_file};
+pub use saved_layout::discard_saved_layouts;
 pub use session::{allowed_command, Session};
 
 /// The rtex release Lattice downloads. The display-list format and the
 /// `rtex serve` protocol change together before 0.1, so the renderer in
 /// `src/live-preview/` is written against exactly this version. It names the
 /// install folder too, so a new pin never runs an older release left in place.
-pub const RTEX_VERSION: &str = "0.0.11";
+pub const RTEX_VERSION: &str = "0.0.12";
 
 /// `Application Support/<identifier>/live-preview`: the installed release and
 /// rtex's build folders, all removed together by [`remove`].

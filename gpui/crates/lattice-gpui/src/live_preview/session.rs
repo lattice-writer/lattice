@@ -627,7 +627,7 @@ impl Session {
                 if !result.outcome.removed.is_empty() {
                     mark(cx, self.model.drop_overlays(Some(&result.outcome.removed)));
                 }
-                if result.routed != "fast" {
+                if result.awaits_layout() {
                     self.await_layout(Some(result.source_revision), cx);
                 }
             }
@@ -664,11 +664,12 @@ impl Session {
             self.load_fallback(file.clone(), layout_version, cx);
         }
         let changed: Vec<u32> = event.pages_changed.iter().map(|page| page.page).collect();
+        let revision = event.typeset_revision(self.revisions.get(&-1).copied().unwrap_or(0));
         let dirty = self.model.apply_layout(LayoutInput {
             pages: event.pages_changed,
             pages_total: event.pages_total,
             placements: event.placements,
-            revision: event.versions.source_revision,
+            revision,
             layout_version,
             has_fallback: event.pdf_fallback.is_some(),
         });
@@ -688,7 +689,6 @@ impl Session {
             snapshot.phase = if paused { Phase::Paused } else { Phase::Live };
         });
         let settled = event.convergence.settled();
-        let revision = event.versions.source_revision;
         if settled && self.awaiting_since.is_some_and(|since| revision >= since) {
             self.awaiting_since = None;
         }

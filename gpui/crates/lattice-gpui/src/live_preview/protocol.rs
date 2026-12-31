@@ -305,6 +305,22 @@ pub struct LayoutUpdate {
     #[serde(default)]
     pub placements: Vec<Placement>,
     pub pdf_fallback: Option<String>,
+    /// The layout the previous session saved, shown before the first pass.
+    #[serde(default)]
+    pub restored: bool,
+}
+
+impl LayoutUpdate {
+    /// The source revision whose text the pages show. rtex stamps a restored
+    /// layout with the current revision, though it holds the files as they
+    /// were at open (`loaded`), without any edit made before it arrived.
+    pub fn typeset_revision(&self, loaded: u64) -> u64 {
+        if self.restored {
+            loaded
+        } else {
+            self.versions.source_revision
+        }
+    }
 }
 
 /// One line rtex printed: an event or a reply to a command.
@@ -345,6 +361,16 @@ pub struct EditResult {
     pub outcome: EditOutcome,
     #[serde(default)]
     pub routed: String,
+    #[serde(default)]
+    pub reasons: Vec<String>,
+}
+
+impl EditResult {
+    /// Whether a layout follows that the pages on screen still lack. An edit
+    /// that changes nothing drawn (a second blank line) is followed by none.
+    pub fn awaits_layout(&self) -> bool {
+        self.routed != "fast" && !self.reasons.iter().any(|reason| reason == "unchanged")
+    }
 }
 
 #[derive(Debug)]
@@ -508,6 +534,29 @@ mod tests {
             parse(r#"{"event":"Diagnostics","source":"background","items":[]}"#),
             Some(Message::OtherEvent(_))
         ));
+    }
+
+    /// rtex 0.0.12's lines on a reopen and on a second blank line: waiting for
+    /// a layout after the latter left the pill updating until the next edit.
+    #[test]
+    fn a_restored_layout_and_an_unchanged_edit_read_as_what_they_show() {
+        let Some(Message::Layout(restored)) = parse(
+            r#"{"event":"LayoutUpdate","versions":{"source_revision":3,"layout_version":1},"compile":{"state":"Ok"},"convergence":{"state":"Converging","pass":0,"reasons":["restored from the previous session"]},"pages_changed":[],"pages_total":1,"placements":[],"pdf_fallback":null,"restored":true}"#,
+        ) else {
+            panic!("a layout");
+        };
+        assert_eq!(restored.typeset_revision(1), 1);
+        let edit = |reasons: &str| {
+            let line = format!(
+                r#"{{"reply":"edit","result":{{"source_revision":2,"outcome":{{"removed":[]}},"routed":"background","reasons":{reasons}}}}}"#
+            );
+            let Some(Message::Reply(Reply::Edit(result))) = parse(&line) else {
+                panic!("an edit reply");
+            };
+            result.awaits_layout()
+        };
+        assert!(!edit(r#"["unchanged"]"#));
+        assert!(edit(r#"["KindMismatch"]"#));
     }
 
     #[test]

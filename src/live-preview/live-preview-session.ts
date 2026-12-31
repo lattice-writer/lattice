@@ -485,7 +485,8 @@ export class LivePreviewSession {
     const { result } = reply;
     if (sent?.index != null) this.recordRevision(sent.index, result.source_revision);
     if (result.outcome.removed.length) this.markPages(this.change({ op: "drop", ids: result.outcome.removed }));
-    if (result.routed !== "fast") this.awaitLayout(result.source_revision);
+    // An edit that changes nothing drawn (a second blank line) is followed by no layout.
+    if (result.routed !== "fast" && !result.reasons.includes("unchanged")) this.awaitLayout(result.source_revision);
   }
 
   private recordRevision(index: number, revision: number): void {
@@ -549,13 +550,16 @@ export class LivePreviewSession {
       }
       return;
     }
+    // rtex stamps a restored layout with the current revision, though it holds the files as
+    // they were at open, without any edit made before it arrived.
+    const revision = event.restored ? (this.revisions.get(-1) ?? 0) : event.versions.source_revision;
     const dirty = this.change({
       op: "layout",
       input: {
         pages: event.pages_changed,
         pagesTotal: event.pages_total,
         placements: event.placements,
-        revision: event.versions.source_revision,
+        revision,
         layoutVersion: event.versions.layout_version,
         hasFallback: Boolean(event.pdf_fallback),
       },
@@ -564,8 +568,8 @@ export class LivePreviewSession {
     this.updateSnapshot({
       phase: this.snapshot.phase === "paused" ? "paused" : "live",
     });
-    if (settled && this.awaitingSince !== null && event.versions.source_revision >= this.awaitingSince) this.awaitingSince = null;
-    if (!settled) this.awaitLayout(event.versions.source_revision);
+    if (settled && this.awaitingSince !== null && revision >= this.awaitingSince) this.awaitingSince = null;
+    if (!settled) this.awaitLayout(revision);
     this.refreshPending();
     this.markPages(dirty);
   }

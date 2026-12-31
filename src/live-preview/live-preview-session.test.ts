@@ -167,6 +167,43 @@ describe("a live preview session", () => {
     session.dispose();
   });
 
+  // rtex 0.0.12 adds or removes a second blank line without a pass: no event follows.
+  it("is not left updating after an edit that changes nothing drawn", async () => {
+    const session = new LivePreviewSession("/project", "main.tex");
+    await session.start();
+    reply({ reply: "status", versions: { source_revision: 1 }, convergence: null });
+    session.noteText("main.tex", "a\n\n\nb", "a\n\nb");
+    await flush();
+    reply({
+      reply: "edit",
+      result: { edit_id: 1, source_revision: 2, outcome: { touched: [], added: [], removed: [] }, routed: "background", reasons: ["unchanged"] },
+    });
+    expect(session.getSnapshot().layoutPending).toBe(false);
+    session.dispose();
+  });
+
+  // rtex 0.0.12 stamps the layout the last session saved with the current revision.
+  it("does not take a restored layout to hold an edit made before it arrived", async () => {
+    const session = new LivePreviewSession("/project", "main.tex");
+    await session.start();
+    reply({ reply: "status", versions: { source_revision: 1 }, convergence: null });
+    session.noteText("main.tex", "ab", "a");
+    await flush();
+    reply({
+      reply: "edit",
+      result: { edit_id: 1, source_revision: 2, outcome: { touched: [], added: [], removed: [] }, routed: "background", reasons: [] },
+    });
+    reply({
+      event: "LayoutUpdate", restored: true, compile: { state: "Ok" },
+      convergence: { state: "Converging", pass: 0, reasons: ["restored from the previous session"] },
+      pages_changed: [{ page: 1, exact: true, hash: 1, dl: { kind: "page", fonts: {}, lines: [], other: [], flags: [], width: 0, height: 0, depth: 0 } }],
+      pages_total: 1, placements: [], pdf_fallback: null, versions: { source_revision: 2, layout_version: 1 },
+    });
+    expect(session.model.layoutRevision).toBe(1);
+    expect(session.getSnapshot().layoutPending).toBe(true);
+    session.dispose();
+  });
+
   it("reports rtex stopping on its own", async () => {
     const session = new LivePreviewSession("/project", "main.tex");
     await session.start();

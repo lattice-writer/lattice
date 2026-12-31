@@ -20,31 +20,31 @@ use std::time::Duration;
 /// SHA256SUMS lists.
 #[cfg(target_arch = "aarch64")]
 const RTEX: PinnedDownload = PinnedDownload {
-    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.11/rtex-aarch64-apple-darwin.tar.gz",
-    sha256: "8204714bf42b83e188f9adfb3a16d4a54c5e2f6d602bca0c60f978e2171198a2",
+    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.12/rtex-aarch64-apple-darwin.tar.gz",
+    sha256: "fcbd61e7e362899bc65ee112e4bb4a6b6ac0037e757a9c85fc2b4de02976b6df",
     timeout: Duration::from_secs(10 * 60),
     name: "rtex",
     source: "the rtex live preview engine",
     artifact: "rtex archive",
-    // 4,528,659 bytes, and half as much again.
-    max_bytes: 6_800_000,
+    // 4,763,987 bytes, and half as much again.
+    max_bytes: 7_200_000,
 };
 #[cfg(not(target_arch = "aarch64"))]
 const RTEX: PinnedDownload = PinnedDownload {
-    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.11/rtex-x86_64-apple-darwin.tar.gz",
-    sha256: "698cc1fb591fe7e22f085d8fa2fa3cba3da9fe6397fb79ee3379dc15c412d425",
+    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.12/rtex-x86_64-apple-darwin.tar.gz",
+    sha256: "92b13ed894041d7b60fc830817221d82dccbe5b98c1b9148fda42e8a84890c3d",
     timeout: Duration::from_secs(10 * 60),
     name: "rtex",
     source: "the rtex live preview engine",
     artifact: "rtex archive",
-    // 4,877,303 bytes at the pinned release, and about half as much again.
-    max_bytes: 7_300_000,
+    // 5,120,378 bytes at the pinned release, and about half as much again.
+    max_bytes: 7_700_000,
 };
 /// The folder the archive unpacks into.
 #[cfg(target_arch = "aarch64")]
-const ARCHIVE_ROOT: &str = "rtex-0.0.11-aarch64-apple-darwin";
+const ARCHIVE_ROOT: &str = "rtex-0.0.12-aarch64-apple-darwin";
 #[cfg(not(target_arch = "aarch64"))]
-const ARCHIVE_ROOT: &str = "rtex-0.0.11-x86_64-apple-darwin";
+const ARCHIVE_ROOT: &str = "rtex-0.0.12-x86_64-apple-darwin";
 
 /// The SHA-256 of every file the release unpacked, written beside them once
 /// the archive matched the pin. rtex runs only while every file still matches

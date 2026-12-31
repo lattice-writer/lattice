@@ -1,7 +1,7 @@
 //! One `rtex serve` child per project, and the window it reports to.
 
-use super::home;
 use super::install::installed_executable;
+use super::{home, saved_layout};
 use crate::commands::{spawn_in_new_process_group, with_child_path};
 use crate::host::{Sink, StreamBody};
 use std::collections::VecDeque;
@@ -68,8 +68,17 @@ impl Session {
             build_dir(root, &main).ok_or("Could not locate the live preview folder.")?;
         std::fs::create_dir_all(&build_dir)
             .map_err(|error| format!("Could not create the live preview folder: {error}"))?;
+        // An outdated layout that cannot be deleted is one rtex must not load.
+        let restore = saved_layout::discard_outdated(&build_dir, root)
+            .inspect_err(|error| {
+                log::warn!(target: "lattice::live-preview", "Kept an outdated layout: {error}");
+            })
+            .is_ok();
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let mut command = serve_command(&executable, root, &main, &build_dir);
+        if !restore {
+            command.arg("--no-restore-layout");
+        }
         let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start the live preview engine: {error}"))?;
         let stdin = child.stdin.take();

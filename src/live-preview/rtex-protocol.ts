@@ -145,6 +145,8 @@ export interface LayoutUpdateEvent {
   placements: Placement[];
   eligible_paragraphs: number[];
   pdf_fallback: string | null;
+  /** The layout the previous session saved, shown before the first pass. */
+  restored: boolean;
   wall_ms: number;
 }
 
