@@ -12,6 +12,7 @@ use std::{
 
 use futures::future::Either;
 use gpui::{AsyncWindowContext, Context, Task, WeakEntity, Window};
+use lattice_editor::write::permit_copy;
 use lattice_i18n::t;
 
 use super::{DocumentView, EditorPanel};
@@ -33,6 +34,8 @@ enum Outcome {
         partial: bool,
     },
     Failed(&'static str),
+    /// The place the writer chose may not be written.
+    Refused(String),
     /// Nothing to say: another print of this page is under way and answers
     /// for itself, or the tab closed.
     Quiet,
@@ -122,6 +125,7 @@ async fn export_to(
             }
         }
         Outcome::Failed(detail) => crate::notices::error(t!("Could not save the PDF"), detail, cx),
+        Outcome::Refused(detail) => crate::notices::error(t!("Could not save the PDF"), detail, cx),
         Outcome::Quiet => {}
     })
     .ok();
@@ -167,6 +171,11 @@ async fn print_to(
     let outcome = match result.as_deref() {
         Some(result @ ("drawn" | "timed-out")) => {
             let partial = result == "timed-out";
+            // Asked as the page is saved: a draft may have started meanwhile.
+            if let Ok(Err(refusal)) = cx.update(|_, cx| permit_copy(destination, cx)) {
+                document.update(cx, |document, cx| document.end_print(cx));
+                return Outcome::Refused(refusal.message());
+            }
             let saved = document.read_with(cx, |document, cx| document.save_print(destination, cx));
             match saved.await {
                 Ok(Ok(())) => Outcome::Saved { partial },

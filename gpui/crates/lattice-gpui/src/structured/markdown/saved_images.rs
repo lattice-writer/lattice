@@ -4,7 +4,7 @@
 //! held one comes back when the page asks for it (`shell/editor_images.rs`).
 
 use gpui::{AppContext as _, Context};
-use lattice_editor::write::{Permit, disk, permit};
+use lattice_editor::write::{Permit, disk, permit_new};
 use serde_json::Value;
 
 use super::{FIGURES, StructuredDocument, is_pdf, text};
@@ -65,7 +65,7 @@ impl StructuredDocument {
             .to_ascii_lowercase()
             .ends_with(".md")
             .then(|| self.relative.clone());
-        let permit = match permit(&root, |_| false, cx) {
+        let permit = match permit_new(&root, |_| false, cx) {
             Ok(permit) => permit,
             Err(refusal) => return self.respond(id, Err(refusal.message()), cx),
         };

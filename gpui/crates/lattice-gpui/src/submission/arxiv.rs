@@ -32,6 +32,7 @@ use std::{
 use futures::StreamExt as _;
 use gpui::{App, ClipboardItem, Context, EventEmitter, Global, ScrollHandle, Task, Window};
 use lattice_core::latex::{self, ArxivCheck, ArxivChecks, ArxivOptions, ArxivPackage};
+use lattice_editor::write::{disk, permit_copy};
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -285,6 +286,8 @@ impl ArxivExportSheet {
             .unwrap_or_else(|| archive_name(&self.project_name));
         let root = self.root.clone();
         let options = self.options;
+        // The place the writer chose may be a file being drafted.
+        let permit = permit_copy(&zip_path, cx);
         self.exporting = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -292,7 +295,10 @@ impl ArxivExportSheet {
                 .background_executor()
                 .spawn({
                     let zip_path = zip_path.clone();
-                    async move { latex::export_arxiv(&root, options, &digest, &zip_path) }
+                    async move {
+                        let permit = permit.map_err(|refusal| refusal.message())?;
+                        disk::export_arxiv(&permit, &root, options, &digest, &zip_path)
+                    }
                 })
                 .await;
             this.update(cx, |this, cx| {

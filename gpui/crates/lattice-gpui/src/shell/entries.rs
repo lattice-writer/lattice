@@ -2,7 +2,7 @@
 //! (rewriting a moved document's figure paths) and delete, with the open
 //! tabs following every path that changes.
 
-use crate::leave::{permit_for_or_say, permit_or_say};
+use crate::leave::{permit_for_or_say, permit_new_or_say, permit_or_say};
 use lattice_editor::write::{disk, same_file, within};
 use std::collections::HashSet;
 
@@ -82,7 +82,7 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let deck = root.join("slides").join(&id);
-        let Some(permit) = permit_or_say(&root, move |file| within(file, &deck), cx) else {
+        let Some(permit) = permit_new_or_say(&root, move |file| within(file, &deck), cx) else {
             return;
         };
         let created = cx.background_spawn({
@@ -117,7 +117,7 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let new = root.join(&path);
-        let Some(permit) = permit_or_say(&root, move |file| same_file(file, &new), cx) else {
+        let Some(permit) = permit_new_or_say(&root, move |file| same_file(file, &new), cx) else {
             return;
         };
         let created = cx.background_spawn({

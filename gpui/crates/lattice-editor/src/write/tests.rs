@@ -24,7 +24,8 @@ fn project() -> tempfile::TempDir {
 }
 
 /// Every writer, against a draft or not, against each kind of read-only, for a
-/// command that names the file, its folder, the project or another file.
+/// command that names the file, its folder, the project or another file, and
+/// that may only add files.
 #[test]
 fn only_the_writers_own_commands_are_refused_and_only_where_they_reach() {
     let project = project();
@@ -47,33 +48,64 @@ fn only_the_writers_own_commands_are_refused_and_only_where_they_reach() {
     ];
     for writer in WRITERS {
         for drafting in [false, true] {
-            for held in &read_only {
-                for (named, reaches_intro, reaches_method) in &reaches {
-                    let drafted: &[&Path] = if drafting { &[&intro] } else { &[] };
-                    let answer = decide(writer, drafted.iter().copied(), held, root, &|file| {
-                        within(file, named)
-                    });
-                    let case = format!("{writer:?} {drafting} {held:?} {}", named.display());
-                    let asks = writer == Writer::You;
-                    if asks && drafting && *reaches_intro {
-                        assert_eq!(answer, Err(Refusal::Drafted(intro.clone())), "{case}");
-                        continue;
+            for adds in [false, true] {
+                for held in &read_only {
+                    for (named, reaches_intro, reaches_method) in &reaches {
+                        let drafted: &[&Path] = if drafting { &[&intro] } else { &[] };
+                        let answer =
+                            decide(writer, drafted.iter().copied(), held, adds, root, &|file| {
+                                within(file, named)
+                            });
+                        let case =
+                            format!("{writer:?} {drafting} {adds} {held:?} {}", named.display());
+                        let asks = writer == Writer::You;
+                        if asks && drafting && *reaches_intro {
+                            assert_eq!(answer, Err(Refusal::Drafted(intro.clone())), "{case}");
+                            continue;
+                        }
+                        let read_only_hit = match held {
+                            ReadOnly::No => false,
+                            ReadOnly::All => !adds,
+                            ReadOnly::Files(files) if files.contains(&intro) => *reaches_intro,
+                            ReadOnly::Files(_) => *reaches_method,
+                        };
+                        assert_eq!(
+                            matches!(answer, Err(Refusal::ReadOnly(_))),
+                            asks && read_only_hit,
+                            "{case}"
+                        );
+                        assert_eq!(answer.is_ok(), !(asks && read_only_hit), "{case}");
                     }
-                    let read_only_hit = match held {
-                        ReadOnly::No => false,
-                        ReadOnly::All => true,
-                        ReadOnly::Files(files) if files.contains(&intro) => *reaches_intro,
-                        ReadOnly::Files(_) => *reaches_method,
-                    };
-                    assert_eq!(
-                        matches!(answer, Err(Refusal::ReadOnly(_))),
-                        asks && read_only_hit,
-                        "{case}"
-                    );
-                    assert_eq!(answer.is_ok(), !(asks && read_only_hit), "{case}");
                 }
             }
         }
+    }
+}
+
+/// A drafted file's buffer takes every writer but the person writing.
+#[test]
+fn a_drafted_buffer_takes_only_the_other_writers() {
+    for writer in WRITERS {
+        assert!(buffer_open(writer, false, false), "{writer:?}");
+        for held in [false, true] {
+            assert_eq!(
+                buffer_open(writer, true, held),
+                writer != Writer::You,
+                "{writer:?} {held}"
+            );
+        }
+    }
+}
+
+/// So does the buffer of a read-only file.
+#[test]
+fn a_read_only_buffer_takes_only_the_other_writers() {
+    for writer in WRITERS {
+        assert_eq!(
+            buffer_open(writer, false, true),
+            writer != Writer::You,
+            "{writer:?}"
+        );
     }
 }
 

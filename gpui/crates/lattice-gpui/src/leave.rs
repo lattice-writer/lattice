@@ -19,6 +19,16 @@ pub(crate) fn permit_or_say(
     said(write::permit(project, touches, cx), cx)
 }
 
+/// [`permit_or_say`] for a command that only adds files
+/// ([`write::permit_new`]).
+pub(crate) fn permit_new_or_say(
+    project: &Path,
+    touches: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    cx: &mut App,
+) -> Option<Permit> {
+    said(write::permit_new(project, touches, cx), cx)
+}
+
 /// [`permit_or_say`] where the draft and read-only limits reach differently
 /// ([`write::permit_for`]).
 pub(crate) fn permit_for_or_say(

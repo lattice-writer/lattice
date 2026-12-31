@@ -289,14 +289,21 @@ fn tex_path(path: &Path) -> String {
 }
 
 /// `<parent>/<project>-journal`, new, or one an earlier export made (emptied).
-fn output_folder(root: &Path, parent: &Path) -> Result<PathBuf, String> {
+/// The folder an export of `root` into `parent` writes, replacing the one an
+/// earlier export made there.
+pub fn folder_in(root: &Path, parent: &Path) -> PathBuf {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let name = root
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "paper".into());
+    parent.join(format!("{name}-journal"))
+}
+
+fn output_folder(root: &Path, parent: &Path) -> Result<PathBuf, String> {
     // A parent reached through a link, or written with `..`, must not hide that it is inside.
     let parent = parent.canonicalize().map_err(|error| error.to_string())?;
-    let folder = parent.join(format!("{name}-journal"));
+    let folder = folder_in(root, &parent);
     if folder.starts_with(root) {
         return Err("Choose a folder outside the project for the export.".to_string());
     }

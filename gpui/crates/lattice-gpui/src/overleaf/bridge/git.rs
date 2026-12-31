@@ -12,6 +12,8 @@
 
 use lattice_core::overleaf::SyncVia;
 
+use crate::leave::permit_or_say;
+
 use super::*;
 
 /// The notice an open merge keeps up: a later sync's word on the merge
@@ -169,9 +171,13 @@ impl OverleafBridge {
         if self.syncing || !self.git_sync() {
             return;
         }
+        let project = root.clone();
+        let Some(permit) = permit_or_say(&root, move |file| file.starts_with(&project), cx) else {
+            return;
+        };
         let run = cx.background_spawn({
             let root = root.clone();
-            async move { sync::abort_merge(&root) }
+            async move { sync::abort_merge(&permit, &root) }
         });
         cx.spawn(async move |this, cx| {
             let result = run.await;

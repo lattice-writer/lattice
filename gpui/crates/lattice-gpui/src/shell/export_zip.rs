@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, Context, InteractiveElement as _, Window, actions};
+use lattice_editor::write::{Permit, disk, permit_copy};
 use lattice_i18n::t;
 
 use super::{
@@ -51,8 +52,8 @@ fn archive_name(name: &str) -> String {
 }
 
 /// Write the project at `root` to `zip`, the sources only.
-fn write_archive(root: &Path, zip: &Path) -> Result<(), String> {
-    lattice_core::project::export_project_zip(root, zip)
+fn write_archive(permit: &Permit, root: &Path, zip: &Path) -> Result<(), String> {
+    disk::export_project_zip(permit, root, zip)
 }
 
 impl Shell {
@@ -106,9 +107,14 @@ impl Shell {
             Err(_) => false,
         };
         if saved {
+            // The place the writer chose may be a file being drafted.
+            let permit = cx.update(|cx| permit_copy(&zip, cx));
             let zip_path = zip.clone();
             let written = cx
-                .background_spawn(async move { write_archive(&root, &zip) })
+                .background_spawn(async move {
+                    let permit = permit.map_err(|refusal| refusal.message())?;
+                    write_archive(&permit, &root, &zip)
+                })
                 .await;
             cx.update(|cx| match written {
                 Ok(()) => crate::notices::saved(zip_path, cx),

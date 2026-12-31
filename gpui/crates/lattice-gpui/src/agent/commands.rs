@@ -35,7 +35,7 @@
 //! page itself writes, a closed spreadsheet the range tools changed
 //! (`write_project_file`, refused for anything but a `.lattice-sheet`).
 
-use lattice_editor::write::{Permit, disk};
+use lattice_editor::write::{Permit, disk, permit_copy};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -200,16 +200,21 @@ pub fn invoke(
         // An Agent visual's HTML, which the panel cannot download itself
         // (WebKit cancels a frame's download), where the writer chose.
         "save_agent_visual" => {
+            // The save is the writer's command, so the place they chose can
+            // be refused.
             let request = binary_save(
                 payload,
                 "x-html-destination",
                 "Choose where to save the visual.",
                 "The visual was not sent as binary data.",
-            );
+            )
+            .and_then(|(path, bytes)| {
+                let permit = permit_copy(&path, cx).map_err(|refusal| refusal.message())?;
+                Ok((permit, path, bytes))
+            });
             cx.background_spawn(async move {
-                let (path, bytes) = request?;
-                // The writer chose the place; the visual is the Agent's.
-                disk::save_export(&Permit::agent(), &path, &bytes, &lattice_core::export::HTML)
+                let (permit, path, bytes) = request?;
+                disk::save_export(&permit, &path, &bytes, &lattice_core::export::HTML)
                     .map(Value::String)
             })
         }

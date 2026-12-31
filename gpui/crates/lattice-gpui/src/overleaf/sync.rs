@@ -12,6 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use lattice_editor::write::{Permit, disk};
+
 use lattice_core::{
     overleaf::{
         self, CloneTarget, LocalCopy, OverleafLink, OverleafPreview, OverleafProbe,
@@ -210,8 +212,8 @@ pub fn finish_merge(root: &Path) -> Settled<OverleafSyncResult> {
 
 /// Cancel the merge a git sync stopped on: the folder goes back to how it
 /// was before that sync.
-pub fn abort_merge(root: &Path) -> Result<(), String> {
-    overleaf::git_abort_merge(root)
+pub fn abort_merge(permit: &Permit, root: &Path) -> Result<(), String> {
+    disk::git_abort_merge(permit, root)
 }
 
 /// Remove a file deleted here from Overleaf. With `path` (a writer's

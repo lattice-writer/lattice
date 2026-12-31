@@ -26,7 +26,7 @@
 //! or in a panel. Let go nowhere, or back over the Project panel, it falls
 //! back and closes again.
 
-use crate::leave::permit_or_say;
+use crate::leave::permit_new_or_say;
 use lattice_editor::write::disk;
 use std::path::{Path, PathBuf};
 
@@ -298,7 +298,7 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
-        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+        let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
             return;
         };
         let imported = cx.background_spawn({
@@ -339,7 +339,7 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
-        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+        let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
             return;
         };
         let imported = cx.background_spawn(async move {

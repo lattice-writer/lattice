@@ -15,7 +15,7 @@
 //! Several drawings, or one dropped on a Markdown editor, take the usual
 //! figure path.
 
-use crate::leave::permit_or_say;
+use crate::leave::permit_new_or_say;
 use lattice_editor::write::disk;
 use std::path::{Path, PathBuf};
 
@@ -70,7 +70,7 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let dropped = drawing.to_string_lossy().into_owned();
-        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+        let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
             return;
         };
         let made =
@@ -260,7 +260,7 @@ impl Shell {
             .upgrade()
             .filter(|_| !manifest.preamble.is_empty())
             .map(|editor| editor.read(cx).text_and_caret(cx).0);
-        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+        let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
             return;
         };
         let made = cx.background_spawn(async move {

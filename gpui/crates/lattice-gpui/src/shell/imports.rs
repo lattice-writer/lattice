@@ -8,7 +8,7 @@
 //! Names the target already has are asked about once for the whole batch,
 //! Keep both, Replace or Skip (`import_conflict.rs`).
 
-use crate::leave::permit_or_say;
+use crate::leave::{permit_new_or_say, permit_or_say};
 use gpui::{AppContext as _, Context, PathPromptOptions, Window};
 use lattice_core::project::{self as core_project, ImportRequest, NameConflict, ProjectImport};
 use lattice_editor::write::{disk, same_file};
@@ -160,7 +160,7 @@ impl Shell {
             target
         };
         let root = project.read(cx).root().to_path_buf();
-        let Some(permit) = permit_or_say(&root, |_| false, cx) else {
+        let Some(permit) = permit_new_or_say(&root, |_| false, cx) else {
             return;
         };
         let save = cx.background_spawn(async move {
@@ -220,7 +220,12 @@ impl Shell {
                 .iter()
                 .any(|source| replaces(source, &folder, file))
         };
-        let Some(permit) = permit_or_say(&root, writes, cx) else {
+        let leave = if conflict == Some(NameConflict::Replace) {
+            permit_or_say(&root, writes, cx)
+        } else {
+            permit_new_or_say(&root, writes, cx)
+        };
+        let Some(permit) = leave else {
             return;
         };
         // How far the copy is, as lattice-core counts it.

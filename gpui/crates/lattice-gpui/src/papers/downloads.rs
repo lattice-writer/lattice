@@ -13,7 +13,7 @@ use notice::import_notice;
 pub(super) use notice::text_gap_sentence;
 
 use crate::leave::of_kind;
-use crate::leave::permit_or_say;
+use crate::leave::{permit_new_or_say, permit_or_say};
 use lattice_editor::write::{disk, within};
 use std::{
     path::PathBuf,
@@ -428,10 +428,18 @@ impl PapersPanel {
         };
         // Downloading again rewrites the text kept for the paper.
         let kept = root.join(".research/papers").join(&paper.arxiv_id);
-        let Some(permit) = permit_or_say(&root, move |file| within(file, &kept), cx) else {
+        let again = self.fetching.again.remove(&key);
+        let first = !kept.exists();
+        let touches = move |file: &std::path::Path| within(file, &kept);
+        let leave = if first {
+            permit_new_or_say(&root, touches, cx)
+        } else {
+            permit_or_say(&root, touches, cx)
+        };
+        let Some(permit) = leave else {
+            cx.emit(crate::shell::PaperFetched { key, failed: false });
             return;
         };
-        let again = self.fetching.again.remove(&key);
         let job = cx.background_spawn(async move {
             let progress = |stage: &str| {
                 stages.unbounded_send(stage.to_string()).ok();

@@ -6,7 +6,7 @@
 //! opened, and, when asked, set as the main document. A clash stays in the
 //! dialog, naming the files.
 
-use crate::leave::permit_or_say;
+use crate::leave::permit_new_or_say;
 use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Subscription, Window};
 use lattice_editor::write::within;
 
@@ -113,7 +113,7 @@ impl Shell {
         };
         let root = project.read(cx).root().to_path_buf();
         let new = root.join(&folder);
-        let Some(permit) = permit_or_say(&root, move |file| within(file, &new), cx) else {
+        let Some(permit) = permit_new_or_say(&root, move |file| within(file, &new), cx) else {
             return;
         };
         let added = cx.background_spawn({

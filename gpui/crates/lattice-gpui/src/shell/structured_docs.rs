@@ -27,7 +27,10 @@ impl Shell {
         }
         for editor in self.open_editors() {
             let panel = editor.read(cx);
-            let editable = !repairing && self.overleaf.read(cx).may_edit(panel.relative());
+            // A file from outside the project is only ever read.
+            let editable = panel.origin().is_none()
+                && !repairing
+                && self.overleaf.read(cx).may_edit(panel.relative());
             // A drafted file stays locked; the gate learns whether it may
             // still be written.
             let drafting = panel.drafting(cx);

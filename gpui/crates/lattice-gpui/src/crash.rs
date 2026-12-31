@@ -137,6 +137,7 @@ fn on_panic(detail: &str) {
 
 /// The panic as one entry of the app's log file, written now: the log's own
 /// queue flushes on a background task the crash may not wait for.
+#[allow(clippy::disallowed_methods, reason = "the app's crash note")]
 fn write_log_line(state: &Path, timestamp: &str, detail: &str) {
     use std::io::Write as _;
     let entry = app_log::Entry {

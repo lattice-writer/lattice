@@ -14,7 +14,8 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, Context, InteractiveElement as _, PathPromptOptions, Window, actions};
-use lattice_core::latex::{JournalExport, JournalOptions};
+use lattice_core::latex::{JournalExport, JournalOptions, journal_folder};
+use lattice_editor::write::{Permit, disk, permit_copy};
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -147,8 +148,13 @@ impl Shell {
                         cx,
                     )
                 });
+                // The folder the export replaces may hold a file being drafted.
+                let permit = cx.update(|cx| permit_copy(&journal_folder(&root, &parent), cx));
                 let result = cx
-                    .background_spawn(async move { export(&root, &parent) })
+                    .background_spawn(async move {
+                        let permit = permit.map_err(|refusal| refusal.message())?;
+                        export(&permit, &root, &parent)
+                    })
                     .await;
                 cx.update(|cx| notices::show(outcome(result), cx));
             }
@@ -171,8 +177,8 @@ impl Shell {
     }
 }
 
-fn export(root: &Path, parent: &Path) -> Result<JournalExport, String> {
-    lattice_core::latex::export_journal(root, parent, OPTIONS)
+fn export(permit: &Permit, root: &Path, parent: &Path) -> Result<JournalExport, String> {
+    disk::export_journal(permit, root, parent, OPTIONS)
 }
 
 fn commands(context: &CommandContext, out: &mut Vec<Command>) {

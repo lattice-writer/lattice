@@ -3,7 +3,8 @@
 //! its line in `gpui/crates/clippy.toml`, before its first call.
 //!
 //! Overleaf's and git's sync are not here: they bring in what changed
-//! elsewhere, which no draft or read-only role holds back.
+//! elsewhere, which no draft or read-only role holds back. Cancelling a merge
+//! is the writer's own command, so it is here.
 
 #![allow(clippy::disallowed_methods)]
 
@@ -14,6 +15,7 @@ use std::{
 
 use lattice_core::{
     export::{self, Format},
+    latex,
     models::FileChange,
     papers::{self, CitationRemovalMode, FetchResult, HistoryMode, ImportResult},
     project::{self, TransactionRecord},
@@ -408,6 +410,11 @@ pub fn apply_citation_format(
     lattice_core::citation_format::apply_file(root, path, format, previewed)
 }
 
+pub fn git_abort_merge(permit: &Permit, root: &Path) -> Result<(), String> {
+    permit.check(&[root])?;
+    lattice_core::overleaf::git_abort_merge(root)
+}
+
 pub fn restore_file(permit: &Permit, root: &Path, rev: &str, path: &str) -> Result<(), String> {
     permit.check(&[&root.join(path)])?;
     lattice_core::git::restore_file(root, rev, path)
@@ -464,6 +471,32 @@ pub fn save_export(
 pub fn save_text_copy(permit: &Permit, path: &Path, bytes: &[u8]) -> Result<String, String> {
     permit.check(&[path])?;
     export::save_text_copy(path, bytes)
+}
+
+pub fn export_project_zip(permit: &Permit, root: &Path, zip: &Path) -> Result<(), String> {
+    permit.check(&[zip])?;
+    project::export_project_zip(root, zip)
+}
+
+pub fn export_arxiv(
+    permit: &Permit,
+    root: &Path,
+    options: latex::ArxivOptions,
+    digest: &str,
+    zip: &Path,
+) -> Result<(), String> {
+    permit.check(&[zip])?;
+    latex::export_arxiv(root, options, digest, zip)
+}
+
+pub fn export_journal(
+    permit: &Permit,
+    root: &Path,
+    parent: &Path,
+    options: latex::JournalOptions,
+) -> Result<latex::JournalExport, String> {
+    permit.check(&[&latex::journal_folder(root, parent)])?;
+    latex::export_journal(root, parent, options)
 }
 
 /// Write `bytes` to a file, project or not: std's write under a permit.

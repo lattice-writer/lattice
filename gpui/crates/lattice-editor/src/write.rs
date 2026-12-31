@@ -79,11 +79,14 @@ impl Refusal {
 
 /// Whether `writer` may run a command in `project` that changes the files
 /// `touches` accepts, with `drafted` being written and `read_only` held. A
-/// drafted file the command reaches is named before a read-only one.
+/// drafted file the command reaches is named before a read-only one. A command
+/// that `adds` only files that are not there yet runs in a project held whole,
+/// where nothing already there may change.
 pub fn decide<'a>(
     writer: Writer,
     drafted: impl IntoIterator<Item = &'a Path>,
     read_only: &ReadOnly,
+    adds: bool,
     project: &Path,
     touches: &dyn Fn(&Path) -> bool,
 ) -> Result<(), Refusal> {
@@ -95,6 +98,7 @@ pub fn decide<'a>(
     }
     match read_only {
         ReadOnly::No => Ok(()),
+        ReadOnly::All if adds => Ok(()),
         ReadOnly::All => Err(Refusal::ReadOnly(project.to_path_buf())),
         ReadOnly::Files(files) => match files.iter().find(|file| touches(file)) {
             Some(file) => Err(Refusal::ReadOnly(file.clone())),
@@ -175,7 +179,18 @@ pub fn permit(
 ) -> Result<Permit, Refusal> {
     let touches = Arc::new(touches);
     let changes = touches.clone();
-    grant(project, touches, &*changes, cx)
+    grant(project, touches, &*changes, false, cx)
+}
+
+/// [`permit`] for a command that only adds files that are not there yet.
+pub fn permit_new(
+    project: &Path,
+    touches: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    cx: &mut App,
+) -> Result<Permit, Refusal> {
+    let touches = Arc::new(touches);
+    let changes = touches.clone();
+    grant(project, touches, &*changes, true, cx)
 }
 
 /// [`permit`] where the two limits reach differently: `rewrites` names the
@@ -188,13 +203,14 @@ pub fn permit_for(
     changes: impl Fn(&Path) -> bool,
     cx: &mut App,
 ) -> Result<Permit, Refusal> {
-    grant(project, Arc::new(rewrites), &changes, cx)
+    grant(project, Arc::new(rewrites), &changes, false, cx)
 }
 
 fn grant(
     project: &Path,
     rewrites: Arc<dyn Fn(&Path) -> bool + Send + Sync>,
     changes: &dyn Fn(&Path) -> bool,
+    adds: bool,
     cx: &mut App,
 ) -> Result<Permit, Refusal> {
     let drafts = crate::draft::drafts(cx);
@@ -206,6 +222,7 @@ fn grant(
             .map(PathBuf::as_path)
             .filter(|file| rewrites(file)),
         &read_only(project, cx),
+        adds,
         project,
         changes,
     )?;
@@ -231,7 +248,13 @@ pub fn permit_copy(destination: &Path, cx: &mut App) -> Result<Permit, Refusal> 
         })
         .unwrap_or_else(|| destination.to_path_buf());
     let copy = destination.to_path_buf();
-    permit(&project, move |file| same_file(file, &copy), cx)
+    // A folder is replaced with all it holds.
+    let touches = move |file: &Path| within(file, &copy);
+    if destination.exists() {
+        permit(&project, touches, cx)
+    } else {
+        permit_new(&project, touches, cx)
+    }
 }
 
 fn read_only(project: &Path, cx: &App) -> ReadOnly {
@@ -311,11 +334,15 @@ pub fn pass(writer: Writer, buffer: &Entity<Buffer>, cx: &App) -> Option<Pass> {
 }
 
 pub fn allows(writer: Writer, buffer: &Entity<Buffer>, cx: &App) -> bool {
-    !writer.asks()
-        || (!crate::draft::locked(buffer, cx)
-            && !cx
-                .try_global::<Held>()
-                .is_some_and(|held| held.buffers.contains(&buffer.entity_id())))
+    let held = cx
+        .try_global::<Held>()
+        .is_some_and(|held| held.buffers.contains(&buffer.entity_id()));
+    buffer_open(writer, crate::draft::locked(buffer, cx), held)
+}
+
+/// [`allows`], apart from where it looks the two facts up.
+fn buffer_open(writer: Writer, drafted: bool, held: bool) -> bool {
+    !writer.asks() || (!drafted && !held)
 }
 
 #[cfg(test)]
