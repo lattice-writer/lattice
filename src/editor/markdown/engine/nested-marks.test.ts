@@ -55,13 +55,12 @@ it("draws a bold run holding a bold run as one bold run", () => {
   expect(marksOf(open(NESTED).doc, NESTED_RUN)).toEqual(["bold"]);
 });
 
-// Once the list is edited it is written again, and the inner run's `**` go: the run is written as the one bold run it
-// reads as, so it reads back the same.
-it("writes the run as one bold run when the list is edited", () => {
+// An edit in another item leaves the inner run's `**` where the file has them.
+it("keeps the inner run's delimiters when another item is edited", () => {
   const { doc, baseline } = open(NESTED);
   const saved = serializeMarkdown(replaced(doc, "Draft", "Send"), baseline);
   expect(saved.verified).toBe(true);
-  expect(saved.text).toBe("1. **Reviews are due by Friday noon at the latest**\n2. Send the rebuttal\n");
+  expect(saved.text).toBe(NESTED.replace("Draft", "Send"));
   const reopened = open(saved.text).doc;
   expect(kinds(reopened)).toEqual(["orderedList"]);
   expect(marksOf(reopened, NESTED_RUN)).toEqual(["bold"]);

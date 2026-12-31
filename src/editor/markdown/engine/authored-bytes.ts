@@ -31,8 +31,13 @@ function changes(before: string, after: string): Change[] {
   return result;
 }
 
-/** `source` with what turned `before` into `after`. */
-export function carryEdit(source: string, before: string, after: string): string {
+/**
+ * `source` with what turned `before` into `after`. Where the file has white
+ * space the serializer would not write and the edit lands beside it, the edit
+ * goes after it; `overPadding` puts the edit in its place, as typing into a
+ * fence that holds one blank line needs.
+ */
+export function carryEdit(source: string, before: string, after: string, overPadding: boolean): string {
   const authored = changes(before, source);
   /** Where an offset of `before` stands in `source`; `end` closes a replaced range, so it takes no bytes added there. */
   const place = (offset: number, end: boolean) => {
@@ -44,12 +49,25 @@ export function carryEdit(source: string, before: string, after: string): string
     }
     return offset + shift;
   };
-  let result = source;
-  for (const { from, to, insert } of changes(before, after).reverse()) {
+  const splices: Change[] = [];
+  for (const { from, to, insert } of changes(before, after)) {
     const start = place(from, false);
-    result = result.slice(0, start) + insert + result.slice(to === from ? start : Math.max(start, place(to, true)));
+    splices.push({ from: start, to: to === from ? start : Math.max(start, place(to, true)), insert });
+    if (to !== from) continue;
+    for (const padding of authored) {
+      if (padding.from !== padding.to || !/^\s+$/.test(padding.insert)) continue;
+      if (before.slice(Math.min(from, padding.from), Math.max(from, padding.from)).trim()) continue;
+      // A space typed where the file already ends its line with one, as after an empty item's marker, is that space.
+      const typedSpace = padding.from === from && /^[ \t]/.test(insert) && /^[ \t]+$/.test(padding.insert)
+        && (before[from] ?? "\n") === "\n";
+      if (!overPadding && !typedSpace) continue;
+      const at = place(padding.from, true);
+      splices.push({ from: at, to: at + padding.insert.length, insert: "" });
+    }
   }
-  return result;
+  // From the end, so the offsets before stay; of two at one offset, the removal goes first.
+  return splices.sort((a, b) => b.from - a.from || b.to - a.to)
+    .reduce((result, { from, to, insert }) => result.slice(0, from) + insert + result.slice(to), source);
 }
 
 /** Whether a list is, or is inside, `node`. A component's body and a row of columns keep their bytes block by block. */

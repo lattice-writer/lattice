@@ -510,11 +510,11 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
 
 /**
  * The blocks of a changed run that held a list, with the edit made in their own
- * bytes (authored-bytes.ts), or null where there is no such run or its bytes
- * cannot be read.
+ * bytes (authored-bytes.ts), or null where there is no such run or the result
+ * does not read as `expected`.
  */
 function carriedRun(
-  nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions,
+  nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string,
 ): ParsedBlocks | null {
   if (!replaced.some((entry) => holdsList(entry.node)) || nodes.some(holdsRow)) return null;
   const spelled = (blocks: readonly PmNode[]) => (
@@ -523,15 +523,19 @@ function carriedRun(
   // With its first line's indent, which the later lines of an indented list are read against.
   const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
   try {
-    const text = carryEdit(source, spelled(replaced.map((entry) => entry.node)), spelled(nodes));
-    const parsed = parseBlocks(text, schema, context, atStart, options);
-    // As for a serialized run: the bytes are exactly the entries.
-    if (parsed.trailing.trim()) return null;
-    if (parsed.entries[0]) parsed.entries[0].gapBefore = firstIndent(parsed.entries[0].gapBefore);
-    return parsed;
+    const before = spelled(replaced.map((entry) => entry.node));
+    const after = spelled(nodes);
+    for (const overPadding of [false, true]) {
+      const parsed = parseBlocks(carryEdit(source, before, after, overPadding), schema, context, atStart, options);
+      // As for a serialized run: the bytes are exactly the entries.
+      if (parsed.trailing.trim() || semanticKey(parsed.entries.map((entry) => entry.node)) !== expected) continue;
+      if (parsed.entries[0]) parsed.entries[0].gapBefore = firstIndent(parsed.entries[0].gapBefore);
+      return parsed;
+    }
   } catch {
-    return null;
+    // Bytes the parser refuses: the run is serialized instead.
   }
+  return null;
 }
 
 /**
@@ -571,8 +575,8 @@ function serializeRun(
 ) {
   const expected = semanticKey(nodes);
   const context = definitionContext(baseline.labels);
-  const carried = carriedRun(nodes, replaced, schema, context, atStart, baseline.options);
-  if (carried && semanticKey(carried.entries.map((entry) => entry.node)) === expected) return { parsed: carried, verified: true };
+  const carried = carriedRun(nodes, replaced, schema, context, atStart, baseline.options, expected);
+  if (carried) return { parsed: carried, verified: true };
   let fallback: { text: string; parsed: ParsedBlocks } | null = null;
   // Only try an in-place edit for blocks paired one-to-one in this changed run.
   // If the new code itself closes the fence, the next attempt lengthens it.

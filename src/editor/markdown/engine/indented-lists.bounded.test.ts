@@ -39,7 +39,7 @@ describe("an indented list at the start of a file", () => {
     const { doc, baseline } = open("  - a\n    - b\n");
     const next = retype(doc);
     const written = serializeMarkdown(next, baseline).text;
-    expect(written).toBe("- new a\n  - b\n");
+    expect(written).toBe("  - new a\n    - b\n");
     expect(semanticKey(open(written).doc.children)).toBe(semanticKey(next.children));
   });
 
@@ -48,7 +48,7 @@ describe("an indented list at the start of a file", () => {
     expect(text).toBe("  - a\n    - b\n");
     const next = retype(doc);
     const written = serializeMarkdown(next, baseline).text;
-    expect(written).toBe("- new a\n  - b\n");
+    expect(written).toBe("  - new a\n    - b\n");
     expect(semanticKey(open(written).doc.children)).toBe(semanticKey(next.children));
   });
 
@@ -92,16 +92,16 @@ describe("an indented list at the start of a file", () => {
   });
 
   // Bounded check (LATT-1243: a list shown as source keeps its level when the list above it is edited). The list
-  // above has two spaces after its marker, so it holds less once written with one.
+  // above has two spaces after its marker, and keeps them.
   it.each([
-    ["ordered, indent 3", ["1.  a"], "   ", "-", ["1.  as"]],
-    ["ordered, indent 2", ["1.  a"], "  ", "-", ["1. as"]],
-    ["bullet, indent 2", ["-  a"], "  ", "1.", ["-  as"]],
-    ["bullet, indent 1", ["-  a"], " ", "1.", ["- as"]],
-    ["parenthesis, indent 3", ["1)  a"], "   ", "-", ["1)  as"]],
-    ["task, indent 2", ["-  [ ] a"], "  ", "1.", ["-  [ ] as"]],
-    ["only the last item, with a second paragraph", ["1.  a", "2.  b", "", "    c"], "   ", "-", ["1. as", "2.  b", "", "    c"]],
-  ])("keeps a list shown as source beside the edited list above it: %s", (_name, above, lead, marker, saved) => {
+    ["ordered, indent 3", ["1.  a"], "   ", "-"],
+    ["ordered, indent 2", ["1.  a"], "  ", "-"],
+    ["bullet, indent 2", ["-  a"], "  ", "1."],
+    ["bullet, indent 1", ["-  a"], " ", "1."],
+    ["parenthesis, indent 3", ["1)  a"], "   ", "-"],
+    ["task, indent 2", ["-  [ ] a"], "  ", "1."],
+    ["only the last item, with a second paragraph", ["1.  a", "2.  b", "", "    c"], "   ", "-"],
+  ])("keeps a list shown as source beside the edited list above it: %s", (_name, above, lead, marker) => {
     const source = (title: string) => `${lead}${marker} ${title}\n${lead}${" ".repeat(marker.length + 1)}---\n${lead}${marker} b\n`;
     const { doc, baseline } = open(`${above.join("\n")}\n\n${source("Title")}`);
     expect(doc.lastChild!.type.name).toBe("latticeRawBlock");
@@ -124,7 +124,7 @@ describe("an indented list at the start of a file", () => {
         next = next.replace(end, end, new Slice(Fragment.from(schema.text("s")), 0, 0));
       }
       const written = serializeMarkdown(next, baseline);
-      expect(written.text).toBe(`${saved.join("\n")}\n\n${source(both ? "Titles" : "Title")}`);
+      expect(written.text).toBe(`${above.join("\n").replace("a", "as")}\n\n${source(both ? "Titles" : "Title")}`);
       expect(semanticKey(open(written.text).doc.children)).toBe(semanticKey(next.children));
     }
   });

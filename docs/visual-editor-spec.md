@@ -183,6 +183,9 @@ open still falls back to source mode through the eligibility gate (R-ELIG).
   top-level block does not rewrite the other blocks. Untouched blocks keep
   their bytes, except a neighbor that would otherwise merge across the new
   join (R-RT-3), which is re-serialized with the changed run.
+- **An edit in a list keeps the list's bytes.** The serializer's spelling of
+  the list before and after the edit gives the change, which is made in the
+  file's bytes and kept when it reads back as the editor shows.
 - **Documents stay editable around unmappable syntax (R-ELIG-5).** Unmappable
   constructs no longer lock the whole document to source mode. They become raw
   blocks, and the rest stays editable.

@@ -207,7 +207,7 @@ describe("a list or callout written again beside a row", () => {
       const { doc, baseline } = open(text);
       const edited = typed(doc, "alpha");
       const markdown = written(edited, baseline);
-      expect(bare(markdown)).toContain(ALIGNED);
+      expect(markdown).toBe(text.replace("alpha", "alphas"));
       expect(semanticKey(open(markdown).doc.children)).toBe(semanticKey(edited.children));
     }
   });

@@ -238,6 +238,17 @@ describe("cases the random documents found", () => {
     expect(typedAfter(file, "a")).toBe(written);
   });
 
+  it("types into a fence holding one blank line without rewriting the list", () => {
+    const file = "- a\n\n  ```\n\n  ```\n\n  | h    |   k |\n  |:-----|----:|\n  | y |   2 |\n";
+    const { doc, baseline } = open(file);
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (node.type.name === "codeBlock") at = pos + 1;
+    });
+    const saved = serializeMarkdown(new Transform(doc).insert(at, schema.text("z")).doc, baseline).text;
+    expect(saved).toBe(file.replace("```\n\n", "```\n  z\n"));
+  });
+
   it.each([
     ["emphasis", "ab _it_\n", "ab z*it*\n"],
     ["strong emphasis", "ab __it__\n", "ab z**it**\n"],
