@@ -80,6 +80,7 @@ pub mod review_pdf;
 pub mod run_file;
 pub mod runtime;
 mod sidecar;
+pub mod signed_writes;
 #[cfg(feature = "spellcheck")]
 pub mod spelling;
 pub mod stand_in_keychain;

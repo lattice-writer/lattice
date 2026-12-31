@@ -1,5 +1,6 @@
 //! lattice-core's calls that change a project's files, each under a
-//! [`Permit`]. A writer the app does not call yet gets its wrapper here, and
+//! [`Permit`], which signs what the call writes on its thread for track
+//! changes. A writer the app does not call yet gets its wrapper here, and
 //! its line in `gpui/crates/clippy.toml`, before its first call.
 //!
 //! Overleaf's and git's sync are not here: they bring in what changed
@@ -19,6 +20,7 @@ use lattice_core::{
     models::FileChange,
     papers::{self, CitationRemovalMode, FetchResult, HistoryMode, ImportResult},
     project::{self, TransactionRecord},
+    signed_writes::{self, Signing},
 };
 
 use super::Permit;
@@ -31,7 +33,7 @@ pub fn apply_editor_transaction(
     base_content: Option<String>,
     expected_content: Option<String>,
 ) -> Result<project::EditorWriteResult, String> {
-    permit.check(&[&root.join(&path)])?;
+    let _signed = permit.check(&[&root.join(&path)])?;
     project::apply_editor_transaction(root, path, content, base_content, expected_content)
 }
 
@@ -39,7 +41,7 @@ fn targets(root: &Path, paths: impl Iterator<Item = impl AsRef<Path>>) -> Vec<Pa
     paths.map(|path| root.join(path)).collect()
 }
 
-fn check_all(permit: &Permit, targets: &[PathBuf]) -> Result<(), String> {
+fn check_all(permit: &Permit, targets: &[PathBuf]) -> Result<Signing, String> {
     let targets: Vec<&Path> = targets.iter().map(PathBuf::as_path).collect();
     permit.check(&targets)
 }
@@ -50,7 +52,7 @@ pub fn apply_annotation_restore(
     label: &str,
     edits: Vec<(String, String)>,
 ) -> Result<Option<TransactionRecord>, String> {
-    check_all(permit, &targets(root, edits.iter().map(|edit| &edit.0)))?;
+    let _signed = check_all(permit, &targets(root, edits.iter().map(|edit| &edit.0)))?;
     project::apply_annotation_restore(root, label, edits)
 }
 
@@ -60,7 +62,7 @@ pub fn apply_citation_transaction_checked(
     label: &str,
     edits: Vec<(String, String, String)>,
 ) -> Result<Option<TransactionRecord>, String> {
-    check_all(permit, &targets(root, edits.iter().map(|edit| &edit.0)))?;
+    let _signed = check_all(permit, &targets(root, edits.iter().map(|edit| &edit.0)))?;
     project::apply_citation_transaction_checked(root, label, edits)
 }
 
@@ -70,12 +72,12 @@ pub fn revert(
     transaction_id: &str,
     only_path: Option<&str>,
 ) -> Result<TransactionRecord, String> {
-    check_all(permit, &targets(root, only_path.iter()))?;
+    let _signed = check_all(permit, &targets(root, only_path.iter()))?;
     project::revert(root, transaction_id, only_path)
 }
 
 pub fn write_text(permit: &Permit, root: &Path, relative: &str, text: &str) -> Result<(), String> {
-    permit.check(&[&root.join(relative)])?;
+    let _signed = permit.check(&[&root.join(relative)])?;
     project::write_text(root, relative, text)
 }
 
@@ -85,7 +87,7 @@ pub fn write_bytes(
     relative: &str,
     base64_data: &str,
 ) -> Result<(), String> {
-    permit.check(&[&root.join(relative)])?;
+    let _signed = permit.check(&[&root.join(relative)])?;
     project::write_bytes(root, relative, base64_data)
 }
 
@@ -96,7 +98,7 @@ pub fn replace_tracked(
     expected: Option<&str>,
     next: Option<&str>,
 ) -> Result<(), String> {
-    permit.check(&[&root.join(path)])?;
+    let _signed = permit.check(&[&root.join(path)])?;
     project::replace_tracked(root, path, expected, next)
 }
 
@@ -109,7 +111,7 @@ pub fn replace_in_project_except(
     use_regex: bool,
     skip: &[String],
 ) -> Result<project::ReplaceResult, String> {
-    permit.check_skipping(root, skip)?;
+    let _signed = permit.check_skipping(root, skip)?;
     project::replace_in_project_except(root, query, replacement, match_case, use_regex, skip)
 }
 
@@ -120,7 +122,7 @@ pub fn rename_symbol(
     old: &str,
     new: &str,
 ) -> Result<project::RenameSymbolResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     symbol.rename(root, old, new)
 }
 
@@ -130,7 +132,7 @@ pub fn create_entry(
     relative: &str,
     kind: &str,
 ) -> Result<String, String> {
-    permit.check(&[&root.join(relative)])?;
+    let _signed = permit.check(&[&root.join(relative)])?;
     project::create_entry(root, relative, kind)
 }
 
@@ -139,7 +141,7 @@ pub fn create_open_slide_deck(
     root: &Path,
     deck_id: &str,
 ) -> Result<String, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::create_open_slide_deck(root, deck_id)
 }
 
@@ -150,7 +152,7 @@ pub fn rename_entry(
     new_name: &str,
 ) -> Result<String, String> {
     // A draft follows its file to the new name.
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::rename_entry(root, relative, new_name)
 }
 
@@ -161,12 +163,12 @@ pub fn move_entry(
     target_directory: &str,
 ) -> Result<String, String> {
     // A draft follows its file to the new name.
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::move_entry(root, relative, target_directory)
 }
 
 pub fn delete_entry(permit: &Permit, root: &Path, relative: &str) -> Result<(), String> {
-    permit.check(&[&root.join(relative)])?;
+    let _signed = permit.check(&[&root.join(relative)])?;
     project::delete_entry(root, relative)
 }
 
@@ -177,7 +179,7 @@ pub fn import_image_bytes(
     file_name: &str,
     base64_data: &str,
 ) -> Result<String, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_image_bytes(root, target_directory, file_name, base64_data)
 }
 
@@ -187,7 +189,7 @@ pub fn import_assets(
     sources: &[String],
     target_directory: &str,
 ) -> Result<Vec<String>, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_assets(root, sources, target_directory)
 }
 
@@ -197,7 +199,7 @@ pub fn import_sources(
     sources: &[String],
     target_directory: &str,
 ) -> Result<Vec<String>, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_sources(root, sources, target_directory)
 }
 
@@ -207,7 +209,7 @@ pub fn import_files(
     request: project::ImportRequest,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<project::ProjectImport, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_files(root, request, progress)
 }
 
@@ -216,7 +218,7 @@ pub fn import_drawing_path(
     root: &Path,
     dropped: &str,
 ) -> Result<project::ImportedFigure, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_drawing_path(root, dropped)
 }
 
@@ -235,7 +237,7 @@ pub fn import_editable_figure(
     manifest: &project::FigureManifest,
     target_directory: &str,
 ) -> Result<project::ImportedFigure, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::import_editable_figure(root, manifest, target_directory)
 }
 
@@ -246,12 +248,12 @@ pub fn add_manuscript(
     template: project::ManuscriptTemplate,
 ) -> Result<project::AddedManuscript, project::ManuscriptError> {
     // Core refuses a folder that is there, so nothing drafted is inside.
-    let _ = permit;
+    let _signed = signed_writes::sign(permit.author());
     project::add_manuscript(root, folder, template)
 }
 
 pub fn convert_tldr_board(permit: &Permit, root: &Path, relative: &str) -> Result<String, String> {
-    permit.check(&[&root.join(relative)])?;
+    let _signed = permit.check(&[&root.join(relative)])?;
     project::convert_tldr_board(root, relative)
 }
 
@@ -262,12 +264,12 @@ pub fn save_annotation_round(
     files: Vec<FileChange>,
     settled: bool,
 ) -> Result<Option<String>, String> {
-    check_all(permit, &targets(root, files.iter().map(|file| &file.path)))?;
+    let _signed = check_all(permit, &targets(root, files.iter().map(|file| &file.path)))?;
     project::save_annotation_round(root, number, files, settled)
 }
 
 pub fn save_bib_entry(permit: &Permit, root: &Path, key: &str, bibtex: &str) -> Result<(), String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     project::save_bib_entry(root, key, bibtex)
 }
 
@@ -278,7 +280,7 @@ pub fn save_linked_bibliography(
     target: &str,
     baseline: String,
 ) -> Result<project::LinkedBibliography, String> {
-    permit.check(&[&root.join(target)])?;
+    let _signed = permit.check(&[&root.join(target)])?;
     project::save_linked_bibliography(root, source, target, baseline)
 }
 
@@ -289,13 +291,15 @@ pub fn remove_unused_images(
     buffers: &[String],
     destination: project::EditorImageDestination,
 ) -> Result<project::UnusedRemoval, String> {
-    check_all(permit, &targets(root, paths.iter()))?;
+    let _signed = check_all(permit, &targets(root, paths.iter()))?;
     project::remove_unused_images(root, paths, buffers, destination)
 }
 
 /// Whether the held image went back.
 pub fn restore_held_image(permit: &Permit, root: &Path, path: &str) -> bool {
-    permit.check(&[&root.join(path)]).is_ok() && project::restore_held_image(root, path)
+    permit
+        .check(&[&root.join(path)])
+        .is_ok_and(|_signed| project::restore_held_image(root, path))
 }
 
 pub fn import_reference(
@@ -307,7 +311,7 @@ pub fn import_reference(
     progress: &dyn Fn(&str),
     cancel: &AtomicBool,
 ) -> Result<ImportResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::import_reference(root, query, history, full_text, progress, cancel)
 }
 
@@ -319,7 +323,7 @@ pub fn add_local_pdf(
     progress: &dyn Fn(&str),
     cancel: &AtomicBool,
 ) -> Result<ImportResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::add_local_pdf(root, probe, history, progress, cancel)
 }
 
@@ -329,7 +333,7 @@ pub fn attach_pdf_file(
     citation_key: &str,
     path: &Path,
 ) -> Result<FetchResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::attach_pdf_file(root, citation_key, path)
 }
 
@@ -340,7 +344,7 @@ pub fn fetch_paper(
     progress: &dyn Fn(&str),
     cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::fetch_paper(root, requested, progress, cancel)
 }
 
@@ -350,7 +354,7 @@ pub fn fetch_web_reference(
     url: &str,
     cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::fetch_web_reference(root, url, cancel)
 }
 
@@ -360,7 +364,7 @@ pub fn refetch_web_paper(
     id: &str,
     cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::refetch_web_paper(root, id, cancel)
 }
 
@@ -371,9 +375,10 @@ pub fn remove_reference(
     mode: CitationRemovalMode,
 ) -> Result<papers::RemoveResult, String> {
     // A preview writes nothing.
-    if !matches!(mode, CitationRemovalMode::Preview) {
-        permit.check(&[])?;
-    }
+    let _signed = match mode {
+        CitationRemovalMode::Preview => None,
+        _ => Some(permit.check(&[])?),
+    };
     papers::remove_reference(root, key, mode)
 }
 
@@ -383,7 +388,7 @@ pub fn apply_web_stills(
     plan: &papers::StillPlan,
     pictures: Vec<(usize, Vec<u8>)>,
 ) -> Result<bool, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     papers::apply_web_stills(root, plan, pictures)
 }
 
@@ -392,7 +397,7 @@ pub fn apply_web_update(
     update: papers::WebUpdate,
     root: &Path,
 ) -> Result<bool, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     update.apply(root)
 }
 
@@ -404,7 +409,7 @@ pub fn apply_citation_audit(
     before: &str,
     after: &str,
 ) -> Result<(), String> {
-    permit.check(&[&root.join(path)])?;
+    let _signed = permit.check(&[&root.join(path)])?;
     lattice_core::citation_audit::apply(root, path, key, before, after)
 }
 
@@ -415,22 +420,25 @@ pub fn apply_citation_format(
     format: &lattice_core::citation_format::CitationFormat,
     previewed: &[lattice_core::citation_format::FormatChange],
 ) -> Result<usize, String> {
-    permit.check(&[&root.join(path)])?;
+    let _signed = permit.check(&[&root.join(path)])?;
     lattice_core::citation_format::apply_file(root, path, format, previewed)
 }
 
 pub fn git_abort_merge(permit: &Permit, root: &Path) -> Result<(), String> {
-    permit.check(&[root])?;
+    let _signed = permit.check(&[root])?;
     lattice_core::overleaf::git_abort_merge(root)
 }
 
 pub fn restore_file(permit: &Permit, root: &Path, rev: &str, path: &str) -> Result<(), String> {
-    permit.check(&[&root.join(path)])?;
-    lattice_core::git::restore_file(root, rev, path)
+    let _signed = permit.check(&[&root.join(path)])?;
+    // Git writes the file itself.
+    signed_writes::noting(&root.join(path), || {
+        lattice_core::git::restore_file(root, rev, path)
+    })
 }
 
 pub fn restore_project(permit: &Permit, root: &Path, rev: &str) -> Result<String, String> {
-    permit.check(&[])?;
+    let _signed = permit.check(&[])?;
     lattice_core::git::restore_project(root, rev)
 }
 
@@ -441,7 +449,7 @@ pub fn history_revert(
     version: i64,
     path: Option<&str>,
 ) -> Result<(), String> {
-    check_all(permit, &targets(root, path.iter()))?;
+    let _signed = check_all(permit, &targets(root, path.iter()))?;
     lattice_core::overleaf::history_revert(config_dir, root, version, path)
 }
 
@@ -452,7 +460,7 @@ pub fn history_restore_file(
     version: i64,
     path: &str,
 ) -> Result<(), String> {
-    permit.check(&[&root.join(path)])?;
+    let _signed = permit.check(&[&root.join(path)])?;
     lattice_core::overleaf::history_restore_file(config_dir, root, version, path)
 }
 
@@ -462,7 +470,7 @@ pub fn restore_set_aside(
     set_aside: &str,
     path: &str,
 ) -> Result<(), String> {
-    permit.check(&[&root.join(path)])?;
+    let _signed = permit.check(&[&root.join(path)])?;
     lattice_core::overleaf::restore_set_aside(root, set_aside, path)
 }
 
@@ -473,17 +481,17 @@ pub fn save_export(
     bytes: &[u8],
     format: &Format,
 ) -> Result<String, String> {
-    permit.check(&[path])?;
-    export::save(path, bytes, format)
+    let _signed = permit.check(&[path])?;
+    signed_writes::noting(path, || export::save(path, bytes, format))
 }
 
 pub fn save_text_copy(permit: &Permit, path: &Path, bytes: &[u8]) -> Result<String, String> {
-    permit.check(&[path])?;
-    export::save_text_copy(path, bytes)
+    let _signed = permit.check(&[path])?;
+    signed_writes::noting(path, || export::save_text_copy(path, bytes))
 }
 
 pub fn export_project_zip(permit: &Permit, root: &Path, zip: &Path) -> Result<(), String> {
-    permit.check(&[zip])?;
+    let _signed = permit.check(&[zip])?;
     project::export_project_zip(root, zip)
 }
 
@@ -494,7 +502,7 @@ pub fn export_arxiv(
     digest: &str,
     zip: &Path,
 ) -> Result<(), String> {
-    permit.check(&[zip])?;
+    let _signed = permit.check(&[zip])?;
     latex::export_arxiv(root, options, digest, zip)
 }
 
@@ -504,20 +512,20 @@ pub fn export_journal(
     parent: &Path,
     options: latex::JournalOptions,
 ) -> Result<latex::JournalExport, String> {
-    permit.check(&[&latex::journal_folder(root, parent)])?;
+    let _signed = permit.check(&[&latex::journal_folder(root, parent)])?;
     latex::export_journal(root, parent, options)
 }
 
 /// Write `bytes` to a file, project or not: std's write under a permit.
 pub fn write_file(permit: &Permit, path: &Path, bytes: &[u8]) -> Result<(), String> {
-    permit.check(&[path])?;
-    std::fs::write(path, bytes).map_err(|error| error.to_string())
+    let _signed = permit.check(&[path])?;
+    signed_writes::noting(path, || std::fs::write(path, bytes)).map_err(|error| error.to_string())
 }
 
 /// Copy `source` over `destination`: std's copy under a permit.
 pub fn copy_file(permit: &Permit, source: &Path, destination: &Path) -> std::io::Result<()> {
-    permit
+    let _signed = permit
         .check(&[destination])
         .map_err(std::io::Error::other)?;
-    std::fs::copy(source, destination).map(|_| ())
+    signed_writes::noting(destination, || std::fs::copy(source, destination)).map(|_| ())
 }

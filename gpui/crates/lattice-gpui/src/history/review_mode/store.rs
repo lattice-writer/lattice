@@ -15,8 +15,9 @@
 //! this writes it to disk, a moment later so an Accept all or a run of
 //! accepts is one write. Files that are not open keep theirs only here.
 //!
-//! [`observe`] is told of every text a file is seen to hold, and by whom
-//! ([`expect`] knows an MCP client's writes);
+//! [`observe`] is told of every text a file is seen to hold, and by whom:
+//! [`signing`] shares a disk version out among the writes Lattice signed, and
+//! [`expect`] knows which page edits an agent's tools made;
 //! [`decide`] accepts and rejects whole files; [`undo`] keeps rejections to
 //! take back; [`renames`] tells a rename from a deletion and a new file, and
 //! [`sync`] takes in what a sync wrote.
@@ -24,10 +25,13 @@
 //! One store per app, holding each project by its root, so every window and
 //! every editor on a project sees one tracking.
 
+#[cfg(all(test, feature = "offscreen-shots"))]
+mod authorship_tests;
 mod decide;
 mod expect;
 mod observe;
 mod renames;
+mod signing;
 mod sync;
 mod undo;
 
@@ -42,7 +46,10 @@ use futures::{FutureExt as _, channel::oneshot, future::Shared};
 use gpui::{
     App, AppContext as _, Context, Entity, EntityId, Global, SharedString, Task, WeakEntity,
 };
-use lattice_core::project::{self, Authorship, Tracking, Untracked};
+use lattice_core::{
+    project::{self, Authorship, Tracking, Untracked},
+    signed_writes,
+};
 use lattice_i18n::t;
 
 pub use decide::Decision;
@@ -333,6 +340,7 @@ impl ReviewModes {
             }
         }
         self.expected.retain(|expected| !expected.is_in(root));
+        signed_writes::clear(root);
         let review = self.projects.entry(root.to_path_buf()).or_default();
         let same = review.active;
         review.active = loaded.is_some();

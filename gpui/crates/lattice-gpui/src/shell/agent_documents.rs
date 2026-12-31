@@ -15,6 +15,7 @@
 //! - Open Slide's Ask AI, Apply comments and Draft a deck show the Agent and
 //!   hand its composer the request.
 
+use lattice_core::project::Author;
 use lattice_editor::write::{Permit, disk};
 use std::{
     path::PathBuf,
@@ -28,6 +29,7 @@ use serde_json::{Value, json};
 use super::Shell;
 use crate::{
     agent::SynaraSurface,
+    history::review_mode::store as review_store,
     notices,
     structured::{StructuredDocument, StructuredKind},
 };
@@ -152,7 +154,18 @@ impl Shell {
             });
             return;
         };
-        let document = documents[index].0.clone();
+        let (document, candidate) = (documents[index].0.clone(), &candidates[index]);
+        // Track changes signs the page's edit as the Agent's. A read makes
+        // none.
+        let writes = request["action"]
+            .as_str()
+            .is_some_and(|action| !action.contains("list") && !action.contains("read"));
+        let ticket = self.project.as_ref().filter(|_| writes).map(|project| {
+            let root = project.read(cx).root().to_path_buf();
+            review_store::store(cx).update(cx, |store, _| {
+                store.expect(&root, &candidate.relative, Author::Agent)
+            })
+        });
         let answer = document.update(cx, |document, cx| document.agent_tool(request.clone(), cx));
         let surface = surface.downgrade();
         cx.spawn(async move |_, cx| {
@@ -162,6 +175,15 @@ impl Shell {
                     Err("The document closed before the Agent's call finished.".into())
                 })
                 .map(|result| json!({ "result": result }));
+            if let Some(ticket) = ticket {
+                let wrote = result
+                    .as_ref()
+                    .is_ok_and(|answer| answer["result"]["ok"] == true);
+                cx.update(|cx| {
+                    review_store::store(cx)
+                        .update(cx, |store, cx| store.expect_ended(ticket, wrote, cx))
+                });
+            }
             surface
                 .update(cx, |surface, cx| surface.answer(id, result, cx))
                 .ok();
@@ -181,7 +203,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let created = self.create_document(path, expires_at, window, cx);
+        let created = self.create_document(path, expires_at, Permit::agent(), window, cx);
         let surface = surface.downgrade();
         cx.spawn(async move |_, cx| {
             let result = created.await.map(|(created, _)| Value::String(created));
@@ -205,6 +227,7 @@ impl Shell {
         &mut self,
         path: String,
         expires_at: f64,
+        permit: Permit,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Task<Result<(String, Entity<StructuredDocument>), String>> {
@@ -216,7 +239,7 @@ impl Shell {
         let root = project.read(cx).root().to_path_buf();
         let created = cx.background_spawn({
             let root = root.clone();
-            async move { disk::create_entry(&Permit::agent(), &root, &path, "file") }
+            async move { disk::create_entry(&permit, &root, &path, "file") }
         });
         cx.spawn_in(window, async move |this, cx| {
             let created = created.await?;

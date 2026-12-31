@@ -261,7 +261,7 @@ impl EditorPanel {
                 return this.update(cx, |this, _| this.status == SaveStatus::Saved);
             };
             this.update(cx, |this, cx| {
-                // Signed as the outside's before the buffer takes it.
+                // Told first, so it is signed as the disk's and not as typing.
                 this.review_seen(&merged, Source::Disk, cx);
                 this.replace_text(merged, cx)
             })?;

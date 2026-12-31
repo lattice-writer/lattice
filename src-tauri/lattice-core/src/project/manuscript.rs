@@ -96,15 +96,17 @@ pub fn add_manuscript(
     let mut written = Vec::new();
     let result = files.iter().try_for_each(|(relative, body)| {
         let path = paths::creation_path(root, relative)?;
-        let mut file =
-            fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|error| {
-                match error.kind() {
-                    ErrorKind::AlreadyExists => ManuscriptError::Clash(vec![relative.clone()]),
-                    _ => ManuscriptError::Failed(error.to_string()),
-                }
-            })?;
-        written.push(path);
-        file.write_all(body).map_err(err).map_err(ManuscriptError::Failed)?;
+        crate::signed_writes::noting(&path, || {
+            let mut file =
+                fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(
+                    |error| match error.kind() {
+                        ErrorKind::AlreadyExists => ManuscriptError::Clash(vec![relative.clone()]),
+                        _ => ManuscriptError::Failed(error.to_string()),
+                    },
+                )?;
+            written.push(path.clone());
+            file.write_all(body).map_err(err).map_err(ManuscriptError::Failed)
+        })?;
         crate::bib_turn_guard::note_write(root, relative);
         Ok(())
     });

@@ -11,6 +11,8 @@ use std::{
 };
 
 use gpui::{App, Context, Task, Window};
+use lattice_core::project::Author;
+use lattice_editor::write::Permit;
 use serde_json::{Value, json};
 
 use crate::{history::review_mode::store as review_store, mcp::tools::Action, shell::Shell};
@@ -49,7 +51,8 @@ fn unwrap(envelope: &Value) -> Result<Value, String> {
 
 /// Tell Track changes that `who`'s call is about to write `path`.
 fn announce(root: &Path, path: &str, who: &str, cx: &mut App) -> u64 {
-    review_store::store(cx).update(cx, |store, _| store.expect(root, path, None, who))
+    let by = Author::Client(who.to_string());
+    review_store::store(cx).update(cx, |store, _| store.expect(root, path, by))
 }
 
 fn answered(ticket: u64, wrote: bool, cx: &mut App) {
@@ -72,12 +75,10 @@ impl Shell {
         }
         match action {
             Action::CreateDocument { path } => {
-                let ticket = announce(root, &path, &who, cx);
-                let created = self.create_document(path, expires_at(), window, cx);
-                cx.spawn(async move |_, cx| {
-                    let created = created.await;
-                    cx.update(|cx| answered(ticket, created.is_ok(), cx));
-                    let (created, _) = created?;
+                let permit = Permit::client(&who);
+                let created = self.create_document(path, expires_at(), permit, window, cx);
+                cx.spawn(async move |_, _| {
+                    let (created, _) = created.await?;
                     Ok(json!({ "created": created }))
                 })
             }

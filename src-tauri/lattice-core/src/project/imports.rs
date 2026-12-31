@@ -108,7 +108,8 @@ pub fn import_assets(
     let mut imported = Vec::new();
     for (source, file_name) in files {
         let destination = available_path(&target, file_name, true, &BTreeSet::new());
-        fs::copy(source, &destination).map_err(err)?;
+        crate::signed_writes::noting(&destination, || fs::copy(source, &destination))
+            .map_err(err)?;
         imported.push(
             destination
                 .strip_prefix(&canonical_root)

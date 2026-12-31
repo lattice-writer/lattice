@@ -98,6 +98,7 @@ Settings › Editor has a "Ruff hints" switch under "Python code help", on by de
 
 `lattice-editor/src/draft.rs` holds the lock and the one way to type during a draft: the editor is read-only for the session, and `DraftGate` stands in as the platform's text input handler, unlocking only for its own insert and undoing any write that would change other text.
 Everything else that changes a file's text or a project's files goes through `lattice-editor/src/write.rs`, which names the writer of each write and refuses a command of the person writing while a file it would change is drafted or is read-only.
+Track changes signs what such a write puts on disk with that writer ([history](history.md)); a file written any other way is signed by when it is seen.
 Buffer edits are made through `write::buffer` with a `Pass`, and writes to disk through `write::disk` with a `Permit`, which asks again for a new draft as the write starts.
 `gpui/crates/clippy.toml` refuses the calls it lists anywhere else, so a new command that makes one of them cannot skip the check; a new writer in lattice-core gets a wrapper in `write/disk.rs` and a line in that list.
 The Agent, collaborators, a change on disk, and saving the text an editor already holds are not refused.

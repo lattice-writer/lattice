@@ -11,8 +11,8 @@
 //! decided whole.
 //!
 //! A file changed on disk, by the Agent or anything else, is told to the
-//! store before the buffer takes it, so it is signed as theirs and not as
-//! the writer's typing.
+//! store before the buffer takes it, so it is signed by whoever wrote the
+//! file and not as typing.
 //!
 //! A co-author's edit that Overleaf's live editing puts in is not the
 //! writer's change: the base moves with it (`diff::advanced_base`), and when

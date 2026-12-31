@@ -26,7 +26,7 @@ use crate::mcp::{
 mod clients;
 pub use clients::{Client, Source};
 
-use crate::{agent_panels, history::review_mode::store as review_store, interface, shell::Shell};
+use crate::{agent_panels, interface, shell::Shell};
 use crate::{
     app_log::{self, Level, NewEntry},
     mcp::{
@@ -619,23 +619,10 @@ fn answer(
             action => {
                 let root = site.root;
                 // Track changes signs the write with the client's name.
-                let announced = match &action {
-                    Action::WriteFile { relative, content } => Some(cx.update(|cx| {
-                        review_store::store(cx).update(cx, |store, _| {
-                            store.expect(&root, relative, Some(content), &who)
-                        })
-                    })),
-                    _ => None,
-                };
-                let work = cx.background_spawn(async move { perform(&root, action) });
+                let permit = Permit::client(&who);
+                let work = cx.background_spawn(async move { perform(&root, action, &permit) });
                 cx.spawn(async move |cx| {
                     let outcome = work.await;
-                    if let (Some(token), Err(_)) = (announced, &outcome) {
-                        cx.update(|cx| {
-                            review_store::store(cx)
-                                .update(cx, |store, cx| store.expect_ended(token, false, cx))
-                        });
-                    }
                     let value = match &outcome {
                         Ok(result) => protocol::tool_result(result),
                         Err(reason) => protocol::tool_error(reason),
@@ -730,10 +717,10 @@ fn answer(
 
 /// Run an action that does not need the window, off the main thread, in the
 /// project folder the call named.
-fn perform(root: &Path, action: Action) -> Result<Value, String> {
+fn perform(root: &Path, action: Action, permit: &Permit) -> Result<Value, String> {
     match action {
         Action::WriteFile { relative, content } => {
-            disk::write_text(&Permit::agent(), root, &relative, &content)?;
+            disk::write_text(permit, root, &relative, &content)?;
             Ok(json!({ "written": relative }))
         }
         Action::Literature(request) => request.run_naming_bibliography(root),

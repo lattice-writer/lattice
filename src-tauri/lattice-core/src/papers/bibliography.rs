@@ -186,7 +186,7 @@ pub(super) fn commit_bibliography(
             project::apply_citation_transaction(root, label, edit)?;
         }
         (HistoryMode::Defer, _) => {
-            fs::write(path, contents).map_err(err)?;
+            crate::signed_writes::noting(&path, || fs::write(&path, contents)).map_err(err)?;
             crate::bib_turn_guard::note_write(root, relative);
         }
     }

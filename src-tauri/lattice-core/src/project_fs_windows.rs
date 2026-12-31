@@ -82,7 +82,7 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
-        self.write_file(relative, bytes)
+        crate::signed_writes::noting(&self.path.join(relative), || self.write_file(relative, bytes))
             .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
     }
 
@@ -178,11 +178,13 @@ impl ProjectDir {
     pub fn remove(&self, relative: &str) -> Result<(), String> {
         let (parent, name) = self.parent(relative, false)?;
         let metadata = parent.symlink_metadata(&name).map_err(err)?;
-        if metadata.is_dir() && !metadata.file_type().is_symlink() {
-            parent.remove_dir_all(name).map_err(err)?;
-        } else {
-            parent.remove_file(name).map_err(err)?;
-        }
+        crate::signed_writes::noting(&self.path.join(relative), || {
+            if metadata.is_dir() && !metadata.file_type().is_symlink() {
+                parent.remove_dir_all(name).map_err(err)
+            } else {
+                parent.remove_file(name).map_err(err)
+            }
+        })?;
         crate::bib_turn_guard::note_write(&self.path, relative);
         Ok(())
     }

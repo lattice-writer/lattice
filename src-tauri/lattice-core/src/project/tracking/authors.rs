@@ -22,7 +22,8 @@ const EARLIER_STATES: usize = 32;
 pub enum Author {
     /// Typed or edited in Lattice.
     You,
-    /// Written while the Agent panel's turn ran.
+    /// The Agent: its own writes, and in the native app any write nobody
+    /// signed while the Agent panel's turn ran.
     Agent,
     /// An MCP client, by the name it gave.
     Client(String),
