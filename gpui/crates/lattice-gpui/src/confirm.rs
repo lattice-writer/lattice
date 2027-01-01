@@ -521,7 +521,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let finished = folder.path().join("paper.pdf");
         std::fs::write(&finished, "kept").expect("a file");
-        let mut save = |name: &str| {
+        let save = |name: &str| {
             let chosen = folder.path().join(name);
             cx.update(|cx| save_destination(chosen, "pdf", cx))
         };
@@ -539,7 +539,7 @@ mod tests {
 
         let replaced = cx.update(|cx| save_destination(folder.path().join("paper"), "pdf", cx));
         let window = cx.add_empty_window();
-        window.update(|window, cx| accept_open(window, cx));
+        window.update(accept_open);
         assert_eq!(replaced.await, Some(finished));
     }
 }
