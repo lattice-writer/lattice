@@ -473,31 +473,32 @@ impl Run {
         let source_hidden = cx.update(|cx| !island.read(cx).native_visible(cx));
         self.with_window(cx, set(DocumentView::Split))?;
         self.flushed(cx).await;
-        let (split_shown, split_width) = cx.update(|cx| {
+        let (split_shown, split_size) = cx.update(|cx| {
             let island = island.read(cx);
-            (
-                island.native_visible(cx),
-                island.bounds(cx).map(|b| f32::from(b.size.width)),
-            )
+            (island.native_visible(cx), island.bounds(cx).map(|b| b.size))
         });
         self.keyboard_between_source_and_page(cx, steps, panel, &island)
             .await?;
         self.with_window(cx, set(DocumentView::Preview))?;
         self.flushed(cx).await;
-        let (preview_shown, preview_width) = cx.update(|cx| {
+        let (preview_shown, preview_size) = cx.update(|cx| {
             let island = island.read(cx);
-            (
-                island.native_visible(cx),
-                island.bounds(cx).map(|b| f32::from(b.size.width)),
-            )
+            (island.native_visible(cx), island.bounds(cx).map(|b| b.size))
         });
         steps.check(
-            "Edit hides the page, Split shows it beside the source, Preview alone",
+            "Edit hides the page, Split shows it with the source, Preview alone",
             source_hidden
                 && split_shown
                 && preview_shown
-                && split_width.zip(preview_width).is_some_and(|(split, whole)| split < whole),
-            json!({ "source_hidden": source_hidden, "split": split_width, "preview": preview_width }),
+                // Narrower beside the source, shorter under it.
+                && split_size.zip(preview_size).is_some_and(|(split, whole)| {
+                    split.width < whole.width || split.height < whole.height
+                }),
+            json!({
+                "source_hidden": source_hidden,
+                "split": split_size.map(|s| (f32::from(s.width), f32::from(s.height))),
+                "preview": preview_size.map(|s| (f32::from(s.width), f32::from(s.height))),
+            }),
         );
 
         // Another tab over the document: the page goes, then hibernates.

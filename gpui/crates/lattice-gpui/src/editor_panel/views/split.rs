@@ -6,7 +6,7 @@
 use gpui::{
     AnyElement, App, AppContext as _, Context, Div, DragMoveEvent, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Window,
-    div, prelude::FluentBuilder as _, px,
+    div, px,
 };
 use lattice_ui::ActiveLattice as _;
 

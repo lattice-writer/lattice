@@ -30,9 +30,9 @@ pub use split::{set_split_ratio, split_ratio};
 
 use gpui::{
     AnimationExt as _, AnyElement, App, AppContext as _, Context, Entity, Focusable as _,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Styled as _, Window, div, px,
+    IntoElement, ParentElement as _, Pixels, Styled as _, Window, div,
 };
-use lattice_ui::{ActiveLattice as _, Icon, components::Segmented};
+use lattice_ui::{Icon, components::Segmented};
 
 use lattice_settings::Choice as _;
 

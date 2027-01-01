@@ -34,7 +34,7 @@ use gpui::{
 };
 use serde_json::json;
 
-use super::Steps;
+use super::{Steps, markdown_split::WIDE_WINDOW};
 use crate::{
     editor_panel::{DocumentView, drops::DropLit},
     scenario::Run,
@@ -415,6 +415,10 @@ impl Run {
                 panel.set_document_view(DocumentView::Split, window, cx)
             })
         })?;
+        // A narrow editor panel stacks the split, with no divider to drag.
+        let window_size = self.with_window(cx, |_, window, _| window.viewport_size())?;
+        let height = f32::from(window_size.height);
+        self.resize_to(cx, WIDE_WINDOW, height).await?;
         self.flushed(cx).await;
         let ratio = cx.update(|cx| crate::editor_panel::views::split_ratio(cx));
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
@@ -444,6 +448,8 @@ impl Run {
 
         self.close_tab(cx, panel)?;
         std::fs::remove_file(&path).ok();
+        self.resize_to(cx, f32::from(window_size.width), height)
+            .await?;
         Ok(DividerMarks {
             tree_dragging,
             tree_aimed,
