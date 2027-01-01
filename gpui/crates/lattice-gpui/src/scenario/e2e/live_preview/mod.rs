@@ -551,9 +551,11 @@ impl Run {
             .await?;
 
         // rtex killed mid-session, as macOS does to a process under memory
-        // pressure: Lattice starts a new session by itself (its phase passes
-        // through Starting) and the preview is live again, rather than
-        // staying "Live preview stopped".
+        // pressure: Lattice starts a new session by itself and the preview is
+        // live again, rather than staying "Live preview stopped". The states
+        // between can pass faster than this looks, so the session's number
+        // tells a restart.
+        let before = cx.update(|cx| preview.read(cx).session_id());
         let killed = std::process::Command::new("pkill")
             .args([
                 "-KILL",
@@ -570,16 +572,14 @@ impl Run {
                 if states.last() != Some(&name) {
                     states.push(name);
                 }
-                states.len() > 1 && preview.is_live()
+                preview.session_id().is_some_and(|id| Some(id) != before) && preview.is_live()
             })
             .await;
         steps.check(
             "rtex killed mid-session starts again by itself and the preview is live again",
             killed
+                && before.is_some()
                 && recovered
-                && states
-                    .iter()
-                    .any(|state| state.to_lowercase().contains("starting"))
                 && !states.iter().any(|state| state.starts_with("failed")),
             json!({ "killed": killed, "states": states }),
         );

@@ -8,7 +8,7 @@ use crate::host::{Sink, StreamBody};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -270,9 +270,11 @@ fn read_stderr(stderr: impl Read, tail: &Mutex<StderrTail>) {
 /// has gone (reloaded or closed) ends the forwarding; the session is stopped
 /// by whoever owns it.
 fn forward_events(
-    stdout: impl Read, events: &dyn Sink<StreamBody>, id: u64, tail: &Mutex<StderrTail>,
+    stdout: ChildStdout, events: &dyn Sink<StreamBody>, id: u64, tail: &Mutex<StderrTail>,
     child: &Mutex<Option<Child>>,
 ) {
+    #[cfg(unix)]
+    let stdout = UntilExit { stdout, child };
     let mut reader = BufReader::new(stdout);
     let mut line = String::new();
     loop {
@@ -309,6 +311,41 @@ fn forward_events(
         "event": "SessionExited", "session": id, "stderr": stderr, "code": code, "signal": signal,
     });
     let _ = events.send(StreamBody::Json(exited.to_string()));
+}
+
+/// rtex's output, ending once rtex has exited and what it wrote has been read.
+/// A child the app spawns elsewhere can inherit the pipe's write end before std
+/// marks it close-on-exec, and no end of file comes while that child lives.
+#[cfg(unix)]
+struct UntilExit<'a> {
+    stdout: ChildStdout,
+    child: &'a Mutex<Option<Child>>,
+}
+
+#[cfg(unix)]
+impl Read for UntilExit<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        use std::os::fd::AsRawFd as _;
+        loop {
+            // Looked at before the poll: output written before the exit is
+            // then already there to be found.
+            let exited = self
+                .child
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))));
+            let mut wanted =
+                libc::pollfd { fd: self.stdout.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: one pollfd, alive for the call, on a pipe this owns.
+            match unsafe { libc::poll(&mut wanted, 1, if exited { 0 } else { 100 }) } {
+                0 if exited => return Ok(0),
+                0 => {}
+                1.. => return self.stdout.read(buffer),
+                _ => return Err(std::io::Error::last_os_error()),
+            }
+        }
+    }
 }
 
 /// How the child ended, as its exit code or the signal that ended it, waiting
@@ -537,6 +574,15 @@ mod tests {
         assert_eq!(exited["signal"], 9);
         assert!(exited["code"].is_null(), "{exited}");
         assert_eq!(exited["stderr"], "out of memory");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exit_is_reported_while_another_process_holds_the_output() {
+        let started = Instant::now();
+        let lines = forwarded("sleep 8 2>/dev/null & kill -9 $$", false);
+        assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+        assert_eq!(lines.last().unwrap()["signal"], 9, "{lines:?}");
     }
 
     #[cfg(unix)]

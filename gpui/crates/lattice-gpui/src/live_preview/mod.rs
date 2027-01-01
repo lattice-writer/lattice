@@ -30,6 +30,7 @@ mod resources;
 mod session;
 mod source_sync;
 pub(crate) mod status;
+mod stops;
 mod type1;
 mod virtual_font;
 
@@ -105,6 +106,7 @@ pub struct LivePreview {
     removing: bool,
     remove_error: Option<String>,
     run: Option<Task<()>>,
+    stops: stops::Stops,
     /// When rtex was last started again on its own, newest last.
     restarts: Vec<Instant>,
     /// How long rtex may take from starting to its first layout before the
@@ -155,6 +157,7 @@ impl LivePreview {
             removing: false,
             remove_error: None,
             run: None,
+            stops: stops::Stops::new(),
             restarts: Vec::new(),
             first_layout_timeout: FIRST_LAYOUT_TIMEOUT,
             _project: None,
@@ -180,6 +183,11 @@ impl LivePreview {
 
     pub fn install_status(&self) -> Option<&live_preview::InstallStatus> {
         self.install.as_ref()
+    }
+
+    /// The running session's own number: a restart's differs.
+    pub(crate) fn session_id(&self) -> Option<u64> {
+        self.session.as_ref().map(|session| session.id)
     }
 
     fn session_mut(&mut self) -> Option<&mut Session> {
@@ -269,9 +277,15 @@ impl LivePreview {
     fn stop_session(&mut self, cx: &mut Context<Self>) {
         if let Some(mut session) = self.session.take() {
             session.stop(true);
-            // Dropping the last handle stops rtex (lattice-core's
-            // `Session::drop`), its processes ending on their own thread.
-            drop(session);
+            let rtex = session.rtex().clone();
+            self.stops.add(
+                async move {
+                    rtex.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .stop_now();
+                },
+                cx.background_executor(),
+            );
             cx.emit(LivePreviewEvent::Pages(Dirty::All));
         }
     }
@@ -293,6 +307,7 @@ impl LivePreview {
             return;
         };
         self.set_state(State::Starting, cx);
+        let stopped = self.stops.done();
         let tex_files = self
             .project
             .as_ref()
@@ -366,6 +381,9 @@ impl LivePreview {
                     return;
                 }
             }
+            // The next rtex works in the same build folder: one still quitting
+            // would save its old layout there for the new one to restore.
+            stopped.await;
             let started = this.update(cx, |_, cx| {
                 Session::start(target.root.clone(), target.main.clone(), tex_files, cx)
             });
@@ -486,20 +504,16 @@ impl LivePreview {
     /// afresh: what a first layout that never comes offers. Live preview
     /// stays on.
     pub fn reinstall(&mut self, cx: &mut Context<Self>) {
-        let rtex = self.session.as_ref().map(|session| session.rtex().clone());
         self.run = None;
         self.stop_session(cx);
+        let stopped = self.stops.done();
         self.set_state(State::Starting, cx);
         cx.spawn(async move |this, cx| {
             let removed = cx
                 .background_spawn(async move {
                     // rtex and its LuaLaTeX gone first, as the Tauri host
                     // does: a running one keeps its files from deletion.
-                    if let Some(rtex) = rtex {
-                        rtex.lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .stop_now();
-                    }
+                    stopped.await;
                     live_preview::remove()
                 })
                 .await;
@@ -533,8 +547,14 @@ impl LivePreview {
         self.remove_error = None;
         self.reconfigure(cx);
         cx.notify();
+        let stopped = self.stops.done();
         cx.spawn(async move |this, cx| {
-            let removed = cx.background_spawn(async { live_preview::remove() }).await;
+            let removed = cx
+                .background_spawn(async move {
+                    stopped.await;
+                    live_preview::remove()
+                })
+                .await;
             this.update(cx, |this, cx| {
                 this.removing = false;
                 match removed {
