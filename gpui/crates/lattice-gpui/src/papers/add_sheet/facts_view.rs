@@ -76,15 +76,7 @@ impl AddPapers {
                 .child(Icon::CIRCLE_ALERT.element(ICON_SMALL, warning))
                 .child(missing_words(missing))
                 .when_some(edit, |line, key| {
-                    line.child(
-                        Button::new(
-                            SharedString::from(format!("add-papers-edit:{id}")),
-                            t!("Edit entry"),
-                        )
-                        .ghost()
-                        .compact()
-                        .on_click(cx.listener(move |this, _, _, cx| this.edit_entry(&key, cx))),
-                    )
+                    line.child(Self::edit_button(format!("add-papers-edit:{id}"), key, cx))
                 })
         });
         Some(
@@ -97,12 +89,26 @@ impl AddPapers {
                 .pr(px(12.))
                 .pb(px(10.))
                 .children(missing_line)
-                .children(differs.map(|entry| self.comparison(row, entry, cx)))
+                .children(differs.map(|entry| self.comparison(row, entry, leaving, cx)))
                 .into_any_element(),
         )
     }
 
-    fn comparison(&self, row: &Row, entry: &Compared, cx: &mut Context<Self>) -> AnyElement {
+    /// Edit entry, on the paper `key` names.
+    fn edit_button(id: String, key: String, cx: &mut Context<Self>) -> Button {
+        Button::new(SharedString::from(id), t!("Edit entry"))
+            .ghost()
+            .compact()
+            .on_click(cx.listener(move |this, _, _, cx| this.edit_entry(&key, cx)))
+    }
+
+    fn comparison(
+        &self,
+        row: &Row,
+        entry: &Compared,
+        leaving: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let palette = cx.palette().clone();
         let id = row.reference.id.clone();
         let note = |text: String, cx: &Context<Self>| {
@@ -231,12 +237,18 @@ impl AddPapers {
                         .into_any_element()
                 };
                 let joined = (!writable).then(|| {
-                    note(
-                        t!("This value is joined with #, so change it with Edit entry.")
-                            .to_string(),
-                        cx,
-                    )
-                    .pl(px(72.))
+                    let said = t!("This value is joined with #, so change it with Edit entry.");
+                    let edit = leaving.then(|| {
+                        let button = format!("add-papers-edit-joined:{id}:{field}");
+                        Self::edit_button(button, entry.key.clone(), cx)
+                    });
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .pl(px(72.))
+                        .child(note(said.to_string(), cx))
+                        .children(edit)
                 });
                 let sides = div()
                     .flex()

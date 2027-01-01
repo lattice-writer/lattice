@@ -175,13 +175,28 @@ fn is_address(value: &str) -> bool {
     ["\\url", "http://", "https://"].iter().any(|start| value.starts_with(start))
 }
 
-/// Whether `span`, a field's value as parsed, is all of it. Of a value joined with `#`
-/// it covers one part, and writing there would leave the rest behind.
+/// Whether `span`, a field's value as parsed, is all of it. Of a value joined
+/// with `#` it can cover one part, and writing there would leave the rest
+/// behind: a braced or quoted first part ends before the `#`, and a bare one
+/// ends at a comma that may stand inside a later part's braces or quotes.
 fn is_whole(body: &str, span: &Range<usize>) -> bool {
     let value = &body[span.clone()];
     let rest = body[span.end..].trim_start();
-    (value.starts_with(['{', '"']) || !value.contains(['#', '"', '{']))
+    (value.starts_with(['{', '"']) || closes_what_it_opens(value))
         && (rest.is_empty() || rest.starts_with(','))
+}
+
+fn closes_what_it_opens(value: &str) -> bool {
+    let (mut depth, mut quoted) = (0_i32, false);
+    for c in value.chars() {
+        match c {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            '"' if depth == 0 => quoted = !quoted,
+            _ => {}
+        }
+    }
+    depth == 0 && !quoted
 }
 
 /// `entry` with the value of each of `chosen` replaced by the one found for it,

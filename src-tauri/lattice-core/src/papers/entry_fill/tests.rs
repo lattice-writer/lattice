@@ -91,3 +91,13 @@ fn the_same_people_written_another_way_are_no_conflict() {
     assert!(!same_value("title", "GEN-1.5", "GEN-1.6"));
     assert!(same_value("year", "2026", "2026-12-07") && !same_value("year", "2025", "2026"));
 }
+
+/// A bare value joined with `#` still runs to its comma, so a field can follow
+/// it.
+#[test]
+fn a_field_follows_a_bare_value_joined_with_a_hash() {
+    let entry = "@misc{a,\n  title = {Atlas},\n  month = jan # \"~15\"\n}";
+    let record = "@misc{page, title={Atlas}, year={2026}}";
+    let expected = "@misc{a,\n  title = {Atlas},\n  month = jan # \"~15\",\n  year = {2026}\n}";
+    assert_eq!(filled(entry, record), expected);
+}

@@ -279,10 +279,6 @@ mod tests {
         assert_eq!(project.read_bib(), format!("{gmt}\n\n{sonic}\n"));
     }
 
-    /// The three rules of comparing a cited entry with its page, over
-    /// generated entries: nothing is written until a value is chosen, only the
-    /// chosen fields change (and change back to the same bytes), and every
-    /// different or blank title, author and year is named.
     #[test]
     fn a_value_joined_with_a_hash_is_not_written_over() {
         use crate::papers::{with_values, Conflict};
@@ -298,6 +294,12 @@ mod tests {
         }
     }
 
+    /// The three rules of comparing a cited entry with its page, over
+    /// generated entries: nothing is written until a value is chosen, only the
+    /// chosen fields change (and change back to the same bytes), and every
+    /// blank title, author or year is named, as is every different one,
+    /// journal, conference or DOI. A year an entry states only as a date is
+    /// not compared.
     #[test]
     fn a_page_comparison_changes_only_what_is_chosen() {
         use crate::papers::{with_values, CitationReport, Conflict};
