@@ -20,6 +20,14 @@ const typedList = (type: "bulletList" | "orderedList", text: string) => (
   schema.nodes[type]!.create(null, schema.nodes.listItem!.create(null, schema.nodes.paragraph!.create(null, schema.text(text))))
 );
 
+/** A loose list of two like items right under another block: its blank line must not pair with the writer's own. */
+const looseTwins = fc.tuple(
+  fc.constantFrom("---\ntitle: x\n---", "+++", "$$\nx\n$$", "> q"),
+  fc.constantFrom("- ", "* ", "1. ", "- [ ] "),
+  fc.constantFrom("", "  "),
+  fc.constantFrom("a", "$x$+$y$"),
+).map(([above, marker, indent, text]) => `${above}\n${indent}${marker}${text}\n\n${indent}${marker}${text}\n`);
+
 describe("adding a list", () => {
   it("keeps the file's bytes when a list is added below its last list", () => {
     fc.assert(fc.property(markdownFile, fc.constantFrom("bulletList", "orderedList"), (file, type) => {
@@ -67,7 +75,8 @@ describe("adding a list", () => {
       (text: string) => footnote(underList(text)),
     );
     const types = fc.constantFrom("bulletList", "orderedList");
-    fc.assert(fc.property(markdownFile, held, types, fc.nat(100), (body, holder, type, pick) => {
+    const body = fc.oneof({ weight: 9, arbitrary: markdownFile }, { weight: 1, arbitrary: looseTwins });
+    fc.assert(fc.property(body, held, types, fc.nat(100), (body, holder, type, pick) => {
       const file = holder(body.replace(/\r\n/g, "\n"));
       const { doc, baseline } = open(file);
       // Above a list that no other list stands over, outside any list item.
@@ -106,6 +115,8 @@ describe("adding a list", () => {
     ["a numbered list in a quote", "> 1. a\n>\n> 2. a\n", "> 1) qzj\n>\n> 1. a\n>\n> 2. a\n"],
     ["a numbered list in a quote below a list in a footnote", "t[^1]\n\n[^1]: n\n\n    1. **a**\n\n    > 1. a\n    >\n    > 2. a\n", "t[^1]\n\n[^1]: n\n\n    1. **a**\n\n    > 1) qzj\n    >\n    > 1. a\n    >\n    > 2. a\n"],
     ["a list in a footnote", "t[^1]\n\n[^1]: n\n\n    -   _a_\n", "t[^1]\n\n[^1]: n\n\n    * qzj\n\n    -   _a_\n"],
+    ["a loose list right under a heading in a footnote", "t[^1]\n\n[^1]: n\n\n    ---\n    title: x\n    ---\n    - $x$+$y$\n\n    - $x$+$y$\n", "t[^1]\n\n[^1]: n\n\n    ---\n    title: x\n    ---\n    * qzj\n\n    - $x$+$y$\n\n    - $x$+$y$\n"],
+    ["a quote and the task list right under it in a footnote", "t[^1]\n\n[^1]: n\n\n\n    > -   a\n      - [ ] a\n", "t[^1]\n\n[^1]: n\n\n\n    > * qzj\n    >\n    > -   a\n      - [ ] a\n"],
   ])("adds a list above %s without rewriting it", (name, file, written) => {
     const { doc, baseline } = open(file);
     let at = -1;
