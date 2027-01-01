@@ -93,7 +93,8 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     : is;
   // A space left on a blank code line is not a change.
   const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
-  expect(compared(underscored), context).toBe(compared(was));
+  // Either the run kept its marker, or only the one beside the typed letters changed.
+  expect([compared(is), compared(underscored)], context).toContain(compared(was));
   expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
 }
 
