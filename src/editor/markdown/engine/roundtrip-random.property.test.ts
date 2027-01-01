@@ -92,15 +92,16 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     ? is.replace(new RegExp(`(?<=${TYPED})\\*([^*\n]+)\\*|\\*([^*\n]+)\\*(?=${TYPED})`), "_$1$2_")
     : is;
   // A space left on a blank code line is not a change.
-  const kept = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(/ +$/gm, "");
-  const compared = (text: string) => kept(text).replace(TYPED, "");
+  const apart = (text: string) => tables(text).filter((_, index) => index !== typed).join("");
+  const trimmed = (text: string) => text.replace(/ +$/gm, "");
+  const compared = (text: string) => trimmed(apart(text).replace(TYPED, ""));
   // A run of its kind touching the one now written with `*` joins it.
   const pairs = /_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/g;
   // Only the pair the typed letters stand against, there and not another spelled alike.
   const together = [...was.matchAll(pairs)].flatMap((match) => {
     const joined = `*${match.slice(1).join("")}*`;
     return [TYPED + joined, joined + TYPED].map((beside) => was.slice(0, match.index) + beside + was.slice(match.index + match[0].length));
-  }).find((candidate) => kept(candidate) === kept(is)) ?? was;
+  }).find((candidate) => trimmed(apart(candidate)) === trimmed(apart(is))) ?? was;
   // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
   const either = [compared(is), compared(underscored)];
   expect(either, context).toContain(compared(together));
