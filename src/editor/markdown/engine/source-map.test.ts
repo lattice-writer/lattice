@@ -354,3 +354,38 @@ describe("the corpus", () => {
     if (checked > 50) expect(mapped / checked).toBeGreaterThan(0.9);
   });
 });
+
+describe("after saving below HTML that is never closed", () => {
+  /** `text` saved with a paragraph `added` put at `at`, mapped as the editor then is: its own order over the saved file. */
+  function saved(text: string, at: (doc: PmNode) => number) {
+    const opened = openMarkdown(text, schema);
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const doc = new Transform(opened.doc).insert(at(opened.doc), schema.nodes.paragraph!.create(null, schema.text("added"))).doc;
+    const written = serializeMarkdown(doc, opened.baseline);
+    return { text: written.text, map: new SourceMap(doc, adoptNodes(written.baseline, doc), written.text) };
+  }
+
+  const atEnd = (doc: PmNode) => doc.content.size;
+  /** After the last block inside the first top-level node. */
+  const inFirst = (doc: PmNode) => doc.child(0).nodeSize - 1;
+
+  it.each([
+    ["at the end", "a\n\n<!-- x\n", atEnd],
+    ["under CRLF line endings", "a\r\n\r\n<pre>\r\nx\r\n", atEnd],
+    ["inside a quote", "> <!-- x\n", inFirst],
+    ["inside a list item", "- a\n\n  <!-- x\n", (doc: PmNode) => doc.child(0).nodeSize - 2],
+  ])("maps a paragraph written above it, %s, both ways", (_name, file, at) => {
+    const { text, map } = saved(file, at);
+    const offset = text.indexOf("added") + 2;
+    const pos = inText(map.doc, "added", 2);
+    expect(map.positionToOffset(pos)).toBe(offset);
+    expect(map.offsetToPosition(offset)).toBe(pos);
+    const lines = text.slice(0, offset).split("\n");
+    expect(map.positionToRowColumn(pos)).toEqual([lines.length - 1, lines.at(-1)!.length]);
+    expect(map.rowColumnToPosition(lines.length - 1, lines.at(-1)!.length)).toBe(pos);
+    // The comment itself keeps its place.
+    expect(map.offsetToPosition(text.indexOf("x"), "forward")).not.toBeNull();
+    // No one slice of the file is a selection from the comment to what was written above it.
+    expect(map.inShownOrder(inText(map.doc, file.includes("<pre>") ? "<pre>" : "<!-- x", 0), pos)).toBe(false);
+  });
+});

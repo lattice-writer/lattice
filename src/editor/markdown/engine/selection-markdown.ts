@@ -19,7 +19,9 @@ import type { SourceMap } from "./source-map";
 export function selectionMarkdown(state: EditorState, mapOf: () => SourceMap | null): string {
   const { selection, doc } = state;
   if (selection.empty) return "";
-  const map = mapOf();
+  let map = mapOf();
+  // Where the file holds the selection's blocks in another order, no one slice of it is them.
+  if (map && !map.inShownOrder(selection.from, selection.to)) map = null;
   if (map && (selection instanceof NodeSelection || selection instanceof BlockSelection) && selection.$from.depth === 0) {
     const first = map.blockRange(selection.$from.index(0));
     const last = map.blockRange(selection.$to.index(0) - 1);

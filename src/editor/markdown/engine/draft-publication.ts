@@ -119,7 +119,7 @@ export function draftPosition(doc: PmNode, map: SourceMap | null, at: number): n
   let pos = map?.offsetToPosition(offset, "backward") ?? map?.offsetToPosition(offset, "forward") ?? null;
   if (pos == null && map) {
     // An empty heading or item, or a rule, holds nothing to map to: the end of its own block, else of the one above.
-    const block = blockAbove(doc, map, (child) => map.blockRange(child)!.from - bom <= offset);
+    const block = blockAbove(doc, map, (child) => map.blockRange(child)!.from - bom <= offset, true);
     if (block) pos = Selection.findFrom(doc.resolve(afterChild(doc, block.child)), -1, true)?.from ?? null;
   }
   return Selection.near(doc.resolve(pos ?? Selection.atEnd(doc).from), -1).from;

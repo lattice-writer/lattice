@@ -19,6 +19,9 @@
  * visual cell. The delimiter row anchors in its header cell, and a cell an
  * explicit layout merges maps to the merged cell's origin (R-SRC-4).
  *
+ * Below HTML that is never closed, the file holds blocks in another order than
+ * the editor (open-blocks.ts): those are paired with the block written for them.
+ *
  * Offsets are in the host's text: after a byte-order mark, and with CRLF line
  * endings when the file has them. Rows and columns count lines of that text,
  * without the byte-order mark.
@@ -33,6 +36,8 @@ import type { MarkdownBaseline } from "./markdown-document";
 import { colorSourceOffsets } from "./color-source-offsets";
 import { formulaSource, imageSource } from "./document-to-markdown";
 import { tableRows, type TableRows } from "./table-rows";
+import { openCount, writtenBlock, type WrittenBlock } from "./open-blocks";
+import { semanticKey } from "./semantic-key";
 
 /** How an offset that falls between aligned content resolves: only exactly, or to the next or previous aligned position. */
 export type Snap = "exact" | "forward" | "backward";
@@ -53,7 +58,9 @@ type Block = {
   child: number;
   /** Document position before the node. */
   pos: number;
+  /** The node `source` is aligned with: the editor's own, in the order it is written. */
   node: PmNode;
+  written: WrittenBlock | null;
   source: string;
   /** Offset of the block in the body (LF, no byte-order mark). */
   bodyFrom: number;
@@ -130,16 +137,33 @@ export class SourceMap {
     const identity = new Map<PmNode, number>();
     entries.forEach((entry, index) => identity.set(entry.node, index));
     const blocks: Block[] = [];
+    const used = new Set<number>();
+    const unpaired: { child: number; pos: number; node: PmNode }[] = [];
     let next = 0;
     this.doc.forEach((child, offset, index) => {
       let found = identity.get(child) ?? -1;
       if (found < next) found = next < entries.length && child.eq(entries[next]!.node) ? next : -1;
-      if (found < next) return;
+      if (found < next) {
+        unpaired.push({ child: index, pos: offset, node: child });
+        return;
+      }
       next = found + 1;
-      const place = places[found]!;
-      blocks.push({ child: index, pos: offset, node: child, source: entries[found]!.source, ...place });
+      used.add(found);
+      blocks.push({ child: index, pos: offset, node: child, written: null, source: entries[found]!.source, ...places[found]! });
     });
-    return blocks;
+    if (!unpaired.length || !entries.some((entry) => openCount(entry.node))) return blocks;
+    // What was written above an unclosed block, or holds one that was: out of step with the walk above.
+    for (const { child, pos, node } of unpaired) {
+      if (node.type.name === "paragraph" && !node.content.size) continue;
+      const written = writtenBlock(node);
+      let key: string | null = null;
+      const found = entries.findIndex((entry, index) => !used.has(index)
+        && (written.node.eq(entry.node) || semanticKey([entry.node]) === (key ??= semanticKey([written.node]))));
+      if (found < 0) continue;
+      used.add(found);
+      blocks.push({ child, pos, node: written.node, written, source: entries[found]!.source, ...places[found]! });
+    }
+    return blocks.sort((a, b) => a.textFrom - b.textFrom);
   }
 
   /** The block holding document position `pos`, when that top-level node is mapped. */
@@ -217,7 +241,8 @@ export class SourceMap {
   positionToOffset(pos: number, bias: Bias = "after"): number | null {
     const block = this.blockAtPosition(pos);
     if (!block) return null;
-    const relative = pos - block.pos;
+    const shown = pos - block.pos;
+    const relative = block.written?.toWritten(shown) ?? shown;
     if (relative === 0) return block.textFrom;
     if (relative === block.node.nodeSize) return block.textTo;
     const source = block.node.type.spec.tableRole === "table"
@@ -230,7 +255,8 @@ export class SourceMap {
   positionToRowColumn(pos: number): [number, number] | null {
     const block = this.blockAtPosition(pos);
     if (!block) return null;
-    const relative = pos - block.pos;
+    const shown = pos - block.pos;
+    const relative = block.written?.toWritten(shown) ?? shown;
     const source = relative === 0 ? 0
       : relative === block.node.nodeSize ? block.source.length
         : block.node.type.spec.tableRole === "table" ? tablePositionToSource(block.node, block.source, relative)
@@ -266,7 +292,24 @@ export class SourceMap {
     const inside = block.node.type.spec.tableRole === "table"
       ? tableSourceToPosition(block.node, block.source, safe, block.node.attrs.layout === "explicit", snap)
       : sourceInSegments(this.segments(block), safe, snap);
-    return inside == null ? null : block.pos + inside;
+    return inside == null ? null : block.pos + (block.written?.toShown(inside) ?? inside);
+  }
+
+  /**
+   * Whether the file holds what lies between `from` and `to` in the order the
+   * editor shows it, with nothing else in between, so one slice of it is them.
+   */
+  inShownOrder(from: number, to: number): boolean {
+    const $from = this.doc.resolve(from);
+    if ($from.parent.isTextblock && $from.sameParent(this.doc.resolve(to))) return true;
+    const first = $from.index(0);
+    const last = this.doc.resolve(Math.max(from, to - 1)).index(0);
+    const selected = (block: Block) => block.child >= first && block.child <= last;
+    const at = this.blocks.flatMap((block, index) => (selected(block) ? [index] : []));
+    const run = this.blocks.slice(at[0] ?? 0, (at.at(-1) ?? -1) + 1);
+    return run.every((block, index) => selected(block)
+      && (!block.written || block.written.node === this.doc.child(block.child))
+      && (!index || run[index - 1]!.child < block.child));
   }
 
   /** The text range of the top-level node at `child`, when it is mapped. */

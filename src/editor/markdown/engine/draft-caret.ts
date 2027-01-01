@@ -16,15 +16,18 @@ import { SourceMap } from "./source-map";
 const CLOSING = /^(?:\*|_|~~|==|\+\+|`|\$|\]\((?:[^()\n]|\([^()\n]*\))*\)|\]\[[^\]\n]*\]|\]|<\/[A-Za-z][\w-]*>|>|[ \t]+#+(?=[ \t]*(?:\r?\n|$)))+(?=[ \t]*(?:\||\r?\n|$))/;
 const FENCE = /^\r?\n[ \t>]*(?:`{3,}|~{3,})/;
 
-/** The last top-level block ending at or before `limit`, a child index, and where it ends. */
-export function blockAbove(doc: PmNode, map: SourceMap, limit: (child: number, end: number) => boolean): { child: number; end: number } | null {
+/** The last top-level block within `limit`, as its child index and where it ends; `inFile` takes the one ending last in the file. */
+export function blockAbove(doc: PmNode, map: SourceMap, limit: (child: number, end: number) => boolean, inFile = false): { child: number; end: number } | null {
   const bom = map.text.length - source(map).length;
+  let found: { child: number; end: number } | null = null;
   for (let child = doc.childCount - 1; child >= 0; child -= 1) {
     const node = doc.child(child);
     const range = map.blockRange(child);
-    if (range && !(node.type.name === "paragraph" && !node.content.size) && limit(child, range.to - bom)) return { child, end: range.to - bom };
+    if (!range || (node.type.name === "paragraph" && !node.content.size) || !limit(child, range.to - bom)) continue;
+    if (!found || range.to - bom > found.end) found = { child, end: range.to - bom };
+    if (!inFile) break;
   }
-  return null;
+  return found;
 }
 
 /** Where words would go in the file, and what has to precede them there. */

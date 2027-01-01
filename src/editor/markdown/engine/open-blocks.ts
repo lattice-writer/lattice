@@ -31,19 +31,67 @@ function leavesOpen(node: PmNode): boolean {
   return node.children.some(leavesOpen);
 }
 
-function openCount(node: PmNode): number {
+const openCounts = new WeakMap<PmNode, number>();
+
+export function openCount(node: PmNode): number {
   if (node.type.name === "latticeRawBlock") return runsOn(node) ? 1 : 0;
-  return node.isTextblock ? 0 : node.children.reduce((count, child) => count + openCount(child), 0);
+  if (node.isTextblock) return 0;
+  let count = openCounts.get(node);
+  if (count === undefined) {
+    count = node.children.reduce((sum, child) => sum + openCount(child), 0);
+    openCounts.set(node, count);
+  }
+  return count;
+}
+
+/** `node`'s children in the order they are written. */
+function writtenChildren(node: PmNode): readonly PmNode[] {
+  // Columns stand side by side: their order is not what hides one.
+  return node.type.name === "latticeColumns"
+    ? node.children
+    : [...node.children.filter((child) => !leavesOpen(child)), ...node.children.filter(leavesOpen)];
 }
 
 function sink(node: PmNode): PmNode {
-  if (node.isTextblock || node.isLeaf) return node;
-  const children = node.children.map(sink);
-  // Columns stand side by side: their order is not what hides one.
-  const ordered = node.type.name === "latticeColumns"
-    ? children
-    : [...children.filter((child) => !leavesOpen(child)), ...children.filter(leavesOpen)];
-  return ordered.every((child, index) => child === node.child(index)) ? node : node.copy(Fragment.fromArray(ordered));
+  if (node.isTextblock || node.isLeaf || !openCount(node)) return node;
+  const children = writtenChildren(node).map(sink);
+  return children.every((child, index) => child === node.child(index)) ? node : node.copy(Fragment.fromArray(children));
+}
+
+/** Content that stands at `shown` in the editor and at `written` in the order it is written. */
+type Span = { shown: number; written: number; size: number };
+
+function spans(node: PmNode, shown: number, written: number, into: Span[]): Span[] {
+  const at = new Map<PmNode, number>();
+  node.forEach((child, offset) => at.set(child, shown + offset));
+  for (const child of writtenChildren(node)) {
+    const from = at.get(child)!;
+    if (child.isTextblock || child.isLeaf || !openCount(child)) into.push({ shown: from, written, size: child.nodeSize });
+    else spans(child, from + 1, written + 1, into);
+    written += child.nodeSize;
+  }
+  return into;
+}
+
+/** One block as it is written, and positions relative to the block moved between that and the editor's order. */
+export type WrittenBlock = { node: PmNode; toWritten: (pos: number) => number; toShown: (pos: number) => number };
+
+const writtenBlocks = new WeakMap<PmNode, WrittenBlock>();
+const same = (pos: number) => pos;
+
+export function writtenBlock(node: PmNode): WrittenBlock {
+  let block = writtenBlocks.get(node);
+  if (!block) {
+    const sunk = sink(node);
+    const moved = sunk === node ? [] : spans(node, 1, 1, []).filter((span) => span.shown !== span.written);
+    const move = (from: "shown" | "written", to: "shown" | "written") => (pos: number) => {
+      const span = moved.find((candidate) => pos >= candidate[from] && pos < candidate[from] + candidate.size);
+      return span ? pos - span[from] + span[to] : pos;
+    };
+    block = moved.length ? { node: sunk, toWritten: move("shown", "written"), toShown: move("written", "shown") } : { node: sunk, toWritten: same, toShown: same };
+    writtenBlocks.set(node, block);
+  }
+  return block;
 }
 
 /**
