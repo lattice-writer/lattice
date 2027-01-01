@@ -6,7 +6,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { expect } from "vitest";
 import { engineSchema } from "./engine-schema";
-import { openMarkdown, type OpenedMarkdown } from "./markdown-document";
+import { openMarkdown, semanticKey, type OpenedMarkdown } from "./markdown-document";
 import { TYPED, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
@@ -47,6 +47,18 @@ export function untouched(file: string, saved: string, top: number, path: readon
   // indented under it then has to follow, or it would move into the last item.
   const flushed = change.kind !== "drop" && isList(top) && indentOf(after[top]!) < indentOf(before[top]!);
 
+  /**
+   * The block's gap in the saved file, or the gap it had where that one reads as
+   * something else: Markdown needs the blank line, as above an HTML image line
+   * under a table once text is typed in front of it.
+   */
+  const gapAt = (index: number, had: string) => {
+    const now = after[index]!.gapBefore;
+    const lines = (gap: string) => gap.split("\n").length;
+    if (lines(now) <= lines(had)) return now;
+    const tight = after.map((entry, at) => (at === index ? had : entry.gapBefore) + entry.source).join("");
+    return semanticKey(open(`${tight}\n`).doc.children) === semanticKey(open(saved).doc.children) ? now : had;
+  };
   before.forEach((entry, index) => {
     if (index === top) return;
     const now = after[index < top ? index : index + shift]!;
@@ -63,7 +75,7 @@ export function untouched(file: string, saved: string, top: number, path: readon
     // now written as `<img>`, which would take the next line in.
     const spaced = follows && (change.kind === "drop" || (change.kind === "width" && after[top]!.source.startsWith("<img")));
     const gap = (text: string) => (spaced ? text.replace(/\n/g, "") : text);
-    expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(now.gapBefore));
+    expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(gapAt(index < top ? index : index + shift, entry.gapBefore)));
   });
   if (change.kind === "drop") return;
 
@@ -101,5 +113,5 @@ export function untouched(file: string, saved: string, top: number, path: readon
   // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
   const either = [compared(is), compared(underscored)];
   expect(either, context).toContain(compared(together));
-  expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
+  expect(gapAt(top, before[top]!.gapBefore), context).toBe(before[top]!.gapBefore);
 }

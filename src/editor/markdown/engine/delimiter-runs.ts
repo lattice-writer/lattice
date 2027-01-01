@@ -46,10 +46,33 @@ function shareRun(tokens: readonly Token[]): boolean {
 
 const isLetter = (character: string | undefined) => character !== undefined && side(character) === "letter";
 
-function markBlock(block: Parents) {
+/**
+ * Two runs of one kind that touch become one. With one marker they never pair
+ * (`_a__b_` is not two italic runs), and they show the same joined.
+ */
+function joinTouching(parent: Nodes) {
+  if (!("children" in parent)) return;
+  const children = parent.children as Nodes[];
+  for (let index = children.length - 1; index > 0; index -= 1) {
+    const left = children[index - 1]!;
+    const right = children[index]!;
+    if ((left.type !== "strong" && left.type !== "emphasis") || right.type !== left.type) continue;
+    left.children.push(...right.children);
+    children.splice(index, 1);
+  }
+  children.forEach(joinTouching);
+}
+
+function tokensOf(block: Parents): Token[] {
   const tokens: Token[] = [];
   for (const child of block.children) tokenize(child, tokens);
-  if (!shareRun(tokens)) return;
+  return tokens;
+}
+
+function markBlock(block: Parents) {
+  if (!shareRun(tokensOf(block))) return;
+  joinTouching(block);
+  const tokens = tokensOf(block);
   tokens.forEach((token, index) => {
     if (!isDelimiter(token)) return;
     const italic = token.node.type === "emphasis";

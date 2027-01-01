@@ -183,6 +183,42 @@ describe("cases the random documents found", () => {
   });
 
   it.each([
+    ["in a paragraph", "_def_ **a**\n", "_def&#x20;_**a**"],
+    ["before an italic run", "**def** _a_\n", "**def**_&#x20;a_"],
+    ["in a table inside a list", "- x\n\n  | h |\n  | - |\n  | _def_ **a** |\n", "| _def&#x20;_**a** |"],
+  ])("keeps italic added to the space beside an underscore run, %s", (_name, file, written) => {
+    const { doc, baseline } = open(file);
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (at < 0 && node.text === " ") at = pos;
+    });
+    const edited = new Transform(doc).addMark(at, at + 1, schema.marks.italic!.create()).doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(saved).toContain(written);
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it.each(["- a\n<br>", "1. a\n<img src=\"a.png\" />", "> a\n<b>"])("reads %j the same without a final newline", (file) => {
+    expect(semanticKey(open(file).doc.children)).toBe(semanticKey(open(`${file}\n`).doc.children));
+    const { doc, baseline } = open(file);
+    const edited = new Transform(doc).insert(doc.content.size, schema.nodes.paragraph!.create(null, schema.text("z"))).doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(semanticKey(open(saved).doc.children), JSON.stringify(saved)).toBe(semanticKey(edited.children));
+  });
+
+  it("types in an item above a tag line", () => {
+    expect(typedAfter("- a\n<br>\n", "a")).toBe("- az\n<br>\n");
+  });
+
+  it("accepts the blank line an image line under a table needs once text is typed in front of it", () => {
+    check("| h |\n| - |\n| b |\n<img src=\"a.png\" />\n", { kind: "word", at: 2, pick: 0 });
+  });
+
+  it("rejects a blank line the next block does not need", () => {
+    expect(typedInList("- a\n## b\n", `- a${TYPED}\n\n## b\n`)).toThrow();
+  });
+
+  it.each([
     ["after", "好。后 ==重点== [[页]]\n", 1, 3, "~~好。~~&#x540E; ==重点== [[页]]\n"],
     ["before", "==重点== [[页]] 前（甲）\n", 7, 10, "==重点== [[页]] &#x524D;~~（甲）~~\n"],
   ])("keeps the highlight and wiki link beside the reference written %s a struck run", (_side, file, from, to, written) => {

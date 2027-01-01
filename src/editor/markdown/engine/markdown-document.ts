@@ -105,9 +105,16 @@ function parseBlocks(body: string, schema: Schema, context: string, frontmatter:
   return { entries, trailing: body.slice(cursor), labels };
 }
 
+/** A last line that opens with a tag and has no newline after it. */
+const OPEN_TAG_LINE = /(?:^|\n)[ \t>]*<\/?[A-Za-z][^\n]*$/;
+
 /** Block ranges of `text` (positions index into `text`), collecting its labels into `labels`. */
 function parseRanges(text: string, schema: Schema, context: string, options: OpenOptions, labels: Labels): BlockRange[] {
-  const source = text + context;
+  const whole = text + context;
+  // A tag on the last line reads as a line after it would have it read: with no
+  // final newline the parser ends a list or quote above it, which appending
+  // anything below would then undo.
+  const source = OPEN_TAG_LINE.test(whole) ? `${whole}\n` : whole;
   const tree = parseMarkdownTree(source);
   // A fence open at EOF swallows the definitions appended for verification.
   // Only the blocks before it need them; read the code at its actual EOF.
