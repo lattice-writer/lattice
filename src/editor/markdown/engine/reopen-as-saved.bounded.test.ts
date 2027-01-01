@@ -2,7 +2,6 @@
  * Every case up to a bound of two things a save must not change on reopening:
  * dividers left at the start of a file, and text holding runs of `=`.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
