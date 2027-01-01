@@ -94,7 +94,13 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   // A space left on a blank code line is not a change.
   const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
   // A run of its kind touching the one now written with `*` joins it.
-  const together = was.replace(/_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/, "*$1$2$3$4*");
+  const pairs = /_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/g;
+  // Only the pair the typed letters stand against.
+  const together = [...was.matchAll(pairs)].reduce((result, match) => {
+    const joined = `*${match.slice(1).join("")}*`;
+    const beside = is.includes(TYPED + joined) || is.includes(joined + TYPED);
+    return beside ? was.slice(0, match.index) + joined + was.slice(match.index + match[0].length) : result;
+  }, was);
   // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
   const either = [compared(is), compared(underscored)];
   expect(either, context).toContain(either.includes(compared(together)) ? compared(together) : compared(was));
@@ -313,6 +319,13 @@ describe("cases the random documents found", () => {
   it("rejects a save that drops the next block's indent", () => {
     const edited = open("a7\n\n## b\n").doc;
     expect(() => untouched("a\n\n  ## b\n", "a7\n\n## b\n", 0, [], { kind: "digit", at: 0, pick: 0 }, edited, "")).toThrow();
+  });
+
+  it("rejects a save that joins italic runs away from the typed letters", () => {
+    const file = "- _it_*more* tail\n";
+    const saved = `- *itmore* tail${TYPED}\n`;
+    const edited = open(saved).doc;
+    expect(() => untouched(file, saved, 0, [], { kind: "word", at: 0, pick: 0 }, edited, "")).toThrow();
   });
 
   it("rejects a save that flushes a fence no list is written flush above", () => {

@@ -10,9 +10,9 @@ import { changedRuns, splitLines } from "../../../overleaf/changed-runs";
 import { preciseOps } from "../../../overleaf/ot";
 
 /** `[from, to)` of one text replaced by `insert`. */
-type Change = { from: number; to: number; insert: string };
+export type Change = { from: number; to: number; insert: string };
 
-function changes(before: string, after: string): Change[] {
+export function changes(before: string, after: string): Change[] {
   const result: Change[] = [];
   // Each op is placed in the text the ops before it left.
   let shift = 0;

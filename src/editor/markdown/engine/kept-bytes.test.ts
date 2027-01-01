@@ -17,14 +17,14 @@ function open(text: string) {
   return opened;
 }
 
-/** `file` saved with `z` typed at the first place `find` gives. */
-function typed(file: string, find: (node: PmNode, pos: number) => number | null): string {
+/** `file` saved with `text` typed at the first place `find` gives. */
+function typed(file: string, find: (node: PmNode, pos: number) => number | null, text = "z"): string {
   const { doc, baseline } = open(file);
   let at: number | null = null;
   doc.descendants((node, pos) => {
     at ??= find(node, pos);
   });
-  const edited = new Transform(doc).insert(at!, schema.text("z", doc.resolve(at!).marks())).doc;
+  const edited = new Transform(doc).insert(at!, schema.text(text, doc.resolve(at!).marks())).doc;
   const saved = serializeMarkdown(edited, baseline).text;
   expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
   return saved;
@@ -54,6 +54,34 @@ describe("typing keeps every other byte", () => {
     ["of a strong underscored run after an emoji", "a 😀__it__ b\n", after("a"), "az 😀__it__ b\n"],
   ])("%s", (_name, file, find, written) => {
     expect(typed(file, find)).toBe(written);
+  });
+
+  const table = "\n\n    | h    |   k |\n    |:-----|----:|\n    | y |   2 |\n";
+
+  it("escapes only what is typed when it would read as syntax in a list", () => {
+    expect(typed(`-   a b*${table}`, after("a "), "*")).toBe(`-   a \\*b*${table}`);
+  });
+
+  it.each([
+    ["in a list", "-   "],
+    ["in a paragraph", ""],
+  ])("keeps the reference between two edits saved in turn %s", (_name, marker) => {
+    const { doc, baseline } = open(`${marker}x a &copy; b y\n`);
+    const type = (into: PmNode, behind: string, text: string) => {
+      let at = 0;
+      into.descendants((node, pos) => {
+        at ||= after(behind)(node, pos) ?? 0;
+      });
+      return new Transform(into).insert(at, schema.text(text, into.resolve(at).marks())).doc;
+    };
+    const first = type(doc, "a", "z");
+    const saved = serializeMarkdown(first, baseline);
+    expect(saved.text).toBe(`${marker}x az &copy; b y\n`);
+    expect(serializeMarkdown(type(first, "b", "w"), saved.baseline).text).toBe(`${marker}x az &copy; bw y\n`);
+  });
+
+  it("keeps an underscored run that a reference stands against", () => {
+    expect(typed("x &#97;_it_ y\n", after("x"))).toBe("xz &#97;_it_ y\n");
   });
 
   it.each([

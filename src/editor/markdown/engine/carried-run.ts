@@ -32,10 +32,13 @@ export function* carriedSources(nodes: readonly PmNode[], was: readonly PmNode[]
   // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
   if ((nodes.some(holdsRow) || was.some(holdsRow))
     && (nodes.length !== was.length || nodes.reduce((count, node, index) => count + changedBlocks(was[index]!, node), 0) > 1)) return;
-  const spelled = (blocks: readonly PmNode[]) => (
-    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], "literal")
+  const spelled = (blocks: readonly PmNode[], mode: "literal" | "safe") => (
+    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode)
   );
-  const before = spelled(was);
-  const after = spelled(nodes);
-  for (const overPadding of [false, true]) yield carryEdit(source, before, after, overPadding);
+  // Where the typed text is Markdown syntax as it stands, the safe spelling tells which escapes it needs.
+  for (const mode of ["literal", "safe"] as const) {
+    const before = spelled(was, mode);
+    const after = spelled(nodes, mode);
+    for (const overPadding of [false, true]) yield carryEdit(source, before, after, overPadding);
+  }
 }

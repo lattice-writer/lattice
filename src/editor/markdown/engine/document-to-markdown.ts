@@ -15,6 +15,7 @@ import { stringifyMarkdownTree, UPPERCASE_CHECK, type LatticeNodeStyle } from ".
 import { imageKey, writeImageTag } from "./html-image";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { parseRow } from "./media-row";
+import { changes } from "./authored-bytes";
 import { citationKey, displayMathTex, SINGLE_LINE_DISPLAY } from "./markdown-to-document";
 import { writeOpenTag, type ComponentProp } from "./mdx-components";
 import { lostAtLineEnd, semanticKey } from "./semantic-key";
@@ -380,24 +381,31 @@ export function imageSource(attrs: Record<string, unknown>): string {
 
 /**
  * How a run that read `was`, written as `source`, is written now that it reads
- * `now`: what stands before and after the edit keeps its escapes and references.
+ * `now`: what no edit touched keeps its escapes and references. The mark holds
+ * the run as opened, so several edits, saved in turn, may stand in one run.
  */
 function editedPieces(was: string, source: string, now: string): { value: string; source?: string }[] {
   if (now === was) return [{ value: now, source }];
   const offsets = escapedOffsets(was, source);
   if (!offsets) return [{ value: now }];
-  const shared = Math.min(was.length, now.length);
-  let head = 0;
-  while (head < shared && was[head] === now[head]) head += 1;
-  let tail = 0;
-  while (tail < shared - head && was.at(-1 - tail) === now.at(-1 - tail)) tail += 1;
-  // Neither end may cut what one reference spells.
-  while (head && offsets[head] === offsets[head - 1]) head -= 1;
-  while (tail && offsets[was.length - tail] === offsets[was.length - tail - 1]) tail -= 1;
+  // No span may cut what one reference spells.
+  const inside = (at: number) => at > 0 && offsets[at] === offsets[at - 1];
+  const spans: { from: number; to: number; nowFrom: number; nowTo: number }[] = [];
+  let grown = 0;
+  for (const change of changes(was, now)) {
+    let { from, to } = change;
+    const shift = grown;
+    grown += change.insert.length - (to - from);
+    while (inside(from)) from -= 1;
+    while (inside(to)) to += 1;
+    const last = spans.at(-1);
+    if (last && from <= last.to) [last.to, last.nowTo] = [Math.max(last.to, to), Math.max(last.to, to) + grown];
+    else spans.push({ from, to, nowFrom: from + shift, nowTo: to + grown });
+  }
+  const kept = (from: number, to: number) => ({ value: was.slice(from, to), source: source.slice(offsets[from], offsets[to]) });
   return [
-    { value: was.slice(0, head), source: source.slice(0, offsets[head]) },
-    { value: now.slice(head, now.length - tail) },
-    { value: was.slice(was.length - tail), source: source.slice(offsets[was.length - tail]) },
+    ...spans.flatMap((span, index) => [kept(spans[index - 1]?.to ?? 0, span.from), { value: now.slice(span.nowFrom, span.nowTo) }]),
+    kept(spans.at(-1)?.to ?? 0, was.length),
   ];
 }
 

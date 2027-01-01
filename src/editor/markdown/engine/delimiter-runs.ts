@@ -75,6 +75,9 @@ function markDelimiterRuns(tree: Root | Parents) {
 
 const WORD = /[^\s\p{P}\p{S}]/u;
 
+type Pieced = { data?: { lattice?: { pieces?: { value: string; source?: string }[] } } };
+const written = (node: Text) => (node as Pieced).data?.lattice?.pieces?.map((piece) => piece.source ?? piece.value).join("") ?? node.value;
+
 /**
  * Ready `tree` for the literal style: a `_` run against a letter or digit, where
  * `_` neither opens nor closes and only character references for the letters
@@ -90,8 +93,9 @@ export function starInWords(parent: Nodes) {
     data.lattice = { ...data.lattice, marker: node.type === "strong" ? "**" : "*" };
     starred.add(node);
   };
-  // By code point: half of an emoji would pass for a letter.
-  const isWord = (node: Nodes | undefined, at: number) => node?.type === "text" && WORD.test(Array.from(node.value).at(at) ?? "");
+  // Judged on what is written, since a reference ends in `;` whatever letter it spells;
+  // by code point, since half of an emoji would pass for a letter.
+  const isWord = (node: Nodes | undefined, at: number) => node?.type === "text" && WORD.test(Array.from(written(node)).at(at) ?? "");
   children.forEach((node, index) => {
     starInWords(node);
     if ((node.type === "strong" || node.type === "emphasis") && markerOf(node) === "_"

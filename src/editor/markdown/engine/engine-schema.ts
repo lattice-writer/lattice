@@ -297,8 +297,8 @@ export const FootnoteDefinition = Node.create({
 /**
  * The authored spelling of a text run whose Markdown differs from its text —
  * escapes (`\_`), character references (`&amp;`). While the run still reads
- * `value`, the serializer writes `source`; once edited, the mark is stale and
- * the run is written from its text.
+ * `value`, the serializer writes `source`; once edited, what the edit left
+ * alone is still written from `source` (document-to-markdown.ts).
  */
 const SourceText = Mark.create({
   name: "latticeSource",

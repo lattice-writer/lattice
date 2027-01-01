@@ -440,8 +440,8 @@ here, with the requirement it rests on.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
   An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
 - **Blank lines in an edited list.**
-  An edit in a list changes only the bytes the edit needs, as under "An edit in a list keeps the list's bytes" below.
-  Where that does not read back as shown, the whole list is written again, and each item and each block in an item keeps the blank line, or the lack of one, that the file had before it.
+  An edit in a list changes only the bytes the edit needs, as under "An edit in a list keeps the list's bytes" above.
+  Where that does not read back as shown, the whole list is written again, keeping where it can the blank line, or the lack of one, that the file had before each item and each block in an item.
   A new item made by splitting one takes that item's spacing, and where the source says nothing (a block the editor made) the list's or the item's looseness decides.
   A blank line that the file must have to read back as shown (below) is written whatever the source had.
 - **Blocks in a list item.**
