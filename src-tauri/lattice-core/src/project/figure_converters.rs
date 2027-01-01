@@ -18,7 +18,7 @@ use super::editable_figure::{
     numbered, taken, write_new, ImportedFigure, MAX_NAME_NUMBER, NO_FREE_NAME,
 };
 use super::manifest::read_manifest;
-use super::paths::{relative_to, safe_path, validate_entry_name};
+use super::paths::{relative_to, safe_path, validate_entry_name, NOT_FOUND};
 use crate::util::err;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use render::{run_tool, tool_for, Tool};
@@ -517,19 +517,34 @@ pub enum RefreshPlan {
     Ready(PreparedRefresh),
 }
 
-/// A watched drawing deleted or renamed away, which has nothing to render. An
-/// editor that saves by deleting and creating is reported again once the file
-/// is back. A file that cannot be looked at is not gone, so its error shows.
-fn gone(root: &Path, source: &str) -> bool {
-    matches!(root.join(source).try_exists(), Ok(false))
+/// A watched drawing deleted or renamed away has nothing to render, so its
+/// failure is `nothing` rather than an error. Asked after the failure, since
+/// the file can go at any point of a render. An editor that saves by deleting
+/// and creating is reported again once the file is back. A link, or a file
+/// that cannot be looked at, is not gone.
+fn unless_gone<T>(
+    root: &Path, source: &str, unattended: bool, nothing: T, result: Result<T, String>,
+) -> Result<T, String> {
+    let gone = || match safe_path(root, source) {
+        Ok(path) => matches!(path.try_exists(), Ok(false)),
+        Err(error) => error == NOT_FOUND,
+    };
+    match result {
+        Err(_) if unattended && gone() => Ok(nothing),
+        result => result,
+    }
 }
 
 fn prepare(
     root: &Path, source: &str, unattended: bool, render: Render,
 ) -> Result<RefreshPlan, String> {
-    if unattended && gone(root, source) {
-        return Ok(RefreshPlan::NoFigure);
-    }
+    let plan = plan_refresh(root, source, unattended, render);
+    unless_gone(root, source, unattended, RefreshPlan::NoFigure, plan)
+}
+
+fn plan_refresh(
+    root: &Path, source: &str, unattended: bool, render: Render,
+) -> Result<RefreshPlan, String> {
     let figure = figure_of(root, source)?;
     if !figure.ours {
         return Ok(RefreshPlan::NoFigure);
@@ -547,13 +562,16 @@ fn prepare(
     }))
 }
 
+fn install_prepared(root: &Path, prepared: &PreparedRefresh) -> Result<FigureRefresh, String> {
+    let installed = write_prepared(root, prepared);
+    let PreparedRefresh { source, unattended, .. } = prepared;
+    unless_gone(root, source, *unattended, FigureRefresh::NoFigure, installed)
+}
+
 /// Writes what the program rendered. The figure is looked up again, since the
 /// project may have moved on during the render: the files go in only where an
 /// entry still names this drawing under the same name.
-fn install_prepared(root: &Path, prepared: &PreparedRefresh) -> Result<FigureRefresh, String> {
-    if prepared.unattended && gone(root, &prepared.source) {
-        return Ok(FigureRefresh::NoFigure);
-    }
+fn write_prepared(root: &Path, prepared: &PreparedRefresh) -> Result<FigureRefresh, String> {
     let figure = figure_of(root, &prepared.source)?;
     if !figure.ours || figure.stem != prepared.stem || figure.tool != prepared.tool {
         return Ok(FigureRefresh::NoFigure);
