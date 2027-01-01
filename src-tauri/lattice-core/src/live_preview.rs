@@ -16,7 +16,8 @@
 //! None of this touches the normal build. latexmk stays the only source of the
 //! exported PDF, diagnostics and SyncTeX; rtex works in its own build folder
 //! (`session::build_dir`), outside the project, where it also keeps the last
-//! layout for the next open (`saved_layout`).
+//! layout for the next open (`saved_layout`). What an earlier session left
+//! there that may be outdated is deleted before rtex starts (`session`).
 
 mod install;
 mod resources;

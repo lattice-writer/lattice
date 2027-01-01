@@ -68,17 +68,10 @@ impl Session {
             build_dir(root, &main).ok_or("Could not locate the live preview folder.")?;
         std::fs::create_dir_all(&build_dir)
             .map_err(|error| format!("Could not create the live preview folder: {error}"))?;
-        // An outdated layout that cannot be deleted is one rtex must not load.
-        let restore = saved_layout::discard_outdated(&build_dir, root)
-            .inspect_err(|error| {
-                log::warn!(target: "lattice::live-preview", "Kept an outdated layout: {error}");
-            })
-            .is_ok();
+        let outdated = discard_outdated(&build_dir, root);
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let mut command = serve_command(&executable, root, &main, &build_dir);
-        if !restore {
-            command.arg("--no-restore-layout");
-        }
+        command.args(outdated);
         let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start the live preview engine: {error}"))?;
         let stdin = child.stdin.take();
@@ -167,6 +160,31 @@ impl Drop for Session {
             std::thread::spawn(finish);
         }
     }
+}
+
+/// Delete what an earlier session left in `build_dir` that rtex would draw
+/// although the files behind it have changed. Returns the flags that keep rtex
+/// from reading whatever could not be deleted.
+fn discard_outdated(build_dir: &Path, root: &Path) -> Vec<&'static str> {
+    // A cached picture is keyed on the preamble's and body's own text, not on
+    // what a package or style file gives it, so after such a file changes rtex
+    // draws the old picture on every pass. Within a session the cache stays:
+    // it is what keeps a picture-heavy document's passes short.
+    let pictures = match std::fs::remove_dir_all(build_dir.join("bg").join("pic-cache")) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    };
+    [
+        (saved_layout::discard_outdated(build_dir, root), "--no-restore-layout"),
+        (pictures, "--no-picture-cache"),
+    ]
+    .into_iter()
+    .filter_map(|(discarded, flag)| {
+        let error = discarded.err()?;
+        log::warn!(target: "lattice::live-preview", "Not using outdated files ({flag}): {error}");
+        Some(flag)
+    })
+    .collect()
 }
 
 /// `rtex serve` on `main` in `root`, working in `build_dir`.
@@ -316,6 +334,19 @@ mod tests {
         ] {
             assert!(allowed_command(refused).is_err(), "{refused}");
         }
+    }
+
+    /// Reopening must not show what a changed file made outdated: rtex 0.0.12
+    /// keeps drawing a cached TikZ picture after the `.sty` styling it changed.
+    #[test]
+    fn a_start_drops_the_pictures_cached_by_an_earlier_session() {
+        let root = crate::test_support::TempDir::new("live-preview-project");
+        let build = crate::test_support::TempDir::new("live-preview-build");
+        build.write("bg/pic-cache/index.json", "{}");
+        build.write("bg/pass-0/main.aux", "\\relax");
+        assert_eq!(discard_outdated(&build, &root), Vec::<&str>::new());
+        assert!(!build.join("bg/pic-cache").exists());
+        assert!(build.join("bg/pass-0/main.aux").exists());
     }
 
     #[test]
