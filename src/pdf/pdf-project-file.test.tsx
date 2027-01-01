@@ -75,7 +75,7 @@ describe("a project PDF in the viewer", () => {
       if (command === "read_project_asset") {
         return { path: "figures/scan.pdf", mimeType: "application/pdf", ranges: { length: 4, version: "v2" } };
       }
-      return "/tmp/scan copy.pdf";
+      return command === "unasked_replacement" ? null : "/tmp/scan copy.pdf";
     });
     fireEvent.click(view.getByRole("button", { name: "Save PDF as…" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith(
