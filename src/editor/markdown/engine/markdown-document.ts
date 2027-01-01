@@ -331,10 +331,11 @@ function alignBlocks(current: readonly PmNode[], baseline: readonly PmNode[]): n
   return matches;
 }
 
-/** A fence can stand right next to text. Adding a blank line there would
- * turn a word typed inside the fence into more than one source edit. */
-const separatorNear = (authored: string | undefined, besideFence: boolean) =>
-  authored && (besideFence ? authored.includes("\n") : /\n[ \t]*\n/.test(authored)) ? authored : "\n\n";
+/** A fence, or the frontmatter above a block, can stand right next to text: it
+ * ends on a line of its own. A blank line added there would turn a word typed
+ * beside it into more than one source edit. */
+const separatorNear = (authored: string | undefined, tight: boolean) =>
+  authored && (tight ? authored.includes("\n") : /\n[ \t]*\n/.test(authored)) ? authored : "\n\n";
 
 // A moved block takes the blank lines of its destination, but its own
 // first-line indentation: changing just the first marker can nest a list.
@@ -424,11 +425,12 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
   while (index < current.length) {
     const match = matches[index]!;
     const first = entries.length === 0;
-    const afterFence = Boolean(entries.at(-1)?.node.attrs.fence);
+    const above = entries.at(-1)?.node;
+    const afterClosed = Boolean(above?.attrs.fence) || (entries.length === 1 && above?.attrs.kind === "frontmatter");
     if (match >= 0) {
       const entry = base[match]!;
       const kept = previousWasBase && match === previousBase + 1;
-      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore, afterFence);
+      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore, afterClosed);
       if (!first && !kept) seams.push({ at: entries.length, children: lastBaseChild >= 0 ? [lastBaseChild, index] : [index] });
       entries.push(withGap(entry, gapBefore));
       previousBase = match;
@@ -449,7 +451,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     if (run.parsed.entries.length) {
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
       const head = run.parsed.entries[0]!;
-      const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterFence || Boolean(head.node.attrs.fence));
+      const gap = first ? (base[0]?.gapBefore ?? "") : separatorNear(replaced, afterClosed || Boolean(head.node.attrs.fence));
       // A fence, or a run with an indent of its own, takes no other. Any other block keeps the old one only
       // where the run reads the same behind it: a flush list's later lines would leave their item, while one a draft adds to needs it.
       const indent = firstIndent(gap);

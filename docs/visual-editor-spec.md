@@ -656,7 +656,7 @@ out:  "## Contents\n- 1 Introduction\n\nClosing prose.!\n"
 
 **R-RT-3: Inter-block gaps.** The whitespace between two adjacent blocks comes from the source
 when **both** blocks are unchanged. A gap next to an edited block holds at least one blank line
-(beside a code fence, at least a line break), so a rewritten block is never spliced tight onto its
+(beside a code fence, or below frontmatter, at least a line break), so a rewritten block is never spliced tight onto its
 neighbor, and the two blocks on either side of a new join must read back as the same two blocks.
 Leading bytes before the first block and trailing bytes after the last block come from the source,
 except a rewritten first block's first-line indent where keeping it would change how the block reads.
