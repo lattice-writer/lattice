@@ -45,6 +45,15 @@ describe("a link in a note", () => {
     expect(onOpenProjectPath).toHaveBeenCalledWith(".research/papers/web-0123456789abcdef/original.pdf");
   });
 
+  it("to a heading's former fragment lands on that heading", () => {
+    const page = document.createElement("div");
+    page.innerHTML = `<h2 id="the-k-case" data-lx-former-id="the-case">The K case</h2>`;
+    const scrolled = vi.fn();
+    page.querySelector("h2")!.scrollIntoView = scrolled;
+    for (const href of ["#the-k-case", "#the-case"]) openMarkdownLink("notes/a.md", href, undefined, page);
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
   it("of any other zotero:// kind opens nothing", async () => {
     openMarkdownLink("notes/Lee2024Sparse.md", "zotero://select/library/items/PDF00001");
     await new Promise((resolve) => setTimeout(resolve, 20));

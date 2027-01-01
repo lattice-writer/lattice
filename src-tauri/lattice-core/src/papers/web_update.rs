@@ -313,23 +313,18 @@ fn replace(
 ) -> Result<(), String> {
     build_in_scratch(root, |output| {
         copy_files(dir, output)?;
-        keep_old_text(dir, output)?;
+        let first = output.join("paper.legacy.md");
+        let legacy = match first.exists() {
+            true => output.join(format!("paper.legacy.{}.md", Uuid::new_v4())),
+            false => first,
+        };
+        fs::copy(dir.join("paper.md"), legacy).map_err(err)?;
         let mut metadata = capture.write(output, id, &old.source_url)?;
         metadata.citation_key = old.citation_key.clone();
         validate_paper_bundle(output, &metadata)?;
         metadata.write(output)?;
         swap_in_bundle(output, dir)
     })
-}
-
-/// Copies the stored text into the bundle being built, beside any kept before.
-pub(super) fn keep_old_text(dir: &Path, output: &Path) -> Result<(), String> {
-    let first = output.join("paper.legacy.md");
-    let legacy = match first.exists() {
-        true => output.join(format!("paper.legacy.{}.md", Uuid::new_v4())),
-        false => first,
-    };
-    fs::copy(dir.join("paper.md"), legacy).map(drop).map_err(err)
 }
 
 /// Writes the kept pictures and the text that shows them. Only addresses

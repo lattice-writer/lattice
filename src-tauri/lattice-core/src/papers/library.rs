@@ -190,7 +190,7 @@ fn paper_asset_paths(directory: &Path, key: &str) -> Vec<String> {
     [format!("{prefix}paper_assets/manifest.json")].into_iter().chain(assets).collect()
 }
 
-fn paper_cache_directories(directory: &Path) -> Result<Vec<PathBuf>, String> {
+pub(super) fn paper_cache_directories(directory: &Path) -> Result<Vec<PathBuf>, String> {
     let holds_text =
         |path: &Path| path.join("paper.md").is_file() || path.join("blog.md").is_file();
     let mut found = Vec::new();

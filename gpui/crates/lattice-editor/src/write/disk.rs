@@ -378,19 +378,13 @@ pub fn fetch_web_reference(
     papers::fetch_web_reference(root, url, cancel)
 }
 
-pub fn repair_formulas_unasked(permit: &Permit, root: &Path, id: &str) -> Result<bool, String> {
-    let _signed = permit.check(&[])?;
-    papers::repair_formulas_unasked(root, id)
-}
-
-pub fn fix_formulas(
+pub fn commit_formula_repair(
     permit: &Permit,
     root: &Path,
-    id: &str,
-    comments: &[lattice_core::project::EditorComment],
-) -> Result<Vec<papers::FormulaAnchor>, String> {
+    repair: &papers::FormulaRepair,
+) -> Result<Option<Vec<papers::FormulaAnchor>>, String> {
     let _signed = permit.check(&[])?;
-    papers::fix_formulas(root, id, comments)
+    papers::commit_formula_repair(root, repair)
 }
 
 pub fn refetch_web_paper(

@@ -84,8 +84,9 @@ pub(crate) use citation::{
 pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
 pub use entry_fill::with_values;
 pub use formula_repair::{
-    can_fix_formulas, fix_formulas, papers_awaiting_formula_repair, repair_formulas_unasked,
-    FormulaAnchor,
+    can_fix_formulas, commit_formula_repair, fix_formulas, papers_awaiting_formula_repair,
+    prepare_formula_fix, prepare_formula_repair, repair_formulas_unasked, FormulaAnchor,
+    FormulaRepair,
 };
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};
 pub use import::{import_reference, import_reference_with_held, FullText, HeldEntry};

@@ -3,23 +3,32 @@
 //! Nothing is downloaded.
 //!
 //! The rules are `web_update`'s: a text is repaired on its own only while it
-//! is as it was saved with no annotation on it, each paper is tried once, and
-//! nothing is touched until the new text is whole. Asking for it repairs an
-//! edited or annotated text too. The old text is kept beside it either way.
+//! is as it was saved with no annotation on it, and each paper is tried once.
+//! Asking for it repairs an edited or annotated text too. The old text is kept
+//! beside it either way.
+//!
+//! A repair is prepared and then committed, so the reading can run off a
+//! window's thread: the commit writes only if what was read is still on disk,
+//! each file whole or not at all, and no other file of the bundle.
 
 mod text;
 
-use super::bundle::{build_in_scratch, swap_in_bundle, PaperMetadata};
+use super::bundle::PaperMetadata;
 use super::ids::validate_paper_key;
+use super::library::paper_cache_directories;
 use super::markdown::{heading_slug, parse_title};
-use super::web_update::{attempts, copy_files, is_untouched, keep_old_text, record_attempt};
+use super::web_update::{attempts, is_untouched, record_attempt};
 use crate::commands::ARXIV2MD;
 use crate::project::{self, EditorComment};
+use crate::project_fs::ProjectDir;
 use crate::util::{err, sha256_hex};
 use serde::Serialize;
 use std::fs;
+use std::io::Write as _;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use uuid::Uuid;
 
 /// Which repair each paper was last offered. A cache: deleting it only means
 /// trying again.
@@ -28,82 +37,234 @@ const TRIED: &str = ".research/cache/formula-repair.json";
 const REPAIR: &str = "1";
 
 /// A bundle an earlier arxiv2md wrote.
-fn stored(root: &Path, id: &str) -> Option<(PathBuf, PaperMetadata)> {
-    validate_paper_key(id).ok()?;
-    let dir = project::safe_path(root, &format!(".research/papers/{id}")).ok()?;
-    let metadata = PaperMetadata::read(&dir)?;
-    let earlier = metadata.converter.starts_with("arxiv2markdown")
-        && metadata.converter != ARXIV2MD.requirement;
-    (earlier && dir.join("paper.md").is_file()).then_some((dir, metadata))
+struct Stored {
+    dir: PathBuf,
+    metadata: PaperMetadata,
+    /// `metadata.json` as it reads, to see whether it is rewritten.
+    raw: String,
 }
 
-/// Every bundle's key; an old-style arXiv id (`cs/9901002`) nests one deeper.
+/// `None` also where the text or its record is a link: nothing is read or
+/// written through one.
+fn stored(root: &Path, id: &str) -> Option<Stored> {
+    validate_paper_key(id).ok()?;
+    let file = |name: &str| {
+        let path = project::safe_path(root, &format!(".research/papers/{id}/{name}")).ok()?;
+        path.is_file().then_some(path)
+    };
+    let (text, record) = (file("paper.md")?, file("metadata.json")?);
+    let raw = fs::read_to_string(record).ok()?;
+    let metadata: PaperMetadata = serde_json::from_str(&raw).ok()?;
+    let earlier = metadata.converter.starts_with("arxiv2markdown")
+        && metadata.converter != ARXIV2MD.requirement;
+    let dir = text.parent()?.to_path_buf();
+    earlier.then_some(Stored { dir, metadata, raw })
+}
+
+/// Every bundle's key; links are not followed.
 fn bundle_keys(root: &Path) -> Vec<String> {
     let Ok(papers) = project::safe_path(root, ".research/papers") else {
         return Vec::new();
     };
-    let names = |dir: &Path| -> Vec<String> {
-        fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-            .collect()
-    };
-    let mut keys = Vec::new();
-    for name in names(&papers) {
-        let dir = papers.join(&name);
-        if dir.join("metadata.json").is_file() {
-            keys.push(name);
-        } else {
-            keys.extend(names(&dir).into_iter().map(|inner| format!("{name}/{inner}")));
-        }
-    }
+    let mut keys: Vec<String> = paper_cache_directories(&papers)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|dir| {
+            let parts = dir.strip_prefix(&papers).ok()?.iter().map(|part| part.to_str());
+            Some(parts.collect::<Option<Vec<_>>>()?.join("/"))
+        })
+        .collect();
     keys.sort();
     keys
 }
 
-/// The papers to repair without being asked: not yet tried, and holding
-/// nothing of the writer's.
+/// Whether `id` is to be repaired without being asked: not yet tried, and
+/// holding nothing of the writer's.
+fn awaits(root: &Path, id: &str, stored: &Stored) -> bool {
+    attempts(root, TRIED).get(id).is_none_or(|repair| repair != REPAIR)
+        && is_untouched(root, id, &stored.dir, &stored.metadata)
+}
+
+/// The papers to repair without being asked.
 pub fn papers_awaiting_formula_repair(root: &Path) -> Vec<String> {
-    let tried = attempts(root, TRIED);
     bundle_keys(root)
         .into_iter()
-        .filter(|id| {
-            tried.get(id).is_none_or(|repair| repair != REPAIR)
-                && stored(root, id)
-                    .is_some_and(|(dir, metadata)| is_untouched(root, id, &dir, &metadata))
-        })
+        .filter(|id| stored(root, id).is_some_and(|stored| awaits(root, id, &stored)))
         .collect()
 }
 
-/// Repairs `id` without being asked, if it still holds nothing of the
-/// writer's; whether it changed. The caller holds off while the file has
-/// unsaved edits.
-pub fn repair_formulas_unasked(root: &Path, id: &str) -> Result<bool, String> {
-    let Some((dir, metadata)) = stored(root, id) else {
-        return Ok(false);
+/// A repair worked out and not yet written.
+#[derive(Debug)]
+pub struct FormulaRepair {
+    id: String,
+    /// The writer asked for it.
+    asked: bool,
+    old: String,
+    metadata: String,
+    edits: Vec<text::Edit>,
+}
+
+fn prepare(root: &Path, id: &str, asked: bool) -> Result<Option<FormulaRepair>, String> {
+    let Some(stored) = stored(root, id) else {
+        return Ok(None);
     };
-    if attempts(root, TRIED).get(id).is_some_and(|repair| repair == REPAIR)
-        || !is_untouched(root, id, &dir, &metadata)
-    {
-        return Ok(false);
+    if !asked && !awaits(root, id, &stored) {
+        return Ok(None);
     }
-    record_attempt(root, TRIED, id, REPAIR);
-    let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
+    let old = fs::read_to_string(stored.dir.join("paper.md")).map_err(err)?;
     let edits = text::repairs(&old, heading_slug);
     if edits.is_empty() {
-        return Ok(false);
+        if !asked {
+            record_attempt(root, TRIED, id, REPAIR);
+        }
+        return Ok(None);
     }
-    write(root, &dir, metadata, &old, &text::apply(&old, &edits))?;
-    Ok(true)
+    Ok(Some(FormulaRepair { id: id.to_string(), asked, old, metadata: stored.raw, edits }))
+}
+
+/// Works out the repair of `id` without being asked, if it is due one.
+pub fn prepare_formula_repair(root: &Path, id: &str) -> Result<Option<FormulaRepair>, String> {
+    prepare(root, id, false)
+}
+
+/// Works out the repair the writer asked for, edits and annotations or not.
+pub fn prepare_formula_fix(root: &Path, id: &str) -> Result<Option<FormulaRepair>, String> {
+    prepare(root, id, true)
+}
+
+/// One commit at a time, so two never both find a paper as it was read.
+static COMMITTING: Mutex<()> = Mutex::new(());
+
+/// Writes `repair` and moves the stored annotations with it, answering where
+/// they went so a caller holding them in memory follows. `None` where the
+/// paper is no longer as it was read, or an unasked repair is no longer due:
+/// nothing is written then. The caller holds off while the file has edits or
+/// annotations not yet on disk.
+pub fn commit_formula_repair(
+    root: &Path, repair: &FormulaRepair,
+) -> Result<Option<Vec<FormulaAnchor>>, String> {
+    let _one = COMMITTING.lock().unwrap_or_else(PoisonError::into_inner);
+    let FormulaRepair { id, asked, old, metadata: read, edits } = repair;
+    let Some(stored) = stored(root, id) else {
+        return Ok(None);
+    };
+    let now = fs::read_to_string(stored.dir.join("paper.md")).map_err(err)?;
+    if now != *old || stored.raw != *read || (!asked && !awaits(root, id, &stored)) {
+        return Ok(None);
+    }
+    let new = text::apply(old, edits);
+    let mut metadata = stored.metadata;
+    metadata.paper_sha256 = sha256_hex(&new);
+    // A bibliography entry finds an older download with no key by its title
+    // (`library_join`), so that title stays.
+    if !metadata.citation_key.is_empty()
+        && parse_title(old).is_some_and(|title| title == metadata.title)
+    {
+        // The front matter's escapes (`\\pi`) are not part of the title shown.
+        metadata.title = parse_title(&new)
+            .map(|title| serde_json::from_str(&format!("\"{title}\"")).unwrap_or(title))
+            .unwrap_or(metadata.title);
+    }
+    let record = serde_json::to_string_pretty(&metadata).map_err(err)?;
+
+    keep_old_text(&stored.dir, old)?;
+    // The annotations go first: should the text then fail to be written they
+    // are put back, and should they fail nothing has changed.
+    let (mut was, mut moved) = (Vec::new(), Vec::new());
+    if *asked {
+        let path = format!(".research/papers/{id}/paper.md");
+        project::rewrite_annotations(root, |comments| {
+            let on_paper = comments
+                .iter_mut()
+                .filter(|c| c.path.trim_start_matches("./").eq_ignore_ascii_case(&path));
+            for comment in on_paper {
+                if let Some(next) = moved_anchor(comment, old, &new, edits) {
+                    was.push(anchor(comment));
+                    place(comment, &next);
+                    moved.push(next);
+                }
+            }
+            !moved.is_empty()
+        })?;
+    }
+    let files = ProjectDir::open(root)?;
+    let write = |name: &str, text: &str| {
+        files.atomic_write(&format!(".research/papers/{id}/{name}"), text.as_bytes())
+    };
+    let written = write("paper.md", &new).and_then(|()| {
+        write("metadata.json", &format!("{record}\n")).inspect_err(|_| {
+            let _ = write("paper.md", old);
+        })
+    });
+    if let Err(error) = written {
+        if !was.is_empty() {
+            project::rewrite_annotations(root, |comments| {
+                for comment in comments.iter_mut() {
+                    if let Some(before) = was.iter().find(|before| before.id == comment.id) {
+                        place(comment, before);
+                    }
+                }
+                true
+            })?;
+        }
+        return Err(error);
+    }
+    record_attempt(root, TRIED, id, REPAIR);
+    Ok(Some(moved))
+}
+
+/// Keeps `old` beside the text, over no file kept before.
+fn keep_old_text(dir: &Path, old: &str) -> Result<(), String> {
+    let create =
+        |name: String| fs::File::options().write(true).create_new(true).open(dir.join(name));
+    let mut file = create("paper.legacy.md".into())
+        .or_else(|_| create(format!("paper.legacy.{}.md", Uuid::new_v4())))
+        .map_err(err)?;
+    file.write_all(old.as_bytes()).and_then(|()| file.sync_all()).map_err(err)
+}
+
+/// Prepares and commits an unasked repair at once; whether the paper changed.
+pub fn repair_formulas_unasked(root: &Path, id: &str) -> Result<bool, String> {
+    let Some(repair) = prepare_formula_repair(root, id)? else {
+        return Ok(false);
+    };
+    Ok(commit_formula_repair(root, &repair)?.is_some())
+}
+
+/// Prepares and commits an asked-for repair at once.
+pub fn fix_formulas(root: &Path, id: &str) -> Result<Vec<FormulaAnchor>, String> {
+    let Some(repair) = prepare_formula_fix(root, id)? else {
+        return Ok(Vec::new());
+    };
+    Ok(commit_formula_repair(root, &repair)?.unwrap_or_default())
 }
 
 /// Whether asking to fix `id`'s formulas would change its text.
 pub fn can_fix_formulas(root: &Path, id: &str) -> bool {
-    stored(root, id).is_some_and(|(dir, _)| {
-        fs::read_to_string(dir.join("paper.md"))
+    stored(root, id).is_some_and(|stored| {
+        fs::read_to_string(stored.dir.join("paper.md"))
             .is_ok_and(|old| !text::repairs(&old, heading_slug).is_empty())
     })
+}
+
+fn anchor(comment: &EditorComment) -> FormulaAnchor {
+    FormulaAnchor {
+        id: comment.id.clone(),
+        from: comment.from,
+        to: comment.to,
+        quote: comment.quote.clone(),
+        prefix: comment.prefix.clone(),
+        suffix: comment.suffix.clone(),
+    }
+}
+
+/// The note itself did not change, so neither does its `updated_at`.
+fn place(comment: &mut EditorComment, at: &FormulaAnchor) {
+    comment.from = at.from;
+    comment.to = at.to;
+    comment.quote.clone_from(&at.quote);
+    comment.prefix.clone_from(&at.prefix);
+    comment.suffix.clone_from(&at.suffix);
 }
 
 /// An annotation's anchor in the repaired text, in UTF-16 units.
@@ -116,50 +277,6 @@ pub struct FormulaAnchor {
     pub quote: String,
     pub prefix: String,
     pub suffix: String,
-}
-
-/// Repairs `id` because the writer asked, edits and annotations or not, and
-/// says where each of `comments` on it now belongs, for the caller to store.
-pub fn fix_formulas(
-    root: &Path, id: &str, comments: &[EditorComment],
-) -> Result<Vec<FormulaAnchor>, String> {
-    let Some((dir, metadata)) = stored(root, id) else {
-        return Ok(Vec::new());
-    };
-    let old = fs::read_to_string(dir.join("paper.md")).map_err(err)?;
-    let edits = text::repairs(&old, heading_slug);
-    if edits.is_empty() {
-        return Ok(Vec::new());
-    }
-    let new = text::apply(&old, &edits);
-    let path = format!(".research/papers/{id}/paper.md");
-    let moved = comments
-        .iter()
-        .filter(|c| c.path.trim_start_matches("./").eq_ignore_ascii_case(&path))
-        .filter_map(|comment| moved_anchor(comment, &old, &new, &edits))
-        .collect();
-    write(root, &dir, metadata, &old, &new)?;
-    record_attempt(root, TRIED, id, REPAIR);
-    Ok(moved)
-}
-
-fn write(
-    root: &Path, dir: &Path, mut metadata: PaperMetadata, old: &str, new: &str,
-) -> Result<(), String> {
-    build_in_scratch(root, |output| {
-        copy_files(dir, output)?;
-        keep_old_text(dir, output)?;
-        fs::write(output.join("paper.md"), new).map_err(err)?;
-        metadata.paper_sha256 = sha256_hex(new);
-        if parse_title(old).is_some_and(|title| title == metadata.title) {
-            // The front matter's escapes (`\\pi`) are not part of the title shown.
-            metadata.title = parse_title(new)
-                .map(|title| serde_json::from_str(&format!("\"{title}\"")).unwrap_or(title))
-                .unwrap_or(metadata.title);
-        }
-        metadata.write(output)?;
-        swap_in_bundle(output, dir)
-    })
 }
 
 /// Characters of context kept on either side of a quote.

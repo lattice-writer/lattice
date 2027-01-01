@@ -476,7 +476,7 @@ export function useEditorComments({
   }, [agentOptionsRef, openSources, overleafComments.anchors, overleafComments.threads, overleafDocPaths, overleafLink, project, projectRootRef]);
 
   return {
-    comments, citationReasons, saveCitationReason, reanchorNotes, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
+    comments, citationReasons, saveCitationReason, reanchorNotes, loadedRef, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
     // A thread on a file the live channel does not hold, which the backend
     // joins on its own; the PDF composer, loaded with the PDF, addresses it.
     docIdOf, createInDocument: overleafComments.createInDocument, toggleResolved, resolve, reply, reset, load, openComment,

@@ -15,6 +15,7 @@ use super::history::{new_transaction, persist_transaction, HistoryContext};
 use super::manifest::write_pretty_json;
 use super::paths::validate_transaction_path;
 use crate::models::FileChange;
+use crate::project_fs::ProjectDir;
 use crate::util::err;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -234,6 +235,26 @@ pub fn write_annotations(
     write_pretty_json(&root.join(ANNOTATIONS_PATH), &file)?;
     written.insert(root.to_path_buf(), save);
     Ok(())
+}
+
+/// Rewrites the annotations on disk where `change` answers that it altered
+/// them, with no save landing between the read and the write. A save sent
+/// later still wins: it holds the writer's newer state.
+pub(crate) fn rewrite_annotations(
+    root: &Path, change: impl FnOnce(&mut [EditorComment]) -> bool,
+) -> Result<(), String> {
+    let _written = WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut stored = read_annotations(root)?;
+    if !change(&mut stored.annotations) {
+        return Ok(());
+    }
+    let file = AnnotationsFile {
+        schema_version: ANNOTATIONS_SCHEMA_VERSION,
+        annotations: &stored.annotations,
+        rounds: &stored.rounds,
+    };
+    let raw = serde_json::to_string_pretty(&file).map_err(err)?;
+    ProjectDir::open(root)?.atomic_write(ANNOTATIONS_PATH, format!("{raw}\n").as_bytes())
 }
 
 /// Number every annotation without one after the highest in use, oldest

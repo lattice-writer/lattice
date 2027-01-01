@@ -543,6 +543,7 @@ impl PapersPanel {
         let view = cx.entity().downgrade();
         let menu_paper = paper.clone();
         let root = self.root.clone();
+        let fixable = self.fixable_formulas.contains(&menu_paper.arxiv_id);
         row.context_menu(move |menu, _, _| {
             let mut menu = menu;
             if readable {
@@ -565,7 +566,7 @@ impl PapersPanel {
                         .on_click(move |_, _, cx| model::open_link(&link, cx)),
                 );
             }
-            if super::formulas::fixable(root.as_deref(), &menu_paper) {
+            if fixable {
                 menu = menu.item(super::formulas::menu_item(view.clone(), menu_paper.clone()));
             }
             if super::web_refresh::refetchable(root.as_deref(), &menu_paper) {

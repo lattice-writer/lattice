@@ -423,7 +423,10 @@ describe("heading anchors on a keystroke (R-PERF-10)", () => {
   });
 
   it("keeps a heading's formula in its anchor, where a Contents link points", () => {
-    renderEditor("## The $K$ case");
+    renderEditor("## The $K$ case\n\n## The $K$ case");
     expect(document.getElementById("the-k-case")).not.toBeNull();
+    // Links written before name the heading without its formula.
+    const former = Array.from(surface().querySelectorAll("[data-lx-former-id]"), (node) => [node.id, node.getAttribute("data-lx-former-id")]);
+    expect(former).toEqual([["the-k-case", "the-case"], ["the-k-case-1", "the-case-1"]]);
   });
 });

@@ -287,13 +287,14 @@ export function PaperRow(props: PaperRowProps) {
                 <ExternalLink size={14} />{t`Open link in browser`}
               </ContextMenuItem>
             )}
-            {paper.hasFullText && (
-              <FixFormulasItem arxivId={paper.arxivId} onSelect={() => props.onFixFormulas(paper)} />
-            )}
             {readable && (
               <ContextMenuItem onSelect={() => props.onReveal(revealPath)}>
                 <FolderOpen size={14} />{t(showInFileManager())}
               </ContextMenuItem>
+            )}
+            {/* Last: it arrives after the menu opens and must move no other item. */}
+            {paper.hasFullText && (
+              <FixFormulasItem arxivId={paper.arxivId} onSelect={() => props.onFixFormulas(paper)} />
             )}
           </ContextMenuContent>
         </ContextMenu>

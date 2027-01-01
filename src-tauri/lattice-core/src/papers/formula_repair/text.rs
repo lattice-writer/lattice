@@ -2,8 +2,9 @@
 //! shows followed by their LaTeX (`π 0 \pi_{0}`), and leaving `$\pi_{0}$`.
 //!
 //! Only section titles, Contents entries, the abstract and the title line are
-//! read, and only the spans found doubled are replaced: every other byte stays.
-//! A pair that cannot be told for sure is left as it is.
+//! read. The spans found doubled are replaced, and links to a heading renamed
+//! by that follow it: every other byte stays. A pair that cannot be told for
+//! sure is left as it is, as is anything that may be inside maths or code.
 
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
@@ -197,11 +198,31 @@ fn words(line: &str) -> Option<Vec<Word<'_>>> {
     )
 }
 
+/// Whether `tex` draws every mark of `word`, a shown word `key` reads nothing
+/// from: else the word is the text's own ("Models & π 0 \pi_{0}").
+fn is_drawn(word: &str, tex: &[Word<'_>]) -> bool {
+    let has =
+        |names: &[&str]| tex.iter().any(|word| names.iter().any(|name| word.text.contains(name)));
+    word.chars().all(|c| match c {
+        '{' => has(&["\\{", "\\lbrace"]),
+        '}' => has(&["\\}", "\\rbrace"]),
+        '|' | '‖' => has(&["|", "vert", "Vert", "\\mid"]),
+        '&' => has(&["\\&"]),
+        '_' => has(&["_"]),
+        '^' => has(&["hat"]),
+        '¯' => has(&["bar", "overline"]),
+        '~' => has(&["tilde", "\\sim"]),
+        // Accents and spacing the page draws on their own.
+        _ => true,
+    })
+}
+
 /// The doubled formulas of one line, at offsets of `line`. `maths` holds what
 /// the rest of the document writes as maths, which alone vouches for a pair
 /// that looks like plain text ("k k").
 fn doubled(line: &str, maths: &HashSet<String>, commands: &Commands) -> Vec<Edit> {
-    let Some(words) = words(line) else {
+    // Where display maths begins and ends on a line cannot be told by pairs.
+    let Some(words) = words(line).filter(|_| !line.contains("$$")) else {
         return Vec::new();
     };
     let shown: Vec<String> = words.iter().map(|word| key(word.text)).collect();
@@ -242,14 +263,23 @@ fn doubled(line: &str, maths: &HashSet<String>, commands: &Commands) -> Vec<Edit
                 if tex != letters {
                     continue;
                 }
+                let own = (at..split)
+                    .any(|i| shown[i].is_empty() && !is_drawn(words[i].text, &words[split..end]));
+                if own {
+                    break;
+                }
                 let sure = words[split..end].iter().any(|word| is_plainly_tex(word.text)) || {
                     let spelled: String = words[split..end]
                         .iter()
                         .flat_map(|word| word.text.chars())
                         .filter(|c| !c.is_whitespace())
                         .collect();
-                    let label = at > 0
-                        && LABELS.contains(&words[at - 1].text)
+                    // A label repaired by the first pass still reads as one.
+                    let follows_label = at > 0 && {
+                        let before = commands.shown(words[at - 1].text.trim_matches('$'));
+                        before.is_some_and(|before| LABELS.iter().any(|l| key(l) == key(&before)))
+                    };
+                    let label = follows_label
                         && spelled.len() == 1
                         && spelled.chars().all(|c| c.is_ascii_uppercase());
                     !label && maths.contains(&spelled)
@@ -308,11 +338,18 @@ fn entry_text(line: &str) -> Option<Range<usize>> {
     }
 }
 
-/// The lines to read, and the others outside code.
+/// Whether the line is indented as a code block is.
+fn indented(line: &str) -> bool {
+    line.starts_with("    ") || line.starts_with('\t')
+}
+
+/// The lines to read, and the others outside maths and code.
 fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
     let (mut zones, mut others) = (Vec::new(), Vec::new());
     let mut offset = 0;
     let (mut front, mut fence) = (false, false);
+    // Open over lines: display maths, and a code span until its paragraph ends.
+    let (mut maths, mut code) = (false, false);
     let mut section = "";
     for (number, line) in markdown.split('\n').enumerate() {
         let at = offset;
@@ -336,13 +373,33 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
         if fence {
             continue;
         }
-        let zone = if let Some(text) = heading_text(line) {
+        let displays = line.matches("$$").count();
+        if maths {
+            maths = displays % 2 == 0;
+            continue;
+        }
+        let heading = heading_text(line).filter(|_| !indented(line));
+        if heading.is_none() {
+            let ticks = line.matches('`').count() % 2 == 1;
+            if code {
+                code = !ticks && !trimmed.is_empty();
+                continue;
+            }
+            if displays > 0 || ticks {
+                maths = displays % 2 == 1;
+                code = displays == 0;
+                continue;
+            }
+        } else {
+            code = false;
+        }
+        let zone = if let Some(text) = heading {
             section = text;
             let start = text.as_ptr() as usize - line.as_ptr() as usize;
             Some((start..start + text.len(), Kind::Heading))
         } else if section == "Contents" {
             entry_text(line).map(|part| (part, Kind::Prose))
-        } else if section == "Abstract" && !trimmed.starts_with("$$") && !trimmed.starts_with('|') {
+        } else if section == "Abstract" && !indented(line) && !trimmed.starts_with('|') {
             Some((0..line.len(), Kind::Prose))
         } else {
             None
@@ -353,6 +410,38 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
         }
     }
     (zones, others)
+}
+
+/// The text of a quoted front-matter value, and where in `quoted` each of its
+/// bytes (and its end) is written.
+fn unquoted(quoted: &str) -> Option<(String, Vec<usize>)> {
+    let text: String = serde_json::from_str(quoted).ok()?;
+    let (mut written, mut raw) = (Vec::with_capacity(text.len() + 1), 1);
+    for ch in text.chars() {
+        written.extend(std::iter::repeat_n(raw, ch.len_utf8()));
+        let rest = &quoted[raw..];
+        raw += match rest.strip_prefix('\\') {
+            None => ch.len_utf8(),
+            Some(escape) if escape.starts_with('u') => 6 * ch.len_utf16(),
+            Some(_) => 2,
+        };
+    }
+    written.push(raw);
+    Some((text, written))
+}
+
+/// The links of `line` to a heading, as the ranges of their fragments, but for
+/// those written as maths or code.
+fn fragments(line: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let quoted = move |at: usize| {
+        line[..at].matches('`').count() % 2 == 1 || dollars(&line[..at]).len() % 2 == 1
+    };
+    line.match_indices("](#").filter_map(move |(found, _)| {
+        let linked = line[..found].contains('[') && !line[..found].ends_with('\\');
+        let start = found + 3;
+        let length = line[start..].find(')')?;
+        (linked && !quoted(found)).then_some(start..start + length)
+    })
 }
 
 /// The replacements that leave each doubled formula once, in order, with the
@@ -381,15 +470,16 @@ pub(super) fn repairs(markdown: &str, slug: impl Fn(&str) -> String) -> Vec<Edit
         let part = &line[zone.part.clone()];
         let at = zone.line + zone.part.start;
         if zone.kind == Kind::Title {
-            let Ok(title) = serde_json::from_str::<String>(part) else {
+            let Some((title, written)) = unquoted(part) else {
                 continue;
             };
-            let found = doubled(&title, &maths, &commands);
-            if found.is_empty() {
-                continue;
-            }
-            if let Ok(text) = serde_json::to_string(&apply(&title, &found)) {
-                edits.push(Edit { range: at..at + part.len(), text });
+            // Only the formulas are written anew, so the title's other words stay.
+            for edit in doubled(&title, &maths, &commands) {
+                let Ok(quoted) = serde_json::to_string(&edit.text) else {
+                    continue;
+                };
+                let range = at + written[edit.range.start]..at + written[edit.range.end];
+                edits.push(Edit { range, text: quoted[1..quoted.len() - 1].to_string() });
             }
             continue;
         }
@@ -406,20 +496,25 @@ pub(super) fn repairs(markdown: &str, slug: impl Fn(&str) -> String) -> Vec<Edit
     if !renamed.is_empty() {
         let read = zones
             .iter()
+            .filter(|zone| zone.kind != Kind::Title)
             .map(|zone| (zone.line, markdown[zone.line..].split('\n').next().unwrap_or_default()));
         for (at, line) in others.iter().copied().chain(read) {
-            for (found, _) in line.match_indices("](#") {
-                let start = found + 3;
-                let Some(length) = line[start..].find(')') else {
-                    continue;
-                };
-                if let Some(new) = renamed.get(&line[start..start + length]) {
-                    let range = at + start..at + start + length;
+            for found in fragments(line) {
+                if let Some(new) = renamed.get(&line[found.clone()]) {
+                    let range = at + found.start..at + found.end;
                     edits.push(Edit { range, text: new.clone() });
                 }
             }
         }
         edits.sort_by_key(|edit| edit.range.start);
+        let mut end = 0;
+        edits.retain(|edit| {
+            let apart = edit.range.start >= end;
+            if apart {
+                end = edit.range.end;
+            }
+            apart
+        });
     }
     edits
 }

@@ -234,6 +234,9 @@ pub struct PapersPanel {
     /// The text pass for the box is waiting out its pause: Enter runs it now.
     text_waiting: bool,
     text_task: Option<Task<()>>,
+    /// Papers whose full text holds formulas an earlier converter wrote twice.
+    fixable_formulas: HashSet<String>,
+    _formulas: Option<Task<()>>,
     /// Papers whose hits show beyond the first three.
     pub(crate) expanded_hits: HashSet<String>,
     pub(crate) sort: Sort,
@@ -333,6 +336,8 @@ impl PapersPanel {
             text_generation: 0,
             text_waiting: false,
             text_task: None,
+            fixable_formulas: HashSet::new(),
+            _formulas: None,
             expanded_hits: HashSet::new(),
             sort: Sort::default(),
             filter: Filter::default(),
@@ -541,6 +546,7 @@ impl PapersPanel {
                             papers.iter().cloned().chain(downloads).collect();
                         this.papers = papers;
                         this.list_revision += 1;
+                        this.find_fixable_formulas(generation, cx);
                         this.load = Load::Ready;
                         cx.emit(PapersEvent::Listed);
                     }

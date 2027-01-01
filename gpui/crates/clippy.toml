@@ -69,6 +69,7 @@ disallowed-methods = [
     { path = "lattice_core::papers::fetch_web_reference", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::papers::repair_formulas_unasked", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::papers::fix_formulas", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
+    { path = "lattice_core::papers::commit_formula_repair", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::papers::refetch_web_paper", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::agent_literature::LiteratureRequest::run_naming_bibliography", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::agent_literature::AgentBibliographyMutation::run", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },

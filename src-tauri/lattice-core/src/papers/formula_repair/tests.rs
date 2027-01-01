@@ -88,6 +88,9 @@ fn annotate(project: &TestProject, comments: &[EditorComment]) {
 #[test]
 fn an_untouched_paper_is_repaired_once_with_its_links_and_hash() {
     let project = project(OLD, OLD_CONVERTER);
+    let mut named = metadata(OLD, OLD_CONVERTER);
+    named.citation_key = "doe2026".into();
+    project.write_bundle(OLD, &named);
     assert_eq!(papers_awaiting_formula_repair(&project.root), [ID]);
     assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
 
@@ -174,8 +177,14 @@ fn asking_repairs_an_edited_paper_and_moves_its_annotations() {
     annotate(&project, &comments);
     assert!(can_fix_formulas(&project.root, ID));
 
-    let moved = fix_formulas(&project.root, ID, &comments).unwrap();
+    let moved = fix_formulas(&project.root, ID).unwrap();
 
+    // The stored notes are already where the caller is told they went.
+    for next in &moved {
+        let stored = crate::project::read_annotations(&project.root).unwrap().annotations;
+        let note = stored.iter().find(|note| note.id == next.id).unwrap();
+        assert_eq!(anchor(note), *next);
+    }
     let new = read(&project, "paper.md");
     assert_eq!(read(&project, "paper.legacy.md"), edited);
     assert!(!can_fix_formulas(&project.root, ID));
@@ -190,6 +199,105 @@ fn asking_repairs_an_edited_paper_and_moves_its_annotations() {
     assert_eq!(quoted("after"), "said I");
     // The first "π 0.5" is in the Contents entry, now one formula.
     assert_eq!(quoted("inside"), r"$\pi_{0.5}$");
+}
+
+#[test]
+fn a_paper_changed_since_it_was_read_is_not_written() {
+    let path = format!(".research/papers/{ID}/paper.md");
+    let record = format!(".research/papers/{ID}/metadata.json");
+    for asked in [false, true] {
+        for change in ["text", "record", "note"] {
+            // A note does not stop a repair the writer asked for: it moves.
+            if asked && change == "note" {
+                continue;
+            }
+            let project = project(OLD, OLD_CONVERTER);
+            let prepare = if asked { prepare_formula_fix } else { prepare_formula_repair };
+            let repair = prepare(&project.root, ID).unwrap().unwrap();
+            match change {
+                "text" => {
+                    project.write(&path, &format!("{OLD}\nTyped meanwhile.\n"));
+                }
+                "record" => {
+                    let mut named = metadata(OLD, OLD_CONVERTER);
+                    named.citation_key = "meanwhile".into();
+                    named.write(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
+                }
+                _ => annotate(&project, &[note("n", OLD, "url")]),
+            }
+            let kept = (read(&project, "paper.md"), fs::read(project.root.join(&record)).unwrap());
+            assert_eq!(commit_formula_repair(&project.root, &repair), Ok(None), "{asked} {change}");
+            assert_eq!(read(&project, "paper.md"), kept.0, "{asked} {change}");
+            assert_eq!(fs::read(project.root.join(&record)).unwrap(), kept.1, "{asked} {change}");
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_text_or_record_is_left_alone_and_other_links_stay() {
+    for linked in ["paper.md", "metadata.json", "figure.png"] {
+        let project = project(OLD, OLD_CONVERTER);
+        let dir = project.root.join(format!(".research/papers/{ID}"));
+        let target = project.root.join("elsewhere");
+        match linked {
+            "figure.png" => fs::write(&target, "png").unwrap(),
+            _ => fs::rename(dir.join(linked), &target).unwrap(),
+        }
+        std::os::unix::fs::symlink(&target, dir.join(linked)).unwrap();
+        let before = fs::read(&target).unwrap();
+
+        let expected = linked == "figure.png";
+        assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(expected), "{linked}");
+        assert!(dir.join(linked).is_symlink(), "{linked}");
+        assert_eq!(fs::read(&target).unwrap(), before, "{linked}");
+    }
+}
+
+#[test]
+fn an_older_download_with_no_key_stays_joined_by_its_title() {
+    let title = r"Why does π 0 \pi_{0} forget? ✓";
+    let project = TestProject::new(&format!("@misc{{doe, title={{{title}}}}}\n"));
+    project.write_bundle(OLD, &metadata(OLD, OLD_CONVERTER));
+    let joined = || {
+        let listed = crate::papers::list_papers(&project.root).unwrap();
+        listed
+            .iter()
+            .map(|paper| (paper.citation_key.clone(), paper.has_full_text))
+            .collect::<Vec<_>>()
+    };
+    let before = joined();
+    assert_eq!(before, [("doe".to_string(), true)]);
+    assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
+    assert_eq!(joined(), before);
+}
+
+fn repaired(old: &str) -> String {
+    text::apply(old, &text::repairs(old, heading_slug))
+}
+
+#[test]
+fn only_the_doubled_formula_is_replaced() {
+    // A mark the LaTeX does not draw is the title's own.
+    assert_eq!(repaired("## Models & π 0 \\pi_{0}\n"), "## Models & $\\pi_{0}$\n");
+    // Inside display maths and code nothing is read or relinked.
+    let kept = "## Notes\n\n## Abstract\n\n$$\nA A = B\n$$\n\n`a code span\nA A`\n\n    A A\n\nHere $A$ .\n";
+    assert_eq!(repaired(kept), kept);
+    assert_eq!(
+        repaired("## The k k case\n\n`[a](#the-k-k-case)` and [a](#the-k-k-case), $k$\n"),
+        "## The $k$ case\n\n`[a](#the-k-k-case)` and [a](#the-k-case), $k$\n"
+    );
+    // A label's capital stays a label once the label itself was repaired.
+    let once = repaired("## Model Model A A bound\n\n$Model$ and $A$\n");
+    assert_eq!(once, "## $Model$ A A bound\n\n$Model$ and $A$\n");
+    assert_eq!(repaired(&once), once);
+    // In the title line only the formula changes, and a link there is text.
+    let old = "---\ntitle: \"A \\\"b\\\" k k [ref](#test-k-k)\"\n---\n\n## Test k k\n\n$k$\n";
+    let edits = text::repairs(old, heading_slug);
+    assert!(edits.iter().all(|edit| !edit.text.contains("ref")), "{edits:?}");
+    let new = text::apply(old, &edits);
+    assert!(new.contains("[ref](#test-k-k)\"\n"), "{new}");
+    assert!(new.contains("## Test $k$\n"), "{new}");
 }
 
 /// A fixed xorshift generator, so every run reads the same documents.
@@ -213,7 +321,7 @@ const CASES: usize = 4000;
 
 /// Words a paper holds that are not a doubled formula, however they repeat,
 /// then two letters that are one when they stand twice.
-const PROSE: [&str; 13] = [
+const PROSE: [&str; 15] = [
     "the",
     "Appendix",
     "filename",
@@ -227,6 +335,8 @@ const PROSE: [&str; 13] = [
     "-",
     "A",
     "k",
+    "Model",
+    "$Model$",
 ];
 const NEVER_DOUBLED: usize = 11;
 /// Formulas as a page shows them and as LaTeX.
