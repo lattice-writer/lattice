@@ -78,7 +78,7 @@ pub use bibliography::{remove_reference, CitationRemovalMode, HistoryMode, Remov
 pub use bundle::{fetch_paper, fetch_web_reference, FetchResult};
 use citation::official_arxiv_title;
 pub(crate) use citation::{
-    official_arxiv_citation, validate_resolved_identity, verify_title_citation,
+    official_arxiv_citation, validate_resolved_identity, verify_title_citation, with_own_key,
 };
 pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};

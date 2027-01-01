@@ -59,7 +59,7 @@ pub fn resolve_citation_query(query: &str) -> Result<ResolvedCitation, String> {
             // review dialog; saving it must not perform a second title search.
             if let Ok(Some(paper)) = crate::alphaxiv::resolve_title(query) {
                 if let Ok(raw) = crate::papers::alphaxiv_bibtex(&paper) {
-                    return Ok(citation_from_bibtex(&raw, ""));
+                    return Ok(listed(&raw));
                 }
             }
         }
@@ -103,7 +103,7 @@ fn resolve_identifier(
     if let Some(id) = crate::alphaxiv::paper_id_from_url(query) {
         if let Some(paper) = crate::alphaxiv::resolve_paper(&id)? {
             let raw = crate::papers::alphaxiv_bibtex(&paper)?;
-            return Ok(citation_from_bibtex(&raw, ""));
+            return Ok(listed(&raw));
         }
     }
     if let Some(raw) = crate::papers::official_arxiv_citation(query)? {
@@ -116,17 +116,30 @@ fn resolve_identifier(
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     let result = parse_citation_resolution(&stdout, output.status.code(), &stderr)?;
     if !result.candidates.is_empty() {
-        for candidate in &result.candidates {
+        let mut result = result;
+        for candidate in &mut result.candidates {
             crate::papers::validate_resolved_identity(query, &candidate.bibtex)?;
+            let evidence = candidate.evidence.take();
+            *candidate = listed(&candidate.bibtex);
+            candidate.evidence = evidence;
         }
         return Ok(result);
     }
     crate::papers::validate_resolved_identity(query, &result.bibtex)?;
     crate::papers::verify_title_citation(query, &result.bibtex)?;
     let raw = crate::citation_audit::prepare_import(&result.bibtex)?;
-    let mut resolved = citation_from_bibtex(&raw, &result.key);
+    let (raw, key) = crate::papers::with_own_key(&raw).ok_or("No citation was returned.")?;
+    let mut resolved = citation_from_bibtex(&raw, &key);
     resolved.evidence = result.evidence;
     Ok(resolved)
+}
+
+/// A lookup's record that no further step prepares, as the writer may save it:
+/// a title pdfLaTeX prints, under Lattice's key.
+fn listed(raw: &str) -> ResolvedCitation {
+    let raw = crate::citation_audit::with_portable_title(raw.trim());
+    let raw = crate::papers::with_own_key(&raw).map_or(raw, |(raw, _)| raw);
+    citation_from_bibtex(&raw, "")
 }
 
 /// Distinct DOIs of the Crossref records whose title equals `query` once

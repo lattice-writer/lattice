@@ -9,7 +9,7 @@ static CLOSING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(^|[^\\])((?:\\\\)*)\$\}").unwrap());
 /// What a value `bib_title` wrote says: the inverse of its escapes.
 fn read_back(value: &str) -> String {
-    let mut text = STAND_IN.replace_all(value, "").into_owned();
+    let mut text = without_stand_ins(value).into_owned();
     for (written, meant) in [
         ("\\textbackslash{}", "\u{1}"),
         ("\\textbraceleft{}", "\u{2}"),
@@ -156,4 +156,29 @@ fn real_titles_keep_their_formulas_and_give_clean_keys() {
     }
     // A resolver's record keeps its own text; only its formulas change.
     assert_eq!(portable_title(r"{$η_0$}-RL \& more"), r"{$\eta_0$}-RL \& more");
+}
+
+/// Seen 2026-12: a Greek letter typed in a title's text (π0.5) reached the
+/// `.bib` as itself, and pdfLaTeX stops at it.
+#[test]
+fn a_symbol_outside_a_formula_is_written_for_pdflatex_and_reads_back() {
+    let title = "π0.5: Δ-Models → ℝ⁴ at 5×";
+    let written = concat!(
+        r"{{\ensuremath{\pi}}}0.5: {{\ensuremath{\Delta}}}-Models → ",
+        r"{{\ensuremath{\providecommand\mathbb{\mathbf}\mathbb{R}}}}{{\ensuremath{^{4}}}} at 5×",
+    );
+    assert_eq!(bib_title(title), written);
+    assert_eq!(portable_title(title), written);
+    assert_eq!(portable_title(written), written);
+    let entry = format!("@misc{{k, title={{{written}}}}}");
+    assert_eq!(parse_bibliography(&entry).remove(0).title, title);
+    // The words a citation key is made from are the ones typed.
+    assert_eq!(key_title(written), title);
+    assert_eq!(comparable_title(written), comparable_title(title));
+
+    // Every symbol that is rewritten, capitals and accents of style included.
+    for symbol in '\u{80}'..='\u{2fff}' {
+        let title = format!("A {symbol}b");
+        assert_eq!(without_stand_ins(&bib_title(&title)), title);
+    }
 }

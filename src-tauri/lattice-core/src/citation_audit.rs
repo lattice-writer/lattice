@@ -60,6 +60,7 @@ pub(crate) fn prepare_supplied(raw: &str) -> String {
         .filter(|prepared| project::bibliography_entry_spans(prepared).len() == 1)
         .unwrap_or_else(|| with_portable_title(raw.trim()))
 }
+pub(crate) use bibtex::with_portable_title;
 pub use scan::scan;
 pub use venue::short_venue;
 // The stages share these through `use super::*`.

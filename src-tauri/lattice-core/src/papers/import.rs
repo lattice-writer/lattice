@@ -20,7 +20,7 @@ use super::bibliography::{
 use super::bundle::{fetch_arxiv_bundle, is_pdf_url, may_serve_pdf, record_citation};
 use super::citation::{
     official_arxiv_citation, resolve_arxiv_title, unused_key, validate_resolved_identity,
-    verify_title_citation,
+    verify_title_citation, with_own_key,
 };
 use super::citation_report::{CitationReport, Sources};
 use super::github_citation::{self, RepositoryCitation};
@@ -600,7 +600,9 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
     // different paper while retaining the old key used in the manuscript.
     let scratch = std::env::temp_dir().join(format!("lattice-cite-{}.bib", Uuid::new_v4()));
     let result = (|| {
-        let output = if let Some(raw) = official_arxiv_citation(query)? {
+        let official = official_arxiv_citation(query)?;
+        let looked_up = official.is_none();
+        let output = if let Some(raw) = official {
             let key = project::parse_bibliography(&raw)[0].key.clone();
             fs::write(&scratch, raw).map_err(err)?;
             import_report(&key, "arxiv", "added")
@@ -609,11 +611,15 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
         };
         let bibliography = fs::read_to_string(&scratch).map_err(err)?;
         let prepared = crate::citation_audit::prepare_import_noting(&bibliography)?;
-        let bibliography = prepared.bibtex;
-        let key = bibcite_report_field(&output, "key")
+        let mut bibliography = prepared.bibtex;
+        let mut key = bibcite_report_field(&output, "key")
             .ok_or_else(|| "bibcite did not return a citation key.".to_string())?;
         validate_resolved_identity(query, &bibliography)?;
         verify_title_citation(query, &bibliography)?;
+        if looked_up {
+            (bibliography, key) =
+                with_own_key(&bibliography).ok_or("bibcite did not return a citation.")?;
+        }
         let report: Value = serde_json::from_str(&output).map_err(err)?;
         Ok(Resolved::Entry { raw: bibliography, key, report, held_back: prepared.held_back })
     })();

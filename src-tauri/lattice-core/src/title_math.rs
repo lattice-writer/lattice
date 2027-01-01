@@ -1,11 +1,14 @@
-//! The `$…$` formulas of a paper's title, written into BibTeX so that a
-//! document using pdfLaTeX prints them. A formula stays the author's LaTeX
+//! A paper's title, written into BibTeX so that a document using pdfLaTeX
+//! prints it. A `$…$` formula stays the author's LaTeX
 //! except where it would stop such a document: Unicode symbols become
 //! commands, a command from a package gets a stand-in the package overrides,
-//! and the whole formula is braced so a style cannot recase it.
+//! and the whole formula is braced so a style cannot recase it. A symbol
+//! typed outside a formula becomes `{{\ensuremath{…}}}`, which reads back as
+//! the symbol.
 
 use crate::web_metadata::bib_text;
 use regex::Regex;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -146,12 +149,61 @@ fn command_for(symbol: char) -> Option<&'static str> {
         '⟨' => "langle",
         '⟩' => "rangle",
         '…' => "ldots",
+        '⟶' => "longrightarrow",
+        '↦' => "mapsto",
+        '∗' => "ast",
+        '★' => "bigstar",
+        '∙' => "bullet",
+        '≪' => "ll",
+        '≫' => "gg",
+        '≅' => "cong",
+        '≜' => "triangleq",
+        '⊤' => "top",
+        '⊥' => "bot",
+        '∧' => "wedge",
+        '∨' => "vee",
+        '⊖' => "ominus",
+        '⊙' => "odot",
+        '∥' => "parallel",
+        '∣' => "mid",
+        '∖' => "setminus",
+        '∉' => "notin",
+        '⊃' => "supset",
+        '⊇' => "supseteq",
+        '⊓' => "sqcap",
+        '⊔' => "sqcup",
+        '⋄' => "diamond",
+        '⋯' => "cdots",
+        '⋮' => "vdots",
+        '↑' => "uparrow",
+        '↓' => "downarrow",
+        '⇐' => "Leftarrow",
+        '⇔' => "Leftrightarrow",
+        '⟵' => "longleftarrow",
+        '⟷' => "longleftrightarrow",
+        '⟹' => "Longrightarrow",
+        '≲' => "lesssim",
+        '≳' => "gtrsim",
+        '⩽' => "leqslant",
+        '⩾' => "geqslant",
+        '⌊' => "lfloor",
+        '⌋' => "rfloor",
+        '⌈' => "lceil",
+        '⌉' => "rceil",
+        '∠' => "angle",
+        '△' => "triangle",
+        '♯' => "sharp",
+        '♭' => "flat",
+        'ℏ' => "hbar",
+        'ℵ' => "aleph",
+        '℘' => "wp",
+        '✓' => "checkmark",
         _ => return None,
     })
 }
 
-const SUPERSCRIPTS: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻";
-const SUBSCRIPTS: &str = "₀₁₂₃₄₅₆₇₈₉₊₋";
+const SUPERSCRIPTS: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵀᵃᵇᶜᵈᵉᵏᵐᵒᵖᵗᵘ";
+const SUBSCRIPTS: &str = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ";
 
 /// A formula with every symbol pdfLaTeX has no character for spelled as
 /// LaTeX, and the characters that would end the line or the field escaped.
@@ -271,6 +323,7 @@ const STAND_INS: &[(&str, &str)] = &[
     ("checkmark", "\\surd"),
     ("square", "\\diamond"),
     ("triangleq", "="),
+    ("bigstar", "\\star"),
     ("coloneqq", "{:=}"),
 ];
 
@@ -330,14 +383,45 @@ fn formula(math: &str) -> Option<String> {
     Some(format!("${stand_ins}{math}$"))
 }
 
+/// The symbols above that pdfLaTeX also prints as they are typed in text.
+const TEXT_SYMBOLS: &str = "×·±→←†‖⟨⟩…¹²³";
+
+/// `symbol` as text holds it when pdfLaTeX has no text character for it. Two
+/// braces, since a style recases the letters a single one holds.
+fn in_text(symbol: char) -> Option<String> {
+    let has_math_spelling = command_for(symbol).is_some()
+        || [SUPERSCRIPTS, SUBSCRIPTS, "ℝℕℤℚℂ−′"].iter().any(|set| set.contains(symbol));
+    if !has_math_spelling || TEXT_SYMBOLS.contains(symbol) {
+        return None;
+    }
+    let written = formula(&symbol.to_string())?;
+    Some(format!("{{{{\\ensuremath{{{}}}}}}}", written.trim_matches('$')))
+}
+
+/// `text` with those symbols rewritten. One after a backslash names a command,
+/// not a character.
+fn symbols_in_text(text: &str) -> String {
+    let mut out = String::new();
+    let mut escaped = false;
+    for c in text.chars() {
+        match in_text(c).filter(|_| !escaped) {
+            Some(written) => out.push_str(&written),
+            None => out.push(c),
+        }
+        escaped = c == '\\' && !escaped;
+    }
+    out
+}
+
 /// Text outside a formula, where `\$` and the like already mean the character.
 fn plain(text: &str) -> String {
     // Escapes pair from the left: in `\\%` the percent is not escaped.
     static ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\([\\$%&#_])").unwrap());
-    bib_text(&ESCAPE.replace_all(text, |found: &regex::Captures<'_>| match &found[1] {
+    let text = ESCAPE.replace_all(text, |found: &regex::Captures<'_>| match &found[1] {
         "\\" => found[0].to_string(),
         symbol => symbol.to_string(),
-    }))
+    });
+    symbols_in_text(&bib_text(&text))
 }
 
 /// A paper's title, as its authors wrote it, as the value of a BibTeX field.
@@ -356,13 +440,14 @@ pub(crate) fn bib_title(title: &str) -> String {
 }
 
 /// A title that already is BibTeX (a resolver's or a pasted record's) with its
-/// formulas made to compile. Its text is left as written.
+/// formulas made to compile. Its text is left as written, but for the symbols
+/// pdfLaTeX cannot print.
 pub(crate) fn portable_title(value: &str) -> String {
     let mut out = String::new();
     let parts = parts(value);
     for (index, part) in parts.iter().enumerate() {
         match part {
-            Part::Text(text) => out.push_str(text),
+            Part::Text(text) => out.push_str(&symbols_in_text(text)),
             Part::Math(math, written) => {
                 let Some(formula) = formula(math) else {
                     out.push_str(written);
@@ -383,9 +468,27 @@ pub(crate) fn portable_title(value: &str) -> String {
     out
 }
 
-/// `value` as a title to show or compare: the stand-ins are for TeX alone.
+/// `value` as a title to show, compare or make a key from: the stand-ins and
+/// the spelling of a symbol in text are for TeX alone.
 pub(crate) fn without_stand_ins(value: &str) -> std::borrow::Cow<'_, str> {
-    STAND_IN.replace_all(value, "")
+    static WRAPPED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\{\{\\ensuremath\{((?:[^{}]|\{[^{}]*\})*)\}\}\}").unwrap());
+    // What `in_text` writes, stand-ins removed, under the symbol it stands for.
+    static SYMBOLS: LazyLock<HashMap<String, char>> = LazyLock::new(|| {
+        ('\u{80}'..='\u{2fff}')
+            .filter_map(|symbol| {
+                Some((STAND_IN.replace_all(&in_text(symbol)?, "").into_owned(), symbol))
+            })
+            .collect()
+    });
+    let value = STAND_IN.replace_all(value, "");
+    if !value.contains("\\ensuremath") {
+        return value;
+    }
+    let restored = WRAPPED.replace_all(&value, |found: &regex::Captures<'_>| {
+        SYMBOLS.get(&found[0]).map_or_else(|| found[0].to_string(), char::to_string)
+    });
+    restored.into_owned().into()
 }
 
 /// A title as two spellings of it compare: formulas spelled the same way, no
@@ -413,7 +516,7 @@ pub(crate) fn comparable_title(value: &str) -> String {
 /// The words of a title a citation key is made from: no markup, so `$\eta_0$`
 /// reads "eta0".
 pub(crate) fn key_title(value: &str) -> String {
-    let value = STAND_IN.replace_all(value, "");
+    let value = without_stand_ins(value);
     let named = |math: &str| {
         let math = COMMAND.replace_all(math, |found: &regex::Captures<'_>| {
             let name = &found[1];

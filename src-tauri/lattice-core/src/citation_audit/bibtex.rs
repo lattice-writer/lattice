@@ -25,7 +25,7 @@ pub(super) fn field_value(values: &BTreeMap<String, String>, name: &str) -> Stri
 }
 
 /// `entry` with its title's formulas written so that pdfLaTeX prints them.
-pub(super) fn with_portable_title(entry: &str) -> String {
+pub(crate) fn with_portable_title(entry: &str) -> String {
     let Some(written) = field_expressions(entry).remove("title") else {
         return entry.to_string();
     };

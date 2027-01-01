@@ -237,6 +237,44 @@ fn resolver_never_receives_existing_citations_or_controls_duplicate_keys() {
     assert_eq!(entries[2].arxiv_id.as_deref(), Some("2510.14979v2"));
 }
 
+/// Seen 2026-12: bibcite keyed `$η_0$-RL` as `…_0rl`, where adding the same
+/// paper by its arXiv address gives `…eta0rl`.
+#[cfg(unix)]
+#[test]
+fn a_looked_up_record_is_keyed_as_an_arxiv_address_is() {
+    let _lock = tool_lock();
+    let parent = crate::test_support::TempDir::new("papers");
+    let path = parent.write("references.bib", "");
+    let tool = parent.join("bibcite");
+    let record = |key: &str, doi: &str| {
+        format!("@article{{{key}, title={{$η_0$-RL Policies}}, author={{Ann Lee}}, year={{2026}}, journal={{J}}, doi={{{doi}}}}}")
+    };
+    // `add` writes the record; `get` reports it, twice over for a second DOI.
+    let reported =
+        |key: &str| serde_json::json!({"key": key, "bibtex": record(key, "10.1234/two")});
+    let ambiguous = serde_json::json!({"action": "ambiguous", "candidates": [reported("lee2026_0rl"), reported("b")]});
+    write_test_tool(
+        &tool,
+        &format!(
+            "#!/bin/sh\nset -eu\nif [ \"$1\" = get ]; then\ncat <<'END'\n{ambiguous}\nEND\nexit 2\nfi\ncat > \"$3\" <<'END'\n{}\nEND\necho '{{\"key\":\"lee2026_0rl\",\"action\":\"added\",\"source\":\"doi\"}}'\n",
+            record("lee2026_0rl", "10.1234/one"),
+        ),
+    );
+    let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
+
+    add_citation(&path, "10.1234/one", &AtomicBool::new(false)).unwrap();
+    assert_eq!(
+        project::parse_bibliography(&fs::read_to_string(&path).unwrap())[0].key,
+        "lee2026eta0rl"
+    );
+
+    // The records the add dialog lists, which it saves as they are.
+    let listed = project::resolve_citation_query("10.1234/two").unwrap().candidates;
+    assert_eq!(listed[0].key, "lee2026eta0rl");
+    assert!(listed[0].bibtex.starts_with("@article{lee2026eta0rl,"), "{}", listed[0].bibtex);
+    assert!(listed[0].bibtex.contains(r"{$\eta_0$}"), "{}", listed[0].bibtex);
+}
+
 #[cfg(unix)]
 #[test]
 fn conflicting_doi_resolution_never_commits_a_different_paper() {

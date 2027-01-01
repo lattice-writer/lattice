@@ -270,6 +270,23 @@ fn key_letters(value: &str) -> String {
     letters
 }
 
+/// A record the lookup tool keyed, under the key an arXiv address would give
+/// it, and that key. The two differ where a title has a formula or a character
+/// beyond ASCII (bibcite keys `$η_0$-RL` as `_0rl`), so any other record keeps
+/// the key it came with.
+pub(crate) fn with_own_key(raw: &str) -> Option<(String, String)> {
+    let (own, start, end) = project::bibliography_entry_spans(raw).into_iter().next()?;
+    let entry = &raw[start..end];
+    let title = entry_fields(entry).remove("title").unwrap_or_default();
+    if title.is_ascii() && !title.contains(['$', '\\']) {
+        return Some((raw.to_string(), own));
+    }
+    let key = supplied_citation_key(entry);
+    let (opening, comma) = (entry.find(['{', '('])?, entry.find(',')?);
+    let entry = format!("{}{key}{}", &entry[..=opening], &entry[comma..]);
+    Some((format!("{}{entry}{}", &raw[..start], &raw[end..]), key))
+}
+
 /// Same key policy as bibcite-cli's normalize.make_key / _finalize,
 /// except that a braced organisation is one name: bibcite would key
 /// `{World Labs}` as `labs`.
