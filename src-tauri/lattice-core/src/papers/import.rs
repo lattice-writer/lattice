@@ -612,7 +612,7 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
 fn add_citation(path: &Path, query: &str, cancel: &AtomicBool) -> Result<String, String> {
     let resolved = resolve_citation(query, cancel)?;
     let before = fs::read_to_string(path).map_err(err)?;
-    let (merged, key, exists) = resolved.merge(Path::new(""), &before)?;
+    let (merged, key, exists) = resolved.merge(Path::new(""), &before, query)?;
     fs::write(path, merged).map_err(err)?;
     Ok(resolved.report(&key, exists))
 }

@@ -33,7 +33,7 @@ pub(super) fn import_existing_arxiv_citation(
     let citation_output = import_report(&citation_key, "arxiv", "already-present");
     let note = entry_text(bibliography, &citation_key)
         .map(|existing| already_cited(&citation_key, existing, existing, None, None));
-    let title = super::title_or_key(entry_title, &citation_key);
+    let title = crate::papers::title_or_key(entry_title, &citation_key);
     if full_text == FullText::Skip {
         return Some(ImportResult {
             arxiv_id,
