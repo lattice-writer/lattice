@@ -92,6 +92,15 @@ pub fn choose(root: &Path, path: &str, key: &str, before: &str, after: &str) -> 
             "The proposed replacement must be exactly one entry with the same citation key.".into(),
         );
     }
+    let doi = |entry: &str| fields(entry).get("doi").and_then(|value| normalize_doi(value));
+    if doi(before) != doi(after) {
+        if let Some(conflict) = doi_owned_by_another_entry(&sources, path, key, after) {
+            return Err(format!(
+                "That update would give this entry the DOI already used by '{conflict}', \
+                 so it describes a different paper. Check the record before applying it."
+            ));
+        }
+    }
     crate::papers::remember_rewrite(root, before, after, &[key]);
     let mut next = whole.to_string();
     next.replace_range(start..end, after);
@@ -275,17 +284,35 @@ mod tests {
     /// chosen fields change (and change back to the same bytes), and every
     /// different or blank title, author and year is named.
     #[test]
+    fn a_value_joined_with_a_hash_is_not_written_over() {
+        use crate::papers::{with_values, Conflict};
+        let choice = |field: &str| Conflict {
+            field: field.into(),
+            in_file: String::new(),
+            found: "B".into(),
+        };
+        for value in ["\"A\" # \" and C\"", "{A} # jan", "jan # \"a, b\""] {
+            let entry = format!("@misc{{held,\n  author = {value},\n  year = {{2020}},\n}}");
+            assert_eq!(with_values(&entry, &[choice("author")]), None, "{value}");
+            assert!(with_values(&entry, &[choice("year")]).is_some(), "{value}");
+        }
+    }
+
+    #[test]
     fn a_page_comparison_changes_only_what_is_chosen() {
         use crate::papers::{with_values, CitationReport, Conflict};
         // Per field: the entry's value, the same value spelled another way,
         // and a different one.
-        const VALUES: [(&str, [&str; 3]); 3] = [
+        const VALUES: [(&str, [&str; 3]); 6] = [
             ("title", ["Building Effective Agents", "{Building} effective agents", "Agents"]),
             (
                 "author",
                 ["Schluntz, Erik and Zhang, Barry", "Erik Schluntz and Barry Zhang", "{Anthropic}"],
             ),
             ("year", ["2025", "2025", "2024"]),
+            ("journal", ["Journal of Agents", "{Journal} of agents", "Nature"]),
+            ("booktitle", ["Proceedings of Agents", "proceedings of agents", "ICML"]),
+            ("doi", ["10.1000/a", "https://doi.org/10.1000/A", "10.1000/b"]),
         ];
         let mut state = 0x1305_u64;
         let mut pick = |bound: u64| {
@@ -295,21 +322,31 @@ mod tests {
         for case in 0..600 {
             let newline = ["\n", "\r\n"][pick(2) as usize];
             let quoted = pick(3) == 0;
-            let mut fields = vec!["howpublished = {Web}".to_string()];
+            // Each field's name, what stands before its value, and the value.
+            let mut fields = vec![("howpublished", " = ", "{Web}".to_string())];
             let mut record = vec!["url = {https://example.org/a}".to_string()];
             let (mut missing, mut differing) = (Vec::new(), Vec::new());
             let stand_in = pick(4) == 0;
-            for (name, [held, respelled, other]) in VALUES {
+            // An editor stands for the author, and a date says the year.
+            let (editor, date) = (pick(4) == 0, pick(4) == 0);
+            if editor {
+                fields.push(("editor", " = ", "{Roe, Rick}".into()));
+            }
+            if date {
+                fields.push(("date", " = ", "{2025-01-02}".into()));
+            }
+            for (index, (name, [held, respelled, other])) in VALUES.into_iter().enumerate() {
                 // Absent, blank or stated in the entry.
                 let in_entry = pick(4);
                 match in_entry {
-                    0 => missing.push(name),
-                    1 => {
-                        missing.push(name);
-                        fields.push(format!("{name} = {{}}"));
-                    }
-                    _ if quoted => fields.push(format!("{name} = \"{held}\"")),
-                    _ => fields.push(format!("{name}={{{held}}}")),
+                    0 => {}
+                    1 => fields.push((name, " = ", "{}".into())),
+                    _ if quoted => fields.push((name, " = ", format!("\"{held}\""))),
+                    _ => fields.push((name, "=", format!("{{{held}}}"))),
+                }
+                let stood_for = (name == "author" && editor) || (name == "year" && date);
+                if index < 3 && in_entry < 2 && !stood_for {
+                    missing.push(name);
                 }
                 // Absent, the same or different on the page.
                 let on_page = pick(3);
@@ -325,9 +362,19 @@ mod tests {
                 fields.reverse();
             }
             let separator = format!(",{newline}  ");
-            let entry = format!("@misc{{held,{newline}  {}{newline}}}", fields.join(&separator));
+            let written = |fields: &[(&str, &str, String)]| {
+                let lines: Vec<String> = fields
+                    .iter()
+                    .map(|(name, equals, value)| format!("{name}{equals}{value}"))
+                    .collect();
+                format!("@misc{{held,{newline}  {}{newline}}}", lines.join(&separator))
+            };
+            let entry = written(&fields);
             let record = format!("@misc{{page,{newline}  {}{newline}}}", record.join(&separator));
-            let other = "@misc{other, title={Other},  author = {A}, year={2020}}";
+            let taken = pick(4) == 0;
+            let doi = if taken { "doi={10.1000/b}, " } else { "" };
+            let other =
+                format!("@misc{{other, title={{Other}},  {doi}author = {{A}}, year={{2020}}}}");
             let file = format!("% kept{newline}{entry}{newline}{other}{newline}");
             let project = TestProject::with_bib(&file);
             let root = &project.root;
@@ -344,36 +391,35 @@ mod tests {
             assert_eq!(report.missing, missing, "{context}");
             let chosen: Vec<Conflict> =
                 report.conflicts.iter().filter(|_| pick(2) == 0).cloned().collect();
+            // What the file should then hold, from the generator's own parts.
+            for (name, _, value) in &mut fields {
+                if chosen.iter().any(|choice| choice.field == *name) {
+                    let index = VALUES.iter().position(|(field, _)| field == name).unwrap();
+                    *value = format!("{{{}}}", VALUES[index].1[2]);
+                }
+            }
+            let expected = written(&fields);
             let after = with_values(&read, &chosen).expect(&context);
+            assert_eq!(after, expected, "{context}");
             assert_eq!(project.read_bib(), file, "{context}");
             if chosen.is_empty() {
-                assert_eq!(after, read, "{context}");
                 continue;
             }
 
-            choose(root, &path, "held", &read, &after).expect(&context);
-            assert_eq!(project.read_bib(), file.replacen(&entry, &after, 1), "{context}");
-            let held = crate::project::bibliography_field_spans;
-            let values = |text: &str| {
-                let body = &text[text.find(',').unwrap() + 1..text.len() - 1];
-                held(body)
-                    .into_iter()
-                    .map(|it| (body[it.name].to_string(), body[it.value].to_string()))
-                    .collect::<Vec<_>>()
-            };
-            let (before_values, after_values) = (values(&entry), values(&after));
-            assert_eq!(before_values.len(), after_values.len(), "{context}");
-            for ((name, was), (_, now)) in before_values.iter().zip(&after_values) {
-                match chosen.iter().find(|choice| &choice.field == name) {
-                    Some(choice) => assert_eq!(now, &format!("{{{}}}", choice.found), "{context}"),
-                    None => assert_eq!(was, now, "{context}"),
-                }
+            if taken && chosen.iter().any(|choice| choice.field == "doi") {
+                let refused = choose(root, &path, "held", &read, &after).unwrap_err();
+                assert!(refused.contains("DOI already used"), "{context}: {refused}");
+                assert_eq!(project.read_bib(), file, "{context}");
+                continue;
             }
+            choose(root, &path, "held", &read, &after).expect(&context);
+            let changed = file.replacen(&entry, &expected, 1);
+            assert_eq!(project.read_bib(), changed, "{context}");
 
             // A file changed since is not written.
             let stale = choose(root, &path, "held", &read, &read).unwrap_err();
             assert!(stale.contains("changed"), "{context}: {stale}");
-            assert_eq!(project.read_bib(), file.replacen(&entry, &after, 1), "{context}");
+            assert_eq!(project.read_bib(), changed, "{context}");
 
             choose(root, &path, "held", &after, &read).expect(&context);
             assert_eq!(project.read_bib(), file, "{context}");

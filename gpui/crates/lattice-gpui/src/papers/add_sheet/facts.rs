@@ -5,7 +5,7 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use gpui::{Context, SharedString};
+use gpui::{AppContext as _, Context, SharedString};
 use lattice_core::{
     citation_audit,
     models::ResolvedCitation,
@@ -77,13 +77,16 @@ pub(super) fn page_of_report(report: &CitationReport) -> Option<Page> {
 pub(super) struct Compared {
     pub key: String,
     path: String,
-    pub compared: bool,
+    /// What its page said, to compare the entry with again.
+    page: Option<Page>,
     /// The entry as first read, which every write is made from, so that
     /// picking Yours again gives its bytes back.
     original: String,
     current: String,
     pub missing: Vec<String>,
     pub conflicts: Vec<Conflict>,
+    /// The differing fields whose value only Edit entry can change.
+    unwritable: BTreeSet<String>,
     /// The fields whose page value is picked, and those written so far.
     draft: BTreeSet<String>,
     applied: BTreeSet<String>,
@@ -93,17 +96,24 @@ pub(super) struct Compared {
 }
 
 impl Compared {
-    pub fn new(key: String, path: String, entry: String, page: Option<&Page>) -> Self {
+    pub fn new(key: String, path: String, entry: String, page: Option<Page>) -> Self {
         let conflicts = page
+            .as_ref()
             .and_then(|(record, evidence)| {
                 CitationReport::of_entry(&entry, record, evidence.as_ref())
             })
             .map(|report| report.conflicts)
             .unwrap_or_default();
+        let unwritable = conflicts
+            .iter()
+            .filter(|conflict| with_values(&entry, std::slice::from_ref(conflict)).is_none())
+            .map(|conflict| conflict.field.clone())
+            .collect();
         Self {
             key,
             path,
-            compared: page.is_some(),
+            page,
+            unwritable,
             missing: missing_of(&entry),
             open: !conflicts.is_empty(),
             conflicts,
@@ -116,12 +126,18 @@ impl Compared {
         }
     }
 
+    pub fn writable(&self, field: &str) -> bool {
+        !self.unwritable.contains(field)
+    }
+
     pub fn picks_page(&self, field: &str) -> bool {
         self.draft.contains(field)
     }
 
+    /// Picks hold still while they are being written.
     pub fn pick(&mut self, field: &str, page: bool) {
-        if page {
+        if self.busy || !self.writable(field) {
+        } else if page {
             self.draft.insert(field.to_string());
         } else {
             self.draft.remove(field);
@@ -173,6 +189,9 @@ impl Compared {
 
     /// Keep mine: close without writing, the picks back to what the file has.
     pub fn keep(&mut self) {
+        if self.busy {
+            return;
+        }
         self.draft = self.applied.clone();
         self.open = false;
         self.error = None;
@@ -186,19 +205,20 @@ fn listed(fields: &[&str]) -> String {
         .map(|field| match *field {
             "title" => t!("title"),
             "author" => t!("author"),
-            _ => t!("year"),
+            "year" => t!("year"),
+            "journal" => t!("journal"),
+            "booktitle" => t!("conference"),
+            _ => "DOI",
         })
         .collect();
-    match names.as_slice() {
-        [one] => one.to_string(),
-        [first, second] => t!("{first} and {second}", first = first, second = second),
-        [first, second, third] => t!(
-            "{first}, {second} and {third}",
-            first = first,
-            second = second,
-            third = third
+    match names.split_last() {
+        Some((last, [])) => last.to_string(),
+        Some((last, rest)) => t!(
+            "{first} and {second}",
+            first = rest.join(t!(", ")),
+            second = last
         ),
-        _ => String::new(),
+        None => String::new(),
     }
 }
 
@@ -287,7 +307,7 @@ impl AddPapers {
             let read = self
                 .compared
                 .get(&id)
-                .is_some_and(|entry| entry.key == key && (entry.compared || page.is_none()));
+                .is_some_and(|entry| entry.key == key && (entry.page.is_some() || page.is_none()));
             if read || self._reading.contains_key(&id) {
                 continue;
             }
@@ -296,7 +316,7 @@ impl AddPapers {
                 let (path, entry) = citation_audit::primary_entry(&root, &wanted_key)
                     .ok()
                     .flatten()?;
-                Some(Compared::new(wanted_key, path, entry, page.as_ref()))
+                Some(Compared::new(wanted_key, path, entry, page))
             });
             let row = id.clone();
             let task = cx.spawn(async move |this, cx| {
@@ -360,13 +380,17 @@ impl AddPapers {
             entry.busy = true;
             entry.error = None;
         }
-        let entry_after = after.clone();
+        let (entry_after, page) = (after.clone(), entry.page.clone());
         let job = cx.background_spawn(async move {
             disk::choose_citation_values(&permit, &root, &path, &key, &before, &after).map_err(
                 |error| {
                     let held = citation_audit::primary_entry(&root, &key).ok().flatten();
-                    let changed = held.is_none_or(|(_, entry)| entry != before);
-                    (changed, error)
+                    let changed = held.as_ref().is_none_or(|(_, entry)| *entry != before);
+                    // Compared again with the entry as it reads now.
+                    let read = held
+                        .filter(|_| changed)
+                        .map(|(path, entry)| Compared::new(key.clone(), path, entry, page));
+                    (changed, read, error)
                 },
             )
         });
@@ -386,13 +410,16 @@ impl AddPapers {
                             papers.reload(cx);
                         });
                     }
-                    Err((true, _)) => {
+                    Err((true, read, _)) => {
+                        if let Some(read) = read {
+                            *entry = read;
+                        }
                         entry.error = Some(
                             t!("The entry changed since it was compared, so nothing was written.")
                                 .into(),
                         );
                     }
-                    Err((false, error)) => entry.error = Some(error.into()),
+                    Err((false, _, error)) => entry.error = Some(error.into()),
                 }
                 cx.notify();
             })
@@ -400,6 +427,11 @@ impl AddPapers {
         })
         .detach();
         cx.notify();
+    }
+
+    /// A write is under way, which holds the sheet open until it lands.
+    pub(crate) fn is_writing(&self) -> bool {
+        self.compared.values().any(|entry| entry.busy)
     }
 
     /// Edit bibliography entry, on the paper `key` names.
@@ -433,7 +465,7 @@ mod tests {
             "held".into(),
             "references.bib".into(),
             ENTRY.into(),
-            Some(&page),
+            Some(page),
         )
     }
 

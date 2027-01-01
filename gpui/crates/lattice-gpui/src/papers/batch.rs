@@ -486,10 +486,7 @@ impl PapersPanel {
             }
             Ok((imported, zotero_note)) => {
                 item.state = ItemState::Added;
-                item.report = imported.report.map(|mut report| {
-                    report.keep_facts();
-                    report
-                });
+                item.report = imported.report;
                 item.title = Some(imported.title.clone()).filter(|title| !title.trim().is_empty());
                 item.already_imported = imported.already_imported;
                 // What failed first, then where the annotations went,

@@ -288,7 +288,8 @@ impl Shell {
     }
 
     /// A sheet is writing to the project: Check references its fixes,
-    /// Linked library its changes, Add reference its entry.
+    /// Linked library its changes, Add reference its entry, Add papers the
+    /// values picked from a page.
     pub(super) fn overlay_writing(&self, cx: &gpui::App) -> bool {
         let documents = &self.documents;
         documents
@@ -303,6 +304,10 @@ impl Shell {
                 .add_reference
                 .as_ref()
                 .is_some_and(|add| add.read(cx).is_saving())
+            || documents
+                .add_papers
+                .as_ref()
+                .is_some_and(|add| add.read(cx).is_writing())
     }
 
     pub(super) fn take_document_overlays(&mut self, cx: &mut Context<Self>) {

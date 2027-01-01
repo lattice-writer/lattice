@@ -423,8 +423,15 @@ impl Render for AddPapers {
                 .border_1()
                 .border_color(palette.line)
                 .bg(palette.raised);
-            // Edit entry closes the sheet: offered once nothing is left to add.
-            let leaving = !batch.is_empty() || rows.iter().all(|row| row.addable().is_none());
+            // Edit entry closes the sheet: offered once nothing is left to add,
+            // to choose or to look up.
+            let leaving = rows
+                .iter()
+                .filter(|row| batch.iter().all(|item| item.id != row.reference.id))
+                .all(|row| {
+                    !matches!(row.state, RowState::Choose | RowState::Resolving)
+                        && (!batch.is_empty() || row.addable().is_none())
+                });
             for (ix, (row, item)) in listed.iter().enumerate() {
                 list = list.child(
                     div()

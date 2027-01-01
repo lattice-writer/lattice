@@ -59,7 +59,7 @@ impl AddPapers {
         let palette = cx.palette().clone();
         let entry = self.entry_of(row, item);
         let missing = self.missing_in(row, item);
-        let differs = entry.filter(|entry| !entry.conflicts.is_empty());
+        let differs = entry.filter(|entry| !entry.conflicts.is_empty() || entry.error.is_some());
         if missing.is_empty() && differs.is_none() {
             return None;
         }
@@ -122,8 +122,12 @@ impl AddPapers {
             div()
                 .text_role(TextRole::Caption, cx)
                 .text_color(mix(palette.danger, palette.text, 0.2))
-                .child(error)
+                .child(SharedString::from(crate::host_errors::text(&error)))
         });
+        // Read again after a refusal, the entry may differ in nothing.
+        if entry.conflicts.is_empty() {
+            return div().children(error).into_any_element();
+        }
         if !entry.open {
             let updated = entry.updated();
             let (said, label) = if updated.is_empty() {
@@ -134,16 +138,19 @@ impl AddPapers {
                 (updated_words(&updated), t!("Change"))
             };
             let id = id.clone();
-            return div()
+            let line = div()
                 .flex()
                 .items_center()
                 .gap(px(6.))
                 .child(note(said, cx))
-                .child(
-                    button("compare", label.into()).ghost().on_click(
-                        cx.listener(move |this, _, _, cx| this.set_comparing(&id, true, cx)),
-                    ),
-                )
+                .child(button("compare", label.into()).ghost().on_click(
+                    cx.listener(move |this, _, _, cx| this.set_comparing(&id, true, cx)),
+                ));
+            return div()
+                .flex()
+                .flex_col()
+                .child(line)
+                .children(error)
                 .into_any_element();
         }
         let site = Self::site_of(&row.reference.input);
@@ -153,14 +160,19 @@ impl AddPapers {
             .map(|conflict| {
                 let field = conflict.field.clone();
                 let page = entry.picks_page(&field);
+                let writable = entry.writable(&field);
                 let label = match field.as_str() {
                     "title" => t!("Title"),
                     "author" => t!("Author"),
-                    _ => t!("Year"),
+                    "year" => t!("Year"),
+                    "journal" => t!("Journal"),
+                    "booktitle" => t!("Conference"),
+                    _ => "DOI",
                 };
                 let option = |of_page: bool, head: String, value: &str, cx: &mut Context<Self>| {
                     let (id, field) = (id.clone(), field.clone());
                     let chosen = page == of_page;
+                    let held = of_page && !writable;
                     let ring = lattice_ui::components::focus_ring(&palette, palette.raised);
                     div()
                         .id(SharedString::from(format!(
@@ -177,7 +189,8 @@ impl AddPapers {
                         .border_1()
                         .border_color(if chosen { palette.accent } else { palette.line })
                         .when(chosen, |option| option.bg(palette.accent.opacity(0.06)))
-                        .cursor_pointer()
+                        .when(!held, |option| option.cursor_pointer())
+                        .when(held, |option| option.opacity(0.5))
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.pick(&id, &field, of_page, cx)),
                         )
@@ -217,13 +230,21 @@ impl AddPapers {
                         )
                         .into_any_element()
                 };
-                div()
+                let joined = (!writable).then(|| {
+                    note(
+                        t!("This value is joined with #, so change it with Edit entry.")
+                            .to_string(),
+                        cx,
+                    )
+                    .pl(px(72.))
+                });
+                let sides = div()
                     .flex()
                     .gap(px(8.))
                     .child(
                         div()
                             .flex_none()
-                            .w(px(56.))
+                            .w(px(64.))
                             .pt(px(8.))
                             .text_role(TextRole::Caption, cx)
                             .text_color(palette.text_secondary)
@@ -235,7 +256,13 @@ impl AddPapers {
                         &conflict.in_file,
                         cx,
                     ))
-                    .child(option(true, site.clone(), &conflict.found, cx))
+                    .child(option(true, site.clone(), &conflict.found, cx));
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(sides)
+                    .children(joined)
                     .into_any_element()
             })
             .collect();
@@ -261,6 +288,7 @@ impl AddPapers {
                     .child(
                         button("keep", t!("Keep mine").into())
                             .ghost()
+                            .disabled(entry.busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.set_comparing(&kept, false, cx)
                             })),

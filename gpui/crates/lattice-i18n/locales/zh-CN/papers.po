@@ -1,4 +1,8 @@
 #: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid ", "
+msgstr "、"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
 msgid "1 already in Papers differs from the page"
 msgstr "1 篇已在论文库，与网页不同"
 
@@ -23,6 +27,10 @@ msgstr "返回全文"
 #: lattice-gpui/src/papers/downloads.rs
 msgid "Citation added without full text"
 msgstr "已添加引用，没有全文"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Conference"
+msgstr "会议"
 
 #: lattice-gpui/src/papers/downloads.rs
 msgid "Could not add the paper"
@@ -93,6 +101,10 @@ msgid "The references around it changed since it was deleted."
 msgstr "删除后它周围的文献已有改动。"
 
 #: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "This value is joined with #, so change it with Edit entry."
+msgstr "这个值是用 # 拼接的，请用“编辑条目”修改。"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
 msgid "Update"
 msgstr "更新"
 
@@ -131,10 +143,6 @@ msgstr "{fields}与网页不同"
 #: lattice-gpui/src/papers/add_sheet/facts.rs
 msgid "{fields} updated"
 msgstr "{fields}已更新"
-
-#: lattice-gpui/src/papers/add_sheet/facts.rs
-msgid "{first}, {second} and {third}"
-msgstr "{first}、{second} 和 {third}"
 
 #: lattice-gpui/src/papers/linked/view.rs
 msgid "{target} changed while this was open. Its changes were compared again."

@@ -86,7 +86,10 @@ pub(super) fn fill(entry: &str, record: &str, facts_only: bool) -> Option<String
             continue;
         }
         match local.get(&name) {
-            Some(blank) => edits.push((at(&blank.value), value.to_string())),
+            Some(blank) if is_whole(body, blank) => {
+                edits.push((at(&blank.value), value.to_string()))
+            }
+            Some(_) => return None,
             None => added.push_str(&format!(",{separator}{name}{equals}{value}")),
         }
         filled.push(name);
@@ -111,6 +114,9 @@ pub(super) fn fill(entry: &str, record: &str, facts_only: bool) -> Option<String
         edits.push((entry_type, record[record_type].to_string()));
     }
     if !added.is_empty() {
+        if last.is_some_and(|field| !is_whole(body, field)) {
+            return None;
+        }
         let end = entry_body.start + last.map_or(0, |field| field.value.end);
         // With no field to follow, the leading comma would double the key's.
         let text = if last.is_some() { added } else { format!("{},", &added[1..]) };
@@ -169,9 +175,18 @@ fn is_address(value: &str) -> bool {
     ["\\url", "http://", "https://"].iter().any(|start| value.starts_with(start))
 }
 
+/// Whether the field's span is all of its value. Of a value joined with `#`
+/// it covers one part, and writing there would leave the rest behind.
+fn is_whole(body: &str, field: &project::BibFieldSpan) -> bool {
+    let value = &body[field.value.clone()];
+    let rest = body[field.value.end..].trim_start();
+    (value.starts_with(['{', '"']) || !value.contains(['#', '"', '{']))
+        && (rest.is_empty() || rest.starts_with(','))
+}
+
 /// `entry` with the value of each of `chosen` replaced by the one found for it,
 /// every other byte as it was; with nothing chosen, `entry` itself. `None` when
-/// the entry has no such field or cannot be edited safely.
+/// the entry has no such field, or its value is joined with `#`.
 pub fn with_values(entry: &str, chosen: &[Conflict]) -> Option<String> {
     let (_, entry_body) = entry_parts(entry)?;
     let body = &entry[entry_body.clone()];
@@ -181,7 +196,8 @@ pub fn with_values(entry: &str, chosen: &[Conflict]) -> Option<String> {
         // As the parser reads a repeated field: the last one wins.
         let field = spans
             .iter()
-            .rfind(|field| body[field.name.clone()].eq_ignore_ascii_case(&choice.field))?;
+            .rfind(|field| body[field.name.clone()].eq_ignore_ascii_case(&choice.field))
+            .filter(|field| is_whole(body, field))?;
         let range = entry_body.start + field.value.start..entry_body.start + field.value.end;
         edits.push((range, format!("{{{}}}", choice.found)));
     }

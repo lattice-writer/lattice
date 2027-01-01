@@ -84,22 +84,14 @@ pub struct CitationReport {
 }
 
 impl CitationReport {
-    /// What `entry` lacks of title, author and year, and which of the three
-    /// `record`, a page looked up, states differently. `evidence` is the
-    /// lookup's own, which says where it gave the site's name for an author.
+    /// What `entry` lacks of title, author and year, and what `record`, a
+    /// page looked up, states differently. `evidence` is the lookup's own,
+    /// which says where it gave the site's name for an author.
     pub fn of_entry(entry: &str, record: &str, evidence: Option<&Value>) -> Option<Self> {
         let sources: Sources = evidence
             .and_then(|it| serde_json::from_value(it.get("fields")?.clone()).ok())
             .unwrap_or_default();
-        let mut report = Self::new(Some(entry), entry, record, &sources)?;
-        report.keep_facts();
-        Some(report)
-    }
-
-    /// Leave out the differences beside title, author and year: where a work
-    /// appeared is not something a row offers to change.
-    pub fn keep_facts(&mut self) {
-        self.conflicts.retain(|conflict| FACTS.contains(&conflict.field.as_str()));
+        Self::new(Some(entry), entry, record, &sources)
     }
 
     /// The report on `entry`, the bibliography's text for the document after
@@ -113,7 +105,17 @@ impl CitationReport {
         let was = before.and_then(entry_fields).unwrap_or_default();
         let missing: Vec<String> = FACTS
             .iter()
-            .filter(|name| stated(&now, name).is_none())
+            // A biblatex date says the year, and an editor stands for the
+            // author of an edited book.
+            .filter(|name| {
+                let other = match **name {
+                    "author" => Some("editor"),
+                    "year" => Some("date"),
+                    _ => None,
+                };
+                stated(&now, name).is_none()
+                    && other.is_none_or(|other| stated(&now, other).is_none())
+            })
             .map(|name| name.to_string())
             .collect();
         let stand_ins: Vec<&str> =

@@ -682,6 +682,9 @@ impl AddPapers {
     }
 
     pub(super) fn close(&mut self, cx: &mut Context<Self>) {
+        if self.is_writing() {
+            return;
+        }
         self.papers.update(cx, |papers, cx| papers.clear_batch(cx));
         cx.emit(AddPapersEvent::Dismiss);
     }
