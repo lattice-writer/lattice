@@ -94,8 +94,9 @@ export function completePreamble(rootText: string, known: string, entryPath: str
   const withheld = safe ? [] : block;
   if (!insertions.length) return { text: null, added: [], withheld, unlisted };
   let text = rootText;
-  // From the end, so each offset still points where it did.
-  for (const { from, insert } of [...insertions].sort((a, b) => b.from - a.from)) text = text.slice(0, from) + insert + text.slice(from);
+  // From the end, so each offset still points where it did. With no package line, the packages and the
+  // definitions share an offset: the definitions, pushed last, go in first and so end up after them.
+  for (const { from, insert } of [...insertions].sort((a, b) => a.from - b.from).reverse()) text = text.slice(0, from) + insert + text.slice(from);
   const added = insertions.flatMap(({ insert }) => insert.split("\n").filter((line) => line.trim()));
   return { text, added, withheld, unlisted };
 }
