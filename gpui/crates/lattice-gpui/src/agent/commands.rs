@@ -53,6 +53,7 @@ use lattice_core::{
 use serde_json::{Value, json};
 
 use super::runtime::AgentRuntime;
+use crate::structured::unasked_replacement;
 
 /// The commands answered here; the surface answers the ones that need a
 /// window (the save panel) or the app (the browser, the clipboard).
@@ -74,6 +75,7 @@ pub fn handles(command: &str) -> bool {
             | "prepare_latex_figure"
             | "preview_latex_figure"
             | "save_agent_visual"
+            | "unasked_replacement"
             | "agent_text_task"
             | "set_agent_turn_running"
             | "get_model_endpoint"
@@ -197,6 +199,7 @@ pub fn invoke(
                 )
             })
         }
+        "unasked_replacement" => Task::ready(unasked_replacement(&args)),
         // An Agent visual's HTML, which the panel cannot download itself
         // (WebKit cancels a frame's download), where the writer chose.
         "save_agent_visual" => {

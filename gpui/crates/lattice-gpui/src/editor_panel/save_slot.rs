@@ -7,8 +7,9 @@
 //! full disk, a project folder that went away), as `save-source-copy.ts`
 //! has it: ask where a copy goes and write the text on screen there, through
 //! lattice-core's `export::save_text_copy`, which keeps a text file's name
-//! (a name without an extension becomes `.txt`). A cancelled panel writes
-//! nothing; the outcome is a Save notice either way.
+//! (a name without an extension becomes `.txt`, asking first if that file is
+//! there). A cancelled panel or question writes nothing; otherwise the outcome
+//! is a Save notice.
 
 use lattice_editor::write::{disk, permit_text_copy};
 use std::{path::PathBuf, time::Duration};
@@ -18,7 +19,10 @@ use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
 use super::EditorPanel;
-use crate::notices::{self, Notice};
+use crate::{
+    confirm,
+    notices::{self, Notice},
+};
 
 /// How often the slot's age ("2m ago") is read again while it shows
 /// (`AGE_REFRESH_MS`).
@@ -91,6 +95,12 @@ impl EditorPanel {
                     return;
                 }
             };
+            if !cx
+                .update(|cx| confirm::replacement(&destination, "text", cx))
+                .await
+            {
+                return;
+            }
             let (permit, destination) = match cx.update(|cx| permit_text_copy(&destination, cx)) {
                 Ok(permitted) => permitted,
                 Err(message) => {

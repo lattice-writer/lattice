@@ -25,7 +25,7 @@ import {
   annotationStatus, editorCommentAuthorDisplayName, type EditorComment,
 } from "../editor/comments/editor-comment-data";
 import { useIntentLabels } from "../editor/comments/use-intent-labels";
-import { toMessage } from "../app-utils";
+import { toMessage, confirmReplacement } from "../app-utils";
 import { i18n } from "../i18n";
 import { logAction } from "../telemetry/app-notify";
 import { PDFDateString } from "./pdfjs-runtime";
@@ -197,8 +197,8 @@ export default function ReviewPdfSheet({ recordRef, fileName, annotations, round
       title: t`Export review PDF`,
       defaultPath: reviewFileName(fileName),
       filters: [{ name: t`PDF document`, extensions: ["pdf"] }],
-    }).then((destination) => {
-      if (!destination) return;
+    }).then(async (destination) => {
+      if (!destination || !(await confirmReplacement(destination, "pdf"))) return;
       setBusy(true);
       const trace = logAction(PDF_SOURCE, t`Export review PDF`, fileName);
       return invoke<string>("save_review_pdf", { projectRoot, destination, review: { digest, notes: reviewNotes } })
@@ -209,7 +209,7 @@ export default function ReviewPdfSheet({ recordRef, fileName, annotations, round
           trace.fail(reason);
           setBusy(false);
         });
-    }, (reason: unknown) => logAction(PDF_SOURCE, t`Export review PDF`, fileName).fail(reason));
+    }).catch((reason: unknown) => logAction(PDF_SOURCE, t`Export review PDF`, fileName).fail(reason));
   };
 
   const placementLabel = (placement: ReviewPlacement | undefined) => {

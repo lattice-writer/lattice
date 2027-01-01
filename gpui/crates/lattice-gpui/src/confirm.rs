@@ -3,7 +3,10 @@
 //! first and the answer last, the answer drawn as danger when it destroys.
 //! One question at a time; the shell draws it ([`ConfirmHost`]).
 
-use std::rc::Rc;
+use std::{cell::Cell, future::Future, path::Path, rc::Rc};
+
+use futures::channel::oneshot;
+use lattice_core::export;
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Global, InteractiveElement as _,
@@ -130,6 +133,37 @@ impl Confirm {
         self.on_replaced = Some(Box::new(replaced));
         self
     }
+}
+
+/// Ask before a save to `chosen` replaces a file the save panel did not ask
+/// about (`export::unasked_replacement`); true at once when there is none.
+/// A destination `kind` refuses is left for the save itself to report.
+pub fn replacement(chosen: &Path, kind: &str, cx: &mut App) -> impl Future<Output = bool> + use<> {
+    let (answer, answered) = oneshot::channel();
+    let answer = Rc::new(Cell::new(Some(answer)));
+    let send = move |replace: bool| {
+        if let Some(answer) = answer.take() {
+            answer.send(replace).ok();
+        }
+    };
+    match export::unasked_replacement(chosen, kind) {
+        Ok(Some(taken)) => {
+            let name = taken
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let cancel = send.clone();
+            let question = Confirm::new(t!("Replace “{name}”?", name = name))
+                .body(t!("A file with this name is already in that folder."))
+                .confirm_label(t!("Replace"))
+                .destructive()
+                .on_confirm(move |_, _| send(true))
+                .on_cancel(move |_| cancel(false));
+            ask(question, cx);
+        }
+        _ => send(true),
+    }
+    async move { answered.await.unwrap_or(false) }
 }
 
 pub struct ConfirmHost {
@@ -426,5 +460,27 @@ impl Render for ConfirmHost {
         )
         .priority(PRIORITY)
         .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    async fn only_a_file_under_the_finished_name_is_asked_about(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().expect("a folder");
+        std::fs::write(folder.path().join("notes.txt"), "kept").expect("a file");
+
+        let fresh = cx.update(|cx| replacement(&folder.path().join("fresh"), "text", cx));
+        assert!(!cx.update(|cx| is_pending(cx)));
+        assert!(fresh.await);
+
+        let taken = cx.update(|cx| replacement(&folder.path().join("notes"), "text", cx));
+        assert!(cx.update(|cx| is_pending(cx)));
+        // A question asked over it leaves it unanswered, which keeps the file.
+        cx.update(|cx| ask(Confirm::new("Another"), cx));
+        assert!(!taken.await);
     }
 }

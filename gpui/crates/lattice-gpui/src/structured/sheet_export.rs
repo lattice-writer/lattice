@@ -47,6 +47,12 @@ impl StructuredDocument {
         .detach();
     }
 
+    /// `unasked_replacement`: the file the page's save would replace without
+    /// the panel having asked, for the page to ask about.
+    pub(super) fn unasked_replacement(&mut self, id: u64, args: &Value, cx: &mut Context<Self>) {
+        self.respond(id, unasked_replacement(args), cx);
+    }
+
     /// `save_xlsx`: the workbook's bytes written where the writer chose,
     /// checked as the Tauri app checks them (lattice-core's `export::save`).
     pub(super) fn save_xlsx(&mut self, id: u64, payload: &Value, cx: &mut Context<Self>) {
@@ -79,6 +85,15 @@ impl StructuredDocument {
         })
         .detach();
     }
+}
+
+/// The `unasked_replacement` command's answer, as the Tauri app's: a path, or
+/// `null`.
+pub(crate) fn unasked_replacement(args: &Value) -> Result<Value, String> {
+    let text = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default();
+    let taken =
+        lattice_core::export::unasked_replacement(Path::new(text("destination")), text("kind"))?;
+    Ok(json!(taken.map(|path| path.to_string_lossy().into_owned())))
 }
 
 /// `save_xlsx`'s destination (a base64 UTF-8 header, `x-xlsx-destination`)

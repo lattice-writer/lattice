@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { clearAppLogs, getAppLogEntry, getAppToastOptions, getVisibleAppToastIds } from "../telemetry/app-log-store";
 import { invokeCalls } from "../platform/tauri-test-mocks";
+import { registerConfirmActionHandler } from "../app-utils";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
 
@@ -195,6 +196,23 @@ describe("the open file deleted outside Lattice", () => {
     expect(new TextDecoder().decode(bytes as Uint8Array)).toBe("Intro, unsaved");
     expect(docs.current()).toMatchObject({ file: "main.tex", tabs: ["main.tex"] });
     expect(toastTitled("Saved your edits to /Users/me/Desktop/intro.tex")).toBeDefined();
+  });
+
+  it("keeps the edits open when Save As would replace a file and the writer declines", async () => {
+    const { docs } = await deletedWhileTyping();
+    const notice = toastTitled("intro.tex is no longer on disk")!;
+    const answer = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation(async (command, args, options) => (
+      command === "unasked_replacement" ? "/Users/me/Desktop/intro.txt" : answer(command, args, options)
+    ));
+    vi.mocked(saveDialog).mockResolvedValueOnce("/Users/me/Desktop/intro");
+    const ask = vi.fn(async () => "cancel" as const);
+    const unregister = registerConfirmActionHandler(ask);
+    await act(async () => { await notice.options!.secondaryAction!.onClick(); });
+    unregister();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "save_source_copy")).toHaveLength(0);
+    expect(docs.current()).toMatchObject({ file: "intro.tex", text: "Intro, unsaved" });
   });
 
   it("drops the edits when the writer closes the tab", async () => {

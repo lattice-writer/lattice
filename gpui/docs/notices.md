@@ -16,6 +16,7 @@ An import that outlasts 400 ms shows its progress, which its outcome replaces.
 A file past the editor's size limit does not open in a modal: an error notice gives its size and the limit, with Show in Finder, and any other failure to open shows as an error notice as it came.
 A host error (lattice-core's English) reads in the interface language on the card, matched against the Rust literal that wrote it through the Tauri app's catalog (`src/platform/host-errors-*.ts`, written into `host_errors/catalog.rs` by `node scripts/gpui-host-errors.mjs`, which `pnpm gate:changed` checks is current); the log and Copy keep the English.
 A failed save turns the status bar's save slot red; its popover names the file and why, with Try again and Save a copy…, which writes the text on screen where the writer chooses under a text file's name and says where in a Save notice.
+A name typed without an extension becomes `.txt`; if that file is already there, the app asks before replacing it, as its other exports that finish a typed name do (`confirm::replacement`).
 The slot also says how long ago the file saved, and with a linked Overleaf project its popover says when it last synced, with Try now offline and Sync now in manual mode.
 
 ## In the e2e scenario

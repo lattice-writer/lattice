@@ -1633,6 +1633,10 @@ msgstr "A file or folder already exists with that name."
 msgid "A file with that name already exists."
 msgstr "A file with that name already exists."
 
+#: src/app-utils.ts
+msgid "A file with this name is already in that folder."
+msgstr "A file with this name is already in that folder."
+
 #: src/platform/host-errors-project.ts
 msgid "A folder cannot be copied inside itself."
 msgstr "A folder cannot be copied inside itself."
@@ -14658,6 +14662,7 @@ msgstr "Repairing…"
 msgid "Repeated author names; verify against the publication's author list before removing duplicates."
 msgstr "Repeated author names; verify against the publication's author list before removing duplicates."
 
+#: src/app-utils.ts
 #: src/editor/latex/search-panel.ts
 #: src/editor/markdown/engine/chrome/find-replace.tsx
 #: src/project/import-conflict-dialog.tsx
@@ -14667,6 +14672,10 @@ msgstr "Replace"
 #: src/components/ui/inline-edits.tsx
 msgid "Replace “{deleted}” with “{inserted}”"
 msgstr "Replace “{deleted}” with “{inserted}”"
+
+#: src/app-utils.ts
+msgid "Replace “{name}”?"
+msgstr "Replace “{name}”?"
 
 #: src/project/project-replace-dialog.tsx
 msgid "Replace {replacementCount}"

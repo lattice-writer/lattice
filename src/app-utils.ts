@@ -557,3 +557,20 @@ export async function chooseAction(
   if (answer === false) return "cancel";
   return answer;
 }
+
+/**
+ * Whether a save to `destination` may go ahead. A name typed without an
+ * extension gains one only after the save panel has closed, so the panel never
+ * asked about a file already under the finished name; this asks.
+ */
+export async function confirmReplacement(destination: string, kind: "html" | "pdf" | "text" | "xlsx"): Promise<boolean> {
+  const taken = await invoke<string | null>("unasked_replacement", { destination, kind });
+  if (!taken) return true;
+  const name = baseName(taken);
+  return confirmAction({
+    title: i18n._(msg`Replace “${name}”?`),
+    message: i18n._(msg`A file with this name is already in that folder.`),
+    confirmLabel: i18n._(msg`Replace`),
+    destructive: true,
+  });
+}

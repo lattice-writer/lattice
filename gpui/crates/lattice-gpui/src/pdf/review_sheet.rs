@@ -37,6 +37,7 @@ use crate::annotations::{
     card,
     model::{self, Intent, Status},
 };
+use crate::confirm;
 
 /// The cover note's id, in its `/NM`.
 const COVER_ID: &str = "review-cover";
@@ -370,6 +371,13 @@ impl ReviewSheet {
         let chosen = cx.prompt_for_new_path(&directory, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(destination))) = chosen.await {
+                let Ok(replace) = cx.update(|_, cx| confirm::replacement(&destination, "pdf", cx))
+                else {
+                    return;
+                };
+                if !replace.await {
+                    return;
+                }
                 this.update_in(cx, |this, window, cx| {
                     this.export_to(destination, window, cx)
                 })

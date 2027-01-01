@@ -117,6 +117,20 @@ pub fn text_copy_destination(path: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// The file a save to `path` would replace without its save panel having
+/// asked: the one under the finished name, when that is not the name typed.
+/// `kind` is a format's extension; anything else is [`save_text_copy`]'s.
+pub fn unasked_replacement(path: &Path, kind: &str) -> Result<Option<PathBuf>, String> {
+    let destination = match [&PDF, &XLSX, &HTML].into_iter().find(|format| format.extension == kind)
+    {
+        Some(format) => destination(path, format)?,
+        None => text_copy_destination(path)?,
+    };
+    // A link that leads nowhere is still written through.
+    let taken = destination != path && destination.symlink_metadata().is_ok();
+    Ok(taken.then_some(destination))
+}
+
 /// A copy of the open file the writer could not save in place (a full disk, a
 /// project folder that went away), written where they chose. UTF-8 text only,
 /// under a text file's name; a name without an extension becomes `.txt`.
@@ -173,6 +187,26 @@ mod tests {
         assert!(save(&directory.join("other.csv"), &bytes, &XLSX).is_err());
         assert!(save(&directory.join("other.xlsx"), b"PK not a workbook", &XLSX).is_err());
         assert!(!directory.join("other.xlsx").exists());
+    }
+
+    #[test]
+    fn only_a_finished_name_the_panel_did_not_see_is_replaced_unasked() {
+        let directory = TempDir::new("export-taken");
+        for name in ["notes.txt", "paper.pdf", "results.xlsx", "page.html"] {
+            fs::write(directory.join(name), "kept").unwrap();
+        }
+        for (typed, kind, taken) in [
+            ("notes", "text", "notes.txt"),
+            ("paper", "pdf", "paper.pdf"),
+            ("results", "xlsx", "results.xlsx"),
+            ("page", "html", "page.html"),
+        ] {
+            let found = unasked_replacement(&directory.join(typed), kind).unwrap();
+            assert_eq!(found, Some(directory.join(taken)), "{typed}");
+            // The panel saw this one and asked about it itself.
+            assert_eq!(unasked_replacement(&directory.join(taken), kind).unwrap(), None);
+        }
+        assert_eq!(unasked_replacement(&directory.join("new"), "text").unwrap(), None);
     }
 
     #[test]

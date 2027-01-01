@@ -5,6 +5,7 @@ import { i18n } from "../i18n";
 import { utf8ToBase64 } from "../pdf/pdf-bytes";
 import { logAction } from "../telemetry/app-notify";
 import { baseName } from "../lib/base-name";
+import { confirmReplacement } from "../app-utils";
 
 /**
  * The way out when the open file cannot be written in place (a full disk, a
@@ -17,7 +18,7 @@ export async function saveSourceCopy(path: string, text: string): Promise<void> 
   const trace = logAction(i18n._(msg`Save`), i18n._(msg`Save a copy`), name, "save-source-copy");
   try {
     const destination = await saveDialog({ title: i18n._(msg`Save a copy of ${name}`), defaultPath: name });
-    if (!destination) return;
+    if (!destination || !(await confirmReplacement(destination, "text"))) return;
     const written = await writeSourceCopy(destination, text);
     trace.ok(i18n._(msg`Saved a copy to ${written}`));
   } catch (reason) {

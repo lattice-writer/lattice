@@ -517,6 +517,19 @@ pub async fn save_agent_visual(request: tauri::ipc::Request<'_>) -> Result<Strin
     run_blocking("Agent visual save", move || export::save(&path, &bytes, &export::HTML)).await
 }
 
+/// The file a save to `destination` would replace without the save panel
+/// having asked, for the page to ask about before it saves.
+#[tauri::command]
+pub async fn unasked_replacement(
+    destination: String, kind: String,
+) -> Result<Option<String>, String> {
+    run_blocking("Save destination check", move || {
+        let taken = export::unasked_replacement(Path::new(&destination), &kind)?;
+        Ok(taken.map(|path| path.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
 /// A copy of the open file, when saving it in place failed, written where
 /// the writer chose.
 #[tauri::command]

@@ -76,6 +76,7 @@ pub(crate) use page_notice::show as show_page_notice;
 mod presentation;
 pub mod resources;
 mod sheet_export;
+pub(crate) use sheet_export::unasked_replacement;
 mod skeleton;
 mod slides;
 
@@ -540,6 +541,9 @@ impl StructuredDocument {
         let args = payload.get("args").cloned().unwrap_or(Value::Null);
         match (self.kind, command.as_str()) {
             (_, "plugin:dialog|save") => self.save_panel(id, &args, window, cx),
+            (StructuredKind::Sheet, "unasked_replacement") => {
+                self.unasked_replacement(id, &args, cx)
+            }
             (StructuredKind::Sheet, "save_xlsx") => self.save_xlsx(id, &payload, cx),
             (StructuredKind::Deck, "open_project_window") => {
                 self.open_project_window(id, &args, cx)

@@ -76,6 +76,7 @@ import { pdfDarkPagesSetting, togglePdfDarkPages, watchPdfDarkPages } from "./pd
 import { PdfDarkPagesButton } from "./pdf-dark-pages-button";
 import "@pdfslick/core/dist/pdf_viewer.css";
 import "./pdf-viewer.css";
+import { confirmReplacement } from "../app-utils";
 
 export type { PdfAnnotationMark, PdfSourceQuote, PdfSyncTarget, PdfTextSelection };
 
@@ -401,7 +402,7 @@ export function PdfPreview({
       filters: [{ name: t`PDF document`, extensions: ["pdf"] }],
     })
       .then(async (destination) => {
-        if (!destination) return;
+        if (!destination || !(await confirmReplacement(destination, "pdf"))) return;
         const path = pdfBytes
           ? await invoke<string>("save_compiled_pdf", pdfBytes, {
             headers: { "x-pdf-destination": utf8ToBase64(destination) },

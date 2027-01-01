@@ -5,7 +5,7 @@
 import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { toMessage } from "../app-utils";
+import { toMessage, confirmReplacement } from "../app-utils";
 import { i18n } from "../i18n";
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from "../telemetry/app-notify";
 import type { EditorWriteResult } from "./open-slide-writes";
@@ -157,6 +157,12 @@ async function saveElsewhere(context: VanishedContext, vanished: VanishedFile) {
   const text = textRef.current;
   try {
     if (nextPath === null) {
+      const replace = await confirmReplacement(destination, "text");
+      if (!stillWaiting(store, vanished)) return;
+      if (!replace) {
+        vanished.announce();
+        return;
+      }
       const written = await writeSourceCopy(destination, text);
       settleVanished(vanishedRef, vanished);
       await tree.remove([path]);

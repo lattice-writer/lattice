@@ -4,6 +4,7 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { i18n } from "../i18n";
 import { utf8ToBase64 } from "../pdf/pdf-bytes";
 import { logAction } from "../telemetry/app-notify";
+import { confirmReplacement } from "../app-utils";
 
 /**
  * The Agent panel's request to save an inline visual's HTML. WebKit cancels a
@@ -89,7 +90,7 @@ export function saveAgentVisual(request: AgentVisualSave): void {
     filters: [{ name: i18n._(msg`HTML document`), extensions: ["html"] }],
   })
     .then(async (destination) => {
-      if (!destination) return;
+      if (!destination || !(await confirmReplacement(destination, "html"))) return;
       const path = await invoke<string>("save_agent_visual", new TextEncoder().encode(request.html), {
         headers: { "x-html-destination": utf8ToBase64(destination) },
       });

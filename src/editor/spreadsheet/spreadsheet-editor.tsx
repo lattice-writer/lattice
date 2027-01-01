@@ -6,7 +6,7 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import * as Y from "yjs";
 import { CommandType, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY, type IExecutionOptions, type IWorkbookData } from "@univerjs/core";
 import type { FWorkbook } from "@univerjs/preset-sheets-core";
-import { isRecord } from "../../app-utils";
+import { isRecord, confirmReplacement } from "../../app-utils";
 import { logAction } from "../../telemetry/app-notify";
 import type { SpreadsheetFileViewState } from "../../app-types";
 import { ExternalScrollbar } from "../../components/ui/external-scrollbar";
@@ -268,7 +268,7 @@ function SpreadsheetEditorSurface({
             defaultPath: fileName,
             filters: [{ name: i18n._(SPREADSHEET_MESSAGES.exportFileType), extensions: ["xlsx"] }],
           });
-          if (!destination) return;
+          if (!destination || !(await confirmReplacement(destination, "xlsx"))) return;
           const snapshot = commandSnapshot(workbook, spreadsheetSnapshotFromDoc(doc));
           const { spreadsheetWorkbookToXlsx } = await import("./spreadsheet-xlsx");
           const bytes = await spreadsheetWorkbookToXlsx(snapshot);
