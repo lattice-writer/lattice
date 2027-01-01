@@ -27,13 +27,17 @@ export type Ink = {
 export type Reading = { tree: Tree; ink: Ink[] };
 
 const BLANK = /[\s\u200b]/;
-const RULES = ".frac-line, .overline-line, .underline-line, .rule, .hline, .hdashline";
+const RULES = ["frac-line", "overline-line", "underline-line", "rule", "hline", "hdashline"];
 
 /** Every thing drawn under `root`, in document order. */
 function marks(root: Element): Mark[] {
   const found: Mark[] = [];
   let space = false;
-  const itemOf = (element: Element | null) => element?.closest("[data-i]")?.getAttribute("data-i") ?? null;
+  // Walked and matched by hand: this runs for every node, and jsdom's selectors made the tests several times slower.
+  const itemOf = (element: Element | null) => {
+    while (element && !element.hasAttribute("data-i")) element = element.parentElement;
+    return element?.getAttribute("data-i") ?? null;
+  };
   const visit = (node: Node) => {
     if (node instanceof Text) {
       let offset = 0;
@@ -48,7 +52,7 @@ function marks(root: Element): Mark[] {
     }
     if (!(node instanceof Element)) return;
     if (node.classList.contains("mspace") && parseFloat((node as HTMLElement).style.marginRight) > 0) space = true;
-    if (node.tagName.toLowerCase() === "svg" || node.matches(RULES)) {
+    if (node.tagName.toLowerCase() === "svg" || RULES.some((name) => node.classList.contains(name))) {
       found.push({ char: "", node: node.tagName.toLowerCase() === "svg" ? node.parentElement! : node, offset: 0, item: itemOf(node), space: false });
       return;
     }
