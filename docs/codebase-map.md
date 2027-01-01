@@ -383,7 +383,7 @@ they assert across several modules or on files rather than testing one export:
 `src/platform/react-compiler-guard.test.ts`,
 `src/platform/tauri-security-config.test.ts`,
 `src/components/ui/motion-controls.test.tsx`,
-`src/pdf/pdf-viewer-component.test.tsx`. Most of these are
+`src/pdf/pdf-viewer-component.test.tsx`, `src/pdf/pdf-project-file.test.tsx`. Most of these are
 intentional (a scenario suite, not a unit suite) — but you cannot infer what a
 test covers from its filename here. Open it.
 
