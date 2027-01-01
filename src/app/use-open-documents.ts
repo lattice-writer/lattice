@@ -85,13 +85,17 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
 
   /** Re-read the open Paper's files after something else rewrote them, unless they hold unsaved edits. */
   const reloadPaper = useCallback(async (arxivId: string) => {
-    const root = renderedRef.current.project?.root;
-    const stillClean = () => renderedRef.current.project?.root === root
+    // A read that a save, another open or another project overtook is stale.
+    const ownsProject = captureProjectScope();
+    const opened = intentRef.current;
+    const saves = saveActivityRef.current.generation;
+    const stillClean = () => ownsProject() && intentRef.current === opened
+      && saveActivityRef.current.generation === saves && !saveActivityRef.current.pending
       && renderedRef.current.paper?.arxivId === arxivId && !flushAndCheckDirty("paper");
     if (!stillClean()) return;
     const { markdown, blog, failure } = await readPaperDocuments(arxivId);
     if (!failure && stillClean()) setPaperBuffers(markdown, blog);
-  }, [flushAndCheckDirty, renderedRef, setPaperBuffers]);
+  }, [captureProjectScope, flushAndCheckDirty, intentRef, renderedRef, saveActivityRef, setPaperBuffers]);
 
   const close = useCallback(async (key: string) => {
     const { file: activeFile, paper: openPaperNow, asset: openAsset, assetPaths: assets } = renderedRef.current;

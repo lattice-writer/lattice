@@ -543,7 +543,10 @@ impl PapersPanel {
         let view = cx.entity().downgrade();
         let menu_paper = paper.clone();
         let root = self.root.clone();
-        let fixable = self.fixable_formulas.contains(&menu_paper.arxiv_id);
+        let fixable = self
+            .fixable_formulas
+            .get(&menu_paper.arxiv_id)
+            .is_some_and(|seen| seen.1);
         row.context_menu(move |menu, _, _| {
             let mut menu = menu;
             if readable {

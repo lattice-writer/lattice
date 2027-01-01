@@ -235,7 +235,7 @@ pub struct PapersPanel {
     text_waiting: bool,
     text_task: Option<Task<()>>,
     /// Papers whose full text holds formulas an earlier converter wrote twice.
-    fixable_formulas: HashSet<String>,
+    fixable_formulas: formulas::Fixable,
     _formulas: Option<Task<()>>,
     /// Papers whose hits show beyond the first three.
     pub(crate) expanded_hits: HashSet<String>,
@@ -336,7 +336,7 @@ impl PapersPanel {
             text_generation: 0,
             text_waiting: false,
             text_task: None,
-            fixable_formulas: HashSet::new(),
+            fixable_formulas: Default::default(),
             _formulas: None,
             expanded_hits: HashSet::new(),
             sort: Sort::default(),
@@ -392,6 +392,7 @@ impl PapersPanel {
         self.root = Some(root);
         self.papers.clear();
         self.bibliography_papers.clear();
+        self.fixable_formulas.clear();
         self.list_revision += 1;
         self.load = Load::Loading;
         self.facts = Facts::default();

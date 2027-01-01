@@ -113,10 +113,63 @@ describe("paper formulas", () => {
     }));
   });
 
-  it("offers no fix for a Paper with nothing to fix", async () => {
-    renderPaper({ can_fix_paper_formulas: false });
+  it("drops the fix from the menu once the Paper has nothing to fix", async () => {
+    const answers = [deferred<boolean>(), deferred<boolean>()];
+    let asked = 0;
+    renderPaper({ can_fix_paper_formulas: () => answers[asked++]!.promise });
     await openRowMenu();
-    await expectInvoked("can_fix_paper_formulas", { arxivId: ID });
+    await act(async () => answers[0]!.resolve(true));
+    expect(await screen.findByRole("menuitem", { name: "Fix formulas" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await openRowMenu();
+    await waitFor(() => expect(asked).toBe(2));
+    await act(async () => answers[1]!.resolve(false));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Fix formulas" })).toBeNull();
+  });
+
+  it("drops a re-read that an edit and its save overtook", async () => {
+    const reread = deferred<string>();
+    const scan = deferred<string[]>();
+    let reads = 0;
+    renderPaper({
+      papers_awaiting_formula_repair: () => scan.promise,
+      repair_paper_formulas_unasked: true,
+      read_paper: () => (++reads === 1 ? "# Doubled body" : reread.promise),
+    });
+    await openPaper("Formula paper");
+    await screen.findByRole("heading", { name: "Doubled body" });
+    scan.resolve([ID]);
+    await waitFor(() => expect(reads).toBe(2));
+    const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
+    act(() => editor.commands.insertContentAt(editor.state.doc.content.size, " typed"));
+    await waitFor(() => expect(invokeCalls("write_project_file").length).toBeGreaterThan(0), { timeout: 5000 });
+    await act(async () => reread.resolve("# Stale body"));
+    await pause(50);
+    expect(screen.queryByRole("heading", { name: "Stale body" })).toBeNull();
+    expect(editor.state.doc.textContent).toContain("typed");
+  });
+
+  it("waits for a note still being saved before fixing", async () => {
+    const saved = deferred<void>();
+    renderPaper({
+      can_fix_paper_formulas: true,
+      list_annotations: { annotations: [note(ID)], rounds: [] },
+      save_annotations: () => saved.promise,
+      fix_paper_formulas: [],
+    });
+    await openPaper("Formula paper");
+    await screen.findByRole("heading", { name: "Doubled body" });
+    const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
+    // Typing before the note moves it, which saves the annotations.
+    act(() => editor.commands.insertContentAt(1, "Twice "));
+    await openRowMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Fix formulas" }));
+    await waitFor(() => expect(invokeCalls("save_annotations").length).toBeGreaterThan(0), { timeout: 5000 });
+    await pause(50);
+    expect(invokeCalls("fix_paper_formulas")).toEqual([]);
+    await act(async () => saved.resolve());
+    await expectInvoked("fix_paper_formulas", { arxivId: ID, projectRoot: ROOT });
   });
 });

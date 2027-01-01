@@ -127,6 +127,89 @@ fn a_repaired_abstract_line_stays_abstract() {
     assert_eq!(text::repairs(&once, heading_slug), []);
 }
 
+#[test]
+fn a_title_an_earlier_version_recorded_with_its_escapes_is_updated() {
+    let old = OLD.replace("π 0 \\\\pi_{0}", "β \\\\beta");
+    let project = project(&old, OLD_CONVERTER);
+    let mut named = metadata(&old, OLD_CONVERTER);
+    named.citation_key = "doe2026".into();
+    named.title = r"Why does β \\beta forget? ✓".into();
+    project.write_bundle(&old, &named);
+    assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
+    let stored = PaperMetadata::read(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
+    assert_eq!(stored.title, r"Why does $\beta$ forget? ✓");
+}
+
+/// A save under way when the repair reaches its last look: the repair waits for
+/// it, then sees what it wrote.
+#[test]
+fn a_save_under_way_holds_the_repair_off_and_is_kept() {
+    let newer = format!("{OLD}\nTyped meanwhile.\n");
+    for annotated in [false, true] {
+        let project = project(OLD, OLD_CONVERTER);
+        let repair = prepare_formula_repair(&project.root, ID).unwrap().unwrap();
+        let saving = crate::project::hold_saves();
+        let root = project.root.clone();
+        let commit = std::thread::spawn(move || commit_formula_repair(&root, &repair));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let expected = if annotated {
+            annotate(&project, &[note("n", OLD, "Nothing")]);
+            OLD
+        } else {
+            project.write(&format!(".research/papers/{ID}/paper.md"), &newer);
+            &newer
+        };
+        drop(saving);
+        assert_eq!(commit.join().unwrap(), Ok(None), "{annotated}");
+        assert_eq!(read(&project, "paper.md"), expected, "{annotated}");
+        assert!(!project.root.join(format!(".research/papers/{ID}/paper.legacy.md")).exists());
+    }
+}
+
+#[test]
+fn an_editor_save_and_a_write_wait_for_the_saves_held() {
+    let project = project(OLD, OLD_CONVERTER);
+    project.write("main.tex", "old");
+    let saving = crate::project::hold_saves();
+    let (edit, write) = (project.root.clone(), project.root.clone());
+    let edit = std::thread::spawn(move || {
+        crate::project::apply_editor_transaction(&edit, "main.tex".into(), "new".into(), None, None)
+            .map(|_| ())
+    });
+    let write =
+        std::thread::spawn(move || crate::project::write_text(&write, "notes.tex", "written"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert!(!edit.is_finished() && !write.is_finished());
+    drop(saving);
+    assert_eq!((edit.join().unwrap(), write.join().unwrap()), (Ok(()), Ok(())));
+}
+
+#[test]
+fn a_write_that_fails_leaves_the_text_the_notes_and_no_copy() {
+    for failing in ["paper.md", "metadata.json"] {
+        let project = project(OLD, OLD_CONVERTER);
+        let comments = [note("inside", OLD, "π 0.5")];
+        annotate(&project, &comments);
+        let record = read(&project, "metadata.json");
+        let copy = project.root.join(format!(".research/papers/{ID}/paper.legacy.md"));
+        FAILING.with(|cell| cell.set(Some(failing)));
+        assert!(fix_formulas(&project.root, ID).is_err(), "{failing}");
+        assert_eq!(read(&project, "paper.md"), OLD, "{failing}");
+        assert_eq!(read(&project, "metadata.json"), record, "{failing}");
+        let stored = crate::project::read_annotations(&project.root).unwrap().annotations;
+        assert_eq!(anchor(&stored[0]), anchor(&comments[0]), "{failing}");
+        assert!(!copy.exists(), "{failing}");
+
+        // Unasked, the failure was the one try.
+        project.write(".research/annotations.json", r#"{"annotations": [], "rounds": []}"#);
+        assert!(repair_formulas_unasked(&project.root, ID).is_err(), "{failing}");
+        assert!(papers_awaiting_formula_repair(&project.root).is_empty(), "{failing}");
+        assert!(!copy.exists(), "{failing}");
+        FAILING.with(|cell| cell.set(None));
+        assert!(can_fix_formulas(&project.root, ID), "{failing}");
+    }
+}
+
 /// Every combination of what the writer may have done to a paper and who
 /// wrote it: 3 converters × edited × 3 states of the annotations × tried.
 #[test]
@@ -278,19 +361,37 @@ fn repaired(old: &str) -> String {
 
 #[test]
 fn only_the_doubled_formula_is_replaced() {
-    // A mark the LaTeX does not draw is the title's own.
+    // A mark the LaTeX does not draw is the title's own, joined to it or not,
+    // and a group is never cut short.
     assert_eq!(repaired("## Models & π 0 \\pi_{0}\n"), "## Models & $\\pi_{0}$\n");
-    // Inside display maths and code nothing is read or relinked.
-    let kept = "## Notes\n\n## Abstract\n\n$$\nA A = B\n$$\n\n`a code span\nA A`\n\n    A A\n\nHere $A$ .\n";
-    assert_eq!(repaired(kept), kept);
+    assert_eq!(repaired("## Models &π 0 \\pi_{0}\n"), "## Models &π 0 \\pi_{0}\n");
+    assert_eq!(repaired("## Square x 2 x^{ 2 }\n"), "## Square $x^{ 2 }$\n");
+    // Inside display maths and code nothing is read or relinked. The body's
+    // `$A$` would vouch for "A A" anywhere else.
+    let body = "\n## Notes\n\nHere $A$ .\n";
+    assert_eq!(
+        repaired(&format!("## Abstract\n\nA A\n{body}")),
+        format!("## Abstract\n\n$A$\n{body}")
+    );
+    for protected in [
+        "$$\nA A\n$$",
+        "`a code span\nA A`",
+        "``keep ` A A ` here``",
+        "````\n```\nA A\n````",
+        "~~~~\n~~~\nA A\n~~~~",
+        "    A A",
+    ] {
+        let kept = format!("## Abstract\n\n{protected}\n{body}");
+        assert_eq!(repaired(&kept), kept, "{protected}");
+    }
     // A `$$` the converter left unpaired does not hide the headings after it.
     assert_eq!(
         repaired("$$\nx.$$\\end{array}\n$$\n\n## Order α \\alpha\n"),
         "$$\nx.$$\\end{array}\n$$\n\n## Order $\\alpha$\n"
     );
     assert_eq!(
-        repaired("## The k k case\n\n`[a](#the-k-k-case)` and [a](#the-k-k-case), $k$\n"),
-        "## The $k$ case\n\n`[a](#the-k-k-case)` and [a](#the-k-case), $k$\n"
+        repaired("## The k k case\n\n``[a](#the-k-k-case)`` and [a](#the-k-k-case), $k$\n"),
+        "## The $k$ case\n\n``[a](#the-k-k-case)`` and [a](#the-k-case), $k$\n"
     );
     // A label's capital stays a label once the label itself was repaired.
     let once = repaired("## Model Model A A bound\n\n$Model$ and $A$\n");

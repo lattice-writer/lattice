@@ -49,6 +49,8 @@ struct ProjectNotes {
     generation: u64,
     /// Saves sent and not yet written.
     saving: usize,
+    /// Why the last save to finish was not written.
+    unwritten: Option<String>,
     /// The status counters' read of the project last followed.
     counters_seen: u64,
     _read: Option<Task<()>>,
@@ -279,6 +281,11 @@ impl AnnotationStore {
             .is_none_or(|entry| entry.saving == 0)
     }
 
+    /// Why the file may lack a change made here: its last save failed.
+    pub fn save_failure(&self, root: &Path) -> Option<&str> {
+        self.projects.get(root)?.unwritten.as_deref()
+    }
+
     /// One annotation of `root`'s.
     pub fn get(&self, root: &Path, id: &str) -> Option<&EditorComment> {
         self.notes(root)?
@@ -342,6 +349,9 @@ impl AnnotationStore {
             this.update(cx, |this, cx| {
                 if let Some(entry) = this.projects.get_mut(&root) {
                     entry.saving = entry.saving.saturating_sub(1);
+                    // Each save holds every annotation, so one written makes
+                    // up for those before it.
+                    entry.unwritten = result.as_ref().err().cloned();
                 }
                 if let Err(error) = result {
                     crate::notices::error(t!("Annotations"), error, cx);

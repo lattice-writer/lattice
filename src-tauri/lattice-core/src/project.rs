@@ -99,7 +99,7 @@ pub use annotations::{
     write_annotations, AnnotationRevision, AnnotationRound, Annotations, CitationReason,
     EditorComment, EditorCommentReply, PdfAnchor, PdfRect,
 };
-pub(crate) use annotations::{retain_open_annotation_saves, rewrite_annotations};
+pub(crate) use annotations::{hold_saves, retain_open_annotation_saves, rewrite_annotations};
 pub use archive::{export_project_zip, import_project_zip};
 pub(crate) use archive::{safe_zip_entry_name, zip_entry_display_name, zip_time};
 pub use assets::{prepare_latex_figure, read_asset, read_asset_range};

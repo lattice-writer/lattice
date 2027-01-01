@@ -167,6 +167,33 @@ fn dollars(text: &str) -> Vec<usize> {
     found
 }
 
+/// The ranges of `line` inside code spans, `open` carrying the backticks of one
+/// not yet closed: only a run of the same length closes it.
+fn code_spans(line: &str, open: &mut Option<usize>) -> Vec<Range<usize>> {
+    let bytes = line.as_bytes();
+    let (mut spans, mut from, mut at) = (Vec::new(), 0, 0);
+    while at < bytes.len() {
+        if open.is_none() && bytes[at] == b'\\' {
+            at += 2;
+            continue;
+        }
+        let run = bytes[at..].iter().take_while(|byte| **byte == b'`').count();
+        match *open {
+            None if run > 0 => (*open, from) = (Some(run), at),
+            Some(length) if length == run => {
+                spans.push(from..at + run);
+                *open = None;
+            }
+            _ => {}
+        }
+        at += run.max(1);
+    }
+    if open.is_some() {
+        spans.push(from..line.len());
+    }
+    spans
+}
+
 struct Word<'a> {
     range: Range<usize>,
     text: &'a str,
@@ -178,12 +205,16 @@ struct Word<'a> {
 /// marks do not pair up, so what is inside them cannot be told.
 fn words(line: &str) -> Option<Vec<Word<'_>>> {
     let marks = dollars(line);
-    let ticks: Vec<usize> = line.match_indices('`').map(|(at, _)| at).collect();
-    if !marks.len().is_multiple_of(2) || !ticks.len().is_multiple_of(2) {
+    let mut open = None;
+    let code = code_spans(line, &mut open);
+    if !marks.len().is_multiple_of(2) || open.is_some() {
         return None;
     }
-    let spans: Vec<(usize, usize)> =
-        marks.chunks(2).chain(ticks.chunks(2)).map(|pair| (pair[0], pair[1])).collect();
+    let spans: Vec<(usize, usize)> = marks
+        .chunks(2)
+        .map(|pair| (pair[0], pair[1]))
+        .chain(code.iter().map(|span| (span.start, span.end - 1)))
+        .collect();
     let mut start = 0;
     Some(
         line.split(' ')
@@ -198,8 +229,8 @@ fn words(line: &str) -> Option<Vec<Word<'_>>> {
     )
 }
 
-/// Whether `tex` draws every mark of `word`, a shown word `key` reads nothing
-/// from: else the word is the text's own ("Models & π 0 \pi_{0}").
+/// Whether `tex` draws every mark of the shown `word` that `key` reads nothing
+/// from: else the mark is the text's own ("Models &π 0 \pi_{0}").
 fn is_drawn(word: &str, tex: &[Word<'_>]) -> bool {
     let has =
         |names: &[&str]| tex.iter().any(|word| names.iter().any(|name| word.text.contains(name)));
@@ -215,6 +246,20 @@ fn is_drawn(word: &str, tex: &[Word<'_>]) -> bool {
         // Accents and spacing the page draws on their own.
         _ => true,
     })
+}
+
+/// Whether the braces of `tex` close, so that no group is cut short.
+fn balanced(tex: &[Word<'_>]) -> bool {
+    let (mut depth, mut escaped) = (0_i32, false);
+    for c in tex.iter().flat_map(|word| word.text.chars()) {
+        match c {
+            '{' if !escaped => depth += 1,
+            '}' if !escaped => depth -= 1,
+            _ => {}
+        }
+        escaped = c == '\\' && !escaped;
+    }
+    depth == 0
 }
 
 /// The doubled formulas of one line, at offsets of `line`. `maths` holds what
@@ -260,11 +305,11 @@ fn doubled(line: &str, maths: &HashSet<String>, commands: &Commands) -> Vec<Edit
                 if tex.len() > letters.len() {
                     break;
                 }
-                if tex != letters {
+                if tex != letters || !balanced(&words[split..end]) {
                     continue;
                 }
-                let own = (at..split)
-                    .any(|i| shown[i].is_empty() && !is_drawn(words[i].text, &words[split..end]));
+                let own =
+                    words[at..split].iter().any(|word| !is_drawn(word.text, &words[split..end]));
                 if own {
                     break;
                 }
@@ -347,9 +392,11 @@ fn indented(line: &str) -> bool {
 fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
     let (mut zones, mut others) = (Vec::new(), Vec::new());
     let mut offset = 0;
-    let (mut front, mut fence) = (false, false);
-    // Open over lines: display maths, and a code span until its paragraph ends.
-    let (mut maths, mut code) = (false, false);
+    let mut front = false;
+    // Open over lines: a fenced block, display maths, and a code span until its
+    // paragraph ends.
+    let mut fence: Option<(u8, usize)> = None;
+    let (mut maths, mut code) = (false, None);
     let mut section = "";
     for (number, line) in markdown.split('\n').enumerate() {
         let at = offset;
@@ -366,11 +413,15 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
             continue;
         }
         let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = !fence;
+        let run = |mark: u8| trimmed.bytes().take_while(|byte| *byte == mark).count();
+        if let Some((mark, length)) = fence {
+            if run(mark) >= length && trimmed[run(mark)..].trim().is_empty() {
+                fence = None;
+            }
             continue;
         }
-        if fence {
+        fence = [b'`', b'~'].iter().map(|&mark| (mark, run(mark))).find(|&(_, n)| n >= 3);
+        if fence.is_some() {
             continue;
         }
         let displays = line.matches("$$").count();
@@ -383,18 +434,25 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
         maths = false;
         let heading = heading_text(line).filter(|_| !indented(line));
         if heading.is_none() {
-            let ticks = line.matches('`').count() % 2 == 1;
-            if code {
-                code = !ticks && !trimmed.is_empty();
+            let was_open = code.is_some();
+            if was_open && trimmed.is_empty() {
+                code = None;
                 continue;
             }
-            if displays > 0 || ticks {
+            code_spans(line, &mut code);
+            if was_open {
+                continue;
+            }
+            if displays > 0 {
                 maths = displays % 2 == 1;
-                code = displays == 0;
+                code = None;
+                continue;
+            }
+            if code.is_some() {
                 continue;
             }
         } else {
-            code = false;
+            code = None;
         }
         let zone = if let Some(text) = heading {
             section = text;
@@ -436,8 +494,9 @@ fn unquoted(quoted: &str) -> Option<(String, Vec<usize>)> {
 /// The links of `line` to a heading, as the ranges of their fragments, but for
 /// those written as maths or code.
 fn fragments(line: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let code = code_spans(line, &mut None);
     let quoted = move |at: usize| {
-        line[..at].matches('`').count() % 2 == 1 || dollars(&line[..at]).len() % 2 == 1
+        code.iter().any(|span| span.contains(&at)) || dollars(&line[..at]).len() % 2 == 1
     };
     line.match_indices("](#").filter_map(move |(found, _)| {
         let linked = line[..found].contains('[') && !line[..found].ends_with('\\');

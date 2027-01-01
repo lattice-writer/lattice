@@ -122,12 +122,17 @@ impl Shell {
                 }
             }
             let started = Instant::now();
-            loop {
+            // Read again where a note was made while the paper was read: the
+            // repair moves the notes the file holds.
+            let prepared = loop {
                 let (ready, failure) = cx.update(|cx| {
                     let store = annotations.read(cx);
                     (
                         store.loaded(&root) && store.saved(&root),
-                        store.read_failure(&root).map(str::to_string),
+                        store
+                            .read_failure(&root)
+                            .or_else(|| store.save_failure(&root))
+                            .map(str::to_string),
                     )
                 });
                 if let Some(error) = failure {
@@ -135,7 +140,15 @@ impl Shell {
                     return;
                 }
                 if ready {
-                    break;
+                    let (job_root, id) = (root.clone(), paper.arxiv_id.clone());
+                    let prepared = cx
+                        .background_spawn(async move {
+                            core_papers::prepare_formula_fix(&job_root, &id)
+                        })
+                        .await;
+                    if cx.update(|cx| annotations.read(cx).saved(&root)) {
+                        break prepared;
+                    }
                 }
                 if started.elapsed() > READ_PATIENCE {
                     cx.update(|cx| {
@@ -150,11 +163,7 @@ impl Shell {
                 cx.background_executor()
                     .timer(Duration::from_millis(50))
                     .await;
-            }
-            let (job_root, id) = (root.clone(), paper.arxiv_id.clone());
-            let prepared = cx
-                .background_spawn(async move { core_papers::prepare_formula_fix(&job_root, &id) })
-                .await;
+            };
             this.update(cx, |this, cx| {
                 if this.root(cx).as_ref() != Some(&root) {
                     return;

@@ -18,10 +18,10 @@ import { createHeadingSlugger } from "../heading-slug";
 import { changedBlockRanges, replacedAny } from "./changed-ranges";
 
 /**
- * `title` is the heading as shown, formulas included, which the id is slugged
- * from; `text` is its characters alone, which `former` was slugged from: the
- * fragment a heading with a formula answered to before, which links written
- * then still name.
+ * `title` is the heading as shown, formulas included; `text` is its characters
+ * alone. A Paper's id is slugged from the title and another document's from the
+ * text, and `former` is the other of the two: a fragment the heading answers to
+ * as well, which links written elsewhere or earlier name.
  */
 export type DocumentHeading = { pos: number; id: string; former?: string; text: string; title: HeadingTitle; level: number; generatedContents: boolean };
 
@@ -76,9 +76,12 @@ export function documentHeadings(doc: PmNode, paper: boolean): DocumentHeading[]
         const generatedContents = paper && parent === doc && child.attrs.level === 2 && text.trim() === CONTENTS_TITLE
           && isGeneratedContentsList(parent.maybeChild(index + 1));
         const title = headingTitle(child);
-        // A formula is part of the anchor, as it is where the Markdown is read as text (a Contents link's target).
-        const id = slug(titleText(title));
-        const former = formerSlug(text);
+        // In a Paper a formula is part of the anchor, as it is where the
+        // converter wrote its Contents links. Elsewhere the characters alone
+        // name the heading, and the other spelling only where no heading has it.
+        const withFormulas = slug(titleText(title));
+        const plain = formerSlug(text);
+        const [id, former] = paper ? [withFormulas, plain] : [plain, withFormulas];
         headings.push({ pos, id, ...(former && former !== id ? { former } : {}), text, title, level: child.attrs.level as number, generatedContents });
       } else if (HOLDERS.has(child.type.name)) {
         visit(child, pos + 1);

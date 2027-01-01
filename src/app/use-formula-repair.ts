@@ -18,10 +18,10 @@ type FormulaAnchor = Pick<EditorComment, "id" | "from" | "to" | "quote" | "prefi
 export function useFormulaRepair(
   projectRoot: string | undefined,
   documents: Pick<OpenDocuments, "settlePaper" | "holdsPaperEdits" | "reloadPaper">,
-  comments: Pick<ReturnType<typeof useEditorComments>, "stateRef" | "loadedRef" | "commit" | "reanchorNotes">,
+  comments: Pick<ReturnType<typeof useEditorComments>, "stateRef" | "loadedRef" | "settleAnnotations" | "commit" | "reanchorNotes">,
 ) {
   const { settlePaper, holdsPaperEdits, reloadPaper } = documents;
-  const { stateRef, loadedRef, commit, reanchorNotes } = comments;
+  const { stateRef, loadedRef, settleAnnotations, commit, reanchorNotes } = comments;
   const rootRef = useRef(projectRoot);
   useLayoutEffect(() => { rootRef.current = projectRoot; }, [projectRoot]);
 
@@ -57,13 +57,14 @@ export function useFormulaRepair(
       commit((current) => current);
       return;
     }
-    // It reads the file on disk, so edits still in a buffer go there first.
-    if (!(await settlePaper(arxivId)) || rootRef.current !== root) return;
+    // It reads the files on disk, so edits still in a buffer and notes still
+    // being saved get there first.
+    if (!(await settlePaper(arxivId)) || !(await settleAnnotations()) || rootRef.current !== root) return;
     const moves = await invoke<FormulaAnchor[]>("fix_paper_formulas", { arxivId, projectRoot: root });
     if (rootRef.current !== root) return;
     reanchorNotes(new Map(moves.map(({ id, ...anchor }) => [id, anchor])));
     await reloadPaper(arxivId);
-  }, [commit, loadedRef, reanchorNotes, reloadPaper, settlePaper]);
+  }, [commit, loadedRef, reanchorNotes, reloadPaper, settleAnnotations, settlePaper]);
   return useCallback(
     (paper: PaperSummary) => fix(paper).catch((reason: unknown) => showError(toMessage(reason))),
     [fix],

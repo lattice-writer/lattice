@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 const ANNOTATIONS_PATH: &str = ".research/annotations.json";
 const LEGACY_COMMENTS_PATH: &str = ".research/editor-comments.json";
@@ -209,6 +209,15 @@ pub fn read_annotations(root: &Path) -> Result<Annotations, String> {
 /// makes changes and run on the blocking pool, so two can finish out of order.
 static WRITTEN_SAVES: LazyLock<Mutex<HashMap<PathBuf, u64>>> = LazyLock::new(Default::default);
 
+/// Held across a write of the writer's files, so a write that first checks
+/// what is on disk is not overtaken by a save: the editors' saves, the
+/// annotations' and the formula repair's all take it.
+pub(crate) type SavesHeld = MutexGuard<'static, HashMap<PathBuf, u64>>;
+
+pub(crate) fn hold_saves() -> SavesHeld {
+    WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Forget the newest saves of projects no window has open.
 pub(crate) fn retain_open_annotation_saves(open: &HashSet<PathBuf>) {
     WRITTEN_SAVES
@@ -223,7 +232,7 @@ pub(crate) fn retain_open_annotation_saves(open: &HashSet<PathBuf>) {
 pub fn write_annotations(
     root: &Path, annotations: Vec<EditorComment>, rounds: Vec<AnnotationRound>, save: u64,
 ) -> Result<(), String> {
-    let mut written = WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut written = hold_saves();
     if written.get(root).is_some_and(|newest| *newest >= save) {
         return Ok(());
     }
@@ -238,12 +247,12 @@ pub fn write_annotations(
 }
 
 /// Rewrites the annotations on disk where `change` answers that it altered
-/// them, with no save landing between the read and the write. A save sent
-/// later still wins: it holds the writer's newer state.
+/// them, with no save landing between the read and the write: the caller
+/// holds them off. A save sent later still wins: it holds the writer's newer
+/// state.
 pub(crate) fn rewrite_annotations(
-    root: &Path, change: impl FnOnce(&mut [EditorComment]) -> bool,
+    _held: &SavesHeld, root: &Path, change: impl FnOnce(&mut [EditorComment]) -> bool,
 ) -> Result<(), String> {
-    let _written = WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner);
     let mut stored = read_annotations(root)?;
     if !change(&mut stored.annotations) {
         return Ok(());
