@@ -2,7 +2,7 @@
 
 use super::install::installed_executable;
 use super::style_watch::StyleFiles;
-use super::{home, saved_layout};
+use super::{bibliography_links, home, saved_layout};
 use crate::commands::{spawn_in_new_process_group, with_child_path};
 use crate::host::{Sink, StreamBody};
 use std::collections::VecDeque;
@@ -39,7 +39,7 @@ pub fn allowed_command(line: &str) -> Result<String, String> {
 /// of its own rather than the passes of the last one.
 pub(super) fn build_dir(root: &Path, main: &Path) -> Option<PathBuf> {
     let key = crate::util::sha256_hex(root.join(main).to_string_lossy().as_bytes());
-    home().map(|home| home.join("builds").join(&key[..16]))
+    home().map(|home| home.join("builds").join(&key[..16]).join(bibliography_links::NESTED))
 }
 
 /// A running `rtex serve` for one project.
@@ -73,11 +73,18 @@ impl Session {
             build_dir(root, &main).ok_or("Could not locate the live preview folder.")?;
         std::fs::create_dir_all(&build_dir)
             .map_err(|error| format!("Could not create the live preview folder: {error}"))?;
-        let outdated = discard_outdated(&build_dir, root);
+        let mut flags = discard_outdated(&build_dir, root);
+        // A saved layout does not record a bibliography outside the project, so
+        // it would show the citations as they were before that file changed.
+        if bibliography_links::link(&build_dir, root, &main)
+            && !flags.contains(&"--no-restore-layout")
+        {
+            flags.push("--no-restore-layout");
+        }
         let styles = StyleFiles::new(root, &main);
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let mut command = serve_command(&executable, root, &main, &build_dir);
-        command.args(outdated);
+        command.args(flags);
         let mut child = spawn_in_new_process_group(&mut command)
             .map_err(|error| format!("Could not start the live preview engine: {error}"))?;
         let stdin = child.stdin.take();
@@ -376,7 +383,10 @@ mod tests {
     /// `.bbl` of each background pass.
     fn rtex_bibliographies(project: &Path, main: &str) -> Vec<String> {
         let executable = PathBuf::from(std::env::var("LATTICE_RTEX").expect("LATTICE_RTEX"));
-        let build = crate::test_support::TempDir::new("live-preview-build");
+        let folder = crate::test_support::TempDir::new("live-preview-build");
+        let build = folder.join(bibliography_links::NESTED);
+        std::fs::create_dir_all(&build).unwrap();
+        bibliography_links::link(&build, project, Path::new(main));
         let mut command = serve_command(&executable, project, Path::new(main), &build);
         let mut child = spawn_in_new_process_group(command.stderr(Stdio::null())).unwrap();
         let mut stdin = child.stdin.take().unwrap();
@@ -445,6 +455,24 @@ mod tests {
             "\\documentclass{article}\\begin{document}\\input{body}\n\\bibliographystyle{plain}\\bibliography{../../references}\\end{document}\n",
         );
         let bibliographies = rtex_bibliographies(&project, "cv/sop/sop.tex");
+        assert!(
+            bibliographies.iter().any(|bbl| bbl.contains("\\bibitem{knuth}")),
+            "{bibliographies:?}"
+        );
+    }
+
+    /// `\bibliography{../refs}`, the file beside the project's folder: the
+    /// preview showed `[?]` for every citation.
+    #[test]
+    #[ignore = "requires rtex (set LATTICE_RTEX to its executable) and TeX Live"]
+    fn rtex_typesets_a_bibliography_above_the_project() {
+        let folder = crate::test_support::TempDir::new("live-preview-above");
+        folder.write("refs.bib", KNUTH);
+        folder.write(
+            "paper/main.tex",
+            "\\documentclass{article}\\begin{document}See \\cite{knuth}.\n\\bibliographystyle{plain}\\bibliography{../refs}\\end{document}\n",
+        );
+        let bibliographies = rtex_bibliographies(&folder.join("paper"), "main.tex");
         assert!(
             bibliographies.iter().any(|bbl| bbl.contains("\\bibitem{knuth}")),
             "{bibliographies:?}"

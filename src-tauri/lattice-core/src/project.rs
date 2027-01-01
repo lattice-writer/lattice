@@ -113,6 +113,7 @@ pub(crate) use bibliography::{
     iter_bibliography_sources, normalize_doi, parse_bibliography, parse_bibliography_fields_raw,
     parse_bibliography_fields_syntax,
 };
+pub(crate) use bibliography_target::bibliographies_above;
 pub use bibliography_target::{citation_bibliography, BibliographyTarget};
 pub use board_conversion::convert_tldr_board;
 pub use build_pdf::default_root_pdf;

@@ -5,6 +5,7 @@
 //! files on disk before rtex starts, and every one of a project's when its
 //! build files are cleaned.
 
+use super::bibliography_links::NESTED;
 use super::home;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -173,11 +174,15 @@ fn discard_in(builds: &Path, root: &Path) -> io::Result<()> {
     // rtex records the canonical root; the caller may name it through a link.
     let root = fs::canonicalize(root)?;
     for entry in entries {
-        let restore = folder(&entry?.path());
-        let its_own = manifest(&restore)
-            .is_some_and(|saved| fs::canonicalize(saved.project_root).is_ok_and(|it| it == root));
-        if its_own {
-            fs::remove_dir_all(restore)?;
+        let document = entry?.path();
+        // Builds from before rtex's folder was nested kept the layout higher up.
+        for restore in [folder(&document), folder(&document.join(NESTED))] {
+            let its_own = manifest(&restore).is_some_and(|saved| {
+                fs::canonicalize(saved.project_root).is_ok_and(|it| it == root)
+            });
+            if its_own {
+                fs::remove_dir_all(restore)?;
+            }
         }
     }
     Ok(())

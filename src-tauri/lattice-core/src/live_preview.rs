@@ -19,8 +19,10 @@
 //! layout for the next open (`saved_layout`). What an earlier session left
 //! there that may be outdated is deleted before rtex starts (`session`), and a
 //! style or macro file changed while it runs asks the window for a new session
-//! (`style_watch`).
+//! (`style_watch`). A bibliography above the project is linked into the build
+//! folder (`bibliography_links`).
 
+mod bibliography_links;
 mod install;
 mod resources;
 mod saved_layout;

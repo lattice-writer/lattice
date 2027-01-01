@@ -2,10 +2,12 @@
 //! loads them when an engine starts and keys a cached picture on none of them,
 //! so a session draws the old style until it is replaced. Which files they are
 //! comes from the last build's recorder (`.fls`), which names them wherever
-//! they are, inside the project or outside it.
+//! they are, inside the project or outside it. A bibliography above the project
+//! that was not there to link at the start asks for a new session too.
 
+use super::bibliography_links;
 use crate::latex::{aux_files, recorded};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -33,6 +35,8 @@ pub(super) struct StyleFiles {
     loaded: Digests,
     /// What the last poll found.
     seen: Digests,
+    /// The bibliographies above the project the session was started with.
+    bibliographies: BTreeSet<PathBuf>,
 }
 
 impl StyleFiles {
@@ -46,6 +50,7 @@ impl StyleFiles {
             recorder: None,
             loaded: Digests::new(),
             seen: Digests::new(),
+            bibliographies: bibliography_links::present(root, main),
         };
         files.discover();
         files
@@ -91,7 +96,8 @@ impl StyleFiles {
         let now: Digests = self.loaded.keys().map(|file| (file.clone(), digest(file))).collect();
         let settled = now == self.seen;
         self.seen = now;
-        settled && self.seen != self.loaded
+        let named = bibliography_links::present(&self.root, Path::new(&self.main));
+        !named.is_subset(&self.bibliographies) || (settled && self.seen != self.loaded)
     }
 
     /// Call `report` once when a file changes. Dropping the returned sender
@@ -170,6 +176,20 @@ mod tests {
             assert!(!files.changed(), "{style} may still be being written");
             assert!(files.changed(), "{style}");
         }
+    }
+
+    /// A `\bibliography{../refs}` written while the preview runs shows its
+    /// citations: only a new session has the file linked.
+    #[test]
+    fn a_newly_named_bibliography_above_the_project_is_reported() {
+        let folder = project();
+        folder.write("refs.bib", "");
+        folder.write("paper/main.tex", "No citations yet.");
+        let mut files = watched(&folder);
+        assert!(!files.changed());
+        folder.write("paper/main.tex", "\\bibliography{../refs}");
+        assert!(files.changed());
+        assert!(!watched(&folder).changed());
     }
 
     /// Ordinary editing keeps the picture cache: neither the document's text,

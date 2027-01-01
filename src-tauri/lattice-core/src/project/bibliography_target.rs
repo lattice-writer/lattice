@@ -198,6 +198,43 @@ fn commands() -> &'static Regex {
 pub(crate) fn document_bibliographies(root: &Path, document: &str) -> Vec<String> {
     let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
     let mut found = Vec::new();
+    for_each_bibliography(root, document, |name, bib, macros| {
+        found.extend(resolve_named(root, &base, name, macros, bib));
+    });
+    let mut seen = BTreeSet::new();
+    found.retain(|path| {
+        writable_bibliography(path) && path.ends_with(".bib") && seen.insert(path.clone())
+    });
+    found
+}
+
+/// The `.bib` files `document` names that lie outside the project, as paths
+/// from its folder, where BibTeX and latexmk read them (`../refs.bib`).
+pub(crate) fn bibliographies_above(root: &Path, document: &str) -> Vec<String> {
+    let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
+    let mut found = BTreeSet::new();
+    for_each_bibliography(root, document, |name, bib, macros| {
+        let values = match name.strip_prefix('\\') {
+            Some(macro_name) => macros.get(macro_name).cloned().unwrap_or_default(),
+            None => vec![name.to_string()],
+        };
+        for value in values.iter().filter(|value| !value.is_empty() && !value.contains('\\')) {
+            let file = if bib { with_extension(value, "bib") } else { value.clone() };
+            if !Path::new(&file).is_absolute() && normalize(&base.join(&file)).is_none() {
+                found.insert(file);
+            }
+        }
+    });
+    found.into_iter().collect()
+}
+
+/// Call `visit` with each name a bibliography command gives in `document` and
+/// its inputs: the name, whether BibTeX adds `.bib` to it, and the macros
+/// defined so far.
+fn for_each_bibliography(
+    root: &Path, document: &str, mut visit: impl FnMut(&str, bool, &HashMap<String, Vec<String>>),
+) {
+    let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
     let mut queue = vec![document.to_string()];
     let mut visited = BTreeSet::new();
     let mut macros: HashMap<String, Vec<String>> = HashMap::new();
@@ -230,21 +267,16 @@ pub(crate) fn document_bibliographies(root: &Path, document: &str) -> Vec<String
                         for name in
                             argument.split(',').map(str::trim).filter(|name| !name.is_empty())
                         {
-                            found.extend(resolve_named(root, &base, name, &macros, true));
+                            visit(name, true, &macros);
                         }
                     }
-                    _ => found.extend(resolve_named(root, &base, argument, &macros, false)),
+                    _ => visit(argument, false, &macros),
                 }
             }
         }
         // Depth first, in the order the document names them.
         queue.extend(inputs.into_iter().rev());
     }
-    let mut seen = BTreeSet::new();
-    found.retain(|path| {
-        writable_bibliography(path) && path.ends_with(".bib") && seen.insert(path.clone())
-    });
-    found
 }
 
 /// A name a bibliography command gives, resolved as [`resolve`] does. A TeX
