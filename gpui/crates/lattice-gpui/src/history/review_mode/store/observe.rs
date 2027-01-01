@@ -144,15 +144,26 @@ impl ReviewModes {
     ) {
         for (path, text) in files {
             match text {
-                Some(text) => self.take_version(root, &path, &editor_text(&text), cx),
+                Some(text) => {
+                    let mark = signed_writes::mark();
+                    self.take_version(root, &path, &editor_text(&text), mark, cx)
+                }
                 None => self.forget(root, &path, cx),
             }
         }
     }
 
-    /// `path` is `text` because another version of it was brought in.
-    fn take_version(&mut self, root: &Path, path: &str, text: &str, cx: &mut Context<Self>) {
-        signed_writes::take(&root.join(path), u64::MAX, |_| true);
+    /// `path` is `text`, as read at `mark`, because another version of it was
+    /// brought in. A write noted since waits for the read that sees it.
+    pub(super) fn take_version(
+        &mut self,
+        root: &Path,
+        path: &str,
+        text: &str,
+        mark: u64,
+        cx: &mut Context<Self>,
+    ) {
+        signing::taken(root, path, text, mark);
         self.stamp(root, path);
         let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
             return;
@@ -442,7 +453,12 @@ impl ReviewModes {
     /// Drop all that is known of `path`: its deletion stands, or a new file
     /// is gone.
     pub fn forget(&mut self, root: &Path, path: &str, cx: &mut Context<Self>) {
-        signed_writes::take(&root.join(path), u64::MAX, |_| true);
+        self.forget_as_of(root, path, signed_writes::mark(), cx);
+    }
+
+    /// [`Self::forget`], for a file a read begun at `mark` found gone.
+    fn forget_as_of(&mut self, root: &Path, path: &str, mark: u64, cx: &mut Context<Self>) {
+        signed_writes::take(&root.join(path), mark, |write| write.after.is_none());
         let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
             return;
         };
@@ -673,7 +689,7 @@ impl ReviewModes {
                 Found::Text(text) => {
                     review.blocked.remove(&path);
                     if moved.brought.contains(&path) {
-                        self.take_version(root, &path, &editor_text(&text), cx);
+                        self.take_version(root, &path, &editor_text(&text), mark, cx);
                     } else {
                         self.observe_disk(root, &path, &text, mark, cx);
                     }
@@ -686,7 +702,7 @@ impl ReviewModes {
                 Found::Absent if based && !moved.removed.contains(&path) => {
                     self.observe_deletion(root, &path, mark, cx)
                 }
-                Found::Absent => self.forget(root, &path, cx),
+                Found::Absent => self.forget_as_of(root, &path, mark, cx),
             }
             // As of when it was read, so a read begun later still counts.
             if let Some(review) = self.projects.get_mut(root) {
@@ -700,10 +716,11 @@ impl ReviewModes {
         if self.change(root, path) == Some(Change::Deleted) {
             return;
         }
+        // Only a removal that ends them: after one of the entry's writes made
+        // the file again, whoever removed it then signed nothing.
         let by = writes
-            .iter()
-            .rev()
-            .find(|write| write.after.is_none())
+            .last()
+            .filter(|write| write.after.is_none())
             .map(|write| write.by.clone())
             .unwrap_or_else(|| {
                 if self.agent_writing(root, cx) {
@@ -713,7 +730,7 @@ impl ReviewModes {
                 }
             });
         if !self.marking && self.automatic(root) {
-            self.forget(root, path, cx);
+            self.forget_as_of(root, path, mark, cx);
             return;
         }
         self.bump(root, path);

@@ -183,7 +183,9 @@ impl EditorPanel {
         cx.notify();
         let (landed, landing) = oneshot::channel::<Option<String>>();
         self.writing = Some(landing.shared());
-        // A signed write the merge picks up is noted before it or shows in it.
+        // A signed write the merge picks up is noted before this, or shows in
+        // the text read back. One exception: a write landing after this and
+        // merged under unsaved typing leaves neither, and is signed by time.
         let mark = signed_writes::mark();
         let written = cx.background_spawn({
             let content = content.clone();

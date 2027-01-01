@@ -400,10 +400,12 @@ fn dispose(root: &Path, image: &mut Image, destination: Destination) -> bool {
 /// The one place a file leaves the project, shared with the unused-images
 /// review.
 fn send_out(absolute: &Path, destination: Destination) -> Result<(), String> {
-    match destination {
-        Destination::Trash => to_trash(absolute),
-        Destination::Delete => fs::remove_file(absolute).map_err(err),
-    }
+    crate::signed_writes::noting(absolute, crate::signed_writes::After::Removed, || {
+        match destination {
+            Destination::Trash => to_trash(absolute),
+            Destination::Delete => fs::remove_file(absolute).map_err(err),
+        }
+    })
 }
 
 /// On macOS the crate's default asks Finder through Apple Events, which a

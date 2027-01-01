@@ -378,8 +378,9 @@ fn a_sync_is_nobodys_change_and_leaves_the_agents(cx: &mut TestAppContext) {
     assert_eq!(base, Some(marked(BASE, "charlie", "THEIRS")));
 }
 
-/// A board's or sheet's own typing used to be the Agent's while its turn ran;
-/// only what a tool call wrote is, however the two follow one another.
+/// A board's or sheet's own typing is the person's even while the Agent's turn
+/// runs; only what a tool call wrote is the Agent's, however the two follow
+/// one another.
 #[gpui::test]
 fn page_edits_are_the_persons_unless_a_tool_made_them(cx: &mut TestAppContext) {
     let project = one(cx);
@@ -400,7 +401,8 @@ fn page_edits_are_the_persons_unless_a_tool_made_them(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
-    let files = ["mine.tex".to_string(), "theirs.tex".to_string()];
+    // `mine-blx.bib` is named after its document and goes with it.
+    let files = ["mine.tex", "mine-blx.bib", "theirs.tex"].map(String::from);
     let project = project(&files, false, cx);
     // Deleting goes through the project's manifest.
     lattice_core::project::open(&project.root).expect("a project");
@@ -416,7 +418,9 @@ fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
             .store
             .read_with(cx, |store, _| store.file_authors(&project.root, path))
     };
+    project.hear("mine-blx.bib", true, cx);
     assert_eq!(who("mine.tex", cx), [Author::You]);
+    assert_eq!(who("mine-blx.bib", cx), [Author::You]);
     assert_eq!(who("theirs.tex", cx), [Author::Outside]);
 }
 
@@ -472,4 +476,61 @@ fn a_saved_copy_is_signed_under_the_name_it_lands_in(cx: &mut TestAppContext) {
         store.file_authors(&project.root, "notes.txt")
     });
     assert_eq!(who, [Author::Agent]);
+}
+
+#[gpui::test]
+fn removing_an_unused_image_is_signed(cx: &mut TestAppContext) {
+    let project = project(&["plot.svg".to_string()], false, cx);
+    lattice_core::project::open(&project.root).expect("a project");
+    let command = cx
+        .update(|cx| permit(&project.root, |_| true, cx))
+        .expect("nothing is drafted");
+    let removal = disk::remove_unused_images(
+        &command,
+        &project.root,
+        &["plot.svg".to_string()],
+        &[],
+        lattice_core::project::EditorImageDestination::Delete,
+    )
+    .expect("a removal");
+    assert_eq!(removal.removed, ["plot.svg"]);
+    project.hear("plot.svg", true, cx);
+    let who = project
+        .store
+        .read_with(cx, |store, _| store.file_authors(&project.root, "plot.svg"));
+    assert_eq!(who, [Author::You]);
+}
+
+/// Deleted and made again through the entry, then removed by another program
+/// before any read: the removal is not the person's.
+#[gpui::test]
+fn a_removal_after_a_recreated_file_is_its_removers(cx: &mut TestAppContext) {
+    let project = one(cx);
+    lattice_core::project::open(&project.root).expect("a project");
+    let command = cx
+        .update(|cx| permit(&project.root, |_| true, cx))
+        .expect("nothing is drafted");
+    disk::delete_entry(&command, &project.root, "main.tex").expect("a deletion");
+    project.write("main.tex", Who::Command, BASE, cx);
+    fs::remove_file(project.root.join("main.tex")).expect("a deletion");
+    project.hear("main.tex", false, cx);
+    let who = project
+        .store
+        .read_with(cx, |store, _| store.file_authors(&project.root, "main.tex"));
+    assert_eq!(who, [Author::Outside]);
+}
+
+/// A version brought in drops the names of what was read, not of a write made
+/// since.
+#[gpui::test]
+fn a_version_brought_in_keeps_a_later_writes_name(cx: &mut TestAppContext) {
+    let project = one(cx);
+    let mark = signed_writes::mark();
+    project.write("main.tex", Who::Command, &marked(BASE, "alpha", "ONE"), cx);
+    project.store.update(cx, |store, cx| {
+        store.take_version(&project.root, "main.tex", BASE, mark, cx)
+    });
+    cx.run_until_parked();
+    project.hear("main.tex", true, cx);
+    assert_eq!(project.who("main.tex", "ONE", cx), [Author::You]);
 }

@@ -229,7 +229,8 @@ fn remove_tex_build_artifacts(root: &Path, relative: &str) -> Result<(), String>
         .filter(|path| !stem.is_empty() && has_revtex_control_entry(path));
     let extended = tex_build_outputs().map(|extension| tex_path.with_extension(extension));
     for path in extended.chain(named).chain(notes) {
-        match fs::remove_file(&path) {
+        let removed = crate::signed_writes::After::Removed;
+        match crate::signed_writes::noting(&path, removed, || fs::remove_file(&path)) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                 return Err(error.to_string())
             }
