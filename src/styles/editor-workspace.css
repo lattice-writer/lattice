@@ -7,6 +7,11 @@
 @property --split-resizer-offset { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .split-canvas > * { --split-resizer-offset: 0px; }
 .split-canvas { --split-ratio: 0.5; min-width: 0; min-height: 0; width: 100%; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+/* A panel too narrow for two columns (use-split-layout.ts). */
+.split-canvas:not([data-layout="side"]) { grid-template-columns: minmax(0, 1fr); }
+.split-canvas[data-layout="stack"] { grid-template-rows: minmax(0, 1fr) 1px minmax(0, 1fr); }
+.split-canvas[data-layout="source"] > :not(:first-child) { display: none; }
+.split-rule { background: var(--border-subtle); }
 .split-canvas > .source-workspace, .split-canvas > .pdf-column, .split-canvas > .markdown-preview, .split-canvas > .html-preview { min-width: 0; min-height: 0; overflow: hidden; }
 .source-workspace, .source-editor, .pdf-preview, .pdf-column, .html-preview { min-width: 0; min-height: 0; overflow: hidden; }
 .canvas-body > .source-workspace, .canvas-body > .source-editor, .canvas-body > .pdf-preview, .canvas-body > .pdf-column, .canvas-body > .split-canvas, .canvas-body > .markdown-preview, .canvas-body > .html-preview, .canvas-body > .asset-preview, .canvas-body > .paper-reader-shell { flex: 1 1 0; width: 100%; max-width: 100%; min-width: 0; height: 0; }
@@ -1189,7 +1194,7 @@ button.citation-card-use-page:hover { background: var(--control-hover-surface); 
 /* The source's text keeps clear of the resizer: a line's 2px of end padding
    alone reads as touching it. Kept to one class's weight with :where, so
    margin review's marker lane and focus mode's measure still win here. */
-:where(.split-canvas > .source-workspace) .cm-scroller { padding-inline-end: var(--space-8); }
+:where(.split-canvas[data-layout="side"] > .source-workspace) .cm-scroller { padding-inline-end: var(--space-8); }
 .resizing-split .split-canvas > * { transition: none; }
 /* The drag's cursor, and no selection or hover under the pointer, from a
    shield over the window: on the body itself they would be inherited, and

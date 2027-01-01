@@ -6,6 +6,8 @@
 .document-skeleton { position: absolute; inset: 0; z-index: 1; display: flex; overflow: hidden; pointer-events: none; }
 .document-skeleton[data-shape="split"] { display: grid; grid-template-rows: minmax(0, 1fr); }
 .document-skeleton[data-shape="split"] > * { min-width: 0; }
+.document-skeleton[data-layout="stack"] { grid-template-rows: minmax(0, 1fr) 1px minmax(0, 1fr); }
+.document-skeleton[data-layout="source"] > :is(.document-skeleton-divider, .document-skeleton-page) { display: none; }
 
 /* In the editor's face, so `ch` below is the editor's. */
 .document-skeleton-source { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; background: var(--code-ground); font-family: var(--source-font); font-size: var(--editor-font-size); }

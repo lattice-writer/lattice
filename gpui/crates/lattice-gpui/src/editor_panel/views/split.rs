@@ -58,6 +58,33 @@ pub fn split_widths(width: f32, ratio: f32) -> (f32, f32) {
     (source, tracks - source)
 }
 
+/// How Split stands the source and its preview.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SplitLayout {
+    SideBySide,
+    /// A half each, the source over the preview, with no divider to drag.
+    Stacked,
+    /// Too narrow for two columns and too short for two rows.
+    SourceOnly,
+}
+
+/// The layout of a split of `width` by `height` (`splitArrangement`): side by
+/// side from the width that fits both minimums and the divider. Unmeasured,
+/// it is side by side.
+pub fn split_layout(width: f32, height: f32) -> SplitLayout {
+    if width <= 0. || width >= 521. {
+        SplitLayout::SideBySide
+    } else if height >= 280. {
+        SplitLayout::Stacked
+    } else {
+        SplitLayout::SourceOnly
+    }
+}
+
+pub(super) fn layout_of(bounds: gpui::Bounds<Pixels>) -> SplitLayout {
+    split_layout(f32::from(bounds.size.width), f32::from(bounds.size.height))
+}
+
 /// What a drag of the split's divider carries.
 #[derive(Clone)]
 struct SplitDrag;
@@ -97,7 +124,7 @@ impl EditorPanel {
             .as_ref()
             .filter(|views| views.view == DocumentView::Split)?;
         let bounds = views.bounds.get();
-        if bounds.size.width <= px(0.) {
+        if bounds.size.width <= px(0.) || layout_of(bounds) != SplitLayout::SideBySide {
             return None;
         }
         let (source, _) = split_widths(f32::from(bounds.size.width), split_ratio(cx));
@@ -122,33 +149,128 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = cx.palette().clone();
+        let ratio = cx.try_global::<SplitRatio>().copied().unwrap_or_default().0;
         let Some(views) = self.views.as_ref() else {
             return source.size_full().into_any_element();
         };
-        let width = views.bounds.get().size.width;
-        let ratio = cx.try_global::<SplitRatio>().copied().unwrap_or_default().0;
-        let (source_width, preview_width) = split_widths(f32::from(width), ratio);
-        let measured_once = width > px(0.);
         let divider_focus = views.divider_focus.clone();
         let strong = views.divider_hovered || views.dragging;
         let measured = views.bounds.clone();
         let panel = cx.entity().downgrade();
+        let on_key = cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+            let delta = match event.keystroke.key.as_str() {
+                "left" => -0.03,
+                "right" => 0.03,
+                _ => return,
+            };
+            if event.keystroke.modifiers.modified() {
+                return;
+            }
+            cx.stop_propagation();
+            this.nudge_split(delta, cx);
+        });
+        let on_hover = cx.listener(|this, hovered: &bool, _, cx| {
+            if let Some(views) = &mut this.views {
+                views.divider_hovered = *hovered;
+            }
+            cx.notify();
+        });
+        // The divider: a 1px rule, a firmer one under the pointer or
+        // while dragged, with 4px to grab on each side
+        // (`.split-resizer`).
+        let divider = move || {
+            div()
+                .id("document-split-divider")
+                .flex_none()
+                .relative()
+                .w(px(1.))
+                .h_full()
+                .bg(if strong {
+                    palette.line_strong
+                } else {
+                    palette.line
+                })
+                // Focused from the keyboard (or by a press on it),
+                // ← and → move it.
+                .track_focus(&divider_focus.clone().tab_stop(true))
+                .focus_visible(|style| style.bg(palette.line_strong))
+                .on_key_down(on_key)
+                .child(
+                    div()
+                        .id("document-split-grip")
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(px(-4.))
+                        .w(px(9.))
+                        .cursor_col_resize()
+                        .on_hover(on_hover)
+                        .on_mouse_down(gpui::MouseButton::Left, {
+                            let focus = divider_focus.clone();
+                            move |_, window, cx| window.focus(&focus, cx)
+                        })
+                        .on_drag(SplitDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+                )
+        };
+        let line = cx.palette().line;
+        // Laid out for the size it is given, so a narrow panel's
+        // first frame already stands its panes where they stay.
+        let panes = gpui::container_query(move |size, _, _| {
+            let width = f32::from(size.width);
+            match split_layout(width, f32::from(size.height)) {
+                SplitLayout::SideBySide => {
+                    let (source_width, preview_width) = split_widths(width, ratio);
+                    div()
+                        .size_full()
+                        .flex()
+                        .child(source.flex_none().w(px(source_width)))
+                        .child(divider())
+                        // The preview's own width, as the source has:
+                        // a column only stretched to fill leaves
+                        // wrapped text (a bibliography's) without a
+                        // width to wrap at.
+                        .child(
+                            div()
+                                .min_w_0()
+                                .h_full()
+                                .flex_none()
+                                .w(px(preview_width))
+                                .child(preview),
+                        )
+                }
+                SplitLayout::Stacked => div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(source.flex_1().w_full())
+                    .child(div().flex_none().w_full().h(px(1.)).bg(line))
+                    .child(div().flex_1().min_h_0().w_full().child(preview)),
+                SplitLayout::SourceOnly => div().size_full().child(source.w_full()),
+            }
+        });
         div()
             .id("document-split")
             .size_full()
-            .flex()
             .relative()
             .child(
-                // A new width draws again: the first frame of a split
-                // has no width yet, and lays its columns out on none.
+                // The bounds for a drag of the divider, and for what
+                // the next frame draws by the arrangement.
                 gpui::canvas(
-                    move |bounds, _, cx| {
-                        let resized = measured.get().size.width != bounds.size.width;
+                    move |bounds, window, cx| {
+                        let last = measured.get();
                         measured.set(bounds);
-                        if resized {
+                        let arranged = layout_of(last) != layout_of(bounds);
+                        if arranged || last.size.width != bounds.size.width {
                             let panel = panel.clone();
-                            cx.defer(move |cx| {
-                                panel.update(cx, |_, cx| cx.notify()).ok();
+                            window.defer(cx, move |window, cx| {
+                                panel
+                                    .update(cx, |panel, cx| {
+                                        if arranged {
+                                            panel.split_arranged(window, cx);
+                                        }
+                                        cx.notify();
+                                    })
+                                    .ok();
                             });
                         }
                     },
@@ -179,80 +301,7 @@ impl EditorPanel {
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.end_split_drag(cx)),
             )
-            // Unmeasured, the first frame takes the ratio of the pane
-            // (at least the source's minimum), so the source and the
-            // preview's skeleton are where the next frame keeps them.
-            .child(if measured_once {
-                source.flex_none().w(px(source_width))
-            } else {
-                source.flex_none().w(gpui::relative(ratio)).min_w(px(240.))
-            })
-            // The divider: a 1px rule, a firmer one under the
-            // pointer or while dragged, with 4px to grab on each side
-            // (`.split-resizer`).
-            .child(
-                div()
-                    .id("document-split-divider")
-                    .flex_none()
-                    .relative()
-                    .w(px(1.))
-                    .h_full()
-                    .bg(if strong {
-                        palette.line_strong
-                    } else {
-                        palette.line
-                    })
-                    // Focused from the keyboard (or by a press on
-                    // it), ← and → move it.
-                    .track_focus(&divider_focus.clone().tab_stop(true))
-                    .focus_visible(|style| style.bg(palette.line_strong))
-                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                        let delta = match event.keystroke.key.as_str() {
-                            "left" => -0.03,
-                            "right" => 0.03,
-                            _ => return,
-                        };
-                        if event.keystroke.modifiers.modified() {
-                            return;
-                        }
-                        cx.stop_propagation();
-                        this.nudge_split(delta, cx);
-                    }))
-                    .child(
-                        div()
-                            .id("document-split-grip")
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .left(px(-4.))
-                            .w(px(9.))
-                            .cursor_col_resize()
-                            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                if let Some(views) = &mut this.views {
-                                    views.divider_hovered = *hovered;
-                                }
-                                cx.notify();
-                            }))
-                            .on_mouse_down(gpui::MouseButton::Left, {
-                                let focus = divider_focus.clone();
-                                move |_, window, cx| window.focus(&focus, cx)
-                            })
-                            .on_drag(SplitDrag, |drag, _, _, cx| cx.new(|_| drag.clone())),
-                    ),
-            )
-            // The preview's own width, as the source has: a column
-            // only stretched to fill leaves wrapped text (a
-            // bibliography's) without a width to wrap at.
-            .child(
-                div()
-                    .min_w_0()
-                    .h_full()
-                    .when(measured_once, |column| {
-                        column.flex_none().w(px(preview_width))
-                    })
-                    .when(!measured_once, |column| column.flex_1())
-                    .child(preview),
-            )
+            .child(panes)
             .into_any_element()
     }
 }
@@ -277,5 +326,12 @@ mod tests {
         let (source, preview) = split_widths(261., 0.05);
         assert!((source - 120.).abs() < 0.01, "{source}");
         assert!((preview - 140.).abs() < 0.01, "{preview}");
+    }
+
+    #[test]
+    fn a_split_too_narrow_for_both_columns_stacks_or_keeps_the_source() {
+        assert_eq!(split_layout(521., 100.), SplitLayout::SideBySide);
+        assert_eq!(split_layout(520., 280.), SplitLayout::Stacked);
+        assert_eq!(split_layout(520., 279.), SplitLayout::SourceOnly);
     }
 }

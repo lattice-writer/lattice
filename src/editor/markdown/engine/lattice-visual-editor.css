@@ -68,6 +68,12 @@
   padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), var(--lx-md-centering)) max(var(--lx-md-gutter), var(--lx-md-centering));
 }
 
+/* A narrow pane (wide-line-height.ts) gives its text the end margin, where only right-to-left text draws controls. */
+.lx-md-editor[data-narrow] .lx-md-surface:not(:has([dir="rtl" i], [dir="auto" i])),
+.markdown-preview-content:has(> .lx-md-editor[data-narrow]) > .paper-visual-header {
+  padding-inline-end: max(var(--space-10), var(--lx-md-centering));
+}
+
 /* The stylesheet of the canvas holds the masthead to a column of its own until this one loads. */
 .markdown-preview-content > .paper-visual-header { max-width: none; margin-inline: 0; }
 

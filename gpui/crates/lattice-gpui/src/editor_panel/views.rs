@@ -24,6 +24,7 @@ mod split;
 use std::{collections::HashMap, path::PathBuf};
 
 pub(super) use split::SPLIT_CLEARANCE;
+use split::{SplitLayout, layout_of};
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use split::{set_split_ratio, split_ratio};
 
@@ -312,8 +313,26 @@ impl EditorPanel {
     /// there in Split (`bib_for_view`), another file's once made.
     pub(super) fn source_beside_preview(&self) -> bool {
         self.views.as_ref().is_some_and(|views| {
-            views.view == DocumentView::Split && (self.is_bib() || views.preview.is_some())
+            views.view == DocumentView::Split
+                && (self.is_bib() || views.preview.is_some())
+                && layout_of(views.bounds.get()) == SplitLayout::SideBySide
         })
+    }
+
+    /// The split was laid out in another arrangement: a preview no longer
+    /// drawn hides its page, and a divider no longer drawn gives the
+    /// keyboard to the source.
+    fn split_arranged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(views) = &mut self.views
+            && layout_of(views.bounds.get()) != SplitLayout::SideBySide
+        {
+            views.dragging = false;
+            views.divider_hovered = false;
+            if views.divider_focus.is_focused(window) {
+                window.focus(&self.editor.focus_handle(cx), cx);
+            }
+        }
+        lattice_webview::check_drawn_after_frame(window, cx);
     }
 
     pub fn html_preview(&self) -> Option<&Entity<HtmlPreview>> {

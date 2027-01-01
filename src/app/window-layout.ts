@@ -14,6 +14,8 @@ export const APP_WINDOW_MIN_HEIGHT = 680;
  */
 export const SPLIT_SOURCE_MIN_WIDTH = 240;
 export const SPLIT_PREVIEW_MIN_WIDTH = 280;
+/** A split too narrow for both columns and shorter than this shows only its source. */
+export const SPLIT_STACK_MIN_HEIGHT = 280;
 
 /**
  * The native minimum width, in points: the layout's minimum (CSS px, never

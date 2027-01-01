@@ -83,7 +83,6 @@ import { followPaperSourceLink } from "./paper-source-link-click";
 import { selectedTextWithin } from "../editor/markdown/engine/formula-part/selected-passage";
 import { reopenDiscardedNote } from "./reopen-discarded-note";
 import { DocumentSplit } from "./document-split";
-import { SPLIT_MINIMUMS, useSplitLayout } from "./use-split-layout";
 
 /** A navigation or comment focus for the visual Markdown editor, answered by `kind`'s handler. */
 type VisualReveal = { id: string; kind: "navigation" | "comment"; target: VisualRevealTarget };
@@ -223,7 +222,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const markdownPreviewReconcileFromSourceRef = useRef<(() => void) | null>(null);
   const markdownPreviewOverflowAnchorRef = useRef("");
   const pendingFigureCursorRef = useRef<number | null>(null);
-  const { splitRef, splitRatio, beginSplitResize, nudgeSplit } = useSplitLayout(props.document.mode, SPLIT_MINIMUMS);
   const [figureDropActive, setFigureDropActive] = useState(false);
   const [figureInsertPending, setFigureInsertPending] = useState<{ paths: string[]; position: number } | null>(null);
 
@@ -1074,8 +1072,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
           : props.document.mode === "pdf" ? preview
             : (
         <DocumentSplit
-          splitRef={splitRef}
-          ratio={splitRatio}
           editor={editor}
           preview={preview}
           label={props.document.activeAsset
@@ -1084,8 +1080,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
               ? t`Resize editor and Markdown preview`
               : bibDocument ? t`Resize editor and reference list`
               : htmlDocument ? t`Resize editor and HTML preview` : t`Resize editor and PDF preview`}
-          onResizeStart={beginSplitResize}
-          onNudge={nudgeSplit}
         />
             );
   return (

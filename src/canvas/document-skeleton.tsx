@@ -3,7 +3,7 @@ import { useLoadingReveal } from "../components/ui/loading-reveal";
 import { skeletonMarginLayout } from "../overleaf/margin-review-layout";
 import { LoadingAnnouncement } from "../components/ui/loading-status";
 import { loadSplitRatio } from "../settings/app-settings";
-import { SPLIT_MINIMUMS, splitGridTemplate } from "./use-split-layout";
+import { SPLIT_MINIMUMS, splitGridTemplate, splitLayout, type SplitLayout } from "./use-split-layout";
 import "./document-skeleton.css";
 
 /** How a document is about to show: its source, its rendered page (Markdown, HTML), or both side by side. */
@@ -51,11 +51,17 @@ export function DocumentSkeleton({ shape, page = "markdown", label, marginReview
   marginReview?: boolean;
 }) {
   const reveal = useLoadingReveal("opening");
-  const split = shape === "split"
+  const ref = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<SplitLayout>("side");
+  // Arranged as the split will be, before it paints.
+  useLayoutEffect(() => {
+    if (shape === "split" && ref.current) setLayout(splitLayout(ref.current.getBoundingClientRect()));
+  }, [shape]);
+  const split = shape === "split" && layout === "side"
     ? { gridTemplateColumns: splitGridTemplate(SPLIT_MINIMUMS), "--split-ratio": loadSplitRatio() } as CSSProperties
     : undefined;
   return (
-    <div className="document-skeleton" data-shape={shape} data-page={page} style={split}>
+    <div ref={ref} className="document-skeleton" data-shape={shape} data-layout={shape === "split" ? layout : undefined} data-page={page} style={split}>
       {shape !== "page" && <SourceSkeleton reveal={reveal} marginReview={marginReview} />}
       {shape === "split" && <span className="document-skeleton-divider" />}
       {shape !== "source" && <PageSkeleton reveal={reveal} />}

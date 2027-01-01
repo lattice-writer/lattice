@@ -1006,7 +1006,7 @@ describe("DocumentCanvas / split ratio", () => {
       .mockReturnValue({ left: 0, width: 500, right: 500 } as DOMRect);
     try {
       rerenderWith({ document: { mode: "split" } });
-      expect(Number(separator().getAttribute("aria-valuenow"))).toBeLessThan(60);
+      expect(screen.queryByRole("separator")).toBeNull();
       expect(localStorage.getItem(SPLIT_RATIO_KEY)).toBe("0.6");
       rerenderWith({ document: { mode: "source" } });
       bounds.mockReturnValue({ left: 0, width: 1400, right: 1400 } as DOMRect);
@@ -1037,57 +1037,44 @@ describe("DocumentCanvas / split ratio", () => {
     return { source, preview: Math.max(resolve(previewMinimum), width - 1 - source) };
   }
 
-  it("keeps both panes inside a document panel narrower than their minimums", () => {
+  it.each([
     // Writing layout at a 1512 px window: Project, the document and the PDF
     // side by side leave the document panel 480 px, under 240 + 1 + 280.
+    { width: 520, height: 600, layout: "stack" },
+    { width: 520, height: 279, layout: "source" },
+    { width: 521, height: 600, layout: "side" },
+  ])("lays a $width by $height panel out as $layout, with a divider to drag only side by side", ({ width, height, layout }) => {
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockReturnValue({ left: 0, width: 480, right: 480 } as DOMRect);
+      .mockReturnValue({ left: 0, width, height, right: width } as DOMRect);
     try {
       renderCanvas({ document: markdownSplit });
       const split = documentHost.querySelector<HTMLElement>(".split-canvas")!;
-      // The panel is too narrow for any ratio but the minimums' own.
-      expect(separator()).toHaveAttribute("aria-valuenow", "46");
-      for (const ratio of [0.2, 240 / 520, 0.8]) {
-        const narrow = splitColumns(ratio, 480);
-        expect(narrow.source + 1 + narrow.preview).toBeCloseTo(480);
-        expect(narrow.source / narrow.preview).toBeCloseTo(240 / 280);
-      }
-
-      // Dragging cannot push either pane back past the panel's edge.
-      fireEvent.pointerDown(separator(), { clientX: 220 });
-      fireEvent.pointerMove(window, { clientX: 400 });
-      const dragged = splitColumns(Number(split.style.getPropertyValue("--split-ratio")), 480);
-      expect(dragged.source + 1 + dragged.preview).toBeCloseTo(480);
-      fireEvent.pointerUp(window);
-
-      // A panel wide enough for both minimums keeps them whole.
-      const wide = splitColumns(0.5, 1201);
-      expect(wide).toEqual({ source: 600, preview: 600 });
-      expect(splitColumns(0.2, 521)).toEqual({ source: 240, preview: 280 });
+      expect(split).toHaveAttribute("data-layout", layout);
+      expect(screen.queryAllByRole("separator")).toHaveLength(layout === "side" ? 1 : 0);
+      if (layout === "side") expect(splitColumns(0.2, 521)).toEqual({ source: 240, preview: 280 });
+      else expect(split.style.gridTemplateColumns).toBe("");
     } finally {
       bounds.mockRestore();
     }
   });
 
-  it("keeps a released drag responsive when the document panel narrows again", () => {
+  it("leaves no pixel columns behind a released drag", () => {
     // A drag used to leave its pixel columns on the split. When the fitted
     // ratio did not change, React never rewrote them, so shrinking the panel
     // from 400 to 360 px pushed the preview 40 px under the PDF panel.
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockReturnValue({ left: 0, width: 400, right: 400 } as DOMRect);
+      .mockReturnValue({ left: 0, width: 600, right: 600 } as DOMRect);
     try {
       renderCanvas({ document: markdownSplit });
       const split = documentHost.querySelector<HTMLElement>(".split-canvas")!;
-      fireEvent.pointerDown(separator(), { clientX: 184 });
-      fireEvent.pointerMove(window, { clientX: 314 });
+      fireEvent.pointerDown(separator(), { clientX: 276 });
+      fireEvent.pointerMove(window, { clientX: 470 });
       fireEvent.pointerUp(window);
+      // A ratio in the template, not pixels, which would stop fitting when the panel narrows.
       expect(split.style.gridTemplateColumns).not.toMatch(/^[\d.]+px /);
-      expect(separator()).toHaveAttribute("aria-valuenow", "46");
-      expect(Number(split.style.getPropertyValue("--split-ratio"))).toBeCloseTo(240 / 520);
-
-      bounds.mockReturnValue({ left: 0, width: 360, right: 360 } as DOMRect);
-      const narrow = splitColumns(Number(split.style.getPropertyValue("--split-ratio")), 360);
-      expect(narrow.source + 1 + narrow.preview - 360).toBeLessThanOrEqual(0.5);
+      expect(Number(split.style.getPropertyValue("--split-ratio"))).toBeCloseTo(319 / 599);
+      const narrow = splitColumns(Number(split.style.getPropertyValue("--split-ratio")), 521);
+      expect(narrow.source + 1 + narrow.preview).toBeCloseTo(521);
     } finally {
       bounds.mockRestore();
     }

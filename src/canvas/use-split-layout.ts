@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { loadSplitRatio, persistSplitRatio } from "../settings/app-settings";
 import { clamp } from "../lib/clamp";
-import { SPLIT_PREVIEW_MIN_WIDTH, SPLIT_SOURCE_MIN_WIDTH } from "../app/window-layout";
-import type { CanvasMode } from "../app-types";
+import { SPLIT_PREVIEW_MIN_WIDTH, SPLIT_SOURCE_MIN_WIDTH, SPLIT_STACK_MIN_HEIGHT } from "../app/window-layout";
 import { setSplitResizerResistance, trackResizeDrag } from "./split-resizer";
 
 /**
@@ -11,6 +10,22 @@ import { setSplitResizerResistance, trackResizeDrag } from "./split-resizer";
  */
 export type SplitMinimums = { source: number; preview: number };
 export const SPLIT_MINIMUMS: SplitMinimums = { source: SPLIT_SOURCE_MIN_WIDTH, preview: SPLIT_PREVIEW_MIN_WIDTH };
+
+/**
+ * How the split stands its panes: side by side, a half each with the source
+ * over the preview and no divider to drag, or the source alone.
+ */
+export type SplitLayout = "side" | "stack" | "source";
+
+/**
+ * Side by side from the width that fits both minimums and the divider;
+ * narrower, stacked while there is height for two panes. A box not laid out
+ * yet measures nothing and stays side by side.
+ */
+export function splitLayout({ width, height }: { width: number; height: number }): SplitLayout {
+  if (!width || width >= SPLIT_SOURCE_MIN_WIDTH + SPLIT_PREVIEW_MIN_WIDTH + 1) return "side";
+  return height < SPLIT_STACK_MIN_HEIGHT ? "source" : "stack";
+}
 
 /**
  * The pane minimums a split of `tracksWidth` (its width less the 1 px
@@ -38,9 +53,10 @@ export function splitGridTemplate(minimums: SplitMinimums) {
   return `clamp(${source}, calc((100% - 1px) * var(--split-ratio)), calc(100% - 1px - ${preview})) 1px minmax(${preview}, 1fr)`;
 }
 
-export function useSplitLayout(mode: CanvasMode, minimums: SplitMinimums = SPLIT_MINIMUMS) {
+export function useSplitLayout(minimums: SplitMinimums = SPLIT_MINIMUMS) {
   const { source: sourceMinimum, preview: previewMinimum } = minimums;
   const splitRef = useRef<HTMLDivElement | null>(null);
+  const [layout, setLayout] = useState<SplitLayout>("side");
   const [splitRatio, setSplitRatio] = useState(loadSplitRatio);
   const preferredSplitRatioRef = useRef(splitRatio);
   const commitSplitRatio = useCallback((ratio: number) => {
@@ -59,19 +75,24 @@ export function useSplitLayout(mode: CanvasMode, minimums: SplitMinimums = SPLIT
     return clamp(ratio, minimum, maximum);
   }, [previewMinimum, sourceMinimum]);
 
-  useEffect(() => {
+  // Before paint, so a narrow panel never shows its panes side by side first.
+  useLayoutEffect(() => {
     const split = splitRef.current;
-    if (!split || mode !== "split" || typeof ResizeObserver === "undefined") return;
-    const fitRatio = () => {
+    if (!split) return;
+    const fit = () => {
+      const bounds = split.getBoundingClientRect();
+      // A hidden tab measures nothing; it keeps its layout until shown.
+      if (bounds.width) setLayout(splitLayout(bounds));
       // A smaller window must not overwrite the divider position to restore
       // next time. Only explicit resize gestures change the preference.
       setSplitRatio(constrainSplitRatio(preferredSplitRatioRef.current));
     };
-    const observer = new ResizeObserver(fitRatio);
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
     observer.observe(split);
-    fitRatio();
     return () => observer.disconnect();
-  }, [constrainSplitRatio, mode]);
+  }, [constrainSplitRatio]);
 
   const beginSplitResize = (event: PointerEvent<HTMLDivElement>) => {
     let latest = splitRatio;
@@ -97,5 +118,5 @@ export function useSplitLayout(mode: CanvasMode, minimums: SplitMinimums = SPLIT
   };
   const nudgeSplit = (delta: number) => commitSplitRatio(constrainSplitRatio(splitRatio + delta));
 
-  return { splitRef, splitRatio, beginSplitResize, nudgeSplit };
+  return { splitRef, layout, splitRatio, beginSplitResize, nudgeSplit };
 }
