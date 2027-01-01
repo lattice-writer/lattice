@@ -18,6 +18,8 @@ The **Papers** panel (`⌘⌥2`) holds the papers this project cites, with how m
 
 To add papers, click **+** in the **Search or add papers** box (or the Add papers button in the panel's toolbar), or just paste into that box. Paste anything you have: DOIs, arXiv IDs, links, titles or whole BibTeX entries, one per line. Then choose **Add papers** (it reads **Add 3 papers** once Lattice has found them). Lattice looks each one up and writes it into your `.bib` file.
 
+Add papers compares what a link or PDF says with your entry, including papers you already have. A row names a missing title, author or year and offers **Edit entry**. A value that differs is shown beside yours, with yours picked; nothing is written until you press **Update**, which changes only the fields you picked.
+
 ![Add papers, with a paste box and Enter manually, Linked library and Zotero options](images/en-add-papers.webp)
 
 Other ways in, from the same sheet:
@@ -78,6 +80,8 @@ Choose **Check all**, or tick specific references and choose **Check selected**.
 - **Verified** — entries that match their published record.
 
 **Apply** writes one fix into your `.bib`; **Apply all** takes every safe fix that only fills in missing metadata or upgrades a preprint, while leaving disputed values to you. The report is saved with the project so you can pick up where you left off.
+
+Check references also lists titles your PDF cannot print properly, such as a formula written as code or a Greek letter typed as plain text. **Fix title** rewrites only that title and keeps the citation key, and you can undo it while the report is open.
 
 > [!TIP]
 > The Agent can also run `upgrade_bibliography` and `cite` through the same verified `bibcite` pipeline, so asking the Agent to "cite Attention Is All You Need" or "upgrade my arXiv preprints" produces real, checked BibTeX entries.

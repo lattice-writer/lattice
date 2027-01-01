@@ -1,0 +1,96 @@
+{
+  "version": "0.43.0",
+  "date": "2027-01-01",
+  "highlights": [
+    {
+      "title": {
+        "en": "Formulas in paper titles stay formulas",
+        "zh": "论文标题里的公式保持为公式"
+      },
+      "body": {
+        "en": "Adding a paper keeps the math in its title in your BibTeX entry in a form pdfLaTeX can print. Titles read as symbols such as π₀, the paper page draws the formulas, and searching pi0 finds π₀. (#2312, #2314, #2318, #2324, #2325)",
+        "zh": "添加论文时，标题里的数学以 pdfLaTeX 能编译的形式写进 BibTeX 条目。标题显示为 π₀ 这样的符号，论文页把公式画出来，搜 pi0 也能找到 π₀。(#2312, #2314, #2318, #2324, #2325)"
+      }
+    },
+    {
+      "title": {
+        "en": "Add papers shows what is missing or different",
+        "zh": "添加论文时写明缺什么、哪里不同"
+      },
+      "body": {
+        "en": "A link or PDF names a missing title, author or year, and a value that differs from yours sits beside it. Nothing changes until you press Update. A link you already cite is not added twice. (#2317, #2319, #2322, #2326)",
+        "zh": "链接或 PDF 缺标题、作者或年份时会写明，和你的条目不一样的值并排显示。按“更新”之前什么都不改。已经引用过的链接不会再添加一条。(#2317, #2319, #2322, #2326)"
+      }
+    },
+    {
+      "title": {
+        "en": "Check references finds titles your PDF cannot print",
+        "zh": "检查引用能找出 PDF 印不对的标题"
+      },
+      "body": {
+        "en": "One click rewrites only that title, and you can undo it. (#2316)",
+        "zh": "按一下只改那一条标题，也可以撤销。(#2316)"
+      }
+    },
+    {
+      "title": {
+        "en": "A newer LuaLaTeX live preview",
+        "zh": "LuaLaTeX 实时预览升级"
+      },
+      "body": {
+        "en": "It now runs rtex 0.0.12, so edits to a long document show sooner after you reopen it. (#2251)",
+        "zh": "现在运行 rtex 0.0.12，长文档重新打开后，改动能更快显示出来。(#2251)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Markdown saves what you wrote. Many cases where saving in Visual view changed lists, tables, quotes, blank lines, highlights, bold or italic, code or HTML now keep your text. (#2256, #2257, #2259, #2260, #2267, #2283, #2284, #2286, #2287, #2289, #2290, #2294, #2297, #2299, #2300, #2301, #2302, #2303, #2306, #2309, #2310, #2313)",
+      "zh": "Markdown 保存下来的就是你写的内容。以前在可视视图里保存时，列表、表格、引用、空行、高亮、粗体斜体、代码或 HTML 会被改动的很多情况，现在都保留原样。(#2256, #2257, #2259, #2260, #2267, #2283, #2284, #2286, #2287, #2289, #2290, #2294, #2297, #2299, #2300, #2301, #2302, #2303, #2306, #2309, #2310, #2313)"
+    },
+    {
+      "en": "Saving and exporting ask before replacing a file. A name typed without an extension is completed first. (#2291, #2298)",
+      "zh": "保存和导出要覆盖已有文件时会先问。没打扩展名的文件名会先补全。(#2291, #2298)"
+    },
+    {
+      "en": "Tracked changes name who made them, also after moves, undo and version switches. (#2288, #2292)",
+      "zh": "修订记录写明是谁改的，移动、撤销和切换版本之后也一样。(#2288, #2292)"
+    },
+    {
+      "en": "TeX Live on Windows. Build errors are reported again, figure previews typeset, and editing the body reuses the precompiled preamble. (#2247, #2262, #2264, #2280)",
+      "zh": "Windows 上的 TeX Live：编译错误重新能报出来，图预览能排版，改正文时复用预编译的导言区。(#2247, #2262, #2264, #2280)"
+    },
+    {
+      "en": "Export for arXiv includes your local .sty and .cls files. (#2281)",
+      "zh": "导出 arXiv 会带上本地的 .sty 和 .cls 文件。(#2281)"
+    },
+    {
+      "en": "Live preview. It restarts when a style file changes, redraws cached pictures, and finds bibliographies outside the project folder. (#2268, #2272, #2276, #2293, #2305)",
+      "zh": "实时预览：样式文件改了会重启，缓存的图会重画，项目文件夹外的参考文献也能找到。(#2268, #2272, #2276, #2293, #2305)"
+    },
+    {
+      "en": "Figures. Pasting replaces the selected text, changed drawings render again, and their preamble lines are added or held with a reason. (#2263, #2265, #2269, #2271, #2275, #2278)",
+      "zh": "图：粘贴会替换选中的文字，改过的绘图会重新渲染，它们需要的导言行会自动加上，加不了时说明原因。(#2263, #2265, #2269, #2271, #2275, #2278)"
+    },
+    {
+      "en": "Locked and read-only files refuse every change the same way, including an import that differs only in letter case. (#2254, #2266)",
+      "zh": "锁定和只读的文件对任何改动都一样拒绝，包括只差大小写的导入。(#2254, #2266)"
+    },
+    {
+      "en": "Option+Esc opens LaTeX completions on a Mac. Ctrl+Space still works where macOS leaves it free. (#2295)",
+      "zh": "Mac 上按 Option+Esc 打开 LaTeX 补全。macOS 没占用 Ctrl+Space 时它仍然可用。(#2295)"
+    },
+    {
+      "en": "Narrow windows. The source sits above the preview, and the .bib form stays readable. (#2248, #2311)",
+      "zh": "窄窗口：源码排在预览上方，.bib 表单仍看得清。(#2248, #2311)"
+    },
+    {
+      "en": "Long lines of Markdown no longer stall the editor or lose the caret's place. (#2277, #2296, #2304)",
+      "zh": "很长的 Markdown 行不再让编辑器卡住，也不再丢掉光标位置。(#2277, #2296, #2304)"
+    },
+    {
+      "en": "Security updates for DOMPurify and zbus, and proxy fixes. (#2249, #2261)",
+      "zh": "DOMPurify 和 zbus 的安全更新，以及代理相关的修复。(#2249, #2261)"
+    }
+  ]
+}
