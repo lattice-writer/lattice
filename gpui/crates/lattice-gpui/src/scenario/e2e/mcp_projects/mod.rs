@@ -139,16 +139,14 @@ impl Run {
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.wait_for_pdf(cx).await;
         // The selection's text is read off the UI thread, and a PDF still
-        // loading drops the selection: select while there is none, and ask
-        // until the text is there.
+        // loading drops the selection: select on every try (the same range is
+        // not read anew) and ask until the text is there.
         let (mut refused, mut selection) = (true, Value::Null);
         for _ in 0..30 {
             self.with_window(cx, |shell, window, cx| {
                 let panel = shell.read(cx).pdf().clone();
                 let view = panel.read(cx).live_view().clone();
-                if !view.read(cx).has_selection() {
-                    view.update(cx, |view, cx| view.select((0, 0), (0, 40), cx));
-                }
+                view.update(cx, |view, cx| view.select((0, 0), (0, 40), cx));
                 let focus = panel.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
             })?;
