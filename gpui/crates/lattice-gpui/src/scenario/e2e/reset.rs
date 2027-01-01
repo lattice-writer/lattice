@@ -11,12 +11,13 @@
 //!
 //! What it compares and restores: the window's size, the settings (the
 //! interface language, the theme preference, Vim and the rest), the drawn
-//! palette's light or dark, which project the window shows, which views the
+//! palette's light or dark, which project the window shows, its main document
+//! (a build adopts the file it compiled), which views the
 //! layout places and, when the stage began with one, which of them holds the
 //! keyboard (the engine cannot clear its record, so a stage that began with
 //! none compares nothing there), the windows, and the files and folders of
 //! the scratch project.
-//! What it leaves alone: the project's `.research/` folder (the app's
+//! What it leaves alone: the rest of the project's `.research/` folder (the app's
 //! in-memory library does not follow its files, so rewriting them would make
 //! the two disagree), the arrangement of the panels beyond which views are
 //! placed, anything outside the project (the workspaces file, recent
@@ -146,6 +147,39 @@ pub(in crate::scenario) struct Baseline {
     focused: Option<String>,
     windows: BTreeSet<WindowId>,
     tree: Tree,
+    main_document: Option<MainDocument>,
+}
+
+/// The main document's path, whether the writer chose it, and the manifest
+/// that says so.
+struct MainDocument {
+    default: (String, bool),
+    manifest: Vec<u8>,
+}
+
+impl MainDocument {
+    const MANIFEST: &str = ".research/project.json";
+
+    fn read(root: &Path) -> Option<Self> {
+        let manifest = std::fs::read(root.join(Self::MANIFEST)).ok()?;
+        let documents = lattice_core::project::read_manifest(root)
+            .ok()?
+            .root_documents;
+        let default = documents
+            .iter()
+            .find(|document| document.is_default)
+            .or_else(|| documents.first())?;
+        Some(Self {
+            default: (default.path.clone(), default.chosen),
+            manifest,
+        })
+    }
+
+    fn differs(&self, root: &Path) -> Option<String> {
+        let now = Self::read(root).map(|now| now.default);
+        (now.as_ref() != Some(&self.default))
+            .then(|| format!("main document {now:?}, baseline {:?}", self.default))
+    }
 }
 
 impl Baseline {
@@ -196,6 +230,7 @@ impl Baseline {
                 .map(|window| window.window_id())
                 .collect(),
             tree: Tree::read(root),
+            main_document: MainDocument::read(root),
         }))
     }
 
@@ -249,8 +284,30 @@ impl Run {
             self.real_time(cx, Duration::from_millis(300), "retry restoring baseline")
                 .await;
             baseline.tree.restore(&baseline.root);
+            self.restore_main_document(cx, baseline);
         }
         left
+    }
+
+    /// A module that built a scratch file leaves it the main document, and
+    /// the file goes with the module: the steps after would build nothing.
+    fn restore_main_document(&self, cx: &mut AsyncApp, baseline: &Baseline) {
+        let Some(main) = &baseline.main_document else {
+            return;
+        };
+        if main.differs(&baseline.root).is_none() {
+            return;
+        }
+        if let Err(error) =
+            std::fs::write(baseline.root.join(MainDocument::MANIFEST), &main.manifest)
+        {
+            log::warn!("e2e reset: the main document would not restore: {error}");
+        }
+        cx.update(|cx| {
+            if let Some(project) = self.shell.read(cx).project().cloned() {
+                project.update(cx, |project, cx| project.reload_manifest(cx));
+            }
+        });
     }
 
     async fn apply_baseline(&self, cx: &mut AsyncApp, baseline: &Baseline) {
@@ -299,6 +356,7 @@ impl Run {
         .ok();
         self.flushed(cx).await;
         baseline.tree.restore(&baseline.root);
+        self.restore_main_document(cx, baseline);
         if let Some(view) = baseline.focused.clone() {
             self.with_window(cx, move |shell, window, cx| {
                 shell.update(cx, |shell, cx| shell.select_view(&view, window, cx))
@@ -371,6 +429,12 @@ impl Run {
             }
         });
         left.extend(baseline.tree.differences(&Tree::read(&baseline.root)));
+        left.extend(
+            baseline
+                .main_document
+                .as_ref()
+                .and_then(|main| main.differs(&baseline.root)),
+        );
         left
     }
 }

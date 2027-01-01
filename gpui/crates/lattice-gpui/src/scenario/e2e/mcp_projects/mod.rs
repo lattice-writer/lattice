@@ -78,6 +78,17 @@ impl Run {
         Ok(Arc::new(Mutex::new(conn)))
     }
 
+    /// Leaving a project while it builds asks first: answer as the writer
+    /// would, since whether a build is still running then is a matter of timing.
+    fn leave_a_running_build(&self, cx: &mut AsyncApp) -> Result<()> {
+        self.with_window(cx, |_, window, cx| {
+            let host = crate::confirm::install(cx);
+            if host.read(cx).is_open() {
+                host.update(cx, |host, cx| host.accept(window, cx));
+            }
+        })
+    }
+
     async fn mcp_shot(&self, cx: &mut AsyncApp, name: &str) {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return;
@@ -127,20 +138,34 @@ impl Run {
         // The PDF's selection, with the PDF in focus.
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.wait_for_pdf(cx).await;
-        self.with_window(cx, |shell, window, cx| {
-            let panel = shell.read(cx).pdf().clone();
-            let view = panel.read(cx).live_view().clone();
-            view.update(cx, |view, cx| view.select((0, 0), (0, 40), cx));
-            let focus = panel.read(cx).focus_handle(cx);
-            window.focus(&focus, cx);
-        })?;
-        self.real_time(
-            cx,
-            Duration::from_millis(300),
-            "PDF focus and selection reach the host's surface state",
-        )
-        .await;
-        let (refused, selection) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
+        // The selection's text is read off the UI thread, and a PDF still
+        // loading drops the selection: select while there is none, and ask
+        // until the text is there.
+        let (mut refused, mut selection) = (true, Value::Null);
+        for _ in 0..30 {
+            self.with_window(cx, |shell, window, cx| {
+                let panel = shell.read(cx).pdf().clone();
+                let view = panel.read(cx).live_view().clone();
+                if !view.read(cx).has_selection() {
+                    view.update(cx, |view, cx| view.select((0, 0), (0, 40), cx));
+                }
+                let focus = panel.read(cx).focus_handle(cx);
+                window.focus(&focus, cx);
+            })?;
+            self.real_time(
+                cx,
+                Duration::from_millis(300),
+                "PDF focus and selection reach the host's surface state",
+            )
+            .await;
+            (refused, selection) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
+            let read = selection["text"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty());
+            if selection["source"] == "pdf" && read {
+                break;
+            }
+        }
         steps.check(
             "read_selection returns the text selected in the PDF, from the PDF surface",
             !refused
@@ -244,6 +269,7 @@ impl Run {
                 shell.update(cx, |shell, cx| shell.open_project(second_root, window, cx))
             }
         })?;
+        self.leave_a_running_build(cx)?;
         let switched = self
             .wait_for(cx, Duration::from_secs(10), |shell, cx| {
                 shell.read(cx).root(cx).as_deref() == Some(second_root.as_path())
@@ -639,6 +665,7 @@ impl Run {
                 })
             }
         })?;
+        self.leave_a_running_build(cx)?;
         self.flushed(cx).await;
         there.with_window(cx, |_, window, _| window.remove_window())?;
         self.flushed(cx).await;

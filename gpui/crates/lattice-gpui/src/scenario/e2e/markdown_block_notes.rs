@@ -377,7 +377,9 @@ fn number_of(root: &Path, note: &str) -> Option<u32> {
 /// The quote saved with the note whose words are `note`.
 fn saved_quote(file: &Path, note: &str) -> Option<String> {
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
-    let comments = saved.as_array().or_else(|| saved["comments"].as_array())?;
+    let comments = saved
+        .as_array()
+        .or_else(|| saved["annotations"].as_array())?;
     comments
         .iter()
         .find(|comment| comment["body"] == note)

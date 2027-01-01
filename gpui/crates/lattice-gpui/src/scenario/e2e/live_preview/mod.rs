@@ -328,29 +328,36 @@ impl Run {
         let before = cx.update(|cx| preview.read(cx).received("ParagraphUpdate"));
         let typed_at = Instant::now();
         self.type_text(cx, "Typed live ").await?;
+        // Read in the look that finds the paint: the save's quiet build
+        // empties the layer again.
+        let mut look = None;
         let painted = self
             .wait_for(cx, Duration::from_secs(15), |_, cx| {
-                preview.read(cx).received("ParagraphUpdate") > before
-                    && !layer_state(&view, cx).0.is_empty()
+                if preview.read(cx).received("ParagraphUpdate") <= before {
+                    return false;
+                }
+                let state = layer_state(&view, cx);
+                if state.0.is_empty() || state.2 <= 0.001 {
+                    return false;
+                }
+                // The layer's ink is the page's own black: a grey span or a
+                // wash leaves the stems two thirds of the way into the paper.
+                let view = view.read(cx);
+                let layer_ink = view.live_layer().and_then(|layer| {
+                    let page = *layer.drawn_pages().first()?;
+                    let image = layer.image(page)?;
+                    ink_of(&image)
+                });
+                // The page before the save's build, which keeps it until the
+                // new one is drawn: the check below waits for it to go.
+                let drawn = view.page_image(0).map(|(image, _)| image);
+                look = Some((state, layer_ink, drawn));
+                true
             })
             .await;
         let latency = typed_at.elapsed();
+        let ((pages, draws, covered, ink), layer_ink, drawn_before) = look.unwrap_or_default();
         self.flushed(cx).await;
-        let (pages, draws, covered, ink) = cx.update(|cx| layer_state(&view, cx));
-        // The ink the layer paints is the page's own black, not a lighter
-        // one: a grey span, or the page's black seen through a wash, leaves
-        // the band's stems near two thirds of the way into the paper while
-        // the page's own text stays black.
-        let layer_ink = cx.update(|cx| {
-            let layer = view.read(cx).live_layer()?;
-            let page = *layer.drawn_pages().first()?;
-            let image = layer.image(page)?;
-            ink_of(&image)
-        });
-        // The page's image as it stands before the save's build: a rebuild
-        // keeps a changed page's old image until the new one is drawn, so the
-        // check below has to wait for this one to go rather than measure it.
-        let drawn_before = cx.update(|cx| view.read(cx).page_image(0).map(|(image, _)| image));
         self.snapshot(cx, "live-preview-typed").await;
         steps.check(
             "typing into a paragraph paints it over its page in the page's black, a band of paper and ink",

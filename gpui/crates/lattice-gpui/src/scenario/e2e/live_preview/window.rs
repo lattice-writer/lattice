@@ -56,17 +56,23 @@ impl Run {
         // (an earlier draw leaves it all transparent), so the wait is for
         // pixels, not for the image: measured on the image alone, a slow
         // machine read it empty (`covered` 0.0 in the nightlies).
+        // Read in the look that finds the paint: the save's quiet build takes
+        // the edit over and empties the layer, which a later read can find.
+        let mut window_layer = None;
         let window_painted = self
             .wait_for(cx, Duration::from_secs(30), |_, cx| {
-                let (pages, _, covered, _) = layer_state(&window_view, cx);
-                updates(cx) > before && !pages.is_empty() && covered > 0.001
+                let (pages, draws, covered, ink) = layer_state(&window_view, cx);
+                let painted = updates(cx) > before && !pages.is_empty() && covered > 0.001;
+                if painted {
+                    window_layer = Some((draws, covered, ink));
+                }
+                painted
             })
             .await;
-        self.flushed(cx).await;
         // rtex lays the whole page out again here, so the layer covers all
         // of it and its ink is a page's, thinner than a paragraph band's.
-        let (_, window_draws, window_covered, window_ink) =
-            cx.update(|cx| layer_state(&window_view, cx));
+        let (window_draws, window_covered, window_ink) = window_layer.unwrap_or_default();
+        self.flushed(cx).await;
         let (scale, fit) =
             cx.update(|cx| (window_view.read(cx).scale(), window_view.read(cx).fit()));
         self.with_window(cx, {
