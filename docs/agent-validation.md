@@ -174,6 +174,18 @@ against its merge base with `origin/main`; `scripts/ci-tier.mjs` decides,
 `pnpm ci:local` picks its stages from the same tier, and the header lists each
 job group's inputs:
 
+A push to main runs the Tauri crates' jobs on macOS, Linux and Windows whatever it changed.
+Their `cargo test` and `cargo clippy` steps are skipped on a platform only when all of these hold:
+
+1. Every commit since the last one on main's first-parent history that changes anything else (the base) changes only `src/editor/` `.ts` or `.tsx` files or `docs/visual-editor-spec.md`.
+2. No Rust input is among those files: nothing a `src-tauri/` source compiles in, and every source's includes can be read from its text.
+3. A push run of the base on main ran both steps in that platform's job and both passed; a skipped step does not count.
+4. The job restored its dependency cache by its exact key.
+
+Missing history, a failed comparison or API read, a re-run, a `CI: full` trailer and a dispatch (the release's included) run both.
+The cache restore and save, the format check and the plugin API check stay, and each job's log and summary say whether the two steps ran and why (`scripts/ci-tauri-reuse.mjs`).
+Pull requests, `gpui.yml` and the benchmarks are not affected.
+
 | The branch changes | A dispatch runs |
 | --- | --- |
 | documentation only (`docs/`, top-level Markdown, `gpui/docs/`) | nothing past the `changes` job |

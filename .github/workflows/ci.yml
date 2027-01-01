@@ -20,9 +20,11 @@ name: CI
 # dispatch are compared with their merge base with origin/main, and a pull
 # request labelled `ci:full`, a `CI: full` trailer or a dispatch of a tag runs
 # every job (a pull request still skips the slow jobs above). A push to main compares
-# with the commit before it, but always builds and
-# tests Rust on every platform and ignores a CI-local trailer: those runs save
-# the Rust and Vitest caches. The nightly e2e (nightly-e2e.yml) runs the whole
+# with the commit before it, but always runs the
+# Rust jobs on every platform and ignores a CI-local trailer: those runs save
+# the Rust and Vitest caches. Their cargo test and clippy are left out only for
+# editor-only merges onto inputs that platform already passed
+# (scripts/ci-tauri-reuse.mjs). The nightly e2e (nightly-e2e.yml) runs the whole
 # GPUI scenario on main. A head commit's CI-local trailer still skips the
 # macOS jobs whose stages it records. A dispatch (`gh workflow run ci.yml
 # --ref <ref>`) runs the jobs the ref's change needs against its merge base
@@ -116,6 +118,8 @@ jobs:
       lint-build: ${{ steps.tier.outputs.lint-build }}
       perf-bench: ${{ steps.tier.outputs.perf-bench }}
       rust: ${{ steps.tier.outputs.rust }}
+      tauri-base: ${{ steps.tier.outputs.tauri-base }}
+      tauri-reason: ${{ steps.tier.outputs.tauri-reason }}
       macos-local-rust: ${{ steps.tier.outputs.macos-local-rust }}
       macos-local-webkit: ${{ steps.tier.outputs.macos-local-webkit }}
       literature-worker: ${{ steps.tier.outputs.literature-worker }}
@@ -450,6 +454,9 @@ jobs:
 
   rust:
     needs: changes
+    permissions:
+      contents: read
+      actions: read
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-rust != 'true' }}
     runs-on: macos-latest
     concurrency:
@@ -459,6 +466,7 @@ jobs:
       # Installs the Rust release rust-toolchain.toml pins, with its components and target.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           workspaces: src-tauri
           # Only a run on main (a dispatch there)
@@ -468,6 +476,18 @@ jobs:
           # runs left every run cold for as long as main stayed red.
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
+      # A push to main whose Rust inputs this platform has already passed leaves
+      # out cargo test and clippy (scripts/ci-tauri-reuse.mjs). If the step
+      # itself fails, both run.
+      - id: reuse
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_BASE: ${{ needs.changes.outputs.tauri-base }}
+          TAURI_BASE_REASON: ${{ needs.changes.outputs.tauri-reason }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: node scripts/ci-tauri-reuse.mjs rust
       # Cargo compiles Tauri's resource manifest, but these tests never launch
       # the bundled Synara runtime. The release workflow prepares the real
       # pinned resources before packaging.
@@ -481,12 +501,12 @@ jobs:
         run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
       - if: ${{ !inputs.cargo_tests }}
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
-      - if: ${{ !inputs.cargo_tests }}
+      - if: ${{ !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
-      # The plugin API only grows: the committed schema (which a push to main proves
-      # current with cargo test) must keep everything main's and each lower level's had.
+      # The plugin API only grows: the committed schema (which cargo test on a push
+      # to main proves current, there or on the same inputs before) must keep everything main's and each lower level's had.
       - name: Check the plugin API schema only adds
         if: ${{ !inputs.cargo_tests }}
         run: |
@@ -501,6 +521,9 @@ jobs:
   # shards above already run them on ubuntu-latest.
   rust-linux:
     needs: changes
+    permissions:
+      contents: read
+      actions: read
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' && needs.changes.outputs.linux != 'false' }}
     # GNU ld linking the test binary with full debug info was killed for
     # memory in an 8 GB Linux VM. src-tauri/Cargo.toml's [profile.dev] now
@@ -534,10 +557,23 @@ jobs:
       # rust-toolchain.toml pins the release; the runner's own target comes with it.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           workspaces: src-tauri
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
+      # A push to main whose Rust inputs this platform has already passed leaves
+      # out cargo test and clippy (scripts/ci-tauri-reuse.mjs). If the step
+      # itself fails, both run.
+      - id: reuse
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_BASE: ${{ needs.changes.outputs.tauri-base }}
+          TAURI_BASE_REASON: ${{ needs.changes.outputs.tauri-reason }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: node scripts/ci-tauri-reuse.mjs rust-linux
       - name: Stub bundled runtime resources for compilation
         run: |
           mkdir -p src-tauri/synara-runtime
@@ -548,9 +584,9 @@ jobs:
           # As below: fail, rather than skip, without the sandbox.
           LATTICE_REQUIRE_BIBLIOGRAPHY_GUARD: "1"
         run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
-      - if: ${{ !inputs.cargo_tests }}
+      - if: ${{ !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
         env:
           # The .bib guard's sandbox tests fail, instead of skipping, where
@@ -560,6 +596,9 @@ jobs:
   # Experimental Windows host support. This does not package or publish an app.
   rust-windows:
     needs: changes
+    permissions:
+      contents: read
+      actions: read
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' && needs.changes.outputs.windows != 'false' }}
     runs-on: windows-latest
     env:
@@ -570,10 +609,23 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           workspaces: src-tauri
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
+      # A push to main whose Rust inputs this platform has already passed leaves
+      # out cargo test and clippy (scripts/ci-tauri-reuse.mjs). If the step
+      # itself fails, both run.
+      - id: reuse
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_BASE: ${{ needs.changes.outputs.tauri-base }}
+          TAURI_BASE_REASON: ${{ needs.changes.outputs.tauri-reason }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: node scripts/ci-tauri-reuse.mjs rust-windows
       - name: Stub bundled runtime resources for compilation
         shell: pwsh
         run: |
@@ -585,9 +637,9 @@ jobs:
         run: node scripts/named-tests.mjs cargo --manifest-path src-tauri/Cargo.toml
       - if: ${{ !inputs.cargo_tests }}
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - if: ${{ !inputs.cargo_tests }}
+      - if: ${{ !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests }}
+      - if: ${{ github.event_name != 'pull_request' && !inputs.cargo_tests && steps.reuse.outputs.skip != 'true' }}
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
   # The research environment's verifier, run in the pinned TeX Live image its

@@ -49,8 +49,8 @@
  * its head commit's CI-local trailer is read as below, and GPUI's Linux job
  * (`gpui-linux`) runs only for a dispatch, never for a pull request or a push
  * to main. A push to main is compared with the commit
- * before it, but always builds and unit-tests Rust on every platform and
- * GPUI on macOS and Windows, ignores any trailer, and runs no e2e (`e2e` false): its runs
+ * before it, but always builds and unit-tests Rust on every platform (see
+ * ci-tauri-reuse.mjs) and GPUI on macOS and Windows, ignores any trailer, and runs no e2e (`e2e` false): its runs
  * exist to save the compile caches, and the Mac mini's nightly run
  * (nightly-e2e.yml) runs the whole scenario on main. It runs every job
  * (full) for a dispatch of a tag, a dispatch on main or with `full`, a dispatch whose
@@ -94,6 +94,7 @@ import { fileURLToPath } from "node:url";
 import { compileIncludes, compileReads, gpuiIncludes, SLIDE_RUNTIME_INPUTS } from "./ci-compile-inputs.mjs";
 import { PLATFORMS, eventKind, reviewRun, trailerHonoured, wantsFull, webkitSkip } from "./ci-event.mjs";
 import { coveredJobs, macosNeeds, parseTrailer, resolveCover } from "./ci-local-select.mjs";
+import { tauriTier } from "./ci-tauri-reuse.mjs";
 import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
 import { harnessInputs } from "./perf-bench/harness-inputs.mjs";
@@ -113,8 +114,8 @@ const CI_JOBS = JOBS.filter((job) => job !== "gpui");
 // them (ci-tier.test.mjs checks the list); beside any other file, everything
 // (selectorOnly). A diff that edits these lists themselves runs everything
 // (github), so a change never widens the rule that judges it.
-export const CI_CONTROL_TESTS = ["scripts/check-tex-launch.test.mjs", "scripts/ci-compile-inputs.test.mjs", "scripts/ci-local-mode.test.mjs", "scripts/ci-local-select.test.mjs", "scripts/ci-local.test.mjs", "scripts/ci-tier.test.mjs", "scripts/gpui-actions-e2e.test.mjs", "scripts/gpui-e2e-light.test.mjs", "scripts/gpui-e2e-modules.test.mjs", "scripts/gpui-e2e-verdict.test.mjs", "scripts/gpui-main-baseline-agent.test.mjs", "scripts/gpui-main-baseline.test.mjs", "scripts/gpui-nightly.test.mjs", "scripts/linux-gpui-e2e-tier.test.mjs", "scripts/windows-e2e-tier.test.mjs"];
-export const CI_CONTROL = new Set(["scripts/ci-tier.mjs", "scripts/ci-event.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-actions-e2e.mjs", "scripts/ci-local.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]);
+export const CI_CONTROL_TESTS = ["scripts/check-tex-launch.test.mjs", "scripts/ci-compile-inputs.test.mjs", "scripts/ci-local-mode.test.mjs", "scripts/ci-local-select.test.mjs", "scripts/ci-local.test.mjs", "scripts/ci-tauri-reuse.test.mjs", "scripts/ci-tier.test.mjs", "scripts/gpui-actions-e2e.test.mjs", "scripts/gpui-e2e-light.test.mjs", "scripts/gpui-e2e-modules.test.mjs", "scripts/gpui-e2e-verdict.test.mjs", "scripts/gpui-main-baseline-agent.test.mjs", "scripts/gpui-main-baseline.test.mjs", "scripts/gpui-nightly.test.mjs", "scripts/linux-gpui-e2e-tier.test.mjs", "scripts/windows-e2e-tier.test.mjs"];
+export const CI_CONTROL = new Set(["scripts/ci-tier.mjs", "scripts/ci-tauri-reuse.mjs", "scripts/ci-event.mjs", "scripts/ci-compile-inputs.mjs", "scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-actions-e2e.mjs", "scripts/ci-local.mjs", "scripts/windows-e2e-tier.mjs", "scripts/linux-gpui-e2e-tier.mjs"]);
 
 // What `pnpm build` reads besides the sources tsc already checked: a change
 // to any of them can move the bundle the budgets measure.
@@ -421,6 +422,7 @@ function github() {
   // Main's runs save the compile caches, so they build and unit-test the
   // Rust and GPUI jobs whatever the merge touched.
   if (mainPush) tier.jobs.rust = tier.jobs.gpui = true;
+  const tauri = tauriTier({ mainPush, full: tier.full && reason });
   const named = trailerHonoured({ full: tier.full, ref, mainPush, review }) && localMacosPass(message, git("rev-parse", "HEAD^{tree}")) ? parseTrailer(message) : null;
   // A docs-only pass checked the text files since its gate; the gate's own
   // cover has to cover everything else the branch changes.
@@ -448,6 +450,7 @@ function github() {
           ...needed.map((group) => (local[group].covered ? `- macOS ${groups[group]}: skipped, the trailer covers it.` : `- macOS ${groups[group]}: runs, ${local[group].reason}.`)),
         ]
       : []),
+    ...tauri.lines,
     "",
     ...(review ? ["Review run: compile, lint and unit tests only. No benchmark, e2e scenario, launch smoke or parity report runs, so none of them has passed.", ""] : []),
     "| jobs | run | first inputs |",
@@ -472,6 +475,7 @@ function github() {
     "code-themes": tier.full || files.some((file) => CODE_THEME_INPUTS.test(file) || file === ".github/workflows/gpui.yml"),
     "gpui-compile": tier.compile,
     "vitest-files": tier.vitestFiles.join(" "),
+    ...tauri.outputs,
     "macos-local-rust": Boolean(cover) && local.rust.covered,
     "macos-local-gpui": Boolean(cover) && local.gpui.covered,
     "macos-local-webkit": webkitSkipped,
