@@ -56,6 +56,13 @@ describe("gpui-nightly: the guards", () => {
     expect(guardFailures("typing guard", { passed: false, checks }, 1)).toEqual(["typing guard: idle in the background, the window draws nothing"]);
   });
 
+  it("leaves the frame counts out on a locked screen, which presents none, and keeps the other checks", () => {
+    const caret = { name: "left idle with the window acting key, only the caret draws", passed: false };
+    const growth = { name: "left idle, its footprint does not grow", passed: true };
+    expect(guardFailures("idle guard", { passed: false, checks: [growth, caret] }, 1, { locked: true })).toEqual([]);
+    expect(guardFailures("idle guard", { passed: false, checks: [{ ...growth, passed: false }, caret] }, 1, { locked: true })).toEqual(["idle guard: left idle, its footprint does not grow"]);
+  });
+
   it("fails closed: no result, a scenario that did not finish, or no checks", () => {
     expect(guardFailures("idle guard", null, 1)).toEqual(["idle guard: no result (exit 1)"]);
     expect(guardFailures("idle guard", { error: "the editor has not been laid out" }, 1)).toEqual(["idle guard did not finish: the editor has not been laid out"]);
@@ -88,6 +95,11 @@ describe("gpui-nightly: the issue", () => {
   it("does nothing on a green night with no issue open, and comments and closes an open one", () => {
     expect(planIssue({ issue: null, failures: [], sha, subject: "x" })).toEqual([]);
     expect(planIssue({ issue: { number: 7, body }, failures: [], sha, subject: "x" }).map((action) => action.kind)).toEqual(["comment", "close"]);
+  });
+
+  it("says in the closing comment what a locked screen left unmeasured", () => {
+    const [comment] = planIssue({ issue: { number: 7, body }, failures: [], sha, subject: "x", unmeasured: ["typing guard: typing"] });
+    expect(comment.body).toContain("- typing guard: typing");
   });
 
   it("opens one for the first failures", () => {

@@ -22,7 +22,8 @@
  *           gpui/script/e2e gives the scenario. Then the idle guard (gpui/script/idle-guard, lattice#1025):
  *           its frame counts under the lock, and 30 minutes of idle memory
  *           growth outside it, then the typing guard (gpui/script/typing-guard,
- *           LEO-6) under the lock (runGuards). Then the whole Vitest suite,
+ *           LEO-6) under the lock (runGuards). What needs a drawing screen is
+ *           not measured while it is locked, and is listed as such. Then the whole Vitest suite,
  *           headless (runVitest): a branch's gate runs only the tests within
  *           two imports of its change (scripts/lib/import-graph.mjs), so the
  *           suites that mount the whole app run here too. Run it outside the
@@ -46,7 +47,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { judge, knownFailures, rerun, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
 import { CHUNKS, baselineDir } from "./gpui-main-baseline.mjs";
-import { keepDisplayOn } from "./lib/display.mjs";
+import { keepDisplayOn, screenLocked } from "./lib/display.mjs";
 import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
 import { fakeTypstRelease } from "./typst-helper-fake-release.mjs";
@@ -76,14 +77,20 @@ export function failuresOf(record, verdict, quit = null) {
   return failures;
 }
 
-/** What a guard (gpui/script/idle-guard, gpui/script/typing-guard) found, one line each: its failed checks, or why it has none to show. */
-export function guardFailures(guard, result, status) {
+// A locked screen presents no frames, so a caret that blinks counts none.
+const COUNTS_FRAMES = /only the caret draws$/;
+
+/** What a guard (gpui/script/idle-guard, gpui/script/typing-guard) found, one line each: its failed checks, or why it has none to show. `locked`: the screen was, so its frame counts say nothing. */
+export function guardFailures(guard, result, status, { locked = false } = {}) {
   if (!result) return [`${guard}: no result (exit ${status})`];
   if (result.error) return [`${guard} did not finish: ${result.error}`];
-  const failed = (result.checks ?? []).filter((check) => check.passed !== true).map((check) => `${guard}: ${check.name}`);
-  if (!result.checks?.length) failed.push(`${guard}: ran no checks`);
+  const checks = result.checks ?? [];
+  const measured = locked ? checks.filter((check) => !COUNTS_FRAMES.test(check.name)) : checks;
+  const failed = measured.filter((check) => check.passed !== true).map((check) => `${guard}: ${check.name}`);
+  if (!checks.length) failed.push(`${guard}: ran no checks`);
   // A result written before a crash or the quit watchdog's exit.
-  else if (!failed.length && status !== 0) failed.push(`${guard}: exited ${status}`);
+  // The exit status counts the checks left out too.
+  else if (!failed.length && status !== 0 && measured.length === checks.length) failed.push(`${guard}: exited ${status}`);
   return failed;
 }
 
@@ -99,12 +106,15 @@ export function listedFailures(body) {
   }
 }
 
-export function issueBody({ sha, subject, failures, flaky = [], run }) {
+const unmeasuredLines = (unmeasured) => (unmeasured.length ? ["", "Not measured, the screen was locked:", ...unmeasured.map((what) => `- ${what}`)] : []);
+
+export function issueBody({ sha, subject, failures, flaky = [], unmeasured = [], run }) {
   return [
     `The nightly full gate on main failed at ${sha.slice(0, 9)} (${subject}).`,
     "",
     ...failures.map((failure) => `- ${failure}`),
     ...(flaky.length ? ["", "Flaky (failed, then passed on a rerun of the module):", ...flaky.map((step) => `- ${step}`)] : []),
+    ...unmeasuredLines(unmeasured),
     "",
     run ? `Run: ${run}` : "",
     "The known failures (scripts/gpui-e2e-known-failures.json) are not listed. This issue is rewritten every night and closed by the first green one (scripts/gpui-nightly.mjs).",
@@ -119,9 +129,9 @@ export function issueBody({ sha, subject, failures, flaky = [], run }) {
  * failed: open the issue, or rewrite the open one's body and comment the
  * failures it did not list. Nothing failed with one open: comment and close.
  */
-export function planIssue({ issue, failures, sha, subject, flaky = [], run = "" }) {
-  const body = issueBody({ sha, subject, failures, flaky, run });
-  if (!failures.length) return issue ? [{ kind: "comment", number: issue.number, body: `Green at ${sha.slice(0, 9)}${run ? ` (${run})` : ""}: closing.` }, { kind: "close", number: issue.number }] : [];
+export function planIssue({ issue, failures, sha, subject, flaky = [], unmeasured = [], run = "" }) {
+  const body = issueBody({ sha, subject, failures, flaky, unmeasured, run });
+  if (!failures.length) return issue ? [{ kind: "comment", number: issue.number, body: [`Green at ${sha.slice(0, 9)}${run ? ` (${run})` : ""}: closing.`, ...unmeasuredLines(unmeasured)].join("\n") }, { kind: "close", number: issue.number }] : [];
   if (!issue) return [{ kind: "create", title: `Nightly e2e on main fails (${failures.length})`, body }];
   const listed = new Set(listedFailures(issue.body));
   const fresh = failures.filter((failure) => !listed.has(failure));
@@ -155,7 +165,15 @@ function runGuards(sha) {
   const dir = mkdtempSync(path.join(tmpdir(), "gpui-nightly-guards-"));
   const guard = path.join(repo, "gpui", "script", "idle-guard");
   const lock = path.join(repo, "scripts", "inapp-lock");
-  const run = (name, out, command, timeout) => {
+  const unmeasured = [];
+  // `counts`: what the run measures that a locked screen cannot show. A run
+  // that measures nothing else is not started.
+  const run = (name, out, command, timeout, { counts, only = false } = {}) => {
+    const lockedBefore = screenLocked();
+    if (only && lockedBefore) {
+      unmeasured.push(`${name}: ${counts}`);
+      return [];
+    }
     const status = spawnSync(command[0], command.slice(1), { cwd: repo, stdio: "inherit", timeout });
     let result = null;
     try {
@@ -163,17 +181,21 @@ function runGuards(sha) {
     } catch {
       // guardFailures reports the missing result.
     }
-    return guardFailures(name, result, status.status ?? status.signal);
+    const locked = lockedBefore || screenLocked();
+    if (locked) unmeasured.push(`${name}: ${counts}`);
+    if (locked && only) return [];
+    return guardFailures(name, result, status.status ?? status.signal, { locked });
   };
   try {
     const frames = path.join(dir, "frames.json");
     const growth = path.join(dir, "growth.json");
     const typing = path.join(dir, "typing.json");
-    return [
-      ...run("idle guard", frames, [lock, "--thread", `nightly-e2e ${sha.slice(0, 9)} idle`, "--wait", "1800", "--", guard, frames]),
-      ...run("idle guard", growth, [guard, "--growth", "1800", growth]),
-      ...run("typing guard", typing, [lock, "--thread", `nightly-e2e ${sha.slice(0, 9)} typing`, "--wait", "1800", "--", path.join(repo, "gpui", "script", "typing-guard"), typing], TYPING_GUARD_TIMEOUT_MS),
+    const failures = [
+      ...run("idle guard", frames, [lock, "--thread", `nightly-e2e ${sha.slice(0, 9)} idle`, "--wait", "1800", "--", guard, frames], undefined, { counts: "the frames drawn while idle", only: true }),
+      ...run("idle guard", growth, [guard, "--growth", "1800", growth], undefined, { counts: "the frames drawn after half an hour idle" }),
+      ...run("typing guard", typing, [lock, "--thread", `nightly-e2e ${sha.slice(0, 9)} typing`, "--wait", "1800", "--", path.join(repo, "gpui", "script", "typing-guard"), typing], TYPING_GUARD_TIMEOUT_MS, { counts: "typing", only: true }),
     ];
+    return { failures, unmeasured };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -270,7 +292,9 @@ function runNightly() {
     const failures = nightly.failures;
     nightly.failures = [...failures, "guards: did not finish"];
     write();
-    nightly.failures = [...failures, ...runGuards(sha)];
+    const guards = runGuards(sha);
+    nightly.failures = [...failures, ...guards.failures];
+    nightly.unmeasured = guards.unmeasured;
   }
   // Recorded first too, for a suite that outlives the step.
   const judged = nightly.failures;
@@ -282,7 +306,7 @@ function runNightly() {
   // A scenario that did not finish (a chunk that gave up on the lock or ran
   // out of time) is not one.
   if (process.env.GITHUB_OUTPUT && verdict && !verdict.error) appendFileSync(process.env.GITHUB_OUTPUT, "complete=true\n");
-  const lines = [`Nightly full gate at ${sha.slice(0, 9)}: ${nightly.failures.length ? `${nightly.failures.length} failure(s)` : "green"}`, ...nightly.failures.map((failure) => `- ${failure}`), ...nightly.flaky.map((step) => `- flaky: ${step}`), ...nightly.fixed.map((step) => `- known failure that passed: ${step}`), ...(nightly.unowned ?? []).map((step) => `- known failure with no owner (neither a task nor the pre-release batch): ${step}`)];
+  const lines = [`Nightly full gate at ${sha.slice(0, 9)}: ${nightly.failures.length ? `${nightly.failures.length} failure(s)` : "green"}`, ...nightly.failures.map((failure) => `- ${failure}`), ...nightly.flaky.map((step) => `- flaky: ${step}`), ...nightly.fixed.map((step) => `- known failure that passed: ${step}`), ...(nightly.unmeasured ?? []).map((what) => `- not measured, the screen was locked: ${what}`), ...(nightly.unowned ?? []).map((step) => `- known failure with no owner (neither a task nor the pre-release batch): ${step}`)];
   console.log(lines.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${lines[0]}\n\n${lines.slice(1).join("\n")}\n`);
   process.exitCode = nightly.failures.length ? 1 : 0;
@@ -295,7 +319,7 @@ function report({ dryRun }) {
   const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : "";
   const gh = (...args) => execFileSync("gh", args, { cwd: repo, encoding: "utf8" }).trim();
   const [issue = null] = dryRun ? [] : JSON.parse(gh("issue", "list", "--label", LABEL, "--state", "open", "--limit", "1", "--json", "number,body") || "[]");
-  for (const action of planIssue({ issue, failures: nightly.failures, sha, subject: nightly.subject, flaky: nightly.flaky, run })) {
+  for (const action of planIssue({ issue, failures: nightly.failures, sha, subject: nightly.subject, flaky: nightly.flaky, unmeasured: nightly.unmeasured, run })) {
     if (dryRun) {
       console.log(JSON.stringify(action, null, 2));
       continue;
