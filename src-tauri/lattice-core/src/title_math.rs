@@ -24,7 +24,7 @@ enum Part<'a> {
 
 /// A title's text and formulas. A dollar opens a formula when a non-space
 /// follows it and the next unescaped dollar closes it after a non-space; a
-/// price ("$5.82", "$100-$200") is text.
+/// price ("$5.82", "$100-$200", "$5 ($x$)") is text.
 fn parts(title: &str) -> Vec<Part<'_>> {
     let bytes = title.as_bytes();
     let next_dollar = |mut at: usize| {
@@ -44,13 +44,11 @@ fn parts(title: &str) -> Vec<Part<'_>> {
         from = open + width;
         let Some(close) = next_dollar(from) else { break };
         let math = &title[from..close];
-        let price = math.starts_with(|c: char| c.is_ascii_digit())
-            && bytes.get(close + width).is_some_and(u8::is_ascii_digit);
         if (width == 2 && bytes.get(close + 1) != Some(&b'$'))
             || math.is_empty()
             || math.starts_with(char::is_whitespace)
             || math.ends_with(char::is_whitespace)
-            || price
+            || price_dollar(math, &title[close + width..])
         {
             continue;
         }
@@ -61,6 +59,38 @@ fn parts(title: &str) -> Vec<Part<'_>> {
     }
     parts.push(Part::Text(&title[text..]));
     parts
+}
+
+/// Whether the dollar before `math` is a price's rather than a formula's: an
+/// amount follows it, and what would close the formula starts the next price
+/// or opens something ("$5 {$x$}"). Where that is unsure the text stays.
+fn price_dollar(math: &str, after: &str) -> bool {
+    let digit = |text: &str| text.starts_with(|c: char| c.is_ascii_digit());
+    if !(digit(math) || math.strip_prefix('.').is_some_and(digit)) {
+        return false;
+    }
+    if digit(math) && digit(after) {
+        return true;
+    }
+    // "$0^-$" ends in a charge, not a dash.
+    let dash = math.strip_suffix(['-', '–', '—']);
+    if math.ends_with(['(', '[', '/', '~', '`', '"', '“', '‘'])
+        || dash.is_some_and(|before| !before.ends_with(['^', '_']))
+    {
+        return true;
+    }
+    // Braces a formula cannot leave open or close: "200 {".
+    let (mut depth, mut chars) = (0i32, math.chars());
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => _ = chars.next(),
+            '{' => depth += 1,
+            '}' if depth == 0 => return true,
+            '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth != 0
 }
 
 const GREEK: [(char, &str); 40] = [

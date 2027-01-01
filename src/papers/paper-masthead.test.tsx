@@ -39,9 +39,7 @@ describe("a paper's heading", () => {
     const word = fc.constantFrom("a", "{BERT}", "Models:", "\\&", "\\$5.82", "{V}ision", "π0", "50\\%");
     const piece = fc.oneof(word, formula, formula.map((tex) => `{${tex}}`));
     const source = fc.array(fc.tuple(piece, fc.constantFrom(" ", "-", "\n  ", "")), { minLength: 1, maxLength: 8 })
-      .map((pieces) => pieces.flat().join(""))
-      // A price's dollar can pair with an old escaped formula's; that heading shows the symbols (below).
-      .filter((written) => !(written.includes("\\$5.82") && written.includes("\\$\\textbackslash")));
+      .map((pieces) => pieces.flat().join(""));
     fc.assert(fc.property(source, (written) => {
       const title = listed(written);
       const parts = titleParts(title, written);
@@ -49,12 +47,10 @@ describe("a paper's heading", () => {
     }), { seed: 1313, numRuns: 5000 });
   });
 
-  it("shows the listed title where it cannot tell a price from a formula", () => {
+  it("draws the formula after a price and keeps the price's dollar", () => {
     const source = "\\$5.82 \\$5.82 {\\$\\textbackslash{}eta\\_0\\$}";
     const title = listed(source);
-    expect(titleParts(title, source)).toBeNull();
-    render(<PaperMasthead title={title} source={source} macros={{}} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
-    expect(screen.queryByRole("img")).toBeNull();
+    expect(title).toBe("$5.82 $5.82 η₀");
+    expect(titleParts(title, source)?.map((part) => part.text)).toEqual(["$5.82 $5.82 ", "η₀"]);
   });
 });

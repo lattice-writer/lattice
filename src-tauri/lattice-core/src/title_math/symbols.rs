@@ -3,7 +3,7 @@
 //! `src/papers/title-symbols.ts` is the same conversion for the web views, and
 //! the two tests hold them to one hash over the same generated titles.
 
-use super::{letters, parts, Part};
+use super::{letters, parts, price_dollar, Part};
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 /// `title` with every formula (`$…$`, `\(…\)`, `\ensuremath{…}`, and the
@@ -74,21 +74,17 @@ fn unescaped_formulas(title: &str) -> String {
         let Some(close) = inside.find("\\$") else { break };
         let math = &inside[..close];
         let after = &inside[close + 2..];
-        let price = math.starts_with(|c: char| c.is_ascii_digit())
-            && after.starts_with(|c: char| c.is_ascii_digit());
         // `\\$` is a line break before a real dollar, not an escaped one.
         if math.is_empty()
             || math.starts_with(char::is_whitespace)
             || math.ends_with(char::is_whitespace)
             || math.contains('$')
-            || price
             || rest[..open].ends_with('\\')
         {
             out.push_str(&rest[..open + 2]);
             rest = inside;
             continue;
         }
-        out.push_str(&rest[..open]);
         let mut math = math.to_string();
         for (written, meant) in [
             ("\\textbackslash{}", "\\"),
@@ -102,6 +98,12 @@ fn unescaped_formulas(title: &str) -> String {
         ] {
             math = math.replace(written, meant);
         }
+        if price_dollar(&math, after) {
+            out.push_str(&rest[..open + 2]);
+            rest = inside;
+            continue;
+        }
+        out.push_str(&rest[..open]);
         out.push('$');
         out.push_str(&math);
         out.push('$');

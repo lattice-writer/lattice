@@ -94,7 +94,7 @@ fn converts_once_touches_only_formulas_and_matches_typescript() {
         }
         checked += 1;
     }
-    assert_eq!((checked, hash), (244_205, 1_598_969_702));
+    assert_eq!((checked, hash), (244_205, 3_326_241_806));
 }
 
 #[test]
@@ -120,4 +120,48 @@ fn a_heading_gets_the_braced_title_and_a_match_its_own_bytes() {
     assert_eq!(entry[1].title_source, None);
     let read = title_search_chars("π₀ e\u{301}");
     assert_eq!(read, [(0..2, 'p'), (0..2, 'i'), (2..5, '0'), (5..6, ' '), (6..9, 'é')]);
+}
+
+// `src/papers/title-symbols.test.ts` runs the same cases.
+#[test]
+fn every_price_keeps_its_dollar_before_every_formula() {
+    let prices = ["$5", "$5.82", "$.50", "$100-$200", "$100-$.99", "\\$5", "\\$100-\\$200"];
+    let joins = [
+        (" ", ""),
+        (" (", ")"),
+        (" [", "]"),
+        (" {", "}"),
+        (" ({", "})"),
+        ("-", ""),
+        ("--{", "}"),
+        ("/", ""),
+        ("~", ""),
+        (" ``", "''"),
+        (" \"", "\""),
+    ];
+    let formulas = [
+        ("$\\pi$", "π"),
+        ("$x$", "x"),
+        ("$S^2$", "S²"),
+        ("$5$", "5"),
+        ("\\$\\textbackslash{}pi\\$", "π"),
+    ];
+    for price in prices {
+        for (open, close) in joins {
+            for (formula, symbol) in formulas {
+                let written = format!("{price}{open}{formula}{close}");
+                assert_eq!(
+                    title_symbols(&written),
+                    format!("{price}{open}{symbol}{close}"),
+                    "{written}"
+                );
+            }
+        }
+    }
+    for title in ["$100/$.50", "\\$5/\\$.50"] {
+        assert_eq!(title_symbols(title), title);
+    }
+    for (written, shown) in [("$0^-$) and $2_-$.", "0⁻) and 2₋."), ("$2\\{x$}", "2{x}")] {
+        assert_eq!(title_symbols(written), shown, "{written}");
+    }
 }

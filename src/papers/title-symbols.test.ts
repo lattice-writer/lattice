@@ -49,6 +49,26 @@ describe("title symbols", () => {
     for (const query of ["pi0", "π0", "π₀"]) expect(titleSearchKey("π₀: a model")).toContain(titleSearchKey(query));
   });
 
+  // `title_math/symbols/tests.rs` runs the same cases.
+  it("keeps every price's dollar before every formula, and spells the formula", () => {
+    const prices = ["$5", "$5.82", "$.50", "$100-$200", "$100-$.99", "\\$5", "\\$100-\\$200"];
+    const joins = [[" ", ""], [" (", ")"], [" [", "]"], [" {", "}"], [" ({", "})"], ["-", ""], ["--{", "}"],
+      ["/", ""], ["~", ""], [" ``", "''"], [" \"", "\""]];
+    const formulas = [["$\\pi$", "π"], ["$x$", "x"], ["$S^2$", "S²"], ["$5$", "5"], ["\\$\\textbackslash{}pi\\$", "π"]];
+    for (const price of prices) {
+      for (const [open, close] of joins) {
+        for (const [formula, symbol] of formulas) {
+          const written = `${price}${open}${formula}${close}`;
+          expect(titleSymbols(written), written).toBe(`${price}${open}${symbol}${close}`);
+        }
+      }
+    }
+    for (const title of ["$100/$.50", "\\$5/\\$.50"]) expect(titleSymbols(title), title).toBe(title);
+    for (const [written, shown] of [["$0^-$) and $2_-$.", "0⁻) and 2₋."], ["$2\\{x$}", "2{x}"]]) {
+      expect(titleSymbols(written!), written).toBe(shown);
+    }
+  });
+
   it("reads a typed math letter back, in a formula or out, with the table Rust spells them by", () => {
     for (const [written, shown] of [
       ["{{\\ensuremath{\\mathnormal{\\pi}}}}0.5", "{{𝜋}}0.5"],
@@ -87,7 +107,7 @@ describe("title symbols", () => {
       for (const byte of encoder.encode(`${shown}\u0000`)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
       checked += 1;
     }
-    expect([checked, hash]).toEqual([244_205, 1_598_969_702]);
+    expect([checked, hash]).toEqual([244_205, 3_326_241_806]);
   }, 60_000);
 });
 

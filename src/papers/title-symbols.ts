@@ -205,6 +205,28 @@ class Reader {
 
 const render = (math: string) => trim(new Reader(math).sequence(null, false).replace(/\p{White_Space}+/gu, " "));
 
+/**
+ * Whether the dollar before `math` is a price's rather than a formula's: an amount follows it, and what would close
+ * the formula starts the next price or opens something ("$5 {$x$}"). Where that is unsure the text stays.
+ */
+function priceDollar(math: string, after: string): boolean {
+  if (!/^\.?[0-9]/.test(math)) return false;
+  if (isDigit(math[0]) && isDigit(after[0])) return true;
+  // "$0^-$" ends in a charge, not a dash.
+  if (/(?:[([/~`"“‘]|(?<![\^_])[-–—])$/u.test(math)) return true;
+  // Braces a formula cannot leave open or close: "200 {".
+  let depth = 0;
+  for (let at = 0; at < math.length; at += 1) {
+    if (math[at] === "\\") at += 1;
+    else if (math[at] === "{") depth += 1;
+    else if (math[at] === "}") {
+      if (depth === 0) return true;
+      depth -= 1;
+    }
+  }
+  return depth !== 0;
+}
+
 /** Arxiv titles once went into `.bib` escaped as text. Each such formula is put back between dollars. */
 function unescapedFormulas(title: string): string {
   let out = "";
@@ -217,7 +239,7 @@ function unescapedFormulas(title: string): string {
     const after = inside.slice(close + 2);
     // `\\$` is a line break before a real dollar, not an escaped one.
     if (!math || isSpace([...math][0]) || isSpace([...math].at(-1)) || math.includes("$")
-      || (isDigit(math[0]) && isDigit(after[0])) || rest.slice(0, open).endsWith("\\")) {
+      || rest.slice(0, open).endsWith("\\")) {
       out += rest.slice(0, open + 2);
       rest = inside;
       continue;
@@ -226,6 +248,11 @@ function unescapedFormulas(title: string): string {
       ["\\textbackslash{}", "\\"], ["\\textbraceleft{}", "{"], ["\\textbraceright{}", "}"],
       ["\\textasciicircum{}", "^"], ["\\textasciitilde{}", "~"], ["\\{", "{"], ["\\}", "}"], ["\\_", "_"],
     ] as const) math = math.replaceAll(written, () => meant);
+    if (priceDollar(math, after)) {
+      out += rest.slice(0, open + 2);
+      rest = inside;
+      continue;
+    }
     out += `${rest.slice(0, open)}$${math}$`;
     rest = after;
   }
@@ -291,7 +318,7 @@ function bracketedFormulas(text: string, formula: (tex: string) => string): stri
 
 /**
  * One pass over a title's text and formulas, split as `title_math.rs` splits them: a dollar opens a formula when a
- * non-space follows it and the next unescaped dollar closes it after a non-space; a price ("$5.82") is text.
+ * non-space follows it and the next unescaped dollar closes it after a non-space; a price ("$5.82", "$5 ($x$)") is text.
  */
 function pass(value: string, formula: (tex: string) => string = render): string {
   const title = unescapedFormulas(value);
@@ -304,8 +331,8 @@ function pass(value: string, formula: (tex: string) => string = render): string 
     const close = nextDollar(title, from);
     if (close < 0) break;
     const math = title.slice(from, close);
-    const price = isDigit(math[0]) && isDigit(title[close + width]);
-    if ((width === 2 && title[close + 1] !== "$") || !math || isSpace([...math][0]) || isSpace([...math].at(-1)) || price) continue;
+    if ((width === 2 && title[close + 1] !== "$") || !math || isSpace([...math][0]) || isSpace([...math].at(-1))
+      || priceDollar(math, title.slice(close + width))) continue;
     out += bracketedFormulas(title.slice(text, open), formula) + formula(math);
     from = close + width;
     text = from;
