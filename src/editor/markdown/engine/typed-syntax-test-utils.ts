@@ -14,14 +14,14 @@ const schema = engineSchema();
 export const DELIMITERS = ["*", "_", "`", "~", "=", "$", "[", "]"] as const;
 
 /** What stands before and after a line in each kind of block that holds typed text outside a list. */
-export const WRAPPERS = [
+export const WRAPPERS: readonly (readonly [string, string])[] = [
   ["", "\n"],
   ["## ", "\n"],
   ["> ", "\n"],
   // As Lattice spells a table: an edited one takes that spacing (spec §11.14).
   ["| h |\n| :--- |\n| ", " |\n"],
   ["<Callout type=\"note\">\n\n", "\n\n</Callout>\n"],
-] as const;
+];
 
 function open(text: string) {
   const opened = openMarkdown(text, schema);
