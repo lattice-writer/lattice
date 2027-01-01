@@ -3,7 +3,6 @@
  * list keeps the list's bytes"), in the shapes where reading back as the editor
  * shows is not enough to tell.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
@@ -58,9 +57,9 @@ describe("typing keeps every other byte", () => {
   });
 
   it.each([
-    ["italic", "a _it_*more*\n", "a z*itmore*\n"],
-    ["strong", "a __it__**more**\n", "a z**itmore**\n"],
-  ])("joins an %s run to the one that touches it rather than reference the typed letter", (_name, file, written) => {
+    ["an italic", "a _it_*more*\n", "a z*itmore*\n"],
+    ["a strong", "a __it__**more**\n", "a z**itmore**\n"],
+  ])("joins %s run to the one that touches it rather than reference the typed letter", (_name, file, written) => {
     expect(typed(file, after("a "))).toBe(written);
   });
 });
