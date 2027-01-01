@@ -10,7 +10,9 @@ use std::{fs, path::PathBuf, time::Instant};
 use gpui::{AppContext as _, TestAppContext};
 use language::Buffer;
 use lattice_core::{project::Author, signed_writes};
-use lattice_editor::write::{Permit, disk, permit};
+use lattice_editor::write::{
+    Permit, ReadOnly, disk, permit, permit_export, permit_text_copy, set_read_only,
+};
 
 use super::*;
 use crate::editor_panel::edit_source;
@@ -533,4 +535,23 @@ fn a_version_brought_in_keeps_a_later_writes_name(cx: &mut TestAppContext) {
     cx.run_until_parked();
     project.hear("main.tex", true, cx);
     assert_eq!(project.who("main.tex", "ONE", cx), [Author::You]);
+}
+
+/// A name typed without its extension is asked as the file it becomes.
+#[gpui::test]
+fn a_copy_cannot_replace_a_read_only_file_by_leaving_its_extension_off(cx: &mut TestAppContext) {
+    let project = one(cx);
+    let root = &project.root;
+    let held = [root.join("notes.txt"), root.join("page.html")];
+    for file in &held {
+        fs::write(file, "theirs").expect("a file");
+    }
+    cx.update(|cx| {
+        set_read_only(root.clone(), ReadOnly::Files(held.to_vec()), cx);
+        assert!(permit_text_copy(&root.join("notes"), cx).is_err());
+        let html = &lattice_core::export::HTML;
+        assert!(permit_export(&root.join("page"), html, cx).is_err());
+        let (_, lands) = permit_text_copy(&root.join("spare"), cx).expect("a new file");
+        assert_eq!(lands, root.join("spare.txt"));
+    });
 }

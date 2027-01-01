@@ -18,6 +18,7 @@ use std::{
 use gpui::{App, Entity, EntityId, Global};
 use language::Buffer;
 use lattice_core::{
+    export::{self, Format},
     project::Author,
     signed_writes::{self, Signing},
 };
@@ -255,6 +256,27 @@ pub fn permit_copy(destination: &Path, cx: &mut App) -> Result<Permit, Refusal> 
         })
         .unwrap_or_else(|| destination.to_path_buf());
     permit_files(&project, vec![destination.to_path_buf()], cx)
+}
+
+/// [`permit_copy`] for a file of `format` saved at `chosen`, with the name it
+/// lands in: asked of a name without its extension, a file already there
+/// under the full one would not be seen.
+pub fn permit_export(
+    chosen: &Path,
+    format: &Format,
+    cx: &mut App,
+) -> Result<(Permit, PathBuf), String> {
+    permit_named(export::destination(chosen, format)?, cx)
+}
+
+/// [`permit_export`] for a copy of a text file.
+pub fn permit_text_copy(chosen: &Path, cx: &mut App) -> Result<(Permit, PathBuf), String> {
+    permit_named(export::text_copy_destination(chosen)?, cx)
+}
+
+fn permit_named(destination: PathBuf, cx: &mut App) -> Result<(Permit, PathBuf), String> {
+    let permit = permit_copy(&destination, cx).map_err(|refusal| refusal.message())?;
+    Ok((permit, destination))
 }
 
 /// [`permit`] for a command that writes `files`, a folder with all it holds.

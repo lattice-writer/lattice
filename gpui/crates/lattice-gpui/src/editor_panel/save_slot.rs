@@ -10,7 +10,7 @@
 //! (a name without an extension becomes `.txt`). A cancelled panel writes
 //! nothing; the outcome is a Save notice either way.
 
-use lattice_editor::write::{disk, permit_copy};
+use lattice_editor::write::{disk, permit_text_copy};
 use std::{path::PathBuf, time::Duration};
 
 use gpui::{AppContext as _, Context};
@@ -91,10 +91,10 @@ impl EditorPanel {
                     return;
                 }
             };
-            let permit = match cx.update(|cx| permit_copy(&destination, cx)) {
-                Ok(permit) => permit,
-                Err(refusal) => {
-                    cx.update(|cx| copy_failed(refusal.message(), cx));
+            let (permit, destination) = match cx.update(|cx| permit_text_copy(&destination, cx)) {
+                Ok(permitted) => permitted,
+                Err(message) => {
+                    cx.update(|cx| copy_failed(message, cx));
                     return;
                 }
             };

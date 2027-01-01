@@ -35,7 +35,7 @@
 //! page itself writes, a closed spreadsheet the range tools changed
 //! (`write_project_file`, refused for anything but a `.lattice-sheet`).
 
-use lattice_editor::write::{Permit, disk, permit_copy};
+use lattice_editor::write::{Permit, disk, permit_export};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -209,7 +209,7 @@ pub fn invoke(
                 "The visual was not sent as binary data.",
             )
             .and_then(|(path, bytes)| {
-                let permit = permit_copy(&path, cx).map_err(|refusal| refusal.message())?;
+                let (permit, path) = permit_export(&path, &lattice_core::export::HTML, cx)?;
                 Ok((permit, path, bytes))
             });
             cx.background_spawn(async move {
