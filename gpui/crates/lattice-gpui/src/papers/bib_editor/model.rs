@@ -241,6 +241,7 @@ pub fn entry_paper(
                 } else {
                     summary.title.clone()
                 },
+                title_latex: None,
                 authors: summary.authors.clone(),
                 year: (!summary.year.is_empty()).then(|| summary.year.clone()),
                 venue: None,
@@ -630,7 +631,6 @@ mod tests {
             },
             summary: BibSummary {
                 title: title.into(),
-                title_latex: None,
                 year: year.into(),
                 authors: authors.into(),
                 haystack: title_search_key(&format!("{key} {title} {authors} {year}")),
