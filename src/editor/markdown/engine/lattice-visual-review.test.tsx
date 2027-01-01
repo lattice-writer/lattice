@@ -425,7 +425,7 @@ describe("heading anchors on a keystroke (R-PERF-10)", () => {
   const anchored = () => Array.from(surface().querySelectorAll("h2"), (node) => [node.id, node.getAttribute("data-lx-former-id")]);
 
   it("keeps a heading's formula in a Paper's anchor, where a Contents link points", () => {
-    renderEditor({ text: "## The $K$ case\n\n## The $K$ case", activePath: ".research/papers/2612.00001/paper.md" });
+    renderEditor({ text: "## The $K$ case\n\n## The $K$ case", activePath: ".research/papers/2612.00001/paper.md", optimizeForReading: true });
     // Links written before name the heading without its formula.
     expect(anchored()).toEqual([["the-k-case", "the-case"], ["the-k-case-1", "the-case-1"]]);
   });

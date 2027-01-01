@@ -12,7 +12,7 @@ const NOTED = "2103.00020";
 const path = (arxivId: string) => `.research/papers/${arxivId}/paper.md`;
 const note = (arxivId: string) => ({
   id: "n", path: path(arxivId), from: 2, to: 9, quote: "Doubled", body: "Keep", authorId: "a", authorName: "A",
-  createdAt: "1", updatedAt: "1",
+  createdAt: "1", updatedAt: "1", replies: [],
 });
 
 function renderPaper(commands: Commands) {

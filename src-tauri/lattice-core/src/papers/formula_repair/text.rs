@@ -420,7 +420,7 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
             }
             continue;
         }
-        fence = [b'`', b'~'].iter().map(|&mark| (mark, run(mark))).find(|&(_, n)| n >= 3);
+        fence = b"`~".iter().map(|&mark| (mark, run(mark))).find(|&(_, n)| n >= 3);
         if fence.is_some() {
             continue;
         }
