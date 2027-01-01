@@ -279,9 +279,14 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             pdf.update(cx, |pdf, cx| pdf.detach(window, cx));
         })?;
+        // The workspace lets go of the panel before the PDF is docked again,
+        // as it has by the time a writer can ask: the layout says where a view
+        // is only once a frame is drawn, and docked within the same frame the
+        // panel stays hidden, leaving the steps below no page on screen.
         let detached = self
             .wait_for(cx, Duration::from_secs(10), |shell, cx| {
-                shell.read(cx).pdf().read(cx).in_window()
+                let shell = shell.read(cx);
+                shell.pdf().read(cx).in_window() && !shell.view_on_screen("pdf", cx)
             })
             .await;
         let (window_layer, panel_layer_while_detached) = cx.update(|cx| {
@@ -296,7 +301,8 @@ impl Run {
         })?;
         let docked = self
             .wait_for(cx, Duration::from_secs(10), |shell, cx| {
-                !shell.read(cx).pdf().read(cx).in_window()
+                let shell = shell.read(cx);
+                !shell.pdf().read(cx).in_window() && shell.view_on_screen("pdf", cx)
             })
             .await;
         let panel_layer = cx.update(|cx| {
@@ -320,8 +326,6 @@ impl Run {
         let editor = self.open(cx, &chapter, Some(2))?;
         self.flushed(cx).await;
         let before = cx.update(|cx| preview.read(cx).received("ParagraphUpdate"));
-        // Before the typing's save can start a quiet build.
-        let quiet_before = cx.update(|cx| self.shell.read(cx).build_panel().read(cx).quiet_runs());
         let typed_at = Instant::now();
         self.type_text(cx, "Typed live ").await?;
         let painted = self
@@ -375,6 +379,10 @@ impl Run {
             let view = view.clone();
             move |_, _, cx| view.update(cx, |view, cx| view.zoom_to(5., None, None, cx))
         })?;
+        // An edit for the zoomed layer to draw. The quiet build takes the one
+        // above over after a few seconds without typing, which a slow step in
+        // between (a look shot) outlasts, leaving the layer nothing to tile.
+        self.type_text(cx, "x").await?;
         let full_size = self
             .wait_for(cx, Duration::from_secs(10), |_, cx| {
                 live_detail_sizes(&view, cx).is_some_and(|(detail, base)| detail > base)
@@ -410,6 +418,8 @@ impl Run {
         })
         .await;
         let tile_before = cx.update(|cx| tile(cx));
+        // The save's build checked below is the one for this last letter.
+        let quiet_before = cx.update(|cx| self.shell.read(cx).build_panel().read(cx).quiet_runs());
         self.type_text(cx, "e").await?;
         let tile_redrawn = self
             .wait_for(cx, Duration::from_secs(10), |_, cx| {

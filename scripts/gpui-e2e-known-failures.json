@@ -544,24 +544,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "zoomed in, the typed page's layer is drawn in tiles at the exact scale over the part on screen",
-      "platforms": [
-        "macos"
-      ],
-      "tier": "flaky",
-      "reason": "macOS: the step read no tile widths (detail_and_base_width_px null). Seen on the Mac mini with the tree of main a4e0b702, in two windowed runs with TMPDIR on an external disk; with the default TMPDIR it passed on the same tree. Only the trigger is known, not why the disk matters. Owned by the pre-release batch.",
-      "followup": "pre-release"
-    },
-    {
-      "step": "typing on a page drawn in tiles redraws them, and no older whole-page image is painted under them",
-      "platforms": [
-        "macos"
-      ],
-      "tier": "flaky",
-      "reason": "macOS: part_redrawn false and no stamps. Seen on the Mac mini with the tree of main a4e0b702, in two windowed runs with TMPDIR on an external disk; with the default TMPDIR it passed on the same tree. Only the trigger is known, not why the disk matters. Owned by the pre-release batch.",
-      "followup": "pre-release"
-    },
-    {
       "step": "PDF: a middle press scrolls the pages towards the pointer, and a press stops it",
       "platforms": [
         "linux"
