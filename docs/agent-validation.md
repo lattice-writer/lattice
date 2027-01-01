@@ -217,10 +217,13 @@ every night.
 The macOS and Windows GPUI jobs compile through sccache on GitHub's Actions
 cache, keyed by content. Only a run on main writes it; pull requests and tags
 read it, and a branch dispatch saves nothing. The repository's Actions cache
-is limited to 10 GB, shared with the Tauri release, Vitest and MiKTeX caches:
+is limited to 10 GB, shared with the Rust, pnpm, Vitest and MiKTeX caches:
 read `gh api repos/{owner}/{repo}/actions/cache/usage` after a change to a
-cache's key. When it no longer fits, say so; the choice of paying for GitHub
-Team's larger cache is the maintainer's.
+cache's key. After each CI run on main, `cache-prune.yml` deletes the Rust,
+pnpm, Vitest and Synara runtime caches that a newer one replaced
+(`scripts/prune-caches.mjs`); a new kind of cache keyed by a lockfile or a day
+needs its family there. When the caches still do not fit, say so; the choice of
+paying for a larger cache is the maintainer's.
 
 None of these checks is required for a merge: a red one shows on the pull
 request and does not stop it, and the pre-release run on main catches what

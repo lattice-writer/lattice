@@ -1,0 +1,35 @@
+name: Cache prune
+
+# The repository holds 10 GB of Actions cache. A lockfile change saves a new
+# Rust and pnpm cache per platform beside the old ones, and those gigabytes
+# push out caches still in use (MiKTeX, sccache). So after each CI run on main,
+# which saves them, the replaced ones are deleted (scripts/prune-caches.mjs).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cache-prune
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # workflow_run checks out the default branch, never the run's own commit.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/prune-caches.mjs
+            scripts/lib/util.mjs
+          sparse-checkout-cone-mode: false
+      - run: node scripts/prune-caches.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
