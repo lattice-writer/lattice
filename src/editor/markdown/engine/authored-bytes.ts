@@ -34,17 +34,25 @@ export function changes(before: string, after: string): Change[] {
 /** At most this many lines that differ in more than white space are aligned one by one. */
 const MAX_UNMATCHED_LINES = 400;
 
+const QUOTE_MARKERS = /^(?:[ \t]*> ?)*/;
+/** White space, and the markers a line of a quote opens with. */
+const BLANK = /^[\s>]*$/;
+
 /**
  * What turns the serializer's spelling into the file's, line against line:
- * lines that differ only in white space or list marker are the same line, so the blank lines
- * and indents of one never pair with the text of another.
+ * lines that differ only in white space or list marker are the same line, and
+ * only lines with text pair up, so the blank lines and indents between them
+ * never pull a line away from its own.
  */
 function formatting(spelled: string, source: string): Change[] {
   const a = splitLines(spelled);
   const b = splitLines(source);
   // Nor does a list marker: a file may part two lists the other way round.
   const key = (line: string) => line.replace(/^([ \t>]*)(?:[*+]|(\d+)\))(?=\s)/, (_, lead: string, number?: string) => (number ? `${lead}${number}.` : `${lead}-`)).replace(/\s+/g, "");
-  const runs = changedRuns(a.map(key), b.map(key), MAX_UNMATCHED_LINES);
+  // A blank line is like every other: paired by itself, it would outweigh a line of text a loose list parts from its twin.
+  const written = (lines: readonly string[]) => lines.flatMap((line, index) => (BLANK.test(line) ? [] : [index]));
+  const [ofA, ofB] = [written(a), written(b)];
+  const runs = changedRuns(ofA.map((index) => key(a[index]!)), ofB.map((index) => key(b[index]!)), MAX_UNMATCHED_LINES);
   if (!runs) return changes(spelled, source);
   const result: Change[] = [];
   let at = 0;
@@ -57,16 +65,19 @@ function formatting(spelled: string, source: string): Change[] {
     x = aTo;
     y = bTo;
   };
-  for (const run of [...runs, { aFrom: a.length, aTo: a.length, bFrom: b.length, bTo: b.length }]) {
-    while (x < run.aFrom) take(x + 1, y + 1);
-    take(run.aTo, run.bTo);
+  let m = 0;
+  let n = 0;
+  for (const run of [...runs, { aFrom: ofA.length, aTo: ofA.length, bFrom: ofB.length, bTo: ofB.length }]) {
+    for (; m < run.aFrom; m += 1, n += 1) {
+      // What stands between two paired lines, then the pair.
+      take(ofA[m]!, ofB[n]!);
+      take(ofA[m]! + 1, ofB[n]! + 1);
+    }
+    [m, n] = [run.aTo, run.bTo];
   }
+  take(a.length, b.length);
   return result;
 }
-
-const QUOTE_MARKERS = /^(?:[ \t]*> ?)*/;
-/** White space, and the markers a line of a quote opens with. */
-const BLANK = /^[\s>]*$/;
 
 /**
  * Extra indent told as standing before the indent the serializer wrote, so
