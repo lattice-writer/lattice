@@ -30,6 +30,8 @@ export type LatticeNodeStyle = {
   /** `*`/`_` for emphasis, `**`/`__` for strong, `~`/`~~` for strikethrough. */
   marker?: string;
   bullet?: string;
+  /** A bullet or number delimiter that the list beside this one does not use. */
+  apart?: string;
   delimiter?: string;
   incrementListMarker?: boolean;
   setext?: boolean;
@@ -286,7 +288,8 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
     list(node, parent, state, info) {
       const style = literal ? styleOf(node) : undefined;
       const ordered = (node as { ordered?: boolean | null }).ordered;
-      const marker = ordered ? style?.delimiter : style?.bullet;
+      // `apart` holds in both styles: it keeps the list from joining one shown as source beside it.
+      const marker = styleOf(node)?.apart ?? (ordered ? style?.delimiter : style?.bullet);
       // The stock writer swaps the bullet when an item opens with a divider in the rule's character, since "* ---"
       // is one long divider; a divider written as authored keeps its own character, so the swap is decided by that
       // ("- ***" keeps its "-", "* ***" becomes "- ***").

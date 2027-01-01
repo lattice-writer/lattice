@@ -151,8 +151,10 @@ last accepted text, with their source bytes and gaps.
   deletion or an emptied block made neighbors) is re-parsed as a two-block window. If the two
   blocks would read back merged (two lists becoming one, an indented code
   block continuing a list item), the untouched side joins the changed run and
-  is re-serialized with it, so the serializer keeps them apart. Only the
-  windows around changes are re-parsed, never the whole document.
+  is re-serialized with it, so the serializer keeps them apart. Beside a list
+  shown as source, whose markers are its own text, the other list takes a
+  different bullet or number delimiter. Only the windows around changes are
+  re-parsed, never the whole document.
 - The re-parse becomes the new baseline, so successive edits chain.
 
 **Editor.** `lattice-visual-editor.tsx` implements the host contract the

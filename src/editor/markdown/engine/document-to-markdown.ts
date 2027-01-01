@@ -11,7 +11,7 @@ import type { Root } from "mdast";
 import type { KeptSource } from "./columns-kept";
 import { CELL_CLOSE, cellOpen } from "./columns-source";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
-import { stringifyMarkdownTree, UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
+import { parseMarkdownTree, stringifyMarkdownTree, UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
 import { imageKey, writeImageTag } from "./html-image";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { parseRow } from "./media-row";
@@ -51,7 +51,7 @@ export function documentToMarkdownTree(nodes: readonly PmNode[], options: Serial
 /** `head` is a list item's first line, which stays a paragraph: the item's box is written only before one. */
 function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNode | null): MdNode[] {
   const written = nodes.filter((node) => !(node.type.name === "paragraph" && node.childCount === 0));
-  return keepSourceListsOut(written, written.map((node) => {
+  return keepSourceListsApart(written, written.map((node) => {
     const source = node === head ? null : options.kept?.(node) ?? null;
     if (source === null) return block(node, options);
     // Written as `html` so its bytes go out untouched; the blank lines around it are still those of what it is.
@@ -60,18 +60,45 @@ function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNo
 }
 
 /**
- * A list shown as source holds its indent in its own text, so it cannot be
- * written further left. The last item of a list above it must hold more than
- * that indent, or the source list would read as its child.
+ * A list shown as source holds its indent and markers in its own text, so only
+ * the list beside it can be written to stay apart. Where a deletion made them
+ * neighbours, that one takes another bullet or number delimiter, or the two
+ * would read as one list. The last item of a list above a source list must also
+ * hold more than its indent, or the source list would read as its child.
  */
-function keepSourceListsOut(nodes: readonly PmNode[], trees: MdNode[]): MdNode[] {
+function keepSourceListsApart(nodes: readonly PmNode[], trees: MdNode[]): MdNode[] {
+  let previous: string | undefined;
   nodes.forEach((node, index) => {
-    if (node.type.name !== "latticeRawBlock") return;
-    const indent = /^( +)(?:[-+*]|\d{1,9}[.)])(?=\s|$)/.exec(node.textContent)?.[1];
-    const last = trees[index - 1]?.type === "list" ? trees[index - 1]!.children?.at(-1) : undefined;
-    if (indent && last) last.data = { ...last.data, lattice: { ...last.data?.lattice, contentColumn: indent.length + 1 } };
+    const tree = trees[index]!;
+    if (node.type.name === "latticeRawBlock") {
+      const indent = /^( +)(?:[-+*]|\d{1,9}[.)])(?=\s|$)/.exec(node.textContent)?.[1];
+      const last = trees[index - 1]?.type === "list" ? trees[index - 1]!.children?.at(-1) : undefined;
+      if (indent && last) last.data = { ...last.data, lattice: { ...last.data?.lattice, contentColumn: indent.length + 1 } };
+    }
+    if (tree.type !== "list") {
+      previous = undefined;
+      return;
+    }
+    const style = tree.data?.lattice;
+    const own = (tree.ordered ? style?.delimiter : style?.bullet) ?? (tree.ordered ? "." : "-");
+    const beside = [sourceListMarker(nodes[index - 1], -1), sourceListMarker(nodes[index + 1], 0)];
+    if (!beside.includes(own)) {
+      previous = own;
+      return;
+    }
+    // Nor the marker of a list above, which the writer would swap for one of its own choosing.
+    previous = (tree.ordered ? [".", ")"] : ["-", "*", "+"]).find((marker) => marker !== previous && !beside.includes(marker));
+    tree.data = { ...tree.data, lattice: { ...style, apart: previous } };
   });
   return trees;
+}
+
+/** The bullet or number delimiter of the list a source block starts (`at` 0) or ends (-1) with. */
+function sourceListMarker(node: PmNode | undefined, at: 0 | -1): string | undefined {
+  if (node?.type.name !== "latticeRawBlock") return undefined;
+  const list = parseMarkdownTree(node.textContent).children.at(at);
+  if (list?.type !== "list") return undefined;
+  return /^\s*(?:\d{1,9})?([-+*.)])/.exec(node.textContent.slice(list.children[0]!.position!.start.offset))?.[1];
 }
 
 function block(node: PmNode, options: SerializeOptions): MdNode {
