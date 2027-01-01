@@ -137,6 +137,15 @@ describe("adding below HTML that is never closed", () => {
     expect(withParagraph("> <!-- x\n", false)).toMatchObject({ text: "> z\n>\n> <!-- x\n", verified: true });
   });
 
+  it("adds no more blank lines each time a list below a list with an unclosed comment is typed in", () => {
+    const { doc, baseline } = open("- <!-- x");
+    const edited = new Transform(doc).insert(doc.content.size, ADDED[2]!).doc;
+    const saved = serializeMarkdown(edited, baseline);
+    const more = new Transform(edited).insert(edited.content.size - 3, text("z")).doc;
+    expect(saved.text).toBe(`- <!-- x\n\n* ${TYPED}`);
+    expect(serializeMarkdown(more, adoptNodes(saved.baseline, edited)).text).toBe(`- <!-- x\n\n* ${TYPED}z`);
+  });
+
   it("keeps the editor's order again once the comment is closed", () => {
     const first = withParagraph("a\n\n<!-- x\n");
     const end = first.edited.child(0).nodeSize + first.edited.child(1).nodeSize - 1;
