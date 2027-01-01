@@ -78,19 +78,24 @@ function atLineStart(change: Change, text: string): Change {
   return indent ? { from: inner, to: inner, insert: change.insert } : change;
 }
 
-/**
- * The same insertion told as whole lines, where it can be: a diff may place a
- * new line after the indent of the next one, and would then move that indent.
- */
-function fromLineStart(change: Change, text: string): Change {
+/** An insertion told at an earlier offset that gives the same text, as far back as `stop` allows. */
+function slidBack(change: Change, text: string, stop: (from: number) => boolean = () => false): Change {
   let { from, insert } = change;
-  if (change.to !== from || !insert.includes("\n")) return change;
-  while (from && text[from - 1] !== "\n" && text[from - 1] === insert.at(-1)) {
+  if (change.to !== from) return change;
+  while (from && !stop(from) && text[from - 1] === insert.at(-1)) {
     insert = insert.at(-1)! + insert.slice(0, -1);
     from -= 1;
   }
   return { from, to: from, insert };
 }
+
+/**
+ * The same insertion told as whole lines, where it can be: a diff may place a
+ * new line after the indent of the next one, and would then move that indent.
+ */
+const fromLineStart = (change: Change, text: string) => (
+  change.insert.includes("\n") ? slidBack(change, text, (from) => text[from - 1] === "\n") : change
+);
 
 /** The spaces and tabs that open the line holding `offset`, and where that line starts. */
 function lineAt(text: string, offset: number) {
@@ -117,9 +122,11 @@ function onEmptyLine(text: string, offset: number): boolean {
  * `source` with what turned `before` into `after`. Where the file has white
  * space the serializer would not write and the edit lands beside it, the edit
  * goes after it; `overPadding` puts the edit in its place, as typing into a
- * fence that holds one blank line needs.
+ * fence that holds one blank line needs. `early` puts an insertion at the first
+ * offset that gives the same spelling rather than the last: among characters
+ * alike, the file may read it only there (`\\$a` typed into `$a`).
  */
-export function carryEdit(source: string, before: string, after: string, overPadding: boolean): string {
+export function carryEdit(source: string, before: string, after: string, overPadding: boolean, early: boolean): string {
   const authored = formatting(before, source).map((change) => atLineStart(change, before));
   /** Where an offset of `before` stands in `source`; `end` closes a replaced range, so it takes no bytes added there. */
   const place = (offset: number, end: boolean) => {
@@ -133,7 +140,7 @@ export function carryEdit(source: string, before: string, after: string, overPad
   };
   const splices: Change[] = [];
   for (const change of changes(before, after)) {
-    const { from, to, insert } = fromLineStart(change, before);
+    const { from, to, insert } = early ? slidBack(change, before) : fromLineStart(change, before);
     let start = place(from, false);
     const end = to === from ? start : Math.max(start, place(to, true));
     // New lines take the indent the file gives the line they are written at.
@@ -147,6 +154,9 @@ export function carryEdit(source: string, before: string, after: string, overPad
     let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
     if (wholeLines) [start, text] = [line.start, extra + text];
     else if (empty && !insert.startsWith("\n")) text = extra + text;
+    // Typed between a backslash the file does not have and what it escaped, the text takes
+    // that escape; one it ends with was for what followed, which the file has bare.
+    if (to === from && before[from - 1] === "\\" && place(from - 1, false) === start) text = `\\${text.replace(/\\$/, "")}`;
     const splice = { from: start, to: wholeLines ? start : end, insert: text };
     splices.push(splice);
     if (to !== from) continue;

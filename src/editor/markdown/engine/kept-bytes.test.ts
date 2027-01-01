@@ -62,6 +62,24 @@ describe("typing keeps every other byte", () => {
     expect(typed(`-   a b*${table}`, after("a "), "*")).toBe(`-   a \\*b*${table}`);
   });
 
+  // The shortest cases the random and bounded checks are for, outside a list.
+  it.each([
+    ["in a paragraph", "a *b c\n", "b", "a *b\\* c\n"],
+    ["in a heading", "## a *b c\n", "b", "## a *b\\* c\n"],
+    ["in a quote", "> a *b c\n", "b", "> a *b\\* c\n"],
+    ["in a table cell", "| h    |\n|:-----|\n| a *b |\n", "b", "| h    |\n|:-----|\n| a *b\\* |\n"],
+  ])("escapes only what is typed when it would read as syntax %s", (_name, file, behind, written) => {
+    expect(typed(file, after(behind), "*")).toBe(written);
+  });
+
+  it("escapes only the typed half of a pair the safe spelling escapes twice", () => {
+    expect(typed("=*\n", startOf("paragraph"), "*")).toBe("\\*=*\n");
+  });
+
+  it("escapes a typed dollar sign that stands before an escaped character", () => {
+    expect(typed("*$*a\n", startOf("paragraph"), "$")).toBe("\\$*$*a\n");
+  });
+
   it.each([
     ["in a list", "-   "],
     ["in a paragraph", ""],

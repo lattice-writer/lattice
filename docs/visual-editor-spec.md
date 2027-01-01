@@ -144,6 +144,10 @@ last accepted text, with their source bytes and gaps.
   unescaped. The result is re-parsed and compared with what the editor shows,
   ignoring style. If it would read back differently, the run is written in
   *safe* style instead, which escapes everything the grammar could misread.
+  **Typed syntax escapes only what was typed:** before that, the difference
+  between the safe spellings of the run as opened and as edited is made in the
+  file's bytes, as for a list (below), so characters the file had stay as they
+  were written.
   The exception is a typed bare URL, `www.` host or email address: GFM reads it
   back as a literal autolink of its own text, which the comparison treats as
   that plain text, so it is written unescaped (never as `https\://`).

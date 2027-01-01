@@ -25,10 +25,13 @@ function holdsList(node: PmNode): boolean {
 
 /**
  * `source`, the bytes of the blocks `was`, with the edit that made them `nodes`,
- * where one of them held a list. The caller reads each candidate back.
+ * where one of them held a list, or, with `anyBlock`, whatever they hold: the
+ * run would otherwise be escaped as a whole. The caller reads each candidate back.
  */
-export function* carriedSources(nodes: readonly PmNode[], was: readonly PmNode[], source: string, options: SerializeOptions): Generator<string> {
-  if (!was.some(holdsList)) return;
+export function* carriedSources(
+  nodes: readonly PmNode[], was: readonly PmNode[], source: string, options: SerializeOptions, anyBlock: boolean,
+): Generator<string> {
+  if (!was.length || !(anyBlock || was.some(holdsList))) return;
   // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
   if ((nodes.some(holdsRow) || was.some(holdsRow))
     && (nodes.length !== was.length || nodes.reduce((count, node, index) => count + changedBlocks(was[index]!, node), 0) > 1)) return;
@@ -36,9 +39,10 @@ export function* carriedSources(nodes: readonly PmNode[], was: readonly PmNode[]
     stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode)
   );
   // Where the typed text is Markdown syntax as it stands, the safe spelling tells which escapes it needs.
-  for (const mode of ["literal", "safe"] as const) {
-    const before = spelled(was, mode);
-    const after = spelled(nodes, mode);
-    for (const overPadding of [false, true]) yield carryEdit(source, before, after, overPadding);
+  const spellings = (["literal", "safe"] as const).map((mode) => [spelled(was, mode), spelled(nodes, mode)] as const);
+  for (const early of [false, true]) {
+    for (const [before, after] of spellings) {
+      for (const overPadding of [false, true]) yield carryEdit(source, before, after, overPadding, early);
+    }
   }
 }

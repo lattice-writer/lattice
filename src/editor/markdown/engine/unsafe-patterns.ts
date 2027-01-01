@@ -20,10 +20,21 @@ const autolinkLiteralGuard = (pattern: Unsafe) => (
   || (pattern.character === "@" && pattern.after === "[\\-.\\w]")
 );
 
+/**
+ * remark-math gives its `$` an `after` of undefined, which the serializer takes
+ * as a condition on the next character: a `$` before an escaped `*` went out
+ * bare, and `$\*$` reads back as a formula.
+ */
+function unconditional(pattern: Unsafe): Unsafe {
+  if (!("after" in pattern) || pattern.after !== undefined) return pattern;
+  const { after: _after, ...rest } = pattern;
+  return rest;
+}
+
 function withoutAutolinkGuards(extension: ToMarkdownExtension): ToMarkdownExtension {
   return {
     ...extension,
-    ...(extension.unsafe ? { unsafe: extension.unsafe.filter((pattern) => !autolinkLiteralGuard(pattern)) } : {}),
+    ...(extension.unsafe ? { unsafe: extension.unsafe.filter((pattern) => !autolinkLiteralGuard(pattern)).map(unconditional) } : {}),
     ...(extension.extensions ? { extensions: extension.extensions.map(withoutAutolinkGuards) } : {}),
   };
 }

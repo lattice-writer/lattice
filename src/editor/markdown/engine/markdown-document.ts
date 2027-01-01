@@ -510,12 +510,12 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
 
 /** The blocks of a changed run with the edit made in their own bytes (carried-run.ts), or null where that does not read as `expected`. */
 function carriedRun(
-  nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string,
+  nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string, anyBlock = false,
 ): ParsedBlocks | null {
   // With its first line's indent, which the later lines of an indented list are read against.
   const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
   try {
-    for (const text of carriedSources(nodes, replaced.map((entry) => entry.node), source, options)) {
+    for (const text of carriedSources(nodes, replaced.map((entry) => entry.node), source, options, anyBlock)) {
       const parsed = parseBlocks(text, schema, context, atStart, options);
       // As for a serialized run: the bytes are exactly the entries.
       if (parsed.trailing.trim() || semanticKey(parsed.entries.map((entry) => entry.node)) !== expected) continue;
@@ -592,6 +592,9 @@ function serializeRun(
   const keeps = kept ? [true, false] : [false];
   const attempts = [...keeps.flatMap((keep) => spacings.map((attempt) => [...attempt, keep] as const)), ["safe", false, false, false] as const];
   for (const [mode, authoredSpacing, splice, keep] of attempts) {
+    // Before every character of the run is escaped, try adding only the escapes the edit needs.
+    const minimal = mode === "safe" && carriedRun(nodes, replaced, schema, context, atStart, baseline.options, expected, true);
+    if (minimal) return { parsed: minimal, verified: true };
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
     const given = keep ? kept : undefined;
     const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, replaced, paired.get(component), given) : undefined;

@@ -14,6 +14,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
+import { DELIMITERS, saveTyped, WRAPPERS } from "./typed-syntax-test-utils";
 import { applyEdit, edit, FORMATS, listSandwich, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
@@ -128,6 +129,15 @@ function check(file: string, change: Edit) {
   if (change.kind === "width") expect(saved, context).toContain(`width="${WIDTH}"`);
 }
 
+/** A line of words and lone syntax characters, and one of those typed somewhere in it. */
+const typedBeside = fc.record({
+  wrapper: fc.constantFrom(...WRAPPERS),
+  line: fc.array(fc.oneof(fc.constantFrom("a", "bc", "词", "3", " ", "(", "."), fc.constantFrom(...DELIMITERS)), { minLength: 1, maxLength: 12 })
+    .map((parts) => parts.join("")),
+  at: fc.nat(10_000),
+  typed: fc.constantFrom(...DELIMITERS),
+});
+
 /** What each character of a paragraph is formatted as. */
 function formatted(paragraph: PmNode): string[] {
   const result: string[] = [];
@@ -165,6 +175,15 @@ describe("saving and reopening random documents", () => {
   it("keeps what the editor showed and the untouched bytes", () => {
     fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 2000 });
   }, RUNS ? 3_600_000 : 90_000);
+
+  it("adds only what is typed when it reads as syntax outside a list", () => {
+    fc.assert(fc.property(typedBeside, ({ wrapper: [open, close], line, at, typed }) => {
+      const before = "Keep *this\n\n";
+      const result = saveTyped(`${before}${open}${line}${close}`, before.length + open.length, line, at % (line.length + 1), typed);
+      fc.pre(result !== null);
+      expect(result!.expected).toContain(result!.saved);
+    }), { seed: SEED, numRuns: RUNS || 1500 });
+  }, RUNS ? 3_600_000 : 60_000);
 
   it("keeps two lists apart when the block between them is deleted", () => {
     // The deleted block is the second one the editor shows: a list shown as source is one block.
