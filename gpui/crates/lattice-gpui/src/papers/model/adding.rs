@@ -88,6 +88,8 @@ pub struct WorkIdentity {
     pub doi: Option<String>,
     pub key: Option<String>,
     pub title: Option<String>,
+    /// A web page's addresses: the one pasted and the one its lookup gave.
+    pub urls: Vec<String>,
 }
 
 fn normal_doi(value: &str) -> Option<String> {
@@ -113,7 +115,23 @@ pub fn identity_of_input(input: &str) -> WorkIdentity {
         doi,
         key: None,
         title: None,
+        urls: Vec::new(),
     }
+}
+
+/// An address as two spellings of one page share it: the scheme, a leading
+/// `www.`, a trailing slash and the fragment aside.
+fn page_address(url: &str) -> Option<String> {
+    let url = url.trim();
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let rest = rest.split('#').next().unwrap_or_default();
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let (host, path) = path.split_once('/').unwrap_or((path, ""));
+    let host = host.to_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    Some(format!("{host}/{}?{query}", path.trim_end_matches('/')))
 }
 
 /// Titles compare by their letters and digits alone, case aside.
@@ -126,8 +144,8 @@ fn title_key(title: &str) -> String {
 }
 
 /// The library's paper that is this work, matched by arXiv id, DOI or
-/// citation key, and by title only when the title is long enough to name
-/// one work.
+/// citation key, then by web address, and by title only when the title is
+/// long enough to name one work.
 pub fn find_in_library<'a>(
     papers: &'a [PaperSummary],
     identity: &WorkIdentity,
@@ -147,6 +165,20 @@ pub fn find_in_library<'a>(
                     .key
                     .as_deref()
                     .is_some_and(|key| paper.citation_key.as_deref() == Some(key))
+        })
+        .or_else(|| {
+            let pages: Vec<String> = identity
+                .urls
+                .iter()
+                .filter_map(|url| page_address(url))
+                .collect();
+            papers.iter().find(|paper| {
+                paper
+                    .url
+                    .as_deref()
+                    .and_then(page_address)
+                    .is_some_and(|page| pages.contains(&page))
+            })
         })
         .or_else(|| {
             let title = title_key(identity.title.as_deref()?);
@@ -302,6 +334,7 @@ pub fn parse_pasted_references(text: &str) -> Vec<PastedReference> {
                             doi,
                             key: Some(entry.key.clone()),
                             title: Some(summary.title.clone()),
+                            urls: Vec::new(),
                         },
                     }),
                 },
@@ -399,6 +432,7 @@ pub fn record_of_resolved(resolved: &ResolvedCitation) -> ReferenceRecord {
             doi,
             key: None,
             title: Some(title.clone()),
+            urls: Vec::new(),
         },
         title,
     }
@@ -503,6 +537,29 @@ mod tests {
             ..Default::default()
         };
         assert!(find_in_library(&papers, &short).is_none());
+    }
+
+    #[test]
+    fn a_page_the_library_cites_is_found_by_its_address() {
+        let papers = vec![with(paper("Building effective agents"), |p| {
+            p.url = Some("https://www.anthropic.com/research/building-effective-agents".into())
+        })];
+        let found = |urls: &[&str]| {
+            let identity = WorkIdentity {
+                title: Some("Another title altogether".into()),
+                urls: urls.iter().map(|url| url.to_string()).collect(),
+                ..Default::default()
+            };
+            find_in_library(&papers, &identity).is_some()
+        };
+        // Pasted under another path, and read back under the one cited.
+        assert!(found(&[
+            "https://www.anthropic.com/engineering/building-effective-agents",
+            "http://anthropic.com/research/building-effective-agents/#top",
+        ]));
+        assert!(!found(&[
+            "https://www.anthropic.com/engineering/building-effective-agents"
+        ]));
     }
 
     #[test]

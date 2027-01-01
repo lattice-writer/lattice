@@ -8,6 +8,7 @@
 //! bibcite's `add` follows the same rule, but rewrites the whole file, so
 //! Lattice applies it to the entry's own text.
 
+use super::citation_report::Conflict;
 use super::upgrade::{entry_fields, entry_parts, publishes};
 use crate::citation_format::{closes_at_end, reorder_names, split_names, NameOrder};
 use crate::project;
@@ -166,6 +167,31 @@ fn fills(name: &str, held: &Fields, found: &Fields, facts_only: bool) -> bool {
 fn is_address(value: &str) -> bool {
     let value = value.trim_start_matches(['{', ' ']);
     ["\\url", "http://", "https://"].iter().any(|start| value.starts_with(start))
+}
+
+/// `entry` with the value of each of `chosen` replaced by the one found for it,
+/// every other byte as it was; with nothing chosen, `entry` itself. `None` when
+/// the entry has no such field or cannot be edited safely.
+pub fn with_values(entry: &str, chosen: &[Conflict]) -> Option<String> {
+    let (_, entry_body) = entry_parts(entry)?;
+    let body = &entry[entry_body.clone()];
+    let spans = project::bibliography_field_spans(body);
+    let mut edits = Vec::new();
+    for choice in chosen {
+        // As the parser reads a repeated field: the last one wins.
+        let field = spans
+            .iter()
+            .rfind(|field| body[field.name.clone()].eq_ignore_ascii_case(&choice.field))?;
+        let range = entry_body.start + field.value.start..entry_body.start + field.value.end;
+        edits.push((range, format!("{{{}}}", choice.found)));
+    }
+    let mut next = entry.to_string();
+    // From the end, so each range still names the text it was taken from.
+    edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    for (range, value) in edits {
+        next.replace_range(range, &value);
+    }
+    Some(next)
 }
 
 /// The fields in which `record` says something else than `entry` does. A name

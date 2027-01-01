@@ -40,7 +40,7 @@ mod round_trip_tests;
 mod scan;
 mod venue;
 
-pub use apply::apply;
+pub use apply::{apply, choose, primary_entry};
 pub use batch::check_batch;
 pub use bibtex::{content_fingerprint, is_preprint_venue};
 pub(crate) use bibtex::{fields as entry_fields, single_entry_key};

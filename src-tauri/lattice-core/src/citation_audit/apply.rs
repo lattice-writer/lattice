@@ -64,6 +64,45 @@ pub fn apply(root: &Path, path: &str, key: &str, before: &str, after: &str) -> R
     Ok(())
 }
 
+/// The project's own bibliography and the text of its entry `key`, for a row
+/// to compare a page against.
+pub fn primary_entry(root: &Path, key: &str) -> Result<Option<(String, String)>, String> {
+    let path = crate::project::read_manifest(root)?.primary_bibliography;
+    if path.is_empty() {
+        return Ok(None);
+    }
+    Ok(registered_entry(root, &path, key)?.map(|entry| (path, entry)))
+}
+
+/// Write the values the writer picked from a page into the entry, which must
+/// still read `before`. Unlike [`apply`] this is their own choice, so a new
+/// title or a distant year is theirs to make, and `after` is written as it is:
+/// not laid out again, so no other byte of the file changes and writing
+/// `before` back restores it.
+pub fn choose(root: &Path, path: &str, key: &str, before: &str, after: &str) -> Result<(), String> {
+    crate::bib_turn_guard::settle(root, Some(path))?;
+    let sources = audit_sources(root)?;
+    let whole = registered_source(&sources, path)?;
+    let (start, end) = entry_span(whole, key)?.ok_or("The bibliography entry no longer exists.")?;
+    if &whole[start..end] != before {
+        return Err("The bibliography entry changed after the preview. Scan it again.".into());
+    }
+    if single_entry_key(after).as_deref() != Some(key) {
+        return Err(
+            "The proposed replacement must be exactly one entry with the same citation key.".into(),
+        );
+    }
+    crate::papers::remember_rewrite(root, before, after, &[key]);
+    let mut next = whole.to_string();
+    next.replace_range(start..end, after);
+    project::apply_citation_transaction_checked(
+        root,
+        "Update bibliography entry",
+        vec![(path.to_string(), whole.to_string(), next)],
+    )?;
+    Ok(())
+}
+
 /// The key of a different entry that already carries `after`'s DOI, if any.
 fn doi_owned_by_another_entry(
     sources: &[(String, String)], path: &str, key: &str, after: &str,
@@ -229,5 +268,115 @@ mod tests {
             apply(&project.root, "references.bib", "chen2025gmt", gmt, proposed).unwrap_err();
         assert!(error.contains("luo2026sonic"), "{error}");
         assert_eq!(project.read_bib(), format!("{gmt}\n\n{sonic}\n"));
+    }
+
+    /// The three rules of comparing a cited entry with its page, over
+    /// generated entries: nothing is written until a value is chosen, only the
+    /// chosen fields change (and change back to the same bytes), and every
+    /// different or blank title, author and year is named.
+    #[test]
+    fn a_page_comparison_changes_only_what_is_chosen() {
+        use crate::papers::{with_values, CitationReport, Conflict};
+        // Per field: the entry's value, the same value spelled another way,
+        // and a different one.
+        const VALUES: [(&str, [&str; 3]); 3] = [
+            ("title", ["Building Effective Agents", "{Building} effective agents", "Agents"]),
+            (
+                "author",
+                ["Schluntz, Erik and Zhang, Barry", "Erik Schluntz and Barry Zhang", "{Anthropic}"],
+            ),
+            ("year", ["2025", "2025", "2024"]),
+        ];
+        let mut state = 0x1305_u64;
+        let mut pick = |bound: u64| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) % bound
+        };
+        for case in 0..600 {
+            let newline = ["\n", "\r\n"][pick(2) as usize];
+            let quoted = pick(3) == 0;
+            let mut fields = vec!["howpublished = {Web}".to_string()];
+            let mut record = vec!["url = {https://example.org/a}".to_string()];
+            let (mut missing, mut differing) = (Vec::new(), Vec::new());
+            let stand_in = pick(4) == 0;
+            for (name, [held, respelled, other]) in VALUES {
+                // Absent, blank or stated in the entry.
+                let in_entry = pick(4);
+                match in_entry {
+                    0 => missing.push(name),
+                    1 => {
+                        missing.push(name);
+                        fields.push(format!("{name} = {{}}"));
+                    }
+                    _ if quoted => fields.push(format!("{name} = \"{held}\"")),
+                    _ => fields.push(format!("{name}={{{held}}}")),
+                }
+                // Absent, the same or different on the page.
+                let on_page = pick(3);
+                if on_page > 0 {
+                    let value = [respelled, other][on_page as usize - 1];
+                    record.push(format!("{name} = {{{value}}}"));
+                }
+                if in_entry > 1 && on_page == 2 && !(name == "author" && stand_in) {
+                    differing.push(name);
+                }
+            }
+            if pick(2) == 0 {
+                fields.reverse();
+            }
+            let separator = format!(",{newline}  ");
+            let entry = format!("@misc{{held,{newline}  {}{newline}}}", fields.join(&separator));
+            let record = format!("@misc{{page,{newline}  {}{newline}}}", record.join(&separator));
+            let other = "@misc{other, title={Other},  author = {A}, year={2020}}";
+            let file = format!("% kept{newline}{entry}{newline}{other}{newline}");
+            let project = TestProject::with_bib(&file);
+            let root = &project.root;
+            let context = format!("case {case}: {entry} / {record}");
+
+            let (path, read) = primary_entry(root, "held").unwrap().expect(&context);
+            assert_eq!(read, entry, "{context}");
+            let evidence = serde_json::json!({"fields": {"author": {"stand_in": stand_in}}});
+            let report = CitationReport::of_entry(&read, &record, Some(&evidence)).expect(&context);
+            let mut listed: Vec<&str> =
+                report.conflicts.iter().map(|it| it.field.as_str()).collect();
+            listed.sort_by_key(|name| VALUES.iter().position(|(field, _)| field == name));
+            assert_eq!(listed, differing, "{context}");
+            assert_eq!(report.missing, missing, "{context}");
+            let chosen: Vec<Conflict> =
+                report.conflicts.iter().filter(|_| pick(2) == 0).cloned().collect();
+            let after = with_values(&read, &chosen).expect(&context);
+            assert_eq!(project.read_bib(), file, "{context}");
+            if chosen.is_empty() {
+                assert_eq!(after, read, "{context}");
+                continue;
+            }
+
+            choose(root, &path, "held", &read, &after).expect(&context);
+            assert_eq!(project.read_bib(), file.replacen(&entry, &after, 1), "{context}");
+            let held = crate::project::bibliography_field_spans;
+            let values = |text: &str| {
+                let body = &text[text.find(',').unwrap() + 1..text.len() - 1];
+                held(body)
+                    .into_iter()
+                    .map(|it| (body[it.name].to_string(), body[it.value].to_string()))
+                    .collect::<Vec<_>>()
+            };
+            let (before_values, after_values) = (values(&entry), values(&after));
+            assert_eq!(before_values.len(), after_values.len(), "{context}");
+            for ((name, was), (_, now)) in before_values.iter().zip(&after_values) {
+                match chosen.iter().find(|choice| &choice.field == name) {
+                    Some(choice) => assert_eq!(now, &format!("{{{}}}", choice.found), "{context}"),
+                    None => assert_eq!(was, now, "{context}"),
+                }
+            }
+
+            // A file changed since is not written.
+            let stale = choose(root, &path, "held", &read, &read).unwrap_err();
+            assert!(stale.contains("changed"), "{context}: {stale}");
+            assert_eq!(project.read_bib(), file.replacen(&entry, &after, 1), "{context}");
+
+            choose(root, &path, "held", &after, &read).expect(&context);
+            assert_eq!(project.read_bib(), file, "{context}");
+        }
     }
 }

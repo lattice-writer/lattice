@@ -300,7 +300,12 @@ pub fn source_label(paper: &PaperSummary) -> Option<String> {
     if let Some(doi) = paper.doi.as_deref().filter(|doi| !doi.is_empty()) {
         return Some(format!("DOI {doi}"));
     }
-    let url = web_url(paper.url.as_deref())?;
+    site_name(paper.url.as_deref()?)
+}
+
+/// A web address's host, without `www.`.
+pub fn site_name(address: &str) -> Option<String> {
+    let url = web_url(Some(address))?;
     let host = url.host.strip_prefix("www.").unwrap_or(&url.host);
     (!host.is_empty()).then(|| host.to_string())
 }

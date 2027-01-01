@@ -391,6 +391,7 @@ impl Shell {
             AddPapersEvent::Dismiss => this.close_document_overlays(window, cx),
             AddPapersEvent::EnterManually => this.open_add_reference(window, cx),
             AddPapersEvent::LinkLibrary => this.open_linked_library(window, cx),
+            AddPapersEvent::EditEntry(paper) => this.edit_entry((**paper).clone(), window, cx),
         })
         .detach();
         view.update(cx, |view, cx| view.focus_on_open(window, cx));

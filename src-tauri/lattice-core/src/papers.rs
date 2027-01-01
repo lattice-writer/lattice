@@ -80,6 +80,7 @@ pub(crate) use citation::{
     official_arxiv_citation, validate_resolved_identity, verify_title_citation,
 };
 pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
+pub use entry_fill::with_values;
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};
 pub use import::{import_reference, FullText};
 pub use library::{

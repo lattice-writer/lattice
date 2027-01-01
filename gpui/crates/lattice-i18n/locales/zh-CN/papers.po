@@ -1,3 +1,11 @@
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "1 already in Papers differs from the page"
+msgstr "1 篇已在论文库，与网页不同"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "1 is missing details"
+msgstr "1 篇信息不全"
+
 #: lattice-gpui/src/papers/add_sheet.rs
 msgid "Another import is running. Your selection is kept; add it once that finishes."
 msgstr "另一个导入正在进行。你的选择已保留，等它完成后再添加。"
@@ -32,6 +40,10 @@ msgstr "没能删除论文"
 msgid "Could not restore “{key}”"
 msgstr "没能恢复“{key}”"
 
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Edit entry"
+msgstr "编辑条目"
+
 #: lattice-gpui/src/papers/web_refresh.rs
 msgid "Fetch web page again"
 msgstr "重新获取网页"
@@ -39,6 +51,10 @@ msgstr "重新获取网页"
 #: lattice-editor/src/latex/card_uses.rs
 msgid "Line {line}"
 msgstr "第 {line} 行"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Missing {fields}"
+msgstr "缺{fields}"
 
 #: lattice-gpui/src/papers/row/actions.rs
 msgid "More actions"
@@ -52,6 +68,10 @@ msgstr "打开项目后可查看它的论文"
 msgid "Open paper at page {page}"
 msgstr "在第 {page} 页打开论文"
 
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Page"
+msgstr "网页"
+
 #: lattice-gpui/src/papers/row.rs
 msgid "Remove from the bibliography"
 msgstr "从文献中删除"
@@ -60,9 +80,61 @@ msgstr "从文献中删除"
 msgid "The check's answer could not be read."
 msgstr "没能读懂检查返回的结果。"
 
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "The entry changed since it was compared, so nothing was written."
+msgstr "对比之后条目又变了，所以什么都没写入。"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "The page says something different. Your entry stays as it is until you update it."
+msgstr "网页上的内容不一样。点更新之前，你的条目保持原样。"
+
 #: lattice-gpui/src/papers/bib_editor.rs
 msgid "The references around it changed since it was deleted."
 msgstr "删除后它周围的文献已有改动。"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Update"
+msgstr "更新"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Update {fields}"
+msgstr "更新{fields}"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "author"
+msgstr "作者"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "title"
+msgstr "标题"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "year"
+msgstr "年份"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{0} already in Papers differ from the page"
+msgstr "{0} 篇已在论文库，与网页不同"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{0} are missing details"
+msgstr "{0} 篇信息不全"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{fields} differ from the page"
+msgstr "{fields}与网页不同"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{fields} differs from the page"
+msgstr "{fields}与网页不同"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{fields} updated"
+msgstr "{fields}已更新"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "{first}, {second} and {third}"
+msgstr "{first}、{second} 和 {third}"
 
 #: lattice-gpui/src/papers/linked/view.rs
 msgid "{target} changed while this was open. Its changes were compared again."

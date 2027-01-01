@@ -35,6 +35,8 @@ use super::{
 
 mod pdf;
 pub use pdf::is_pdf;
+mod facts;
+mod facts_view;
 mod outcome;
 mod tools;
 mod view;
@@ -52,6 +54,8 @@ pub enum AddPapersEvent {
     EnterManually,
     /// Link a reference manager's `.bib`, in its own sheet.
     LinkLibrary,
+    /// Edit bibliography entry, on a paper a row says lacks something.
+    EditEntry(Box<PaperSummary>),
     Dismiss,
 }
 
@@ -100,6 +104,15 @@ impl Tab {
     }
 }
 
+/// What identifies a pasted line before its lookup; a link by its address too.
+fn identity_of(reference: &PastedReference) -> model::WorkIdentity {
+    let mut identity = model::identity_of_input(&reference.input);
+    if reference.kind == ReferenceKind::Url {
+        identity.urls.push(reference.input.clone());
+    }
+    identity
+}
+
 /// A reference's card: what it is, what happens to it, and what the import
 /// is given once the writer adds.
 #[derive(Clone)]
@@ -115,6 +128,8 @@ pub struct Row {
     pub error: Option<String>,
     /// A PDF file's lookup with the record chosen, which adding is given.
     pub pdf: Option<LocalPdfProbe>,
+    /// The title, author or year the record it would add leaves out.
+    pub missing: Vec<String>,
 }
 
 impl Row {
@@ -147,6 +162,10 @@ pub struct AddPapers {
     pending: HashSet<String>,
     /// The record the writer chose for a title that matched several, by row.
     chosen: HashMap<String, usize>,
+    /// The entry of each row that has one, and the writer's picks there.
+    compared: HashMap<String, facts::Compared>,
+    /// The rows Papers held when Add was pressed, which stay listed.
+    held: HashSet<String>,
     /// The row whose candidates are open, and the one highlighted there.
     pub(super) choosing: Option<(String, usize)>,
     pub(super) tab: Tab,
@@ -163,6 +182,7 @@ pub struct AddPapers {
     pub(super) pasted: bool,
     _settle: Option<Task<()>>,
     _lookups: HashMap<String, Task<()>>,
+    _reading: HashMap<String, Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -187,6 +207,7 @@ impl AddPapers {
         });
         let refresh = cx.observe(&papers, |this, _, cx| {
             this.look_up(cx);
+            this.read_entries(cx);
             cx.notify();
         });
         let mut this = Self {
@@ -197,6 +218,8 @@ impl AddPapers {
             lookups: HashMap::new(),
             pending: HashSet::new(),
             chosen: HashMap::new(),
+            compared: HashMap::new(),
+            held: HashSet::new(),
             choosing: None,
             tab: Tab::default(),
             zotero: None,
@@ -206,6 +229,7 @@ impl AddPapers {
             pasted: false,
             _settle: None,
             _lookups: HashMap::new(),
+            _reading: HashMap::new(),
             _subscriptions: vec![typed, refresh],
         };
         this.settle(seed, cx);
@@ -243,6 +267,7 @@ impl AddPapers {
         self.references = model::parse_pasted_references(&text);
         self.settled = text;
         self.look_up(cx);
+        self.read_entries(cx);
         cx.notify();
     }
 
@@ -253,7 +278,12 @@ impl AddPapers {
             .rows(cx)
             .into_iter()
             .filter(|row| {
-                row.state == RowState::Resolving && !self.pending.contains(&row.reference.id)
+                // A link Papers holds is looked up too, to compare its page.
+                let compare = row.state == RowState::Duplicate
+                    && row.reference.kind == ReferenceKind::Url
+                    && !self.lookups.contains_key(&row.reference.id);
+                (row.state == RowState::Resolving || compare)
+                    && !self.pending.contains(&row.reference.id)
             })
             .map(|row| row.reference)
             .collect();
@@ -291,6 +321,7 @@ impl AddPapers {
                         },
                     );
                     this.look_up(cx);
+                    this.read_entries(cx);
                     cx.notify();
                 })
                 .ok();
@@ -301,6 +332,18 @@ impl AddPapers {
 
     fn library<'a>(&self, cx: &'a App) -> &'a [PaperSummary] {
         &self.papers.read(cx).papers
+    }
+
+    /// The record a link's lookup answered, to compare its entry with.
+    fn page_of_lookup(&self, id: &str, kind: ReferenceKind) -> Option<facts::Page> {
+        match self.lookups.get(id) {
+            Some(Lookup::Done(resolved))
+                if kind == ReferenceKind::Url && !resolved.bibtex.trim().is_empty() =>
+            {
+                Some((resolved.bibtex.clone(), resolved.evidence.clone()))
+            }
+            _ => None,
+        }
     }
 
     /// Every reference's card, from what the box holds, what the lookups
@@ -323,6 +366,7 @@ impl AddPapers {
                     import_input: None,
                     error: None,
                     pdf: None,
+                    missing: Vec::new(),
                 };
                 let row = |state, title: String, byline: String| Row {
                     reference: reference.clone(),
@@ -334,6 +378,7 @@ impl AddPapers {
                     import_input: None,
                     error: None,
                     pdf: None,
+                    missing: Vec::new(),
                 };
                 if let Some(record) = &reference.record {
                     if let Some(existing) = model::find_in_library(library, &record.identity) {
@@ -346,8 +391,7 @@ impl AddPapers {
                 }
                 // An identifier the library already holds needs no lookup.
                 if !matches!(reference.kind, ReferenceKind::Title | ReferenceKind::Pdf)
-                    && let Some(known) =
-                        model::find_in_library(library, &model::identity_of_input(&reference.input))
+                    && let Some(known) = model::find_in_library(library, &identity_of(reference))
                 {
                     return from_library(known);
                 }
@@ -399,7 +443,12 @@ impl AddPapers {
                             };
                         }
                         let chosen = pick.unwrap_or(resolved);
-                        let record = model::record_of_resolved(chosen);
+                        let mut record = model::record_of_resolved(chosen);
+                        // The page's own address may differ from the one pasted.
+                        record.identity.urls = identity_of(reference).urls;
+                        if !record.identity.urls.is_empty() {
+                            record.identity.urls.push(chosen.url.clone());
+                        }
                         if let Some(existing) = model::find_in_library(library, &record.identity) {
                             return from_library(existing);
                         }
@@ -418,9 +467,15 @@ impl AddPapers {
                         } else {
                             record.title.clone()
                         };
+                        let missing = if facts::in_scope(reference.kind, &reference.id) {
+                            facts::missing_of_lookup(chosen)
+                        } else {
+                            Vec::new()
+                        };
                         Row {
                             candidates,
                             import_input: Some(import_input),
+                            missing,
                             ..row(RowState::New, title, record.byline)
                         }
                     }
@@ -493,8 +548,16 @@ impl AddPapers {
     /// Add every new reference, as a batch the Papers panel imports
     /// (`run_batch` starts nothing while another import holds the pipeline).
     pub(crate) fn add(&mut self, cx: &mut Context<Self>) {
-        let requests: Vec<BatchRequest> = self
-            .rows(cx)
+        let rows = self.rows(cx);
+        let held = rows
+            .iter()
+            .filter(|row| {
+                row.state == RowState::Duplicate
+                    && facts::in_scope(row.reference.kind, &row.reference.id)
+            })
+            .map(|row| row.reference.id.clone())
+            .collect();
+        let requests: Vec<BatchRequest> = rows
             .into_iter()
             .filter_map(|row| {
                 Some(BatchRequest {
@@ -517,8 +580,12 @@ impl AddPapers {
                 })
             })
             .collect();
-        self.papers
-            .update(cx, |papers, cx| papers.run_batch(requests, cx));
+        if self
+            .papers
+            .update(cx, |papers, cx| papers.run_batch(requests, cx))
+        {
+            self.held = held;
+        }
     }
 
     /// Look a failed reference up again (the Not found row's Try again).

@@ -136,9 +136,11 @@ impl AddPapers {
         &self,
         row: &Row,
         item: Option<&BatchItem>,
+        leaving: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let facts = self.facts(row, item, leaving, cx);
         let palette = cx.palette().clone();
         let reading = cx.lattice().fonts.ui.clone();
         let editor = cx.lattice().fonts.editor.clone();
@@ -196,9 +198,12 @@ impl AddPapers {
                             .gap(px(2.))
                             .flex_1()
                             .min_w_0()
-                            .when(row.state == RowState::Duplicate && item.is_none(), |main| {
-                                main.opacity(0.62)
-                            })
+                            .when(
+                                row.state == RowState::Duplicate
+                                    && item.is_none()
+                                    && facts.is_none(),
+                                |main| main.opacity(0.62),
+                            )
                             .child(
                                 div()
                                     .truncate()
@@ -242,6 +247,7 @@ impl AddPapers {
                     )
                     .child(self.state(row, item, cx)),
             )
+            .children(facts)
             .when_some(open, |card, chosen| {
                 card.child(self.candidates(row, chosen, window, cx))
             })
@@ -305,35 +311,82 @@ impl Render for AddPapers {
         let adding = self.papers.read(cx).batch.adding();
         let importing_elsewhere = self.papers.read(cx).importing.is_some() && !adding;
         let rows = self.rows(cx);
+        // An entry Papers holds reads as the entry, not as what its page says.
+        let entry_line = |key: &str, cx: &gpui::App| {
+            let paper = self
+                .library(cx)
+                .iter()
+                .find(|paper| paper.citation_key.as_deref() == Some(key))?;
+            let authors = crate::papers::model::short_authors(paper).unwrap_or_default();
+            let year = paper.year.as_deref().unwrap_or("");
+            Some((
+                paper.title.clone(),
+                crate::papers::model::byline_of([authors.as_str(), year]),
+            ))
+        };
+        let as_row = |item: &BatchItem| {
+            let held = item
+                .citation_key
+                .as_deref()
+                .filter(|_| item.state == ItemState::Added)
+                .and_then(|key| entry_line(key, cx));
+            let (title, byline) = held.unwrap_or_else(|| {
+                let title = item.title.clone().unwrap_or_else(|| item.label.clone());
+                (title, item.byline.clone())
+            });
+            let row = Row {
+                reference: crate::papers::model::PastedReference {
+                    id: item.id.clone(),
+                    kind: item.kind,
+                    input: item.input.clone(),
+                    label: item.label.clone(),
+                    record: None,
+                },
+                state: RowState::New,
+                title,
+                byline,
+                existing_key: None,
+                candidates: Vec::new(),
+                import_input: None,
+                error: None,
+                pdf: None,
+                missing: Vec::new(),
+            };
+            // A PDF is added from its file; its row keeps the line it was
+            // pasted as.
+            let row = match self.references.iter().find(|it| it.id == item.id) {
+                Some(reference) => Row {
+                    reference: reference.clone(),
+                    ..row
+                },
+                None => row,
+            };
+            (row, Some(item.clone()))
+        };
         let listed: Vec<(Row, Option<BatchItem>)> = if batch.is_empty() {
             self.shown(&rows)
                 .into_iter()
                 .map(|row| (row, None))
                 .collect()
         } else {
-            batch
-                .iter()
-                .map(|item| {
-                    let row = Row {
-                        reference: crate::papers::model::PastedReference {
-                            id: item.id.clone(),
-                            kind: item.kind,
-                            input: item.input.clone(),
-                            label: item.label.clone(),
-                            record: None,
-                        },
-                        state: RowState::New,
-                        title: item.title.clone().unwrap_or_else(|| item.label.clone()),
-                        byline: item.byline.clone(),
-                        existing_key: None,
-                        candidates: Vec::new(),
-                        import_input: None,
-                        error: None,
-                        pdf: None,
-                    };
-                    (row, Some(item.clone()))
-                })
-                .collect()
+            // In the order pasted, the rows Papers held among those added.
+            let mut listed: Vec<(Row, Option<BatchItem>)> = Vec::new();
+            for reference in &self.references {
+                if let Some(item) = batch.iter().find(|item| item.id == reference.id) {
+                    listed.push(as_row(item));
+                } else if self.held.contains(&reference.id)
+                    && let Some(row) = rows.iter().find(|row| row.reference.id == reference.id)
+                {
+                    listed.push((row.clone(), None));
+                }
+            }
+            listed.extend(
+                batch
+                    .iter()
+                    .filter(|item| self.references.iter().all(|it| it.id != item.id))
+                    .map(as_row),
+            );
+            listed
         };
         let mut body: Vec<AnyElement> = Vec::new();
         if batch.is_empty() {
@@ -370,11 +423,13 @@ impl Render for AddPapers {
                 .border_1()
                 .border_color(palette.line)
                 .bg(palette.raised);
+            // Edit entry closes the sheet: offered once nothing is left to add.
+            let leaving = !batch.is_empty() || rows.iter().all(|row| row.addable().is_none());
             for (ix, (row, item)) in listed.iter().enumerate() {
                 list = list.child(
                     div()
                         .when(ix > 0, |card| card.border_t_1().border_color(palette.line))
-                        .child(self.card(row, item.as_ref(), window, cx)),
+                        .child(self.card(row, item.as_ref(), leaving, window, cx)),
                 );
             }
             if listed.is_empty() {
@@ -398,28 +453,61 @@ impl Render for AddPapers {
             .iter()
             .filter(|item| item.state == ItemState::Added)
             .count();
+        let added = batch
+            .iter()
+            .filter(|item| item.state == ItemState::Added && !item.already_imported)
+            .count();
+        let differs = |row: &Row, item: Option<&BatchItem>| {
+            self.entry_of(row, item)
+                .is_some_and(|entry| entry.differs())
+        };
+        let differing = listed
+            .iter()
+            .filter(|(row, item)| differs(row, item.as_ref()))
+            .count();
+        let missing = listed
+            .iter()
+            .filter(|(row, item)| !self.missing_in(row, item.as_ref()).is_empty())
+            .count();
+        let [differing_words, missing_words] = super::facts::counts(differing, missing);
         let summary = if !batch.is_empty() {
-            // The batch adds in parallel: it counts what has landed.
-            if !adding && done == batch.len() {
-                if done == 1 {
-                    t!("Added 1 paper").to_string()
-                } else {
-                    t!("Added {done} papers", done = done)
+            // The batch adds in parallel: it counts what has landed, and a
+            // paper Papers held already is not one it added.
+            let landed = if !adding && done == batch.len() {
+                match added {
+                    0 => String::new(),
+                    1 => t!("Added 1 paper").to_string(),
+                    added => t!("Added {done} papers", done = added),
                 }
             } else {
                 t!("Added {done} of {0}", batch.len()).replace("{done}", &done.to_string())
-            }
+            };
+            crate::papers::model::byline_of([
+                landed.as_str(),
+                differing_words.as_str(),
+                missing_words.as_str(),
+            ])
         } else {
             let plural = |count: usize, one: &str, many: String| match count {
                 0 => String::new(),
                 1 => one.to_string(),
                 _ => many,
             };
-            let duplicate = count(RowState::Duplicate);
+            // The counts are of every row, whichever tab is in view.
+            let every: Vec<&Row> = rows.iter().collect();
+            let differing = every.iter().filter(|row| differs(row, None)).count();
+            let missing = every
+                .iter()
+                .filter(|row| !self.missing_in(row, None).is_empty())
+                .count();
+            let [differing_words, missing_words] = super::facts::counts(differing, missing);
+            let duplicate = count(RowState::Duplicate) - differing;
             let choose = count(RowState::Choose);
             let failed = count(RowState::Failed);
             let resolving = count(RowState::Resolving);
             crate::papers::model::byline_of([
+                differing_words.as_str(),
+                missing_words.as_str(),
                 plural(
                     duplicate,
                     t!("1 already in Papers is skipped"),

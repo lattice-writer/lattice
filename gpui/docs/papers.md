@@ -12,6 +12,7 @@ The list writes a venue by its short name (`short_venue` in `lattice-core`'s `ci
 The box's down arrow comes into the list, whose arrows, Home and End walk the papers and their matching lines, Enter or Space doing what a click does; the up arrow from the first paper goes back to the box.
 A paper the box just added arrives in the accent's wash, an empty library shows the card-index drawing, and the library's loading line fades in after a moment.
 An import saves the full text with the citation unless Add papers' "Also save full text (Markdown)" is off; a paper already cited offers Refresh entry, which checks its entry against its sources and writes what they say unless that would replace a value the writer stated; and an import that finds the paper tools missing offers their install.
+A link, PDF or Zotero row in Add papers names a missing title, author or year with Edit entry, and where the page says something else than an entry already cited, shows both values with one choice per field, Yours by default; nothing is written until Update, which changes only the fields picked from the page and can be undone with Change while the sheet is open.
 The palette lists Add papers, Discover literature and Check references under Research.
 A maximised panel lays the papers out as a table and shows the selected paper in an inspector: its uses in the manuscript, abstract and record.
 The table's actions end the Title column and cover no other column; a list narrower than 840px keeps the two-line rows beside the inspector.

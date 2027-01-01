@@ -39,16 +39,10 @@ fn byline(probe: &LocalPdfProbe) -> String {
     let who = lattice_core::bib_document::short_authors(&probe.authors)
         .map(|short| lattice_core::bib_document::bib_text_to_plain(&model::worded_authors(&short)))
         .unwrap_or_default();
-    let missing = probe.local_only() && (who.is_empty() || probe.year.is_empty());
     model::byline_of([
         who.as_str(),
         probe.year.as_str(),
         found_by(probe).as_str(),
-        if missing {
-            t!("Incomplete details")
-        } else {
-            ""
-        },
         if probe.local_only() && probe.lookup_error.is_some() {
             t!("The paper services could not be reached")
         } else {
@@ -85,6 +79,7 @@ impl AddPapers {
             import_input: None,
             error: None,
             pdf: None,
+            missing: Vec::new(),
         };
         let duplicate = |paper: &PaperSummary| Row {
             existing_key: paper.citation_key.clone(),
@@ -136,6 +131,7 @@ impl AddPapers {
             candidates: original,
             import_input: Some(reference.input.clone()),
             pdf: Some(probe.clone()),
+            missing: super::facts::missing_of_pdf(&probe),
             ..row(RowState::New, probe.title.clone(), byline)
         }
     }

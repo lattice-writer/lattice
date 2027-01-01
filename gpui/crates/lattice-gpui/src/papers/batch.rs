@@ -51,6 +51,8 @@ pub struct BatchItem {
     pub already_imported: bool,
     /// Why it failed, or what was added without its full text.
     pub note: Option<String>,
+    /// What the import found out about a page or PDF's entry.
+    pub report: Option<core_papers::CitationReport>,
 }
 
 /// What a batch is given for each paper.
@@ -392,6 +394,7 @@ impl PapersPanel {
                     title: None,
                     already_imported: false,
                     note: None,
+                    report: None,
                 })
                 .collect(),
             running: true,
@@ -483,6 +486,10 @@ impl PapersPanel {
             }
             Ok((imported, zotero_note)) => {
                 item.state = ItemState::Added;
+                item.report = imported.report.map(|mut report| {
+                    report.keep_facts();
+                    report
+                });
                 item.title = Some(imported.title.clone()).filter(|title| !title.trim().is_empty());
                 item.already_imported = imported.already_imported;
                 // What failed first, then where the annotations went,
