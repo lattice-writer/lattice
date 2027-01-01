@@ -7,12 +7,12 @@ use super::convert::{convert_paper, download_pdf_bytes, download_pdf_text, serve
 use super::ids::{arxiv_base_id, parse_arxiv_id, validate_arxiv_id};
 use super::markdown::{
     localize_arxiv_fragment_links, markdown_has_body, normalize_imported_markdown, parse_title,
-    prefixed_line,
+    prefixed_line, with_title,
 };
 use super::pdf_text::{pdf_text, TextGap};
 use super::web_bundle::{capture, Had, Web, EARLIER_WEB_CONVERTERS, WEB_CONVERTER};
 use super::web_update::record_tried;
-use super::{check_cancelled, is_web_url};
+use super::{check_cancelled, is_web_url, official_arxiv_title};
 use crate::util::err;
 use crate::util::{sha256_hex, swap_in_dir, DirSwapError};
 use crate::{alphaxiv, commands, project};
@@ -202,6 +202,10 @@ pub(super) fn fetch_arxiv_bundle(
             let base = base.clone();
             move || alphaxiv::fetch_overview(&base)
         });
+        let listed_title = std::thread::spawn({
+            let requested = requested.clone();
+            move || official_arxiv_title(&requested)
+        });
         let output_path = output_dir.join("paper.md");
         let conversion = convert_paper(&requested, &base, output_dir, &output_path, cancel);
         let blog = overview.join().ok().and_then(Result::ok).flatten();
@@ -217,8 +221,14 @@ pub(super) fn fetch_arxiv_bundle(
             &normalize_imported_markdown(&conversion.markdown),
             &base,
         );
+        let (markdown, title) = match listed_title.join().ok().flatten() {
+            Some(title) => (with_title(&markdown, &title), title),
+            None => {
+                let title = parse_title(&markdown).unwrap_or_else(|| format!("arXiv {base}"));
+                (markdown, title)
+            }
+        };
         fs::write(&output_path, &markdown).map_err(err)?;
-        let title = parse_title(&markdown).unwrap_or_else(|| format!("arXiv {base}"));
         let metadata = PaperMetadata {
             citation_key: cached.as_ref().map(|m| m.citation_key.clone()).unwrap_or_default(),
             ..PaperMetadata::new(

@@ -76,6 +76,7 @@ pub(crate) use bibliography::commit_merged;
 pub(crate) use bibliography::ScratchBibliography;
 pub use bibliography::{remove_reference, CitationRemovalMode, HistoryMode, RemoveResult};
 pub use bundle::{fetch_paper, fetch_web_reference, FetchResult};
+use citation::official_arxiv_title;
 pub(crate) use citation::{
     official_arxiv_citation, validate_resolved_identity, verify_title_citation,
 };

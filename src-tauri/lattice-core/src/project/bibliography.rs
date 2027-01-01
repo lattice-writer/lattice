@@ -305,6 +305,7 @@ fn delimited_value(body: &str, position: &mut usize, braced: bool) -> String {
 
 /// A field value as it reads: braces only protect case and grouping.
 fn clean_bibliography_value(value: &str) -> String {
+    let value = crate::title_math::without_stand_ins(value);
     normalize_bibliography_value(&value.replace(['{', '}'], ""))
 }
 

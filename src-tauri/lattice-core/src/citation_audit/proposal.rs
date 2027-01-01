@@ -225,7 +225,10 @@ fn protected_title(title: &str) -> Option<String> {
     };
     let mut words = Vec::new();
     let (mut depth, mut escaped, mut start) = (0, false, None);
+    // A braced formula already keeps its case: it ends the word before it.
+    let mut formula = false;
     for (index, character) in title.char_indices() {
+        formula |= depth == 0 && title[index..].starts_with("{$");
         if !std::mem::take(&mut escaped) {
             match character {
                 '\\' => escaped = true,
@@ -234,7 +237,9 @@ fn protected_title(title: &str) -> Option<String> {
                 _ => {}
             }
         }
-        match (character.is_whitespace() && depth == 0, start) {
+        let ends_word = formula || (character.is_whitespace() && depth == 0);
+        formula &= depth > 0;
+        match (ends_word, start) {
             (true, Some(from)) => {
                 words.push(from..index);
                 start = None;
@@ -370,6 +375,7 @@ fn page_range(value: &str) -> String {
 fn stored_value(field: &str, value: &str) -> String {
     match field {
         "pages" => page_range(value),
+        "title" => portable_title(&crate::util::collapse_whitespace(value)),
         "url" if normalize_doi(value).is_some() => {
             let doi = value.trim();
             let start = doi.find("10.").unwrap_or(0);
@@ -435,6 +441,7 @@ mod tests {
             ),
             ("Scaling (GPT-4) to 3D Scenes", "Scaling ({GPT-4}) to {3D} Scenes"),
             ("ReAct: {Synergizing} Reasoning", "{ReAct}: {Synergizing} Reasoning"),
+            (r"DriveSys{$^2$}: SE{$(3)$}-VLA", r"{DriveSys}{$^2$}: {SE}{$(3)$}-{VLA}"),
         ] {
             let after = cleanup(&entry(title)).expect(title);
             assert_eq!(fields(&after)["title"], expected);

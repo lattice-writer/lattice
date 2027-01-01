@@ -1,0 +1,448 @@
+//! The `$…$` formulas of a paper's title, written into BibTeX so that a
+//! document using pdfLaTeX prints them. A formula stays the author's LaTeX
+//! except where it would stop such a document: Unicode symbols become
+//! commands, a command from a package gets a stand-in the package overrides,
+//! and the whole formula is braced so a style cannot recase it.
+
+use crate::web_metadata::bib_text;
+use regex::Regex;
+use std::sync::LazyLock;
+use unicode_normalization::UnicodeNormalization;
+
+enum Part<'a> {
+    Text(&'a str),
+    /// What stands between a pair of dollars, and the whole of it as written.
+    Math(&'a str, &'a str),
+}
+
+/// A title's text and formulas. A dollar opens a formula when a non-space
+/// follows it and the next unescaped dollar closes it after a non-space; a
+/// price ("$5.82", "$100-$200") is text.
+fn parts(title: &str) -> Vec<Part<'_>> {
+    let bytes = title.as_bytes();
+    let next_dollar = |mut at: usize| {
+        while at < bytes.len() {
+            match bytes[at] {
+                b'\\' => at += 2,
+                b'$' => return Some(at),
+                _ => at += 1,
+            }
+        }
+        None
+    };
+    let mut parts = Vec::new();
+    let (mut text, mut from) = (0, 0);
+    while let Some(open) = next_dollar(from) {
+        let width = if bytes.get(open + 1) == Some(&b'$') { 2 } else { 1 };
+        from = open + width;
+        let Some(close) = next_dollar(from) else { break };
+        let math = &title[from..close];
+        let price = math.starts_with(|c: char| c.is_ascii_digit())
+            && bytes.get(close + width).is_some_and(u8::is_ascii_digit);
+        if (width == 2 && bytes.get(close + 1) != Some(&b'$'))
+            || math.is_empty()
+            || math.starts_with(char::is_whitespace)
+            || math.ends_with(char::is_whitespace)
+            || price
+        {
+            continue;
+        }
+        parts.push(Part::Text(&title[text..open]));
+        parts.push(Part::Math(math, &title[open..close + width]));
+        from = close + width;
+        text = from;
+    }
+    parts.push(Part::Text(&title[text..]));
+    parts
+}
+
+const GREEK: [(char, &str); 40] = [
+    ('α', "alpha"),
+    ('β', "beta"),
+    ('γ', "gamma"),
+    ('δ', "delta"),
+    ('ε', "varepsilon"),
+    ('ϵ', "epsilon"),
+    ('ζ', "zeta"),
+    ('η', "eta"),
+    ('θ', "theta"),
+    ('ϑ', "vartheta"),
+    ('ι', "iota"),
+    ('κ', "kappa"),
+    ('λ', "lambda"),
+    ('μ', "mu"),
+    ('ν', "nu"),
+    ('ξ', "xi"),
+    ('π', "pi"),
+    ('ϖ', "varpi"),
+    ('ρ', "rho"),
+    ('ϱ', "varrho"),
+    ('σ', "sigma"),
+    ('ς', "varsigma"),
+    ('τ', "tau"),
+    ('υ', "upsilon"),
+    ('φ', "varphi"),
+    ('ϕ', "phi"),
+    ('χ', "chi"),
+    ('ψ', "psi"),
+    ('ω', "omega"),
+    ('Γ', "Gamma"),
+    ('Δ', "Delta"),
+    ('Θ', "Theta"),
+    ('Λ', "Lambda"),
+    ('Ξ', "Xi"),
+    ('Π', "Pi"),
+    ('Σ', "Sigma"),
+    ('Υ', "Upsilon"),
+    ('Φ', "Phi"),
+    ('Ψ', "Psi"),
+    ('Ω', "Omega"),
+];
+
+/// The math command for a symbol a title holds as itself.
+fn command_for(symbol: char) -> Option<&'static str> {
+    if let Some((_, name)) = GREEK.iter().find(|(letter, _)| *letter == symbol) {
+        return Some(name);
+    }
+    Some(match symbol {
+        '×' => "times",
+        '·' | '⋅' => "cdot",
+        '∞' => "infty",
+        '≤' => "le",
+        '≥' => "ge",
+        '≠' => "ne",
+        '≈' => "approx",
+        '±' => "pm",
+        '∓' => "mp",
+        '→' => "to",
+        '←' => "leftarrow",
+        '↔' => "leftrightarrow",
+        '⇒' => "Rightarrow",
+        '∘' => "circ",
+        '√' => "surd",
+        '∑' => "sum",
+        '∏' => "prod",
+        '∫' => "int",
+        '∂' => "partial",
+        '∇' => "nabla",
+        '∈' => "in",
+        '⊂' => "subset",
+        '⊆' => "subseteq",
+        '∪' => "cup",
+        '∩' => "cap",
+        '∀' => "forall",
+        '∃' => "exists",
+        '⊗' => "otimes",
+        '⊕' => "oplus",
+        '†' => "dagger",
+        '⋆' => "star",
+        '∼' => "sim",
+        '≃' => "simeq",
+        '≡' => "equiv",
+        '∝' => "propto",
+        'ℓ' => "ell",
+        '‖' => "Vert",
+        '∅' => "emptyset",
+        '⟨' => "langle",
+        '⟩' => "rangle",
+        '…' => "ldots",
+        _ => return None,
+    })
+}
+
+const SUPERSCRIPTS: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻";
+const SUBSCRIPTS: &str = "₀₁₂₃₄₅₆₇₈₉₊₋";
+
+/// A formula with every symbol pdfLaTeX has no character for spelled as
+/// LaTeX, and the characters that would end the line or the field escaped.
+fn spelled(math: &str) -> String {
+    let mut out = String::new();
+    let mut chars = math.chars().peekable();
+    // A command just written must not run into a letter that follows it.
+    let mut named = false;
+    while let Some(symbol) = chars.next() {
+        if std::mem::take(&mut named) && symbol.is_ascii_alphabetic() {
+            out.push(' ');
+        }
+        let command = |name: &str, out: &mut String| {
+            out.push('\\');
+            out.push_str(name);
+        };
+        let scripts = [(SUPERSCRIPTS, '^'), (SUBSCRIPTS, '_')];
+        if symbol == '\\' {
+            match chars.next() {
+                Some('{') => out.push_str("\\lbrace "),
+                Some('}') => out.push_str("\\rbrace "),
+                Some(next) => {
+                    out.push('\\');
+                    out.push(next);
+                }
+                None => out.push('\\'),
+            }
+        } else if matches!(symbol, '%' | '#' | '&') {
+            out.push('\\');
+            out.push(symbol);
+        } else if let Some((set, mark)) = scripts.iter().find(|(set, _)| set.contains(symbol)) {
+            let plain = |c: char| match c.nfkd().next() {
+                Some('−') => '-',
+                other => other.unwrap_or(c),
+            };
+            let mut run = String::from(plain(symbol));
+            while let Some(next) = chars.next_if(|next| set.contains(*next)) {
+                run.push(plain(next));
+            }
+            out.push(*mark);
+            out.push_str(&format!("{{{run}}}"));
+        } else if let Some(name) = command_for(symbol) {
+            command(name, &mut out);
+            named = true;
+        } else if symbol == '°' {
+            out.push_str(if out.ends_with('^') { "\\circ" } else { "^\\circ" });
+            named = true;
+        } else if matches!(symbol, 'ℝ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℂ') {
+            out.push_str(&format!("\\mathbb{{{}}}", symbol.nfkd().collect::<String>()));
+        } else if matches!(symbol, '−' | '–') {
+            out.push('-');
+        } else if symbol == '′' {
+            out.push('\'');
+        } else if symbol.is_ascii() {
+            out.push(symbol);
+        } else {
+            // Styled letters (𝜼) are their plain letter; an accented one is
+            // text inside the formula.
+            let plain: String = symbol.nfkc().collect();
+            match plain.chars().next() {
+                Some(c) if c != symbol && c.is_ascii() => out.push_str(&plain),
+                Some(c) if c != symbol && command_for(c).is_some() => {
+                    command(command_for(c).unwrap_or_default(), &mut out);
+                    named = true;
+                }
+                _ => out.push_str(&format!("\\mbox{{{symbol}}}")),
+            }
+        }
+    }
+    out
+}
+
+/// Math commands LaTeX has with no package loaded.
+const KERNEL: &str = "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota \
+    kappa lambda mu nu xi pi varpi rho varrho sigma varsigma tau upsilon phi varphi chi psi omega \
+    Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega mathrm mathbf mathit mathsf mathtt \
+    mathcal mathnormal textrm textbf textit textsf texttt textsc textup emph mbox hbox ensuremath \
+    frac sqrt sum prod int oint lim limsup liminf log ln lg exp sin cos tan cot sec csc arcsin \
+    arccos arctan sinh cosh tanh coth max min sup inf det dim ker deg gcd arg hom Pr bmod pmod \
+    times cdot div pm mp ast star circ bullet oplus ominus otimes oslash odot dagger ddagger cap \
+    cup sqcup sqcap vee wedge setminus wr diamond bigtriangleup bigtriangledown triangleleft \
+    triangleright amalg uplus le leq ge geq ne neq equiv sim simeq approx cong asymp doteq propto \
+    models perp mid parallel bowtie smile frown prec succ preceq succeq ll gg subset supset \
+    subseteq supseteq sqsubseteq sqsupseteq in ni notin vdash dashv to gets rightarrow leftarrow \
+    leftrightarrow Rightarrow Leftarrow Leftrightarrow mapsto longrightarrow longleftarrow \
+    longleftrightarrow Longrightarrow Longleftarrow Longleftrightarrow longmapsto uparrow \
+    downarrow updownarrow Uparrow Downarrow Updownarrow nearrow searrow swarrow nwarrow \
+    hookrightarrow hookleftarrow rightharpoonup rightharpoondown leftharpoonup leftharpoondown \
+    rightleftharpoons infty nabla partial forall exists neg lnot emptyset top bot angle triangle \
+    backslash prime ell hbar imath jmath wp Re Im aleph surd flat natural sharp clubsuit \
+    diamondsuit heartsuit spadesuit ldots cdots vdots ddots dots colon langle rangle lfloor \
+    rfloor lceil rceil lbrace rbrace lbrack rbrack vert Vert left right big Big bigg Bigg bigl \
+    bigr Bigl Bigr hat check breve acute grave tilde bar vec dot ddot widehat widetilde overline \
+    underline overbrace underbrace overrightarrow overleftarrow stackrel not limits nolimits \
+    quad qquad over atop choose bigcup bigcap bigoplus bigotimes bigvee bigwedge coprod rm bf it \
+    sf tt cal scriptstyle scriptscriptstyle textstyle displaystyle phantom vphantom hphantom \
+    relax LaTeX TeX S P";
+
+/// What stands in for a command from a package when no package defines it.
+const STAND_INS: &[(&str, &str)] = &[
+    ("mathbb", "\\mathbf"),
+    ("mathds", "\\mathbf"),
+    ("mathbbm", "\\mathbf"),
+    ("mathfrak", "\\mathbf"),
+    ("boldsymbol", "\\mathbf"),
+    ("bm", "\\mathbf"),
+    ("mathscr", "\\mathcal"),
+    ("operatorname", "\\mathrm"),
+    ("text", "\\textrm"),
+    ("dfrac", "\\frac"),
+    ("tfrac", "\\frac"),
+    ("lesssim", "\\le"),
+    ("gtrsim", "\\ge"),
+    ("leqslant", "\\le"),
+    ("geqslant", "\\ge"),
+    ("varnothing", "\\emptyset"),
+    ("checkmark", "\\surd"),
+    ("square", "\\diamond"),
+    ("triangleq", "="),
+    ("coloneqq", "{:=}"),
+];
+
+/// Commands that read or write files or redefine TeX. A title comes from the
+/// network, so a formula holding one is printed as text, not run.
+const UNSAFE: &str = "input include openin openout closein closeout read write immediate special \
+    def edef gdef xdef let futurelet catcode csname usepackage documentclass begin end \
+    newcommand renewcommand providecommand newenvironment makeatletter loop expandafter \
+    everypar directlua latelua ShellEscape";
+
+static COMMAND: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\([A-Za-z]+|.)").unwrap());
+static STAND_IN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\providecommand\\[A-Za-z]+\{(?:[^{}]|\{[^{}]*\})*\}").unwrap());
+
+/// A formula as a BibTeX value holds it, dollars included, or `None` when it
+/// cannot be run as LaTeX.
+fn formula(math: &str) -> Option<String> {
+    let math = spelled(math);
+    let mut depth = 0i32;
+    // BibTeX counts every brace, escaped or not.
+    for c in math.chars() {
+        depth += match c {
+            '{' => 1,
+            '}' => -1,
+            _ => 0,
+        };
+        if depth < 0 {
+            return None;
+        }
+    }
+    if depth != 0 {
+        return None;
+    }
+    let own = STAND_IN.replace_all(&math, "");
+    let mut stand_ins = String::new();
+    for found in COMMAND.captures_iter(&own) {
+        let name = &found[1];
+        if !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        if UNSAFE.split_whitespace().any(|unsafe_name| unsafe_name == name) {
+            return None;
+        }
+        // `\providecommand` refuses a name beginning with "end".
+        if KERNEL.split_whitespace().any(|known| known == name) || name.starts_with("end") {
+            continue;
+        }
+        let stand_in = STAND_INS.iter().find(|(command, _)| *command == name).map_or_else(
+            || format!("\\mathrm{{{name}}}"),
+            |(_, replacement)| (*replacement).to_string(),
+        );
+        let provided = format!("\\providecommand\\{name}{{{stand_in}}}");
+        if !stand_ins.contains(&provided) && !math.contains(&provided) {
+            stand_ins.push_str(&provided);
+        }
+    }
+    Some(format!("${stand_ins}{math}$"))
+}
+
+/// Text outside a formula, where `\$` and the like already mean the character.
+fn plain(text: &str) -> String {
+    // Escapes pair from the left: in `\\%` the percent is not escaped.
+    static ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\([\\$%&#_])").unwrap());
+    bib_text(&ESCAPE.replace_all(text, |found: &regex::Captures<'_>| match &found[1] {
+        "\\" => found[0].to_string(),
+        symbol => symbol.to_string(),
+    }))
+}
+
+/// A paper's title, as its authors wrote it, as the value of a BibTeX field.
+pub(crate) fn bib_title(title: &str) -> String {
+    let mut out = String::new();
+    for part in parts(title) {
+        match part {
+            Part::Text(text) => out.push_str(&plain(text)),
+            Part::Math(math, written) => match formula(math) {
+                Some(formula) => out.push_str(&format!("{{{formula}}}")),
+                None => out.push_str(&plain(written)),
+            },
+        }
+    }
+    out
+}
+
+/// A title that already is BibTeX (a resolver's or a pasted record's) with its
+/// formulas made to compile. Its text is left as written.
+pub(crate) fn portable_title(value: &str) -> String {
+    let mut out = String::new();
+    let parts = parts(value);
+    for (index, part) in parts.iter().enumerate() {
+        match part {
+            Part::Text(text) => out.push_str(text),
+            Part::Math(math, written) => {
+                let Some(formula) = formula(math) else {
+                    out.push_str(written);
+                    continue;
+                };
+                let after = match parts.get(index + 1) {
+                    Some(Part::Text(text)) => *text,
+                    _ => "",
+                };
+                if out.ends_with('{') && after.starts_with('}') {
+                    out.push_str(&formula);
+                } else {
+                    out.push_str(&format!("{{{formula}}}"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `value` as a title to show or compare: the stand-ins are for TeX alone.
+pub(crate) fn without_stand_ins(value: &str) -> std::borrow::Cow<'_, str> {
+    STAND_IN.replace_all(value, "")
+}
+
+/// A title as two spellings of it compare: formulas spelled the same way, no
+/// stand-ins or braces, and a Greek letter under its name.
+pub(crate) fn comparable_title(value: &str) -> String {
+    let mut spelled_out = String::new();
+    for part in parts(value) {
+        match part {
+            Part::Text(text) => spelled_out.push_str(text),
+            Part::Math(math, _) => spelled_out.push_str(&format!("${}$", spelled(math))),
+        }
+    }
+    let mut out = String::new();
+    // A parsed entry's title has lost its braces; the title asked for has not.
+    let braces = |c: &char| !matches!(c, '{' | '}');
+    for c in without_stand_ins(&spelled_out).chars().filter(braces) {
+        match GREEK.iter().find(|(letter, _)| *letter == c) {
+            Some((_, name)) => out.push_str(name),
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+/// The words of a title a citation key is made from: no markup, so `$\eta_0$`
+/// reads "eta0".
+pub(crate) fn key_title(value: &str) -> String {
+    let value = STAND_IN.replace_all(value, "");
+    let named = |math: &str| {
+        let math = COMMAND.replace_all(math, |found: &regex::Captures<'_>| {
+            let name = &found[1];
+            // A Greek letter is read by its name, and so is a command of the
+            // author's own, which prints as its name without their macros.
+            let markup = !GREEK.iter().any(|(_, greek)| *greek == name)
+                && (KERNEL.split_whitespace().any(|known| known == name)
+                    || STAND_INS.iter().any(|(command, _)| *command == name)
+                    || name.len() == 1 && !name.starts_with(|c: char| c.is_ascii_alphabetic()));
+            if markup {
+                " ".to_string()
+            } else {
+                name.to_string()
+            }
+        });
+        // `\mathrm{SE}(3)` is one word; `\sqrt T` is the letter.
+        math.replace(['_', '^', '{', '}', ' '], "")
+    };
+    static TEXT_ESCAPE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\\text[a-z]+(\{\})?").unwrap());
+    let mut out = String::new();
+    for part in parts(&value) {
+        match part {
+            Part::Text(text) => out.push_str(&TEXT_ESCAPE.replace_all(text, "")),
+            Part::Math(math, _) => out.push_str(&named(math)),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

@@ -371,8 +371,25 @@ fn yaml_frontmatter_title(markdown: &str) -> Option<String> {
     }
     lines.take_while(|line| *line != "---").find_map(|line| {
         let value = line.strip_prefix("title:")?.trim().trim_matches('"').trim();
-        (!value.is_empty()).then(|| value.to_string())
+        (!value.is_empty()).then(|| value.replace("\\\"", "\"").replace("\\\\", "\\"))
     })
+}
+
+/// `markdown` with its frontmatter's `title:` saying `title`.
+pub(super) fn with_title(markdown: &str, title: &str) -> String {
+    if !markdown.starts_with("---\n") {
+        return markdown.to_string();
+    }
+    let quoted = title.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut open = true;
+    let lines = markdown.split_inclusive('\n').enumerate().map(|(index, line)| {
+        open &= index == 0 || line.trim_end() != "---";
+        match open && line.starts_with("title:") {
+            true => format!("title: \"{quoted}\"\n"),
+            false => line.to_string(),
+        }
+    });
+    lines.collect()
 }
 
 #[cfg(test)]
@@ -483,6 +500,15 @@ mod tests {
         ] {
             assert_eq!(parse_title(markdown).as_deref(), Some(title));
         }
+    }
+
+    #[test]
+    fn a_listed_title_replaces_the_converters_and_reads_back() {
+        let converted = "---\ntitle: \"1 Introduction\"\nsections: 2\n---\n\ntitle: body line\n";
+        let title = r#"$\eta_0$-RL: a "General" Agent"#;
+        let markdown = with_title(converted, title);
+        assert_eq!(parse_title(&markdown).as_deref(), Some(title));
+        assert!(markdown.ends_with("sections: 2\n---\n\ntitle: body line\n"), "{markdown}");
     }
 
     /// The frontmatter-only file arxiv2md writes for an ar5iv failed-

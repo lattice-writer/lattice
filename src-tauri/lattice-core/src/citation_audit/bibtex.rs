@@ -1,5 +1,6 @@
 //! Reading and rebuilding one BibTeX entry's text. File-level span parsing
 //! lives in `project`; these helpers work on a single entry.
+use super::check::PreparedImport;
 use super::*;
 use std::sync::LazyLock;
 
@@ -21,6 +22,19 @@ pub(crate) fn fields(entry: &str) -> BTreeMap<String, String> {
 /// A trimmed field value, or "" when absent.
 pub(super) fn field_value(values: &BTreeMap<String, String>, name: &str) -> String {
     values.get(name).map(|v| clean(v)).unwrap_or_default()
+}
+
+/// `entry` with its title's formulas written so that pdfLaTeX prints them.
+pub(super) fn with_portable_title(entry: &str) -> String {
+    let Some(written) = field_expressions(entry).remove("title") else {
+        return entry.to_string();
+    };
+    entry.replacen(&written, &portable_title(&written), 1)
+}
+
+pub(super) fn portable_import(mut import: PreparedImport) -> PreparedImport {
+    import.bibtex = with_portable_title(&import.bibtex);
+    import
 }
 
 // Preserve raw expressions (macros, concatenation, protected capitals) in
@@ -119,7 +133,7 @@ pub(super) fn normalize_text(value: &str) -> String {
 }
 
 pub(super) fn normalize_title(value: &str) -> String {
-    normalize_text(value).replace(['{', '}'], "")
+    normalize_text(&comparable_title(value)).replace(['{', '}'], "")
 }
 
 /// A DOI that can identify a publication: normalized, and not arXiv's.

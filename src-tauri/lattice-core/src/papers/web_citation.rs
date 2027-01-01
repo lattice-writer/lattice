@@ -20,6 +20,7 @@ use crate::citation_format::{reorder_names, NameOrder};
 use crate::firecrawl::ScrapedPage;
 use crate::models::CitationInfo;
 use crate::project;
+use crate::title_math::bib_title;
 use crate::util::collapse_whitespace;
 use crate::web_metadata::{self, bib_text, bib_url, stated_doi};
 use regex::Regex;
@@ -270,7 +271,7 @@ pub(super) fn pdf_citation_bibtex(
         let names = names.map(|name| web_metadata::whole_organisation(bib_text(name)));
         names.collect::<Vec<_>>().join(" and ")
     };
-    let mut fields = format!("  title = {{{}}},\n", bib_text(title));
+    let mut fields = format!("  title = {{{}}},\n", bib_title(title));
     if let Some(author) = author {
         let mut people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
         fields += &format!("  author = {{{}}},\n", joined(&mut people));

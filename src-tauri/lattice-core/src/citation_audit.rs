@@ -18,6 +18,7 @@
 use crate::citation_health::{self, CitationHealth};
 use crate::project::{self, normalize_doi};
 use crate::project_fs::ProjectDir;
+use crate::title_math::{comparable_title, portable_title};
 use crate::util::sha256_hex;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -57,7 +58,7 @@ pub(crate) fn prepare_supplied(raw: &str) -> String {
     prepare_import(raw)
         .ok()
         .filter(|prepared| project::bibliography_entry_spans(prepared).len() == 1)
-        .unwrap_or_else(|| raw.trim().to_string())
+        .unwrap_or_else(|| with_portable_title(raw.trim()))
 }
 pub use scan::scan;
 pub use venue::short_venue;

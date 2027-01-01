@@ -9,6 +9,7 @@ use super::{http_client, is_web_url, send_checked};
 use crate::citation_audit::{entry_fields, single_entry_key};
 use crate::models::CitationInfo;
 use crate::project;
+use crate::title_math::{bib_title, comparable_title, key_title};
 use crate::web_metadata::{bib_text, meta_values};
 use regex::Regex;
 use scraper::Html;
@@ -24,6 +25,19 @@ pub(crate) fn official_arxiv_citation(query: &str) -> Result<Option<String>, Str
     };
     let html = fetch_web_html(&format!("https://arxiv.org/abs/{id}"))?.html;
     arxiv_citation_from_html(&id, &html).map(Some)
+}
+
+/// The title arXiv itself lists for `id`, formulas as the authors wrote them.
+/// A converter reads it from rendered HTML, which repeats each formula and can
+/// mistake a section heading for it.
+pub(super) fn official_arxiv_title(id: &str) -> Option<String> {
+    let html = fetch_web_html(&format!("https://arxiv.org/abs/{id}")).ok()?.html;
+    arxiv_title_from_html(&html)
+}
+
+fn arxiv_title_from_html(html: &str) -> Option<String> {
+    let mut fields = meta_values(&Html::parse_document(html), &["name"]);
+    fields.remove("citation_title")?.into_iter().next()
 }
 
 fn arxiv_citation_from_html(id: &str, html: &str) -> Result<String, String> {
@@ -58,7 +72,7 @@ fn arxiv_citation_from_html(id: &str, html: &str) -> Result<String, String> {
     let base = arxiv_base_id(id);
     let raw = format!(
         "@misc{{arxiv,\n  title = {{{}}},\n  author = {{{}}},\n  year = {{{year}}},\n  url = {{https://arxiv.org/abs/{id}}},\n  eprint = {{{base}}},\n  archiveprefix = {{arXiv}},\n  howpublished = {{arXiv preprint arXiv:{base}}}\n}}\n",
-        bib_text(title),
+        bib_title(title),
         authors.join(" and "),
     );
     let key = supplied_citation_key(&raw);
@@ -114,7 +128,7 @@ pub(super) fn unused_key(entries: &[CitationInfo], base: &str) -> String {
 }
 
 pub(super) fn normalized_paper_title(value: &str) -> String {
-    value
+    comparable_title(value)
         .split(|character: char| !character.is_alphanumeric())
         .filter(|part| !part.is_empty())
         .map(|part| part.to_lowercase())
@@ -278,14 +292,9 @@ pub(super) fn supplied_citation_key(raw: &str) -> String {
     };
     let surname = key_letters(surname);
     let year = field("year").unwrap_or("XXXX");
-    let words: Vec<String> = fields
-        .get("title")
-        .map(String::as_str)
-        .unwrap_or_default()
-        .split_whitespace()
-        .map(key_letters)
-        .filter(|word| !word.is_empty())
-        .collect();
+    let title = key_title(fields.get("title").map(String::as_str).unwrap_or_default());
+    let words: Vec<String> =
+        title.split_whitespace().map(key_letters).filter(|word| !word.is_empty()).collect();
     let word = words
         .iter()
         .find(|word| !STOPWORDS.split_whitespace().any(|stop| stop == word.as_str()))
@@ -322,6 +331,28 @@ mod tests {
         ] {
             assert!(arxiv_citation_from_html("2510.14979", &broken).is_err());
         }
+    }
+
+    /// Seen 2026-12: an arXiv title's formula was escaped into
+    /// `\$\textbackslash{}eta\_0\$`, which the reference list printed as code.
+    #[test]
+    fn an_arxiv_title_keeps_its_formula_and_its_key_has_no_markup() {
+        let html = concat!(
+            "<meta name='citation_arxiv_id' content='2612.45317'>",
+            r"<meta name='citation_title' content='$\eta_0$-RL Towards General Embodied Intelligence'>",
+            "<meta name='citation_author' content='Team, OpenETA'>",
+            "<meta name='citation_date' content='2026/12/28'>",
+        );
+        let raw = arxiv_citation_from_html("2612.45317", html).unwrap();
+        assert!(
+            raw.contains(r"title = {{$\eta_0$}-RL Towards General Embodied Intelligence}"),
+            "{raw}"
+        );
+        assert!(raw.starts_with("@misc{team2026eta0rl,"), "{raw}");
+        assert_eq!(
+            arxiv_title_from_html(html).unwrap(),
+            r"$\eta_0$-RL Towards General Embodied Intelligence"
+        );
     }
 
     /// Seen adding real sources, 2026-12: arXiv's own author list for INTELLECT-4 holds a

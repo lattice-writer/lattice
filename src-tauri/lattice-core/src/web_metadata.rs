@@ -429,7 +429,7 @@ pub(crate) fn citation(html: &str, url: &str) -> Option<PageMetadata> {
         .take(40)
         .flat_map(char::to_lowercase)
         .collect();
-    let mut fields = vec![format!("  title = {{{}}}", bib_text(&title))];
+    let mut fields = vec![format!("  title = {{{}}}", crate::title_math::bib_title(&title))];
     if !authors.is_empty() {
         fields.push(format!("  author = {{{}}}", authors.join(" and ")));
     }

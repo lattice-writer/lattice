@@ -243,6 +243,7 @@ header is the place to start.
 | `alphaxiv.rs` | alphaXiv full-text search and per-paper overviews. |
 | `firecrawl.rs` | The rendering service behind a webpage Lattice cannot download or read itself: its HTML goes through the same converter, its Markdown is the last resort. |
 | `web_metadata.rs` | Deterministic webpage citation metadata. |
+| `title_math.rs` | The `$…$` formulas of a paper's title: how they are written into BibTeX so pdfLaTeX prints them, compared, and left out of a citation key. |
 | `link_preview.rs` | Link previews (title, description, site name, favicon), fetched with each redirect re-checked. |
 | `agent_literature.rs` | Literature operations the agent requests, through the same code as the app's own interface. |
 | `overleaf.rs` + `overleaf/` | The Overleaf sync bridge: session, linking, REST, review, the three-way merge. |

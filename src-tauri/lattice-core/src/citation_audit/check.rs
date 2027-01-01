@@ -56,7 +56,7 @@ pub(crate) fn prepare_import_noting(raw: &str) -> Result<PreparedImport, String>
     let raw = raw.trim();
     // No project yet: the DOI's citation health is the check's to report.
     let checked = publication::refine_import(cleanup_result(look_up(None, raw.into(), None)?));
-    prepared(raw, checked)
+    prepared(raw, checked).map(portable_import)
 }
 
 fn prepared(raw: &str, checked: AuditResult) -> Result<PreparedImport, String> {

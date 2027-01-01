@@ -35,6 +35,7 @@ use super::web_citation::merge_supplied_bibtex;
 use crate::models::ResolvedCitation;
 use crate::papers::ImportResult;
 use crate::project;
+use crate::title_math::bib_title;
 use crate::util::{err, sha256_hex};
 use crate::web_metadata::bib_text;
 use regex::Regex;
@@ -275,7 +276,7 @@ fn own_bibtex(title: &str, author: Option<&str>) -> String {
     });
     format!(
         "@misc{{localpdf,\n  title = {{{}}}{}\n}}\n",
-        bib_text(title),
+        bib_title(title),
         author.unwrap_or_default()
     )
 }
