@@ -272,6 +272,17 @@ describe("cases the random documents found", () => {
     expect(saved).toBe(file.replace("        x", "    z    x"));
   });
 
+  it("types into a further-indented fence in a quoted list", () => {
+    const file = "> -   a\n>     ```\n>       y\n>     ```\n";
+    const { doc, baseline } = open(file);
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (node.type.name === "codeBlock") at = pos + 1;
+    });
+    const saved = serializeMarkdown(new Transform(doc).insert(at, schema.text("z")).doc, baseline).text;
+    expect(saved).toBe(file.replace("  y", "z  y"));
+  });
+
   it.each([
     ["emphasis", "ab _it_\n", "ab z*it*\n"],
     ["strong emphasis", "ab __it__\n", "ab z**it**\n"],

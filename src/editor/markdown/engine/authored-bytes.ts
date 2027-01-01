@@ -64,6 +64,8 @@ function formatting(spelled: string, source: string): Change[] {
   return result;
 }
 
+const QUOTE_MARKERS = /^(?:[ \t]*> ?)*/;
+
 /**
  * Extra indent told as standing before the indent the serializer wrote, so
  * what is typed anywhere after that indent lands after the file's.
@@ -71,7 +73,10 @@ function formatting(spelled: string, source: string): Change[] {
 function atLineStart(change: Change, text: string): Change {
   if (change.to !== change.from || !/^[ \t]+$/.test(change.insert)) return change;
   const { start } = lineAt(text, change.from);
-  return /^[ \t]*$/.test(text.slice(start, change.from)) ? { from: start, to: start, insert: change.insert } : change;
+  // Inside a quote the line starts after its markers.
+  const inner = start + QUOTE_MARKERS.exec(text.slice(start))![0].length;
+  const indent = change.from >= inner && /^[ \t]*$/.test(text.slice(inner, change.from));
+  return indent ? { from: inner, to: inner, insert: change.insert } : change;
 }
 
 /**
