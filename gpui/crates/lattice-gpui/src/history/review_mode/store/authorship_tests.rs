@@ -52,10 +52,15 @@ impl Who {
 
 /// A project holding `files`, each [`BASE`], with changes tracked.
 fn project(files: &[String], automatic: bool, cx: &mut TestAppContext) -> Project {
+    project_of(files, BASE, automatic, cx)
+}
+
+/// [`project`], with what the files hold when tracking starts.
+fn project_of(files: &[String], base: &str, automatic: bool, cx: &mut TestAppContext) -> Project {
     let folder = tempfile::tempdir().expect("a scratch folder");
     let root = folder.path().canonicalize().expect("its own name");
     for file in files {
-        fs::write(root.join(file), BASE).expect("a file");
+        fs::write(root.join(file), base).expect("a file");
     }
     let store = cx.update(store);
     store.update(cx, |store, cx| {
@@ -255,12 +260,9 @@ fn every_interleaving_signs_only_what_its_writer_wrote(cx: &mut TestAppContext) 
     }
     assert_eq!(cases.len(), 591);
     let files: Vec<String> = (0..cases.len()).map(|n| format!("case{n}.tex")).collect();
-    let project = project(&files, false, cx);
+    let paragraphs: String = (0..3).map(|n| format!("p{n} old end\n\n")).collect();
+    let project = project_of(&files, &paragraphs, false, cx);
     for (order, file) in cases.iter().zip(&files) {
-        let paragraphs: String = (0..3).map(|n| format!("p{n} old end\n\n")).collect();
-        fs::write(project.root.join(file), &paragraphs).expect("a file");
-        let mark = signed_writes::mark();
-        project.deliver(file, &paragraphs, mark, cx);
         let mut written = 0;
         let mut read = None;
         for step in order
