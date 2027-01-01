@@ -2,7 +2,9 @@
 //! as written and as repaired, with Fix title, which writes that one value,
 //! and then Undo, which writes the old one back.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui::{
+    AnyElement, AppContext as _, Context, IntoElement, ParentElement as _, Styled as _, div, px,
+};
 use lattice_core::citation_audit::{TitleFault, TitleRepair, content_fingerprint};
 use lattice_editor::write::disk;
 use lattice_i18n::t;
