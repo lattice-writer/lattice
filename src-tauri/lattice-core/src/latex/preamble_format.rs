@@ -221,12 +221,12 @@ fn stat(path: &Path) -> String {
 
 /// The `.fls` recorder's view of a run: the files it read and wrote, with
 /// relative paths resolved against the directory it ran in.
-struct Recorded {
-    inputs: Vec<PathBuf>,
-    outputs: Vec<PathBuf>,
+pub(crate) struct Recorded {
+    pub(crate) inputs: Vec<PathBuf>,
+    pub(crate) outputs: Vec<PathBuf>,
 }
 
-fn recorded(fls: &str) -> Recorded {
+pub(crate) fn recorded(fls: &str) -> Recorded {
     let mut working = PathBuf::new();
     let mut recorded = Recorded { inputs: Vec::new(), outputs: Vec::new() };
     for line in fls.lines() {

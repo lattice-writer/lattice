@@ -1,6 +1,7 @@
 //! One `rtex serve` child per project, and the window it reports to.
 
 use super::install::installed_executable;
+use super::style_watch::StyleFiles;
 use super::{home, saved_layout};
 use crate::commands::{spawn_in_new_process_group, with_child_path};
 use crate::host::{Sink, StreamBody};
@@ -9,6 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -49,6 +51,7 @@ pub struct Session {
     child: Arc<Mutex<Option<Child>>>,
     stdin: Option<ChildStdin>,
     build_dir: PathBuf,
+    style_watch: Option<Sender<()>>,
 }
 
 impl Session {
@@ -56,6 +59,8 @@ impl Session {
     /// sent to `events` as it arrives, and a final
     /// `{"event":"SessionExited",…}` when it stops on its own: the last lines
     /// of its stderr, and its exit `code` or the `signal` that ended it.
+    /// `{"event":"StyleFilesChanged"}` says that a style or macro file rtex
+    /// loaded changed: only a new session shows it.
     pub fn start(
         root: &Path, main_file: &str, events: Arc<dyn Sink<StreamBody>>,
     ) -> Result<Self, String> {
@@ -69,6 +74,7 @@ impl Session {
         std::fs::create_dir_all(&build_dir)
             .map_err(|error| format!("Could not create the live preview folder: {error}"))?;
         let outdated = discard_outdated(&build_dir, root);
+        let styles = StyleFiles::new(root, &main);
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let mut command = serve_command(&executable, root, &main, &build_dir);
         command.args(outdated);
@@ -82,9 +88,15 @@ impl Session {
         std::thread::spawn(move || read_stderr(stderr, &tail_reader));
         let child = Arc::new(Mutex::new(Some(child)));
         let watched = Arc::clone(&child);
+        let changes = Arc::clone(&events);
+        let style_watch = Some(styles.watch(move || {
+            let changed = serde_json::json!({ "event": "StyleFilesChanged" });
+            // A window that has gone has no preview to replace.
+            let _ = changes.send(StreamBody::Json(changed.to_string()));
+        }));
         std::thread::spawn(move || forward_events(stdout, &*events, id, &tail, &watched));
         log::info!(target: "lattice::live-preview", "Started rtex session {id} for {}", crate::host_paths::log_path(root));
-        Ok(Self { id, child, stdin, build_dir })
+        Ok(Self { id, child, stdin, build_dir, style_watch })
     }
 
     pub fn id(&self) -> u64 {
@@ -133,6 +145,7 @@ impl Session {
     }
 
     fn shutdown(&mut self) -> Option<impl FnOnce() + Send + 'static> {
+        self.style_watch = None;
         if let Some(mut stdin) = self.stdin.take() {
             let _ = stdin.write_all(b"{\"cmd\":\"quit\"}\n").and_then(|()| stdin.flush());
         }
@@ -168,8 +181,9 @@ impl Drop for Session {
 fn discard_outdated(build_dir: &Path, root: &Path) -> Vec<&'static str> {
     // A cached picture is keyed on the preamble's and body's own text, not on
     // what a package or style file gives it, so after such a file changes rtex
-    // draws the old picture on every pass. Within a session the cache stays:
-    // it is what keeps a picture-heavy document's passes short.
+    // draws the old picture on every pass. Within a session the cache stays,
+    // because it is what keeps a picture-heavy document's passes short; such a
+    // change starts a new session instead (`style_watch`).
     let pictures = match std::fs::remove_dir_all(build_dir.join("bg").join("pic-cache")) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

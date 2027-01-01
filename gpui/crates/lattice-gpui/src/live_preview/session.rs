@@ -112,6 +112,8 @@ pub struct Session {
     /// finishes the pass first), and Ready must not put "First layout…" back
     /// over it.
     first_pass_failed: bool,
+    /// A style file rtex loaded changed (`LivePreview::restart_if_restyled`).
+    pub(super) styles_changed: bool,
     /// `LivePreview::first_layout_timeout`, as it was when this session
     /// started.
     first_layout_timeout: Duration,
@@ -210,6 +212,7 @@ impl Session {
                         fonts_loading: HashSet::new(),
                         images_loading: HashSet::new(),
                         first_pass_failed: false,
+                        styles_changed: false,
                         _events: reader,
                         overdue_timer: None,
                     };
@@ -542,6 +545,7 @@ impl Session {
             Message::Paragraph(_) => "ParagraphUpdate".into(),
             Message::BackgroundScheduled => "BackgroundScheduled".into(),
             Message::SessionExited { .. } => "SessionExited".into(),
+            Message::StyleFilesChanged => "StyleFilesChanged".into(),
             Message::OtherEvent(event) => event.clone(),
         };
         *self.received.entry(kind).or_default() += 1;
@@ -593,6 +597,7 @@ impl Session {
                 });
                 mark(cx, self.model.drop_overlays(None));
             }
+            Message::StyleFilesChanged => self.styles_changed = true,
             Message::OtherEvent(_) => {}
         }
     }
@@ -760,6 +765,7 @@ impl LivePreview {
             session.receive_message(message, cx);
         }
         self.restart_if_exited(cx);
+        self.restart_if_restyled(cx);
         self.flush(cx);
     }
 

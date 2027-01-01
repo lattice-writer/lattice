@@ -17,12 +17,15 @@
 //! exported PDF, diagnostics and SyncTeX; rtex works in its own build folder
 //! (`session::build_dir`), outside the project, where it also keeps the last
 //! layout for the next open (`saved_layout`). What an earlier session left
-//! there that may be outdated is deleted before rtex starts (`session`).
+//! there that may be outdated is deleted before rtex starts (`session`), and a
+//! style or macro file changed while it runs asks the window for a new session
+//! (`style_watch`).
 
 mod install;
 mod resources;
 mod saved_layout;
 mod session;
+mod style_watch;
 
 pub use install::{install, remove, status, InstallProgress, InstallStatus};
 pub use resources::{read_fallback_pdf, read_font_file, read_image_file};

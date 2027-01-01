@@ -57,6 +57,7 @@ mod outdated_lineno;
 mod package_order;
 mod pinned;
 mod preamble_format;
+pub(crate) use preamble_format::recorded;
 mod prewarm;
 mod project_programs;
 mod rc_failure;

@@ -442,6 +442,20 @@ impl LivePreview {
         self.set_state(State::Failed(message), cx);
     }
 
+    /// A new session for a style file the running one cannot reload. Not one
+    /// of `MAX_RESTARTS`: rtex did not fail.
+    fn restart_if_restyled(&mut self, cx: &mut Context<Self>) {
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.styles_changed)
+        {
+            self.attempt += 1;
+            self.run_key = None;
+            self.reconfigure(cx);
+        }
+    }
+
     /// The pill's restart, and Settings' Retry.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
         self.restarts.clear();

@@ -342,6 +342,9 @@ pub enum Message {
         code: Option<i32>,
         signal: Option<i32>,
     },
+    /// Lattice's own: a style or macro file rtex loaded changed
+    /// (lattice-core's `live_preview/style_watch.rs`).
+    StyleFilesChanged,
     /// An event the session does not act on (`Diagnostics`, `PdfExported`).
     OtherEvent(String),
     Reply(Reply),
@@ -384,7 +387,7 @@ pub enum Reply {
     Other(String),
 }
 
-/// Parse one line rtex (or lattice-core, for `SessionExited`) printed.
+/// Parse one line rtex, or lattice-core for its own events, printed.
 pub fn parse(line: &str) -> Option<Message> {
     let value: Value = serde_json::from_str(line).ok()?;
     if let Some(reply) = value.get("reply").and_then(Value::as_str) {
@@ -418,6 +421,7 @@ pub fn parse(line: &str) -> Option<Message> {
         "LayoutUpdate" => Message::Layout(Box::new(serde_json::from_value(value).ok()?)),
         "ParagraphUpdate" => Message::Paragraph(Box::new(serde_json::from_value(value).ok()?)),
         "BackgroundScheduled" => Message::BackgroundScheduled,
+        "StyleFilesChanged" => Message::StyleFilesChanged,
         "SessionExited" => Message::SessionExited {
             stderr: string(value.get("stderr")),
             code: value
