@@ -27,6 +27,9 @@ enum Event {
     ViewerRole,
     Repair,
     Writable,
+    /// Everything lifts and the shell has not heard yet: the next save can
+    /// arrive before the retry.
+    LiftedUnheard,
     EntrySaved,
     DrawingSaved,
 }
@@ -112,6 +115,11 @@ impl World {
             Event::ViewerRole => self.read_only = ReadOnly::Files(paths(&[MAIN])),
             Event::Repair => self.read_only = ReadOnly::All,
             Event::Writable => self.read_only = ReadOnly::No,
+            Event::LiftedUnheard => {
+                self.drafted = None;
+                self.read_only = ReadOnly::No;
+                return;
+            }
             Event::EntrySaved => {
                 self.owed[MAIN] = true;
                 self.owed[SLIDES] = true;
@@ -147,6 +155,7 @@ fn held_writes_are_made_as_soon_as_they_may_be_and_never_before() {
         Event::ViewerRole,
         Event::Repair,
         Event::Writable,
+        Event::LiftedUnheard,
         Event::EntrySaved,
         Event::DrawingSaved,
     ];
@@ -159,6 +168,10 @@ fn held_writes_are_made_as_soon_as_they_may_be_and_never_before() {
         for (ix, &event) in trace.iter().enumerate() {
             let seen = &trace[..=ix];
             world.step(event, seen);
+            // Nothing is due until the shell hears of it.
+            if matches!(event, Event::LiftedUnheard) {
+                continue;
+            }
             // Both of the drawing's outputs are written together.
             let drawing = world.writable(2) && world.writable(PDF_TEX);
             for (file, writable) in [
