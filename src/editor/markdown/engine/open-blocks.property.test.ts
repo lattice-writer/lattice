@@ -126,6 +126,13 @@ describe("adding below HTML that is never closed", () => {
     expect(withParagraph(file)).toMatchObject({ text: written, verified: true });
   });
 
+  it.each([
+    ["a list item", "- a&b\n- <!-- x\n"],
+    ["a footnote", "t[^1]\n\n[^1]: a&b\n\n    <!-- x\n"],
+  ])("keeps the bytes of %s holding an unclosed comment when a paragraph is added below it", (_name, file) => {
+    expect(withParagraph(file)).toMatchObject({ text: `${file}\n\nz`, verified: true });
+  });
+
   it("writes the paragraph above a comment inside a quote", () => {
     expect(withParagraph("> <!-- x\n", false)).toMatchObject({ text: "> z\n>\n> <!-- x\n", verified: true });
   });
