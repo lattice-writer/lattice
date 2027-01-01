@@ -191,7 +191,7 @@ const SUBSCRIPTS: &str =
 fn shifted(text: &str, table: &str) -> Option<String> {
     let table: Vec<char> = table.chars().collect();
     text.chars()
-        .map(|c| table.chunks_exact(2).find(|pair| pair[0] == c).map(|pair| pair[1]))
+        .map(|c| table.as_chunks::<2>().0.iter().find(|pair| pair[0] == c).map(|pair| pair[1]))
         .collect()
 }
 
