@@ -64,6 +64,8 @@ function formatting(spelled: string, source: string): Change[] {
 }
 
 const QUOTE_MARKERS = /^(?:[ \t]*> ?)*/;
+/** White space, and the markers a line of a quote opens with. */
+const BLANK = /^[\s>]*$/;
 
 /**
  * Extra indent told as standing before the indent the serializer wrote, so
@@ -103,6 +105,19 @@ function lineAt(text: string, offset: number) {
   return { start, indent: /^[ \t]*/.exec(text.slice(start))![0].length };
 }
 
+/** How far the line holding `offset` is indented, inside its quotes where `quoted`. */
+function indentAt(text: string, offset: number, quoted: boolean): number {
+  const line = text.slice(lineAt(text, offset).start);
+  return lineAt(quoted ? line.slice(QUOTE_MARKERS.exec(line)![0].length) : line, 0).indent;
+}
+
+/** `text` with `extra` before what each of its lines holds, inside its quotes. The first line of `text` is one only where `wholeLines`. */
+const indentedInQuotes = (text: string, extra: string, wholeLines: boolean) => (
+  text.replace(/^((?:[ \t]*> ?)*)(.?)/gm, (line, markers: string, first: string, at: number) => (
+    first && (wholeLines || at) ? markers + extra + first : line
+  ))
+);
+
 /** How far the last line before `offset` that holds text is indented, inside its quotes. */
 function indentAbove(text: string, offset: number): number {
   for (const line of text.slice(0, lineAt(text, offset).start).split("\n").reverse()) {
@@ -124,9 +139,11 @@ function onEmptyLine(text: string, offset: number): boolean {
  * goes after it; `overPadding` puts the edit in its place, as typing into a
  * fence that holds one blank line needs. `early` puts an insertion at the first
  * offset that gives the same spelling rather than the last: among characters
- * alike, the file may read it only there (`\\$a` typed into `$a`).
+ * alike, the file may read it only there (`\\$a` typed into `$a`). `quoted`
+ * indents new lines inside their quote markers; a `>` that is code looks the
+ * same, so the caller tries both.
  */
-export function carryEdit(source: string, before: string, after: string, overPadding: boolean, early: boolean): string {
+export function carryEdit(source: string, before: string, after: string, overPadding: boolean, early: boolean, quoted: boolean): string {
   const authored = formatting(before, source).map((change) => atLineStart(change, before));
   /** Where an offset of `before` stands in `source`; `end` closes a replaced range, so it takes no bytes added there. */
   const place = (offset: number, end: boolean) => {
@@ -150,9 +167,9 @@ export function carryEdit(source: string, before: string, after: string, overPad
     const empty = to === from && !wholeLines && onEmptyLine(before, from) && onEmptyLine(source, start);
     const extra = " ".repeat(Math.max(0, empty
       ? indentAbove(source, start) - indentAbove(before, from)
-      : line.indent - lineAt(before, from).indent));
-    let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
-    if (wholeLines) [start, text] = [line.start, extra + text];
+      : indentAt(source, start, quoted) - indentAt(before, from, quoted)));
+    let text = quoted ? indentedInQuotes(insert, extra, wholeLines) : insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
+    if (wholeLines) [start, text] = [line.start, quoted ? text : extra + text];
     else if (empty && !insert.startsWith("\n")) text = extra + text;
     // Typed between a backslash the file does not have and what it escaped, the text takes
     // that escape; one it ends with was for what followed, which the file has bare.
@@ -161,8 +178,9 @@ export function carryEdit(source: string, before: string, after: string, overPad
     splices.push(splice);
     if (to !== from) continue;
     for (const padding of authored) {
-      if (padding.from !== padding.to || !/^\s+$/.test(padding.insert)) continue;
-      if (before.slice(Math.min(from, padding.from), Math.max(from, padding.from)).trim()) continue;
+      // A quote's blank line holds its markers too.
+      if (padding.from !== padding.to || !BLANK.test(padding.insert)) continue;
+      if (!BLANK.test(before.slice(Math.min(from, padding.from), Math.max(from, padding.from)))) continue;
       // The space written before text where the file already ends its line with some, as after an empty item's marker, is there.
       const typedSpace = padding.from === from && /^[ \t]/.test(insert) && /^[ \t]+$/.test(padding.insert)
         && (before[from] ?? "\n") === "\n";

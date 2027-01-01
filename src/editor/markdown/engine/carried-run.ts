@@ -42,7 +42,12 @@ export function* carriedSources(
   const spellings = (["literal", "safe"] as const).map((mode) => [spelled(was, mode), spelled(nodes, mode)] as const);
   for (const early of [false, true]) {
     for (const [before, after] of spellings) {
-      for (const overPadding of [false, true]) yield carryEdit(source, before, after, overPadding, early);
+      for (const overPadding of [false, true]) {
+        const plain = carryEdit(source, before, after, overPadding, early, false);
+        yield plain;
+        const quoted = carryEdit(source, before, after, overPadding, early, true);
+        if (quoted !== plain) yield quoted;
+      }
     }
   }
 }
