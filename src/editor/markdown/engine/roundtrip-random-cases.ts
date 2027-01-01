@@ -102,8 +102,26 @@ const block = fc.oneof(
   widePair,
 );
 
-export const markdownFile = fc.tuple(fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), fc.constantFrom("\n", "\n", "\n", "\r\n"))
-  .map(([blocks, ending]) => `${blocks.join("\n\n")}\n`.replace(/\n/g, ending));
+const lineEnding = fc.constantFrom("\n", "\n", "\n", "\r\n");
+const fileOf = ([blocks, ending]: [string[], string]) => `${blocks.join("\n\n")}\n`.replace(/\n/g, ending);
+
+export const markdownFile = fc.tuple(fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), lineEnding).map(fileOf);
+
+/** A list the editor shows as source wherever it stands: its item's text is a heading. */
+const sourceList = fc.constantFrom(["-", "-"], ["*", "*"], ["1.", "1."], ["1)", "1)"]).map(([first, next]) => (
+  `${first} T\n${" ".repeat(first!.length + 1)}---\n${next} b`
+));
+const aList = word.chain((text) => fc.constantFrom(`- ${text}`, `* ${text}`, `1. ${text}`, `1) ${text}`, `- [ ] ${text}`));
+const between = fc.constantFrom("x", "## h", "$$\nx\n$$", "> q", "```\nx\n```");
+
+/**
+ * A block between two lists, for the edit that deletes it. One of the two may be a list shown as source; two of
+ * those would have to be respelled in their own text to stay apart, so they are not put side by side.
+ */
+export const listSandwich = fc.tuple(
+  fc.oneof(fc.tuple(aList, between, fc.oneof(aList, sourceList)), fc.tuple(sourceList, between, aList)),
+  lineEnding,
+).map(fileOf);
 
 /** Typed text that no generated file holds, so removing it must give the file back. */
 export const TYPED = "qzj";

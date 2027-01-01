@@ -14,7 +14,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
-import { applyEdit, edit, FORMATS, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
+import { applyEdit, edit, FORMATS, listSandwich, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
 const RUNS = Number(process.env.LATTICE_ROUNDTRIP_RUNS ?? 0);
@@ -41,7 +41,10 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
   const after = open(saved).baseline.entries;
   const shift = change.kind === "drop" ? -1 : 0;
   expect(after.length, context).toBe(before.length + shift);
-  const isList = (index: number) => Boolean(edited.maybeChild(index)?.type.name.endsWith("List"));
+  const isList = (index: number) => {
+    const block = edited.maybeChild(index);
+    return Boolean(block && (block.type.name.endsWith("List") || (block.type.name === "latticeRawBlock" && /^ *([-*+]|\d+[.)]) /.test(block.textContent))));
+  };
   // Deleting what stood between a list and another, or a block indented as if to
   // continue it, makes them neighbours: the two are written again, with another
   // marker or indent, so they still read apart.
@@ -162,6 +165,11 @@ describe("saving and reopening random documents", () => {
   it("keeps what the editor showed and the untouched bytes", () => {
     fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 2000 });
   }, RUNS ? 3_600_000 : 90_000);
+
+  it("keeps two lists apart when the block between them is deleted", () => {
+    // The deleted block is the second one the editor shows: a list shown as source is one block.
+    fc.assert(fc.property(listSandwich, (file) => check(file, { kind: "drop", at: 1, pick: 0 })), { seed: SEED, numRuns: RUNS || 300 });
+  }, RUNS ? 3_600_000 : 60_000);
 
   it("keeps bold, italic, strikethrough and highlight beside any punctuation and each other", () => {
     fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
@@ -341,6 +349,18 @@ describe("cases the random documents found", () => {
     ["strong emphasis", "ab __it__\n", "ab z**it**\n"],
   ])("writes no character reference for typing before underscored %s", (_name, file, written) => {
     expect(typedAfter(file, "ab ")).toBe(written);
+  });
+
+  it.each([
+    ["before a list shown as source", "- a\n\nx\n\n- T\n  ---\n- b\n", 1, "* a\n\n- T\n  ---\n- b\n"],
+    ["after a list shown as source", "1.  a\n\n- T\n  ---\n- b\n\n$$\nx\n$$\n\n- a\n", 2, "1.  a\n\n- T\n  ---\n- b\n\n* a\n"],
+    ["after a numbered list shown as source", "1. T\n   ---\n1. b\n\nx\n\n1. a\n", 1, "1. T\n   ---\n1. b\n\n1) a\n"],
+  ])("keeps two lists apart when the block is deleted %s", (_name, file, at, written) => {
+    const { doc, baseline } = open(file);
+    const edited = applyEdit(doc, { kind: "drop", at, pick: 0 })!.doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(saved).toBe(written);
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
   });
 
   it("rejects a save that drops the next block's indent", () => {
