@@ -31,20 +31,30 @@ describe("a paper's heading", () => {
     await waitFor(() => expect(copied).toBe(title));
   });
 
-  // Titles as `.bib` files hold them: words and formulas, each possibly braced to keep its case. A price
-  // stands apart: a dollar glued to a formula can pair with it, and such a heading shows the symbols.
+  // Titles as `.bib` files hold them: words and formulas, each possibly braced to keep its case.
   it("splits every title into runs that spell the listed title", () => {
     const formula = fc.constantFrom("$\\pi_{0.5}$", "$\\eta_0$", "$S^2$", "$\\tau$", "$\\mathbb{R}^n$",
       "\\(x_i\\)", "\\ensuremath{\\pi_0}", "{\\ensuremath{\\epsilon}}", "\\$\\textbackslash{}eta\\_0\\$",
       "$\\providecommand\\SE{\\mathrm{SE}}\\SE(3)$");
-    const word = fc.constantFrom("a", "{BERT}", "Models:", "\\&", "\\$5.82 ", "{V}ision", "π0", "50\\%");
+    const word = fc.constantFrom("a", "{BERT}", "Models:", "\\&", "\\$5.82", "{V}ision", "π0", "50\\%");
     const piece = fc.oneof(word, formula, formula.map((tex) => `{${tex}}`));
     const source = fc.array(fc.tuple(piece, fc.constantFrom(" ", "-", "\n  ", "")), { minLength: 1, maxLength: 8 })
-      .map((pieces) => pieces.flat().join(""));
+      .map((pieces) => pieces.flat().join(""))
+      // A price's dollar can pair with an old escaped formula's; that heading shows the symbols (below).
+      .filter((written) => !(written.includes("\\$5.82") && written.includes("\\$\\textbackslash")));
     fc.assert(fc.property(source, (written) => {
       const title = listed(written);
       const parts = titleParts(title, written);
       expect(parts?.map((part) => part.text).join("")).toBe(title);
     }), { seed: 1313, numRuns: 5000 });
+  });
+
+  it("shows the listed title where it cannot tell a price from a formula", () => {
+    const source = "\\$5.82 \\$5.82 {\\$\\textbackslash{}eta\\_0\\$}";
+    const title = listed(source);
+    expect(titleParts(title, source)).toBeNull();
+    render(<PaperMasthead title={title} source={source} macros={{}} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });
