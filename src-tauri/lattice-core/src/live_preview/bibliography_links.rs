@@ -95,14 +95,13 @@ fn replace_link(file: &Path, place: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::test_support::TempDir;
 
     /// `\\bibliography{../refs}` must show citations, not `[?]`: each of rtex's
     /// copies finds the file a build reads, on the first open and the next.
-    #[cfg(unix)]
     #[test]
     fn a_bibliography_above_the_project_is_found_from_each_copy() {
         let folder = TempDir::new("live-preview-above");
@@ -125,7 +124,6 @@ mod tests {
     }
 
     /// A name that climbs out of the document's build folder writes nothing.
-    #[cfg(unix)]
     #[test]
     fn nothing_is_linked_above_the_documents_build_folder() {
         let folder = TempDir::new("live-preview-far");
