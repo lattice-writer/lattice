@@ -1,6 +1,5 @@
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-character-reference";
-import { escapeRegExp } from "../../../lib/escape-regexp";
 
 const ASCII_PUNCTUATION = /[!-/:-@[-`{-~]/;
 const CHARACTER_REFERENCE = /^&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]{0,31}));/;
@@ -133,25 +132,58 @@ export function escapedOffsets(text: string, source: string): number[] | null {
 }
 
 /**
+ * The source offset of each position of `text`, at the first place from
+ * `cursor` where its characters follow one another with nothing between them
+ * but what `skips` allows before the character at `index`; null when there is
+ * none. Each character takes the earliest source character that can spell it,
+ * which loses no match as long as whatever was passed over to reach a later one
+ * could be skipped too. Walked by hand: a pattern built from a whole text run
+ * is too large to compile past about 30,000 characters.
+ */
+function spacedOffsets(
+  text: string,
+  source: string,
+  cursor: number,
+  spells: (char: string, at: number) => boolean,
+  skips: (index: number, at: number) => boolean,
+): number[] | null {
+  const chars = Array.from(text);
+  next: for (let start = cursor; start < source.length; start += 1) {
+    if (!spells(chars[0]!, start)) continue;
+    const offsets: number[] = [];
+    let at = start;
+    let index = 0;
+    for (const char of chars) {
+      while (!spells(char, at)) {
+        if (!skips(index, at)) continue next;
+        at += 1;
+      }
+      for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
+      at += char.length;
+      index += char.length;
+    }
+    while (skips(index, at)) at += 1;
+    offsets.push(at);
+    return offsets;
+  }
+  return null;
+}
+
+const SPACE = /\s/;
+
+/**
  * For text whose spaces the source may write as a line break and indentation
  * (a wrapped code span), the source offset of each position of the text,
  * found from `cursor`; null when it is not there that way.
  */
 export function wrappedOffsets(text: string, source: string, cursor: number): number[] | null {
-  const pattern = text.split(" ").map(escapeRegExp).join("\\s+");
-  const match = new RegExp(pattern, "g");
-  match.lastIndex = cursor;
-  const found = match.exec(source);
-  if (!found) return null;
-  const offsets: number[] = [];
-  let at = found.index;
-  for (const char of text) {
-    for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
-    if (char === " ") while (/\s/.test(source[at + 1] ?? "") && at + 1 < found.index + found[0].length) at += 1;
-    at += char.length;
-  }
-  offsets.push(at);
-  return offsets;
+  return spacedOffsets(
+    text,
+    source,
+    cursor,
+    (char, at) => (char === " " ? SPACE.test(source[at] ?? "") : source.startsWith(char, at)),
+    (index, at) => text[index - 1] === " " && SPACE.test(source[at] ?? ""),
+  );
 }
 
 /** What can split a nested run's text in the source: emphasis, strikethrough and highlight delimiters. */
@@ -164,20 +196,14 @@ const DELIMITER = /[*_~=]/;
  * `cursor`; null when it is not there that way.
  */
 export function delimitedOffsets(text: string, source: string, cursor: number): number[] | null {
-  const match = new RegExp(Array.from(text, escapeRegExp).join(`${DELIMITER.source}*`), "g");
-  match.lastIndex = cursor;
-  const found = match.exec(source);
-  if (!found) return null;
-  const offsets: number[] = [];
-  let at = found.index;
-  for (const char of text) {
-    while (!source.startsWith(char, at) && DELIMITER.test(source[at] ?? "")) at += 1;
-    if (!source.startsWith(char, at)) return null;
-    for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
-    at += char.length;
-  }
-  offsets.push(at);
-  return offsets;
+  return spacedOffsets(
+    text,
+    source,
+    cursor,
+    (char, at) => source.startsWith(char, at),
+    // Delimiters after the text belong to what follows it.
+    (index, at) => index < text.length && DELIMITER.test(source[at] ?? ""),
+  );
 }
 
 /** The character reference (`&amp;`, `&#35;`, `&#x1F600;`) starting at `at`, with what it stands for. */
