@@ -184,8 +184,9 @@ open still falls back to source mode through the eligibility gate (R-ELIG).
   their bytes, except a neighbor that would otherwise merge across the new
   join (R-RT-3), which is re-serialized with the changed run.
 - **An edit in a list keeps the list's bytes.** The serializer's spelling of
-  the list before and after the edit gives the change, which is made in the
-  file's bytes and kept when it reads back as the editor shows.
+  the whole list before and after the edit is only compared: what differs is
+  made in the file's bytes and kept when it reads back as the editor shows.
+  Where it does not, the list is written again.
 - **Documents stay editable around unmappable syntax (R-ELIG-5).** Unmappable
   constructs no longer lock the whole document to source mode. They become raw
   blocks, and the rest stays editable.
@@ -439,7 +440,8 @@ here, with the requirement it rests on.
   A `*` list whose item opens with a `***` divider is saved with `-` bullets, since Markdown reads `* ***` as one divider.
   An image written as HTML on the marker's line (`- <img src="…" width="240" />`) is the item's text, as `- ![](…)` is: an image chosen in an empty item becomes its text, and an image the editor inserts or resizes is written as `<img>`.
 - **Blank lines in an edited list.**
-  An edit in a list rewrites the whole list, and each item and each block in an item keeps the blank line, or the lack of one, that the file had before it, so the lines that change are the ones the edit changed.
+  An edit in a list changes only the bytes the edit needs, as under "An edit in a list keeps the list's bytes" below.
+  Where that does not read back as shown, the whole list is written again, and each item and each block in an item keeps the blank line, or the lack of one, that the file had before it.
   A new item made by splitting one takes that item's spacing, and where the source says nothing (a block the editor made) the list's or the item's looseness decides.
   A blank line that the file must have to read back as shown (below) is written whatever the source had.
 - **Blocks in a list item.**

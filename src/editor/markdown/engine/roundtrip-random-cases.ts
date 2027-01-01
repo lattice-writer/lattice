@@ -21,8 +21,9 @@ const line = fc.array(fc.tuple(inline, fc.constantFrom(" ", " ", " ", "")), { mi
     if (next === undefined) return text;
     // Two runs of delimiters that touch (`**a****b**`) are not something a writer
     // types, and two of one link that touch are one link to the editor. `$x$3`
-    // is not a formula but the letters, which typing in them escapes. `_` beside a letter is no delimiter.
-    const touching = (/[*~`)]$/.test(text) && /^[*~`[]/.test(next)) || (text.endsWith("$") && /^\d/.test(next)) || text.endsWith("_") || next.startsWith("_");
+    // is not a formula but the letters, which typing in them escapes. `_` beside a letter is no delimiter,
+    // though a run of asterisks may touch it.
+    const touching = (/[*~`)]$/.test(text) && /^[*~`[]/.test(next)) || (text.endsWith("$") && /^\d/.test(next)) || (text.endsWith("_") && !next.startsWith("*")) || (next.startsWith("_") && !text.endsWith("*"));
     return text + (touching ? " " : gap);
   }).join(""));
 const indent = fc.constantFrom("", "", " ", "  ", "   ");

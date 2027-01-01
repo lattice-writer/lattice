@@ -73,6 +73,40 @@ function markDelimiterRuns(tree: Root | Parents) {
   for (const child of tree.children) if ("children" in child) markDelimiterRuns(child as Parents);
 }
 
+const WORD = /[^\s\p{P}\p{S}]/u;
+
+/**
+ * Ready `tree` for the literal style: a `_` run against a letter or digit, where
+ * `_` neither opens nor closes and only character references for the letters
+ * would keep it, is written with `*`. A run of its kind touching it joins it,
+ * since the asterisks of two runs there would not pair.
+ */
+export function starInWords(parent: Nodes) {
+  if (!("children" in parent)) return;
+  const children = parent.children as Nodes[];
+  const starred = new Set<Nodes>();
+  const star = (node: Attention) => {
+    const data = ((node as Marked).data ??= {});
+    data.lattice = { ...data.lattice, marker: node.type === "strong" ? "**" : "*" };
+    starred.add(node);
+  };
+  // By code point: half of an emoji would pass for a letter.
+  const isWord = (node: Nodes | undefined, at: number) => node?.type === "text" && WORD.test(Array.from(node.value).at(at) ?? "");
+  children.forEach((node, index) => {
+    starInWords(node);
+    if ((node.type === "strong" || node.type === "emphasis") && markerOf(node) === "_"
+      && (isWord(children[index - 1], -1) || isWord(children[index + 1], 0))) star(node);
+  });
+  for (let index = children.length - 1; index > 0; index -= 1) {
+    const left = children[index - 1]!;
+    const right = children[index]!;
+    if ((left.type !== "strong" && left.type !== "emphasis") || right.type !== left.type || !(starred.has(left) || starred.has(right))) continue;
+    star(left);
+    left.children.push(...right.children);
+    children.splice(index, 1);
+  }
+}
+
 /** In safe mode verbatim inline source is written as `html`, with the serializer's own line-start guard. */
 function asHtml(node: { type: string; children?: unknown[] }) {
   if (node.type === "latticeRaw") node.type = "html";

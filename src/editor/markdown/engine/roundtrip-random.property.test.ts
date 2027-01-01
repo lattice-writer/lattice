@@ -93,8 +93,11 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     : is;
   // A space left on a blank code line is not a change.
   const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
-  // Either the run kept its marker, or only the one beside the typed letters changed.
-  expect([compared(is), compared(underscored)], context).toContain(compared(was));
+  // A run of its kind touching the one now written with `*` joins it.
+  const together = was.replace(/_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/, "*$1$2$3$4*");
+  // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
+  const either = [compared(is), compared(underscored)];
+  expect(either, context).toContain(either.includes(compared(together)) ? compared(together) : compared(was));
   expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
 }
 

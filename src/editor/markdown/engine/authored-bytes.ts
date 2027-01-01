@@ -99,14 +99,20 @@ function lineAt(text: string, offset: number) {
   return { start, indent: /^[ \t]*/.exec(text.slice(start))![0].length };
 }
 
-/** The indent of the last line before `offset` that holds more than white space. */
+/** How far the last line before `offset` that holds text is indented, inside its quotes. */
 function indentAbove(text: string, offset: number): number {
-  const above = text.slice(0, lineAt(text, offset).start).trimEnd();
-  return lineAt(above, above.length).indent;
+  for (const line of text.slice(0, lineAt(text, offset).start).split("\n").reverse()) {
+    const inner = line.slice(QUOTE_MARKERS.exec(line)![0].length);
+    if (inner.trim()) return inner.length - inner.trimStart().length;
+  }
+  return 0;
 }
 
-/** Whether nothing at all is on the line at `offset`, as on a blank line of a code block. */
-const onEmptyLine = (text: string, offset: number) => (!offset || text[offset - 1] === "\n") && (text[offset] ?? "\n") === "\n";
+/** Whether nothing but quote markers is on the line up to and after `offset`, as on a blank line of a code block. */
+function onEmptyLine(text: string, offset: number): boolean {
+  const before = text.slice(lineAt(text, offset).start, offset);
+  return (text[offset] ?? "\n") === "\n" && QUOTE_MARKERS.exec(before)![0] === before;
+}
 
 /**
  * `source` with what turned `before` into `after`. Where the file has white
@@ -142,15 +148,17 @@ export function carryEdit(source: string, before: string, after: string, overPad
     let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
     if (wholeLines) [start, text] = [line.start, extra + text];
     else if (empty && !insert.startsWith("\n")) text = extra + text;
-    splices.push({ from: start, to: wholeLines ? start : end, insert: text });
+    const splice = { from: start, to: wholeLines ? start : end, insert: text };
+    splices.push(splice);
     if (to !== from) continue;
     for (const padding of authored) {
       if (padding.from !== padding.to || !/^\s+$/.test(padding.insert)) continue;
       if (before.slice(Math.min(from, padding.from), Math.max(from, padding.from)).trim()) continue;
-      // A space typed where the file already ends its line with one, as after an empty item's marker, is that space.
+      // The space written before text where the file already ends its line with some, as after an empty item's marker, is there.
       const typedSpace = padding.from === from && /^[ \t]/.test(insert) && /^[ \t]+$/.test(padding.insert)
         && (before[from] ?? "\n") === "\n";
-      if (!typedSpace && !(overPadding && padding.insert.includes("\n"))) continue;
+      if (typedSpace) splice.insert = splice.insert.slice(1);
+      if (typedSpace || !(overPadding && padding.insert.includes("\n"))) continue;
       const at = place(padding.from, true);
       splices.push({ from: at, to: at + padding.insert.length, insert: "" });
     }
@@ -160,8 +168,17 @@ export function carryEdit(source: string, before: string, after: string, overPad
     .reduce((result, { from, to, insert }) => result.slice(0, from) + insert + result.slice(to), source);
 }
 
-/** Whether a list is, or is inside, `node`. A component's body and a row of columns keep their bytes block by block. */
+/** How many blocks of `was` differ in `now`, counted as two where they no longer pair up block for block. */
+export function changedBlocks(was: PmNode, now: PmNode): number {
+  if (was.eq(now)) return 0;
+  if (!was.sameMarkup(now)) return 2;
+  if (was.isTextblock) return 1;
+  if (was.childCount !== now.childCount) return 2;
+  return was.children.reduce((count, child, index) => count + changedBlocks(child, now.child(index)), 0);
+}
+
+/** Whether a list is, or is inside, `node`. A component's body keeps its bytes block by block. */
 export function holdsList(node: PmNode): boolean {
-  if (node.type.name === "latticeComponent" || node.type.name === "latticeColumns") return false;
+  if (node.type.name === "latticeComponent") return false;
   return node.type.name.endsWith("List") || node.children.some(holdsList);
 }

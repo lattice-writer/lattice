@@ -16,7 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
-import { carryEdit, holdsList } from "./authored-bytes";
+import { carryEdit, changedBlocks, holdsList } from "./authored-bytes";
 import { keepBlockIndents } from "./block-indents";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
@@ -516,9 +516,12 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
 function carriedRun(
   nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string,
 ): ParsedBlocks | null {
-  if (!replaced.some((entry) => holdsList(entry.node)) || nodes.some(holdsRow)) return null;
+  if (!replaced.some((entry) => holdsList(entry.node))) return null;
+  // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
+  if ((nodes.some(holdsRow) || replaced.some((entry) => holdsRow(entry.node)))
+    && (nodes.length !== replaced.length || nodes.reduce((count, node, index) => count + changedBlocks(replaced[index]!.node, node), 0) > 1)) return null;
   const spelled = (blocks: readonly PmNode[]) => (
-    stringifyMarkdownTree(documentToMarkdownTree(blocks, options) as unknown as Parameters<typeof stringifyMarkdownTree>[0], "literal")
+    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], "literal")
   );
   // With its first line's indent, which the later lines of an indented list are read against.
   const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
@@ -543,18 +546,20 @@ function carriedRun(
  * against the blocks its source holds now. The component's `inner` attribute
  * is not that source: the editor's node keeps the one it was opened with.
  */
-function spliceBody(component: PmNode, baseline: MarkdownBaseline, replaced: readonly BaselineEntry[], outer: KeptSource | undefined): string | null {
-  // The component it was read from: of its name, the one holding the most of its blocks. The very nodes count
-  // before equal ones, so of two bodies that mean the same each is written back from its own. Where none
-  // of that tells them apart, as when a body's only block is typed in, the one being replaced is it.
+function spliceBody(
+  component: PmNode, baseline: MarkdownBaseline, replaced: readonly BaselineEntry[], own: BaselineEntry | undefined, outer: KeptSource | undefined,
+): string | null {
+  // The component it was read from is the one it replaces in place, unless another holds more of its very
+  // nodes. Elsewhere it is the one of its name holding the most of its blocks: the very nodes count before
+  // equal ones, so of two bodies that mean the same each is written back from its own, and then the replaced.
   let from: BaselineEntry | null = null;
   let best = -1;
-  for (const entry of [...replaced, ...baseline.entries]) {
+  for (const entry of own ? [own, ...baseline.entries] : [...replaced, ...baseline.entries]) {
     const { node } = entry;
     if (node.type.name !== "latticeComponent" || node.attrs.name !== component.attrs.name) continue;
     const same = component.children.filter((child) => node.children.includes(child)).length;
     const equal = component.children.filter((child) => node.children.some((other) => other.eq(child))).length;
-    const score = same * (component.childCount + 1) + equal;
+    const score = same * (component.childCount + 1) + (own ? 0 : equal);
     if (score > best) [from, best] = [entry, score];
   }
   if (!from) return null;
@@ -582,7 +587,9 @@ function serializeRun(
   // Only try an in-place edit for blocks paired one-to-one in this changed run.
   // If the new code itself closes the fence, the next attempt lengthens it.
   const fences = new Map<PmNode, string>();
+  const paired = new Map<PmNode, BaselineEntry>();
   if (replacedAt != null) nodes.forEach((node, index) => {
+    paired.set(node, baseline.entries[replacedAt + index]!);
     if (!node.attrs.fence) return;
     const source = spliceFence(node, baseline.entries[replacedAt + index]!);
     if (source != null) fences.set(node, source);
@@ -600,7 +607,7 @@ function serializeRun(
   for (const [mode, authoredSpacing, splice, keep] of attempts) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
     const given = keep ? kept : undefined;
-    const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, replaced, given) : undefined;
+    const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, replaced, paired.get(component), given) : undefined;
     const source = splice && fences.size ? (node: PmNode) => fences.get(node) ?? given?.(node) ?? null : given;
     const options = { ...baseline.options, authoredSpacing, keptBody, kept: source };
     const tree = documentToMarkdownTree(nodes, options);

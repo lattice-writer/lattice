@@ -55,7 +55,6 @@ it("draws a bold run holding a bold run as one bold run", () => {
   expect(marksOf(open(NESTED).doc, NESTED_RUN)).toEqual(["bold"]);
 });
 
-// An edit in another item leaves the inner run's `**` where the file has them.
 it("keeps the inner run's delimiters when another item is edited", () => {
   const { doc, baseline } = open(NESTED);
   const saved = serializeMarkdown(replaced(doc, "Draft", "Send"), baseline);
@@ -74,8 +73,7 @@ it("opens the reported list as a list, its sentence as two bold runs around a pl
   expect(marksOf(doc, "队间探索（保留方差）")).toEqual(["bold"]);
 });
 
-// The list is written again when another of its items is edited; the sentence keeps its bytes rather than taking
-// `&#x4E0E;` for the 与 that plain CommonMark would need to close the first run.
+// Plain CommonMark would need `&#x4E0E;` for the 与 to close the first run, were the sentence written again.
 it("keeps the sentence as written when another item of the list is edited", () => {
   const { doc, baseline } = open(LIST);
   const saved = serializeMarkdown(replaced(doc, "协调摩擦", "协调成本"), baseline);

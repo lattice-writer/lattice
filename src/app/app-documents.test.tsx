@@ -459,21 +459,21 @@ describe("documents and editors", () => {
       visualEditor.commands.setContent(visualDocument(visualEditor, "[Visually edited view](native-unified-view.md)\n\n- [ ] Review preview"));
     });
     await waitFor(() => expect(editor.state.doc.toString()).toContain("[Visually edited view](native-unified-view.md)"));
-    // Only the changed link paragraph is rewritten: the task list still means what it did, so it keeps the
-    // bytes it was written with (spec R-RT-5).
+    // Only the changed link paragraph is rewritten: the task list means what it did and keeps its bytes
+    // (spec R-RT-5).
     expect(editor.state.doc.toString()).toBe(
       "---\ntitle: Exact metadata\n---\n[Visually edited view](native-unified-view.md)\n\n-\n  [ ] Review preview",
     );
     await waitFor(() => expect(screen.getByRole("link", { name: "Visually edited view" })).toBeInTheDocument());
     fireEvent.click(await screen.findByRole("checkbox"));
-    await waitFor(() => expect(editor.state.doc.toString()).toContain("  [x] Review preview"));
+    await waitFor(() => expect(editor.state.doc.toString()).toContain("-\n  [x] Review preview"));
 
     // Source edits reach the preview on an idle budget rather than per keystroke, but an edit the preview itself
     // published is handed straight back: a document older than the one it last emitted reads as a remote revert and
     // would roll the user's typing back once the budget elapsed. Outlast the budget, twice, and confirm both
     // surfaces still agree.
     const expectPreviewEditKept = () => {
-      expect(editor.state.doc.toString()).toContain("  [x] Review preview");
+      expect(editor.state.doc.toString()).toContain("-\n  [x] Review preview");
       expect(screen.getByRole("checkbox")).toBeChecked();
       expect(screen.getByRole("link", { name: "Visually edited view" })).toBeInTheDocument();
     };
