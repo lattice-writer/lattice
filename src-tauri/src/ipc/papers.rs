@@ -1,7 +1,7 @@
 //! Literature search and the project's paper library.
 
-use super::{current_root, in_project, run_blocking};
-use crate::app_state::AppState;
+use super::{current_root, in_project, pinned_root, run_blocking};
+use crate::app_state::{AppState, Lease};
 use crate::citation_health::CitationHealth;
 use crate::literature::LiteraturePage;
 use crate::papers::{FormulaAnchor, ImportResult, PaperSummary, PaperTextMatch};
