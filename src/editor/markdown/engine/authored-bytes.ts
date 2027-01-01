@@ -6,7 +6,6 @@
  * edit; only that goes into the file's bytes. The caller reads the result back:
  * where the two spellings part from the file, the edit may not fit.
  */
-import type { Node as PmNode } from "@tiptap/pm/model";
 import { changedRuns, splitLines } from "../../../overleaf/changed-runs";
 import { preciseOps } from "../../../overleaf/ot";
 
@@ -166,19 +165,4 @@ export function carryEdit(source: string, before: string, after: string, overPad
   // From the end, so the offsets before stay; of two at one offset, the removal goes first.
   return splices.sort((a, b) => b.from - a.from || b.to - a.to)
     .reduce((result, { from, to, insert }) => result.slice(0, from) + insert + result.slice(to), source);
-}
-
-/** How many blocks of `was` differ in `now`, counted as two where they no longer pair up block for block. */
-export function changedBlocks(was: PmNode, now: PmNode): number {
-  if (was.eq(now)) return 0;
-  if (!was.sameMarkup(now)) return 2;
-  if (was.isTextblock) return 1;
-  if (was.childCount !== now.childCount) return 2;
-  return was.children.reduce((count, child, index) => count + changedBlocks(child, now.child(index)), 0);
-}
-
-/** Whether a list is, or is inside, `node`. A component's body keeps its bytes block by block. */
-export function holdsList(node: PmNode): boolean {
-  if (node.type.name === "latticeComponent") return false;
-  return node.type.name.endsWith("List") || node.children.some(holdsList);
 }

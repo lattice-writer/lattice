@@ -16,7 +16,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
-import { carryEdit, changedBlocks, holdsList } from "./authored-bytes";
+import { carriedSources } from "./carried-run";
 import { keepBlockIndents } from "./block-indents";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
@@ -508,28 +508,15 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
   }
 }
 
-/**
- * The blocks of a changed run that held a list, with the edit made in their own
- * bytes (authored-bytes.ts), or null where there is no such run or the result
- * does not read as `expected`.
- */
+/** The blocks of a changed run with the edit made in their own bytes (carried-run.ts), or null where that does not read as `expected`. */
 function carriedRun(
   nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string,
 ): ParsedBlocks | null {
-  if (!replaced.some((entry) => holdsList(entry.node))) return null;
-  // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
-  if ((nodes.some(holdsRow) || replaced.some((entry) => holdsRow(entry.node)))
-    && (nodes.length !== replaced.length || nodes.reduce((count, node, index) => count + changedBlocks(replaced[index]!.node, node), 0) > 1)) return null;
-  const spelled = (blocks: readonly PmNode[]) => (
-    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], "literal")
-  );
   // With its first line's indent, which the later lines of an indented list are read against.
   const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
   try {
-    const before = spelled(replaced.map((entry) => entry.node));
-    const after = spelled(nodes);
-    for (const overPadding of [false, true]) {
-      const parsed = parseBlocks(carryEdit(source, before, after, overPadding), schema, context, atStart, options);
+    for (const text of carriedSources(nodes, replaced.map((entry) => entry.node), source, options)) {
+      const parsed = parseBlocks(text, schema, context, atStart, options);
       // As for a serialized run: the bytes are exactly the entries.
       if (parsed.trailing.trim() || semanticKey(parsed.entries.map((entry) => entry.node)) !== expected) continue;
       if (parsed.entries[0]) parsed.entries[0].gapBefore = firstIndent(parsed.entries[0].gapBefore);
