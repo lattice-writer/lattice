@@ -1,6 +1,6 @@
 import {
   Suspense, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState,
-  type CSSProperties, type DragEvent, type FocusEvent, type HTMLAttributes, type PointerEventHandler, type ReactNode,
+  type DragEvent, type FocusEvent, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { useLingui } from "@lingui/react/macro";
@@ -82,7 +82,8 @@ import { usePaperPdf } from "./use-paper-pdf";
 import { followPaperSourceLink } from "./paper-source-link-click";
 import { selectedTextWithin } from "../editor/markdown/engine/formula-part/selected-passage";
 import { reopenDiscardedNote } from "./reopen-discarded-note";
-import { SPLIT_MINIMUMS, splitGridTemplate, useSplitLayout } from "./use-split-layout";
+import { DocumentSplit } from "./document-split";
+import { SPLIT_MINIMUMS, useSplitLayout } from "./use-split-layout";
 
 /** A navigation or comment focus for the visual Markdown editor, answered by `kind`'s handler. */
 type VisualReveal = { id: string; kind: "navigation" | "comment"; target: VisualRevealTarget };
@@ -223,7 +224,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const markdownPreviewOverflowAnchorRef = useRef("");
   const pendingFigureCursorRef = useRef<number | null>(null);
   const { splitRef, splitRatio, beginSplitResize, nudgeSplit } = useSplitLayout(props.document.mode, SPLIT_MINIMUMS);
-  const splitMinimums = SPLIT_MINIMUMS;
   const [figureDropActive, setFigureDropActive] = useState(false);
   const [figureInsertPending, setFigureInsertPending] = useState<{ paths: string[]; position: number } | null>(null);
 
@@ -778,17 +778,6 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     props.selection.onContextSurfaceActivate(primarySurface);
     if (primaryViewRef.current) editorViewRef.current = primaryViewRef.current;
   };
-  const resizer = (label: string, onPointerDown: PointerEventHandler<HTMLDivElement>, attributes?: HTMLAttributes<HTMLDivElement>) => (
-    <div
-      className="split-resizer"
-      role="separator"
-      aria-label={label}
-      aria-orientation="vertical"
-      tabIndex={0}
-      onPointerDown={onPointerDown}
-      {...attributes}
-    />
-  );
   /** Props every visual Markdown editor shares. */
   const visualEditorProps = {
     onOpenProjectPath: props.document.onOpenMarkdownPath,
@@ -1084,38 +1073,20 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
           )
           : props.document.mode === "pdf" ? preview
             : (
-        <div
-          ref={splitRef}
-          className="split-canvas"
-          data-tour="split-workspace"
-          data-minimum-workspace-width={splitMinimums.source + splitMinimums.preview + 1}
-          style={{
-            gridTemplateColumns: splitGridTemplate(splitMinimums),
-            "--split-ratio": splitRatio,
-          } as CSSProperties}
-        >
-          {editor}
-          {resizer(
-            props.document.activeAsset
-              ? t`Resize editor and asset preview`
-              : markdownDocument
-                ? t`Resize editor and Markdown preview`
-                : bibDocument ? t`Resize editor and reference list`
-                : htmlDocument ? t`Resize editor and HTML preview` : t`Resize editor and PDF preview`,
-            beginSplitResize,
-            {
-              "aria-valuemin": 20,
-              "aria-valuemax": 80,
-              "aria-valuenow": Math.round(splitRatio * 100),
-              onKeyDown: (event) => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                event.preventDefault();
-                nudgeSplit(event.key === "ArrowLeft" ? -0.03 : 0.03);
-              },
-            },
-          )}
-          {preview}
-        </div>
+        <DocumentSplit
+          splitRef={splitRef}
+          ratio={splitRatio}
+          editor={editor}
+          preview={preview}
+          label={props.document.activeAsset
+            ? t`Resize editor and asset preview`
+            : markdownDocument
+              ? t`Resize editor and Markdown preview`
+              : bibDocument ? t`Resize editor and reference list`
+              : htmlDocument ? t`Resize editor and HTML preview` : t`Resize editor and PDF preview`}
+          onResizeStart={beginSplitResize}
+          onNudge={nudgeSplit}
+        />
             );
   return (
     <>
