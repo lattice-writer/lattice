@@ -7,7 +7,10 @@
 //! Silence gets longer than repetition. A heavy TikZ page, LuaLaTeX building
 //! its font database on a first run ("This can take several minutes") and
 //! biber unpacking itself all print nothing for a while and then finish; a
-//! run that keeps printing only what it printed before is looping.
+//! run that keeps printing only what it printed before is looping. The font
+//! database can take longer than any other silence, so a LuaLaTeX pass is
+//! given longer: stopped before it is written, every next build starts it
+//! over.
 
 use super::build::cancelled_build;
 use super::build_log::advice;
@@ -49,6 +52,8 @@ pub(super) struct Progress {
     heard: Mutex<Instant>,
     seen: Mutex<BTreeSet<Vec<u8>>>,
     finished: AtomicBool,
+    /// latexmk's current pass is LuaLaTeX.
+    lualatex: AtomicBool,
 }
 
 impl Progress {
@@ -58,6 +63,7 @@ impl Progress {
             heard: Mutex::new(Instant::now()),
             seen: Mutex::new(BTreeSet::new()),
             finished: AtomicBool::new(false),
+            lualatex: AtomicBool::new(false),
         }
     }
 
@@ -71,6 +77,10 @@ impl Progress {
             if tail.last() == Some(&b'\n') {
                 if starts_a_step(line) {
                     seen.clear();
+                }
+                if line.starts_with(b"Run number") {
+                    let lualatex = line.ends_with(b"of rule 'lualatex'");
+                    self.lualatex.store(lualatex, Ordering::Relaxed);
                 }
                 moved |= !line.is_empty()
                     && (seen.len() >= MAX_SEEN_LINES || seen.insert(line.to_vec()));
@@ -123,7 +133,11 @@ impl Progress {
         // page: silence decides then.
         let still_printing = heard.elapsed() < limits.repeating / 12;
         let looping = still_printing && last.elapsed() >= limits.repeating;
-        looping || heard.elapsed() >= limits.silent
+        let silent = match self.lualatex.load(Ordering::Relaxed) {
+            true => limits.silent * 3,
+            false => limits.silent,
+        };
+        looping || heard.elapsed() >= silent
     }
 }
 
@@ -202,6 +216,20 @@ mod tests {
         assert!(!moves(&progress, tail, "Overfull box on page one\n"));
         assert!(moves(&progress, tail, "Run number 2 of rule 'pdflatex'\n"));
         assert!(moves(&progress, tail, "Overfull box on page one\n"));
+    }
+
+    /// A first LuaLaTeX run on Windows with TeX Live was stopped as stalled
+    /// while it printed nothing and built its font database.
+    #[test]
+    fn a_lualatex_pass_may_be_silent_for_longer() {
+        let silent_for_six_minutes = |pass: &str| {
+            let progress = Progress::new();
+            progress.note(&mut Vec::new(), pass.as_bytes());
+            *progress.heard.lock().unwrap() = Instant::now() - Duration::from_secs(360);
+            progress.stalled(STALL_LIMITS)
+        };
+        assert!(!silent_for_six_minutes("Run number 1 of rule 'lualatex'\r\n"));
+        assert!(silent_for_six_minutes("Run number 1 of rule 'pdflatex'\r\n"));
     }
 
     #[test]
