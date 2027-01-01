@@ -17,8 +17,9 @@ import { autolinkLiteralSpans } from "./autolink-literal";
 import { TABLE_CLOSE, TABLE_OPEN } from "./columns-source";
 import { remarkLatexMath } from "./latex-math-syntax";
 import { UPPERCASE_CHECK, writeListItem } from "./list-item-syntax";
-import { besideDelimiters, prepareSafeTree, starInWords } from "./delimiter-runs";
+import { beforeRun, besideDelimiters, prepareSafeTree, starInWords } from "./delimiter-runs";
 import { writeRun } from "./attention-syntax";
+import { besideHighlight, highlighted } from "./highlight-syntax";
 
 export { UPPERCASE_CHECK };
 
@@ -262,7 +263,11 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       const pieces = styleOf(node)?.pieces;
       const written = !literal ? safeText((node as Text).value, state, info)
         : pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
-      return besideDelimiters(written, node as Text, parent);
+      const beside = besideDelimiters(written, node as Text, parent);
+      const siblings: { type: string }[] = parent?.children ?? [];
+      const index = siblings.indexOf(node as Text);
+      const parted = besideHighlight(beside, siblings[index - 1]?.type, siblings[index + 1]?.type);
+      return literal ? parted : beforeRun(parted, node as Text, parent);
     },
     // The safe style keeps the `_` it gave a run to part it from its neighbour (delimiter-runs.ts).
     emphasis: (node, _parent, state, info) => keepNeighbours(state, literal, writeRun(
@@ -372,7 +377,7 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       return `${TABLE_OPEN}\n${cells.map((cell) => state.handle(cell, node as never, state, info)).join("\n")}\n${TABLE_CLOSE}`;
     },
     latticeHighlight(node, _parent, state, info) {
-      return `==${state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: "=", after: "=" })}==`;
+      return highlighted(state.containerPhrasing(node as Parameters<State["containerPhrasing"]>[0], { ...info, before: "=", after: "=" }));
     },
     latticeColor(node, _parent, state, info) {
       const { openTag, closeTag } = node as unknown as { openTag: string; closeTag: string };

@@ -37,7 +37,7 @@ export function extendPhrasing(children: PhrasingContent[], source: string, text
   if (textColors) nodes = colorSpans(nodes);
   nodes = htmlTags(nodes);
   nodes = underlines(nodes);
-  nodes = nodes.flatMap((node) => splitReferences(node, source));
+  nodes = nodes.flatMap((node) => splitWrittenApart(node, source));
   nodes = wikiLinks(nodes, source);
   nodes = highlights(nodes, source);
   return mergeText(nodes) as unknown as PhrasingContent[];
@@ -115,18 +115,24 @@ function literalText(node: Phrasing, source: string): boolean {
 
 const textPiece = (value: string, start: number): Phrasing => ({ type: "text", value, position: at(start, start + value.length) });
 
+/** A character escaped with a backslash, or written as a hex character reference. */
+const WRITTEN_APART = /(\\[!-/:-@[-`{-~]|&#x[0-9A-F]{1,6};)/;
+
 /**
- * A text node apart at its hex character references, which the writer puts
- * beside a formatting run, so the words around one are still literal text.
+ * A text node apart at its escapes and references, which the writer puts
+ * beside a formatting run and wherever a character could be misread, so the
+ * words around one are still literal text.
  */
-function splitReferences(node: Phrasing, source: string): Phrasing[] {
+function splitWrittenApart(node: Phrasing, source: string): Phrasing[] {
   const from = startOf(node);
   const to = endOf(node);
   if (node.type !== "text" || from == null || to == null) return [node];
-  const parts = source.slice(from, to).split(/(&#x[0-9A-F]{1,6};)/);
+  const parts = source.slice(from, to).split(WRITTEN_APART);
   if (parts.length === 1) return [node];
   const values = parts.map((part, index) => {
-    const code = index % 2 ? Number.parseInt(part.slice(3, -1), 16) : Number.NaN;
+    if (!(index % 2)) return part;
+    if (part.startsWith("\\")) return part.slice(1);
+    const code = Number.parseInt(part.slice(3, -1), 16);
     return code <= 0x10ffff ? String.fromCodePoint(code) : part;
   });
   if (values.join("") !== node.value) return [node];
@@ -185,10 +191,14 @@ function wikiLinks(nodes: Phrasing[], source: string): Phrasing[] {
 
 type Token = { node: Phrasing } | { delimiter: number; before: string; after: string };
 
-/** The character a neighbouring node puts against a delimiter: its own where it is text, which a reference's is. */
-function beside(node: Phrasing | undefined, end: 0 | -1): string {
+/**
+ * The character a neighbouring node puts against a delimiter: its own where it
+ * is literal text. An escape or reference is not a space, even one that spells
+ * a space, as CommonMark reads it beside `**`.
+ */
+function beside(node: Phrasing | undefined, end: 0 | -1, source: string): string {
   if (!node) return "";
-  return (node.type === "text" ? Array.from(node.value!).at(end) : undefined) ?? "x";
+  return (literalText(node, source) ? Array.from(node.value!).at(end) : undefined) ?? "x";
 }
 
 /**
@@ -209,9 +219,9 @@ function highlights(nodes: Phrasing[], source: string): Phrasing[] {
     for (const match of value.matchAll(/=+/g)) {
       if (match[0].length !== 2) continue;
       if (match.index > cursor) tokens.push({ node: textPiece(value.slice(cursor, match.index), base + cursor) });
-      const before = match.index > 0 ? value[match.index - 1]! : beside(nodes[index - 1], -1);
+      const before = match.index > 0 ? value[match.index - 1]! : beside(nodes[index - 1], -1, source);
       const afterIndex = match.index + 2;
-      const after = afterIndex < value.length ? value[afterIndex]! : beside(nodes[index + 1], 0);
+      const after = afterIndex < value.length ? value[afterIndex]! : beside(nodes[index + 1], 0, source);
       tokens.push({ delimiter: base + match.index, before, after });
       cursor = afterIndex;
     }

@@ -390,6 +390,10 @@ here, with the requirement it rests on.
   `<u>…</u>`, the one HTML form Markdown readers agree on; highlight is
   `==…==`. Both read back as marks wherever their text is written literally;
   inside code or raw HTML, or when a delimiter is escaped, they stay text.
+  A highlight that starts or ends with a space is written with that space as a
+  character reference (`==&#x20;a==`), which counts as text beside `==`, as it
+  does beside `**`. Escapes and references elsewhere in the paragraph or in
+  the highlighted text do not stop it reading back.
 - **Inline HTML tags.** Bare `<kbd>`, `<sub>`, `<sup>`, `<mark>` and `<small>`
   pairs draw as their elements and are written back with the tags as authored
   (case included); `<br>`, `<br/>` and `<br />` draw as a line break and keep

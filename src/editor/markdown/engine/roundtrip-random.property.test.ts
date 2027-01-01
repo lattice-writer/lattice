@@ -139,7 +139,7 @@ function formatted(paragraph: PmNode): string[] {
  * Letters of both scripts, the punctuation of both, symbols and a space, with a
  * letter and two emoji outside the BMP, which are two code units each.
  */
-const character = fc.constantFrom("a", "Z", "7", "好", "后", "𠮷", ".", ",", "!", "?", ":", ";", ")", "(", "\"", "'", "。", "，", "！", "？", "：", "（", "）", "「", "」", "…", "—", "✅", "😀", "👍", " ");
+const character = fc.constantFrom("a", "Z", "7", "好", "后", "𠮷", ".", ",", "!", "?", ":", ";", ")", "(", "\"", "'", "。", "，", "！", "？", "：", "（", "）", "「", "」", "…", "—", "✅", "😀", "👍", " ", "=", "\\");
 const run = fc.record({
   text: fc.array(character, { minLength: 1, maxLength: 4 }).map((characters) => characters.join("")),
   formats: fc.subarray([...FORMATS]),
@@ -163,7 +163,7 @@ describe("saving and reopening random documents", () => {
     fc.assert(fc.property(markdownFile, edit, check), { seed: SEED, numRuns: RUNS || 2000 });
   }, RUNS ? 3_600_000 : 90_000);
 
-  it("keeps bold, italic and strikethrough beside any punctuation and each other", () => {
+  it("keeps bold, italic, strikethrough and highlight beside any punctuation and each other", () => {
     fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
   }, RUNS ? 3_600_000 : 60_000);
 });
@@ -224,8 +224,27 @@ describe("cases the random documents found", () => {
     expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
   });
 
-  it.each(["==&#x20;==\n", "==&#x20;a==\n"])("reads no highlight where a referenced space touches the delimiter: %j", (file) => {
-    expect(open(file).doc.child(0).textContent).toBe(file.trim().replace("&#x20;", " "));
+  it.each([
+    ["a bold space after a backslash", [marked("a\\ ", "bold"), marked("y")]],
+    ["a highlighted space alone", [marked("x"), marked(" ", "highlight"), marked("y")]],
+    ["a highlight starting with a space", [marked("x"), marked(" a", "highlight"), marked("y")]],
+    ["a highlight ending with a space after a backslash", [marked("x"), marked("a\\ ", "highlight"), marked("y")]],
+    ["a highlighted equals sign", [marked("="), marked("=", "highlight"), marked("=")]],
+    ["equals signs before a highlight", [marked("x=="), marked("a", "highlight"), marked("=y")]],
+    ["a highlighted backslash", [marked("x"), marked("\\", "highlight"), marked("y")]],
+    ["a backslash before the letter beside bold punctuation", [marked("a\\x"), marked("。", "bold")]],
+  ])("keeps %s", (_name, content) => {
+    const { doc, baseline } = open("x\n");
+    const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(formatted(open(saved).doc.child(0)), JSON.stringify(saved)).toEqual(formatted(edited.child(0)));
+  });
+
+  it("keeps a wiki link in a paragraph that needs an escape", () => {
+    const { doc, baseline } = open("[[页]] a\n");
+    const edited = new Transform(doc).insert(doc.content.size - 1, schema.text("\\*b*")).doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(semanticKey(open(saved).doc.children), JSON.stringify(saved)).toBe(semanticKey(edited.children));
   });
 
   /** `file` with `z` typed after the first `after` in the text the editor shows. */

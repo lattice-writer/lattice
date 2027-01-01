@@ -44,6 +44,22 @@ function edge(outer: string, inner: string, marker: string) {
 export const reference = (character: string) => `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
 
 /**
+ * `character` as a reference to follow `before`, where an unpaired backslash
+ * would escape the reference's `&` and leave its letters showing.
+ */
+export function referenceAfter(before: string, character: string): string {
+  const slashes = /\\*$/.exec(before)![0].length;
+  return `${slashes % 2 ? "\\" : ""}${reference(character)}`;
+}
+
+/** `written` with its last character, by code point, as a reference. */
+export function referenceLast(written: string): string {
+  const last = Array.from(written.slice(-2)).at(-1)!;
+  const before = written.slice(0, -last.length);
+  return before + referenceAfter(before, last);
+}
+
+/**
  * Whether the run `node` may be written with something other than a letter at
  * that edge: a nested run's delimiters, or the reference a nested run beside a
  * lone letter turns that letter into.
@@ -78,7 +94,7 @@ export function besideRuns(written: string, node: Text, parent: Parents | undefi
   const head = Array.from(result.slice(0, 2))[0] ?? "";
   if (needsReference(head, siblings[index - 1], "last")) result = reference(head) + result.slice(head.length);
   const tail = Array.from(result.slice(-2)).at(-1) ?? "";
-  if (needsReference(tail, siblings[index + 1], "first")) result = result.slice(0, -tail.length) + reference(tail);
+  if (needsReference(tail, siblings[index + 1], "first")) result = referenceLast(result);
   return result;
 }
 
@@ -92,7 +108,7 @@ export function writeRun(node: Parents, state: State, info: Info, construct: "st
   if (open.inside) between = reference(head) + between.slice(head.length);
   const tail = Array.from(between.slice(-2)).at(-1) ?? "";
   const close = edge(info.after.charAt(0), tail, marker.charAt(0));
-  if (close.inside) between = between.slice(0, -tail.length) + reference(tail);
+  if (close.inside) between = referenceLast(between);
   // The serializer's own slot for "encode the neighbours too".
   state.attentionEncodeSurroundingInfo = { before: open.outside, after: close.outside };
   return marker + between + marker;

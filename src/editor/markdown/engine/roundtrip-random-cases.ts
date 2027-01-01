@@ -10,8 +10,8 @@ import fc from "fast-check";
 const word = fc.constantFrom("a", "bc", "def", "词", "中文", "x1", "3", "R");
 const inline = fc.oneof(
   { weight: 4, arbitrary: word },
-  word.map((w) => `**${w}**`), word.map((w) => `*${w}*`), word.map((w) => `_${w}_`), word.map((w) => `~~${w}~~`), word.map((w) => `\`${w}\``),
-  fc.constantFrom("$x$", "$ab$", "$y^2$", "[a](b.md)", "a&b", "好。", "(x)"),
+  word.map((w) => `**${w}**`), word.map((w) => `*${w}*`), word.map((w) => `_${w}_`), word.map((w) => `~~${w}~~`), word.map((w) => `\`${w}\``), word.map((w) => `==${w}==`),
+  fc.constantFrom("$x$", "$ab$", "$y^2$", "[a](b.md)", "a&b", "好。", "(x)", "a\\b", "a=b"),
   // Two formulas a single cut makes adjacent.
   { weight: 2, arbitrary: fc.constant("$x$+$y$") },
 );
@@ -23,7 +23,7 @@ const line = fc.array(fc.tuple(inline, fc.constantFrom(" ", " ", " ", "")), { mi
     // types, and two of one link that touch are one link to the editor. `$x$3`
     // is not a formula but the letters, which typing in them escapes. `_` beside a letter is no delimiter,
     // though a run of asterisks may touch it.
-    const touching = (/[*~`)]$/.test(text) && /^[*~`[]/.test(next)) || (text.endsWith("$") && /^\d/.test(next)) || (text.endsWith("_") && !next.startsWith("*")) || (next.startsWith("_") && !text.endsWith("*"));
+    const touching = (/[*~`)=]$/.test(text) && /^[*~`[=]/.test(next)) || (text.endsWith("$") && /^\d/.test(next)) || (text.endsWith("_") && !next.startsWith("*")) || (next.startsWith("_") && !text.endsWith("*"));
     return text + (touching ? " " : gap);
   }).join(""));
 const indent = fc.constantFrom("", "", " ", "  ", "   ");
@@ -108,8 +108,8 @@ export const markdownFile = fc.tuple(fc.array(block, { minLength: 1, maxLength: 
 /** Typed text that no generated file holds, so removing it must give the file back. */
 export const TYPED = "qzj";
 export const WIDTH = 120;
-const PUNCTUATION = ["。", "，", "：", "）", ".", "*", "_", "`", "$", "#", "|", "&", "<", "[", "~", "-", "+", ")"];
-export const FORMATS = ["bold", "italic", "strike"] as const;
+const PUNCTUATION = ["。", "，", "：", "）", ".", "*", "_", "`", "$", "#", "|", "&", "<", "[", "~", "-", "+", ")", "=", "\\"];
+export const FORMATS = ["bold", "italic", "strike", "highlight"] as const;
 
 export type Edit = { kind: "word" | "punctuation" | "digit" | "format" | "cut" | "drop" | "width"; at: number; pick: number };
 

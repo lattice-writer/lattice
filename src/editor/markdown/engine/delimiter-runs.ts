@@ -6,7 +6,7 @@
  * never make one run, and `_` only needs no letter on its outer side.
  */
 import type { Nodes, Parents, Root, Text } from "mdast";
-import { besideRuns, reference, side } from "./attention-syntax";
+import { besideRuns, referenceAfter, side } from "./attention-syntax";
 
 type Attention = Extract<Nodes, { type: "strong" | "emphasis" }>;
 type Marked = { data?: { lattice?: { marker?: string } } };
@@ -132,9 +132,21 @@ export function besideDelimiters(written: string, node: Text, parent: Parents | 
   if (tails.has(node)) marked.add(characters.length - 1);
   for (const index of marked) {
     if (!isLetter(characters[index])) continue;
-    // A bare backslash before the letter would escape the reference instead.
-    const slashes = /\\*$/.exec(characters.slice(0, index).join(""))![0].length;
-    characters[index] = `${slashes % 2 ? "\\" : ""}${reference(characters[index]!)}`;
+    characters[index] = referenceAfter(characters.slice(0, index).join(""), characters[index]!);
   }
   return characters.join("");
+}
+
+/**
+ * The serializer may turn the letter before a bold, italic or struck run into
+ * a reference after the text is written, so a lone backslash before that letter
+ * is doubled here, which reads the same.
+ */
+export function beforeRun(written: string, node: Text, parent: Parents | undefined): string {
+  const next = parent?.children[(parent.children as Nodes[]).indexOf(node) + 1]?.type;
+  if (next !== "strong" && next !== "emphasis" && next !== "delete") return written;
+  const last = Array.from(written.slice(-2)).at(-1);
+  if (!last || !isLetter(last)) return written;
+  const before = written.slice(0, -last.length);
+  return /\\*$/.exec(before)![0].length % 2 ? `${before}\\${last}` : written;
 }
