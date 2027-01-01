@@ -241,7 +241,8 @@ fn a_link_an_entry_holds_without_its_doi_is_not_cited_a_second_time() {
             &AtomicBool::new(false),
         )
     };
-    let linked = format!("url={{{url}/}}");
+    // An entry without a venue reads as a preprint, which a year apart already joins.
+    let linked = format!("journal={{Nature}}, url={{{url}/}}");
 
     for (title, author, year, differs) in [
         ("Deep learning", lecun, "2014", "year"),
