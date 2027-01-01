@@ -517,9 +517,19 @@ pub enum RefreshPlan {
     Ready(PreparedRefresh),
 }
 
+/// A watched drawing deleted or renamed away, which has nothing to render. An
+/// editor that saves by deleting and creating is reported again once the file
+/// is back. A file that cannot be looked at is not gone, so its error shows.
+fn gone(root: &Path, source: &str) -> bool {
+    matches!(root.join(source).try_exists(), Ok(false))
+}
+
 fn prepare(
     root: &Path, source: &str, unattended: bool, render: Render,
 ) -> Result<RefreshPlan, String> {
+    if unattended && gone(root, source) {
+        return Ok(RefreshPlan::NoFigure);
+    }
     let figure = figure_of(root, source)?;
     if !figure.ours {
         return Ok(RefreshPlan::NoFigure);
@@ -541,6 +551,9 @@ fn prepare(
 /// project may have moved on during the render: the files go in only where an
 /// entry still names this drawing under the same name.
 fn install_prepared(root: &Path, prepared: &PreparedRefresh) -> Result<FigureRefresh, String> {
+    if prepared.unattended && gone(root, &prepared.source) {
+        return Ok(FigureRefresh::NoFigure);
+    }
     let figure = figure_of(root, &prepared.source)?;
     if !figure.ours || figure.stem != prepared.stem || figure.tool != prepared.tool {
         return Ok(FigureRefresh::NoFigure);

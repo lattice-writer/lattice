@@ -182,6 +182,7 @@ From then on, when the drawing changes on disk and an entry beside it names it,
 Lattice renders it again and the watcher rebuilds the document. Only those two
 programs run, from their standard locations: a project cannot name one. Without
 the program a notice says to install it.
+A drawing deleted or renamed away is left alone, with no notice.
 
 A drawing can come from anywhere, so the program runs on it with limits:
 
