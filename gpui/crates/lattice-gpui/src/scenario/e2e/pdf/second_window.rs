@@ -33,8 +33,17 @@ impl Run {
             view.page_count() > 0 && view.image_density(0).is_some()
         };
         let shown = second.wait_for(cx, Duration::from_secs(30), drawn).await;
-        // Let the image drawn at the zoom the viewer settled on arrive.
+        // PDFium draws off the UI thread: the image first shown can still be
+        // the one from before the viewer settled on its zoom.
         second.flushed(cx).await;
+        let scale = second.with_window(cx, |_, window, _| window.scale_factor())?;
+        second
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                let view = shell.read(cx).pdf().read(cx).live_view().read(cx);
+                view.image_density(0)
+                    .is_some_and(|density| (density - scale).abs() < 0.02)
+            })
+            .await;
         let state = second.with_window(cx, |shell, window, cx| {
             let shell = shell.read(cx);
             let view = shell.pdf().read(cx).live_view().read(cx);

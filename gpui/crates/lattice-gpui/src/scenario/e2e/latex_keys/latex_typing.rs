@@ -123,8 +123,13 @@ impl Run {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(ctrl_space, cx)
         })?;
-        self.flushed(cx).await;
-        let opened_by_key = menu_open(cx);
+        // The completions are gathered off the UI thread.
+        let opened_by_key = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                let lattice = editor.read(cx).lattice_editor().read(cx);
+                lattice.editor().read(cx).has_visible_completions_menu()
+            })
+            .await;
         steps.check(
             "with Show LaTeX completions while typing off, typing a command opens no list and Ctrl-Space does",
             !opened_by_typing && opened_by_key,

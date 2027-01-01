@@ -353,12 +353,15 @@ impl Run {
 
     /// The window as the screen composes it; `None` where the screen cannot
     /// be captured (locked, or no permission).
-    async fn window_capture(&self, cx: &mut AsyncApp) -> Result<Option<image::RgbaImage>> {
+    pub(super) async fn window_capture(
+        &self,
+        cx: &mut AsyncApp,
+    ) -> Result<Option<image::RgbaImage>> {
         let number = native::window_number(self.native(cx)?);
         native::order_front(self.native(cx)?);
         self.flushed(cx).await;
         let out =
-            std::env::temp_dir().join(format!("lattice-structured-{}.png", std::process::id()));
+            std::env::temp_dir().join(format!("lattice-e2e-window-{}.png", std::process::id()));
         let captured = std::process::Command::new("screencapture")
             .args(["-x", "-o", &format!("-l{number}")])
             .arg(&out)

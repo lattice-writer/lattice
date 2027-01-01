@@ -71,6 +71,19 @@ impl Run {
             );
             return Ok(());
         }
+        // `sync_scroll` runs earlier and installs the helper in this same run,
+        // and these first steps are about a Mac that has none.
+        cx.update(crate::typst::remove);
+        let removed = self
+            .wait_for(cx, Duration::from_secs(10), |_, cx| {
+                crate::typst::binary(cx).is_none()
+                    && crate::typst::store_dir(cx).is_some_and(|store| !store.exists())
+            })
+            .await;
+        anyhow::ensure!(
+            removed,
+            "Typst support from an earlier module is still installed"
+        );
         let question = |cx: &mut AsyncApp| {
             cx.update(|cx| {
                 crate::confirm::install(cx)

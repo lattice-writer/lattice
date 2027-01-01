@@ -160,6 +160,11 @@ impl Run {
         if let Some(dialog) = &dialog {
             dialog.update(cx, |dialog, cx| dialog.insert(cx));
         }
+        // It goes in once the dialog's exit has played.
+        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
+            shell.read(cx).inserts.figure.is_none()
+        })
+        .await;
         self.flushed(cx).await;
         let inserted = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let figure_at = inserted.find("\\begin{figure}");

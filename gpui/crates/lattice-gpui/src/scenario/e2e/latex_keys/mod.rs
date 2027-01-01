@@ -34,8 +34,16 @@ impl Run {
         let original = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         let word = "paragraph";
         let at = original.find(word).context("the chapter's first line")?;
+        let auto_build = cx.update(|cx| crate::settings::get(cx).auto_build_mode);
         for (key, command) in [('b', "textbf"), ('i', "emph")] {
             if key == 'b' {
+                // A pause in writing builds by itself, and one that falls due
+                // during the press would read as ⌘B's.
+                cx.update(|cx| {
+                    crate::settings::update(cx, |settings| {
+                        settings.auto_build_mode = lattice_settings::AutoBuildMode::Manual
+                    })
+                });
                 // A build an earlier module started (the palette's last
                 // check types into main.tex, and the pause in typing
                 // builds) must end first, or it reads as one ⌘B started.
@@ -64,6 +72,9 @@ impl Run {
                     (was_building || !building) && after == builds,
                     json!({ "was_building": was_building, "building": building, "builds_before": builds, "builds_after": after }),
                 );
+                cx.update(|cx| {
+                    crate::settings::update(cx, |settings| settings.auto_build_mode = auto_build)
+                });
             }
             self.press(cx, key, true).await?;
             self.flushed(cx).await;

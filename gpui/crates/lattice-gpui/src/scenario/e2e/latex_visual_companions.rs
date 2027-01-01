@@ -169,7 +169,7 @@ impl Run {
         self.evaluate(cx, island, RELAY).await;
         let after = self.latex_visual_pixels(cx, island, &line).await;
         let (moved, error) = match (&before, &after) {
-            (Ok(before), Ok(after)) => (
+            (Ok(Some(before)), Ok(Some(after))) => (
                 // A channel apart by more than antialiasing would put it.
                 Some(
                     before
@@ -181,38 +181,40 @@ impl Run {
                 None,
             ),
             (Err(error), _) | (_, Err(error)) => (None, Some(error.to_string())),
+            _ => (None, None),
         };
+        let captured = !matches!((&before, &after), (Ok(None), _) | (_, Ok(None)));
         steps.check(
             "when a note opens a bold run's braces before inline maths in the Visual view, the maths is painted where the line now puts it, not where it was",
-            line["braces"] == 2 && moved.is_some_and(|moved| moved < 20),
-            json!({ "line": line, "pixels_that_moved": moved, "error": error }),
+            line["braces"] == 2 && error.is_none() && moved.is_none_or(|moved| moved < 20),
+            json!({
+                "line": line,
+                "pixels_that_moved": moved.map_or_else(
+                    || json!(if captured { "not compared" } else { "skipped: the screen could not be captured" }),
+                    Value::from,
+                ),
+                "error": error,
+            }),
         );
         Ok(())
     }
 
     /// The pixels of `rect` (the page's CSS pixels) as the screen composes
-    /// the window: an offscreen capture leaves webviews out.
+    /// the window: an offscreen capture leaves webviews out. `None` where the
+    /// screen cannot be captured.
     async fn latex_visual_pixels(
         &self,
         cx: &mut AsyncApp,
         island: &Entity<Island>,
         rect: &Value,
-    ) -> Result<image::RgbaImage> {
+    ) -> Result<Option<image::RgbaImage>> {
         native::order_front(self.native(cx)?);
         // Time for the page to paint and the window server to take the frame.
         self.real_time(cx, Duration::from_millis(800), "page paint before capture")
             .await;
-        self.flushed(cx).await;
-        let number = native::window_number(self.native(cx)?);
-        let path =
-            std::env::temp_dir().join(format!("lattice-e2e-line-{}.png", std::process::id()));
-        let status = std::process::Command::new("screencapture")
-            .args(["-x", "-o", &format!("-l{number}")])
-            .arg(&path)
-            .status()?;
-        anyhow::ensure!(status.success(), "screencapture failed ({status})");
-        let window = image::open(&path)?.to_rgba8();
-        std::fs::remove_file(&path).ok();
+        let Some(window) = self.window_capture(cx).await? else {
+            return Ok(None);
+        };
         let width = self.with_window(cx, |_, window, _| window.viewport_size().width)?;
         let scale = f64::from(window.width()) / f64::from(f32::from(width));
         let origin = cx
@@ -221,13 +223,15 @@ impl Run {
             .origin;
         let pixels = |value: f64| (value * scale).round() as u32;
         let number = |key: &str| rect[key].as_f64().context("no line with inline maths");
-        Ok(image::imageops::crop_imm(
-            &window,
-            pixels(f64::from(f32::from(origin.x)) + number("x")?),
-            pixels(f64::from(f32::from(origin.y)) + number("y")?),
-            pixels(number("width")?),
-            pixels(number("height")?),
-        )
-        .to_image())
+        Ok(Some(
+            image::imageops::crop_imm(
+                &window,
+                pixels(f64::from(f32::from(origin.x)) + number("x")?),
+                pixels(f64::from(f32::from(origin.y)) + number("y")?),
+                pixels(number("width")?),
+                pixels(number("height")?),
+            )
+            .to_image(),
+        ))
     }
 }
