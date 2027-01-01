@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bibTextToPlain } from "./bib-document";
+import { spelling } from "./title-letters";
 import { titleSearchKey, titleSymbols } from "./title-symbols";
 
 // `title_math/symbols/tests.rs` generates the same titles and pins the same hash.
@@ -46,6 +47,26 @@ describe("title symbols", () => {
       ["{{\\ensuremath{\\phi}}} {{\\ensuremath{\\ominus}}}", "{{ϕ}} {{⊖}}"],
     ]) expect(titleSymbols(written!), written).toBe(shown);
     for (const query of ["pi0", "π0", "π₀"]) expect(titleSearchKey("π₀: a model")).toContain(titleSearchKey(query));
+  });
+
+  it("reads a typed math letter back, in a formula or out, with the table Rust spells them by", () => {
+    for (const [written, shown] of [
+      ["{{\\ensuremath{\\mathnormal{\\pi}}}}0.5", "{{𝜋}}0.5"],
+      ["{{\\ensuremath{\\providecommand\\boldsymbol{\\mathbf}\\boldsymbol{A}}}}", "{{𝑨}}"],
+      ["{$x_{\\ensuremath{\\mathcal{H}}}$}", "{xℋ}"],
+      ["$\\mathcal{H}$ and \\ensuremath{\\mathbf{AB}}", "H and AB"],
+    ]) expect(titleSymbols(written!), written).toBe(shown);
+    let hash = 0x811c9dc5;
+    let checked = 0;
+    for (const [from, to] of [[0x2100, 0x214f], [0x1d400, 0x1d7ff]] as const) {
+      for (let at = from; at <= to; at += 1) {
+        const written = spelling(String.fromCodePoint(at));
+        if (!written) continue;
+        for (const byte of new TextEncoder().encode(`${String.fromCodePoint(at)}${written}\u0000`)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+        checked += 1;
+      }
+    }
+    expect([checked, hash]).toEqual([1021, 3_060_654_017]);
   });
 
   it("keeps a price's dollar and spells a formula in a BibTeX value", () => {

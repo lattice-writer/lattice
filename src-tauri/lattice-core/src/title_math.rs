@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
+mod letters;
 mod symbols;
 pub use symbols::{title_search_key, title_symbols};
 
@@ -201,6 +202,8 @@ fn command_for(symbol: char) -> Option<&'static str> {
         'ℵ' => "aleph",
         '℘' => "wp",
         '✓' => "checkmark",
+        'ℜ' => "Re",
+        'ℑ' => "Im",
         _ => return None,
     })
 }
@@ -248,13 +251,16 @@ fn spelled(math: &str) -> String {
             }
             out.push(*mark);
             out.push_str(&format!("{{{run}}}"));
+        } else if let Some(letter) = letters::spelling(symbol) {
+            // Braced, so that it can be a script's argument.
+            out.push_str(&format!("{{\\ensuremath{{{letter}}}}}"));
         } else if let Some(name) = command_for(symbol) {
             command(name, &mut out);
             named = true;
         } else if symbol == '°' {
             out.push_str(if out.ends_with('^') { "\\circ" } else { "^\\circ" });
             named = true;
-        } else if matches!(symbol, 'ℝ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℂ') {
+        } else if BLACKBOARD.contains(symbol) {
             out.push_str(&format!("\\mathbb{{{}}}", symbol.nfkd().collect::<String>()));
         } else if matches!(symbol, '−' | '–') {
             out.push('-');
@@ -263,8 +269,8 @@ fn spelled(math: &str) -> String {
         } else if symbol.is_ascii() {
             out.push(symbol);
         } else {
-            // Styled letters (𝜼) are their plain letter; an accented one is
-            // text inside the formula.
+            // A compatibility form (ﬁ) is its plain letter; an accented one
+            // is text inside the formula.
             let plain: String = symbol.nfkc().collect();
             match plain.chars().next() {
                 Some(c) if c != symbol && c.is_ascii() => out.push_str(&plain),
@@ -278,6 +284,9 @@ fn spelled(math: &str) -> String {
     }
     out
 }
+
+/// The letters written as a plain `\mathbb`.
+const BLACKBOARD: &str = "ℂℍℕℙℚℝℤ";
 
 /// Math commands LaTeX has with no package loaded.
 const KERNEL: &str = "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota \
@@ -328,6 +337,33 @@ const STAND_INS: &[(&str, &str)] = &[
     ("triangleq", "="),
     ("bigstar", "\\star"),
     ("coloneqq", "{:=}"),
+    // The alphabets and letters `letters` spells.
+    ("mathscript", "\\mathit"),
+    ("mathbfscr", "\\mathbf"),
+    ("mathbffrak", "\\mathbf"),
+    ("mathsfbf", "\\mathbf"),
+    ("mathsfit", "\\mathsf"),
+    ("mathbfsfit", "\\mathbf"),
+    ("mathbbit", "\\mathbf"),
+    ("mathblackboard", "\\mathbf"),
+    ("Alpha", "\\mathrm{A}"),
+    ("Beta", "\\mathrm{B}"),
+    ("Epsilon", "\\mathrm{E}"),
+    ("Zeta", "\\mathrm{Z}"),
+    ("Eta", "\\mathrm{H}"),
+    ("Iota", "\\mathrm{I}"),
+    ("Kappa", "\\mathrm{K}"),
+    ("Mu", "\\mathrm{M}"),
+    ("Nu", "\\mathrm{N}"),
+    ("Omicron", "\\mathrm{O}"),
+    ("omicron", "o"),
+    ("Rho", "\\mathrm{P}"),
+    ("Tau", "\\mathrm{T}"),
+    ("Chi", "\\mathrm{X}"),
+    ("varkappa", "\\kappa"),
+    ("varTheta", "\\Theta"),
+    ("Digamma", "\\mathrm{F}"),
+    ("digamma", "f"),
 ];
 
 /// Commands that read or write files or redefine TeX. A title comes from the
@@ -360,7 +396,14 @@ fn formula(math: &str) -> Option<String> {
     if depth != 0 {
         return None;
     }
-    let own = STAND_IN.replace_all(&math, "");
+    let stand_ins = stand_ins(&math)?;
+    Some(format!("${stand_ins}{math}$"))
+}
+
+/// The definitions a spelled formula needs before it, or `None` when it holds
+/// a command a title may not run.
+fn stand_ins(math: &str) -> Option<String> {
+    let own = STAND_IN.replace_all(math, "");
     let mut stand_ins = String::new();
     for found in COMMAND.captures_iter(&own) {
         let name = &found[1];
@@ -383,7 +426,7 @@ fn formula(math: &str) -> Option<String> {
             stand_ins.push_str(&provided);
         }
     }
-    Some(format!("${stand_ins}{math}$"))
+    Some(stand_ins)
 }
 
 /// The symbols above that pdfLaTeX also prints as they are typed in text.
@@ -392,13 +435,20 @@ const TEXT_SYMBOLS: &str = "×·±→←†‖⟨⟩…¹²³";
 /// `symbol` as text holds it when pdfLaTeX has no text character for it. Two
 /// braces, since a style recases the letters a single one holds.
 fn in_text(symbol: char) -> Option<String> {
-    let has_math_spelling = command_for(symbol).is_some()
-        || [SUPERSCRIPTS, SUBSCRIPTS, "ℝℕℤℚℂ−′"].iter().any(|set| set.contains(symbol));
-    if !has_math_spelling || TEXT_SYMBOLS.contains(symbol) {
-        return None;
-    }
-    let written = formula(&symbol.to_string())?;
-    Some(format!("{{{{\\ensuremath{{{}}}}}}}", written.trim_matches('$')))
+    let math = match letters::spelling(symbol) {
+        Some(letter) => letter,
+        None => {
+            let has_math_spelling = command_for(symbol).is_some()
+                || [SUPERSCRIPTS, SUBSCRIPTS, BLACKBOARD, "−′"]
+                    .iter()
+                    .any(|set| set.contains(symbol));
+            if !has_math_spelling || TEXT_SYMBOLS.contains(symbol) {
+                return None;
+            }
+            spelled(&symbol.to_string())
+        }
+    };
+    Some(format!("{{{{\\ensuremath{{{}{math}}}}}}}", stand_ins(&math)?))
 }
 
 /// `text` with those symbols rewritten. One after a backslash names a command,
@@ -518,7 +568,9 @@ fn stops_pdflatex(title: &str) -> bool {
             && (command_for(c).is_some()
                 || SUPERSCRIPTS.contains(c)
                 || SUBSCRIPTS.contains(c)
-                || matches!(c, '−' | '′' | 'ℝ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℂ' | '𝐀'..='𝟿'))
+                || BLACKBOARD.contains(c)
+                || matches!(c, '−' | '′')
+                || letters::spelling(c).is_some())
     };
     parts(title).iter().any(|part| match part {
         Part::Math(math, _) => math.contains(undefined),
@@ -573,6 +625,7 @@ pub(crate) fn without_stand_ins(value: &str) -> std::borrow::Cow<'_, str> {
     // What `in_text` writes, stand-ins removed, under the symbol it stands for.
     static SYMBOLS: LazyLock<HashMap<String, char>> = LazyLock::new(|| {
         ('\u{80}'..='\u{2fff}')
+            .chain('\u{1d400}'..='\u{1d7ff}')
             .filter_map(|symbol| {
                 Some((STAND_IN.replace_all(&in_text(symbol)?, "").into_owned(), symbol))
             })
@@ -591,8 +644,17 @@ pub(crate) fn without_stand_ins(value: &str) -> std::borrow::Cow<'_, str> {
 /// A title as two spellings of it compare: formulas spelled the same way, no
 /// stand-ins or braces, and a Greek letter under its name.
 pub(crate) fn comparable_title(value: &str) -> String {
+    // A math alphabet's letter, typed or spelled, compares as its plain one.
+    let value: String = without_stand_ins(value).as_ref().into();
+    let value: String = letters::restored(&value)
+        .chars()
+        .map(|c| match letters::spelling(c) {
+            Some(_) => c.nfkc().collect(),
+            None => c.to_string(),
+        })
+        .collect();
     let mut spelled_out = String::new();
-    for part in parts(value) {
+    for part in parts(&value) {
         match part {
             Part::Text(text) => spelled_out.push_str(text),
             Part::Math(math, _) => spelled_out.push_str(&format!("${}$", spelled(math))),

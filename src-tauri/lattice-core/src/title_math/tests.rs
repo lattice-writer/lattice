@@ -3,6 +3,7 @@ use crate::citation_audit::entry_fields;
 use crate::project::parse_bibliography;
 use crate::web_metadata::bib_text;
 use std::sync::LazyLock;
+use unicode_normalization::UnicodeNormalization;
 
 static LETTERED: LazyLock<Regex> = LazyLock::new(|| Regex::new("η([A-Za-z])").unwrap());
 static ESCAPE_ANY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\([\\$%&#_{}])").unwrap());
@@ -272,4 +273,39 @@ fn every_short_escaped_title_is_repaired_to_what_adding_it_writes() {
         }
     }
     assert!(repaired > 1_000, "{repaired}");
+}
+
+/// The letters of the math alphabets: the block Unicode gave them, whose empty
+/// code points decompose to themselves, and those it had encoded before.
+fn math_letters() -> impl Iterator<Item = char> {
+    ('\u{1d400}'..='\u{1d7ff}')
+        // U+1D6A6 is Unicode 18's; no browser folds it yet.
+        .filter(|&c| c != '\u{1d6a6}' && c.nfkc().next() != Some(c))
+        .chain("ℂℍℕℙℚℝℤℎℬℰℱℊℋℐℒℳℯℛℴℭℌℨℑℜℼℽℾℿ⅀ⅅⅆⅇⅈⅉ".chars())
+}
+
+/// A math alphabet's letter stops pdfLaTeX as typed, in text or in a formula.
+#[test]
+fn a_math_alphabet_letter_is_written_for_pdflatex_and_reads_back() {
+    let mut checked = 0;
+    for letter in math_letters() {
+        for title in [format!("A {letter}b"), format!("${letter}_0$")] {
+            let written = bib_title(&title);
+            assert!(written.is_ascii(), "{title} was written {written}");
+            assert_eq!(portable_title(&written), written, "{title}");
+            let (fault, repaired) = repaired_title(&title).expect(&title);
+            assert_eq!(fault, TitleFault::Error, "{title}");
+            assert_eq!(repaired, portable_title(&title), "{title}");
+            assert_eq!(repaired_title(&repaired), None, "{title}");
+            let shown = title_symbols(&written).replace(['{', '}'], "");
+            let expected = title_symbols(&title).replace(['{', '}'], "");
+            assert_eq!(shown, expected, "{title} was written {written}");
+            assert_eq!(comparable_title(&written), comparable_title(&title), "{title}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 1030);
+    // A record or a lookup spelling the plain letter is the same title.
+    assert_eq!(comparable_title(&bib_title("𝜋0.5 $𝐀$")), comparable_title("π0.5 $A$"));
+    assert_eq!(key_title(&bib_title("𝜋0.5: Flow")), "𝜋0.5: Flow");
 }

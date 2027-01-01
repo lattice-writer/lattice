@@ -3,7 +3,7 @@
 //! `src/papers/title-symbols.ts` is the same conversion for the web views, and
 //! the two tests hold them to one hash over the same generated titles.
 
-use super::{parts, Part};
+use super::{letters, parts, Part};
 use unicode_normalization::UnicodeNormalization;
 
 /// `title` with every formula (`$…$`, `\(…\)`, `\ensuremath{…}`, and the
@@ -111,12 +111,15 @@ fn bracketed_formulas(text: &str) -> String {
         }
         if let Some(inside) = rest.strip_prefix("\\ensuremath{") {
             if let Some(close) = closing_brace(inside) {
-                // `bib_title` writes a typed ϵ or ϕ this way, and it reads
-                // back as typed, not as the ε or φ a formula shows.
+                // `bib_title` writes a typed ϵ, ϕ or 𝐀 this way, and it reads
+                // back as typed, not as the ε, φ or A a formula shows.
                 match &inside[..close] {
                     "\\epsilon" => out.push('ϵ'),
                     "\\phi" => out.push('ϕ'),
-                    math => out.push_str(&render(math)),
+                    math => match letters::typed(math) {
+                        Some(letter) => out.push(letter),
+                        None => out.push_str(&render(math)),
+                    },
                 }
                 rest = &inside[close + 1..];
                 continue;
@@ -351,6 +354,16 @@ impl Reader {
         while let (Some(command), Some(symbol)) = (symbols.next(), symbols.next()) {
             if command == name {
                 return symbol.into();
+            }
+        }
+        // The same spelling inside a formula.
+        if name == "ensuremath" && self.peek(0) == Some('{') {
+            let inside: String = self.chars[self.at + 1..].iter().collect();
+            if let Some(close) = closing_brace(&inside) {
+                if let Some(letter) = letters::typed(&inside[..close]) {
+                    self.at += inside[..close].chars().count() + 2;
+                    return letter.into();
+                }
             }
         }
         let is = |list: &str| list.split_whitespace().any(|known| known == name);

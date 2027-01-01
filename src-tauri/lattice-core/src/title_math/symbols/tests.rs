@@ -96,3 +96,16 @@ fn converts_once_touches_only_formulas_and_matches_typescript() {
     }
     assert_eq!((checked, hash), (244_205, 1_598_969_702));
 }
+
+#[test]
+fn the_math_letter_table_matches_typescript() {
+    let (mut hash, mut checked) = (0x811c_9dc5u32, 0);
+    for symbol in ('\u{2100}'..='\u{214f}').chain('\u{1d400}'..='\u{1d7ff}') {
+        let Some(written) = super::super::letters::spelling(symbol) else { continue };
+        for byte in format!("{symbol}{written}\0").bytes() {
+            hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+        }
+        checked += 1;
+    }
+    assert_eq!((checked, hash), (1021, 3_060_654_017));
+}

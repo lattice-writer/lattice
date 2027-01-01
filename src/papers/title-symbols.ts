@@ -3,6 +3,8 @@
 // `src-tauri/lattice-core/src/title_math/symbols.rs` is the same conversion, and
 // the two tests hold them to one hash over the same generated titles.
 
+import { typedLetter } from "./title-letters";
+
 /* eslint-disable lingui/no-unlocalized-strings -- LaTeX command and character tables, not interface text */
 
 const pairs = (list: string) => {
@@ -152,6 +154,16 @@ class Reader {
     }
     const name = this.chars.slice(from, this.at).join("");
     if (this.peek() === "*" && name === "operatorname") this.at += 1;
+    // The spelling of a typed math letter, inside a formula.
+    if (name === "ensuremath" && this.peek() === "{") {
+      const inside = this.chars.slice(this.at + 1).join("");
+      const close = closingBrace(inside);
+      const letter = close >= 0 ? typedLetter(inside.slice(0, close)) : undefined;
+      if (letter !== undefined) {
+        this.at += length(inside.slice(0, close)) + 2;
+        return letter;
+      }
+    }
     const symbol = SYMBOLS.get(name);
     if (symbol !== undefined) return symbol;
     const accent = ACCENTS.get(name);
@@ -261,10 +273,10 @@ function bracketedFormulas(text: string): string {
       const inside = rest.slice("\\ensuremath{".length);
       const close = closingBrace(inside);
       if (close >= 0) {
-        // `bib_title` writes a typed ϵ or ϕ this way, and it reads back as
-        // typed, not as the ε or φ a formula shows.
+        // `bib_title` writes a typed ϵ, ϕ or 𝐀 this way, and it reads back as
+        // typed, not as the ε, φ or A a formula shows.
         const math = inside.slice(0, close);
-        out += math === "\\epsilon" ? "ϵ" : math === "\\phi" ? "ϕ" : render(math);
+        out += math === "\\epsilon" ? "ϵ" : math === "\\phi" ? "ϕ" : (typedLetter(math) ?? render(math));
         rest = inside.slice(close + 1);
         continue;
       }
