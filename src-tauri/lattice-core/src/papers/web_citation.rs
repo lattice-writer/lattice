@@ -426,13 +426,10 @@ enum Match {
 /// The key of the entry that already cites the document of `record`.
 fn cited_entry(root: &Path, before: &str, record: &str) -> Option<(String, Match)> {
     let record = project::parse_bibliography(record).into_iter().next()?;
-    let mut entries = project::parse_bibliography(before);
-    // An entry whose url the citation format dropped still names it here.
-    super::sources::restore(root, &mut entries);
+    let mut entries = linked_entries(root, before);
     link_from_saved_text(root, &record, &mut entries);
-    let same_url = |item: &&CitationInfo| {
-        record.url.as_deref().zip(item.url.as_deref()).is_some_and(|(a, b)| same_citation_url(a, b))
-    };
+    let same_url =
+        |item: &&CitationInfo| record.url.as_deref().is_some_and(|url| is_at_address(item, url));
     let found = |item: &CitationInfo, how| Some((item.key.clone(), how));
     if let Some(item) = entries.iter().find(same_url) {
         return found(item, Match::Address);
@@ -442,6 +439,26 @@ fn cited_entry(root: &Path, before: &str, record: &str) -> Option<(String, Match
     }
     let unlinked = entries.iter().find(|item| left_without_a_link(item, &record, before))?;
     found(unlinked, Match::Address)
+}
+
+/// The entries of `before`, each with the link it is known by.
+fn linked_entries(root: &Path, before: &str) -> Vec<CitationInfo> {
+    let mut entries = project::parse_bibliography(before);
+    // An entry whose url the citation format dropped still names it here.
+    super::sources::restore(root, &mut entries);
+    entries
+}
+
+fn is_at_address(entry: &CitationInfo, url: &str) -> bool {
+    entry.url.as_deref().is_some_and(|held| same_citation_url(held, url))
+}
+
+/// The key of the one entry at `url` that has no DOI or arXiv number to say
+/// which work it is. An address several entries share names none of them.
+pub(super) fn unidentified_at_address(root: &Path, before: &str, url: &str) -> Option<String> {
+    let mut at = linked_entries(root, before).into_iter().filter(|entry| is_at_address(entry, url));
+    let entry = at.next().filter(|_| at.next().is_none())?;
+    (entry.doi.is_none() && entry.arxiv_id.is_none()).then_some(entry.key)
 }
 
 /// `before` with the empty fields of its entry `key` filled from `record`. An

@@ -32,7 +32,7 @@ use super::sources::Source;
 use super::web_bundle::{Had, Web};
 use super::web_citation::{
     alphaxiv_bibtex, complete_by_address, merge_supplied_bibtex, resolve_web_citation,
-    PageCitation, WebCitation,
+    unidentified_at_address, PageCitation, WebCitation,
 };
 use super::web_update::add_web_page;
 use crate::papers::ImportResult;
@@ -285,9 +285,10 @@ fn import(
     // fetched (no HTML rendering, network trouble) is still a full citation,
     // and failing the import after bibcite already resolved the entry threw
     // the user's citation away over a download problem.
-    let merged =
-        commit_merged(root, &bibliography, history, &|before| resolution.merge(root, before))
-            .inspect_err(|_| *held = held::refused(&bibliography_path, resolution.bibtex()))?;
+    let merged = commit_merged(root, &bibliography, history, &|before| {
+        resolution.merge(root, before, query)
+    })
+    .inspect_err(|_| *held = held::refused(&bibliography_path, resolution.bibtex()))?;
     let citation_key = merged.key;
     let citation_output = resolution.report(&citation_key, merged.existed);
     // Whether the work was already cited, asked of the bibliography rather
@@ -455,14 +456,25 @@ enum Resolved {
 
 impl Resolved {
     /// The merged bibliography, the entry's key, and whether it already existed.
-    fn merge(&self, root: &Path, before: &str) -> Result<MergedText, String> {
+    /// `query` is what the writer asked to add.
+    fn merge(&self, root: &Path, before: &str, query: &str) -> Result<MergedText, String> {
         match self {
             Self::Supplied(reading) => merge_supplied_bibtex(root, before, &reading.bibtex),
             // A value found later for a page already cited completes its entry.
-            Self::Entry { raw, key, .. } => self
-                .page_sources()
-                .and_then(|_| complete_by_address(root, before, raw))
-                .map_or_else(|| merge_resolved_citation(before, raw, key), Ok),
+            Self::Entry { raw, key, .. } => {
+                let completed =
+                    self.page_sources().and_then(|_| complete_by_address(root, before, raw));
+                if let Some(completed) = completed {
+                    return Ok(completed);
+                }
+                let merged = merge_resolved_citation(before, raw, key)?;
+                // A publisher's link shares no identifier with the record of
+                // the DOI it names, so ask for the link before adding.
+                let held = (!merged.2 && self.page_sources().is_none() && is_web_url(query))
+                    .then(|| unidentified_at_address(root, before, query))
+                    .flatten();
+                Ok(held.map_or(merged, |key| (before.to_string(), key, true)))
+            }
         }
     }
 
