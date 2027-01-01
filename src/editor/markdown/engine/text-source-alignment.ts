@@ -139,23 +139,29 @@ export function escapedOffsets(text: string, source: string): number[] | null {
  * which loses no match as long as whatever was passed over to reach a later one
  * could be skipped too. Walked by hand: a pattern built from a whole text run
  * is too large to compile past about 30,000 characters.
+ *
+ * Only a `skippable` character is ever passed over, so a match reads the same
+ * as `text` with all of those left out of both. One pass (Knuth-Morris-Pratt)
+ * finds the places that do, and only they are walked: walking from every place
+ * takes time in the square of a long run.
  */
 function spacedOffsets(
   text: string,
   source: string,
   cursor: number,
+  skippable: RegExp,
   spells: (char: string, at: number) => boolean,
   skips: (index: number, at: number) => boolean,
 ): number[] | null {
   const chars = Array.from(text);
-  next: for (let start = cursor; start < source.length; start += 1) {
-    if (!spells(chars[0]!, start)) continue;
+  const walk = (start: number): number[] | null => {
+    if (!spells(chars[0]!, start)) return null;
     const offsets: number[] = [];
     let at = start;
     let index = 0;
     for (const char of chars) {
       while (!spells(char, at)) {
-        if (!skips(index, at)) continue next;
+        if (!skips(index, at)) return null;
         at += 1;
       }
       for (let unit = 0; unit < char.length; unit += 1) offsets.push(at + unit);
@@ -165,6 +171,41 @@ function spacedOffsets(
     while (skips(index, at)) at += 1;
     offsets.push(at);
     return offsets;
+  };
+  const kept = text.split("").filter((unit) => !skippable.test(unit));
+  if (!kept.length) {
+    for (let start = cursor; start < source.length; start += 1) {
+      const offsets = walk(start);
+      if (offsets) return offsets;
+    }
+    return null;
+  }
+  /** For each prefix of `kept`, the length of its longest end that also starts it. */
+  const fallback = [0];
+  for (let index = 1, length = 0; index < kept.length; index += 1) {
+    while (length && kept[index] !== kept[length]) length = fallback[length - 1]!;
+    if (kept[index] === kept[length]) length += 1;
+    fallback.push(length);
+  }
+  /** Where each unit kept from `source` stands. */
+  const places: number[] = [];
+  let matched = 0;
+  for (let at = cursor; at < source.length; at += 1) {
+    const unit = source[at]!;
+    if (skippable.test(unit)) continue;
+    places.push(at);
+    while (matched && unit !== kept[matched]) matched = fallback[matched - 1]!;
+    if (unit === kept[matched]) matched += 1;
+    if (matched < kept.length) continue;
+    const first = places[places.length - kept.length]!;
+    // Text that opens with a skippable character may start ahead of the first kept one.
+    let start = first;
+    if (skippable.test(text[0]!)) while (start > cursor && skippable.test(source[start - 1]!)) start -= 1;
+    for (; start <= first; start += 1) {
+      const offsets = walk(start);
+      if (offsets) return offsets;
+    }
+    matched = fallback[matched - 1]!;
   }
   return null;
 }
@@ -181,6 +222,7 @@ export function wrappedOffsets(text: string, source: string, cursor: number): nu
     text,
     source,
     cursor,
+    SPACE,
     (char, at) => (char === " " ? SPACE.test(source[at] ?? "") : source.startsWith(char, at)),
     (index, at) => text[index - 1] === " " && SPACE.test(source[at] ?? ""),
   );
@@ -200,6 +242,7 @@ export function delimitedOffsets(text: string, source: string, cursor: number): 
     text,
     source,
     cursor,
+    DELIMITER,
     (char, at) => source.startsWith(char, at),
     // Delimiters after the text belong to what follows it.
     (index, at) => index < text.length && DELIMITER.test(source[at] ?? ""),
