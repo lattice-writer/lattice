@@ -378,7 +378,7 @@ impl Run {
     fn caret_at(&self, cx: &mut AsyncApp, editor: &Entity<EditorPanel>, at: usize) -> Result<()> {
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
-                editor.replace_range(at, at, "", at, window, cx)
+                editor.replace_range(at, at, "", at, window, cx);
             })
         })
     }
@@ -387,7 +387,7 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
                 let len = editor.text_and_caret(cx).0.len();
-                editor.replace_range(0, len, text, 0, window, cx)
+                editor.replace_range(0, len, text, 0, window, cx);
             })
         })
     }

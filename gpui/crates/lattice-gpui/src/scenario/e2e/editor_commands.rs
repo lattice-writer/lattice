@@ -46,7 +46,7 @@ impl Run {
             run.with_window(cx, move |_, window, cx| {
                 panel.update(cx, |panel, cx| {
                     let len = panel.text_and_caret(cx).0.len();
-                    panel.replace_range(0, len, &text, 0, window, cx)
+                    panel.replace_range(0, len, &text, 0, window, cx);
                 })
             })
         };
