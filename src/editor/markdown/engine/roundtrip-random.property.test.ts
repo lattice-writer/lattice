@@ -249,6 +249,11 @@ describe("cases the random documents found", () => {
     expect(semanticKey(open(saved).doc.children), JSON.stringify(saved)).toBe(semanticKey(edited.children));
   });
 
+  // The writer spells a highlighted space at an edge this way.
+  it.each(["==&#x20;==\n", "==&#x20;a==\n"])("reads a highlight where a referenced space touches the delimiter: %j", (file) => {
+    expect(formatted(open(file).doc.child(0))).toEqual(Array.from(file.trim().slice(2, -2).replace("&#x20;", " "), (character) => `${character} highlight`));
+  });
+
   /** `file` with `z` typed after the first `after` in the text the editor shows. */
   function typedAfter(file: string, after: string): string {
     const { doc, baseline } = open(file);
