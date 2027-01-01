@@ -371,6 +371,7 @@ impl AddPapers {
             return;
         };
         let (path, key, before) = (entry.path.clone(), entry.key.clone(), entry.current.clone());
+        let (entry_after, page) = (after.clone(), entry.page.clone());
         let written = root.join(&path);
         let touches = move |file: &Path| same_file(&written, file);
         let Some(permit) = permit_or_say(&root, touches, cx) else {
@@ -380,7 +381,6 @@ impl AddPapers {
             entry.busy = true;
             entry.error = None;
         }
-        let (entry_after, page) = (after.clone(), entry.page.clone());
         let job = cx.background_spawn(async move {
             disk::choose_citation_values(&permit, &root, &path, &key, &before, &after).map_err(
                 |error| {
