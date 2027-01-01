@@ -43,6 +43,7 @@ describe("title symbols", () => {
       ["Learning on {$\\providecommand\\mathbb{\\mathbf}\\mathbb{R}^n$}", "Learning on {ℝⁿ}"],
       ["Matching for $5.82", "Matching for $5.82"],
       ["\\$100-\\$200 Robots", "\\$100-\\$200 Robots"],
+      ["{{\\ensuremath{\\phi}}} {{\\ensuremath{\\ominus}}}", "{{ϕ}} {{⊖}}"],
     ]) expect(titleSymbols(written!), written).toBe(shown);
     for (const query of ["pi0", "π0", "π₀"]) expect(titleSearchKey("π₀: a model")).toContain(titleSearchKey(query));
   });

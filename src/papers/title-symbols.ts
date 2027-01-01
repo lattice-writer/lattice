@@ -12,7 +12,7 @@ const pairs = (list: string) => {
 const words = (list: string) => new Set(list.split(" "));
 
 const GREEK_NAMES = pairs("α alpha β beta γ gamma δ delta ε epsilon ϵ epsilon ζ zeta η eta θ theta ϑ theta ι iota κ kappa λ lambda μ mu ν nu ξ xi π pi ϖ pi ρ rho ϱ rho σ sigma ς sigma τ tau υ upsilon φ phi ϕ phi χ chi ψ psi ω omega Γ Gamma Δ Delta Θ Theta Λ Lambda Ξ Xi Π Pi Σ Sigma Υ Upsilon Φ Phi Ψ Psi Ω Omega");
-const SYMBOLS = pairs("alpha α beta β gamma γ delta δ epsilon ε varepsilon ε zeta ζ eta η theta θ vartheta ϑ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π varpi ϖ rho ρ varrho ϱ sigma σ varsigma ς tau τ upsilon υ phi φ varphi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Upsilon Υ Phi Φ Psi Ψ Omega Ω ell ℓ infty ∞ times × pm ± mp ∓ le ≤ leq ≤ leqslant ≤ ge ≥ geq ≥ geqslant ≥ ne ≠ neq ≠ to → rightarrow → longrightarrow ⟶ gets ← leftarrow ← Rightarrow ⇒ Leftrightarrow ⇔ leftrightarrow ↔ mapsto ↦ uparrow ↑ downarrow ↓ cdot ⋅ circ ∘ star ⋆ ast ∗ bullet ∙ div ÷ in ∈ notin ∉ subset ⊂ subseteq ⊆ supset ⊃ supseteq ⊇ cup ∪ cap ∩ setminus ∖ emptyset ∅ varnothing ∅ nabla ∇ partial ∂ approx ≈ sim ∼ simeq ≃ cong ≅ equiv ≡ propto ∝ ll ≪ gg ≫ lesssim ≲ gtrsim ≳ preceq ⪯ succeq ⪰ prec ≺ succ ≻ mid ∣ perp ⟂ parallel ∥ models ⊧ dots … ldots … cdots ⋯ prime ′ dagger † ddagger ‡ otimes ⊗ oplus ⊕ odot ⊙ langle ⟨ rangle ⟩ lVert ∥ rVert ∥ Vert ∥ vert | lbrace { rbrace } lceil ⌈ rceil ⌉ lfloor ⌊ rfloor ⌋ sum ∑ prod ∏ int ∫ forall ∀ exists ∃ wedge ∧ land ∧ vee ∨ lor ∨ neg ¬ lnot ¬ top ⊤ bot ⊥ hbar ℏ aleph ℵ Re ℜ Im ℑ triangle △ square □ blacksquare ■ checkmark ✓ sharp ♯ flat ♭ surd √ degree °");
+const SYMBOLS = pairs("alpha α beta β gamma γ delta δ epsilon ε varepsilon ε zeta ζ eta η theta θ vartheta ϑ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π varpi ϖ rho ρ varrho ϱ sigma σ varsigma ς tau τ upsilon υ phi φ varphi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Upsilon Υ Phi Φ Psi Ψ Omega Ω ell ℓ infty ∞ times × pm ± mp ∓ le ≤ leq ≤ leqslant ⩽ ge ≥ geq ≥ geqslant ⩾ ne ≠ neq ≠ to → rightarrow → longrightarrow ⟶ gets ← leftarrow ← Rightarrow ⇒ Leftrightarrow ⇔ leftrightarrow ↔ mapsto ↦ uparrow ↑ downarrow ↓ cdot ⋅ circ ∘ star ⋆ ast ∗ bullet ∙ div ÷ in ∈ notin ∉ subset ⊂ subseteq ⊆ supset ⊃ supseteq ⊇ cup ∪ cap ∩ setminus ∖ emptyset ∅ varnothing ∅ nabla ∇ partial ∂ approx ≈ sim ∼ simeq ≃ cong ≅ equiv ≡ propto ∝ ll ≪ gg ≫ lesssim ≲ gtrsim ≳ preceq ⪯ succeq ⪰ prec ≺ succ ≻ mid ∣ perp ⟂ parallel ∥ models ⊧ dots … ldots … cdots ⋯ prime ′ dagger † ddagger ‡ otimes ⊗ oplus ⊕ odot ⊙ langle ⟨ rangle ⟩ lVert ∥ rVert ∥ Vert ∥ vert | lbrace { rbrace } lceil ⌈ rceil ⌉ lfloor ⌊ rfloor ⌋ sum ∑ prod ∏ int ∫ forall ∀ exists ∃ wedge ∧ land ∧ vee ∨ lor ∨ neg ¬ lnot ¬ top ⊤ bot ⊥ hbar ℏ aleph ℵ Re ℜ Im ℑ triangle △ square □ blacksquare ■ checkmark ✓ sharp ♯ flat ♭ surd √ degree ° bigstar ★ triangleq ≜ ominus ⊖ sqcap ⊓ sqcup ⊔ diamond ⋄ vdots ⋮ Leftarrow ⇐ longleftarrow ⟵ longleftrightarrow ⟷ Longrightarrow ⟹ angle ∠ wp ℘");
 /** Commands that only choose how their argument looks. */
 const STYLES = words("rm bf it sf tt cal mathcal mathfrak mathscr mathbf mathit mathsf mathtt mathnormal boldsymbol bm bold pmb emph ensuremath left right middle big Big bigg Bigg bigl bigr Bigl Bigr displaystyle textstyle scriptstyle scriptscriptstyle limits nolimits relax");
 /** Commands whose argument is text, where a hyphen is a hyphen. */
@@ -261,7 +261,10 @@ function bracketedFormulas(text: string): string {
       const inside = rest.slice("\\ensuremath{".length);
       const close = closingBrace(inside);
       if (close >= 0) {
-        out += render(inside.slice(0, close));
+        // `bib_title` writes a typed ϵ or ϕ this way, and it reads back as
+        // typed, not as the ε or φ a formula shows.
+        const math = inside.slice(0, close);
+        out += math === "\\epsilon" ? "ϵ" : math === "\\phi" ? "ϕ" : render(math);
         rest = inside.slice(close + 1);
         continue;
       }

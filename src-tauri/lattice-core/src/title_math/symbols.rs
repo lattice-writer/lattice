@@ -111,7 +111,13 @@ fn bracketed_formulas(text: &str) -> String {
         }
         if let Some(inside) = rest.strip_prefix("\\ensuremath{") {
             if let Some(close) = closing_brace(inside) {
-                out.push_str(&render(&inside[..close]));
+                // `bib_title` writes a typed ϵ or ϕ this way, and it reads
+                // back as typed, not as the ε or φ a formula shows.
+                match &inside[..close] {
+                    "\\epsilon" => out.push('ϵ'),
+                    "\\phi" => out.push('ϕ'),
+                    math => out.push_str(&render(math)),
+                }
                 rest = &inside[close + 1..];
                 continue;
             }
@@ -148,7 +154,7 @@ const SYMBOLS: &str = "alpha α beta β gamma γ delta δ epsilon ε varepsilon 
     vartheta ϑ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π varpi ϖ rho ρ varrho ϱ sigma σ \
     varsigma ς tau τ upsilon υ phi φ varphi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ \
     Lambda Λ Xi Ξ Pi Π Sigma Σ Upsilon Υ Phi Φ Psi Ψ Omega Ω ell ℓ infty ∞ times × pm ± mp ∓ \
-    le ≤ leq ≤ leqslant ≤ ge ≥ geq ≥ geqslant ≥ ne ≠ neq ≠ to → rightarrow → longrightarrow ⟶ \
+    le ≤ leq ≤ leqslant ⩽ ge ≥ geq ≥ geqslant ⩾ ne ≠ neq ≠ to → rightarrow → longrightarrow ⟶ \
     gets ← leftarrow ← Rightarrow ⇒ Leftrightarrow ⇔ leftrightarrow ↔ mapsto ↦ uparrow ↑ \
     downarrow ↓ cdot ⋅ circ ∘ star ⋆ ast ∗ bullet ∙ div ÷ in ∈ notin ∉ subset ⊂ subseteq ⊆ \
     supset ⊃ supseteq ⊇ cup ∪ cap ∩ setminus ∖ emptyset ∅ varnothing ∅ nabla ∇ partial ∂ \
@@ -157,7 +163,8 @@ const SYMBOLS: &str = "alpha α beta β gamma γ delta δ epsilon ε varepsilon 
     dagger † ddagger ‡ otimes ⊗ oplus ⊕ odot ⊙ langle ⟨ rangle ⟩ lVert ∥ rVert ∥ Vert ∥ vert | \
     lbrace { rbrace } lceil ⌈ rceil ⌉ lfloor ⌊ rfloor ⌋ sum ∑ prod ∏ int ∫ forall ∀ exists ∃ \
     wedge ∧ land ∧ vee ∨ lor ∨ neg ¬ lnot ¬ top ⊤ bot ⊥ hbar ℏ aleph ℵ Re ℜ Im ℑ triangle △ \
-    square □ blacksquare ■ checkmark ✓ sharp ♯ flat ♭ surd √ degree °";
+    square □ blacksquare ■ checkmark ✓ sharp ♯ flat ♭ surd √ degree ° bigstar ★ triangleq ≜ ominus ⊖ sqcap ⊓ sqcup ⊔ diamond ⋄ vdots ⋮ Leftarrow ⇐ longleftarrow ⟵ \
+    longleftrightarrow ⟷ Longrightarrow ⟹ angle ∠ wp ℘";
 
 /// Commands that only choose how their argument looks.
 const STYLES: &str = "rm bf it sf tt cal mathcal mathfrak mathscr mathbf mathit mathsf mathtt \

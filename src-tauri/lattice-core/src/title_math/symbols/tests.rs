@@ -72,6 +72,15 @@ fn spells_real_titles_and_leaves_prices_alone() {
 }
 
 #[test]
+fn a_typed_symbol_written_for_pdflatex_shows_as_typed() {
+    for symbol in '\u{80}'..='\u{2fff}' {
+        let title = format!("A {symbol}b");
+        let shown = title_symbols(&super::super::bib_title(&title)).replace(['{', '}'], "");
+        assert_eq!(shown, title);
+    }
+}
+
+#[test]
 fn converts_once_touches_only_formulas_and_matches_typescript() {
     let (mut hash, mut checked) = (0x811c_9dc5u32, 0);
     for title in titles() {
