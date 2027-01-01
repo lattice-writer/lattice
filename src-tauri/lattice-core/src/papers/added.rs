@@ -110,6 +110,7 @@ mod tests {
             url: None,
             title: key.into(),
             title_latex: None,
+            title_source: None,
             authors: String::new(),
             year: None,
             venue: None,

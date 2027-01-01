@@ -69,6 +69,7 @@ import { OpenSlideDeckPool } from "./open-slide-deck-pool";
 import { useSharedDeckProps } from "./use-shared-deck-props";
 import { AfterSwitch } from "./after-switch";
 import type { DocumentCanvasProps } from "./canvas-model";
+import { PaperMasthead } from "../papers/paper-masthead";
 import { ProjectAssetPreview } from "./project-asset-preview";
 import { SavedViewState } from "./saved-view-state";
 import { useBibUnreadable } from "./use-bib-readability";
@@ -826,17 +827,13 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
       onMouseUp={props.document.activePaper ? (event) => props.selection.onPaperTextSelect(selectedTextWithin(event.currentTarget)) : undefined}
     >
       {props.document.activePaper && paperFullTextActive && (
-        <header className="paper-visual-header">
-          <div>
-            {paperVisualEligibilityReason && (
-              <InlineMessage level="warning" className="paper-visual-eligibility">
-                {paperVisualEligibilityReason}
-              </InlineMessage>
-            )}
-            <h1>{props.document.activePaper.title}</h1>
-            {paperAuthors && <p>{paperAuthors}</p>}
-          </div>
-        </header>
+        <PaperMasthead
+          notice={paperVisualEligibilityReason}
+          title={props.document.activePaper.title}
+          source={props.document.activePaper.titleSource}
+          authors={paperAuthors}
+          macros={katexMacros}
+        />
       )}
       <Suspense fallback={props.document.activePaper ? null : <MarkdownPreviewLoading />}>
         <DeferredVisualMarkdownEditor

@@ -50,6 +50,14 @@ describe("QuickOpenDialog intent", () => {
   });
 });
 
+describe("QuickOpenDialog marks", () => {
+  it("marks what a symbol spelling matched", () => {
+    const { search } = renderQuickOpen({ symbols: () => [{ id: "s", label: "π₀ results" }] as never });
+    fireEvent.change(search, { target: { value: "@pi0" } });
+    expect([...document.querySelectorAll("mark.picker-match")].map((mark) => mark.textContent)).toEqual(["π₀"]);
+  });
+});
+
 describe("QuickOpenDialog recents", () => {
   const paths = ["main.tex", "sections/intro.tex", "sections/method.tex", "refs.bib", "gone.tex"];
 

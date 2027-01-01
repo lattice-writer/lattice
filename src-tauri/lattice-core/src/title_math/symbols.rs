@@ -4,7 +4,7 @@
 //! the two tests hold them to one hash over the same generated titles.
 
 use super::{letters, parts, Part};
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 /// `title` with every formula (`$…$`, `\(…\)`, `\ensuremath{…}`, and the
 /// `\$\textbackslash{}…\$` an older version wrote) spelled in Unicode.
@@ -32,6 +32,22 @@ pub fn title_search_key(text: &str) -> String {
                 None => out.push(c),
             },
         }
+    }
+    out
+}
+
+/// `title_search_key`'s characters, each with the bytes of `text` it was read
+/// from, so a row can mark what a query matched: "pi" marks "π".
+pub fn title_search_chars(text: &str) -> Vec<(std::ops::Range<usize>, char)> {
+    let mut out = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((from, first)) = chars.next() {
+        let mut to = from + first.len_utf8();
+        // A letter and its combining marks compose, so they are read together.
+        while let Some((at, mark)) = chars.next_if(|(_, c)| is_combining_mark(*c)) {
+            to = at + mark.len_utf8();
+        }
+        out.extend(title_search_key(&text[from..to]).chars().map(|c| (from..to, c)));
     }
     out
 }

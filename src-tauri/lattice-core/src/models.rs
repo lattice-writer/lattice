@@ -254,6 +254,10 @@ pub struct CitationInfo {
     /// The title's LaTeX, when `title` reads differently.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title_latex: Option<String>,
+    /// The title as the entry writes it, braces kept, when it has a formula:
+    /// what a paper's heading draws, as `_{0.5}` needs its braces.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_source: Option<String>,
     pub authors: String,
     /// The author list as BibTeX writes it, braces kept: `{Google Brain}` is
     /// one corporate name, which the brace-free `authors` cannot tell apart

@@ -115,8 +115,10 @@ pub(crate) fn parse_bibliography(bibliography: &str) -> Vec<CitationInfo> {
                 .unwrap_or_default();
             // Read before the braces go: they are part of a formula. `\$` is a
             // price's dollar.
+            let mut title_source = None;
             let shown = raw.get("title").map(|value| {
                 let symbols = crate::title_math::title_symbols(value);
+                title_source = (symbols != *value).then(|| value.clone());
                 clean_bibliography_value(&symbols).replace("\\$", "$")
             });
             let fields = raw
@@ -128,6 +130,7 @@ pub(crate) fn parse_bibliography(bibliography: &str) -> Vec<CitationInfo> {
             let title = shown.unwrap_or_default();
             CitationInfo {
                 title_latex: (title != written).then_some(written),
+                title_source,
                 title,
                 authors: field("author"),
                 bibtex_authors,

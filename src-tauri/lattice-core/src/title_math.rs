@@ -14,7 +14,7 @@ use unicode_normalization::UnicodeNormalization;
 
 mod letters;
 mod symbols;
-pub use symbols::{title_search_key, title_symbols};
+pub use symbols::{title_search_chars, title_search_key, title_symbols};
 
 enum Part<'a> {
     Text(&'a str),

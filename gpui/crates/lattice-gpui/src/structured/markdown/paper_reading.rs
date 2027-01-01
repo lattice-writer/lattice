@@ -11,6 +11,8 @@ use crate::papers::reader::quote_page::QuotePdf;
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaperReading {
     pub title: String,
+    /// The title as its entry writes it, when the heading draws its formulas.
+    pub title_source: Option<String>,
     pub authors: Option<String>,
     /// The full text (`paper.md`), not the overview: it has the masthead.
     pub full_text: bool,
@@ -51,6 +53,6 @@ impl PaperReading {
             "citationKey": self.note.citation_key,
             "hasFullText": self.note.has_full_text,
         });
-        json!({ "title": self.title, "authors": self.authors, "fullText": self.full_text, "pdf": pdf, "note": note })
+        json!({ "title": self.title, "titleSource": self.title_source, "authors": self.authors, "fullText": self.full_text, "pdf": pdf, "note": note })
     }
 }

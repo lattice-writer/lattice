@@ -109,3 +109,15 @@ fn the_math_letter_table_matches_typescript() {
     }
     assert_eq!((checked, hash), (1021, 3_060_654_017));
 }
+
+#[test]
+fn a_heading_gets_the_braced_title_and_a_match_its_own_bytes() {
+    let entry = crate::project::parse_bibliography(
+        "@misc{a, title = {{$\\pi_{0.5}$}: a {VLA}}}\n@misc{b, title = {A {VLA}}}",
+    );
+    assert_eq!(entry[0].title, "π0.5: a VLA");
+    assert_eq!(entry[0].title_source.as_deref(), Some("{$\\pi_{0.5}$}: a {VLA}"));
+    assert_eq!(entry[1].title_source, None);
+    let read = title_search_chars("π₀ e\u{301}");
+    assert_eq!(read, [(0..2, 'p'), (0..2, 'i'), (2..5, '0'), (5..6, ' '), (6..9, 'é')]);
+}

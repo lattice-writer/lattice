@@ -242,6 +242,7 @@ pub fn entry_paper(
                     summary.title.clone()
                 },
                 title_latex: None,
+                title_source: None,
                 authors: summary.authors.clone(),
                 year: (!summary.year.is_empty()).then(|| summary.year.clone()),
                 venue: None,

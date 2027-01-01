@@ -196,6 +196,7 @@ impl PaperReader {
     fn reading(&self, view: ReaderView) -> PaperReading {
         PaperReading {
             title: self.paper.title.clone(),
+            title_source: self.paper.title_source.clone(),
             // `paperAuthorNames(...).join(", ")`: the whole list.
             authors: Some(model::author_names(&self.paper).join(", "))
                 .filter(|names| !names.is_empty()),

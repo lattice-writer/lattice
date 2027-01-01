@@ -91,7 +91,6 @@ import { LineIndex, SplitScroll } from "./split-scroll";
 import { UndoGrouping } from "./undo-group";
 import { paperDragReplay, type PaperDragMessage } from "../shared/paper-drag";
 import { ScrollArea } from "../../../src/components/ui/scroll-area";
-import { InlineMessage } from "../../../src/components/ui/inline-message";
 import { PaperSelectionActions } from "../../../src/canvas/paper-selection-actions";
 import { followSourceLink, selectionPaper, selectionPdf, type PaperReading } from "./paper-reading";
 import { LatticeVisualMarkdownEditor } from "../../../src/editor/markdown/engine/lattice-visual-editor";
@@ -104,6 +103,7 @@ import { imageImports, loadAsset, readProjectFile } from "./project-files";
 import { citationActions } from "./citation-actions";
 import { PrintCopy, usePrintRequest } from "./print";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
+import { PaperMasthead } from "../../../src/papers/paper-masthead";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
@@ -555,15 +555,7 @@ function Markdown() {
       style={{ flex: "1 1 0", minWidth: 0 }}
     >
       {masthead && paper && (
-        <header className="paper-visual-header">
-          <div>
-            {eligibility && (
-              <InlineMessage level="warning" className="paper-visual-eligibility">{eligibility}</InlineMessage>
-            )}
-            <h1>{paper.title}</h1>
-            {paper.authors && <p>{paper.authors}</p>}
-          </div>
-        </header>
+        <PaperMasthead notice={eligibility} title={paper.title} source={paper.titleSource} authors={paper.authors} macros={macros} />
       )}
       <Fragment key={`${opened.projectRoot}\n${opened.path}\n${unmarked.count}`}>
         <LatticeVisualMarkdownEditor

@@ -16,6 +16,8 @@ import type { PaperSummary } from "../../../src/app-types";
  */
 export type PaperReading = {
   title: string;
+  /** The title as its entry writes it, when the heading draws its formulas. */
+  titleSource?: string | null;
   authors: string | null;
   fullText: boolean;
   /** The paper's identity, when its reader can show its original PDF. */

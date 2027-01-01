@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bibTextToPlain } from "./bib-document";
 import { spelling } from "./title-letters";
-import { titleSearchKey, titleSymbols } from "./title-symbols";
+import { titleSearchChars, titleSearchKey, titleSymbols } from "./title-symbols";
 
 // `title_math/symbols/tests.rs` generates the same titles and pins the same hash.
 const PIECES = ["$", "\\", "{", "}", " ", "a", "5", ".", "-", "_", "^", "π", "\\$", "\\pi", "\\(", "\\)",
@@ -89,4 +89,12 @@ describe("title symbols", () => {
     }
     expect([checked, hash]).toEqual([244_205, 1_598_969_702]);
   }, 60_000);
+});
+
+it("keeps where each character of the search key was read from", () => {
+  for (const title of titles()) {
+    const chars = titleSearchChars(title);
+    if (chars.map(({ c }) => c).join("") !== titleSearchKey(title)) expect.fail(`key differs: ${JSON.stringify(title)}`);
+  }
+  expect(titleSearchChars("π₀").map(({ c, from }) => `${c}${from}`)).toEqual(["p0", "i0", "01"]);
 });

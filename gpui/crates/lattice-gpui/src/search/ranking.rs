@@ -2,7 +2,7 @@
 //! and the marks quick open draws under the typed characters
 //! (`markMatch` in `src/project/quick-open-dialog.tsx`).
 
-use lattice_core::title_math::title_search_key;
+use lattice_core::title_math::{title_search_chars, title_search_key};
 use std::ops::Range;
 
 /// Whether `hay[at]` starts a word: the first character, or one after a
@@ -128,19 +128,15 @@ pub fn rank<T>(
 /// them. A query the text does not hold in order (it matched the folder)
 /// marks nothing. Adjacent characters merge into one range.
 pub fn match_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
-    let needle: Vec<char> = query
+    let needle: Vec<char> = title_search_key(query)
         .chars()
         .filter(|c| !c.is_whitespace())
-        .flat_map(char::to_lowercase)
         .collect();
     if needle.is_empty() {
         return Vec::new();
     }
-    // Lowercase per character, keeping each one's byte range in `text`.
-    let chars: Vec<(Range<usize>, char)> = text
-        .char_indices()
-        .map(|(at, c)| (at..at + c.len_utf8(), c.to_lowercase().next().unwrap_or(c)))
-        .collect();
+    // Read as the search reads it, keeping each character's bytes in `text`.
+    let chars = title_search_chars(text);
     let mut hits: Vec<usize> = Vec::new();
     let run = (0..chars.len()).find(|&start| {
         start + needle.len() <= chars.len()
@@ -165,7 +161,8 @@ pub fn match_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     for hit in hits {
         let range = chars[hit].0.clone();
         match ranges.last_mut() {
-            Some(last) if last.end == range.start => last.end = range.end,
+            // One character of `text` may be several of its key ("π" is "pi").
+            Some(last) if range.start <= last.end => last.end = range.end,
             _ => ranges.push(range),
         }
     }
@@ -219,5 +216,7 @@ mod tests {
         assert!(match_ranges("main.tex", "zz").is_empty());
         // Case does not matter, and a multibyte name keeps its byte ranges.
         assert_eq!(match_ranges("Été.tex", "té"), vec![2..5]);
+        assert_eq!(match_ranges("π₀: a flow", "pi0"), vec![0..5]);
+        assert_eq!(match_ranges("π₀: a flow", "p"), vec![0..2]);
     }
 }

@@ -129,6 +129,12 @@ describe("ProjectFindDialog", () => {
     expect(props.onOpenHit).toHaveBeenCalledWith("c.tex", 3);
   });
 
+  it("marks what a symbol spelling matched, as it marks a typed word", () => {
+    const { search } = renderFind({ hits: [{ kind: "paper", path: "p", title: "π₀", snippet: "π₀: a flow model", line: null }] });
+    search("pi0 flow");
+    expect([...document.querySelectorAll(".project-replace-hit-preview mark")].map((mark) => mark.textContent)).toEqual(["π₀", "flow"]);
+  });
+
   it("shows a useful zero-result state and clears back to the search field", () => {
     const { props, input } = renderFind();
 

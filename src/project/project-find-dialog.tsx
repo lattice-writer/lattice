@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Search } from "lucide-react";
@@ -15,6 +15,7 @@ import { fileIcon } from "../trellis/trellis-icons";
 import { joinPhrases } from "../i18n";
 import { escapeRegExp } from "../lib/escape-regexp";
 import { baseName } from "../lib/base-name";
+import { titleSearchChars, titleSearchKey } from "../papers/title-symbols";
 
 export type ProjectFindHit = {
   kind: string;
@@ -54,11 +55,24 @@ function revealCurrentHit(from: Element) {
   });
 }
 
+/** The query's words marked in `text`, read as the search reads them: "pi0" marks "π₀". */
 function markTerms(text: string, query: string) {
-  const terms = [...new Set(query.toLocaleLowerCase().split(/\s+/).filter((term) => term.length > 1))];
+  const terms = [...new Set(query.split(/\s+/).filter((term) => term.length > 1).map(titleSearchKey))];
   if (!terms.length) return text;
-  const pattern = new RegExp(`(${terms.map(escapeRegExp).join("|")})`, "gi");
-  return text.split(pattern).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
+  const chars = titleSearchChars(text);
+  const pattern = new RegExp(terms.map(escapeRegExp).join("|"), "g");
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const match of chars.map(({ c }) => c).join("").matchAll(pattern)) {
+    const from = Math.max(at, chars[match.index]!.from);
+    const to = chars[match.index + match[0].length - 1]!.to;
+    if (to <= from) continue;
+    if (from > at) parts.push(text.slice(at, from));
+    parts.push(<mark key={from}>{text.slice(from, to)}</mark>);
+    at = to;
+  }
+  parts.push(text.slice(at));
+  return parts;
 }
 
 export function ProjectFindDialog(props: {

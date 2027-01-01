@@ -254,8 +254,8 @@ function closingBrace(inside: string): number {
   return -1;
 }
 
-/** `\(…\)` and `\ensuremath{…}`. */
-function bracketedFormulas(text: string): string {
+/** `\(…\)` and `\ensuremath{…}`, each formula written by `formula`. */
+function bracketedFormulas(text: string, formula: (tex: string) => string): string {
   let out = "";
   let rest = text;
   for (let at = rest.indexOf("\\"); at >= 0; at = rest.indexOf("\\")) {
@@ -264,7 +264,7 @@ function bracketedFormulas(text: string): string {
     if (rest.startsWith("\\(")) {
       const close = rest.indexOf("\\)", 2);
       if (close >= 0) {
-        out += render(rest.slice(2, close));
+        out += formula(rest.slice(2, close));
         rest = rest.slice(close + 2);
         continue;
       }
@@ -276,7 +276,7 @@ function bracketedFormulas(text: string): string {
         // `bib_title` writes a typed ϵ, ϕ or 𝐀 this way, and it reads back as
         // typed, not as the ε, φ or A a formula shows.
         const math = inside.slice(0, close);
-        out += math === "\\epsilon" ? "ϵ" : math === "\\phi" ? "ϕ" : (typedLetter(math) ?? render(math));
+        out += math === "\\epsilon" ? "ϵ" : math === "\\phi" ? "ϕ" : (typedLetter(math) ?? formula(math));
         rest = inside.slice(close + 1);
         continue;
       }
@@ -293,7 +293,7 @@ function bracketedFormulas(text: string): string {
  * One pass over a title's text and formulas, split as `title_math.rs` splits them: a dollar opens a formula when a
  * non-space follows it and the next unescaped dollar closes it after a non-space; a price ("$5.82") is text.
  */
-function pass(value: string): string {
+function pass(value: string, formula: (tex: string) => string = render): string {
   const title = unescapedFormulas(value);
   let out = "";
   let text = 0;
@@ -306,11 +306,11 @@ function pass(value: string): string {
     const math = title.slice(from, close);
     const price = isDigit(math[0]) && isDigit(title[close + width]);
     if ((width === 2 && title[close + 1] !== "$") || !math || isSpace([...math][0]) || isSpace([...math].at(-1)) || price) continue;
-    out += bracketedFormulas(title.slice(text, open)) + render(math);
+    out += bracketedFormulas(title.slice(text, open), formula) + formula(math);
     from = close + width;
     text = from;
   }
-  return out + bracketedFormulas(title.slice(text));
+  return out + bracketedFormulas(title.slice(text), formula);
 }
 
 /** `title` with every formula spelled in Unicode. */
@@ -323,6 +323,31 @@ export function titleSymbols(title: string): string {
   }
 }
 
+/** A run of a paper's heading: text, or a formula's LaTeX with the symbols that spell it. */
+export type TitlePart = { text: string; tex?: string };
+
+/**
+ * `source` (a `.bib` title, braces kept) as the runs of the heading `title`, or
+ * null when they would not read as `title` does: the heading then shows that.
+ */
+export function titleParts(title: string, source: string): TitlePart[] | null {
+  const formulas: string[] = [];
+  const marked = pass(source.replaceAll("\0", ""), (tex) => `\0${formulas.push(tex) - 1}\0`);
+  const parts = marked
+    .replace(/[{}]/g, "")
+    .replace(/\\([&$])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split("\0")
+    .map((run, index): TitlePart => {
+      if (index % 2 === 0) return { text: run };
+      const tex = formulas[Number(run)]!;
+      return { tex, text: render(tex).replace(/[{}]/g, "") };
+    })
+    .filter((part) => part.text || part.tex);
+  return parts.map((part) => part.text).join("") === title ? parts : null;
+}
+
 /** A title as a filter reads it, so "pi0", "π0" and "π₀" are one spelling. */
 export function titleSearchKey(text: string): string {
   // eslint-disable-next-line no-control-regex -- the fast path: whole documents pass through here
@@ -332,6 +357,16 @@ export function titleSearchKey(text: string): string {
     if (c === "−") out += "-";
     else if (c === "ϵ") out += "epsilon";
     else out += GREEK_NAMES.get(c) ?? c;
+  }
+  return out;
+}
+
+/** `titleSearchKey`'s code units, each with the range of `text` it was read from, so a row can mark a match. */
+export function titleSearchChars(text: string): { c: string; from: number; to: number }[] {
+  const out: { c: string; from: number; to: number }[] = [];
+  // A letter and its combining marks compose, so they are read together.
+  for (const { 0: run, index } of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    for (const c of titleSearchKey(run).split("")) out.push({ c, from: index, to: index + run.length });
   }
   return out;
 }

@@ -25,6 +25,7 @@ use gpui::{
 };
 use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_core::models::ProjectSearchResult;
+use lattice_core::title_math::{title_search_chars, title_search_key};
 use lattice_ui::{
     ActiveLattice as _, GlyphKind, Icon, TextRole, TextRoleStyle as _,
     components::{Button, TrapFocus as _},
@@ -643,15 +644,12 @@ fn term_ranges(text: &str, terms: &[String]) -> Vec<Range<usize>> {
     if terms.is_empty() {
         return Vec::new();
     }
-    let lower: Vec<(usize, char)> = text
-        .char_indices()
-        .map(|(at, c)| (at, c.to_lowercase().next().unwrap_or(c)))
-        .collect();
-    let mut ranges = Vec::new();
+    let lower = title_search_chars(text);
+    let mut ranges: Vec<Range<usize>> = Vec::new();
     let mut ix = 0;
     while ix < lower.len() {
         let matched = terms.iter().find_map(|term| {
-            let chars: Vec<char> = term.chars().collect();
+            let chars: Vec<char> = title_search_key(term).chars().collect();
             (ix + chars.len() <= lower.len()
                 && chars
                     .iter()
@@ -661,9 +659,12 @@ fn term_ranges(text: &str, terms: &[String]) -> Vec<Range<usize>> {
         });
         match matched {
             Some(len) => {
-                let start = lower[ix].0;
-                let end = lower.get(ix + len).map_or(text.len(), |(at, _)| *at);
-                ranges.push(start..end);
+                let found = lower[ix].0.start..lower[ix + len - 1].0.end;
+                // Two matches may share a character of `text` ("π" is "pi").
+                match ranges.last_mut() {
+                    Some(last) if found.start < last.end => last.end = found.end,
+                    _ => ranges.push(found),
+                }
                 ix += len;
             }
             None => ix += 1,
@@ -840,6 +841,10 @@ mod tests {
         let terms = terms("A attention Attention is");
         assert_eq!(terms, ["attention", "is"]);
         assert_eq!(term_ranges("Attention is all", &terms), vec![0..9, 10..12]);
+        assert_eq!(
+            term_ranges("π₀ and Pi0", &["pi0".into()]),
+            vec![0..5, 10..13]
+        );
     }
 
     #[test]

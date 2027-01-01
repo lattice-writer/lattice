@@ -6,6 +6,7 @@ import { PickerDialog, type SearchPickerItem } from "../components/ui/search-pic
 import { renderKeycaps } from "../components/ui/render-keycaps";
 import { isProjectAssetFilePath } from "../app-utils";
 import { fileIcon } from "../trellis/trellis-icons";
+import { titleSearchChars, titleSearchKey } from "../papers/title-symbols";
 
 /*
  * Quick open (⌘P). An empty query lists the files visited this session first,
@@ -45,21 +46,26 @@ function matchedQuery(query: string) {
  * not hold in order (it matched the folder) marks nothing.
  */
 function markMatch(text: string, query: string): ReactNode {
-  const needle = query.replace(/\s+/g, "").toLocaleLowerCase();
+  const needle = titleSearchKey(query).replace(/\s+/g, "");
   if (!needle) return text;
-  const hay = text.toLocaleLowerCase();
-  const hits = new Set<number>();
+  const chars = titleSearchChars(text);
+  const hay = chars.map(({ c }) => c).join("");
+  const found: number[] = [];
   const run = hay.indexOf(needle);
   if (run >= 0) {
-    for (let index = 0; index < needle.length; index += 1) hits.add(run + index);
+    for (let index = 0; index < needle.length; index += 1) found.push(run + index);
   } else {
     let from = 0;
-    for (const character of needle) {
+    for (const character of needle.split("")) {
       const at = hay.indexOf(character, from);
       if (at < 0) return text;
-      hits.add(at);
+      found.push(at);
       from = at + 1;
     }
+  }
+  const hits = new Set<number>();
+  for (const at of found) {
+    for (let index = chars[at]!.from; index < chars[at]!.to; index += 1) hits.add(index);
   }
   const parts: ReactNode[] = [];
   let start = 0;
