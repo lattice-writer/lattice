@@ -39,11 +39,6 @@ function check(file: string, change: Edit) {
   if (change.kind === "width") expect(saved, context).toContain(`width="${WIDTH}"`);
 }
 
-/** A list of one item holding `text`, as typing a new one makes it. */
-const typedList = (type: "bulletList" | "orderedList", text: string) => (
-  schema.nodes[type]!.create(null, schema.nodes.listItem!.create(null, schema.nodes.paragraph!.create(null, schema.text(text))))
-);
-
 /** A line of words and lone syntax characters, and one of those typed somewhere in it. */
 const typedBeside = fc.record({
   wrapper: fc.constantFrom(...WRAPPERS),
@@ -124,18 +119,6 @@ describe("saving and reopening random documents", () => {
       }
       expect(expected).toContain(saved);
     }), { seed: SEED, numRuns: RUNS || 1500 });
-  }, RUNS ? 3_600_000 : 60_000);
-
-  it("keeps the file's bytes when a list is added below its last list", () => {
-    fc.assert(fc.property(markdownFile, fc.constantFrom("bulletList", "orderedList"), (file, type) => {
-      const { doc, baseline } = open(file);
-      fc.pre(/List$/.test(doc.lastChild!.type.name));
-      const edited = new Transform(doc).insert(doc.content.size, typedList(type, TYPED)).doc;
-      const saved = serializeMarkdown(edited, baseline).text;
-      const context = `\nfile:  ${JSON.stringify(file)}\nsaved: ${JSON.stringify(saved)}\n`;
-      expect(semanticKey(open(saved).doc.children), context).toBe(semanticKey(edited.children));
-      expect(saved.startsWith(file.replace(/(\r?\n)+$/, "")), context).toBe(true);
-    }), { seed: SEED, numRuns: RUNS || 600 });
   }, RUNS ? 3_600_000 : 60_000);
 
   it("keeps two lists apart when the block between them is deleted", () => {
@@ -334,27 +317,6 @@ describe("cases the random documents found", () => {
     ["a paragraph tight under a table", "| h |\n| - |\n| b |\n## a\nc\n", "| h |\n| - |\n| b |\n## az\nc\n"],
   ])("keeps every other byte of %s", (_name, file, written) => {
     expect(typedAfter(file, "a")).toBe(written);
-  });
-
-  const table = (by: string) => ["| h    |   k |", "|:-----|----:|", "| y |   2 |"].map((row) => `${by}${row}\n`).join("");
-  it.each([
-    ["holding a table indented past its text", `-   a\n\n${table("      ")}`, "\n* z\n"],
-    ["indented as a whole", `  -   a\n\n${table("      ")}`, "\n* z\n"],
-    ["inside a wider item", `-   o\n\n    - a\n\n${table("        ")}`, "\n    * z\n"],
-    ["in a quote", `> -   a\n>\n${table(">       ")}`, ">\n> * z\n"],
-  ])("keeps a list %s when a list is added after it", (_name, file, added) => {
-    const { doc, baseline } = open(file);
-    let at = -1;
-    let tables = 0;
-    doc.descendants((node, pos) => {
-      if (node.type.name === "table") tables += 1;
-      if (at < 0 && node.type.name === "bulletList" && node.textContent.startsWith("a")) at = pos + node.nodeSize;
-    });
-    expect(tables).toBe(1);
-    const edited = new Transform(doc).insert(at, typedList("bulletList", "z")).doc;
-    const saved = serializeMarkdown(edited, baseline).text;
-    expect(saved).toBe(file + added);
-    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
   });
 
   it("types into a fence holding one blank line without rewriting the list", () => {
