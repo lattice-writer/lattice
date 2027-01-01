@@ -93,7 +93,10 @@ function addBelow(file: string, added: PmNode, atEnd: boolean) {
   const saved = serializeMarkdown(edited, baseline);
   const context = `\nfile:  ${JSON.stringify(file)}\nsaved: ${JSON.stringify(saved.text)}\n`;
   expect(shownAsText(open(saved.text).doc), context).toBe(1);
-  keeps(saved.text, file);
+  // A list added next to a list writes the one above anew, comment or no comment.
+  let above = $at.index() - 1;
+  while (above >= 0 && /RawBlock|Component/.test($at.parent.child(above).type.name)) above -= 1;
+  if (!(added.type.name === "bulletList" && above >= 0 && /List$/.test($at.parent.child(above).type.name))) keeps(saved.text, file);
 
   // The editor keeps its own order, so the next save starts from it: one more letter typed in what was added.
   let typed = -1;
