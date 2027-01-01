@@ -201,7 +201,7 @@ fn closes_what_it_opens(value: &str) -> bool {
 
 /// `entry` with the value of each of `chosen` replaced by the one found for it,
 /// every other byte as it was; with nothing chosen, `entry` itself. `None` when
-/// the entry has no such field, or its value is joined with `#`.
+/// the entry has no such field, or the span parsed for it is not its whole value.
 pub fn with_values(entry: &str, chosen: &[Conflict]) -> Option<String> {
     let (_, entry_body) = entry_parts(entry)?;
     let body = &entry[entry_body.clone()];

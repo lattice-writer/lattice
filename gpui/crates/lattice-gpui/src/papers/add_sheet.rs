@@ -54,7 +54,7 @@ pub enum AddPapersEvent {
     EnterManually,
     /// Link a reference manager's `.bib`, in its own sheet.
     LinkLibrary,
-    /// Edit bibliography entry, on a paper a row says lacks something.
+    /// Edit bibliography entry, on a paper a row sends the writer to edit.
     EditEntry(Box<PaperSummary>),
     Dismiss,
 }
