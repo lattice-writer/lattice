@@ -6,7 +6,6 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
     time::Duration,
 };
 
@@ -42,8 +41,10 @@ struct FigureRefresh {
     /// The project whose files `waits` and `held` name.
     project: Option<(EntityId, PathBuf)>,
     /// Each job waiting or running, the latest request winning: a render that
-    /// a newer save overtakes is dropped before it is installed.
-    waits: HashMap<Job, Task<()>>,
+    /// a newer save overtakes is dropped before it is installed. The flag
+    /// keeps a retry from replacing a change still waiting, whose page line
+    /// it does not read.
+    waits: HashMap<(Job, bool), Task<()>>,
     held: Held,
 }
 
@@ -195,7 +196,7 @@ impl Shell {
                         .await
                     };
                     let prepared = match plan {
-                        Ok(RefreshPlan::Ready(prepared)) => Arc::new(prepared),
+                        Ok(RefreshPlan::Ready(prepared)) => prepared,
                         Ok(RefreshPlan::NoFigure) => return,
                         Ok(RefreshPlan::AwaitingConsent) => {
                             this.update(cx, |this, cx| {
@@ -252,7 +253,7 @@ impl Shell {
         self.parts
             .get_mut::<FigureRefresh>()
             .waits
-            .insert(job, task);
+            .insert((job, changed), task);
     }
 
     /// A drawing changed that no one here vouches for: render it on a click.
