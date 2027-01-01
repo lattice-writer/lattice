@@ -193,6 +193,10 @@ pub struct EditorWriteResult {
     pub transaction_id: String,
     pub external_changes_merged: bool,
     pub had_conflicts: bool,
+    /// What the file held when an outside edit in it was merged, which tells
+    /// whose writes the merge took in.
+    #[serde(skip)]
+    pub merged_over: Option<String>,
 }
 
 /// Save an editor buffer against the exact disk contents it was loaded from.
@@ -226,6 +230,7 @@ pub fn apply_editor_transaction(
 
     let EditorSave { content: next, external_changes_merged, had_conflicts } =
         editor_save(content, base_content, current_content, !compare_and_swap);
+    let merged_over = current.clone().filter(|_| external_changes_merged);
     let changes = if current.as_deref() == Some(next.as_str()) {
         Vec::new()
     } else {
@@ -238,6 +243,7 @@ pub fn apply_editor_transaction(
         transaction_id: transaction.map(|record| record.id).unwrap_or_default(),
         external_changes_merged,
         had_conflicts,
+        merged_over,
     })
 }
 

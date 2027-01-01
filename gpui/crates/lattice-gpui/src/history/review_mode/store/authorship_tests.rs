@@ -323,6 +323,77 @@ fn a_write_merged_under_unsaved_typing_keeps_both_names(cx: &mut TestAppContext)
     assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
 }
 
+/// One or two writes land while a save holds unsaved typing, each before or
+/// after the save takes its mark, and the save merges them. Each writer keeps
+/// their own words, the typing stays the person's, and another program's words
+/// are never the person's.
+#[gpui::test]
+fn every_write_a_save_merges_is_signed_by_its_writer(cx: &mut TestAppContext) {
+    const WHO: [Who; 4] = [Who::Command, Who::Agent, Who::Client, Who::External];
+    const PLACES: [(&str, &str); 2] = [("bravo", "TWO"), ("charlie", "THREE")];
+    let orders = WHO.map(|first| vec![first]).into_iter().chain(
+        WHO.iter()
+            .flat_map(|first| WHO.map(|second| vec![*first, second])),
+    );
+    let mut cases = Vec::new();
+    for order in orders {
+        for before_mark in 0..=order.len() {
+            // Not reached: another program writing over a signed write, both
+            // between the mark and the save's read, leaves nothing to tell the
+            // first by.
+            if before_mark == 0
+                && matches!(order[..], [first, Who::External] if first != Who::External)
+            {
+                continue;
+            }
+            cases.extend([false, true].map(|turn| (order.clone(), before_mark, turn)));
+        }
+    }
+    assert_eq!(cases.len(), 106);
+    let files: Vec<String> = (0..cases.len()).map(|n| format!("case{n}.tex")).collect();
+    let project = project(&files, false, cx);
+    for ((order, before_mark, turn), file) in cases.iter().zip(&files) {
+        let typed = marked(BASE, "alpha", "TYPED");
+        project.store.update(cx, |store, cx| {
+            store.observe(&project.root, file, &typed, Source::Typed, cx)
+        });
+        let write = |n: usize, cx: &mut TestAppContext| {
+            let (word, mark) = PLACES[n];
+            let text = marked(&project.disk(file), word, mark);
+            project.write(file, order[n], &text, cx);
+        };
+        (0..*before_mark).for_each(|n| write(n, cx));
+        let mark = signed_writes::mark();
+        (*before_mark..order.len()).for_each(|n| write(n, cx));
+        let saved = disk::apply_editor_transaction(
+            &Permit::kept(),
+            &project.root,
+            file.clone(),
+            typed,
+            Some(BASE.into()),
+            None,
+        )
+        .expect("a save");
+        let over = saved.merged_over.expect("a merge");
+        project.store.update(cx, |store, cx| {
+            if *turn {
+                store
+                    .turn_ended
+                    .insert(project.root.clone(), Instant::now());
+            } else {
+                store.turn_ended.remove(&project.root);
+            }
+            store.observe_merge(&project.root, file, &saved.content, &over, mark, cx)
+        });
+        cx.run_until_parked();
+        let case = format!("{order:?}, {before_mark} before the mark, turn {turn}");
+        assert_eq!(project.who(file, "TYPED", cx), [Author::You], "{case}");
+        for (who, (_, mark)) in order.iter().zip(PLACES) {
+            assert_eq!(project.who(file, mark, cx), [who.signs(*turn)], "{case}");
+        }
+    }
+}
+
 /// The person takes the Agent's words out and types their own, then undoes and
 /// redoes in the buffer, the last redo included: each text is signed by how the
 /// editor itself tells typing from undoing.
@@ -403,7 +474,7 @@ fn page_edits_are_the_persons_unless_a_tool_made_them(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
-    let files = ["mine.tex".to_string(), "theirs.tex".to_string()];
+    let files = ["mine.tex", "theirs.tex", "during.tex"].map(String::from);
     let project = project(&files, false, cx);
     // Deleting goes through the project's manifest.
     lattice_core::project::open(&project.root).expect("a project");
@@ -421,6 +492,11 @@ fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
     };
     assert_eq!(who("mine.tex", cx), [Author::You]);
     assert_eq!(who("theirs.tex", cx), [Author::Outside]);
+    // Nothing names who removed a file behind the entry: as for a write, it is
+    // the Agent's while its turn runs, and never the person's.
+    fs::remove_file(project.root.join("during.tex")).expect("a deletion");
+    project.hear("during.tex", true, cx);
+    assert_eq!(who("during.tex", cx), [Author::Agent]);
 }
 
 /// With only the Agent's changes marked, the person's own command is part of

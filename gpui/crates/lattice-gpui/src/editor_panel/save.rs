@@ -183,14 +183,13 @@ impl EditorPanel {
         cx.notify();
         let (landed, landing) = oneshot::channel::<Option<String>>();
         self.writing = Some(landing.shared());
-        // A signed write the merge picks up is noted before this, or shows in
-        // the text read back. One exception: a write landing after this and
-        // merged under unsaved typing leaves neither, and is signed by time.
-        let mark = signed_writes::mark();
         let written = cx.background_spawn({
             let content = content.clone();
             let relative = relative.clone();
             async move {
+                // A signed write noted by now is on disk for the save's read.
+                // One landing after it shows in what the save merged over.
+                let mark = signed_writes::mark();
                 let written = disk::apply_editor_transaction(
                     &Permit::kept(),
                     &root,
@@ -200,11 +199,11 @@ impl EditorPanel {
                     None,
                 );
                 landed.send(written.is_ok().then_some(content)).ok();
-                written
+                (written, mark)
             }
         });
         cx.spawn(async move |this, cx| {
-            let written = written.await;
+            let (written, mark) = written.await;
             let merged = this.update(cx, |this, cx| {
                 this.writing = None;
                 let result = match written {
@@ -259,14 +258,15 @@ impl EditorPanel {
                 cx.notify();
                 // A merge brought in edits made outside: the buffer takes
                 // them when nothing was typed meanwhile.
-                (written_text != content && same_file && !typed_on).then_some(written_text)
+                (written_text != content && same_file && !typed_on)
+                    .then_some((written_text, result.merged_over))
             })?;
-            let Some(merged) = merged else {
+            let Some((merged, over)) = merged else {
                 return this.update(cx, |this, _| this.status == SaveStatus::Saved);
             };
             this.update(cx, |this, cx| {
                 // Told first, so it is signed as the disk's and not as typing.
-                this.review_read(&merged, mark, cx);
+                this.review_read(&merged, over.as_deref().unwrap_or(&merged), mark, cx);
                 this.replace_text(merged, cx)
             })?;
             Ok(true)

@@ -232,10 +232,24 @@ impl ReviewModes {
         mark: u64,
         cx: &mut Context<Self>,
     ) {
+        self.observe_merge(root, path, text, text, mark, cx);
+    }
+
+    /// [`Self::observe_disk`] for `text` that a save merged over `over`, what
+    /// the file held: the writes that left it so are in the merge.
+    pub fn observe_merge(
+        &mut self,
+        root: &Path,
+        path: &str,
+        text: &str,
+        over: &str,
+        mark: u64,
+        cx: &mut Context<Self>,
+    ) {
         let text = editor_text(text);
         // Read even when nothing is recorded below, so none waits for a later
         // change.
-        let writes = signing::taken(root, path, &text, mark);
+        let writes = signing::taken(root, path, &editor_text(over), mark);
         // A file whose deletion was read holds nothing, so a write that makes
         // it again follows on from there.
         let seen = self.holds(root, path).unwrap_or_default();

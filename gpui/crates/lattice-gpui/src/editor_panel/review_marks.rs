@@ -160,13 +160,19 @@ impl EditorPanel {
     }
 
     /// `text` is what a read of the file, begun at `mark`, gave.
-    pub(super) fn review_read(&mut self, text: &str, mark: u64, cx: &mut Context<Self>) {
+    pub(super) fn review_read(
+        &mut self,
+        text: &str,
+        over: &str,
+        mark: u64,
+        cx: &mut Context<Self>,
+    ) {
         let Some(store) = store::try_store(cx) else {
             return;
         };
         let root = self.project_root(cx);
         store.update(cx, |store, cx| {
-            store.observe_disk(&root, &self.relative, text, mark, cx)
+            store.observe_merge(&root, &self.relative, text, over, mark, cx)
         });
     }
 

@@ -93,7 +93,7 @@ impl EditorPanel {
                     return;
                 }
                 this.disk = DiskVersion::Seen(stat);
-                this.review_read(&content, mark, cx);
+                this.review_read(&content, &content, mark, cx);
                 this.wash_landed(&content, cx);
                 this.replace_text(content, cx);
                 cx.emit(EditorPanelEvent::DiskEdit);
