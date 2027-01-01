@@ -144,6 +144,7 @@ repository.
 ### The pre-commit lint check
 
 The same hook runs Oxlint on the staged JavaScript and TypeScript files under `src/`, `tools/` and `scripts/`, so an error such as a string not marked for translation stops the commit, in about a second.
+A disable comment that suppresses nothing is an error too.
 Warnings pass here: the warning cap in `pnpm lint` is counted over the whole tree, on GitHub.
 Where the hook is installed but `lint-staged`, `oxlint` or `vitest` is missing, the commit stops and says to run `pnpm install`.
 

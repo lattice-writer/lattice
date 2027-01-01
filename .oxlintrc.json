@@ -27,9 +27,9 @@
     "./scripts/lib/oxlint-lattice-plugin.mjs"
   ],
   "options": {
-    // A disable comment that no longer suppresses anything counts against
-    // the `--max-warnings` budget in the `lint` script, as it did under ESLint.
-    "reportUnusedDisableDirectives": "warn"
+    // An error so that the commit hook, which has no warning cap, stops a
+    // disable comment that suppresses nothing.
+    "reportUnusedDisableDirectives": "error"
   },
   "ignorePatterns": ["dist", "src-tauri/target"],
   "rules": {
