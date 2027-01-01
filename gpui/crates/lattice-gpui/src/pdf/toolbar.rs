@@ -677,7 +677,17 @@ impl PdfView {
             });
         let destination = cx.prompt_for_new_path(&directory, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(destination))) = destination.await else {
+            let finished = match destination.await {
+                Ok(Ok(Some(chosen))) => cx
+                    .update(|_, cx| crate::confirm::save_destination(chosen, "pdf", cx))
+                    .ok(),
+                _ => None,
+            };
+            let finished = match finished {
+                Some(finished) => finished.await,
+                None => None,
+            };
+            let Some(destination) = finished else {
                 this.update(cx, |this, cx| {
                     this.saving = false;
                     cx.notify();

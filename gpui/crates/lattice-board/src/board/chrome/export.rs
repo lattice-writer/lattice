@@ -119,15 +119,20 @@ impl BoardView {
                 "board".into(),
             )
         });
-        let name = format!(
-            "{stem}.{}",
-            if format == Format::Svg { "svg" } else { "png" }
-        );
+        let extension = if format == Format::Svg { "svg" } else { "png" };
+        let name = format!("{stem}.{extension}");
         let chosen = cx.prompt_for_new_path(&dir, Some(&name));
+        let destination = self.save_destination.clone();
         cx.spawn(async move |me, cx| {
-            let Ok(Ok(Some(path))) = chosen.await else {
+            let Ok(Ok(Some(mut path))) = chosen.await else {
                 return;
             };
+            if let Some(destination) = destination {
+                let Some(settled) = cx.update(|cx| destination(path, extension, cx)).await else {
+                    return;
+                };
+                path = settled;
+            }
             if let Err(err) = std::fs::write(&path, bytes) {
                 log::warn!(
                     "board: the image could not be written to {}: {err}",

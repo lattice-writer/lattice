@@ -266,7 +266,11 @@ impl ArxivExportSheet {
             .unwrap_or_else(|| self.root.clone());
         let chosen = cx.prompt_for_new_path(&directory, Some(name.as_str()));
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(zip_path))) = chosen.await else {
+            let Ok(Ok(Some(chosen))) = chosen.await else {
+                return;
+            };
+            let finished = cx.update(|cx| crate::confirm::save_destination(chosen, "zip", cx));
+            let Some(zip_path) = finished.await else {
                 return;
             };
             this.update(cx, |this, cx| this.export_to(zip_path, cx))

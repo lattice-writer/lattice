@@ -634,6 +634,5 @@ impl Render for LogsPane {
             .flex_col()
             .child(actions)
             .child(body)
-            .children(self.export.as_ref().map(|(dialog, _)| dialog.clone()))
     }
 }

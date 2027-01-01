@@ -156,7 +156,11 @@ impl ExportDialog {
             .unwrap_or_else(std::env::temp_dir);
         let chosen = cx.prompt_for_new_path(&directory, Some("lattice-diagnostics.json"));
         cx.spawn(async move |_, cx| {
-            let Ok(Ok(Some(path))) = chosen.await else {
+            let Ok(Ok(Some(chosen))) = chosen.await else {
+                return;
+            };
+            let finished = cx.update(|cx| crate::confirm::save_destination(chosen, "json", cx));
+            let Some(path) = finished.await else {
                 return;
             };
             let saved_to = path.clone();

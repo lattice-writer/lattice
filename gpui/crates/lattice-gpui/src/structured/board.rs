@@ -39,7 +39,10 @@ impl NativeBoard {
     ) -> Self {
         let view = cx.new(|cx| {
             let mut view = BoardView::open(source, window, cx);
-            view.set_export_target(path);
+            view.set_export_target(path, |chosen, extension, cx| {
+                let finished = crate::confirm::save_destination(chosen, extension, cx);
+                cx.foreground_executor().spawn(finished)
+            });
             view
         });
         let state = saved_view_state(path, cx);

@@ -77,7 +77,11 @@ impl Shell {
         let name = archive_name(&self.project_name(cx));
         let chosen = cx.prompt_for_new_path(&directory, Some(&name));
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(zip))) = chosen.await else {
+            let Ok(Ok(Some(chosen))) = chosen.await else {
+                return;
+            };
+            let finished = cx.update(|cx| crate::confirm::save_destination(chosen, "zip", cx));
+            let Some(zip) = finished.await else {
                 return;
             };
             Self::export_to(this, root, zip, cx).await;

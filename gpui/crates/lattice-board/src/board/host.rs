@@ -4,11 +4,11 @@
 //! quiet.md's).
 
 use super::history::CaptureUpdateAction;
-use super::{BoardEvent, BoardView};
+use super::{BoardEvent, BoardView, SaveDestination};
 use crate::whiteboard::Board;
 use gpui::*;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 impl BoardView {
     /// The board in a `.excalidraw` file's text. A file that can't be read
@@ -59,13 +59,19 @@ impl BoardView {
     }
 
     /// Where Export image saves first: the board's folder, under its name.
-    pub fn set_export_target(&mut self, file: &std::path::Path) {
+    /// `destination` settles the path the save panel answers with.
+    pub fn set_export_target(
+        &mut self,
+        file: &std::path::Path,
+        destination: impl Fn(PathBuf, &'static str, &mut App) -> Task<Option<PathBuf>> + 'static,
+    ) {
         let dir = file.parent().map(Into::into).unwrap_or_default();
         let stem = file
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
         self.export_target = Some((dir, stem));
+        self.save_destination = Some(Rc::new(destination) as SaveDestination);
     }
 
     /// Where the board was last laid out, in window coordinates.

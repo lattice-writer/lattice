@@ -29,8 +29,13 @@ pub struct PageStates {
 }
 
 /// The sheet a page holds open over Settings (Acknowledgements' notices or
-/// font license), as a layer of its own over the window.
+/// font license, the log export), as a layer of its own over the window.
 pub fn sheet(dialog: &SettingsDialog, cx: &mut gpui::App) -> Option<AnyElement> {
+    // A layer beside Settings', not inside it: the question its download may
+    // ask (`confirm.rs`) takes clicks only over layers nested no deeper.
+    if let Some(export) = dialog.logs.read(cx).export_dialog() {
+        return Some(export.clone().into_any_element());
+    }
     if let Some(browse) = dialog.pages.theme_browse.clone() {
         return Some(super::theme_browse::sheet(browse, cx));
     }

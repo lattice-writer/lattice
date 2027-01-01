@@ -37,6 +37,14 @@ pub mod tools;
 
 pub use lattice_board_core::board::*;
 
+/// The host's last word on the path a save panel answered with, given the
+/// extension of the format being written: where to write, or `None` to keep
+/// what is there. The host's, which owns the extension rule and the question
+/// asked before a file is replaced.
+pub type SaveDestination = std::rc::Rc<
+    dyn Fn(std::path::PathBuf, &'static str, &mut App) -> Task<Option<std::path::PathBuf>>,
+>;
+
 use crate::whiteboard::Board;
 use action::{BoardAction, Tool};
 use app_state::{AppState, SelectedLinearElement, ToolType};
@@ -149,6 +157,7 @@ pub struct BoardView {
     /// Where an exported image is saved first, and its name: the board's
     /// folder and file stem (\`set_export_target\`).
     pub(crate) export_target: Option<(std::path::PathBuf, String)>,
+    save_destination: Option<SaveDestination>,
     /// ⌥⌘C's elements.
     pub(crate) copied_styles: Vec<Element>,
     pub(crate) flowchart: FlowChartCreator,
@@ -266,6 +275,7 @@ impl BoardView {
             search: None,
             export: None,
             export_target: None,
+            save_destination: None,
             copied_styles: vec![],
             flowchart: FlowChartCreator::default(),
             navigator: FlowChartNavigator::default(),

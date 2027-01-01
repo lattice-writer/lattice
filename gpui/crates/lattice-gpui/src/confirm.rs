@@ -3,7 +3,12 @@
 //! first and the answer last, the answer drawn as danger when it destroys.
 //! One question at a time; the shell draws it ([`ConfirmHost`]).
 
-use std::{cell::Cell, future::Future, path::Path, rc::Rc};
+use std::{
+    cell::Cell,
+    future::Future,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
 use futures::channel::oneshot;
 use lattice_core::export;
@@ -139,6 +144,31 @@ impl Confirm {
 /// about (`export::unasked_replacement`); true at once when there is none.
 /// A destination `kind` refuses is left for the save itself to report.
 pub fn replacement(chosen: &Path, kind: &str, cx: &mut App) -> impl Future<Output = bool> + use<> {
+    ask_to_replace(export::unasked_replacement(chosen, kind).ok().flatten(), cx)
+}
+
+/// Where a file saved to `chosen` is written: a name typed without an
+/// extension gains `extension`, which the macOS save panel does not add.
+/// `None` when a file is already there under that name, which the panel
+/// never asked about, and the writer keeps it.
+pub fn save_destination(
+    chosen: PathBuf,
+    extension: &str,
+    cx: &mut App,
+) -> impl Future<Output = Option<PathBuf>> + use<> {
+    let destination = match chosen.extension() {
+        Some(_) => chosen.clone(),
+        None => chosen.with_extension(extension),
+    };
+    // A link that leads nowhere is still written through.
+    let taken = (destination != chosen && destination.symlink_metadata().is_ok())
+        .then(|| destination.clone());
+    let replace = ask_to_replace(taken, cx);
+    async move { replace.await.then_some(destination) }
+}
+
+/// Ask whether the file at `taken` may be replaced; true at once for `None`.
+fn ask_to_replace(taken: Option<PathBuf>, cx: &mut App) -> impl Future<Output = bool> + use<> {
     let (answer, answered) = oneshot::channel();
     let answer = Rc::new(Cell::new(Some(answer)));
     let send = move |replace: bool| {
@@ -146,8 +176,8 @@ pub fn replacement(chosen: &Path, kind: &str, cx: &mut App) -> impl Future<Outpu
             answer.send(replace).ok();
         }
     };
-    match export::unasked_replacement(chosen, kind) {
-        Ok(Some(taken)) => {
+    match taken {
+        Some(taken) => {
             let name = taken
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -161,7 +191,7 @@ pub fn replacement(chosen: &Path, kind: &str, cx: &mut App) -> impl Future<Outpu
                 .on_cancel(move |_| cancel(false));
             ask(question, cx);
         }
-        _ => send(true),
+        None => send(true),
     }
     async move { answered.await.unwrap_or(false) }
 }
@@ -482,5 +512,34 @@ mod tests {
         // A question asked over it leaves it unanswered, which keeps the file.
         cx.update(|cx| ask(Confirm::new("Another"), cx));
         assert!(!taken.await);
+    }
+
+    #[gpui::test]
+    async fn a_name_typed_without_an_extension_is_finished_before_it_is_written(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let finished = folder.path().join("paper.pdf");
+        std::fs::write(&finished, "kept").expect("a file");
+        let mut save = |name: &str| {
+            let chosen = folder.path().join(name);
+            cx.update(|cx| save_destination(chosen, "pdf", cx))
+        };
+
+        let fresh = save("fresh");
+        // Typed whole, so the panel asked about it itself.
+        let seen = save("paper.pdf");
+        assert_eq!(fresh.await, Some(folder.path().join("fresh.pdf")));
+        assert_eq!(seen.await, Some(finished.clone()));
+        assert!(!cx.update(|cx| is_pending(cx)));
+
+        let kept = cx.update(|cx| save_destination(folder.path().join("paper"), "pdf", cx));
+        cx.update(|cx| install(cx).update(cx, |host, cx| host.dismiss(cx)));
+        assert_eq!(kept.await, None);
+
+        let replaced = cx.update(|cx| save_destination(folder.path().join("paper"), "pdf", cx));
+        let window = cx.add_empty_window();
+        window.update(|window, cx| accept_open(window, cx));
+        assert_eq!(replaced.await, Some(finished));
     }
 }

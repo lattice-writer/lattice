@@ -16,6 +16,7 @@ use lattice_editor::write::permit_copy;
 use lattice_i18n::t;
 
 use super::{DocumentView, EditorPanel};
+use crate::confirm;
 
 /// How long the preview may take to draw the document once the save panel
 /// closes (a page that was never shown opens first), read every `POLL`.
@@ -59,7 +60,14 @@ impl EditorPanel {
             .unwrap_or_else(std::env::temp_dir);
         let chosen = cx.prompt_for_new_path(&directory, Some(&pdf_name(&self.path)));
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(destination))) = chosen.await else {
+            let Ok(Ok(Some(chosen))) = chosen.await else {
+                return;
+            };
+            let Ok(destination) = cx.update(|_, cx| confirm::save_destination(chosen, "pdf", cx))
+            else {
+                return;
+            };
+            let Some(destination) = destination.await else {
                 return;
             };
             export_to(&this, destination, cx).await;
