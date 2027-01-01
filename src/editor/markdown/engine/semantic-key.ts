@@ -57,6 +57,8 @@ function semanticJSON(node: JSONContent): unknown {
     if (text) content[content.length - 1] = { ...last, text };
     else content.pop();
   }
+  // Inside a list item or footnote, HTML that is never closed also takes the blank lines that part it from what follows.
+  if (node.type === "latticeRawBlock" && attrs.kind === "html" && last?.text != null) content[content.length - 1] = { ...last, text: last.text.replace(/\n+$/, "") };
   if (node.type === "paragraph" && !content.length) return null;
   return { type: node.type, attrs, marks, content };
 }
