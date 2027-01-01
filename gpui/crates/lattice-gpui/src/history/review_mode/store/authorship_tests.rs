@@ -403,8 +403,7 @@ fn page_edits_are_the_persons_unless_a_tool_made_them(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
-    // `mine-blx.bib` is named after its document and goes with it.
-    let files = ["mine.tex", "mine-blx.bib", "theirs.tex"].map(String::from);
+    let files = ["mine.tex".to_string(), "theirs.tex".to_string()];
     let project = project(&files, false, cx);
     // Deleting goes through the project's manifest.
     lattice_core::project::open(&project.root).expect("a project");
@@ -420,9 +419,7 @@ fn a_deletion_is_signed_by_who_deleted(cx: &mut TestAppContext) {
             .store
             .read_with(cx, |store, _| store.file_authors(&project.root, path))
     };
-    project.hear("mine-blx.bib", true, cx);
     assert_eq!(who("mine.tex", cx), [Author::You]);
-    assert_eq!(who("mine-blx.bib", cx), [Author::You]);
     assert_eq!(who("theirs.tex", cx), [Author::Outside]);
 }
 
@@ -554,4 +551,26 @@ fn a_copy_cannot_replace_a_read_only_file_by_leaving_its_extension_off(cx: &mut 
         let (_, lands) = permit_text_copy(&root.join("spare"), cx).expect("a new file");
         assert_eq!(lands, root.join("spare.txt"));
     });
+}
+
+/// Renaming a compiled document clears the `.bib` its package wrote beside it,
+/// and that removal is the person's too.
+#[gpui::test]
+fn a_cleared_build_bibliography_is_signed_by_who_renamed(cx: &mut TestAppContext) {
+    let file = "mine-blx.bib".to_string();
+    // Tracked only while no `mine.tex` stands beside it, which hides it.
+    let project = project(std::slice::from_ref(&file), false, cx);
+    fs::write(project.root.join("mine.tex"), "\\documentclass{article}\n").expect("a file");
+    lattice_core::project::open(&project.root).expect("a project");
+    lattice_core::project::set_compile_root(&project.root, "mine.tex").expect("compiled");
+    let command = cx
+        .update(|cx| permit(&project.root, |_| true, cx))
+        .expect("nothing is drafted");
+    disk::rename_entry(&command, &project.root, "mine.tex", "other.tex").expect("a rename");
+    assert!(!project.root.join(&file).exists(), "the rename clears it");
+    project.hear(&file, true, cx);
+    let who = project
+        .store
+        .read_with(cx, |store, _| store.file_authors(&project.root, &file));
+    assert_eq!(who, [Author::You]);
 }
