@@ -106,6 +106,14 @@ describe("completing a root document's preamble", () => {
     // Complete once: nothing more the second time.
     expect(completePreamble(text!, "", "figures/scheme.tex", needs).text).toBeNull();
   });
+  // A definition may need a package added with it; with no package line yet, both go before the document.
+  it("puts the definitions after the packages when the document has no package line", () => {
+    const bare = "\\documentclass{article}\n\\begin{document}\n\\end{document}\n";
+    const needs = { packages: ["xcolor"], preamble: [String.raw`\definecolor{c}{rgb}{1,0,0}`] };
+    const { text, added } = completePreamble(bare, "", "scheme.tex", needs);
+    expect(text).toBe("\\documentclass{article}\n\\usepackage{xcolor}\n\\definecolor{c}{rgb}{1,0,0}\n\\begin{document}\n\\end{document}\n");
+    expect(added).toEqual([String.raw`\usepackage{xcolor}`, String.raw`\definecolor{c}{rgb}{1,0,0}`]);
+  });
   it("adds a drawing program's whole block of definitions, once", () => {
     const block = RCMPD;
     const entry = ["% editable-figure source: s.reactio", ...block.map((line) => `% editable-figure preamble: ${line}`), String.raw`\begin{tikzpicture}\node {\rcmpd{1}};\end{tikzpicture}`].join("\n");
