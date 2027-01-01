@@ -554,6 +554,52 @@ mod unattended {
         assert!(matches!(plan, Ok(RefreshPlan::Ready(_))));
     }
 
+    /// Both stages, as the watcher runs them.
+    fn watched(root: &Path, source: &str, render: Render) -> Result<FigureRefresh, String> {
+        match prepare(root, source, true, render)? {
+            RefreshPlan::Ready(prepared) => install_prepared(root, &prepared),
+            RefreshPlan::NoFigure => Ok(FigureRefresh::NoFigure),
+            RefreshPlan::AwaitingConsent => Ok(FigureRefresh::AwaitingConsent),
+        }
+    }
+
+    // LATT-1270: deleting or renaming a drawing must not raise "Could not
+    // update the figure"; a drawing still there that fails to render must.
+    #[test]
+    fn a_watched_drawing_that_is_gone_is_left_alone() {
+        let fixture = pushed("figure-gone");
+        trust(&fixture.root);
+        refresh(&fixture.root, "figures/a.svg", &fake_render).unwrap();
+        let root = fixture.root.as_path();
+        let broken = |_: Tool, _: &Path, _: &Path, _: u32| Err("broken drawing".to_string());
+        assert_eq!(watched(root, "figures/a.svg", &broken), Err("broken drawing".to_string()));
+
+        fs::rename(fixture.path("figures/a.svg"), fixture.path("figures/b.svg")).unwrap();
+        assert_eq!(watched(root, "figures/a.svg", &fake_render), Ok(FigureRefresh::NoFigure));
+        // A deleted folder takes its drawings with it.
+        assert_eq!(watched(root, "gone/a.svg", &fake_render), Ok(FigureRefresh::NoFigure));
+        // The user's own click still says what is wrong.
+        assert!(refresh(&fixture.root, "figures/a.svg", &fake_render).is_err());
+
+        // An editor that saves by deleting and creating.
+        fixture.write("figures/a.svg", "<svg><circle/></svg>");
+        assert_eq!(watched(root, "figures/a.svg", &fake_render), Ok(FigureRefresh::Rendered));
+    }
+
+    #[test]
+    fn a_watched_drawing_removed_while_it_renders_is_left_alone() {
+        let fixture = pushed("figure-gone-mid-render");
+        trust(&fixture.root);
+        refresh(&fixture.root, "figures/a.svg", &fake_render).unwrap();
+        let Ok(RefreshPlan::Ready(prepared)) =
+            prepare(&fixture.root, "figures/a.svg", true, &fake_render)
+        else {
+            panic!("the drawing is rendered");
+        };
+        fs::remove_file(fixture.path("figures/a.svg")).unwrap();
+        assert_eq!(install_prepared(&fixture.root, &prepared), Ok(FigureRefresh::NoFigure));
+    }
+
     #[test]
     fn an_untrusted_project_never_renders_a_change_on_its_own() {
         let fixture = Fixture::project("figure-untrusted");
