@@ -71,8 +71,16 @@ describe("HTML across blocks", () => {
     ["a tag the fold cannot take over", "<details class=note>\n\n<img src=\"https://example.com/a.png\">\n\n</details>\n"],
     ["nothing else but that it is on the network", "<details>\n\n<img src=\"https://example.com/pixel.png\">\n\n</details>\n"],
     ["other HTML beside the picture", "<details>\n<summary>s</summary>\n\n<img src=\"https://example.com/a.png\">\n\n<p>x</p>\n\n</details>\n"],
+    ["a network picture beside a page", "<details>\n\n<img src=\"https://example.com/a.png\">\n\n<iframe src=\"page.html\"></iframe>\n\n</details>\n"],
+    ["a page with other HTML after it", "<details>\n\n<img src=\"a.png\">\n\n<iframe src=\"page.html\"></iframe><p>x</p>\n\n</details>\n"],
+    ["a page that is never closed", "<details>\n\n<img src=\"a.png\">\n\n<iframe src=\"page.html\">\n\n</details>\n"],
   ])("keeps a <details> with a picture and %s as one HTML block", (_label, text) => {
     expect(blocks(text)).toEqual(["raw:html"]);
+  });
+
+  // With no picture to edit, the sanitizer draws the fold and the page is not loaded.
+  it("keeps a <details> holding only an embedded page as one HTML block", () => {
+    expect(blocks("<details>\n\n<iframe src=\"https://example.com/frame\"></iframe>\n\n</details>\n")).toEqual(["raw:html"]);
   });
 
   it.each([

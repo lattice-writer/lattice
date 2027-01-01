@@ -94,21 +94,13 @@ const listsApart = (blocks: string[]) => blocks.every((text, index) => (
   !index || !LIST.test(blocks[index - 1]!) || (!LIST.test(text) && !text.startsWith(" "))
 ));
 const LIST = /^ *([-*]|1\.) /;
-/**
- * Resizing the Markdown picture in a fold that holds only pictures and an
- * iframe writes it as `<img>`: the body is then all HTML, which is one block. A
- * known gap, since other HTML keeps the whole element in the sanitizer.
- */
-const staysFold = (held: string[]) => !(
-  held.every((text) => /^(<|!\[)/.test(text)) && held.some((text) => text.startsWith("<iframe")) && held.some((text) => text.startsWith("!["))
-);
 const block = fc.oneof(
   { weight: 2, arbitrary: line },
   line.map((l) => `## ${l}`),
   fence,
   { weight: 3, arbitrary: fc.tuple(indent, list).map(([by, l]) => pad(l, by)) },
   fc.oneof(line, list).map(quoted),
-  { weight: 2, arbitrary: fc.array(plain, { minLength: 1, maxLength: 3 }).filter((held) => listsApart(held) && staysFold(held)).map((held) => `<details>\n<summary>More</summary>\n\n${held.join("\n\n")}\n\n</details>`) },
+  { weight: 2, arbitrary: fc.array(plain, { minLength: 1, maxLength: 3 }).filter(listsApart).map((held) => `<details>\n<summary>More</summary>\n\n${held.join("\n\n")}\n\n</details>`) },
   plain.map((held) => `<Callout type="note">\n\n${held}\n\n</Callout>`),
   table,
   image,

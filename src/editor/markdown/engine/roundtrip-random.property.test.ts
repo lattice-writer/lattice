@@ -228,6 +228,8 @@ describe("cases the random documents found", () => {
   it.each([
     ["a blank line before the closing tag", "![p](x.png)\n\n</details>"],
     ["the closing tag on the next line", "![p](x.png)\n</details>"],
+    ["an embedded page after it", "![p](x.png)\n\n<iframe src=\"https://example.com/frame\"></iframe>\n\n</details>"],
+    ["an embedded page before it", "<iframe src=\"page.html\"></iframe>\n\n![p](x.png)\n\n</details>"],
   ])("keeps a details block whose only picture is resized, with %s", (_name, tail) => {
     const file = `<details>\n<summary>More</summary>\n\n${tail}\n`;
     const { doc, baseline } = open(file);
