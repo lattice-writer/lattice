@@ -50,7 +50,8 @@ pub fn write_text(root: &Path, relative: &str, text: &str) -> Result<(), String>
         ));
     }
     let path = writable_path(root, relative)?;
-    crate::signed_writes::noting(&path, || fs::write(&path, text)).map_err(err)
+    let after = crate::signed_writes::After::Bytes(text.as_bytes());
+    crate::signed_writes::noting(&path, after, || fs::write(&path, text)).map_err(err)
 }
 
 #[cfg(test)]

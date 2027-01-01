@@ -37,13 +37,16 @@ pub fn convert_tldr_file(board: &Path) -> Result<PathBuf, String> {
     for candidate in candidates {
         let target = folder.join(candidate);
         // create_new: a file that appeared since the check is still never replaced.
-        match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
-            Ok(mut file) => {
-                file.write_all(json.as_bytes()).map_err(|error| {
-                    format!("The converted board could not be written: {error}")
-                })?;
-                return Ok(target);
-            }
+        let after = crate::signed_writes::After::Bytes(json.as_bytes());
+        let written = crate::signed_writes::noting(&target, after, || {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&target)?
+                .write_all(json.as_bytes())
+        });
+        match written {
+            Ok(()) => return Ok(target),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(format!("The converted board could not be written: {error}")),
         }

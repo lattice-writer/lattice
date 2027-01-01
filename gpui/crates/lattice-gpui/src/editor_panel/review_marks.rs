@@ -20,6 +20,7 @@
 //!
 //! A Markdown file's visual editor draws the same changes (`page.rs`).
 
+use language::Buffer;
 use lattice_editor::write;
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
@@ -158,9 +159,20 @@ impl EditorPanel {
         self.recompute_review(cx);
     }
 
+    /// `text` is what a read of the file, begun at `mark`, gave.
+    pub(super) fn review_read(&mut self, text: &str, mark: u64, cx: &mut Context<Self>) {
+        let Some(store) = store::try_store(cx) else {
+            return;
+        };
+        let root = self.project_root(cx);
+        store.update(cx, |store, cx| {
+            store.observe_disk(&root, &self.relative, text, mark, cx)
+        });
+    }
+
     /// Tell the store what this file is now seen to hold.
     pub(super) fn review_seen(&mut self, text: &str, source: Source, cx: &mut Context<Self>) {
-        self.review_tell(text, source, None, cx);
+        self.review_tell(text, source, None, None, cx);
     }
 
     fn review_tell(
@@ -168,6 +180,7 @@ impl EditorPanel {
         text: &str,
         source: Source,
         made: Option<Vec<diff::Edit>>,
+        signed: Option<Author>,
         cx: &mut Context<Self>,
     ) {
         let Some(store) = store::try_store(cx) else {
@@ -175,7 +188,7 @@ impl EditorPanel {
         };
         let root = self.project_root(cx);
         store.update(cx, |store, cx| {
-            store.observe_made(&root, &self.relative, text, source, made, cx)
+            store.observe_edit(&root, &self.relative, text, source, made, signed, cx)
         });
     }
 
@@ -203,20 +216,18 @@ impl EditorPanel {
 
     /// The buffer changed: the changes are worked out again.
     pub(super) fn review_edited(&mut self, cx: &mut Context<Self>) {
+        self.review_changed(None, cx);
+    }
+
+    /// `review_edited`, where `signed` is known to have made the change.
+    pub(super) fn review_changed(&mut self, signed: Option<Author>, cx: &mut Context<Self>) {
         if self.review_marks.session.is_none() {
             return;
         }
-        let source = if self.structured.is_some() {
-            Source::Page
-        } else if self.buffer.read(cx).peek_redo_stack().is_some() {
-            // Typing empties the redo stack.
-            Source::Undone
-        } else {
-            Source::Typed
-        };
+        let source = edit_source(self.structured.is_some(), self.buffer.read(cx));
         // A board's, sheet's or deck's page rewrites its whole source.
         let made = self.review_made(cx).filter(|_| source != Source::Page);
-        self.review_tell(&self.review_text(cx), source, made, cx);
+        self.review_tell(&self.review_text(cx), source, made, signed, cx);
         if self.review_marks.base.is_some() {
             self.recompute_review(cx);
         }
@@ -654,4 +665,16 @@ fn review_card(
         ),
         cx,
     ))
+}
+
+/// What made the buffer's last change: its page, an undo, or typing.
+pub(crate) fn edit_source(page: bool, buffer: &Buffer) -> Source {
+    if page {
+        Source::Page
+    } else if buffer.peek_redo_stack().is_some() {
+        // Typing empties the redo stack.
+        Source::Undone
+    } else {
+        Source::Typed
+    }
 }

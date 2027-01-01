@@ -18,7 +18,8 @@ The titlebar's Track changes turns on the project's local review mode: every tex
 The classic app shares the folder and still tracks only `.tex` and `.bib`; review mode it turned on gets a base for every other file the first time this app reads it.
 The changes are worked out rather than recorded (`history/review_mode/diff.rs`): the changed lines, then the words inside them, so a corrected word reads as that word, Chinese a character at a time.
 Who made them is recorded as they happen (`history/review_mode/store/observe.rs`, lattice-core's `Authorship`): typing is You, and every write through the editor's write entry names its writer (You for a command, Agent, or an MCP client's name), which lattice-core notes with the text before and after (`signed_writes`) for the store to sign the disk change with (`history/review_mode/store/signing.rs`), so your own command stays yours while the Agent works.
-A board, sheet or deck page's edit is yours unless an agent's tool was at work on it.
+A board, sheet or deck page names the agent tool call that made a change, and that change is signed with the call's maker; the rest of the page's edits are yours.
+One disk reading may hold several writes, so each is matched to its own text in order, and a change another program made in the same place as a signed one is not signed with that writer.
 Only a write made around the entry, by another program or by the Agent panel's own process, is told apart by time: the Agent's while its turn runs, else from outside Lattice.
 An editor tells the store of a disk version before its buffer takes it, so a reload is never signed as typing.
 Each is marked in the source as Overleaf's suggestions are: inserted words on a soft green block, removed words struck through on a soft red one at the point they left, both twice as strong on the change the caret is on, with a hover card naming who made it, drawing the change and offering Accept and Reject for it.

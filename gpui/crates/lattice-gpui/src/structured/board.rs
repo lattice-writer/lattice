@@ -11,6 +11,7 @@
 //!   being typed included;
 //! - the reader's camera stays out of the file, kept for the session by path.
 
+use lattice_core::project::Author;
 use std::time::Duration;
 
 use gpui::{AppContext as _, Context, Entity, Subscription, Task, Window};
@@ -60,7 +61,7 @@ impl StructuredDocument {
             BoardEvent::Changed => {
                 let task = cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(SAVE_DELAY).await;
-                    this.update(cx, |this, cx| this.write_board(cx)).ok();
+                    this.update(cx, |this, cx| this.write_board(None, cx)).ok();
                 });
                 if let Some(board) = &mut self.board {
                     board.save = Some(task);
@@ -80,8 +81,9 @@ impl StructuredDocument {
         }
     }
 
-    /// The board's text becomes the buffer's (what a pending edit waits for).
-    fn write_board(&mut self, cx: &mut Context<Self>) {
+    /// The board's text becomes the buffer's (what a pending edit waits for),
+    /// signed `by` the tool whose call just made it.
+    pub(super) fn write_board(&mut self, by: Option<Author>, cx: &mut Context<Self>) {
         let Some(board) = &mut self.board else {
             return;
         };
@@ -90,7 +92,7 @@ impl StructuredDocument {
         let text = view.update(cx, |view, _| view.file_text());
         if text != self.source {
             self.source = text;
-            cx.emit(StructuredEvent::Changed(self.source.clone()));
+            cx.emit(StructuredEvent::Changed(self.source.clone(), by));
         }
     }
 
@@ -106,7 +108,7 @@ impl StructuredDocument {
             .as_ref()
             .is_some_and(|board| board.save.is_some())
         {
-            self.write_board(cx);
+            self.write_board(None, cx);
         }
         cx.emit(StructuredEvent::Flushed);
     }

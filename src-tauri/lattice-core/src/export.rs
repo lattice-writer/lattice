@@ -72,7 +72,7 @@ fn validate_xlsx(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Where a file of `format` saved to `path` is written.
-pub(crate) fn destination(path: &Path, format: &Format) -> Result<PathBuf, String> {
+pub fn destination(path: &Path, format: &Format) -> Result<PathBuf, String> {
     if path.as_os_str().is_empty() {
         return Err(format.no_destination.to_string());
     }
@@ -99,26 +99,29 @@ const TEXT_COPY_EXTENSIONS: [&str; 12] =
     ["tex", "bib", "md", "txt", "sty", "cls", "bst", "bbx", "cbx", "ltx", "csv", "tsv"];
 const MAX_TEXT_COPY_BYTES: usize = 64 * 1024 * 1024;
 
+/// Where [`save_text_copy`] writes `path`.
+pub fn text_copy_destination(path: &Path) -> Result<PathBuf, String> {
+    if path.as_os_str().is_empty() {
+        return Err("Choose where to save the copy.".to_string());
+    }
+    match path.extension().and_then(|extension| extension.to_str()) {
+        None => Ok(path.with_extension("txt")),
+        Some(extension)
+            if TEXT_COPY_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(extension)) =>
+        {
+            Ok(path.to_path_buf())
+        }
+        Some(_) => {
+            Err("A copy must keep a text file's extension, such as .tex or .txt.".to_string())
+        }
+    }
+}
+
 /// A copy of the open file the writer could not save in place (a full disk, a
 /// project folder that went away), written where they chose. UTF-8 text only,
 /// under a text file's name; a name without an extension becomes `.txt`.
 pub fn save_text_copy(path: &Path, bytes: &[u8]) -> Result<String, String> {
-    if path.as_os_str().is_empty() {
-        return Err("Choose where to save the copy.".to_string());
-    }
-    let destination = match path.extension().and_then(|extension| extension.to_str()) {
-        None => path.with_extension("txt"),
-        Some(extension)
-            if TEXT_COPY_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(extension)) =>
-        {
-            path.to_path_buf()
-        }
-        Some(_) => {
-            return Err(
-                "A copy must keep a text file's extension, such as .tex or .txt.".to_string()
-            )
-        }
-    };
+    let destination = text_copy_destination(path)?;
     if bytes.len() > MAX_TEXT_COPY_BYTES {
         return Err("The text is too large to save as a copy.".to_string());
     }

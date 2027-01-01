@@ -10,6 +10,11 @@
 //! result envelope comes back (`agent:tool-result`) and goes to the Agent as
 //! it is.
 //!
+//! What a call writes is signed at the call's own boundary: the page names
+//! the call on the change it makes while writing (`doc:change`), and a board
+//! hands its text over as soon as the call ran. Nothing waits to guess which
+//! later edit was the tool's.
+//!
 //! A call the page cannot finish, because it was torn down (hibernated,
 //! reloaded) or its tab closed, is answered with an error rather than run
 //! again elsewhere: it may already have changed the document.
@@ -25,6 +30,7 @@ use futures::channel::oneshot;
 use gpui::Context;
 use lattice_board::board::BoardView;
 use lattice_board::board::agent_canvas::ToolError;
+use lattice_core::project::Author;
 use serde_json::{Value, json};
 
 use super::{StructuredDocument, StructuredKind};
@@ -36,20 +42,20 @@ pub type AgentCallResult = Result<Value, String>;
 #[derive(Default)]
 pub struct AgentCalls {
     next: u64,
-    pending: HashMap<u64, oneshot::Sender<AgentCallResult>>,
+    pending: HashMap<u64, (Author, oneshot::Sender<AgentCallResult>)>,
 }
 
 impl AgentCalls {
-    fn start(&mut self) -> (u64, oneshot::Receiver<AgentCallResult>) {
+    fn start(&mut self, by: Author) -> (u64, oneshot::Receiver<AgentCallResult>) {
         self.next += 1;
         let (sender, receiver) = oneshot::channel();
-        self.pending.insert(self.next, sender);
+        self.pending.insert(self.next, (by, sender));
         (self.next, receiver)
     }
 
     /// The page answered call `id` (an unknown or repeated id is dropped).
     fn finish(&mut self, payload: &Value) {
-        let Some(sender) = payload
+        let Some((_, sender)) = payload
             .get("id")
             .and_then(Value::as_u64)
             .and_then(|id| self.pending.remove(&id))
@@ -64,6 +70,11 @@ impl AgentCalls {
         sender.send(answer).ok();
     }
 
+    /// Whose call `id` is, while it is unanswered.
+    pub(super) fn author(&self, id: u64) -> Option<Author> {
+        self.pending.get(&id).map(|(by, _)| by.clone())
+    }
+
     /// A call has not been answered.
     pub(super) fn in_flight(&self) -> bool {
         !self.pending.is_empty()
@@ -71,7 +82,7 @@ impl AgentCalls {
 
     /// The page went away: every call it held fails.
     fn abandon(&mut self) {
-        for (_, sender) in self.pending.drain() {
+        for (_, (_, sender)) in self.pending.drain() {
             sender
                 .send(Err(
                     "The document closed before the Agent's call finished.".into()
@@ -107,22 +118,31 @@ impl StructuredDocument {
         self.shown
     }
 
-    /// Run the Agent's tool `request` (Synara's envelope) on the page; the
+    /// Run `by`'s tool `request` (Synara's envelope) on the page; the
     /// answer is the Tauri executor's result envelope.
     pub fn agent_tool(
         &mut self,
         request: Value,
+        by: Author,
         cx: &mut Context<Self>,
     ) -> oneshot::Receiver<AgentCallResult> {
         if let Some(board) = &self.board {
             let (sender, answer) = oneshot::channel();
             let view = board.view.clone();
-            sender
-                .send(view.update(cx, |view, cx| canvas_tool(view, &request, cx)))
-                .ok();
+            // The writer's own edit, still waiting to be written, is theirs.
+            if board.save.is_some() {
+                self.write_board(None, cx);
+            }
+            let result = view.update(cx, |view, cx| canvas_tool(view, &request, cx));
+            let wrote = request["action"] != "list"
+                && result.as_ref().is_ok_and(|answer| answer["ok"] == true);
+            if wrote {
+                self.write_board(Some(by), cx);
+            }
+            sender.send(result).ok();
             return answer;
         }
-        let (id, answer) = self.agent_calls.start();
+        let (id, answer) = self.agent_calls.start(by);
         let path = self.relative.clone();
         self.post(
             "agent:tool",
@@ -145,7 +165,8 @@ impl StructuredDocument {
             sender.send(Ok(json!({ "ready": true }))).ok();
             return answer;
         }
-        let (id, answer) = self.agent_calls.start();
+        // A wait writes nothing, so whose it is says nothing.
+        let (id, answer) = self.agent_calls.start(Author::Agent);
         let path = self.relative.clone();
         self.post(
             "agent:await-document",
@@ -231,8 +252,8 @@ mod tests {
     #[test]
     fn each_call_gets_its_own_answer() {
         let mut calls = AgentCalls::default();
-        let (first, mut first_answer) = calls.start();
-        let (second, mut second_answer) = calls.start();
+        let (first, mut first_answer) = calls.start(Author::Agent);
+        let (second, mut second_answer) = calls.start(Author::Agent);
         assert_ne!(first, second);
         calls.finish(&json!({ "id": second, "result": { "ok": true } }));
         assert_eq!(answer(&mut first_answer), None);
@@ -247,7 +268,7 @@ mod tests {
     #[test]
     fn a_repeated_answer_changes_nothing() {
         let mut calls = AgentCalls::default();
-        let (id, mut receiver) = calls.start();
+        let (id, mut receiver) = calls.start(Author::Agent);
         calls.finish(&json!({ "id": id, "result": 1 }));
         calls.finish(&json!({ "id": id, "result": 2 }));
         assert_eq!(answer(&mut receiver), Some(Ok(json!(1))));
@@ -256,7 +277,7 @@ mod tests {
     #[test]
     fn a_page_torn_down_fails_what_it_held_rather_than_dropping_it() {
         let mut calls = AgentCalls::default();
-        let (_, mut receiver) = calls.start();
+        let (_, mut receiver) = calls.start(Author::Agent);
         calls.abandon();
         assert!(matches!(answer(&mut receiver), Some(Err(_))));
         // Answers for the gone page find nothing to finish.

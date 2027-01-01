@@ -354,7 +354,7 @@ fn project_command(root: &Path, command: &str, args: &Value) -> Result<Value, St
                 .map_err(|error| format!("Invalid bibliography request: {error}"))?;
             // When the Agent stops waiting; an upgrade answers before it.
             let deadline = args.get("deadline").and_then(Value::as_u64);
-            mutation.run(&root, deadline)
+            disk::run_bibliography_mutation(&Permit::agent(), &root, mutation, deadline)
         }
         "remove_reference" => {
             let root = pinned(root, args, "the action could start")?;

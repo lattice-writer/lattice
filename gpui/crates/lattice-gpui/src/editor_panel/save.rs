@@ -4,6 +4,7 @@
 //! editor transaction with the text the buffer grew from as the base of a
 //! three-way merge.
 
+use lattice_core::signed_writes;
 use lattice_editor::write::{self, Permit, Writer, disk};
 use std::time::Duration;
 
@@ -13,7 +14,6 @@ use gpui::{AppContext as _, Context, Task};
 use lattice_i18n::t;
 
 use super::{DiskVersion, EditorPanel, EditorPanelEvent, SaveStatus, vanished_key};
-use crate::history::review_mode::store::Source;
 use crate::notices;
 
 /// The pause in typing after which the file saves; a build follows each save.
@@ -183,6 +183,8 @@ impl EditorPanel {
         cx.notify();
         let (landed, landing) = oneshot::channel::<Option<String>>();
         self.writing = Some(landing.shared());
+        // A signed write the merge picks up is noted before it or shows in it.
+        let mark = signed_writes::mark();
         let written = cx.background_spawn({
             let content = content.clone();
             let relative = relative.clone();
@@ -262,7 +264,7 @@ impl EditorPanel {
             };
             this.update(cx, |this, cx| {
                 // Told first, so it is signed as the disk's and not as typing.
-                this.review_seen(&merged, Source::Disk, cx);
+                this.review_read(&merged, mark, cx);
                 this.replace_text(merged, cx)
             })?;
             Ok(true)

@@ -95,6 +95,7 @@ pub mod rail_outline;
 mod review_bar;
 mod review_files;
 mod review_marks;
+pub(crate) use review_marks::edit_source;
 mod save;
 mod save_slot;
 pub mod scroll_sync;

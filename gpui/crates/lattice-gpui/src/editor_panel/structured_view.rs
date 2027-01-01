@@ -2,6 +2,7 @@
 //! (`crate::structured`) in place of the editor, over the panel's buffer,
 //! which it saves and keeps in step with disk as it does any file's.
 
+use lattice_core::project::Author;
 use lattice_editor::write::{self, Writer};
 use std::time::Duration;
 
@@ -42,7 +43,7 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) {
         match event {
-            StructuredEvent::Changed(text) => self.take_page_text(text.clone(), cx),
+            StructuredEvent::Changed(text, by) => self.take_page_text(text.clone(), by.clone(), cx),
             StructuredEvent::Persist(id) => {
                 let id = *id;
                 let save = self.save(cx);
@@ -79,7 +80,7 @@ impl EditorPanel {
     /// The page's editor serialized the document: the buffer takes it as an
     /// edit, which arms the autosave. The page keeps its own undo history,
     /// so the buffer keeps none of these.
-    fn take_page_text(&mut self, text: String, cx: &mut Context<Self>) {
+    fn take_page_text(&mut self, text: String, by: Option<Author>, cx: &mut Context<Self>) {
         if self.buffer.read(cx).text() == text {
             return;
         }
@@ -96,6 +97,9 @@ impl EditorPanel {
                 buffer.forget_transaction(id);
             }
         });
+        // Told now, not when the buffer's event arrives: a second change
+        // queued behind this one would be signed with it.
+        self.review_changed(by, cx);
     }
 
     /// The buffer's text changed (a reload from disk, a merge after a save):

@@ -57,7 +57,8 @@ const ROUTES: readonly Route[] = [
   {
     family: "spreadsheet",
     parse: parseAgentSpreadsheetToolRequest,
-    local: executeAgentSpreadsheetToolRequest as Route["local"],
+    // Its second argument is not the project's root.
+    local: ((request) => executeAgentSpreadsheetToolRequest(request)) as Route["local"],
     resultType: "lattice:spreadsheet-tool-result",
     failure: "spreadsheet_tool_failed",
   },

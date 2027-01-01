@@ -189,7 +189,9 @@ fn plan_names(
 
 /// Creates a new file, never through a link and never over anything.
 pub(super) fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    OpenOptions::new().write(true).create_new(true).open(path)?.write_all(bytes)
+    crate::signed_writes::noting(path, crate::signed_writes::After::Bytes(bytes), || {
+        OpenOptions::new().write(true).create_new(true).open(path)?.write_all(bytes)
+    })
 }
 
 /// Writes the whole set, or nothing: what this try created goes if one fails.

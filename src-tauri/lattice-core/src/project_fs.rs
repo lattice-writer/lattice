@@ -5,13 +5,14 @@
 //! makes replacing a pathname with a symlink harmless: the operation remains
 //! attached to the directory that was opened.
 
+use crate::signed_writes::{file_text, After, Before};
 use crate::util::{atomic_write_temporary, err, same_folder_case_change};
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{self, AtFlags, FileType, Mode, OFlags};
 use rustix::io::Errno;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use std::os::unix::ffi::OsStringExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path};
 
 const OUTSIDE: &str = "The requested path is outside the project.";
@@ -80,8 +81,23 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
-        crate::signed_writes::noting(&self.path.join(relative), || self.write_file(relative, bytes))
-            .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+        crate::signed_writes::noting_from(
+            &self.path.join(relative),
+            || self.held_text(relative),
+            After::Bytes(bytes),
+            || self.write_file(relative, bytes),
+        )
+        .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+    }
+
+    /// What `relative` holds before a write, read beneath the verified
+    /// folders and never through a link.
+    fn held_text(&self, relative: &str) -> Before {
+        match self.open_parent(relative, false) {
+            Ok((parent, name)) => text_at(&parent, &name),
+            // Its folders are not made yet, unless a link stands among them.
+            Err(_) => self.path.join(relative).symlink_metadata().is_err().then_some(None),
+        }
     }
 
     fn write_file(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
@@ -141,6 +157,12 @@ impl ProjectDir {
     }
 
     fn rename_into(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
+        let moving = crate::signed_writes::moving(&self.path.join(source));
+        self.rename_entry(source, destination, create)
+            .inspect(|()| moving.to(&self.path.join(destination)))
+    }
+
+    fn rename_entry(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
         let (source_parent, source_name) = self.open_parent(source, false)?;
         let (destination_parent, destination_name) = self.open_parent(destination, create)?;
         if file_type_at(&source_parent, &source_name).map_err(err)? == FileType::Symlink {
@@ -214,7 +236,7 @@ impl ProjectDir {
 
     pub fn remove(&self, relative: &str) -> Result<(), String> {
         let (parent, name) = self.open_parent(relative, false)?;
-        crate::signed_writes::noting(&self.path.join(relative), || remove_entry(&parent, &name))?;
+        remove_entry(&parent, &name, &self.path.join(relative))?;
         crate::bib_turn_guard::note_write(&self.path, relative);
         Ok(())
     }
@@ -236,17 +258,36 @@ impl ProjectDir {
     }
 }
 
+/// The text of `name` beneath `parent`, never following a link.
+fn text_at(parent: impl AsFd, name: impl rustix::path::Arg) -> Before {
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    match fs::openat(parent, name, flags, Mode::empty()) {
+        Ok(fd) => file_text(std::fs::File::from(fd)).map(Some),
+        Err(Errno::NOENT) => Some(None),
+        Err(_) => None,
+    }
+}
+
 /// Unlink `name` beneath `parent`; a real directory is emptied first, a
-/// symlink is removed itself and never followed.
-fn remove_entry(parent: &OwnedFd, name: impl rustix::path::Arg + Copy) -> Result<(), String> {
+/// symlink is removed itself and never followed. Each file is noted as its
+/// own removal; `path` is what it is noted as.
+fn remove_entry(
+    parent: &OwnedFd, name: impl rustix::path::Arg + Copy, path: &Path,
+) -> Result<(), String> {
     if file_type_at(parent, name).map_err(err)? != FileType::Directory {
-        return fs::unlinkat(parent, name, AtFlags::empty()).map_err(err);
+        return crate::signed_writes::noting_from(
+            path,
+            || text_at(parent, name),
+            After::Removed,
+            || fs::unlinkat(parent, name, AtFlags::empty()).map_err(err),
+        );
     }
     let directory = open_directory(parent, name).map_err(err)?;
     for entry in fs::Dir::read_from(open_directory(&directory, ".").map_err(err)?).map_err(err)? {
         let entry = entry.map_err(err)?;
         if !matches!(entry.file_name().to_bytes(), b"." | b"..") {
-            remove_entry(&directory, entry.file_name())?;
+            let child = OsStr::from_bytes(entry.file_name().to_bytes());
+            remove_entry(&directory, entry.file_name(), &path.join(child))?;
         }
     }
     fs::unlinkat(parent, name, AtFlags::REMOVEDIR).map_err(err)

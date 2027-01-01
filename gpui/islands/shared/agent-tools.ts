@@ -19,6 +19,7 @@
  *   agent:tool-result    { id, result }          the executor's envelope, or `{ ready: true }`
  *   agent:tool-result    { id, error }           what stopped it before an envelope existed
  */
+import { signChanges } from "./document";
 import { host } from "./host";
 import { toMessage } from "../../../src/app-utils";
 import {
@@ -48,6 +49,7 @@ function remaining(expiresAt: unknown, cap: number) {
 
 /** Run `request` against this page's registration, as `use-synara-host.ts` runs it. */
 async function execute(
+  call: unknown,
   document: AgentToolDocument,
   path: string,
   request: unknown,
@@ -63,7 +65,7 @@ async function execute(
     const parsed = parseAgentSpreadsheetToolRequest(request);
     if (!parsed) throw new Error("not a spreadsheet tool request");
     await waitForAgentSpreadsheetDocument(path, remaining(parsed.expiresAt, REGISTRATION_WAIT_MS)).catch(() => undefined);
-    return executeAgentSpreadsheetToolRequest(parsed);
+    return executeAgentSpreadsheetToolRequest(parsed, (write) => signChanges(call, write));
   }
   const parsed = parseAgentPresentationToolRequest(request);
   if (!parsed) throw new Error("not a presentation tool request");
@@ -92,7 +94,7 @@ export function serveAgentTools(document: AgentToolDocument, projectRoot: () => 
   const stops = [
     bridge.on("agent:tool", (payload) => {
       const { id, path, request } = (payload ?? {}) as { id?: unknown; path?: unknown; request?: unknown };
-      answer(id, execute(document, typeof path === "string" ? path : "", request, projectRoot));
+      answer(id, execute(id, document, typeof path === "string" ? path : "", request, projectRoot));
     }),
     bridge.on("agent:await-document", (payload) => {
       const { id, path, timeoutMs } = (payload ?? {}) as { id?: unknown; path?: unknown; timeoutMs?: unknown };

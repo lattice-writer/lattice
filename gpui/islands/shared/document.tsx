@@ -13,7 +13,8 @@
  *   doc:flush                                                 write pending edits now, then say so
  *   doc:locale  { locale }
  * Page to host:
- *   doc:change      { source }        the editor's serialized text
+ *   doc:change      { source, call? } the editor's serialized text; `call` names
+ *                                     the tool call that wrote it (`agent-tools.ts`)
  *   doc:view-state  { viewState }     per-reader view state, never in the file
  *   doc:drawn                         the first frame is up: reveal the page
  *   doc:flushed                       after a doc:flush, once its doc:change (if any) is sent
@@ -40,9 +41,20 @@ let pendingFlush: (() => boolean) | null = null;
 /** The text this page last sent or was sent, so an echo is not a change. */
 let sent: string | null = null;
 
+/** The tool call whose write is being sent, so the owner signs it as the caller's. */
+let writing: unknown = null;
+/** Run `write`, naming `call` on the change it sends before it first waits. */
+export function signChanges<T>(call: unknown, write: () => T): T {
+  writing = call;
+  try {
+    return write();
+  } finally {
+    writing = null;
+  }
+}
 const onChange = (next: string) => {
   sent = next;
-  host().post("doc:change", { source: next });
+  host().post("doc:change", writing === null ? { source: next } : { source: next, call: writing });
 };
 const onViewState = (viewState: unknown) => host().post("doc:view-state", { viewState });
 const onPersist = () => host().request<boolean>("doc:persist").catch(() => false);

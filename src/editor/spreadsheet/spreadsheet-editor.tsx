@@ -490,6 +490,7 @@ function SpreadsheetEditorSurface({
     doc,
     canWrite: true,
     path,
+    flush: () => flushRef.current(),
     commit: async () => {
       flushRef.current();
       // eslint-disable-next-line lingui/no-unlocalized-strings -- returned to the Agent as a tool error

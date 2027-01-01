@@ -40,6 +40,8 @@ export type AgentSpreadsheetDocument = {
   doc: Y.Doc;
   canWrite: boolean;
   commit?: () => Promise<void>;
+  /** Send the writer's edits still waiting to be serialized. */
+  flush?: () => void;
   path?: string;
   dispose?: () => void;
 };
@@ -112,6 +114,8 @@ export function parseAgentSpreadsheetToolRequest(value: unknown): AgentSpreadshe
 
 export async function executeAgentSpreadsheetToolRequest(
   request: AgentSpreadsheetToolRequest,
+  /** Wraps the write and the change it sends, so a host can tell whose it is. */
+  sign: <T>(write: () => T) => T = (write) => write(),
 ): Promise<AgentSpreadsheetToolResult> {
   // Released only after the reply is built, however the request ends.
   const held: { document?: AgentSpreadsheetDocument | null } = {};
@@ -134,9 +138,14 @@ export async function executeAgentSpreadsheetToolRequest(
         result = model.readSpreadsheetRange(document.doc, args);
       } else {
         if (!document.canWrite) throw toolError("This spreadsheet is read-only.", "spreadsheet_read_only");
-        const applied = model.recordedBatchResult(document.doc, request, args);
+        // The writer's edits still waiting go out first, as theirs.
+        document.flush?.();
+        const { applied, committed } = sign(() => ({
+          applied: model.recordedBatchResult(document.doc, request, args),
+          committed: document.commit?.(),
+        }));
         try {
-          await document.commit?.();
+          await committed;
           result = { ...applied, persistenceConfirmed: true };
         } catch {
           // The broker-generated request ID is not visible to the Agent, so an

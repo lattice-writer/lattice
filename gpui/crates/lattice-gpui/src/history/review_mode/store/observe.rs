@@ -152,7 +152,7 @@ impl ReviewModes {
 
     /// `path` is `text` because another version of it was brought in.
     fn take_version(&mut self, root: &Path, path: &str, text: &str, cx: &mut Context<Self>) {
-        signed_writes::take(&root.join(path), false, |_| true);
+        signed_writes::take(&root.join(path), u64::MAX, |_| true);
         self.stamp(root, path);
         let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
             return;
@@ -188,29 +188,32 @@ impl ReviewModes {
         source: Source,
         cx: &mut Context<Self>,
     ) {
-        self.observe_made(root, path, text, source, None, cx);
+        self.observe_edit(root, path, text, source, None, None, cx);
     }
 
-    /// `observe`, with the edits the source's buffer made to get there.
-    pub fn observe_made(
+    /// The buffer's `text` of `path` is from `source`, with the edits the
+    /// buffer made to get there, and by `signed` where that is known.
+    #[allow(clippy::too_many_arguments)]
+    pub fn observe_edit(
         &mut self,
         root: &Path,
         path: &str,
         text: &str,
         source: Source,
         made: Option<Vec<diff::Edit>>,
+        signed: Option<Author>,
         cx: &mut Context<Self>,
     ) {
         if source == Source::Disk {
-            self.observe_disk(root, path, text, u64::MAX, cx);
+            self.observe_disk(root, path, text, 0, cx);
         } else {
-            self.observed(root, path, text, source, made, None, cx);
+            self.observed(root, path, text, source, made, signed, cx);
         }
     }
 
     /// `path` was read from disk, by a read that began at `mark`: one change
     /// for each signed write it holds, and one for what none accounts for.
-    fn observe_disk(
+    pub fn observe_disk(
         &mut self,
         root: &Path,
         path: &str,
@@ -284,18 +287,13 @@ impl ReviewModes {
         let author = match source {
             Source::Coauthor => None,
             Source::Decision => Some(Author::You),
-            _ => Some(
-                signed
-                    .or_else(|| self.announced(root, path, source))
-                    .unwrap_or_else(|| match source {
-                        // A file on disk that no signed write accounts for:
-                        // the Agent panel's own process writes there too.
-                        Source::Disk if self.agent_writing(root, cx) => Author::Agent,
-                        Source::Disk => Author::Outside,
-                        // An agent's page tools announce themselves.
-                        _ => Author::You,
-                    }),
-            ),
+            _ => Some(signed.unwrap_or_else(|| match source {
+                // A file on disk that no signed write accounts for: the
+                // Agent panel's own process writes there too.
+                Source::Disk if self.agent_writing(root, cx) => Author::Agent,
+                Source::Disk => Author::Outside,
+                _ => Author::You,
+            })),
         };
         let mut edits: Vec<_> = diff::edits_between(&seen, &text)
             .into_iter()
@@ -308,7 +306,6 @@ impl ReviewModes {
         // With the setting off, tracking it started takes on nothing new and
         // only holds what already waits.
         let off = !self.marking && author.is_some();
-        let calling = self.page_call(root, path);
         if edited {
             self.sequence += 1;
         }
@@ -328,8 +325,7 @@ impl ReviewModes {
             });
         // For the Agent's changes alone, what the writer types is part of
         // what they are reviewed against.
-        let accepted =
-            review.automatic && !deciding && !calling && (author == Some(Author::You) || off);
+        let accepted = review.automatic && !deciding && (author == Some(Author::You) || off);
         // What was typed inside a waiting change stays for review, signed too.
         let mut inside = false;
         let mut run = review.typed.remove(path);
@@ -446,7 +442,7 @@ impl ReviewModes {
     /// Drop all that is known of `path`: its deletion stands, or a new file
     /// is gone.
     pub fn forget(&mut self, root: &Path, path: &str, cx: &mut Context<Self>) {
-        signed_writes::take(&root.join(path), true, |_| true);
+        signed_writes::take(&root.join(path), u64::MAX, |_| true);
         let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
             return;
         };
@@ -688,7 +684,7 @@ impl ReviewModes {
                     }
                 }
                 Found::Absent if based && !moved.removed.contains(&path) => {
-                    self.observe_deletion(root, &path, cx)
+                    self.observe_deletion(root, &path, mark, cx)
                 }
                 Found::Absent => self.forget(root, &path, cx),
             }
@@ -699,15 +695,16 @@ impl ReviewModes {
         }
     }
 
-    fn observe_deletion(&mut self, root: &Path, path: &str, cx: &mut Context<Self>) {
-        let removed = signed_writes::take(&root.join(path), true, |write| write.after.is_none());
+    fn observe_deletion(&mut self, root: &Path, path: &str, mark: u64, cx: &mut Context<Self>) {
+        let writes = signed_writes::take(&root.join(path), mark, |write| write.after.is_none());
         if self.change(root, path) == Some(Change::Deleted) {
             return;
         }
-        let by = removed
-            .last()
+        let by = writes
+            .iter()
+            .rev()
+            .find(|write| write.after.is_none())
             .map(|write| write.by.clone())
-            .or_else(|| self.announced(root, path, Source::Disk))
             .unwrap_or_else(|| {
                 if self.agent_writing(root, cx) {
                     Author::Agent

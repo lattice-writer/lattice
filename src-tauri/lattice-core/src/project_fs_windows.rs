@@ -1,10 +1,11 @@
 //! Capability-relative project writes on Windows. Directory handles remain
 //! anchored to the selected root even when another process renames a parent.
+use crate::signed_writes::{file_text, After, Before};
 use crate::util::{atomic_write_temporary, err, same_folder_case_change};
 use cap_std::fs::{Dir, OpenOptions};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const REFUSED: &str = "Symbolic links cannot be used for project file operations.";
@@ -82,8 +83,23 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
-        crate::signed_writes::noting(&self.path.join(relative), || self.write_file(relative, bytes))
-            .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+        crate::signed_writes::noting_from(
+            &self.path.join(relative),
+            || self.held_text(relative),
+            After::Bytes(bytes),
+            || self.write_file(relative, bytes),
+        )
+        .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+    }
+
+    /// What `relative` holds before a write, read beneath the verified
+    /// folders and never through a link.
+    fn held_text(&self, relative: &str) -> Before {
+        match self.parent(relative, false) {
+            Ok((parent, name)) => text_at(&parent, &name),
+            // Its folders are not made yet, unless a link stands among them.
+            Err(_) => self.path.join(relative).symlink_metadata().is_err().then_some(None),
+        }
     }
 
     fn write_file(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
@@ -117,7 +133,13 @@ impl ProjectDir {
             .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
-    fn rename_into(
+    fn rename_into(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
+        let moving = crate::signed_writes::moving(&self.path.join(source));
+        self.rename_entry(source, destination, create)
+            .inspect(|()| moving.to(&self.path.join(destination)))
+    }
+
+    fn rename_entry(
         &self, source_relative: &str, destination_relative: &str, create: bool,
     ) -> Result<(), String> {
         let (from, source) = self.parent(source_relative, false)?;
@@ -178,13 +200,23 @@ impl ProjectDir {
     pub fn remove(&self, relative: &str) -> Result<(), String> {
         let (parent, name) = self.parent(relative, false)?;
         let metadata = parent.symlink_metadata(&name).map_err(err)?;
-        crate::signed_writes::noting(&self.path.join(relative), || {
-            if metadata.is_dir() && !metadata.file_type().is_symlink() {
-                parent.remove_dir_all(name).map_err(err)
-            } else {
-                parent.remove_file(name).map_err(err)
+        let path = self.path.join(relative);
+        if metadata.is_dir() && !metadata.file_type().is_symlink() {
+            let mut held = Vec::new();
+            if let Ok(directory) = parent.open_dir(&name) {
+                files_beneath(&directory, &path, &mut held);
             }
-        })?;
+            crate::signed_writes::noting_removed(held, || {
+                parent.remove_dir_all(name).map_err(err)
+            })?;
+        } else {
+            crate::signed_writes::noting_from(
+                &path,
+                || text_at(&parent, &name),
+                After::Removed,
+                || parent.remove_file(&name).map_err(err),
+            )?;
+        }
         crate::bib_turn_guard::note_write(&self.path, relative);
         Ok(())
     }
@@ -204,6 +236,38 @@ impl ProjectDir {
             directory.remove_file(name).map_err(err)?;
         }
         Ok(())
+    }
+}
+
+/// The text of `name` beneath `parent`, never following a link.
+fn text_at(parent: &Dir, name: &OsStr) -> Before {
+    match parent.symlink_metadata(name) {
+        Ok(found) if found.is_file() => file_text(parent.open(name).ok()?.into_std()).map(Some),
+        Ok(_) => None,
+        Err(error) => (error.kind() == std::io::ErrorKind::NotFound).then_some(None),
+    }
+}
+
+/// The trackable files beneath `directory`, with the text each holds.
+fn files_beneath(directory: &Dir, path: &Path, into: &mut Vec<(PathBuf, String)>) {
+    let Ok(entries) = directory.entries() else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        let child = path.join(&name);
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => {
+                if let Ok(directory) = directory.open_dir(&name) {
+                    files_beneath(&directory, &child, into);
+                }
+            }
+            _ => {
+                if let Some(Some(text)) = text_at(directory, &name) {
+                    into.push((child, text));
+                }
+            }
+        }
     }
 }
 

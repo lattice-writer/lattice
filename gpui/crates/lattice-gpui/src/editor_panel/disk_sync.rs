@@ -3,6 +3,7 @@
 //! disk reloads a clean buffer and waits for an edited one's save to merge
 //! it; a file that left its path is followed, closed or held with its edits.
 
+use lattice_core::signed_writes;
 use lattice_editor::write::{Permit, disk, permit_copy, same_file};
 use std::{path::Path, time::Duration};
 
@@ -12,10 +13,7 @@ use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
 use super::{DiskVersion, EditorPanel, EditorPanelEvent, Vanished, save::normalize_breaks};
-use crate::{
-    history::review_mode::store::Source,
-    notices::{self, Notice, NoticeAction},
-};
+use crate::notices::{self, Notice, NoticeAction};
 
 /// How long a missing file is given to come back before it counts as gone:
 /// a save that deletes the old file before writing the new one leaves the
@@ -34,6 +32,7 @@ impl EditorPanel {
         let root = self.project.read(cx).root().to_path_buf();
         let relative = self.relative.clone();
         let disk = self.disk.clone();
+        let mark = signed_writes::mark();
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_spawn({
@@ -94,7 +93,7 @@ impl EditorPanel {
                     return;
                 }
                 this.disk = DiskVersion::Seen(stat);
-                this.review_seen(&content, Source::Disk, cx);
+                this.review_read(&content, mark, cx);
                 this.wash_landed(&content, cx);
                 this.replace_text(content, cx);
                 cx.emit(EditorPanelEvent::DiskEdit);

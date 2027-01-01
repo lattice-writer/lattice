@@ -723,7 +723,7 @@ fn perform(root: &Path, action: Action, permit: &Permit) -> Result<Value, String
             disk::write_text(permit, root, &relative, &content)?;
             Ok(json!({ "written": relative }))
         }
-        Action::Literature(request) => request.run_naming_bibliography(root),
+        Action::Literature(request) => disk::run_literature(permit, root, request),
         Action::ListAnnotations { status, path } => {
             annotation_list::listing(root, status, path.as_deref(), &|key| {
                 crate::annotations::model::Intent::parse(key)

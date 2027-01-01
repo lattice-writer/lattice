@@ -9,18 +9,20 @@
 
 #![allow(clippy::disallowed_methods)]
 
+use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
     sync::atomic::AtomicBool,
 };
 
 use lattice_core::{
+    agent_literature::{AgentBibliographyMutation, LiteratureRequest},
     export::{self, Format},
     latex,
     models::FileChange,
     papers::{self, CitationRemovalMode, FetchResult, HistoryMode, ImportResult},
     project::{self, TransactionRecord},
-    signed_writes::{self, Signing},
+    signed_writes::{self, After, Signing},
 };
 
 use super::Permit;
@@ -368,6 +370,27 @@ pub fn refetch_web_paper(
     papers::refetch_web_paper(root, id, cancel)
 }
 
+/// An agent's literature request; a citation or an upgrade writes the `.bib`.
+pub fn run_literature(
+    permit: &Permit,
+    root: &Path,
+    request: LiteratureRequest,
+) -> Result<Value, String> {
+    let _signed = permit.check(&[])?;
+    request.run_naming_bibliography(root)
+}
+
+/// The Agent panel's bibliography change.
+pub fn run_bibliography_mutation(
+    permit: &Permit,
+    root: &Path,
+    mutation: AgentBibliographyMutation,
+    deadline_ms: Option<u64>,
+) -> Result<Value, String> {
+    let _signed = permit.check(&[])?;
+    mutation.run(root, deadline_ms)
+}
+
 pub fn remove_reference(
     permit: &Permit,
     root: &Path,
@@ -432,7 +455,7 @@ pub fn git_abort_merge(permit: &Permit, root: &Path) -> Result<(), String> {
 pub fn restore_file(permit: &Permit, root: &Path, rev: &str, path: &str) -> Result<(), String> {
     let _signed = permit.check(&[&root.join(path)])?;
     // Git writes the file itself.
-    signed_writes::noting(&root.join(path), || {
+    signed_writes::noting(&root.join(path), After::OnDisk, || {
         lattice_core::git::restore_file(root, rev, path)
     })
 }
@@ -481,13 +504,19 @@ pub fn save_export(
     bytes: &[u8],
     format: &Format,
 ) -> Result<String, String> {
+    let path = &export::destination(path, format)?;
     let _signed = permit.check(&[path])?;
-    signed_writes::noting(path, || export::save(path, bytes, format))
+    signed_writes::noting(path, After::Bytes(bytes), || {
+        export::save(path, bytes, format)
+    })
 }
 
 pub fn save_text_copy(permit: &Permit, path: &Path, bytes: &[u8]) -> Result<String, String> {
+    let path = &export::text_copy_destination(path)?;
     let _signed = permit.check(&[path])?;
-    signed_writes::noting(path, || export::save_text_copy(path, bytes))
+    signed_writes::noting(path, After::Bytes(bytes), || {
+        export::save_text_copy(path, bytes)
+    })
 }
 
 pub fn export_project_zip(permit: &Permit, root: &Path, zip: &Path) -> Result<(), String> {
@@ -519,7 +548,8 @@ pub fn export_journal(
 /// Write `bytes` to a file, project or not: std's write under a permit.
 pub fn write_file(permit: &Permit, path: &Path, bytes: &[u8]) -> Result<(), String> {
     let _signed = permit.check(&[path])?;
-    signed_writes::noting(path, || std::fs::write(path, bytes)).map_err(|error| error.to_string())
+    signed_writes::noting(path, After::Bytes(bytes), || std::fs::write(path, bytes))
+        .map_err(|error| error.to_string())
 }
 
 /// Copy `source` over `destination`: std's copy under a permit.
@@ -527,5 +557,8 @@ pub fn copy_file(permit: &Permit, source: &Path, destination: &Path) -> std::io:
     let _signed = permit
         .check(&[destination])
         .map_err(std::io::Error::other)?;
-    signed_writes::noting(destination, || std::fs::copy(source, destination)).map(|_| ())
+    signed_writes::noting(destination, After::Copy(source), || {
+        std::fs::copy(source, destination)
+    })
+    .map(|_| ())
 }

@@ -68,6 +68,28 @@ describe("agent spreadsheet host protocol", () => {
     expect(values(doc, "A1:B1")).toEqual([[7, "result"]]);
   });
 
+  it("sends the writer's pending edits first, then only its own write inside the signed span", async () => {
+    const doc = seededDoc();
+    const calls: string[] = [];
+    doc.on("update", () => calls.push("write"));
+    const flush = vi.fn(() => { calls.push("flush"); });
+    const commit = vi.fn(async () => { calls.push("send"); });
+    cleanups.push(registerAgentSpreadsheetDocument("signed.lattice-sheet", { doc, canWrite: true, flush, commit }));
+    await executeAgentSpreadsheetToolRequest(
+      request("batch_update", {
+        version: 1, path: "signed.lattice-sheet",
+        operations: [{ type: "set_values", range: "A1", values: [[7]] }],
+      }),
+      (write) => {
+        calls.push("sign");
+        const result = write();
+        calls.push("signed");
+        return result;
+      },
+    );
+    expect(calls).toEqual(["flush", "sign", "write", "send", "signed"]);
+  });
+
   it("stores quoted plain numbers from the Agent as numeric cells", async () => {
     const doc = seededDoc();
     cleanups.push(registerAgentSpreadsheetDocument("data.lattice-sheet", { doc, canWrite: true }));

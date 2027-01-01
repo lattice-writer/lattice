@@ -7,11 +7,13 @@
 
 use std::{fs, path::PathBuf, time::Instant};
 
-use gpui::TestAppContext;
-use lattice_core::project::Author;
+use gpui::{AppContext as _, TestAppContext};
+use language::Buffer;
+use lattice_core::{project::Author, signed_writes};
 use lattice_editor::write::{Permit, disk, permit};
 
 use super::*;
+use crate::editor_panel::edit_source;
 
 /// One paragraph for each of three writers.
 const BASE: &str = "alpha end\n\nbravo end\n\ncharlie end\n";
@@ -114,6 +116,27 @@ impl Project {
         cx.run_until_parked();
     }
 
+    /// A read of `path` begun at `mark` gave `text`.
+    fn deliver(&self, path: &str, text: &str, mark: u64, cx: &mut TestAppContext) {
+        self.store.update(cx, |store, cx| {
+            store.observe_disk(&self.root, path, text, mark, cx)
+        });
+        cx.run_until_parked();
+    }
+
+    /// The page's change, made by `by`'s tool call or the person.
+    fn page(&self, text: &str, by: Option<Author>, cx: &mut TestAppContext) {
+        self.store.update(cx, |store, cx| {
+            store.observe_edit(&self.root, "main.tex", text, Source::Page, None, by, cx)
+        });
+        cx.run_until_parked();
+    }
+
+    fn base(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.store
+            .read_with(cx, |store, _| store.base_for(&self.root, "main.tex"))
+    }
+
     /// Who wrote `word` of `path`.
     fn who(&self, path: &str, word: &str, cx: &mut TestAppContext) -> Vec<Author> {
         self.store.read_with(cx, |store, _| {
@@ -180,6 +203,107 @@ fn every_write_order_is_signed_by_its_writers(cx: &mut TestAppContext) {
     }
 }
 
+/// A step of [`every_interleaving_signs_only_what_its_writer_wrote`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step {
+    Write(Who),
+    /// A read of the file starts and gets what it holds.
+    Read,
+    /// The oldest read reaches track changes.
+    Deliver,
+}
+
+/// Every order of up to five writes, reads and deliveries: another program's
+/// words are never the person's or the Agent's, and an entry write's words are
+/// its writer's, however late the read of them arrives. Each write replaces
+/// the same word of its own paragraph, so nothing can be told by what it says.
+#[gpui::test]
+fn every_interleaving_signs_only_what_its_writer_wrote(cx: &mut TestAppContext) {
+    const STEPS: [Step; 5] = [
+        Step::Write(Who::Command),
+        Step::Write(Who::Agent),
+        Step::Write(Who::External),
+        Step::Read,
+        Step::Deliver,
+    ];
+    let mut orders: Vec<Vec<Step>> = vec![Vec::new()];
+    let mut cases = Vec::new();
+    for _ in 0..5 {
+        let mut longer = Vec::new();
+        for order in &orders {
+            let reading = order.iter().filter(|step| **step == Step::Read).count()
+                > order.iter().filter(|step| **step == Step::Deliver).count();
+            let writes = writers(order).len();
+            for step in STEPS {
+                let possible = match step {
+                    Step::Write(_) => writes < 3,
+                    Step::Read => !reading,
+                    Step::Deliver => reading,
+                };
+                if possible {
+                    longer.push(order.iter().copied().chain([step]).collect::<Vec<_>>());
+                }
+            }
+        }
+        orders = longer;
+        cases.extend(
+            orders
+                .iter()
+                .filter(|order| !writers(order).is_empty() && order.contains(&Step::Read))
+                .cloned(),
+        );
+    }
+    assert_eq!(cases.len(), 630);
+    let files: Vec<String> = (0..cases.len()).map(|n| format!("case{n}.tex")).collect();
+    let project = project(&files, false, cx);
+    for (order, file) in cases.iter().zip(&files) {
+        let paragraphs: String = (0..3).map(|n| format!("p{n} old end\n\n")).collect();
+        fs::write(project.root.join(file), &paragraphs).expect("a file");
+        let mark = signed_writes::mark();
+        project.deliver(file, &paragraphs, mark, cx);
+        let mut written = 0;
+        let mut read = None;
+        for step in order
+            .iter()
+            .chain(&[Step::Deliver, Step::Read, Step::Deliver])
+        {
+            match step {
+                Step::Write(who) => {
+                    let text = project.disk(file).replace(
+                        &format!("p{written} old"),
+                        &format!("p{written} W{written}"),
+                    );
+                    project.write(file, *who, &text, cx);
+                    written += 1;
+                }
+                Step::Read => read = Some((signed_writes::mark(), project.disk(file))),
+                Step::Deliver => {
+                    if let Some((mark, text)) = read.take() {
+                        project.deliver(file, &text, mark, cx);
+                    }
+                }
+            }
+        }
+        for (n, who) in writers(order).iter().enumerate() {
+            assert_eq!(
+                project.who(file, &format!("W{n}"), cx),
+                [who.signs(false)],
+                "W{n} of {order:?}"
+            );
+        }
+    }
+}
+
+fn writers(order: &[Step]) -> Vec<Who> {
+    order
+        .iter()
+        .filter_map(|step| match step {
+            Step::Write(who) => Some(*who),
+            _ => None,
+        })
+        .collect()
+}
+
 /// An Agent's write merged under the person's unsaved typing: each keeps their
 /// own words, though the merged text is neither side of the write.
 #[gpui::test]
@@ -187,23 +311,48 @@ fn a_write_merged_under_unsaved_typing_keeps_both_names(cx: &mut TestAppContext)
     let project = one(cx);
     let typed = marked(BASE, "alpha", "TYPED");
     project.see(&typed, Source::Typed, cx);
+    let mark = signed_writes::mark();
     let written = marked(BASE, "bravo", "TWO");
     project.write("main.tex", Who::Agent, &written, cx);
-    project.see(&marked(&typed, "bravo", "TWO"), Source::Disk, cx);
+    project.deliver("main.tex", &marked(&typed, "bravo", "TWO"), mark, cx);
     assert_eq!(project.who("main.tex", "TYPED", cx), [Author::You]);
     assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
 }
 
+/// The person takes the Agent's words out and types their own, then undoes and
+/// redoes in the buffer, the last redo included: each text is signed by how the
+/// editor itself tells typing from undoing.
 #[gpui::test]
 fn undo_and_redo_give_a_write_its_writer_back(cx: &mut TestAppContext) {
     let project = one(cx);
     let written = marked(BASE, "alpha", "ONE");
     project.write("main.tex", Who::Agent, &written, cx);
     project.hear("main.tex", false, cx);
-    project.see(BASE, Source::Undone, cx);
-    assert_eq!(project.change("main.tex", cx), None);
-    project.see(&written, Source::Undone, cx);
-    assert_eq!(project.who("main.tex", "ONE", cx), [Author::Agent]);
+    let buffer = cx.new(|cx| Buffer::local(written.clone(), cx));
+    let change = |cx: &mut TestAppContext, edit: &dyn Fn(&mut Buffer, &mut Context<Buffer>)| {
+        let (text, source) = buffer.update(cx, |buffer, cx| {
+            buffer.finalize_last_transaction();
+            edit(buffer, cx);
+            buffer.finalize_last_transaction();
+            (buffer.text(), edit_source(false, buffer))
+        });
+        project.see(&text, source, cx);
+    };
+    let at = written.find("ONE ").expect("the word");
+    change(cx, &|buffer, cx| {
+        buffer.edit([(at..at + 4, "MINE ")], None, cx);
+    });
+    assert_eq!(project.who("main.tex", "MINE", cx), [Author::You]);
+    for _ in 0..2 {
+        change(cx, &|buffer, cx| {
+            buffer.undo(cx);
+        });
+        assert_eq!(project.who("main.tex", "ONE", cx), [Author::Agent]);
+        change(cx, &|buffer, cx| {
+            buffer.redo(cx);
+        });
+        assert_eq!(project.who("main.tex", "MINE", cx), [Author::You]);
+    }
 }
 
 #[gpui::test]
@@ -225,28 +374,24 @@ fn a_sync_is_nobodys_change_and_leaves_the_agents(cx: &mut TestAppContext) {
     assert_eq!(base, Some(marked(BASE, "charlie", "THEIRS")));
 }
 
-/// A board's or Markdown page's typing used to be the Agent's while its turn
-/// ran; only its page tools' edits are.
+/// A board's or sheet's own typing used to be the Agent's while its turn ran;
+/// only what a tool call wrote is, however the two follow one another.
 #[gpui::test]
 fn page_edits_are_the_persons_unless_a_tool_made_them(cx: &mut TestAppContext) {
     let project = one(cx);
-    let typed = marked(BASE, "alpha", "ONE");
     project.store.update(cx, |store, _| {
         store
             .turn_ended
             .insert(project.root.clone(), Instant::now());
     });
-    project.see(&typed, Source::Page, cx);
+    let first = marked(BASE, "alpha", "ONE");
+    project.page(&first, None, cx);
+    let tool = marked(&first, "bravo", "TWO");
+    project.page(&tool, Some(Author::Agent), cx);
+    project.page(&marked(&tool, "charlie", "THREE"), None, cx);
     assert_eq!(project.who("main.tex", "ONE", cx), [Author::You]);
-    let ticket = project.store.update(cx, |store, _| {
-        store.expect(&project.root, "main.tex", Author::Agent)
-    });
-    project.see(&marked(&typed, "bravo", "TWO"), Source::Page, cx);
-    project
-        .store
-        .update(cx, |store, cx| store.expect_ended(ticket, true, cx));
     assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
-    assert_eq!(project.who("main.tex", "ONE", cx), [Author::You]);
+    assert_eq!(project.who("main.tex", "THREE", cx), [Author::You]);
 }
 
 #[gpui::test]
@@ -288,4 +433,39 @@ fn marking_only_the_agent_takes_the_persons_command_as_read(cx: &mut TestAppCont
     project.hear("main.tex", false, cx);
     assert_eq!(project.change("main.tex", cx), Some(Change::Edited));
     assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
+}
+
+/// With only the Agent's changes marked, one read holding a command, an
+/// Agent's write and another program's takes just the command into what is
+/// reviewed against, which is also what rejecting the rest gives back.
+#[gpui::test]
+fn one_read_of_mixed_writers_accepts_only_the_persons(cx: &mut TestAppContext) {
+    let project = project(&["main.tex".into()], true, cx);
+    let mine = marked(BASE, "alpha", "ONE");
+    project.write("main.tex", Who::Command, &mine, cx);
+    let agent = marked(&mine, "bravo", "TWO");
+    project.write("main.tex", Who::Agent, &agent, cx);
+    let theirs = marked(&agent, "charlie", "THREE");
+    project.write("main.tex", Who::External, &theirs, cx);
+    project.hear("main.tex", false, cx);
+    assert_eq!(project.base(cx), Some(mine));
+    assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
+    assert_eq!(project.who("main.tex", "THREE", cx), [Author::Outside]);
+}
+
+/// A copy saved without an extension lands under `.txt`, and is signed there.
+#[gpui::test]
+fn a_saved_copy_is_signed_under_the_name_it_lands_in(cx: &mut TestAppContext) {
+    let project = one(cx);
+    disk::save_text_copy(
+        &Permit::agent(),
+        &project.root.join("notes"),
+        b"kept words\n",
+    )
+    .expect("a copy");
+    project.hear("notes.txt", false, cx);
+    let who = project.store.read_with(cx, |store, _| {
+        store.file_authors(&project.root, "notes.txt")
+    });
+    assert_eq!(who, [Author::Agent]);
 }

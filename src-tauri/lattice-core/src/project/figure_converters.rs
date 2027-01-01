@@ -340,7 +340,10 @@ fn render_figure(
 /// there is replaced, never written through.
 fn replace(folder: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let part = folder.join(format!(".{name}.{}.part", Uuid::new_v4()));
-    let written = write_new(&part, bytes).and_then(|()| fs::rename(&part, folder.join(name)));
+    let after = crate::signed_writes::After::Bytes(bytes);
+    let written = crate::signed_writes::noting(&folder.join(name), after, || {
+        write_new(&part, bytes).and_then(|()| fs::rename(&part, folder.join(name)))
+    });
     if written.is_err() {
         let _ = fs::remove_file(&part);
     }

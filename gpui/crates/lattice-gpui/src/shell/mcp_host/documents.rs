@@ -10,12 +10,12 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use gpui::{App, Context, Task, Window};
+use gpui::{Context, Task, Window};
 use lattice_core::project::Author;
 use lattice_editor::write::Permit;
 use serde_json::{Value, json};
 
-use crate::{history::review_mode::store as review_store, mcp::tools::Action, shell::Shell};
+use crate::{mcp::tools::Action, shell::Shell};
 
 /// How long a call may wait for its document to open and answer.
 const CALL_PATIENCE_MS: f64 = 60_000.;
@@ -47,16 +47,6 @@ fn unwrap(envelope: &Value) -> Result<Value, String> {
         .and_then(Value::as_str)
         .unwrap_or("Lattice's document tool failed.")
         .to_string())
-}
-
-/// Tell Track changes that `who`'s call is about to write `path`.
-fn announce(root: &Path, path: &str, who: &str, cx: &mut App) -> u64 {
-    let by = Author::Client(who.to_string());
-    review_store::store(cx).update(cx, |store, _| store.expect(root, path, by))
-}
-
-fn answered(ticket: u64, wrote: bool, cx: &mut App) {
-    review_store::store(cx).update(cx, |store, cx| store.expect_ended(ticket, wrote, cx));
 }
 
 impl Shell {
@@ -98,26 +88,18 @@ impl Shell {
                     "args": args,
                     "expiresAt": expires,
                 });
-                // A read announces no write.
-                let writes = !action.contains("list") && !action.contains("read");
-                let (root, name) = (root.to_path_buf(), path.clone());
-                let opening = self.open_structured(root.clone(), path, expires, window, cx);
+                let root = root.to_path_buf();
+                let by = Author::Client(who.to_string());
+                let opening = self.open_structured(root, path, expires, window, cx);
                 cx.spawn(async move |_, cx| {
                     let document = opening.await?;
-                    // Announced once the document is open: what others write
-                    // while it opens is not this client's.
-                    let ticket = writes.then(|| cx.update(|cx| announce(&root, &name, &who, cx)));
                     let answer =
-                        document.update(cx, |document, cx| document.agent_tool(request, cx));
-                    let outcome = answer
+                        document.update(cx, |document, cx| document.agent_tool(request, by, cx));
+                    answer
                         .await
                         .map_err(|_| "The document closed.".to_string())
                         .and_then(|answer| answer)
-                        .and_then(|envelope| unwrap(&envelope));
-                    if let Some(ticket) = ticket {
-                        cx.update(|cx| answered(ticket, outcome.is_ok(), cx));
-                    }
-                    outcome
+                        .and_then(|envelope| unwrap(&envelope))
                 })
             }
             _ => Task::ready(Err("That call is not a document call.".into())),

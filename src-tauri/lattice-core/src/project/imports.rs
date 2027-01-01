@@ -108,7 +108,8 @@ pub fn import_assets(
     let mut imported = Vec::new();
     for (source, file_name) in files {
         let destination = available_path(&target, file_name, true, &BTreeSet::new());
-        crate::signed_writes::noting(&destination, || fs::copy(source, &destination))
+        let after = crate::signed_writes::After::Copy(source);
+        crate::signed_writes::noting(&destination, after, || fs::copy(source, &destination))
             .map_err(err)?;
         imported.push(
             destination
@@ -558,7 +559,9 @@ pub fn import_files(
             Planned::Existing => written += 1,
             Planned::Text { content } => edits.push((file.path.clone(), content.clone())),
             Planned::Binary { source, destination } => {
-                fs::copy(source, destination).map_err(err)?;
+                let after = crate::signed_writes::After::Copy(source);
+                crate::signed_writes::noting(destination, after, || fs::copy(source, destination))
+                    .map_err(err)?;
                 written += 1;
                 progress(written, total);
             }

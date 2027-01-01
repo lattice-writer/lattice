@@ -96,7 +96,8 @@ pub fn add_manuscript(
     let mut written = Vec::new();
     let result = files.iter().try_for_each(|(relative, body)| {
         let path = paths::creation_path(root, relative)?;
-        crate::signed_writes::noting(&path, || {
+        let after = crate::signed_writes::After::Bytes(body);
+        crate::signed_writes::noting(&path, after, || {
             let mut file =
                 fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(
                     |error| match error.kind() {

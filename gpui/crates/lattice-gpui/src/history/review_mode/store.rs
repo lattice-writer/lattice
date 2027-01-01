@@ -16,8 +16,7 @@
 //! accepts is one write. Files that are not open keep theirs only here.
 //!
 //! [`observe`] is told of every text a file is seen to hold, and by whom:
-//! [`signing`] shares a disk version out among the writes Lattice signed, and
-//! [`expect`] knows which page edits an agent's tools made;
+//! [`signing`] shares a disk version out among the writes Lattice signed;
 //! [`decide`] accepts and rejects whole files; [`undo`] keeps rejections to
 //! take back; [`renames`] tells a rename from a deletion and a new file, and
 //! [`sync`] takes in what a sync wrote.
@@ -28,7 +27,6 @@
 #[cfg(all(test, feature = "offscreen-shots"))]
 mod authorship_tests;
 mod decide;
-mod expect;
 mod observe;
 mod renames;
 mod signing;
@@ -131,7 +129,6 @@ struct ProjectReview {
 #[derive(Default)]
 pub struct ReviewModes {
     projects: HashMap<PathBuf, ProjectReview>,
-    expected: Vec<expect::Expected>,
     /// When the Agent panel's last turn ended in a project: a write it made
     /// is seen a moment later.
     turn_ended: HashMap<PathBuf, Instant>,
@@ -339,7 +336,6 @@ impl ReviewModes {
                 write.detach();
             }
         }
-        self.expected.retain(|expected| !expected.is_in(root));
         signed_writes::clear(root);
         let review = self.projects.entry(root.to_path_buf()).or_default();
         let same = review.active;
@@ -743,6 +739,8 @@ impl ReviewModes {
     }
 
     fn rekey(&mut self, root: &Path, from: &str, to: &str) {
+        // Writes noted under the old name and not read yet move with it.
+        signed_writes::moving(&root.join(from)).to(&root.join(to));
         let Some(review) = self.projects.get_mut(root) else {
             return;
         };

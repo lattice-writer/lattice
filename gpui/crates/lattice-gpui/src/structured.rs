@@ -138,8 +138,9 @@ impl StructuredKind {
 
 /// What the document tells its panel.
 pub enum StructuredEvent {
-    /// The page's editor has new text for the file.
-    Changed(String),
+    /// The page's editor has new text for the file, and the tool caller who
+    /// wrote it where one did.
+    Changed(String, Option<lattice_core::project::Author>),
     /// The page asks for the file to be saved now; answer with
     /// [`StructuredDocument::persisted`].
     Persist(u64),
@@ -464,7 +465,11 @@ impl StructuredDocument {
                     return;
                 }
                 self.source = source.to_string();
-                cx.emit(StructuredEvent::Changed(self.source.clone()));
+                let by = payload
+                    .get("call")
+                    .and_then(Value::as_u64)
+                    .and_then(|call| self.agent_calls.author(call));
+                cx.emit(StructuredEvent::Changed(self.source.clone(), by));
             }
             "doc:view-state" => {
                 if let Some(state) = payload.get("viewState") {
