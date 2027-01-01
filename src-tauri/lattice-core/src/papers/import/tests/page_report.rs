@@ -214,3 +214,62 @@ fn a_doi_cited_page_already_in_the_bibliography_says_how_its_entry_differs() {
         assert_eq!(project.bibliography(), entry);
     }
 }
+
+/// An entry may hold only the publisher's link: the DOI's record then shares no
+/// identifier with it, and may state the title, author or year differently.
+#[test]
+fn a_link_an_entry_holds_without_its_doi_is_not_cited_a_second_time() {
+    let _lock = tool_lock();
+    let page = "<html><head><title>Deep learning | Nature</title><meta name='citation_doi' content='doi:10.5555/deep-learning'></head><body></body></html>";
+    let base = serve_routes(vec![("/articles/deep-learning".into(), 200, page.into())]);
+    let url = format!("{base}/articles/deep-learning");
+    let project = TestProject::new("");
+    let _bibcite = ToolOverride::set(&commands::BIBCITE, &reading_bibcite(&project, json!({})));
+    let lecun = "LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey";
+    let entry = |key: &str, title: &str, author: &str, year: &str, rest: &str| {
+        format!("@article{{{key}, title={{{title}}}, author={{{author}}}, year={{{year}}}, {rest}}}\n")
+    };
+    let add = || {
+        import_reference_with_held(
+            &project.root,
+            &url,
+            HistoryMode::Defer,
+            FullText::Skip,
+            &|_| {},
+            &AtomicBool::new(false),
+        )
+    };
+    let linked = format!("url={{{url}/}}");
+
+    for (title, author, year, differs) in [
+        ("Deep learning", lecun, "2014", "year"),
+        ("Deep learning", "Hinton, Geoffrey", "2015", "author"),
+        ("Shallow learning", lecun, "2015", "title"),
+    ] {
+        let held_entry = entry("mine", title, author, year, &linked);
+        project.write("references.bib", &held_entry);
+        let (result, held) = add();
+        let result = result.unwrap();
+        assert!(result.already_imported, "{differs}");
+        assert_eq!(result.citation_key.as_deref(), Some("mine"));
+        let held = held.expect("the entry already cited");
+        let fields: Vec<_> = held.report.conflicts.iter().map(|it| it.field.as_str()).collect();
+        assert_eq!(fields, [differs]);
+        assert_eq!(project.bibliography(), held_entry);
+    }
+
+    // A link that is only alike, one two works share, and one whose entry
+    // names another DOI do not identify the work.
+    let other = |key: &str, rest: &str| entry(key, "Another Study", "Doe, Jane", "2001", rest);
+    for bibliography in [
+        other("near", &format!("url={{{url}-2}}")),
+        other("query", &format!("url={{{url}?part=2}}")),
+        other("one", &linked) + &other("two", &linked),
+        other("identified", &format!("{linked}, doi={{10.5555/another}}")),
+    ] {
+        project.write("references.bib", &bibliography);
+        let result = add().0.unwrap();
+        assert!(!result.already_imported, "{bibliography}");
+        assert_eq!(result.citation_key.as_deref(), Some("lecun2015deep"), "{bibliography}");
+    }
+}
