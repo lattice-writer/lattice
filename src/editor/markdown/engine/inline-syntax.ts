@@ -16,6 +16,7 @@
  */
 import type { PhrasingContent } from "mdast";
 import { closeColorSpan, spanColor } from "./inline-color";
+import { alignTextSource } from "./text-source-alignment";
 
 type Position = { start: { offset?: number }; end: { offset?: number } };
 /** Phrasing as parsed, plus this module's own node kinds. */
@@ -37,6 +38,7 @@ export function extendPhrasing(children: PhrasingContent[], source: string, text
   if (textColors) nodes = colorSpans(nodes);
   nodes = htmlTags(nodes);
   nodes = underlines(nodes);
+  nodes = nodes.flatMap((node) => splitLines(node, source));
   nodes = nodes.flatMap((node) => splitWrittenApart(node, source));
   nodes = wikiLinks(nodes, source);
   nodes = highlights(nodes, source);
@@ -114,6 +116,32 @@ function literalText(node: Phrasing, source: string): boolean {
 }
 
 const textPiece = (value: string, start: number): Phrasing => ({ type: "text", value, position: at(start, start + value.length) });
+
+/**
+ * A text node apart at its line breaks, so each line is still literal text
+ * where the source holds more than the break: a quote's `>`, an item's indent.
+ * `mergeText` joins the pieces again.
+ */
+function splitLines(node: Phrasing, source: string): Phrasing[] {
+  const from = startOf(node);
+  const to = endOf(node);
+  if (node.type !== "text" || from == null || to == null || !node.value!.includes("\n")) return [node];
+  const written = source.slice(from, to);
+  const lines = alignTextSource(node.value!, written);
+  if (!lines) return [node];
+  const values = node.value!.split("\n");
+  const result: Phrasing[] = [];
+  let newline = -1;
+  let end = 0;
+  lines.forEach((line, index) => {
+    newline = written.indexOf("\n", newline + 1);
+    const start = index ? written.lastIndexOf(line, (newline < 0 ? written.length : newline) - line.length) : 0;
+    if (index) result.push({ type: "text", value: "\n", position: at(from + end, from + start) });
+    end = start + line.length;
+    result.push({ type: "text", value: values[index]!, position: at(from + start, from + end) });
+  });
+  return result;
+}
 
 /** A character escaped with a backslash, or written as a hex character reference. */
 const WRITTEN_APART = /(\\[!-/:-@[-`{-~]|&#x[0-9A-F]{1,6};)/;
@@ -198,6 +226,8 @@ type Token = { node: Phrasing } | { delimiter: number; before: string; after: st
  */
 function beside(node: Phrasing | undefined, end: 0 | -1, source: string): string {
   if (!node) return "";
+  // A line break is one whatever the next line's prefix; one written as a reference has no newline here.
+  if (node.value === "\n" && source.slice(startOf(node), endOf(node)).includes("\n")) return "\n";
   return (literalText(node, source) ? Array.from(node.value!).at(end) : undefined) ?? "x";
 }
 
