@@ -11,7 +11,7 @@ use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
 
-use super::Steps;
+use super::{Steps, markdown_split::WIDE_WINDOW};
 use crate::{editor_panel::DocumentView, scenario::Run};
 
 impl Run {
@@ -388,7 +388,12 @@ impl Run {
             .await?;
 
         // Alone, the form spans the panel; beside the source it is laid out
-        // narrower, the source taking the rest.
+        // narrower, the source taking the rest. A narrow editor panel stacks
+        // the two at one width, so the window is widened for this.
+        let window_size = self.with_window(cx, |_, window, _| window.viewport_size())?;
+        let height = f32::from(window_size.height);
+        self.resize_to(cx, WIDE_WINDOW, height).await?;
+        self.flushed(cx).await;
         let alone = cx.update(|cx| bib.read(cx).laid_out_width());
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
@@ -408,6 +413,8 @@ impl Run {
             alone > 0. && split,
             json!({ "alone": alone, "beside": beside }),
         );
+        self.resize_to(cx, f32::from(window_size.width), height)
+            .await?;
         // The next bibliography opens in the source again.
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
