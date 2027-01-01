@@ -227,7 +227,9 @@ fn a_link_an_entry_holds_without_its_doi_is_not_cited_a_second_time() {
     let _bibcite = ToolOverride::set(&commands::BIBCITE, &reading_bibcite(&project, json!({})));
     let lecun = "LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey";
     let entry = |key: &str, title: &str, author: &str, year: &str, rest: &str| {
-        format!("@article{{{key}, title={{{title}}}, author={{{author}}}, year={{{year}}}, {rest}}}\n")
+        format!(
+            "@article{{{key}, title={{{title}}}, author={{{author}}}, year={{{year}}}, {rest}}}\n"
+        )
     };
     let add = || {
         import_reference_with_held(

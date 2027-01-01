@@ -1,5 +1,6 @@
 #[cfg(unix)]
 use super::super::bundle::PaperMetadata;
+use super::existing_arxiv::existing_explicit_arxiv_citation;
 use super::*;
 #[cfg(unix)]
 use crate::commands;
