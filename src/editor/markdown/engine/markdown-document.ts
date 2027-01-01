@@ -20,7 +20,9 @@ import { carriedSources } from "./carried-run";
 import { keepBlockIndents } from "./block-indents";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
+import { collectLabels, definitionContext, type Labels } from "./definition-context";
 import { documentToMarkdownTree } from "./document-to-markdown";
+import { closeEnvelope, openEnvelope, type Envelope } from "./file-envelope";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
 import { documentBlocks, rawBlock, type BlockRange, type ParseOptions } from "./markdown-to-document";
 import { semanticKey } from "./semantic-key";
@@ -34,7 +36,6 @@ const ENGINE_TEXT_LIMIT = 4_000_000;
 
 export type UnavailableReason = "mixed-line-endings" | "too-large" | "parse-failed";
 
-type Envelope = { bom: boolean; crlf: boolean };
 
 type BaselineEntry = {
   node: PmNode;
@@ -74,39 +75,6 @@ export type SerializedMarkdown = {
   /** False when a changed run could not be verified to read back as shown. */
   verified: boolean;
 };
-
-function openEnvelope(text: string): { envelope: Envelope; body: string } | null {
-  const bom = text.startsWith("\uFEFF");
-  const body = bom ? text.slice(1) : text;
-  if (!body.includes("\r")) return { envelope: { bom, crlf: false }, body };
-  // Every line ending must be CRLF; anything mixed would be rewritten on save.
-  if (/\r(?!\n)|(?<!\r)\n/.test(body)) return null;
-  return { envelope: { bom, crlf: true }, body: body.replace(/\r\n/g, "\n") };
-}
-
-function closeEnvelope(body: string, envelope: Envelope): string {
-  return `${envelope.bom ? "\uFEFF" : ""}${envelope.crlf ? body.replace(/\n/g, "\r\n") : body}`;
-}
-
-type Labels = { links: Set<string>; footnotes: Set<string> };
-
-function collectLabels(node: { type: string; label?: string | null; children?: unknown[] }, labels: Labels) {
-  if (node.type === "definition" && node.label) labels.links.add(node.label);
-  if (node.type === "footnoteDefinition" && node.label) labels.footnotes.add(node.label);
-  for (const child of (node.children ?? []) as (typeof node)[]) collectLabels(child, labels);
-}
-
-/**
- * Definitions appended after a run parsed on its own, so references inside it
- * resolve exactly as they do in the whole file.
- */
-function definitionContext(labels: MarkdownBaseline["labels"]): string {
-  const lines = [
-    ...[...labels.links].map((label) => `[${label}]: #`),
-    ...[...labels.footnotes].map((label) => `[^${label}]: .`),
-  ];
-  return lines.length ? `\n\n${lines.join("\n\n")}\n` : "";
-}
 
 type ParsedBlocks = { entries: BaselineEntry[]; trailing: string; labels: Labels };
 
