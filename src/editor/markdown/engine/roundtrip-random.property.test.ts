@@ -138,12 +138,12 @@ const typedBeside = fc.record({
   typed: fc.constantFrom(...DELIMITERS),
 });
 
-/** What each character of a paragraph is formatted as. */
+/** What each character of a paragraph is formatted as, its line breaks too. */
 function formatted(paragraph: PmNode): string[] {
   const result: string[] = [];
   paragraph.forEach((child) => {
     const marks = child.marks.map((mark) => mark.type.name).filter((name) => name !== "latticeSource").sort();
-    for (const character of child.text ?? "") result.push(`${character} ${marks.join(" ")}`);
+    for (const character of child.type.name === "latticeSoftBreak" ? "\n" : child.text ?? "") result.push(`${character} ${marks.join(" ")}`);
   });
   return result;
 }
@@ -158,17 +158,29 @@ const run = fc.record({
   formats: fc.subarray([...FORMATS]),
 });
 
-function checkFormats(runs: { text: string; formats: readonly string[] }[]) {
-  // A paragraph drops the space at its ends, so both ends are letters.
-  const all = [{ text: "x", formats: [] }, ...runs, { text: "y", formats: [] }];
-  const paragraph = schema.nodes.paragraph!.create(null, Fragment.from(all.map(({ text, formats }) => (
-    schema.text(text, formats.map((name) => schema.marks[name]!.create()))
-  ))));
+/** Where a paragraph stands. In a quote or a list item the later lines of its source start with a prefix. */
+const HOLDERS = ["doc", "blockquote", "bulletList"] as const;
+
+function checkFormats(lines: { text: string; formats: readonly string[] }[][], holder: (typeof HOLDERS)[number]) {
+  // A line drops the space at its ends, so both ends are letters.
+  const content = lines.flatMap((runs, line) => [
+    ...(line ? [schema.nodes.latticeSoftBreak!.create()] : []),
+    ...[{ text: "x", formats: [] }, ...runs, { text: "y", formats: [] }].map(({ text, formats }) => (
+      schema.text(text, formats.map((name) => schema.marks[name]!.create()))
+    )),
+  ]);
+  const paragraph = schema.nodes.paragraph!.create(null, Fragment.from(content));
+  const block = holder === "doc" ? paragraph
+    : holder === "blockquote" ? schema.nodes.blockquote!.create(null, paragraph)
+      : schema.nodes.bulletList!.create(null, schema.nodes.listItem!.create(null, paragraph));
   const { doc, baseline } = open("x\n");
-  const saved = serializeMarkdown(doc.copy(Fragment.from(paragraph)), baseline).text;
-  const reopened = open(saved).doc;
-  expect(reopened.childCount, saved).toBe(1);
-  expect(formatted(reopened.child(0)), `saved: ${JSON.stringify(saved)}`).toEqual(formatted(paragraph));
+  const saved = serializeMarkdown(doc.copy(Fragment.from(block)), baseline).text;
+  let reopened = open(saved).doc;
+  while (!reopened.isTextblock) {
+    expect(reopened.childCount, saved).toBe(1);
+    reopened = reopened.child(0);
+  }
+  expect(formatted(reopened), `saved: ${JSON.stringify(saved)}`).toEqual(formatted(paragraph));
 }
 
 describe("saving and reopening random documents", () => {
@@ -191,7 +203,9 @@ describe("saving and reopening random documents", () => {
   }, RUNS ? 3_600_000 : 60_000);
 
   it("keeps bold, italic, strikethrough and highlight beside any punctuation and each other", () => {
-    fc.assert(fc.property(fc.array(run, { minLength: 1, maxLength: 3 }), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
+    const line = fc.array(run, { minLength: 1, maxLength: 3 });
+    const lines = fc.array(line, { minLength: 1, maxLength: 2 });
+    fc.assert(fc.property(lines, fc.constantFrom(...HOLDERS), checkFormats), { seed: SEED, numRuns: RUNS || 1500 });
   }, RUNS ? 3_600_000 : 60_000);
 });
 
@@ -267,6 +281,25 @@ describe("cases the random documents found", () => {
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
     const saved = serializeMarkdown(edited, baseline).text;
     expect(formatted(open(saved).doc.child(0)), JSON.stringify(saved)).toEqual(formatted(edited.child(0)));
+  });
+
+  it.each([
+    ["a highlight in a quote", "> ==a==\n> b\n", "a highlight|\n |b "],
+    ["a highlight in a list item", "- ==a==\n  b\n", "a highlight|\n |b "],
+    ["a highlight after an indented line", "==a==\n  b\n", "a highlight|\n |b "],
+    ["a highlight on the second line", "> a\n> ==b==\n", "a |\n |b highlight"],
+    ["a highlight across the lines", "> ==a\n> b==\n", "a highlight|\n highlight|b highlight"],
+    ["a highlight beside an escape", "> ==a==\\*\n> b\n", "a highlight|* |\n |b "],
+    ["no delimiter at the start of a line", "> ==a\n> == b\n", "= |= |a |\n |= |= |  |b "],
+  ])("reads %s over two lines", (_name, file, shown) => {
+    let paragraph = open(file).doc;
+    while (!paragraph.isTextblock) paragraph = paragraph.child(0);
+    expect(formatted(paragraph).join("|")).toBe(shown);
+  });
+
+  it("reads a wiki link in a quoted paragraph of two lines", () => {
+    const paragraph = open("> [[a]]\n> b\n").doc.child(0).child(0);
+    expect(paragraph.child(0).type.name).toBe("latticeWikiLink");
   });
 
   it("keeps a wiki link in a paragraph that needs an escape", () => {
