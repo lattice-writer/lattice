@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use lattice_core::papers::PaperSummary;
 
+use super::add_sheet::facts::Page;
+
 /// What the panel asks the shell to do.
 pub enum PapersEvent {
     /// Open a reading file of the project (project-relative), at a line.
@@ -45,6 +47,14 @@ pub enum PapersEvent {
     /// hold first, then hands it back to `refresh_saved`. The root is the
     /// project the import added to: another project's entry is not touched.
     RefreshEntry { root: PathBuf, key: String },
+    /// Compare, on an added link Papers already held: Add papers lists it
+    /// with the page's values beside the entry's.
+    Compare {
+        root: PathBuf,
+        url: String,
+        key: String,
+        page: Page,
+    },
     /// A title the box looked up, for Add reference to review: several works,
     /// or one without an entry.
     Review {

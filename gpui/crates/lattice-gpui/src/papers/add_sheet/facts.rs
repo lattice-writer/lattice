@@ -28,16 +28,16 @@ use crate::{
 /// Whether a row lists what its entry lacks: a link, a PDF, or a Zotero
 /// paper, which comes through the same rows. arXiv and DOI records stay as
 /// they were.
-pub(super) fn in_scope(kind: ReferenceKind, id: &str) -> bool {
+pub(in crate::papers) fn in_scope(kind: ReferenceKind, id: &str) -> bool {
     matches!(kind, ReferenceKind::Url | ReferenceKind::Pdf) || id.starts_with("zotero:")
 }
 
 /// The record a page's lookup answered, and what the lookup says of where it
 /// read each value.
-pub(super) type Page = (String, Option<Value>);
+pub(in crate::papers) type Page = (String, Option<Value>);
 
 /// What a record not yet added would lack.
-pub(super) fn missing_of(record: &str) -> Vec<String> {
+pub(in crate::papers) fn missing_of(record: &str) -> Vec<String> {
     CitationReport::of_entry(record, record, None)
         .map(|report| report.missing)
         .unwrap_or_default()
@@ -64,13 +64,23 @@ pub(super) fn missing_of_pdf(probe: &LocalPdfProbe) -> Vec<String> {
 
 /// The page's side of what an import reported, as a record to compare with;
 /// the import has left the site's stand-in names out of it already.
-pub(super) fn page_of_report(report: &CitationReport) -> Option<Page> {
+pub(in crate::papers) fn page_of_report(report: &CitationReport) -> Option<Page> {
     let fields: Vec<String> = report
         .conflicts
         .iter()
         .map(|conflict| format!("  {} = {{{}}}", conflict.field, conflict.found))
         .collect();
     (!fields.is_empty()).then(|| (format!("@misc{{page,\n{}\n}}\n", fields.join(",\n")), None))
+}
+
+/// The differences an import's notice names: the title, author and year.
+pub(in crate::papers) fn noticed(report: &CitationReport) -> Vec<&str> {
+    report
+        .conflicts
+        .iter()
+        .map(|conflict| conflict.field.as_str())
+        .filter(|field| matches!(*field, "title" | "author" | "year"))
+        .collect()
 }
 
 /// One row's entry as the bibliography holds it, and the writer's picks.
@@ -241,6 +251,16 @@ pub(super) fn differs_words(fields: &[&str]) -> String {
         t!("{fields} differs from the page", fields = named)
     } else {
         t!("{fields} differ from the page", fields = named)
+    }
+}
+
+/// The sentence a notice ends with about an entry that differs from its page.
+pub(in crate::papers) fn its_differs_words(fields: &[&str]) -> String {
+    let named = listed(fields);
+    if fields.len() == 1 {
+        t!("Its {fields} differs from the page.", fields = named)
+    } else {
+        t!("Its {fields} differ from the page.", fields = named)
     }
 }
 

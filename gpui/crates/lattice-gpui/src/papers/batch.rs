@@ -380,6 +380,7 @@ impl PapersPanel {
             failed: t!("Could not add the annotations: {problem}").to_string(),
         };
         self.just_added.clear();
+        self.just_lacking = None;
         self.batch = Batch {
             items: requests
                 .iter()

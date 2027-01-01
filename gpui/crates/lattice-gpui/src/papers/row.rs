@@ -38,7 +38,7 @@ use lattice_ui::{
     tokens::FONT_WEIGHT_REGULAR,
 };
 
-use super::{FetchState, PapersEvent, PapersPanel, model};
+use super::{FetchState, PapersEvent, PapersPanel, add_sheet::facts_view::missing_line, model};
 
 mod actions;
 mod byline;
@@ -503,6 +503,18 @@ impl PapersPanel {
                     .pl(px(22.))
                     .children(byline)
                     .children(actions),
+            );
+        }
+        let lacking = self.just_lacking.as_ref().filter(|(key, missing)| {
+            facts.recent && !missing.is_empty() && paper.citation_key.as_ref() == Some(key)
+        });
+        if let Some((_, missing)) = lacking {
+            row = row.child(
+                missing_line(missing, cx)
+                    .relative()
+                    .mt(px(4.))
+                    .pl(px(22.))
+                    .children(probe(&cited, "missing")),
             );
         }
         if let Some((hits, expanded)) = facts.hits.filter(|(hits, _)| !hits.is_empty()) {

@@ -56,6 +56,14 @@ msgstr "编辑条目"
 msgid "Fetch web page again"
 msgstr "重新获取网页"
 
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Its {fields} differ from the page."
+msgstr "它的{fields}与网页不同。"
+
+#: lattice-gpui/src/papers/add_sheet/facts.rs
+msgid "Its {fields} differs from the page."
+msgstr "它的{fields}与网页不同。"
+
 #: lattice-editor/src/latex/card_uses.rs
 msgid "Line {line}"
 msgstr "第 {line} 行"

@@ -13,6 +13,7 @@ The box's down arrow comes into the list, whose arrows, Home and End walk the pa
 A paper the box just added arrives in the accent's wash, an empty library shows the card-index drawing, and the library's loading line fades in after a moment.
 An import saves the full text with the citation unless Add papers' "Also save full text (Markdown)" is off; a paper already cited offers Refresh entry, which checks its entry against its sources and writes what they say unless that would replace a value the writer stated; and an import that finds the paper tools missing offers their install.
 A link, PDF or Zotero row in Add papers names a missing title, author or year with Edit entry, and where the page says something else than an entry already cited, shows both values with one choice per field, Yours by default; nothing is written until Update, which changes only the fields picked from the page and can be undone with Change while the sheet is open.
+A link or PDF link added from the box says what it lacks on its Just added row, and one already cited whose title, author or year differs says so in its notice, where Compare lists it in Add papers with both values.
 The palette lists Add papers, Discover literature and Check references under Research.
 A maximised panel lays the papers out as a table and shows the selected paper in an inspector: its uses in the manuscript, abstract and record.
 The table's actions end the Title column and cover no other column; a list narrower than 840px keeps the two-line rows beside the inspector.

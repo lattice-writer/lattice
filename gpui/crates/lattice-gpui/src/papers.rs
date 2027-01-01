@@ -253,6 +253,9 @@ pub struct PapersPanel {
     pub(crate) recent: Option<RecentImport>,
     /// Citation keys or arXiv ids this window just added.
     pub(crate) just_added: HashSet<String>,
+    /// The link the box just added, by citation key, and what its entry
+    /// lacks; each listing reads it again.
+    just_lacking: Option<(String, Vec<String>)>,
     /// Counts the imports started, and the last one to land with whether it
     /// added its paper.
     import_tickets: u64,
@@ -342,6 +345,7 @@ impl PapersPanel {
             importing: None,
             recent: None,
             just_added: HashSet::new(),
+            just_lacking: None,
             import_tickets: 0,
             last_import: None,
             cite_ticket: None,
@@ -402,6 +406,7 @@ impl PapersPanel {
         self.navigations += 1;
         self.recent = None;
         self.just_added.clear();
+        self.just_lacking = None;
         self.expanded_hits.clear();
         self.abstracts = inspector::Abstracts::default();
         self.use_details = Default::default();
@@ -500,6 +505,7 @@ impl PapersPanel {
         self.load_generation += 1;
         let generation = self.load_generation;
         let list_root = root.clone();
+        let added = self.just_lacking.as_ref().map(|(key, _)| key.clone());
         let listing = cx.background_spawn(async move {
             let listed = core_papers::list_papers(&list_root);
             // Every import, download and removal ends in a listing: the
@@ -509,13 +515,24 @@ impl PapersPanel {
             }
             let downloads =
                 core_papers::list_bibliography_downloads(&list_root).unwrap_or_default();
-            (listed, downloads)
+            let lacking = added.and_then(|key| {
+                let (_, entry) =
+                    lattice_core::citation_audit::primary_entry(&list_root, &key).ok()??;
+                Some((key, add_sheet::facts::missing_of(&entry)))
+            });
+            (listed, downloads, lacking)
         });
         self._load = Some(cx.spawn(async move |this, cx| {
-            let (listed, downloads) = listing.await;
+            let (listed, downloads, lacking) = listing.await;
             this.update(cx, |this, cx| {
                 if this.load_generation != generation {
                     return;
+                }
+                if let Some((key, missing)) = lacking
+                    && let Some(just) = &mut this.just_lacking
+                    && just.0 == key
+                {
+                    just.1 = missing;
                 }
                 match listed {
                     Ok(papers) => {

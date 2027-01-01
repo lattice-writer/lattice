@@ -35,8 +35,8 @@ use super::{
 
 mod pdf;
 pub use pdf::is_pdf;
-mod facts;
-mod facts_view;
+pub(super) mod facts;
+pub(super) mod facts_view;
 mod outcome;
 mod tools;
 mod view;
@@ -164,6 +164,9 @@ pub struct AddPapers {
     chosen: HashMap<String, usize>,
     /// The entry of each row that has one, and the writer's picks there.
     compared: HashMap<String, facts::Compared>,
+    /// The rows an import already compared, by row: the paper's citation key
+    /// and what its page said.
+    known: HashMap<String, (String, facts::Page)>,
     /// The rows Papers held when Add was pressed, which stay listed.
     held: HashSet<String>,
     /// The row whose candidates are open, and the one highlighted there.
@@ -219,6 +222,7 @@ impl AddPapers {
             pending: HashSet::new(),
             chosen: HashMap::new(),
             compared: HashMap::new(),
+            known: HashMap::new(),
             held: HashSet::new(),
             choosing: None,
             tab: Tab::default(),
@@ -281,7 +285,8 @@ impl AddPapers {
                 // A link Papers holds is looked up too, to compare its page.
                 let compare = row.state == RowState::Duplicate
                     && row.reference.kind == ReferenceKind::Url
-                    && !self.lookups.contains_key(&row.reference.id);
+                    && !self.lookups.contains_key(&row.reference.id)
+                    && !self.known.contains_key(&row.reference.id);
                 (row.state == RowState::Resolving || compare)
                     && !self.pending.contains(&row.reference.id)
             })
@@ -336,6 +341,9 @@ impl AddPapers {
 
     /// The record a link's lookup answered, to compare its entry with.
     fn page_of_lookup(&self, id: &str, kind: ReferenceKind) -> Option<facts::Page> {
+        if let Some((_, page)) = self.known.get(id) {
+            return Some(page.clone());
+        }
         match self.lookups.get(id) {
             Some(Lookup::Done(resolved))
                 if kind == ReferenceKind::Url && !resolved.bibtex.trim().is_empty() =>
@@ -380,6 +388,13 @@ impl AddPapers {
                     pdf: None,
                     missing: Vec::new(),
                 };
+                if let Some((key, _)) = self.known.get(&reference.id)
+                    && let Some(paper) = library
+                        .iter()
+                        .find(|paper| paper.citation_key.as_deref() == Some(key.as_str()))
+                {
+                    return from_library(paper);
+                }
                 if let Some(record) = &reference.record {
                     if let Some(existing) = model::find_in_library(library, &record.identity) {
                         return from_library(existing);
@@ -482,6 +497,46 @@ impl AddPapers {
                 }
             })
             .collect()
+    }
+
+    /// A link an import found Papers already held, listed with the two
+    /// values side by side: what the import read of the page, so the row
+    /// says what its notice said.
+    pub(crate) fn compare(
+        &mut self,
+        url: &str,
+        key: String,
+        page: facts::Page,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.zotero = None;
+        self.tab = Tab::All;
+        let mut text = self.text.read(cx).value().trim_end().to_string();
+        if !text.lines().any(|line| line.trim() == url) {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(url);
+        }
+        if let Some(reference) = model::parse_pasted_references(&text)
+            .into_iter()
+            .find(|reference| reference.input == url)
+        {
+            // Listed even while a batch has the sheet.
+            self.held.insert(reference.id.clone());
+            // Read again, unless a write of it is under way.
+            if !self.compared.get(&reference.id).is_some_and(|it| it.busy) {
+                self.compared.remove(&reference.id);
+            }
+            self.known.insert(reference.id, (key, page));
+        }
+        self._settle = None;
+        self.text
+            .update(cx, |state, cx| state.set_value(text.clone(), window, cx));
+        self.settle(text, cx);
+        self.read_entries(cx);
+        cx.notify();
     }
 
     pub(super) fn shown(&self, rows: &[Row]) -> Vec<Row> {

@@ -2,7 +2,7 @@
 //! entry, and the two values side by side, one radio group a field.
 
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
     px,
 };
@@ -18,6 +18,20 @@ use super::{
     facts::{Compared, differs_words, missing_words, update_words, updated_words},
 };
 use crate::papers::batch::{BatchItem, ItemState};
+
+/// "Missing year", as a row of Add papers or of the Papers list says it.
+pub(in crate::papers) fn missing_line(missing: &[String], cx: &App) -> Div {
+    let palette = cx.palette();
+    let warning = mix(palette.warning, palette.text, 0.28);
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_role(TextRole::Caption, cx)
+        .text_color(warning)
+        .child(Icon::CIRCLE_ALERT.element(ICON_SMALL, warning))
+        .child(missing_words(missing))
+}
 
 impl AddPapers {
     /// The row's entry, while the row stands for it.
@@ -56,7 +70,6 @@ impl AddPapers {
         leaving: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let palette = cx.palette().clone();
         let entry = self.entry_of(row, item);
         let missing = self.missing_in(row, item);
         let differs = entry.filter(|entry| !entry.conflicts.is_empty() || entry.error.is_some());
@@ -64,20 +77,11 @@ impl AddPapers {
             return None;
         }
         let id = row.reference.id.clone();
-        let warning = mix(palette.warning, palette.text, 0.28);
-        let missing_line = (!missing.is_empty()).then(|| {
+        let lacks = (!missing.is_empty()).then(|| {
             let edit = entry.filter(|_| leaving).map(|entry| entry.key.clone());
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .text_role(TextRole::Caption, cx)
-                .text_color(warning)
-                .child(Icon::CIRCLE_ALERT.element(ICON_SMALL, warning))
-                .child(missing_words(missing))
-                .when_some(edit, |line, key| {
-                    line.child(Self::edit_button(format!("add-papers-edit:{id}"), key, cx))
-                })
+            missing_line(missing, cx).when_some(edit, |line, key| {
+                line.child(Self::edit_button(format!("add-papers-edit:{id}"), key, cx))
+            })
         });
         Some(
             div()
@@ -88,7 +92,7 @@ impl AddPapers {
                 .pl(px(78.))
                 .pr(px(12.))
                 .pb(px(10.))
-                .children(missing_line)
+                .children(lacks)
                 .children(differs.map(|entry| self.comparison(row, entry, leaving, cx)))
                 .into_any_element(),
         )

@@ -3,6 +3,8 @@
 use lattice_core::papers as core_papers;
 use lattice_i18n::t;
 
+use crate::papers::add_sheet::facts::its_differs_words;
+
 /// What an import says when it lands (`ImportNotices`): Discover
 /// literature's says everything; the box's and a reviewed title's settle as
 /// a "Just added" row, so only what that row cannot say is said.
@@ -19,6 +21,7 @@ pub(crate) enum Notices {
 pub(super) fn import_notice(
     imported: &core_papers::ImportResult,
     notices: Notices,
+    differs: &[&str],
 ) -> Option<String> {
     let quiet = notices == Notices::Problems
         && !imported.cancelled
@@ -57,6 +60,11 @@ pub(super) fn import_notice(
         ),
         (false, true, None) => t!("“{title}” is already in Papers.", title = title),
         (false, false, command) => added_notice(imported, command),
+    };
+    let said = if differs.is_empty() {
+        said
+    } else {
+        format!("{said} {}", its_differs_words(differs))
     };
     Some(match imported.text_gap.as_ref().map(text_gap_sentence) {
         Some(gap) => format!("{said} {gap}"),
@@ -138,7 +146,7 @@ mod tests {
                 })
             })
         };
-        let said = |no_text| import_notice(&gap(no_text), Notices::Problems).unwrap();
+        let said = |no_text| import_notice(&gap(no_text), Notices::Problems, &[]).unwrap();
         assert!(
             said(false).ends_with(
                 "Its full text is incomplete: pages 3–4, 9 of 12 could not be fully read."
@@ -149,7 +157,8 @@ mod tests {
 
     #[test]
     fn a_held_or_cancelled_import_says_so_and_a_plain_add_leaves_it_to_its_row() {
-        let notice = |result: &core_papers::ImportResult| import_notice(result, Notices::Problems);
+        let notice =
+            |result: &core_papers::ImportResult| import_notice(result, Notices::Problems, &[]);
         assert_eq!(notice(&result(|_| {})), None);
         assert_eq!(
             notice(&result(|r| r.already_imported = true)).as_deref(),
@@ -171,11 +180,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_held_paper_that_differs_from_its_page_says_in_what() {
+        let held = result(|r| r.already_imported = true);
+        assert_eq!(
+            import_notice(&held, Notices::Problems, &["author", "year"]).as_deref(),
+            Some(
+                "“Attention” is already in Papers — cite it with \\cite{vaswani2017}. Its author and year differ from the page."
+            )
+        );
+    }
+
     /// Discover literature's adds say everything (`notices: "all"`), worded
     /// as `importReference` words them.
     #[test]
     fn a_discover_add_says_what_it_added_and_whether_its_text_came() {
-        let all = |result: &core_papers::ImportResult| import_notice(result, Notices::All);
+        let all = |result: &core_papers::ImportResult| import_notice(result, Notices::All, &[]);
         let arxiv = |r: &mut core_papers::ImportResult| r.arxiv_id = "1706.03762".into();
         assert_eq!(
             all(&result(arxiv)).as_deref(),

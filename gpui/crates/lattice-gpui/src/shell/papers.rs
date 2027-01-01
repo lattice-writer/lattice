@@ -77,6 +77,24 @@ impl Shell {
             PapersEvent::RefreshEntry { root, key } => {
                 self.refresh_entry(root.clone(), key.clone(), cx)
             }
+            PapersEvent::Compare {
+                root,
+                url,
+                key,
+                page,
+            } => {
+                if self.root(cx).as_ref() != Some(root) {
+                    return;
+                }
+                if self.documents.add_papers.is_none() {
+                    self.open_add_papers(String::new(), window, cx);
+                }
+                if let Some(view) = self.documents.add_papers.clone() {
+                    view.update(cx, |view, cx| {
+                        view.compare(url, key.clone(), page.clone(), window, cx)
+                    });
+                }
+            }
             PapersEvent::Refetch(paper) => self.refetch_web_page((**paper).clone(), cx),
             PapersEvent::Listed => {
                 #[cfg(target_os = "macos")]

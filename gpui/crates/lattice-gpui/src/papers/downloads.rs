@@ -30,7 +30,9 @@ use lattice_core::papers::{self as core_papers, HistoryMode, PaperSummary};
 use lattice_i18n::t;
 
 use super::{
-    FETCHED_LINGER, FetchState, Importing, PapersEvent, PapersPanel, model,
+    FETCHED_LINGER, FetchState, Importing, PapersEvent, PapersPanel,
+    add_sheet::facts,
+    model,
     model::{LineHit, RecentImport, ReferenceKind, paper_key},
 };
 use crate::notices;
@@ -98,6 +100,7 @@ impl PapersPanel {
         // Each add from the box starts a fresh "Just added" set
         // (`startBatch`); Discover literature's adds leave it be.
         self.just_added.clear();
+        self.just_lacking = None;
         self.import(query.clone(), query, review, Notices::Problems, cx);
     }
 
@@ -279,6 +282,9 @@ impl PapersPanel {
         if cite {
             self.cite_ticket = None;
         }
+        // Links and PDF links say what they lack and where they differ, as
+        // their rows in Add papers do.
+        let link = model::reference_kind(&query).is_some_and(|kind| facts::in_scope(kind, ""));
         match result {
             Ok(imported) => {
                 if cite
@@ -296,17 +302,51 @@ impl PapersPanel {
                 {
                     if let Some(key) = &imported.citation_key {
                         self.just_added.insert(key.clone());
+                        if link {
+                            self.just_lacking = Some((key.clone(), Vec::new()));
+                        }
                     }
                     if !imported.arxiv_id.is_empty() {
                         self.just_added.insert(imported.arxiv_id.clone());
                     }
                 }
-                if let Some(said) = import_notice(&imported, notices) {
+                let differing = imported
+                    .report
+                    .as_ref()
+                    .filter(|_| {
+                        link && notices == Notices::Problems
+                            && imported.already_imported
+                            && !imported.cancelled
+                    })
+                    .map(|report| (facts::noticed(report), facts::page_of_report(report)));
+                let differs = differing.as_ref().map_or(&[][..], |(fields, _)| fields);
+                if let Some(said) = import_notice(&imported, notices, differs) {
                     let mut notice = crate::notices::Notice::new(
                         lattice_ui::components::ToastLevel::Info,
                         t!("Papers"),
                     )
                     .detail(said);
+                    if let Some((fields, Some(page))) = &differing
+                        && !fields.is_empty()
+                        && let Some(key) = imported.citation_key.clone()
+                    {
+                        let view = cx.entity().downgrade();
+                        let (root, url, page) = (root.clone(), query.clone(), page.clone());
+                        notice = notice.action(crate::notices::NoticeAction::new(
+                            t!("Compare"),
+                            move |_, cx| {
+                                view.update(cx, |_, cx| {
+                                    cx.emit(PapersEvent::Compare {
+                                        root: root.clone(),
+                                        url: url.clone(),
+                                        key: key.clone(),
+                                        page: page.clone(),
+                                    })
+                                })
+                                .ok();
+                            },
+                        ));
+                    }
                     // A paper cited before keeps its old entry; offer to
                     // bring it up to date.
                     if let Some(key) = imported
