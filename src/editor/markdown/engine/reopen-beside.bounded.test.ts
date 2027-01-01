@@ -1,4 +1,3 @@
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
