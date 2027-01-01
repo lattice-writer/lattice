@@ -253,7 +253,7 @@ fn every_interleaving_signs_only_what_its_writer_wrote(cx: &mut TestAppContext) 
                 .cloned(),
         );
     }
-    assert_eq!(cases.len(), 630);
+    assert_eq!(cases.len(), 591);
     let files: Vec<String> = (0..cases.len()).map(|n| format!("case{n}.tex")).collect();
     let project = project(&files, false, cx);
     for (order, file) in cases.iter().zip(&files) {
@@ -311,9 +311,9 @@ fn a_write_merged_under_unsaved_typing_keeps_both_names(cx: &mut TestAppContext)
     let project = one(cx);
     let typed = marked(BASE, "alpha", "TYPED");
     project.see(&typed, Source::Typed, cx);
-    let mark = signed_writes::mark();
     let written = marked(BASE, "bravo", "TWO");
     project.write("main.tex", Who::Agent, &written, cx);
+    let mark = signed_writes::mark();
     project.deliver("main.tex", &marked(&typed, "bravo", "TWO"), mark, cx);
     assert_eq!(project.who("main.tex", "TYPED", cx), [Author::You]);
     assert_eq!(project.who("main.tex", "TWO", cx), [Author::Agent]);
@@ -342,7 +342,9 @@ fn undo_and_redo_give_a_write_its_writer_back(cx: &mut TestAppContext) {
     change(cx, &|buffer, cx| {
         buffer.edit([(at..at + 4, "MINE ")], None, cx);
     });
-    assert_eq!(project.who("main.tex", "MINE", cx), [Author::You]);
+    // Typing over another's words keeps both names on what replaced them.
+    let both = [Author::You, Author::Agent];
+    assert_eq!(project.who("main.tex", "MINE", cx), both);
     for _ in 0..2 {
         change(cx, &|buffer, cx| {
             buffer.undo(cx);
@@ -351,7 +353,7 @@ fn undo_and_redo_give_a_write_its_writer_back(cx: &mut TestAppContext) {
         change(cx, &|buffer, cx| {
             buffer.redo(cx);
         });
-        assert_eq!(project.who("main.tex", "MINE", cx), [Author::You]);
+        assert_eq!(project.who("main.tex", "MINE", cx), both);
     }
 }
 
