@@ -69,8 +69,10 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     );
     // As the file had it, or flush where the indent may go.
     expect([compared(entry.source), compared(dedent(entry.source, by))], context).toContain(compared(now.source));
-    // Only the number of blank lines where a block was deleted may change.
-    const gap = (text: string) => (change.kind === "drop" && follows ? text.replace(/\n/g, "") : text);
+    // Only the number of blank lines may change, and only where a block was deleted, or under an image
+    // now written as `<img>`, which would take the next line in.
+    const spaced = follows && (change.kind === "drop" || (change.kind === "width" && after[top]!.source.startsWith("<img")));
+    const gap = (text: string) => (spaced ? text.replace(/\n/g, "") : text);
     expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(now.gapBefore));
   });
   if (change.kind === "drop") return;
@@ -355,6 +357,12 @@ describe("cases the random documents found", () => {
     ["a list tight under frontmatter", "---\ntitle: x\n---\n- a\n", "---\ntitle: x\n---\n- az\n"],
     ["a heading tight under frontmatter", "---\ntitle: x\n---\n## a\n", "---\ntitle: x\n---\n## az\n"],
     ["a paragraph tight under TOML frontmatter", "+++\nt = 1\n+++\na\n", "+++\nt = 1\n+++\naz\n"],
+    ["a paragraph tight under a heading", "# H\na\n\nb\n", "# H\naz\n\nb\n"],
+    ["a paragraph tight above a list", "a\n- b\n- c\n", "az\n- b\n- c\n"],
+    ["a heading tight above a paragraph", "## a\nb\n", "## az\nb\n"],
+    ["a list tight under a heading", "## h\n- a\n", "## h\n- az\n"],
+    ["a quote tight under a paragraph", "b\n> a\n", "b\n> az\n"],
+    ["a paragraph tight under a table", "| h |\n| - |\n| b |\n## a\nc\n", "| h |\n| - |\n| b |\n## az\nc\n"],
   ])("keeps every other byte of %s", (_name, file, written) => {
     expect(typedAfter(file, "a")).toBe(written);
   });

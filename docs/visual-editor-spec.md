@@ -655,16 +655,19 @@ out:  "## Contents\n- 1 Introduction\n\nClosing prose.!\n"
 ```
 
 **R-RT-3: Inter-block gaps.** The whitespace between two adjacent blocks comes from the source
-when **both** blocks are unchanged. A gap next to an edited block holds at least one blank line
-(beside a code fence, or below frontmatter, at least a line break), so a rewritten block is never spliced tight onto its
-neighbor, and the two blocks on either side of a new join must read back as the same two blocks.
+when **both** blocks are unchanged. A block edited where it stands keeps the source's gaps too, a
+single line break included. A new join, where a block was added or removed, holds at least one blank
+line (beside a code fence, or below frontmatter, at least a line break). In every case the two blocks
+must read back as the same two blocks: a single line break that would read as something else becomes
+a blank line.
 Leading bytes before the first block and trailing bytes after the last block come from the source,
 except a rewritten first block's first-line indent where keeping it would change how the block reads.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2575` (the tight `## Contents`/list boundary
 survives because both sides are untouched); `src/editor/markdown/visual-markdown-block-model.test.ts:5`
 (leading bytes, gaps and trailing bytes are exact source); `src/editor/markdown/markdown-collab.test.ts:51 "preserves BOM, CRLF, and all trailing blank lines"`;
 CommonMark 0.31 §4.8 and §5.2–5.3 (without a blank line, a following line can continue a
-paragraph or a list item, so only a blank line keeps arbitrary blocks apart).
+paragraph or a list item, so only a blank line keeps arbitrary blocks apart);
+`src/editor/markdown/engine/roundtrip-random.property.test.ts` (the tight pairs that stay tight).
 
 **R-RT-4: What counts as "unchanged".** A block is unchanged when it is structurally identical to
 its parse from the last accepted text: same node type, attributes and content. A heading whose

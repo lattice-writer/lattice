@@ -95,8 +95,8 @@ describe("Markdown round-trip core", () => {
   it("re-serializes only the edited block and keeps tight neighbours tight", () => {
     const text = "## Contents\n- one\n- two\n\nTail paragraph\n";
     expect(editBlockText(text, 2, () => "Changed tail")).toBe("## Contents\n- one\n- two\n\nChanged tail\n");
-    // An edited block next to a tight boundary gets a blank line: it must not merge.
-    expect(editBlockText(text, 0, () => "Overview")).toBe("## Overview\n\n- one\n- two\n\nTail paragraph\n");
+    // An edited block keeps its tight boundary too.
+    expect(editBlockText(text, 0, () => "Overview")).toBe("## Overview\n- one\n- two\n\nTail paragraph\n");
   });
 
   it("keeps authored escapes and markers in the unchanged runs of an edited paragraph", () => {

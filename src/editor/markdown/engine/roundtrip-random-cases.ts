@@ -6,6 +6,8 @@
 /* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import fc from "fast-check";
+import { engineSchema } from "./engine-schema";
+import { openMarkdown, semanticKey } from "./markdown-document";
 
 const word = fc.constantFrom("a", "bc", "def", "词", "中文", "x1", "3", "R");
 const inline = fc.oneof(
@@ -104,11 +106,24 @@ const block = fc.oneof(
 
 const lineEnding = fc.constantFrom("\n", "\n", "\n", "\r\n");
 const fileOf = ([blocks, ending]: [string[], string]) => `${blocks.join("\n\n")}\n`.replace(/\n/g, ending);
+/** Each block a blank line below the one above it, or on the very next line. */
+const written = fc.tuple(block, fc.constantFrom("\n\n", "\n\n", "\n"));
+
+const schema = engineSchema();
+const shown = (file: string) => {
+  const opened = openMarkdown(file, schema);
+  return "unavailable" in opened ? file : semanticKey(opened.doc.children);
+};
 
 /** Nothing, or a file's header: its first block a blank line below, or tight under it. */
 const header = fc.constantFrom("", "", "---\ntitle: x\n---\n\n", "---\ntitle: x\n---\n", "+++\nt = 1\n+++\n");
-export const markdownFile = fc.tuple(header, fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), lineEnding)
-  .map(([head, [first, ...rest], ending]) => fileOf([[head + first, ...rest], ending]));
+export const markdownFile = fc.tuple(header, fc.array(written, { minLength: 1, maxLength: 3 }).filter((parts) => listsApart(parts.map(([text]) => text))), lineEnding)
+  .map(([head, parts, ending]) => {
+    const joined = (tight: boolean) => `${head}${parts.map(([text, gap], index) => (index ? (tight ? gap : "\n\n") : "") + text).join("")}\n`;
+    // Blocks on consecutive lines only where that reads as the same blocks: an HTML block takes a fence under it in.
+    const tight = joined(true);
+    return (shown(tight) === shown(joined(false)) ? tight : joined(false)).replace(/\n/g, ending);
+  });
 
 /** A list the editor shows as source wherever it stands: its item's text is a heading. */
 const sourceList = fc.constantFrom(["-", "-"], ["*", "*"], ["1.", "1."], ["1)", "1)"]).map(([first, next]) => (
