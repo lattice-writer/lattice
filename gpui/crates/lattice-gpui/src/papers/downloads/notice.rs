@@ -1,9 +1,46 @@
 //! What an import says when it lands.
 
+use std::path::PathBuf;
+
+use gpui::Context;
 use lattice_core::papers as core_papers;
 use lattice_i18n::t;
 
-use crate::papers::add_sheet::facts::its_differs_words;
+use crate::notices::NoticeAction;
+use crate::papers::add_sheet::facts::{Page, its_differs_words};
+use crate::papers::{PapersEvent, PapersPanel};
+
+/// Compare, on a notice about a link Papers holds: Add papers lists it with
+/// the page's values beside the entry's.
+pub(super) fn compare_action(
+    root: PathBuf,
+    url: String,
+    key: String,
+    page: Page,
+    cx: &mut Context<PapersPanel>,
+) -> NoticeAction {
+    let view = cx.entity().downgrade();
+    NoticeAction::new(t!("Compare"), move |_, cx| {
+        view.update(cx, |_, cx| {
+            cx.emit(PapersEvent::Compare {
+                root: root.clone(),
+                url: url.clone(),
+                key: key.clone(),
+                page: page.clone(),
+            })
+        })
+        .ok();
+    })
+}
+
+/// Why an import refused a record, and what the entry it met says differently.
+pub(super) fn refused_notice(error: &str, differs: &[&str]) -> String {
+    format!(
+        "{} {}",
+        crate::host_errors::text(error),
+        its_differs_words(differs)
+    )
+}
 
 /// What an import says when it lands (`ImportNotices`): Discover
 /// literature's says everything; the box's and a reviewed title's settle as

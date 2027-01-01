@@ -317,6 +317,24 @@ pub fn import_reference(
     papers::import_reference(root, query, history, full_text, progress, cancel)
 }
 
+/// [`import_reference`], and how an entry already citing the work compares.
+pub fn import_reference_with_held(
+    permit: &Permit,
+    root: &Path,
+    query: &str,
+    history: HistoryMode,
+    full_text: papers::FullText,
+    progress: &dyn Fn(&str),
+    cancel: &AtomicBool,
+) -> (Result<ImportResult, String>, Option<papers::HeldEntry>) {
+    match permit.check(&[]) {
+        Ok(_signed) => {
+            papers::import_reference_with_held(root, query, history, full_text, progress, cancel)
+        }
+        Err(refusal) => (Err(refusal), None),
+    }
+}
+
 pub fn add_local_pdf(
     permit: &Permit,
     root: &Path,

@@ -9,8 +9,8 @@
 mod notice;
 
 pub(crate) use notice::Notices;
-use notice::import_notice;
 pub(super) use notice::text_gap_sentence;
+use notice::{compare_action, import_notice, refused_notice};
 
 use crate::leave::of_kind;
 use crate::leave::{permit_new_or_say, permit_or_say};
@@ -185,7 +185,7 @@ impl PapersPanel {
             } else {
                 input
             };
-            disk::import_reference(
+            Ok(Ok(disk::import_reference_with_held(
                 &permit,
                 &root,
                 &input,
@@ -193,8 +193,7 @@ impl PapersPanel {
                 full_text,
                 &progress,
                 &job_cancel,
-            )
-            .map(Ok)
+            )))
         });
         let task = cx.spawn(async move |this, cx| {
             let mut job = std::pin::pin!(job);
@@ -223,8 +222,10 @@ impl PapersPanel {
             };
             this.update(cx, |this, cx| match result {
                 Ok(Err(resolved)) => this.review(query, resolved, cx),
-                Ok(Ok(imported)) => this.imported(query, import_root, Ok(imported), notices, cx),
-                Err(error) => this.imported(query, import_root, Err(error), notices, cx),
+                Ok(Ok((result, held))) => {
+                    this.imported(query, import_root, result, held, notices, cx)
+                }
+                Err(error) => this.imported(query, import_root, Err(error), None, notices, cx),
             })
             .ok();
         });
@@ -266,6 +267,7 @@ impl PapersPanel {
         query: String,
         root: PathBuf,
         result: Result<core_papers::ImportResult, String>,
+        held: Option<core_papers::HeldEntry>,
         notices: Notices,
         cx: &mut Context<Self>,
     ) {
@@ -285,6 +287,8 @@ impl PapersPanel {
         // Links and PDF links say what they lack and where they differ, as
         // their rows in Add papers do.
         let link = model::reference_kind(&query).is_some_and(|kind| facts::in_scope(kind, ""));
+        // A link Papers holds, from the box: what differs there is said.
+        let compares = link && notices == Notices::Problems;
         match result {
             Ok(imported) => {
                 if cite
@@ -313,11 +317,8 @@ impl PapersPanel {
                 let differing = imported
                     .report
                     .as_ref()
-                    .filter(|_| {
-                        link && notices == Notices::Problems
-                            && imported.already_imported
-                            && !imported.cancelled
-                    })
+                    .or(held.as_ref().map(|held| &held.report))
+                    .filter(|_| compares && imported.already_imported && !imported.cancelled)
                     .map(|report| (facts::noticed(report), facts::page_of_report(report)));
                 let differs = differing.as_ref().map_or(&[][..], |(fields, _)| fields);
                 if let Some(said) = import_notice(&imported, notices, differs) {
@@ -330,22 +331,8 @@ impl PapersPanel {
                         && !fields.is_empty()
                         && let Some(key) = imported.citation_key.clone()
                     {
-                        let view = cx.entity().downgrade();
                         let (root, url, page) = (root.clone(), query.clone(), page.clone());
-                        notice = notice.action(crate::notices::NoticeAction::new(
-                            t!("Compare"),
-                            move |_, cx| {
-                                view.update(cx, |_, cx| {
-                                    cx.emit(PapersEvent::Compare {
-                                        root: root.clone(),
-                                        url: url.clone(),
-                                        key: key.clone(),
-                                        page: page.clone(),
-                                    })
-                                })
-                                .ok();
-                            },
-                        ));
+                        notice = notice.action(compare_action(root, url, key, page, cx));
                     }
                     // A paper cited before keeps its old entry; offer to
                     // bring it up to date.
@@ -383,7 +370,28 @@ impl PapersPanel {
             Err(error) if error.contains(super::audit::PAPER_TOOLS_MISSING) => {
                 cx.emit(PapersEvent::MissingPaperTools(error))
             }
-            Err(error) => crate::notices::error(t!("Could not add the paper"), error, cx),
+            // A record refused for disagreeing with the entry it would join.
+            Err(error) => {
+                let refused = held.filter(|_| compares).and_then(|held| {
+                    let page = facts::page_of_report(&held.report)?;
+                    let fields = facts::noticed(&held.report);
+                    (!fields.is_empty()).then(|| {
+                        let said = refused_notice(&error, &fields);
+                        (said, held.key.clone(), page)
+                    })
+                });
+                let mut notice = crate::notices::Notice::new(
+                    lattice_ui::components::ToastLevel::Error,
+                    t!("Could not add the paper"),
+                );
+                notice = match refused {
+                    Some((said, key, page)) => notice
+                        .detail(said)
+                        .action(compare_action(root, query, key, page, cx)),
+                    None => notice.detail(error),
+                };
+                crate::notices::show(notice, cx);
+            }
         }
         self.reload(cx);
         cx.notify();

@@ -175,3 +175,42 @@ fn a_pdf_gets_the_author_bibcite_read_and_keeps_the_writers_year() {
     assert_eq!(project.bibliography(), edited);
     assert_eq!(again["conflicts"], json!([{"field": "year", "inFile": "2025", "found": "2026"}]));
 }
+
+/// A publisher's page is cited by its DOI's record, which has no page report:
+/// the writer's notice still needs how the entry already cited differs, also
+/// when the import refuses the record for it. The Agent's answer is unchanged.
+#[test]
+fn a_doi_cited_page_already_in_the_bibliography_says_how_its_entry_differs() {
+    let _lock = tool_lock();
+    let page = "<html><head><title>Deep learning | Nature</title><meta name='citation_doi' content='doi:10.5555/deep-learning'></head><body></body></html>";
+    let base = serve_routes(vec![("/articles/deep-learning".into(), 200, page.into())]);
+    let url = format!("{base}/articles/deep-learning");
+    let project = TestProject::new("");
+    let _bibcite = ToolOverride::set(&commands::BIBCITE, &reading_bibcite(&project, json!({})));
+
+    for (title, year, refused, differs) in [
+        ("Deep learning", "2015", false, vec![]),
+        ("Deep learning", "2014", false, vec!["year"]),
+        ("Shallow learning", "2015", true, vec!["title"]),
+    ] {
+        let entry = format!("@article{{mine, title={{{title}}}, author={{LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey}}, journal={{Nature}}, year={{{year}}}, doi={{10.5555/deep-learning}}}}\n");
+        project.write("references.bib", &entry);
+        let (result, held) = import_reference_with_held(
+            &project.root,
+            &url,
+            HistoryMode::Defer,
+            FullText::Skip,
+            &|_| {},
+            &AtomicBool::new(false),
+        );
+        assert_eq!(result.is_err(), refused, "{title} {year}");
+        if let Ok(result) = result {
+            assert!(result.already_imported && result.report.is_none());
+        }
+        let held = held.expect("the entry already cited");
+        assert_eq!(held.key, "mine");
+        let fields: Vec<_> = held.report.conflicts.iter().map(|it| it.field.as_str()).collect();
+        assert_eq!(fields, differs, "{title} {year}");
+        assert_eq!(project.bibliography(), entry);
+    }
+}

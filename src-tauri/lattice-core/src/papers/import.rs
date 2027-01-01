@@ -48,6 +48,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::LazyLock;
 use uuid::Uuid;
 
+mod held;
+pub use held::HeldEntry;
 mod notes;
 pub(super) use notes::already_cited;
 
@@ -91,6 +93,24 @@ pub enum FullText {
 pub fn import_reference(
     root: &Path, query: &str, history: HistoryMode, full_text: FullText, progress: &dyn Fn(&str),
     cancel: &AtomicBool,
+) -> Result<ImportResult, String> {
+    import_reference_with_held(root, query, history, full_text, progress, cancel).0
+}
+
+/// [`import_reference`], with what [`HeldEntry`] says of a work already cited,
+/// also when the record is refused.
+pub fn import_reference_with_held(
+    root: &Path, query: &str, history: HistoryMode, full_text: FullText, progress: &dyn Fn(&str),
+    cancel: &AtomicBool,
+) -> (Result<ImportResult, String>, Option<HeldEntry>) {
+    let mut held = None;
+    let result = import(root, query, history, full_text, progress, cancel, &mut held);
+    (result, held)
+}
+
+fn import(
+    root: &Path, query: &str, history: HistoryMode, full_text: FullText, progress: &dyn Fn(&str),
+    cancel: &AtomicBool, held: &mut Option<HeldEntry>,
 ) -> Result<ImportResult, String> {
     // The file the document compiles against, never an internal copy.
     let bibliography = project::citation_bibliography(root)?.path;
@@ -266,7 +286,8 @@ pub fn import_reference(
     // and failing the import after bibcite already resolved the entry threw
     // the user's citation away over a download problem.
     let merged =
-        commit_merged(root, &bibliography, history, &|before| resolution.merge(root, before))?;
+        commit_merged(root, &bibliography, history, &|before| resolution.merge(root, before))
+            .inspect_err(|_| *held = held::refused(&bibliography_path, resolution.bibtex()))?;
     let citation_key = merged.key;
     let citation_output = resolution.report(&citation_key, merged.existed);
     // Whether the work was already cited, asked of the bibliography rather
@@ -288,6 +309,9 @@ pub fn import_reference(
         .and_then(|sources| CitationReport::new(before, entry, record, &sources));
     let existing_note = before
         .map(|before| already_cited(&citation_key, before, entry, Some(record), report.as_ref()));
+    if already_imported && report.is_none() {
+        *held = held::held(&merged.after, &citation_key, record);
+    }
     // A resolver's record never touches an entry already cited, so what it
     // left out of the new record does not apply to that entry.
     let held_back = resolution.held_back().filter(|_| !already_imported);
@@ -658,18 +682,9 @@ fn merge_resolved_citation(
     if entries.iter().any(|entry| !keys.insert(entry.key.to_ascii_lowercase())) {
         return Err("The bibliography already contains duplicate citation keys. Resolve them before importing.".into());
     }
-    let doi_of = |entry: &crate::models::CitationInfo| {
-        entry.doi.clone().or_else(|| entry.url.as_deref().and_then(project::normalize_doi))
-    };
-    let incoming_doi = doi_of(incoming);
     let mut matches = Vec::new();
     for entry in &entries {
-        let same_id = entry
-            .arxiv_id
-            .as_deref()
-            .zip(incoming.arxiv_id.as_deref())
-            .is_some_and(|(a, b)| same_arxiv_work(a, b))
-            || doi_of(entry).zip(incoming_doi.as_ref()).is_some_and(|(a, b)| a == *b);
+        let same_id = held::same_identifier(entry, incoming);
         let (_, start, end) = spans
             .iter()
             .find(|(key, _, _)| key == &entry.key)

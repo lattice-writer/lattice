@@ -83,7 +83,7 @@ pub(crate) use citation::{
 pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
 pub use entry_fill::with_values;
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};
-pub use import::{import_reference, FullText};
+pub use import::{import_reference, import_reference_with_held, FullText, HeldEntry};
 pub use library::{
     list_bibliography_downloads, list_papers, read_paper, read_paper_blog_local,
     refresh_citation_health,
