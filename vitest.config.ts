@@ -48,6 +48,10 @@ export default defineConfig({
     // import shadcn/ui components the same way the app does.
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // The package's `main` is a UMD bundle inside a `"type": "module"`
+      // package, and Vitest resolves `main` where the app build takes `module`:
+      // Node loads that file as ESM with no exports, so `default` is undefined.
+      "@panzoom/panzoom": "@panzoom/panzoom/dist/panzoom.es.js",
     },
   },
   test: {
