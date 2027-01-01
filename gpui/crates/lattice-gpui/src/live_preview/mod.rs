@@ -278,14 +278,11 @@ impl LivePreview {
         if let Some(mut session) = self.session.take() {
             session.stop(true);
             let rtex = session.rtex().clone();
-            self.stops.add(
-                async move {
-                    rtex.lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .stop_now();
-                },
-                cx.background_executor(),
-            );
+            self.stops.add(cx.background_spawn(async move {
+                rtex.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .stop_now();
+            }));
             cx.emit(LivePreviewEvent::Pages(Dirty::All));
         }
     }
