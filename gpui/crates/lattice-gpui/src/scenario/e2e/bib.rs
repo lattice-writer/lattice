@@ -11,7 +11,7 @@ use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
 
-use super::{Steps, markdown_split::WIDE_WINDOW};
+use super::{Steps, narrow_window::WIDE_WINDOW};
 use crate::{editor_panel::DocumentView, scenario::Run};
 
 impl Run {

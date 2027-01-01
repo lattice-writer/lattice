@@ -28,6 +28,9 @@ use serde_json::{Value, json};
 use super::{super::Run, Steps};
 use crate::{editor_panel::EditorPanel, settings};
 
+/// A window wide enough for a split's columns to sit side by side.
+pub(super) const WIDE_WINDOW: f32 = 1600.;
+
 /// The CI runner's window, and the window's least width (`Shell`'s
 /// `window_min_size`).
 const WIDTHS: [f32; 2] = [1015., 720.];

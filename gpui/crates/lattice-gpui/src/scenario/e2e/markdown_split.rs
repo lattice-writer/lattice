@@ -8,14 +8,11 @@ use anyhow::Result;
 use gpui::{AsyncApp, Entity, px};
 use serde_json::json;
 
-use super::{Run, Steps};
+use super::{Run, Steps, narrow_window::WIDE_WINDOW};
 use crate::{
     editor_panel::{DocumentView, EditorPanel},
     settings,
 };
-
-/// A window wide enough for the split's columns to sit side by side.
-pub(super) const WIDE_WINDOW: f32 = 1600.;
 
 impl Run {
     pub(super) async fn markdown_split_divider(
