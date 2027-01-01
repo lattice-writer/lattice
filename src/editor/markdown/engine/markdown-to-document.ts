@@ -307,9 +307,9 @@ function block(node: RootContent, context: Context): JSONContent {
     case "html": {
       const image = htmlImage(sliceOf(node, context));
       if (image) return { type: "paragraph", content: [image] };
-      // The node's value is the HTML with its list indent and `>` prefixes already removed; the serializer
-      // puts them back, so the block is edited and drawn as the HTML alone.
-      return rawBlock("html", node.value);
+      // `value` has no list indent or `>` prefixes, which the serializer puts back. One never closed
+      // ends in the blank lines under its container, which are not its own.
+      return rawBlock("html", node.value.replace(/\n+$/, ""));
     }
     default:
       // Definitions, and anything else cannot sit inside a modelled container.
