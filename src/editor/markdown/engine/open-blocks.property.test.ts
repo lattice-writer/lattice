@@ -9,7 +9,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { adoptNodes, semanticKey, serializeMarkdown } from "./markdown-document";
-import { openBlocksLast } from "./open-blocks";
 import { markdownFile, TYPED } from "./roundtrip-random-cases";
 import { open } from "./roundtrip-untouched";
 import { SourceMap } from "./source-map";
@@ -96,16 +95,12 @@ function addBelow(file: string, added: PmNode, atEnd: boolean) {
   expect(shownAsText(open(saved.text).doc), context).toBe(1);
   keeps(saved.text, file);
 
-  // The editor keeps its own order, and what was added still maps to its place in the file, and back. Where the file
-  // could not take it where the editor shows it (below a list item that is all comment), it may have no place.
-  const written = openBlocksLast(edited, baseline.entries.map((entry) => entry.node)).children;
-  const asShown = semanticKey(written.filter((node) => node.type.name !== "paragraph" || node.content.size)) === semanticKey(open(saved.text).doc.children);
+  // The editor keeps its own order, and what was added still maps to its place in the file, and back.
   const map = new SourceMap(edited, adoptNodes(saved.baseline, edited), saved.text);
   edited.descendants((node, pos) => {
     if (!node.isTextblock || node.type.name === "latticeRawBlock" || node.textContent !== TYPED) return;
     const offset = saved.text.indexOf(TYPED) + 1;
     const at = map.positionToOffset(pos + 2);
-    if (!asShown && at === null) return;
     expect(at, context).toBe(offset);
     expect(map.offsetToPosition(offset), context).toBe(pos + 2);
   });
@@ -148,7 +143,7 @@ describe("adding below HTML that is never closed", () => {
     expect(withParagraph(file)).toMatchObject({ text: `${file}\n\nz`, verified: true });
   });
 
-  it("gives no place to a paragraph the file holds outside the list item it was typed in", () => {
+  it("places a paragraph typed under a list shown as source that holds an unclosed comment", () => {
     const file = "1.  a\n\n- T\n  ---\n- b\n\n- <!-- x";
     const { edited, text, baseline } = withParagraph(file, false);
     expect(text).toBe(`${file}\n\nz`);
@@ -156,7 +151,7 @@ describe("adding below HTML that is never closed", () => {
     edited.descendants((node, pos) => {
       if (node.isTextblock && node.textContent === "z") typed = pos + 1;
     });
-    expect(new SourceMap(edited, adoptNodes(baseline, edited), text).positionToOffset(typed)).toBeNull();
+    expect(new SourceMap(edited, adoptNodes(baseline, edited), text).positionToOffset(typed)).toBe(text.indexOf("z"));
   });
 
   it("writes the paragraph above a comment inside a quote", () => {
