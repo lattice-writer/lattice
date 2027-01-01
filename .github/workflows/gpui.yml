@@ -612,15 +612,15 @@ jobs:
           )
           if (-not $restored) {
             # choco retries nothing itself, and MiKTeX's setup first asks
-            # api2.miktex.org for a mirror, which timed out from the runners
-            # for minutes at a time (run 44171052878: three attempts within
-            # two minutes, each "Timeout was reached" on /hello, after the
-            # cache had been evicted). So each attempt names a CTAN mirror
-            # itself (/Mirror) and waits longer before the next; every fourth
-            # lets MiKTeX choose. The outage outlasted three attempts in four
-            # minutes even with a mirror named (run 45070265370: "Timeout was
-            # reached" on /hello each time), so it takes up to seven, about
-            # fourteen minutes of waiting in all, before it gives up.
+            # api2.miktex.org, which timed out from the runners for minutes
+            # at a time (run 44171052878: three attempts within two minutes,
+            # each "Timeout was reached" on /hello, after the cache had been
+            # evicted). Naming a CTAN mirror (/Mirror) does not avoid that
+            # call: with the host blocked it timed out all the same (run
+            # 53059621232). Only a later attempt can get through, so there
+            # are up to seven, with about fourteen minutes of waiting in all.
+            # The named mirror is the one later package fetches use; every
+            # fourth attempt lets MiKTeX choose.
             $attempts = 7
             $repository = $null
             foreach ($attempt in 0..($attempts - 1)) {
