@@ -285,14 +285,34 @@ describe("a long paragraph beside a character reference", () => {
 
   // Each span reads its line break as a space, so it is nowhere spelled as shown,
   // and every run of letters after the reference is a near match. A search that
-  // retries from each place takes far longer than the test may. Each span is
-  // short enough for the line-wrap pattern to compile.
+  // retries from each place takes far longer than the test may.
   it("places many long wrapped code spans without rescanning them", () => {
     const span = `\`${"a".repeat(20_000)}\nb\``;
     const text = `&#x540E; ${Array<string>(10).fill(span).join(" ")}\n`;
     const shown = 20_002;
     const last = 3 + 10 * shown + 9 - 1;
     expect(mapOf(text).positionToOffset(last)).toBe(text.lastIndexOf("b`"));
+  });
+});
+
+// A pattern built from a whole run does not compile past about 30,000 characters.
+describe("a very long run that is nowhere spelled as shown", () => {
+  const long = "a".repeat(40_000);
+
+  it("is placed when it is a code span wrapped across lines", () => {
+    const text = `\`${long}\nb\`\n`;
+    const map = mapOf(text);
+    const pos = inText(map.doc, long, long.length + 1);
+    expect(map.positionToOffset(pos)).toBe(text.indexOf("b"));
+    expect(map.offsetToPosition(text.indexOf("b"))).toBe(pos);
+  });
+
+  it("is placed when nested emphasis splits it with delimiters", () => {
+    const text = `**${long} **noon** z**\n`;
+    const map = mapOf(text);
+    const pos = inText(map.doc, long, long.length + 1);
+    expect(map.positionToOffset(pos)).toBe(text.indexOf("noon"));
+    expect(map.offsetToPosition(text.indexOf("noon"))).toBe(pos);
   });
 });
 
