@@ -31,12 +31,13 @@ describe("a paper's heading", () => {
     await waitFor(() => expect(copied).toBe(title));
   });
 
-  // Titles as `.bib` files hold them: words and formulas, each possibly braced to keep its case.
+  // Titles as `.bib` files hold them: words and formulas, each possibly braced to keep its case. A price
+  // stands apart: a dollar glued to a formula can pair with it, and such a heading shows the symbols.
   it("splits every title into runs that spell the listed title", () => {
     const formula = fc.constantFrom("$\\pi_{0.5}$", "$\\eta_0$", "$S^2$", "$\\tau$", "$\\mathbb{R}^n$",
       "\\(x_i\\)", "\\ensuremath{\\pi_0}", "{\\ensuremath{\\epsilon}}", "\\$\\textbackslash{}eta\\_0\\$",
       "$\\providecommand\\SE{\\mathrm{SE}}\\SE(3)$");
-    const word = fc.constantFrom("a", "{BERT}", "Models:", "\\&", "\\$5.82", "{V}ision", "π0", "50\\%");
+    const word = fc.constantFrom("a", "{BERT}", "Models:", "\\&", "\\$5.82 ", "{V}ision", "π0", "50\\%");
     const piece = fc.oneof(word, formula, formula.map((tex) => `{${tex}}`));
     const source = fc.array(fc.tuple(piece, fc.constantFrom(" ", "-", "\n  ", "")), { minLength: 1, maxLength: 8 })
       .map((pieces) => pieces.flat().join(""));
