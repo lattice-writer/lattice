@@ -17,6 +17,7 @@ describe("a paper's heading", () => {
     const { container } = render(<PaperMasthead title={title} source={source} macros={{}} />);
     const formula = await screen.findByRole("img", { name: "π0.5" });
     expect(formula.querySelector(".katex")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("aria-label", title);
     // KaTeX cannot draw the unknown command, which stays as the list spells it.
     expect(screen.getAllByRole("img")).toHaveLength(1);
     expect(container.querySelector("h1")!.textContent).toContain(": a Vision-Language-Action Model & notacommand");

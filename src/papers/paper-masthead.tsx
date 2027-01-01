@@ -53,8 +53,9 @@ function PaperTitle({ title, source, macros }: { title: string; source?: string 
     document.addEventListener("copy", copy);
     return () => document.removeEventListener("copy", copy);
   }, [drawn]);
+  // Named outright: a name computed from the runs would space "S²-JEPA" apart.
   return (
-    <h1 ref={heading}>
+    <h1 ref={heading} aria-label={title}>
       {parts && draw ? parts.map((part, index) => {
         const html = part.tex === undefined ? null : draw(part.tex, macros);
         return html === null ? part.text : (
