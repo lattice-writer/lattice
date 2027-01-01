@@ -5,7 +5,7 @@
 #![cfg(target_os = "macos")]
 
 use anyhow::Result;
-use gpui::{AsyncApp, Entity, px};
+use gpui::{AsyncApp, Entity};
 use serde_json::json;
 
 use super::{Run, Steps, narrow_window::WIDE_WINDOW};
