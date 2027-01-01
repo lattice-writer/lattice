@@ -146,7 +146,7 @@ describe("paper formulas", () => {
     act(() => editor.commands.insertContentAt(editor.state.doc.content.size, " typed"));
     await waitFor(() => expect(invokeCalls("write_project_file").length).toBeGreaterThan(0), { timeout: 5000 });
     await act(async () => reread.resolve("# Stale body"));
-    await pause(50);
+    await pause(1000);
     expect(screen.queryByRole("heading", { name: "Stale body" })).toBeNull();
     expect(editor.state.doc.textContent).toContain("typed");
   });
@@ -159,15 +159,16 @@ describe("paper formulas", () => {
       save_annotations: () => saved.promise,
       fix_paper_formulas: [],
     });
-    await openPaper("Formula paper");
-    await screen.findByRole("heading", { name: "Doubled body" });
-    const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
-    // Typing before the note moves it, which saves the annotations.
-    act(() => editor.commands.insertContentAt(1, "Twice "));
+    await papersList();
+    // A reply to the note is saved, and the file has not taken it yet.
+    fireEvent.click(document.querySelector<HTMLButtonElement>(".status-comments")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
+    fireEvent.change(screen.getByPlaceholderText("Reply to A"), { target: { value: "One more thing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    await expectInvoked("save_annotations", expect.objectContaining({ projectRoot: ROOT }));
     await openRowMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Fix formulas" }));
-    await waitFor(() => expect(invokeCalls("save_annotations").length).toBeGreaterThan(0), { timeout: 5000 });
-    await pause(50);
+    await pause(200);
     expect(invokeCalls("fix_paper_formulas")).toEqual([]);
     await act(async () => saved.resolve());
     await expectInvoked("fix_paper_formulas", { arxivId: ID, projectRoot: ROOT });
