@@ -65,6 +65,16 @@ function formatting(spelled: string, source: string): Change[] {
 }
 
 /**
+ * Extra indent told as standing before the indent the serializer wrote, so
+ * what is typed anywhere after that indent lands after the file's.
+ */
+function atLineStart(change: Change, text: string): Change {
+  if (change.to !== change.from || !/^[ \t]+$/.test(change.insert)) return change;
+  const { start } = lineAt(text, change.from);
+  return /^[ \t]*$/.test(text.slice(start, change.from)) ? { from: start, to: start, insert: change.insert } : change;
+}
+
+/**
  * The same insertion told as whole lines, where it can be: a diff may place a
  * new line after the indent of the next one, and would then move that indent.
  */
@@ -91,7 +101,7 @@ function lineAt(text: string, offset: number) {
  * fence that holds one blank line needs.
  */
 export function carryEdit(source: string, before: string, after: string, overPadding: boolean): string {
-  const authored = formatting(before, source);
+  const authored = formatting(before, source).map((change) => atLineStart(change, before));
   /** Where an offset of `before` stands in `source`; `end` closes a replaced range, so it takes no bytes added there. */
   const place = (offset: number, end: boolean) => {
     let shift = 0;
