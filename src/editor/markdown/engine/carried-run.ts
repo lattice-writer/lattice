@@ -84,4 +84,11 @@ export function* carriedSources(
       }
     }
   }
+  // Blocks only added below. Carried, they take the indent of the line above them, which under a list puts
+  // an added list inside its last item. As the writer spells them they stand outside it, further in where
+  // the list is held by an item wider than the writer's.
+  for (const [before, after] of spellings) {
+    if (!after.startsWith(before)) continue;
+    for (let indent = 0; indent <= 4; indent += 1) yield source + after.slice(before.length).replace(/\n(?=[^\n])/g, `\n${" ".repeat(indent)}`);
+  }
 }
