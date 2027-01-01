@@ -18,6 +18,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
 import { carriedSources } from "./carried-run";
 import { keepBlockIndents } from "./block-indents";
+import { firstWritten, keptOutOfFrontmatter, openedAsBody } from "./frontmatter-opening";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
 import { collectLabels, definitionContext, type Labels } from "./definition-context";
@@ -358,7 +359,16 @@ type Assembly = { entries: BaselineEntry[]; labels: Labels; verified: boolean; s
  * changed run and is re-serialized with it, so the serializer's join guards
  * keep them apart. `outer` is given for a component's body: the kept bytes of the file it stands in.
  */
-export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline, outer?: KeptSource): SerializedMarkdown {
+export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline): SerializedMarkdown {
+  const saved = serializeBlocks(doc, baseline);
+  const entries = openedAsBody(saved.baseline.entries, saved.baseline.trailing);
+  if (!entries) return saved;
+  const body = entries.map((entry) => entry.gapBefore + entry.source).join("") + saved.baseline.trailing;
+  return { ...saved, text: closeEnvelope(body, baseline.envelope), baseline: { ...saved.baseline, entries } };
+}
+
+/** `serializeMarkdown` for any run of blocks, a component's body too, which opens no file. */
+function serializeBlocks(doc: PmNode, baseline: MarkdownBaseline, outer?: KeptSource): SerializedMarkdown {
   const moved = serializeMoved(doc, baseline);
   if (moved) return moved;
   const matches = alignBlocks(doc.children, baseline.entries.map((entry) => entry.node));
@@ -386,7 +396,8 @@ function serializeMoved(doc: PmNode, baseline: MarkdownBaseline): SerializedMark
   const written = (nodes: readonly PmNode[]) => semanticKey(nodes.filter((node) => node.type.name !== "paragraph" || node.childCount > 0));
   let expected: string | null = null;
   const tried = new Set<string>();
-  for (const body of movedBodies(doc, baseline)) {
+  for (const moved of movedBodies(doc, baseline)) {
+    const body = keptOutOfFrontmatter(moved, moved, firstWritten(doc.children));
     if (tried.has(body)) continue;
     tried.add(body);
     expected ??= written(doc.children);
@@ -430,7 +441,10 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     while (end < current.length && matches[end]! < 0) end += 1;
     const nextBase = end < current.length ? matches[end]! : base.length;
     const replacedAt = nextBase - previousBase - 1 === end - index ? previousBase + 1 : null;
-    const run = serializeRun(current.slice(index, end), doc.type.schema, baseline, first, outer, replacedAt, base.slice(previousBase + 1, nextBase));
+    const nodes = current.slice(index, end);
+    // Only a source block opens a file with frontmatter on purpose; serializeMarkdown respells anything else.
+    const frontmatter = first && firstWritten(nodes)?.type.name === "latticeRawBlock";
+    const run = serializeRun(nodes, doc.type.schema, baseline, frontmatter, outer, replacedAt, base.slice(previousBase + 1, nextBase));
     verified &&= run.verified;
     if (run.parsed.entries.length) {
       const replaced = previousBase + 1 < nextBase ? base[previousBase + 1]?.gapBefore : undefined;
@@ -440,7 +454,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
       // where the run reads the same behind it: a flush list's later lines would leave their item, while one a draft adds to needs it.
       const indent = firstIndent(gap);
       const drops = head.gapBefore || head.node.attrs.fence
-        || (indent && !readsAs(indent + run.parsed.entries.map((entry) => entry.gapBefore + entry.source).join(""), run.parsed.entries, doc.type.schema, definitionContext(baseline.labels), first, baseline.options));
+        || (indent && !readsAs(indent + run.parsed.entries.map((entry) => entry.gapBefore + entry.source).join(""), run.parsed.entries, doc.type.schema, definitionContext(baseline.labels), frontmatter, baseline.options));
       head.gapBefore = drops ? blankLines(gap) + head.gapBefore : gap;
       if (!first) seams.push({ at: entries.length, children: [lastBaseChild] });
       entries.push(...run.parsed.entries);
@@ -462,8 +476,10 @@ function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Sche
   const left = entries[seam - 1]!;
   const right = entries[seam]!;
   const atStart = seam === 1;
+  // A divider that opens the file is respelled once the whole is written, so it is not read as frontmatter here.
+  const frontmatter = atStart && left.node.type.name === "latticeRawBlock";
   const window = `${atStart ? left.gapBefore : firstIndent(left.gapBefore)}${left.source}${right.gapBefore}${right.source}`;
-  return readsAs(window, [left, right], schema, context, atStart, options);
+  return readsAs(window, [left, right], schema, context, frontmatter, options);
 }
 
 /** Whether `text`, parsed on its own, reads as the blocks of `entries`. */
@@ -524,7 +540,7 @@ function spliceBody(
   const inner: unknown = parseBlocks(source, schema, context, false, baseline.options).entries[0]?.node.attrs.inner;
   if (typeof inner !== "string") return null;
   const body = parseBlocks(inner, schema, context, false, baseline.options);
-  const written = serializeMarkdown(schema.topNodeType.create(null, component.content), {
+  const written = serializeBlocks(schema.topNodeType.create(null, component.content), {
     envelope: { bom: false, crlf: false }, options: baseline.options, entries: body.entries, trailing: body.trailing, labels: baseline.labels,
   }, outer);
   return written.verified ? written.text : null;

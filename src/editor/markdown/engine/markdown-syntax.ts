@@ -510,7 +510,8 @@ const notInPhrasingText: ConstructName[] = ["autolink", "destinationLiteral", "d
 const baseOptions: Options = {
   // `==` would read back as a highlight, and `[[` as a wiki link (inline-syntax.ts).
   unsafe: [
-    { character: "=", after: "=", inConstruct: "phrasing", notInConstruct: notInPhrasingText },
+    // Looked ahead, not matched: a match that took the next `=` would skip it and leave `\===a` a bare `==`.
+    { character: "=", after: "(?==)", inConstruct: "phrasing", notInConstruct: notInPhrasingText },
     { character: "[", after: "\\[", inConstruct: "phrasing", notInConstruct: notInPhrasingText },
   ],
   bullet: "-",
