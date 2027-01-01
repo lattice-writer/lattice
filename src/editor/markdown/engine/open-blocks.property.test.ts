@@ -3,7 +3,6 @@
  * reopening, and the file keeps the lines it had (spec R-RT-2). For a wide
  * search, set LATTICE_ROUNDTRIP_RUNS and LATTICE_ROUNDTRIP_SEED.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { type Node as PmNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import fc from "fast-check";
