@@ -92,18 +92,18 @@ function untouched(file: string, saved: string, top: number, path: readonly numb
     ? is.replace(new RegExp(`(?<=${TYPED})\\*([^*\n]+)\\*|\\*([^*\n]+)\\*(?=${TYPED})`), "_$1$2_")
     : is;
   // A space left on a blank code line is not a change.
-  const compared = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(TYPED, "").replace(/ +$/gm, "");
+  const kept = (text: string) => tables(text).filter((_, index) => index !== typed).join("").replace(/ +$/gm, "");
+  const compared = (text: string) => kept(text).replace(TYPED, "");
   // A run of its kind touching the one now written with `*` joins it.
   const pairs = /_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/g;
-  // Only the pair the typed letters stand against.
-  const together = [...was.matchAll(pairs)].reduce((result, match) => {
+  // Only the pair the typed letters stand against, there and not another spelled alike.
+  const together = [...was.matchAll(pairs)].flatMap((match) => {
     const joined = `*${match.slice(1).join("")}*`;
-    const beside = is.includes(TYPED + joined) || is.includes(joined + TYPED);
-    return beside ? was.slice(0, match.index) + joined + was.slice(match.index + match[0].length) : result;
-  }, was);
+    return [TYPED + joined, joined + TYPED].map((beside) => was.slice(0, match.index) + beside + was.slice(match.index + match[0].length));
+  }).find((candidate) => kept(candidate) === kept(is)) ?? was;
   // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
   const either = [compared(is), compared(underscored)];
-  expect(either, context).toContain(either.includes(compared(together)) ? compared(together) : compared(was));
+  expect(either, context).toContain(compared(together));
   expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
 }
 
@@ -321,11 +321,19 @@ describe("cases the random documents found", () => {
     expect(() => untouched("a\n\n  ## b\n", "a7\n\n## b\n", 0, [], { kind: "digit", at: 0, pick: 0 }, edited, "")).toThrow();
   });
 
-  it("rejects a save that joins italic runs away from the typed letters", () => {
-    const file = "- _it_*more* tail\n";
-    const saved = `- *itmore* tail${TYPED}\n`;
-    const edited = open(saved).doc;
-    expect(() => untouched(file, saved, 0, [], { kind: "word", at: 0, pick: 0 }, edited, "")).toThrow();
+  const typedInList = (file: string, saved: string) => () => (
+    untouched(file, saved, 0, [], { kind: "word", at: 0, pick: 0 }, open(saved).doc, "")
+  );
+
+  it.each([
+    ["away from the typed letters", "- _it_*more* tail\n", `- *itmore* tail${TYPED}\n`],
+    ["spelled like the ones beside them", "- _it_*more* x *itmore*\n", `- *itmore* x ${TYPED}*itmore*\n`],
+  ])("rejects a save that joins italic runs %s", (_name, file, saved) => {
+    expect(typedInList(file, saved)).toThrow();
+  });
+
+  it("accepts a save that joins the italic runs the typed letters stand against", () => {
+    expect(typedInList("- a _it_*more* x\n", `- a ${TYPED}*itmore* x\n`)).not.toThrow();
   });
 
   it("rejects a save that flushes a fence no list is written flush above", () => {
