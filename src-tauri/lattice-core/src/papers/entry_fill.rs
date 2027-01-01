@@ -86,7 +86,7 @@ pub(super) fn fill(entry: &str, record: &str, facts_only: bool) -> Option<String
             continue;
         }
         match local.get(&name) {
-            Some(blank) if is_whole(body, blank) => {
+            Some(blank) if is_whole(body, &blank.value) => {
                 edits.push((at(&blank.value), value.to_string()))
             }
             Some(_) => return None,
@@ -114,7 +114,7 @@ pub(super) fn fill(entry: &str, record: &str, facts_only: bool) -> Option<String
         edits.push((entry_type, record[record_type].to_string()));
     }
     if !added.is_empty() {
-        if last.is_some_and(|field| !is_whole(body, field)) {
+        if last.is_some_and(|field| !is_whole(body, &field.value)) {
             return None;
         }
         let end = entry_body.start + last.map_or(0, |field| field.value.end);
@@ -175,11 +175,11 @@ fn is_address(value: &str) -> bool {
     ["\\url", "http://", "https://"].iter().any(|start| value.starts_with(start))
 }
 
-/// Whether the field's span is all of its value. Of a value joined with `#`
+/// Whether `span`, a field's value as parsed, is all of it. Of a value joined with `#`
 /// it covers one part, and writing there would leave the rest behind.
-fn is_whole(body: &str, field: &project::BibFieldSpan) -> bool {
-    let value = &body[field.value.clone()];
-    let rest = body[field.value.end..].trim_start();
+fn is_whole(body: &str, span: &Range<usize>) -> bool {
+    let value = &body[span.clone()];
+    let rest = body[span.end..].trim_start();
     (value.starts_with(['{', '"']) || !value.contains(['#', '"', '{']))
         && (rest.is_empty() || rest.starts_with(','))
 }
@@ -197,7 +197,7 @@ pub fn with_values(entry: &str, chosen: &[Conflict]) -> Option<String> {
         let field = spans
             .iter()
             .rfind(|field| body[field.name.clone()].eq_ignore_ascii_case(&choice.field))
-            .filter(|field| is_whole(body, field))?;
+            .filter(|field| is_whole(body, &field.value))?;
         let range = entry_body.start + field.value.start..entry_body.start + field.value.end;
         edits.push((range, format!("{{{}}}", choice.found)));
     }
