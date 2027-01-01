@@ -232,7 +232,9 @@ describe("cases the random documents found", () => {
     ["a highlighted equals sign", [marked("="), marked("=", "highlight"), marked("=")]],
     ["equals signs before a highlight", [marked("x=="), marked("a", "highlight"), marked("=y")]],
     ["a highlighted backslash", [marked("x"), marked("\\", "highlight"), marked("y")]],
-    ["a backslash before the letter beside bold punctuation", [marked("a\\x"), marked("。", "bold")]],
+    ["a backslash before the letter beside struck punctuation", [marked("a\\x"), marked("。", "strike")]],
+    ["text holding = after a highlight", [marked("a", "highlight"), marked("=b")]],
+    ["a highlighted backslash before punctuation", [marked("\\;", "highlight")]],
   ])("keeps %s", (_name, content) => {
     const { doc, baseline } = open("x\n");
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
