@@ -574,3 +574,30 @@ fn a_cleared_build_bibliography_is_signed_by_who_renamed(cx: &mut TestAppContext
         .read_with(cx, |store, _| store.file_authors(&project.root, &file));
     assert_eq!(who, [Author::You]);
 }
+
+/// Once a deletion has been read, what the person makes there again is theirs,
+/// whoever deleted it and whether or not the Agent's turn runs.
+#[gpui::test]
+fn a_file_the_person_makes_again_after_a_read_deletion_is_theirs(cx: &mut TestAppContext) {
+    for (by_entry, turn) in [(true, false), (true, true), (false, false), (false, true)] {
+        let project = one(cx);
+        lattice_core::project::open(&project.root).expect("a project");
+        if by_entry {
+            let command = cx
+                .update(|cx| permit(&project.root, |_| true, cx))
+                .expect("nothing is drafted");
+            disk::delete_entry(&command, &project.root, "main.tex").expect("a deletion");
+        } else {
+            fs::remove_file(project.root.join("main.tex")).expect("a deletion");
+        }
+        project.hear("main.tex", false, cx);
+        assert_eq!(project.change("main.tex", cx), Some(Change::Deleted));
+        project.write("main.tex", Who::Command, "NEW words\n", cx);
+        project.hear("main.tex", turn, cx);
+        assert_eq!(
+            project.who("main.tex", "NEW", cx),
+            [Author::You],
+            "deleted through the entry {by_entry}, turn {turn}"
+        );
+    }
+}

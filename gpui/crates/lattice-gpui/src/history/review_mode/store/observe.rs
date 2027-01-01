@@ -236,11 +236,10 @@ impl ReviewModes {
         // Read even when nothing is recorded below, so none waits for a later
         // change.
         let writes = signing::taken(root, path, &text, mark);
-        let seen = self.on(root).and_then(|review| {
-            let known = review.authors.get(path).map(|authorship| &authorship.seen);
-            known.or_else(|| review.bases.get(path))
-        });
-        let steps = signing::steps(seen.map_or("", String::as_str), &text, &writes);
+        // A file whose deletion was read holds nothing, so a write that makes
+        // it again follows on from there.
+        let seen = self.holds(root, path).unwrap_or_default();
+        let steps = signing::steps(&seen, &text, &writes);
         if steps.is_empty() {
             // An empty new file is still someone's, and a file seen as it is
             // may have waited for this look.
