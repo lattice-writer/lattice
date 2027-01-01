@@ -137,14 +137,16 @@ describe("paper formulas", () => {
       papers_awaiting_formula_repair: () => scan.promise,
       repair_paper_formulas_unasked: true,
       read_paper: () => (++reads === 1 ? "# Doubled body" : reread.promise),
+      write_project_file: () => {},
     });
     await openPaper("Formula paper");
     await screen.findByRole("heading", { name: "Doubled body" });
     scan.resolve([ID]);
     await waitFor(() => expect(reads).toBe(2));
     const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
-    act(() => editor.commands.insertContentAt(editor.state.doc.content.size, " typed"));
+    act(() => editor.commands.insertContentAt(editor.state.doc.content.size - 1, " typed"));
     await waitFor(() => expect(invokeCalls("write_project_file").length).toBeGreaterThan(0), { timeout: 5000 });
+    await pause(300);
     await act(async () => reread.resolve("# Stale body"));
     await pause(1000);
     expect(screen.queryByRole("heading", { name: "Stale body" })).toBeNull();
