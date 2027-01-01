@@ -317,7 +317,9 @@ describe("SpreadsheetEditor", () => {
   it("exports the current workbook as a binary Excel file", async () => {
     await activateAppLocale("zh-CN");
     tauriMock.save.mockResolvedValue("/tmp/results.xlsx");
-    tauriMock.invoke.mockResolvedValue("/tmp/results.xlsx");
+    tauriMock.invoke.mockImplementation(async (command: string) => (
+      command === "unasked_replacement" ? null : "/tmp/results.xlsx"
+    ));
     renderSheet({ path: "results.lattice-sheet" });
 
     const factory = expect.any(Function);
@@ -346,7 +348,7 @@ describe("SpreadsheetEditor", () => {
     });
     act(() => exportMenu?.item.action());
 
-    await waitFor(() => expect(tauriMock.invoke).toHaveBeenCalled());
+    await waitFor(() => expect(tauriMock.invoke).toHaveBeenCalledWith("save_xlsx", expect.anything(), expect.anything()));
     expect(tauriMock.save).toHaveBeenCalledWith(expect.objectContaining({
       title: "导出 Excel",
       defaultPath: "results.xlsx",

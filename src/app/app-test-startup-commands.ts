@@ -16,5 +16,7 @@ export function mockAppCommand(command: string, args?: unknown) {
   // Every project looks after the images its editors saved; none were.
   if (command === "tidy_editor_images") return { held: [], restored: [], removed: [], kept: [] };
   if (command === "editor_images_leaving_with") return [];
+  // No export finishes a typed name onto a file that is already there.
+  if (command === "unasked_replacement") return null;
   throw new Error(`Unexpected command: ${command}`);
 }

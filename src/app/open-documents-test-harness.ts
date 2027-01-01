@@ -135,6 +135,8 @@ export function renderDocuments(disk: Record<string, string>, {
         return files.get(paperDocumentPath((args as { arxivId: string }).arxivId, "blog")) ?? "Overview";
       case "refresh_project":
         return snapshot;
+      case "unasked_replacement":
+        return null;
       default:
         throw new Error(`unexpected ${command}`);
     }
