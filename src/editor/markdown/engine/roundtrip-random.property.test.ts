@@ -352,6 +352,8 @@ describe("cases the random documents found", () => {
     ["a blank-line code block in an item", "- a\n\n  ```\n\n  ```\n", "- az\n\n  ```\n\n  ```\n"],
     ["double blank lines inside an item", "- a\n\n\n  c\n- b\n", "- az\n\n\n  c\n- b\n"],
     ["a quoted list", "> -   a\n> -   b\n", "> -   az\n> -   b\n"],
+    ["a list tight under frontmatter", "---\ntitle: x\n---\n- a\n", "---\ntitle: x\n---\n- az\n"],
+    ["a paragraph tight under TOML frontmatter", "+++\nt = 1\n+++\na\n", "+++\nt = 1\n+++\naz\n"],
   ])("keeps every other byte of %s", (_name, file, written) => {
     expect(typedAfter(file, "a")).toBe(written);
   });

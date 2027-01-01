@@ -105,7 +105,10 @@ const block = fc.oneof(
 const lineEnding = fc.constantFrom("\n", "\n", "\n", "\r\n");
 const fileOf = ([blocks, ending]: [string[], string]) => `${blocks.join("\n\n")}\n`.replace(/\n/g, ending);
 
-export const markdownFile = fc.tuple(fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), lineEnding).map(fileOf);
+/** Nothing, or a file's header: its first block a blank line below, or tight under it. */
+const header = fc.constantFrom("", "", "---\ntitle: x\n---\n\n", "---\ntitle: x\n---\n", "+++\nt = 1\n+++\n");
+export const markdownFile = fc.tuple(header, fc.array(block, { minLength: 1, maxLength: 3 }).filter(listsApart), lineEnding)
+  .map(([head, [first, ...rest], ending]) => fileOf([[head + first, ...rest], ending]));
 
 /** A list the editor shows as source wherever it stands: its item's text is a heading. */
 const sourceList = fc.constantFrom(["-", "-"], ["*", "*"], ["1.", "1."], ["1)", "1)"]).map(([first, next]) => (
