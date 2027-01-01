@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use anyhow::Result;
 use gpui::{App, AsyncApp, Bounds, Entity, Pixels};
-use trellis::model::document::panel_of_view;
 
 use crate::{editor_panel::EditorPanel, scenario::Run, shell::Shell};
 
@@ -30,13 +29,15 @@ pub(super) fn build_face(label: Option<&str>) -> bool {
 }
 
 impl Run {
-    /// Close the PDF, and every file outside `editor`'s panel, and say
+    /// Close the PDF and every file but `editor`'s, and say
     /// whether the PDF is off screen, so a run that raised it would bring it
     /// back. The stage's modules start from the smoke flow's layout, whose
     /// build put the PDF on screen: without this, "raises no PDF" saw that
     /// PDF and failed whatever the run did. The other files go because the
     /// chip probe holds the last chip drawn: a file opened beside the PDF
-    /// comes forward when it closes, and its chip could be the one pressed.
+    /// comes forward when it closes, and its chip could be the one pressed;
+    /// and a strip crowded with tabs drops its chip, which left the probe's
+    /// old place on a tab.
     /// The layout's tween runs out before this returns, as a chip pressed
     /// while it still moved took no click.
     pub(super) async fn alone_with(
@@ -49,15 +50,10 @@ impl Run {
             move |shell, _, cx| {
                 let document = shell.read(cx).document(cx);
                 let own = shell.read(cx).view_of_editor(&editor);
-                let kept = own
-                    .as_deref()
-                    .and_then(|view| panel_of_view(&document, view))
-                    .map(|panel| panel.views.clone())
-                    .unwrap_or_default();
                 let mut closing: Vec<String> = document
                     .views
                     .iter()
-                    .filter(|(view, record)| record.kind == "file" && !kept.contains(view))
+                    .filter(|(view, record)| record.kind == "file" && Some(*view) != own.as_ref())
                     .map(|(view, _)| view.clone())
                     .collect();
                 closing.push("pdf".into());

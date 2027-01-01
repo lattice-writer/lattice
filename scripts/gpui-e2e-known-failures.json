@@ -611,6 +611,24 @@
       ],
       "reason": "Linux: in the whole-scenario dispatch on main (run 52846339815, cb36f3abd) the module stopped with \"no page beside the source\", both in its share and on its rerun after pdf_notes; with only this module on the same commit (run 52857326885) all its steps passed. So it depends on what ran before it, and the cause is not found. The native Linux app is not in the release. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "rtex killed mid-session starts again by itself and the preview is live again",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed once in 11 runs on the Mac mini, and on the module's rerun in the nightly on main (run 53065634595, 8c02eb629): rtex's exit on signal 9 was logged, yet the preview stayed Live for the step's 180 s. This may be the app rather than the test. Not reproduced in 8 runs of the live preview scenario, nor by killing rtex alone at seven moments, where its output closed within 0.06 s each time. The cause is not found.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "a document that never gets its first layout says so after the bound instead of spinning, and reinstalling rtex brings the preview back",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed once in 12 runs of the live preview scenario on main on the Mac mini, with the overdue label missing. Not reproduced in 8 later runs there, and the nightly on main (run 53065634595) passed it. The cause is not found.",
+      "followup": "pre-release"
     }
   ]
 }
