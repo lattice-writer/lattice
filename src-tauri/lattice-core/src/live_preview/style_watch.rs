@@ -145,7 +145,7 @@ mod tests {
         let pwd = fs::canonicalize(folder.join("paper")).unwrap();
         folder.write(
             "paper/main.fls",
-            &format!(
+            format!(
                 "PWD {}\nINPUT ../shared/look.sty\nINPUT ./local.sty\n\
                  INPUT sections/intro.tex\nOUTPUT main.cfg\nINPUT main.cfg\n",
                 pwd.display()
