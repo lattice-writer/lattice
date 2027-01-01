@@ -35,6 +35,7 @@ use super::{
 
 mod pdf;
 pub use pdf::is_pdf;
+mod outcome;
 mod tools;
 mod view;
 
