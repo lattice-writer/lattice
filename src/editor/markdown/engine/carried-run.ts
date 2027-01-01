@@ -23,15 +23,36 @@ function holdsList(node: PmNode): boolean {
   return node.type.name.endsWith("List") || node.children.some(holdsList);
 }
 
+/** Whether a quote or another block in `node` holds a table, which typing beside it would pad again. Columns keep theirs another way. */
+function holdsTable(node: PmNode): boolean {
+  if (node.type.name === "latticeComponent" || holdsRow(node)) return false;
+  return node.children.some((child) => child.type.name === "table" || holdsTable(child));
+}
+
+/** A block as the file holds it. */
+type Held = { node: PmNode; source: string; gapBefore: string };
+
+/** The blocks' bytes, from the first one's indent, which the later lines of an indented list are read against. */
+const joined = (held: readonly Held[]) => held.map((entry, index) => (
+  (index ? entry.gapBefore : /[^\n]*$/.exec(entry.gapBefore)![0]) + entry.source
+)).join("");
+
+/** The block without the indent it has as a whole, a blank line below the one above it. */
+function flush({ node, source, gapBefore }: Held): Held {
+  const indent = /[^\n]*$/.exec(gapBefore)![0].length + /^ */.exec(source)![0].length;
+  return { node, source: source.replace(new RegExp(`^ {0,${indent}}`, "gm"), ""), gapBefore: "\n\n" };
+}
+
 /**
- * `source`, the bytes of the blocks `was`, with the edit that made them `nodes`,
- * where one of them held a list, or, with `anyBlock`, whatever they hold: the
+ * The bytes of the blocks `replaced`, with the edit that made them `nodes`,
+ * where one of them held a list or, inside it, a table, or, with `anyBlock`, whatever they hold: the
  * run would otherwise be escaped as a whole. The caller reads each candidate back.
  */
 export function* carriedSources(
-  nodes: readonly PmNode[], was: readonly PmNode[], source: string, options: SerializeOptions, anyBlock: boolean,
+  nodes: readonly PmNode[], replaced: readonly Held[], options: SerializeOptions, anyBlock: boolean,
 ): Generator<string> {
-  if (!was.length || !(anyBlock || was.some(holdsList))) return;
+  const was = replaced.map((entry) => entry.node);
+  if (!was.length || !(anyBlock || was.some(holdsList) || was.some(holdsTable))) return;
   // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
   if ((nodes.some(holdsRow) || was.some(holdsRow))
     && (nodes.length !== was.length || nodes.reduce((count, node, index) => count + changedBlocks(was[index]!, node), 0) > 1)) return;
@@ -42,6 +63,16 @@ export function* carriedSources(
   const spellings = (["literal", "safe"] as const).map((mode) => [spelled(was, mode), spelled(nodes, mode)] as const);
   // Quoted indents last, so an edit that already fits keeps its spelling.
   const tried = new Set<string>();
+  // Blocks only deleted around the rest: what stays differs just where it now stands together, as two lists
+  // take different markers. Each block spelled alone then shows that change and no other.
+  if (nodes.length < was.length && nodes.every((node) => was.includes(node))) {
+    const kept = replaced.filter((entry) => nodes.includes(entry.node));
+    const apart = (mode: "literal" | "safe") => nodes.map((node) => spelled([node], mode)).join("\n\n");
+    for (const source of [joined(kept), joined(kept.map((entry, index) => (index ? flush(entry) : entry)))]) {
+      yield carryEdit(source, apart("literal"), spellings[0]![1], false, false, false);
+    }
+  }
+  const source = joined(replaced);
   for (const quoted of [false, true]) {
     for (const early of [false, true]) {
       for (const [before, after] of spellings) {

@@ -377,7 +377,7 @@ function serializeBlocks(doc: PmNode, baseline: MarkdownBaseline, outer?: KeptSo
   let assembly = assemble(doc, baseline, matches, outer);
   for (;;) {
     const context = definitionContext(assembly.labels);
-    const holds = (at: number) => seamHolds(assembly.entries, at, doc.type.schema, context, baseline.options);
+    const holds = (at: number) => seamHolds(assembly.entries, at, doc.type.schema, context, baseline.options, baseline.trailing);
     const merged = assembly.seams.find(({ at }) => {
       if (holds(at)) return false;
       const right = assembly.entries[at]!;
@@ -440,7 +440,7 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
     if (match >= 0) {
       const entry = base[match]!;
       const kept = previousWasBase && match === previousBase + 1;
-      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore, rewrote || afterClosed);
+      const gapBefore = first ? (base[0]?.gapBefore ?? "") : kept ? entry.gapBefore : separatorNear(entry.gapBefore, rewrote || afterClosed || match > previousBase + 1);
       if (!first && !kept) seams.push({ at: entries.length, children: lastBaseChild >= 0 ? [lastBaseChild, index] : [index] });
       entries.push(withGap(entry, gapBefore));
       previousBase = match;
@@ -486,13 +486,13 @@ function assemble(doc: PmNode, baseline: MarkdownBaseline, matches: readonly num
 }
 
 /** Whether the entry at `seam` and the one before it read back as the same two blocks when written together. */
-function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Schema, context: string, options: OpenOptions): boolean {
+function seamHolds(entries: readonly BaselineEntry[], seam: number, schema: Schema, context: string, options: OpenOptions, end: string): boolean {
   const left = entries[seam - 1]!;
   const right = entries[seam]!;
   const atStart = seam === 1;
   // A divider that opens the file is respelled once the whole is written, so it is not read as frontmatter here.
   const frontmatter = atStart && left.node.type.name === "latticeRawBlock";
-  const window = `${atStart ? left.gapBefore : firstIndent(left.gapBefore)}${left.source}${right.gapBefore}${right.source}`;
+  const window = `${atStart ? left.gapBefore : firstIndent(left.gapBefore)}${left.source}${right.gapBefore}${right.source}${seam + 1 < entries.length ? "\n" : end}`;
   return readsAs(window, [left, right], schema, context, frontmatter, options);
 }
 
@@ -510,10 +510,8 @@ function readsAs(text: string, entries: readonly BaselineEntry[], schema: Schema
 function carriedRun(
   nodes: readonly PmNode[], replaced: readonly BaselineEntry[], schema: Schema, context: string, atStart: boolean, options: OpenOptions, expected: string, anyBlock = false,
 ): ParsedBlocks | null {
-  // With its first line's indent, which the later lines of an indented list are read against.
-  const source = replaced.map((entry, index) => (index ? entry.gapBefore : firstIndent(entry.gapBefore)) + entry.source).join("");
   try {
-    for (const text of carriedSources(nodes, replaced.map((entry) => entry.node), source, options, anyBlock)) {
+    for (const text of carriedSources(nodes, replaced, options, anyBlock)) {
       const parsed = parseBlocks(text, schema, context, atStart, options);
       // As for a serialized run: the bytes are exactly the entries.
       if (parsed.trailing.trim() || semanticKey(parsed.entries.map((entry) => entry.node)) !== expected) continue;

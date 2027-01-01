@@ -132,7 +132,8 @@ last accepted text, with their source bytes and gaps.
 - The gap between two untouched neighbors is kept. A gap next to changed
   content keeps its authored bytes only when it already holds a blank line;
   otherwise it becomes one blank line, so a rewritten block never merges into
-  its neighbor. Beside a code fence a single line break is kept too.
+  its neighbor. Beside a code fence a single line break is kept too, and so is
+  the one above a block whose neighbor was deleted.
   A rewritten block keeps the indent that stood before its first line only
   where it reads the same behind it, so a nested list written flush drops it.
   A list shown as source holds that indent in its own text, so it keeps it
@@ -193,6 +194,9 @@ open still falls back to source mode through the eligibility gate (R-ELIG).
   the whole list before and after the edit is only compared: what differs is
   made in the file's bytes and kept when it reads back as the editor shows.
   Where it does not, the list is written again.
+  A quote or other block holding a table keeps its bytes the same way,
+  and where deleting a block makes two lists neighbours, only the markers and
+  indent that keep them apart change.
 - **Documents stay editable around unmappable syntax (R-ELIG-5).** Unmappable
   constructs no longer lock the whole document to source mode. They become raw
   blocks, and the rest stays editable.
@@ -656,8 +660,9 @@ out:  "## Contents\n- 1 Introduction\n\nClosing prose.!\n"
 
 **R-RT-3: Inter-block gaps.** The whitespace between two adjacent blocks comes from the source
 when **both** blocks are unchanged. A block edited where it stands keeps the source's gaps too, a
-single line break included. A new join, where a block was added or removed, holds at least one blank
-line (beside a code fence, or below frontmatter, at least a line break). In every case the two blocks
+single line break included. A new join, where a block was added, holds at least one blank
+line (beside a code fence, or below frontmatter, at least a line break). Where a block was removed, the
+block below it keeps the line break or blank lines it had above it. In every case the two blocks
 must read back as the same two blocks: a single line break that would read as something else becomes
 a blank line.
 Leading bytes before the first block and trailing bytes after the last block come from the source,

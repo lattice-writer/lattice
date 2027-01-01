@@ -1,9 +1,9 @@
 /**
- * Typing changes the bytes the edit needs and no others (spec, "An edit in a
- * list keeps the list's bytes"), in the shapes where reading back as the editor
- * shows is not enough to tell.
+ * Typing and deleting a block change the bytes the edit needs and no others
+ * (spec, "An edit in a list keeps the list's bytes"), in the shapes where
+ * reading back as the editor shows is not enough to tell.
  */
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
@@ -107,5 +107,31 @@ describe("typing keeps every other byte", () => {
     ["a strong", "a __it__**more**\n", "a z**itmore**\n"],
   ])("joins %s run to the one that touches it rather than reference the typed letter", (_name, file, written) => {
     expect(typed(file, after("a "))).toBe(written);
+  });
+});
+
+/** A table aligned by hand, which the serializer would pad its own way. */
+const aligned = (prefix: string) => ["| h    |   k |", "|:-----|----:|", "| y |   2 |"].map((line) => `${prefix}${line}\n`).join("");
+
+describe("a block the edit did not touch keeps its bytes", () => {
+  it.each([
+    ["a table in a quote without a list", `> a\n>\n${aligned("> ")}`, `> az\n>\n${aligned("> ")}`],
+    ["a table in a quote inside a quote", `> > a\n> >\n${aligned("> > ")}`, `> > az\n> >\n${aligned("> > ")}`],
+  ])("typing above %s", (_name, file, written) => {
+    expect(typed(file, after("a"))).toBe(written);
+  });
+
+  it.each([
+    ["the formula above a heading tight under it", "$$\nx\n$$\n\n$$\nx\n$$\n## `a`\n", 1, "$$\nx\n$$\n## `a`\n"],
+    ["a block above a list tight under it", "## h\n\na\nb\n\nc\n- d\n", 2, "## h\n\na\nb\n- d\n"],
+    ["a block between two lists, which then take different markers", "1. a\n\n## a\n\n1.  b\n\n2.  c\n", 1, "1. a\n\n1)  b\n\n2)  c\n"],
+    ["a block above an indented list, which then stands flush", ` - b\n\nx\n\n   - a\n\n${aligned("     ")}`, 1, ` - b\n\n* a\n\n${aligned("  ")}`],
+    ["the code between a list and an image, which keeps a blank line", "- a\n\n```\nx\n```\n<img src=\"a.png\" />\n", 1, "- a\n\n<img src=\"a.png\" />\n"],
+  ])("deleting %s", (_name, file, index, written) => {
+    const { doc, baseline } = open(file);
+    const edited = doc.copy(Fragment.from(doc.children.filter((_, at) => at !== index)));
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+    expect(saved).toBe(written);
   });
 });
