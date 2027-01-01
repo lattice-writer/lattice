@@ -13,106 +13,14 @@ import { Transform } from "@tiptap/pm/transform";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
-import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
+import { semanticKey, serializeMarkdown } from "./markdown-document";
+import { open, untouched } from "./roundtrip-untouched";
 import { DELIMITERS, saveTyped, WRAPPERS } from "./typed-syntax-test-utils";
 import { applyEdit, dividerBelow, edit, FORMATS, listSandwich, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
 const RUNS = Number(process.env.LATTICE_ROUNDTRIP_RUNS ?? 0);
 const SEED = Number(process.env.LATTICE_ROUNDTRIP_SEED ?? 1);
-
-function open(text: string): OpenedMarkdown {
-  const opened = openMarkdown(text, schema);
-  if ("unavailable" in opened) throw new Error(`unavailable (${opened.unavailable}): ${JSON.stringify(text)}`);
-  return opened;
-}
-
-/** The containers a generated file holds blocks in: the opening tag, the body, the closing tag. */
-const CONTAINER = /^(<details>\n<summary>More<\/summary>|<Callout type="note">)\n\n([\s\S]*)\n\n(<\/details>|<\/Callout>)$/;
-
-/** The text of a block apart from its tables, at the odd places. */
-const tables = (text: string) => text.split(/((?:^[ \t>]*\|.*(?:\n|$))+)/m);
-
-/**
- * Every block the edit left alone has its own bytes at its own place in the
- * saved file, inside a container too.
- */
-function untouched(file: string, saved: string, top: number, path: readonly number[], change: Edit, edited: PmNode, context: string) {
-  const before = open(file).baseline.entries;
-  const after = open(saved).baseline.entries;
-  const shift = change.kind === "drop" ? -1 : 0;
-  expect(after.length, context).toBe(before.length + shift);
-  const isList = (index: number) => {
-    const block = edited.maybeChild(index);
-    return Boolean(block && (block.type.name.endsWith("List") || (block.type.name === "latticeRawBlock" && /^ *([-*+]|\d+[.)]) /.test(block.textContent))));
-  };
-  // Deleting what stood between a list and another, or a block indented as if to
-  // continue it, makes them neighbours: the two are written again, with another
-  // marker or indent, so they still read apart.
-  const joined = change.kind === "drop" && isList(top - 1) && (isList(top) || before[top + 1]?.source.startsWith(" "));
-  /** The spaces a block is indented by as a whole. */
-  const indentOf = (entry: (typeof before)[number]) => /[^\n]*$/.exec(entry.gapBefore)![0].length + /^ */.exec(entry.source)![0].length;
-  const dedent = (text: string, by: number) => text.replace(new RegExp(`^ {0,${by}}`, "gm"), "");
-  // A list indented as a whole may be written flush when typed in, and a fence
-  // indented under it then has to follow, or it would move into the last item.
-  const flushed = change.kind !== "drop" && isList(top) && indentOf(after[top]!) < indentOf(before[top]!);
-
-  before.forEach((entry, index) => {
-    if (index === top) return;
-    const now = after[index < top ? index : index + shift]!;
-    const seam = joined && Math.abs(index - top) === 1;
-    const follows = index === top + 1;
-    const by = seam || (flushed && follows && /^ *(```|~~~)/.test(entry.source)) ? indentOf(entry) : 0;
-    // A rewritten list takes another marker, and blank lines around it.
-    const compared = (text: string) => (
-      seam ? text.replace(/\n+/g, "\n").replace(/^([ \t>]*)(?:[-*+]|\d+[.)]) /gm, "$1• ") : text
-    );
-    // As the file had it, or flush where the indent may go.
-    expect([compared(entry.source), compared(dedent(entry.source, by))], context).toContain(compared(now.source));
-    // Only the number of blank lines may change, and only where a block was deleted, or under an image
-    // now written as `<img>`, which would take the next line in.
-    const spaced = follows && (change.kind === "drop" || (change.kind === "width" && after[top]!.source.startsWith("<img")));
-    const gap = (text: string) => (spaced ? text.replace(/\n/g, "") : text);
-    expect([gap(entry.gapBefore), gap(dedent(entry.gapBefore, by))], context).toContain(gap(now.gapBefore));
-  });
-  if (change.kind === "drop") return;
-
-  const was = before[top]!.source;
-  const is = after[top]!.source;
-  const container = CONTAINER.exec(was);
-  if (container && path.length) {
-    const now = CONTAINER.exec(is);
-    expect(now && [now[1], now[3]], context).toEqual([container[1], container[3]]);
-    // The inner document's edit is the rest of the path.
-    const inner = open(`${now![2]!}\n`).doc;
-    untouched(`${container[2]!}\n`, `${now![2]!}\n`, path[0]!, path.slice(1), change, inner, context);
-    return;
-  }
-  // Typing a word changes nothing else, inside its own block too. A table that
-  // is typed in takes Lattice's own spacing (spec §11.14).
-  if (change.kind !== "word") return;
-  const parts = tables(is);
-  const typed = parts.findIndex((part, index) => index % 2 === 1 && part.includes(TYPED));
-  // `_` against the typed letters is no delimiter, so that run is written with `*`.
-  const underscored = was.includes("_")
-    ? is.replace(new RegExp(`(?<=${TYPED})\\*([^*\n]+)\\*|\\*([^*\n]+)\\*(?=${TYPED})`), "_$1$2_")
-    : is;
-  // A space left on a blank code line is not a change.
-  const apart = (text: string) => tables(text).filter((_, index) => index !== typed).join("");
-  const trimmed = (text: string) => text.replace(/ +$/gm, "");
-  const compared = (text: string) => trimmed(apart(text).replace(TYPED, ""));
-  // A run of its kind touching the one now written with `*` joins it.
-  const pairs = /_([^_*\n]+)_\*([^*\n]+)\*|\*([^*\n]+)\*_([^_*\n]+)_/g;
-  // Only the pair the typed letters stand against, there and not another spelled alike.
-  const together = [...was.matchAll(pairs)].flatMap((match) => {
-    const joined = `*${match.slice(1).join("")}*`;
-    return [TYPED + joined, joined + TYPED].map((beside) => was.slice(0, match.index) + beside + was.slice(match.index + match[0].length));
-  }).find((candidate) => trimmed(apart(candidate)) === trimmed(apart(is))) ?? was;
-  // The run kept its marker, only the one beside the typed letters changed, or it joined its neighbour.
-  const either = [compared(is), compared(underscored)];
-  expect(either, context).toContain(compared(together));
-  expect(after[top]!.gapBefore, context).toBe(before[top]!.gapBefore);
-}
 
 function check(file: string, change: Edit) {
   const { doc, baseline } = open(file);

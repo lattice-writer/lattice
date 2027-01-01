@@ -18,6 +18,7 @@ import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { markdownFrontmatterEnd } from "../../../app-utils";
 import { carriedSources } from "./carried-run";
 import { keepBlockIndents } from "./block-indents";
+import { BLANK_LINE, blankLines, firstIndent, separatorNear, withGap } from "./block-gaps";
 import { firstWritten, keptOutOfFrontmatter, openedAsBody } from "./frontmatter-opening";
 import { holdsRow, keptSources, type KeptSource } from "./columns-kept";
 import { COLUMN } from "./columns-schema";
@@ -329,23 +330,6 @@ function alignBlocks(current: readonly PmNode[], baseline: readonly PmNode[]): n
     }
   }
   return matches;
-}
-
-const BLANK_LINE = /\n[ \t]*\n/;
-
-/** The gap beside a rewritten block is the file's, down to a single line break; `serializeBlocks`
- * widens one the two blocks would not read apart across. */
-const separatorNear = (authored: string | undefined, tight: boolean) =>
-  authored && (tight ? authored.includes("\n") : BLANK_LINE.test(authored)) ? authored : "\n\n";
-
-// A moved block takes the blank lines of its destination, but its own
-// first-line indentation: changing just the first marker can nest a list.
-const blankLines = (gap: string) => gap.slice(0, gap.lastIndexOf("\n") + 1);
-const firstIndent = (gap: string) => gap.slice(gap.lastIndexOf("\n") + 1);
-
-function withGap(entry: BaselineEntry, gapBefore: string): BaselineEntry {
-  if (entry.gapBefore === gapBefore) return entry;
-  return { ...entry, gapBefore: blankLines(gapBefore) + firstIndent(entry.gapBefore) };
 }
 
 /** A new join: the entry at `at` and the one before it, and the baseline-matched children on either side. */
