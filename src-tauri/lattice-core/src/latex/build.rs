@@ -506,6 +506,10 @@ fn run_latexmk_with(
         return Ok(cancelled_build(steps.started(), &log, &document));
     }
 
+    if let Some(format) = &format {
+        format.record_inputs(&aux_files::in_layout(root, &document, "fls", layout));
+    }
+
     let success = output.status.success();
     // Whatever went wrong, the plain build decides: a document error fails it
     // too, and the format stays; a build only the format broke passes, and

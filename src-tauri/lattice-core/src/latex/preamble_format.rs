@@ -27,13 +27,16 @@ use crate::models::ProjectManifest;
 use crate::util::sha256_hex;
 use crate::{commands, project, wide_event};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Bump when the key or the way the format is built changes, so every format
-/// made by an older Lattice is rebuilt rather than trusted.
-const VERSION: u32 = 2;
+/// Bump when the key, the way the format is built, or what a build from it
+/// leaves behind changes, so every format made by an older Lattice is rebuilt
+/// rather than trusted, and its project built again rather than read as current.
+const VERSION: u32 = 3;
 /// The format's job name, so its files are `preamble.fmt`, `.log`, `.fls`.
 const JOB: &str = "preamble";
 /// The build step that makes the format, as the Build card names it.
@@ -67,6 +70,28 @@ impl PreambleFormat {
         );
         #[cfg(not(windows))]
         format!("-pdflatex=pdflatex -fmt='{}' %O %S", format.display())
+    }
+
+    /// Add the files the format read to the `.fls` recorder of a build made
+    /// from it, where pdfTeX names only the format. The arXiv pack and the
+    /// live preview's style watch learn what a build read from the recorder,
+    /// so without this they miss the document's own packages and class. They
+    /// go into the recorder itself because the format, in the cache, does not
+    /// last as long as the build's files do.
+    pub fn record_inputs(&self, recorder: &Path) {
+        let added =
+            fs::read_to_string(self.directory.join(format!("{JOB}.fls"))).and_then(|format| {
+                let pass = fs::read_to_string(recorder)?;
+                let mut named: HashSet<&str> = pass.lines().collect();
+                let missing: String = (format.lines())
+                    .filter(|line| line.starts_with("INPUT ") && named.insert(line))
+                    .map(|line| format!("{line}\n"))
+                    .collect();
+                fs::OpenOptions::new().append(true).open(recorder)?.write_all(missing.as_bytes())
+            });
+        if let Err(error) = added {
+            log::warn!("the build's record lacks the preamble's files: {error}");
+        }
     }
 
     /// This format could not build the document the plain build could:
@@ -554,6 +579,44 @@ mod tests {
         assert_eq!(run(&[], &["/cache/preamble.log", "/p/main.idx"]), Err("writes_files"));
         assert_eq!(run(&["/p/main.tex", "/p/main.aux"], &own), Err("reads_build_output"));
         assert_eq!(run(&["/tex/biblatex/biblatex.sty"], &own), Err("biblatex"));
+    }
+
+    /// After a build from the format, its record names every file read for it,
+    /// the format's and the pass's alike (the arXiv pack is made from it:
+    /// lattice-writer/lattice#2255). Every choice of which lines each run's
+    /// recorder holds, in the lines pdfTeX wrote for such a project.
+    #[test]
+    fn the_build_record_names_what_the_format_and_the_pass_read() {
+        const FORMAT: [&str; 4] = [
+            "INPUT main.tex",
+            "INPUT ./neurips_2026.sty",
+            "INPUT neurips_2026.sty",
+            "INPUT ./macros.tex",
+        ];
+        const PASS: [&str; 4] =
+            ["INPUT main.tex", "INPUT ./main.aux", "INPUT main.aux", "INPUT ./neurips_2026.sty"];
+        let root = TempDir::new("preamble-format");
+        let format =
+            PreambleFormat { directory: root.to_path_buf(), output: "".into(), log: "".into() };
+        let chosen = |lines: [&'static str; 4], mask: usize| {
+            (0..4).filter(|at| mask & (1 << at) != 0).map(|at| lines[at]).collect::<Vec<_>>()
+        };
+        for mask in 0..256 {
+            let (in_format, in_pass) = (chosen(FORMAT, mask % 16), chosen(PASS, mask / 16));
+            let written =
+                |lines: &[&str]| format!("PWD /p\n{}\nOUTPUT main.log\n", lines.join("\n"));
+            root.write("preamble.fls", written(&in_format));
+            let pass = root.write("main.fls", written(&in_pass));
+            format.record_inputs(&pass);
+            let record = fs::read_to_string(&pass).unwrap();
+            let added = record.strip_prefix(&written(&in_pass)).expect("the pass's record kept");
+            let missing: Vec<&str> =
+                in_format.iter().copied().filter(|line| !in_pass.contains(line)).collect();
+            assert_eq!(added.lines().collect::<Vec<_>>(), missing, "case {mask}");
+            // A build latexmk had nothing to do for leaves the record as it was.
+            format.record_inputs(&pass);
+            assert_eq!(fs::read_to_string(&pass).unwrap(), record, "case {mask}");
+        }
     }
 
     #[test]

@@ -192,6 +192,60 @@ fn a_build_from_the_preamble_format_reports_what_the_plain_build_does() {
     assert_eq!(messages(&formatted), messages(&plain));
 }
 
+/// Export for arXiv ships the local class and packages the document loads,
+/// and not the template's unused sample beside them (lattice-writer/lattice#2255).
+#[test]
+#[ignore = "requires latexmk, pdfLaTeX and mylatexformat"]
+fn the_arxiv_pack_of_a_build_from_the_preamble_format_has_its_class_and_packages() {
+    use crate::latex::arxiv::{self, ArxivCheck, ArxivChecks, ArxivOptions, CompileOutcome};
+
+    let root = TempDir::new("latex");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("venue.cls", "\\ProvidesClass{venue}\n\\LoadClass{article}\n");
+    root.write(
+        "neurips_2026.sty",
+        "\\ProvidesPackage{neurips_2026}\n\\DeclareOption{main}{}\n\\DeclareOption{final}{}\n\\ProcessOptions\n",
+    );
+    root.write(
+        "neurips_2026.tex",
+        "\\documentclass{article}\n\\begin{document}\nSample\n\\end{document}\n",
+    );
+    root.write("macros.tex", "\\newcommand\\greeting{Hello}\n");
+    root.write(
+        "main.tex",
+        concat!(
+            "\\documentclass{venue}\n",
+            "% \\usepackage[preprint]{neurips_2026}\n",
+            "  \\usepackage[main, final]{neurips_2026}\n",
+            "\\input{macros}\n",
+            "\\begin{document}\n\\greeting.\n\\end{document}\n",
+        ),
+    );
+    let built = run_latexmk_with(
+        &root,
+        &admit(&root, BuildTarget::Open(None)).unwrap(),
+        false,
+        &ActiveBuild::default(),
+        &BuildSteps::silent(),
+        AuxFiles::Beside,
+        true,
+    )
+    .unwrap();
+    assert!(built.success, "{}", built.log);
+    let log = fs::read_to_string(root.join("main.log")).unwrap();
+    assert!(log.contains("CUSTOMISED FORMAT"), "the build ran from the format");
+
+    let options = ArxivOptions { strip_comments: true, merge_inputs: true };
+    let checked = arxiv::check(&root, options, &ArxivChecks::default(), |_| {}).unwrap();
+    let ArxivCheck::Package(pack) = checked else { panic!("the project was built") };
+    let files: Vec<&str> = pack.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(files, ["main.tex", "neurips_2026.sty", "venue.cls"]);
+    assert_eq!(pack.merged, ["macros.tex"]);
+    assert_eq!(pack.left_out, ["neurips_2026.tex"]);
+    let compile = pack.compile.expect("the test build ran");
+    assert_eq!(compile.outcome, CompileOutcome::Ok, "{:?}", compile.log);
+}
+
 #[test]
 #[ignore = "requires latexmk, pdfLaTeX and mylatexformat"]
 fn a_build_only_the_preamble_format_breaks_is_built_plain_and_the_format_dropped() {
