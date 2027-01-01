@@ -234,7 +234,15 @@ fn every_short_escaped_title_is_repaired_to_what_adding_it_writes() {
                 assert_eq!(after.as_deref(), Some(written.as_str()), "{title:?} was {old:?}");
                 repaired += 1;
             } else {
-                assert!(after.is_none_or(|after| after == written), "{title:?} was {old:?}");
+                // A symbol typed in its text is all that is rewritten then, and
+                // the value reads as it did.
+                let same = |after: &String| {
+                    *after == portable_title(&old) && read_back(after) == read_back(&old)
+                };
+                assert!(
+                    after.as_ref().is_none_or(|after| *after == written || same(after)),
+                    "{title:?} was {old:?}"
+                );
             }
             // Without a formula, `written` can be the very bytes of an escaped
             // one (`$a\$` is written as `$a$` once was), so only a value that
@@ -246,6 +254,12 @@ fn every_short_escaped_title_is_repaired_to_what_adding_it_writes() {
                 let (first, rest) = title.split_at(at);
                 let kept = format!("{{{}}}{}", bib_text(first), bib_text(rest));
                 if let Some((_, after)) = repaired_title(&kept) {
+                    // Only symbols typed in the text were rewritten, as where a
+                    // brace cuts the formula: the value reads as it did.
+                    if after == portable_title(&kept) {
+                        assert_eq!(read_back(&after), read_back(&kept), "{kept:?}");
+                        continue;
+                    }
                     let words = |value: &str| comparable_title(value).replace('\\', "");
                     assert_eq!(
                         words(&read_back(&after)),
