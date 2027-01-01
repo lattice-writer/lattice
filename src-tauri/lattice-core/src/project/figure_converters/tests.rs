@@ -598,6 +598,23 @@ mod unattended {
         };
         fs::remove_file(fixture.path("figures/a.svg")).unwrap();
         assert_eq!(install_prepared(&fixture.root, &prepared), Ok(FigureRefresh::NoFigure));
+
+        // Removed before the program opens it, so the program fails.
+        fixture.write("figures/a.svg", "<svg/>");
+        let removed = |_: Tool, source: &Path, _: &Path, _: u32| {
+            fs::remove_file(source).unwrap();
+            Err("could not convert".to_string())
+        };
+        assert_eq!(watched(&fixture.root, "figures/a.svg", &removed), Ok(FigureRefresh::NoFigure));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_watched_link_to_nothing_is_still_refused() {
+        let fixture = pushed("figure-dangling-source");
+        fs::remove_file(fixture.path("figures/a.svg")).unwrap();
+        std::os::unix::fs::symlink("missing.svg", fixture.path("figures/a.svg")).unwrap();
+        assert!(watched(&fixture.root, "figures/a.svg", &fake_render).is_err());
     }
 
     #[test]
