@@ -196,7 +196,8 @@ jobs:
             collection-fontsrecommended
             l3experimental
             accsupp
-      - run: cargo test --manifest-path src-tauri/lattice-core/Cargo.toml --lib latex:: -- --include-ignored --test-threads=2
+      - run: |
+          cargo test --manifest-path src-tauri/lattice-core/Cargo.toml --lib latex:: -- --include-ignored --test-threads=2
         shell: bash
 
   attach:
