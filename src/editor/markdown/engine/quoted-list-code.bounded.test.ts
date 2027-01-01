@@ -2,7 +2,6 @@
  * Typing in the code block of a list inside a quote keeps every byte outside
  * that code block, over every shape below.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
