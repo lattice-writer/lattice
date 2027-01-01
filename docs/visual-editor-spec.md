@@ -1768,6 +1768,8 @@ Derived from: `src/editor/markdown/task-list-input-rule.test.ts:66,80,87,97`; `s
 **R-INL-1: Inline marks.** Bold, italic, underline, strikethrough, inline code, highlight and
 links are available from the selection toolbar (R-CHR-2). Saved forms are given in R-FMT-1 and §11.
 Underline's saved form is **not pinned** by a test.
+Typed or pasted `*`, `_`, `**`, `__`, `~~` and `==` pairs become formatting only where Markdown reads them as it:
+delimiters with spaces beside them, as in `2 * 3 and 4 * 5` or `a == b and c == d`, stay as typed (`typed-marks.test.tsx`).
 
 **R-INL-2: Inline math `[KEEP]`.**
 - `$…$` and `\(…\)` render as KaTeX atoms. A selected atom is visibly selected.

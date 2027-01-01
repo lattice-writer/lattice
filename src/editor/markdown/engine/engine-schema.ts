@@ -36,6 +36,7 @@ import type { Schema } from "@tiptap/pm/model";
 import { CALLOUT } from "./mdx-components";
 import { isShare } from "./html-image";
 import { TYPED_AS_IS } from "../../typed-as-is";
+import { typedMarks } from "./typed-marks";
 
 
 /** Attributes that only record how a node was written; never rendered, never semantic. */
@@ -479,14 +480,14 @@ function listExtensions(): AnyExtension[] {
 function markExtensions(): AnyExtension[] {
   const marker = (fallback: string) => ({ addAttributes: () => markStyle({ marker: fallback }) });
   return [
-    Bold.extend(marker("**")),
-    Italic.extend(marker("*")),
-    Strike.extend(marker("~~")),
+    Bold.extend({ ...marker("**"), ...typedMarks("strong", "**", "__") }),
+    Italic.extend({ ...marker("*"), ...typedMarks("emphasis", "*", "_") }),
+    Strike.extend({ ...marker("~~"), ...typedMarks("delete", "~~") }),
     // Markdown can wrap inline code in emphasis or a link, so code excludes nothing.
     Code.extend({ excludes: "" }).configure({ HTMLAttributes: TYPED_AS_IS }),
     // `==highlight==` and `<u>underline</u>` (R-FMT-1, R-INL-1). Highlight's
     // ⌘⇧H is the app's Replace in project, which ran too (editor-app-shortcuts).
-    Highlight.extend({ addKeyboardShortcuts: () => ({}) }).configure({ multicolor: false }),
+    Highlight.extend({ addKeyboardShortcuts: () => ({}), ...typedMarks("latticeHighlight", "==") }).configure({ multicolor: false }),
     Underline,
     Mark.create({
       name: "latticeColor",

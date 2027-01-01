@@ -2,7 +2,6 @@
  * Typed or pasted delimiters become formatting (typed-marks.ts) only where
  * Markdown would read them as formatting; `2 * 3 and 4 * 5` stays text.
  */
-/* eslint-disable lingui/no-unlocalized-strings -- the Markdown of test documents, never interface text */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
