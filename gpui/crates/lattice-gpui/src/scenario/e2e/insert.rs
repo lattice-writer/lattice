@@ -238,6 +238,11 @@ impl Run {
         if let Some(dialog) = &dialog {
             dialog.update(cx, |dialog, cx| dialog.insert(cx));
         }
+        // It goes in once the dialog's exit has played.
+        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
+            shell.read(cx).inserts.figure.is_none()
+        })
+        .await;
         self.flushed(cx).await;
         let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
         steps.check(
@@ -299,6 +304,7 @@ impl Run {
             std::fs::remove_file(file).ok();
         }
         self.refused_paste(cx, steps, root, editor).await?;
+        self.refused_dialogs(cx, steps, editor).await?;
         std::fs::remove_file(root.join("figures/e2e-plot.png")).ok();
         Ok(())
     }
@@ -336,6 +342,90 @@ impl Run {
             "an image pasted into a drafted file saves nothing and changes no text",
             after == before && unchanged,
             json!({ "before": before, "after": after }),
+        );
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.finish_draft(window, cx))
+        })?;
+        self.flushed(cx).await;
+        Ok(())
+    }
+
+    /// The table generator and the figure dialog over a file that comes
+    /// under a draft: neither opens on one, and one already open stays.
+    async fn refused_dialogs(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<()> {
+        // The caret out of the hand-edited table, so the generator is a new one.
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| {
+                editor.replace_range(0, 0, "", 0, window, cx)
+            })
+        })?;
+        self.flushed(cx).await;
+        let sheet = self.open_generator(cx)?;
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.insert_figures(vec!["figures/e2e-plot.png".into()], window, cx)
+            })
+        })?;
+        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
+            shell.read(cx).inserts.figure.is_some()
+        })
+        .await;
+        let text = cx.update(|cx| editor.read(cx).text_and_caret(cx).0);
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| editor.start_draft(0, window, cx))
+        })?;
+        self.flushed(cx).await;
+        let dialog = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .inserts
+                .figure
+                .as_ref()
+                .map(|open| open.dialog.clone())
+        });
+        if let Some(sheet) = &sheet {
+            sheet.update(cx, |sheet, cx| sheet.apply(cx));
+        }
+        if let Some(dialog) = &dialog {
+            dialog.update(cx, |dialog, cx| dialog.insert(cx));
+        }
+        self.real_time(
+            cx,
+            Duration::from_millis(500),
+            "a refused dialog stays past an exit",
+        )
+        .await;
+        let kept = cx.update(|cx| {
+            let inserts = &self.shell.read(cx).inserts;
+            inserts.table.is_some() && inserts.figure.is_some()
+        });
+        let unchanged = cx.update(|cx| editor.read(cx).text_and_caret(cx).0) == text;
+        steps.check(
+            "Insert in a table or figure dialog over a drafted file keeps the dialog and changes no text",
+            sheet.is_some() && dialog.is_some() && kept && unchanged,
+            json!({ "kept": kept, "unchanged": unchanged }),
+        );
+        if let Some(sheet) = sheet {
+            sheet.update(cx, |_, cx| {
+                cx.emit(crate::insert::table_dialog::TableEvent::Close)
+            });
+        }
+        if let Some(dialog) = dialog {
+            dialog.update(cx, |_, cx| {
+                cx.emit(crate::insert::figure_dialog::FigureDialogEvent::Close)
+            });
+        }
+        self.flushed(cx).await;
+        let opened = self.open_generator(cx)?.is_some();
+        steps.check(
+            "Insert table on a drafted file opens no generator",
+            !opened,
+            json!({}),
         );
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| editor.finish_draft(window, cx))

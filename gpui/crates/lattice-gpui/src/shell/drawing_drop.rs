@@ -48,7 +48,7 @@ pub(super) fn is_drawing(path: &Path) -> bool {
 
 /// Whether a drop of `paths` on `editor` is one drawing made an editable
 /// figure there: exactly one drawing, on a LaTeX source.
-pub(super) fn takes_drawing(paths: &[PathBuf], editor: &EditorPanel) -> bool {
+pub(crate) fn takes_drawing(paths: &[PathBuf], editor: &EditorPanel) -> bool {
     matches!(paths, [path] if is_drawing(path))
         && editor.relative().to_ascii_lowercase().ends_with(".tex")
 }

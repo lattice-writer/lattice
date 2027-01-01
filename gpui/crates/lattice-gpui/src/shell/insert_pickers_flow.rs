@@ -132,6 +132,13 @@ impl Shell {
         let Some(project) = self.project.clone().filter(|_| applies) else {
             return;
         };
+        if kind != PickerKind::GoToSymbol
+            && self.active_editor().is_some_and(|editor| {
+                !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx))
+            })
+        {
+            return;
+        }
         if !self.dismiss_overlays_for_documents(cx) {
             return;
         }
@@ -245,11 +252,11 @@ impl Shell {
         let Some(editor) = self.active_editor() else {
             return;
         };
-        editor.update(cx, |editor, cx| {
+        let written = editor.update(cx, |editor, cx| {
             let (_, caret) = editor.text_and_caret(cx);
-            editor.replace_range(caret, caret, text, caret + text.len(), window, cx);
+            editor.replace_range(caret, caret, text, caret + text.len(), window, cx)
         });
-        if citation {
+        if written && citation {
             crate::get_started::progress::mark(crate::get_started::Step::Cite, cx);
         }
     }

@@ -33,7 +33,7 @@ pub mod commands;
 pub(crate) mod dispatch;
 pub(crate) mod document_engine;
 mod documents;
-mod drawing_drop;
+pub(crate) mod drawing_drop;
 pub(crate) mod drops;
 mod editor_events;
 mod editor_images;

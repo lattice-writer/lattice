@@ -33,7 +33,10 @@ use crate::{
     file_tree::DraggedEntry,
     floats::drag::DraggedFloat,
     papers::drag::DraggedPaper,
-    shell::drops::{EditorTake, classify, editor_take},
+    shell::{
+        drawing_drop::takes_drawing,
+        drops::{EditorTake, classify, editor_take},
+    },
 };
 
 /// How the editor is lit under a drag.
@@ -165,7 +168,7 @@ impl EditorPanel {
                 *this.drop_hover.borrow_mut() = DropHover::default();
                 if let Some(path) = dragged.figure()
                     && this.inserts_figures()
-                    && !this.drafting(cx)
+                    && this.takes_insert_or_say(cx)
                 {
                     let at = this.offset_under(window.mouse_position(), window, cx);
                     cx.emit(EditorPanelEvent::InsertFigures(vec![path.to_string()], at));
@@ -175,6 +178,12 @@ impl EditorPanel {
                 cx.stop_propagation();
                 *this.drop_hover.borrow_mut() = DropHover::default();
                 if this.drafting(cx) {
+                    // Only a figure has somewhere in this text to go, so only
+                    // its refusal is about this file.
+                    let figure = editor_take(classify(paths.paths()), this.inserts_figures());
+                    if figure == EditorTake::Insert || takes_drawing(paths.paths(), this) {
+                        this.takes_insert_or_say(cx);
+                    }
                     return;
                 }
                 let point = window.mouse_position();

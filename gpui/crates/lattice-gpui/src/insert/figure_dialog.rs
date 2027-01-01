@@ -53,13 +53,9 @@ impl FigureInsertDialog {
         let enter = [&width, &placement, &caption, &label]
             .into_iter()
             .map(|field| {
-                cx.subscribe_in(field, window, |_, _, event, window, cx| {
+                cx.subscribe(field, |this, _, event, cx| {
                     if let InputEvent::PressEnter { .. } = event {
-                        // Enter inserts as the button does, after the exit.
-                        let view = cx.entity().downgrade();
-                        ModalLayer::leave("figure-insert", window, cx, move |_, cx| {
-                            view.update(cx, |this, cx| this.insert(cx)).ok();
-                        });
+                        this.insert(cx);
                     }
                 })
             })
@@ -90,6 +86,8 @@ impl FigureInsertDialog {
         }
     }
 
+    /// Insert and Enter. The window plays the dialog's exit once the file
+    /// takes the figure, so a refused dialog stays as it was filled.
     pub fn insert(&mut self, cx: &mut Context<Self>) {
         let options = self.options(cx);
         cx.emit(FigureDialogEvent::Insert(options));
@@ -164,9 +162,7 @@ impl Render for FigureInsertDialog {
                     .child(
                         Button::new("figure-insert-submit", t!("Insert"))
                             .primary()
-                            .on_click(ModalLayer::closing("figure-insert", cx, |this, _, cx| {
-                                this.insert(cx)
-                            })),
+                            .on_click(cx.listener(|this, _, _, cx| this.insert(cx))),
                     ),
             );
         let this = cx.entity().downgrade();

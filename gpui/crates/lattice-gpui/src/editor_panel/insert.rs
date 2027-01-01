@@ -5,7 +5,7 @@
 
 use editor::{MultiBufferOffset, SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{App, Context, Focusable as _, Window};
-use lattice_editor::write::{self, Refusal};
+use lattice_editor::write::{self, Pass, Refusal};
 
 use super::EditorPanel;
 
@@ -16,12 +16,15 @@ impl EditorPanel {
         relative.ends_with(".tex") || relative.ends_with(".md")
     }
 
-    /// Whether this file takes a paste or a drop, saying why not. Asked
-    /// before anything is saved or asked for one, since
-    /// [`Self::replace_range`] drops the insertion without a word.
+    /// Check before opening a dialog or importing a file. A pass lasts only
+    /// for one synchronous edit, so the write must ask again.
     pub(crate) fn takes_insert_or_say(&self, cx: &mut App) -> bool {
-        if self.pass(cx).is_some() {
-            return true;
+        self.insert_pass_or_say(cx).is_some()
+    }
+
+    fn insert_pass_or_say(&self, cx: &mut App) -> Option<Pass> {
+        if let Some(pass) = self.pass(cx) {
+            return Some(pass);
         }
         let file = self.path().to_path_buf();
         let refusal = if self.drafting(cx) {
@@ -30,7 +33,7 @@ impl EditorPanel {
             Refusal::ReadOnly(file)
         };
         crate::leave::say(&refusal, cx);
-        false
+        None
     }
 
     /// Whether ⌘V here pastes an image as a figure: a LaTeX or Markdown
@@ -93,7 +96,8 @@ impl EditorPanel {
     }
 
     /// Write `insert` over `from..to` and put the caret at `caret` in the
-    /// new text, scrolled into view.
+    /// new text, scrolled into view. On refusal, say why and return false
+    /// so the caller can keep the writer's input.
     pub fn replace_range(
         &mut self,
         from: usize,
@@ -102,9 +106,9 @@ impl EditorPanel {
         caret: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        let Some(pass) = self.pass(cx) else {
-            return;
+    ) -> bool {
+        let Some(pass) = self.insert_pass_or_say(cx) else {
+            return false;
         };
         let editor = self.editor().clone();
         editor.update(cx, |editor, cx| {
@@ -125,5 +129,6 @@ impl EditorPanel {
             );
         });
         window.focus(&editor.focus_handle(cx), cx);
+        true
     }
 }

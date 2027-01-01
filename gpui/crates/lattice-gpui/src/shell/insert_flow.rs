@@ -13,12 +13,13 @@
 //!   as figure, save the image into `figures/` and insert it so.
 
 use gpui::{AppContext as _, Context, Entity, Subscription, WeakEntity, Window, actions};
+use lattice_ui::components::ModalLayer;
 
 use super::Shell;
 use crate::{
     editor_panel::EditorPanel,
     insert::{
-        figure::{latex_figures, markdown_assets},
+        figure::{FigureOptions, latex_figures, markdown_assets},
         figure_dialog::{FigureDialogEvent, FigureInsertDialog},
         table_dialog::{TableEvent, TableGenerator},
     },
@@ -90,6 +91,9 @@ impl Shell {
         else {
             return;
         };
+        if !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx)) {
+            return;
+        }
         let (source, caret) = editor.read(cx).text_and_caret(cx);
         let sheet = cx.new(|cx| TableGenerator::new(source.clone(), caret, window, cx));
         let events = cx.subscribe_in(&sheet, window, |this, _, event, window, cx| {
@@ -115,6 +119,13 @@ impl Shell {
                     return;
                 };
                 let editor = open.editor.upgrade();
+                // Ahead of the text's own check: a draft rewrites the text,
+                // and the draft is the reason to give.
+                if let Some(editor) = &editor
+                    && !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx))
+                {
+                    return;
+                }
                 let unchanged = editor
                     .as_ref()
                     .is_some_and(|editor| editor.read(cx).text_and_caret(cx).0 == open.source);
@@ -124,10 +135,12 @@ impl Shell {
                 };
                 let caret = from + insert.find("\\begin").unwrap_or(0);
                 let (from, to, insert) = (*from, *to, insert.clone());
-                self.inserts.table = None;
-                editor.update(cx, |editor, cx| {
+                let written = editor.update(cx, |editor, cx| {
                     editor.replace_range(from, to, &insert, caret, window, cx)
                 });
+                if written {
+                    self.inserts.table = None;
+                }
             }
         }
         cx.notify();
@@ -222,38 +235,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let dialog = cx.new(|cx| FigureInsertDialog::new(paths, window, cx));
-        let events = cx.subscribe_in(&dialog, window, |this, dialog, event, window, cx| {
-            match event {
-                FigureDialogEvent::Close => {}
-                FigureDialogEvent::Insert(options) => {
-                    let paths = dialog.read(cx).paths().to_vec();
-                    if let Some(open) = &this.inserts.figure
-                        && let Some(editor) = open.editor.upgrade()
-                    {
-                        let position = open.position;
-                        let text = editor.read(cx).text_and_caret(cx).0;
-                        // The text may have changed meanwhile: the line's start
-                        // is clamped to it, as a stale position is in CodeMirror.
-                        let position = line_start(&text, position);
-                        let edit = latex_figures(&text, position, &paths, options);
-                        editor.update(cx, |editor, cx| {
-                            editor.replace_range(
-                                position,
-                                position,
-                                &edit.text,
-                                position + edit.cursor,
-                                window,
-                                cx,
-                            )
-                        });
-                    }
-                }
-            }
-            this.inserts.figure = None;
-            if matches!(event, FigureDialogEvent::Close) {
-                this.focus_front(window, cx);
-            }
-            cx.notify();
+        let events = cx.subscribe_in(&dialog, window, |this, _, event, window, cx| {
+            this.on_figure_event(event, window, cx)
         });
         self.inserts.figure = Some(OpenFigure {
             dialog,
@@ -261,6 +244,73 @@ impl Shell {
             position,
             _events: events,
         });
+        cx.notify();
+    }
+
+    fn on_figure_event(
+        &mut self,
+        event: &FigureDialogEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            FigureDialogEvent::Close => {
+                self.inserts.figure = None;
+                self.focus_front(window, cx);
+            }
+            FigureDialogEvent::Insert(options) => {
+                let Some(open) = &self.inserts.figure else {
+                    return;
+                };
+                // Asked before the exit plays, so a refused dialog stays as
+                // it was filled.
+                if let Some(editor) = open.editor.upgrade()
+                    && !editor.update(cx, |editor, cx| editor.takes_insert_or_say(cx))
+                {
+                    return;
+                }
+                let this = cx.weak_entity();
+                let options = options.clone();
+                ModalLayer::leave("figure-insert", window, cx, move |window, cx| {
+                    this.update(cx, |this, cx| this.insert_from_dialog(&options, window, cx))
+                        .ok();
+                });
+            }
+        }
+        cx.notify();
+    }
+
+    fn insert_from_dialog(
+        &mut self,
+        options: &FigureOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(open) = &self.inserts.figure else {
+            return;
+        };
+        if let Some(editor) = open.editor.upgrade() {
+            let paths = open.dialog.read(cx).paths().to_vec();
+            let text = editor.read(cx).text_and_caret(cx).0;
+            // The text may have changed meanwhile: the line's start is
+            // clamped to it, as a stale position is in CodeMirror.
+            let position = line_start(&text, open.position);
+            let edit = latex_figures(&text, position, &paths, options);
+            let written = editor.update(cx, |editor, cx| {
+                editor.replace_range(
+                    position,
+                    position,
+                    &edit.text,
+                    position + edit.cursor,
+                    window,
+                    cx,
+                )
+            });
+            if !written {
+                return;
+            }
+        }
+        self.inserts.figure = None;
         cx.notify();
     }
 

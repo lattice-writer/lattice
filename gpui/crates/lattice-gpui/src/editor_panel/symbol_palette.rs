@@ -104,6 +104,9 @@ impl EditorPanel {
     }
 
     fn open_symbol_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.takes_insert_or_say(cx) {
+            return;
+        }
         let range = self.editor().update(cx, |editor, cx| {
             let snapshot = editor.buffer().read(cx).snapshot(cx);
             let selection = editor.selections.newest_anchor();
@@ -183,7 +186,7 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(palette) = self.symbols.take() else {
+        let Some(palette) = &self.symbols else {
             return;
         };
         let text = self.buffer.read(cx).snapshot();
@@ -192,6 +195,8 @@ impl EditorPanel {
             palette.range.end.to_offset(&text),
         );
         let (insert, caret) = insertion(&text.text(), from..to, symbol);
+        // Closed first: on a refusal the keyboard still goes back to the text.
+        self.close_symbol_palette(window, cx);
         self.replace_range(from, to, &insert, from + caret, window, cx);
         cx.notify();
     }
