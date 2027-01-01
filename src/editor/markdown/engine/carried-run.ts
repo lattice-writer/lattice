@@ -40,13 +40,16 @@ export function* carriedSources(
   );
   // Where the typed text is Markdown syntax as it stands, the safe spelling tells which escapes it needs.
   const spellings = (["literal", "safe"] as const).map((mode) => [spelled(was, mode), spelled(nodes, mode)] as const);
-  for (const early of [false, true]) {
-    for (const [before, after] of spellings) {
-      for (const overPadding of [false, true]) {
-        const plain = carryEdit(source, before, after, overPadding, early, false);
-        yield plain;
-        const quoted = carryEdit(source, before, after, overPadding, early, true);
-        if (quoted !== plain) yield quoted;
+  // Quoted indents last, so an edit that already fits keeps its spelling.
+  const tried = new Set<string>();
+  for (const quoted of [false, true]) {
+    for (const early of [false, true]) {
+      for (const [before, after] of spellings) {
+        for (const overPadding of [false, true]) {
+          const text = carryEdit(source, before, after, overPadding, early, quoted);
+          if (!tried.has(text)) yield text;
+          tried.add(text);
+        }
       }
     }
   }
