@@ -26,7 +26,7 @@ const SAVE_DELAY: Duration = Duration::from_millis(400);
 pub(super) struct NativeBoard {
     pub(super) view: Entity<BoardView>,
     /// The pending serialization of an edit.
-    save: Option<Task<()>>,
+    pub(super) save: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 

@@ -229,7 +229,7 @@ pub fn install_figure_refresh(
     root: &Path,
     prepared: &project::PreparedRefresh,
 ) -> Result<project::FigureRefresh, String> {
-    check_all(permit, &targets(root, prepared.outputs().iter()))?;
+    let _signed = check_all(permit, &targets(root, prepared.outputs().iter()))?;
     project::install_figure_refresh(root, prepared)
 }
 

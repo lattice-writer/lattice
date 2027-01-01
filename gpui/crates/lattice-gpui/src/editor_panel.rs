@@ -95,6 +95,7 @@ pub mod rail_outline;
 mod review_bar;
 mod review_files;
 mod review_marks;
+#[cfg(all(test, feature = "offscreen-shots"))]
 pub(crate) use review_marks::edit_source;
 mod save;
 mod save_slot;
