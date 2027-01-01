@@ -1,5 +1,5 @@
 /** The CodeMirror extension sets for source editors: shared text editing, and LaTeX on top of it. */
-import { autocompletion, insertBracket } from "@codemirror/autocomplete";
+import { autocompletion, insertBracket, startCompletion } from "@codemirror/autocomplete";
 import { insertNewlineKeepIndent } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { linter } from "@codemirror/lint";
@@ -497,6 +497,10 @@ export function latexEditorExtensions(options: LatexEditorOptions): Extension[] 
       { key: "Enter", run: insertLatexNewline },
       { key: "Shift-Enter", run: insertNewlineKeepIndent },
     ])),
+    // The Mac key for the completion list: its Ctrl-Space switches the input
+    // source on a stock Mac.
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CodeMirror key name
+    keymap.of([{ mac: "Alt-Escape", run: startCompletion }]),
     // Typing a full `\cite{}` must compose with the pair inserted after
     // `\cite`: swallow the duplicate opening brace and step over its close.
     // The optional Vim keymap still sees them first (see editor-extensions),

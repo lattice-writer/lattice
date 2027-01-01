@@ -404,6 +404,13 @@ fn default_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-h", Hide, None),
         KeyBinding::new("cmd-alt-h", HideOthers, None),
         KeyBinding::new("cmd-m", Minimize, None),
+        // Zed's Ctrl+Space switches the input source on a stock Mac (#2212);
+        // this is the Mac text field's and VS Code's key for the same.
+        KeyBinding::new(
+            "alt-escape",
+            editor::actions::ShowCompletions,
+            Some("Editor"),
+        ),
     ]);
     bindings
 }

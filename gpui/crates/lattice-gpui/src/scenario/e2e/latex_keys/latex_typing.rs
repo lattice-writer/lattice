@@ -136,6 +136,26 @@ impl Run {
             json!({ "byTyping": opened_by_typing, "byKey": opened_by_key }),
         );
         self.press(cx, '\u{1b}', false).await?;
+        if cfg!(target_os = "macos") {
+            let alt_escape =
+                Keystroke::parse("alt-escape").map_err(|error| anyhow::anyhow!("{error}"))?;
+            let closed = !menu_open(cx);
+            self.with_window(cx, move |_, window, cx| {
+                window.dispatch_keystroke(alt_escape, cx)
+            })?;
+            let opened = self
+                .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                    let lattice = editor.read(cx).lattice_editor().read(cx);
+                    lattice.editor().read(cx).has_visible_completions_menu()
+                })
+                .await;
+            steps.check(
+                "on a Mac, ⌥Esc opens the completion list too",
+                closed && opened,
+                json!({ "closedBefore": closed, "byKey": opened }),
+            );
+            self.press(cx, '\u{1b}', false).await?;
+        }
         complete(cx, true);
 
         // The chapter as it was, for the modules after.

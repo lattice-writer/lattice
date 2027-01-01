@@ -14,7 +14,7 @@ impl LatticeEditor {
     }
 
     /// Whether typing opens the completion menu. Off leaves it to
-    /// `ShowCompletions` (⌃Space), after which typing still narrows it.
+    /// `ShowCompletions` (⌃Space, and ⌥Esc on macOS), after which typing still narrows it.
     pub fn set_completes_on_typing(&mut self, on: bool, cx: &mut Context<Self>) {
         self.asked_only.set(!on);
         self.editor.update(cx, |editor, _| {

@@ -345,6 +345,10 @@ msgstr "可视化编辑器"
 msgid "Visual editor restored to defaults"
 msgstr "可视化编辑器已恢复默认设置"
 
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "When off, press ⌥Esc to open the list."
+msgstr "关闭后，按 ⌥Esc 打开补全列表。"
+
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Written as a command line; quotes keep an argument together."
 msgstr "按命令行的写法填写，用引号可以把一个参数括在一起。"

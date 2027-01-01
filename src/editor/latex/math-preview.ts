@@ -76,7 +76,7 @@ export function mathPreview(macros: () => Record<string, string> | undefined): E
     // does whatever else it does (leaves Vim's insert mode, say).
     Prec.highest(EditorView.domEventHandlers({
       keydown(event, view) {
-        if (event.key !== "Escape" || !view.state.field(field).tooltip || completionStatus(view.state)) return false;
+        if (event.key !== "Escape" || event.altKey || !view.state.field(field).tooltip || completionStatus(view.state)) return false;
         view.dispatch({ effects: dismissPreview.of(null) });
         return false;
       },

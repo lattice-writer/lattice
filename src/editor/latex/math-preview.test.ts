@@ -67,6 +67,9 @@ describe("live math preview", () => {
 
     view.dispatch({ selection: { anchor: 10 } });
     expect(shown(view)).not.toBeNull();
+    // ⌥Esc opens the completion list; it is not an Escape.
+    fireEvent.keyDown(view.contentDOM, { key: "Escape", altKey: true });
+    expect(shown(view)).not.toBeNull();
     fireEvent.keyDown(view.contentDOM, { key: "Escape" });
     expect(card(view)).toBeNull();
     view.dispatch({ changes: { from: 10, insert: "z" } });

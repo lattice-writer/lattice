@@ -2,7 +2,7 @@
 
 ## The editor
 
-A `.tex` file opens in the source editor, with completion and diagnostics as you type. If the list that opens by itself gets in your way, turn off **Settings › Editor & builds › Show LaTeX completions while typing**: no list then opens until you press Ctrl+Space (⌃Space on a Mac), in the source editor and in the Visual view alike, and typing still narrows a list you opened. If an input method or a system shortcut already takes that key, free it there first. Above it, switch between:
+A `.tex` file opens in the source editor, with completion and diagnostics as you type. If the list that opens by itself gets in your way, turn off **Settings › Editor & builds › Show LaTeX completions while typing**: no list then opens until you press Ctrl+Space (⌥Esc on a Mac), in the source editor and in the Visual view alike, and typing still narrows a list you opened. ⌃Space works on a Mac too where macOS doesn't use it to switch input sources. If an input method or a system shortcut already takes your key, free it there first. Above it, switch between:
 
 - **Source**: the LaTeX as written.
 - **Visual**: the same file with headings, emphasis, equations, lists and figures drawn in place. You still edit the same text; switch back any time.

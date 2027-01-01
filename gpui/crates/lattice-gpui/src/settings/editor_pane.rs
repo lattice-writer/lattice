@@ -169,7 +169,14 @@ fn editor(
                 "latex-complete-on-typing",
                 t!("Show LaTeX completions while typing"),
             )
-            .description(t!("When off, press Ctrl+Space to open the list."), cx)
+            .description(
+                if cfg!(target_os = "macos") {
+                    t!("When off, press ⌥Esc to open the list.")
+                } else {
+                    t!("When off, press Ctrl+Space to open the list.")
+                },
+                cx,
+            )
             .control(latex_completion)
             .wrap(Wrap::Never),
             width,
