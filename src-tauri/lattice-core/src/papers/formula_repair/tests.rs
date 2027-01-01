@@ -114,6 +114,16 @@ fn an_abstract_and_a_label_are_read_with_care() {
     assert_eq!(text::apply(old, &text::repairs(old, heading_slug)), fixed);
 }
 
+/// A repair that leaves an abstract line starting with maths must not turn it
+/// into body text, whose `$k$` would then vouch for "k k" on a second pass.
+#[test]
+fn a_repaired_abstract_line_stays_abstract() {
+    let old = "## Notes k k\n\n## Abstract\n\nπ 0 \\pi_{0} has $k$ .\n";
+    let once = text::apply(old, &text::repairs(old, heading_slug));
+    assert_eq!(once, "## Notes k k\n\n## Abstract\n\n$\\pi_{0}$ has $k$ .\n");
+    assert_eq!(text::repairs(&once, heading_slug), []);
+}
+
 /// Every combination of what the writer may have done to a paper and who
 /// wrote it: 3 converters × edited × 3 states of the annotations × tried.
 #[test]

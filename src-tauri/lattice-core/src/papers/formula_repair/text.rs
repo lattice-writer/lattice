@@ -178,7 +178,7 @@ struct Word<'a> {
 fn words(line: &str) -> Option<Vec<Word<'_>>> {
     let marks = dollars(line);
     let ticks: Vec<usize> = line.match_indices('`').map(|(at, _)| at).collect();
-    if marks.len() % 2 != 0 || ticks.len() % 2 != 0 {
+    if !marks.len().is_multiple_of(2) || !ticks.len().is_multiple_of(2) {
         return None;
     }
     let spans: Vec<(usize, usize)> =
@@ -342,7 +342,7 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
             Some((start..start + text.len(), Kind::Heading))
         } else if section == "Contents" {
             entry_text(line).map(|part| (part, Kind::Prose))
-        } else if section == "Abstract" && !trimmed.starts_with(['$', '|']) {
+        } else if section == "Abstract" && !trimmed.starts_with("$$") && !trimmed.starts_with('|') {
             Some((0..line.len(), Kind::Prose))
         } else {
             None
@@ -365,7 +365,9 @@ pub(super) fn repairs(markdown: &str, slug: impl Fn(&str) -> String) -> Vec<Edit
         .iter()
         .flat_map(|(_, line)| {
             dollars(line)
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| line[pair[0] + 1..pair[1]].split_whitespace().collect::<String>())
                 .filter(|tex| !tex.is_empty() && tex.len() <= 300)
                 .collect::<Vec<_>>()

@@ -152,7 +152,10 @@ fn write(
         fs::write(output.join("paper.md"), new).map_err(err)?;
         metadata.paper_sha256 = sha256_hex(new);
         if parse_title(old).is_some_and(|title| title == metadata.title) {
-            metadata.title = parse_title(new).unwrap_or(metadata.title);
+            // The front matter's escapes (`\\pi`) are not part of the title shown.
+            metadata.title = parse_title(new)
+                .map(|title| serde_json::from_str(&format!("\"{title}\"")).unwrap_or(title))
+                .unwrap_or(metadata.title);
         }
         metadata.write(output)?;
         swap_in_bundle(output, dir)
