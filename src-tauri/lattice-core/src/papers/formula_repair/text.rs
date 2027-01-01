@@ -374,10 +374,13 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
             continue;
         }
         let displays = line.matches("$$").count();
-        if maths {
+        // No formula holds a heading: one met inside maths means a converter
+        // left a `$$` unpaired above it.
+        if maths && !(line.starts_with('#') && heading_text(line).is_some()) {
             maths = displays % 2 == 0;
             continue;
         }
+        maths = false;
         let heading = heading_text(line).filter(|_| !indented(line));
         if heading.is_none() {
             let ticks = line.matches('`').count() % 2 == 1;

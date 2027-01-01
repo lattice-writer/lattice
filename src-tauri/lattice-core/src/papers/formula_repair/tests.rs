@@ -267,7 +267,7 @@ fn an_older_download_with_no_key_stays_joined_by_its_title() {
             .collect::<Vec<_>>()
     };
     let before = joined();
-    assert_eq!(before, [("doe".to_string(), true)]);
+    assert_eq!(before, [(Some("doe".to_string()), true)]);
     assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
     assert_eq!(joined(), before);
 }
@@ -283,6 +283,11 @@ fn only_the_doubled_formula_is_replaced() {
     // Inside display maths and code nothing is read or relinked.
     let kept = "## Notes\n\n## Abstract\n\n$$\nA A = B\n$$\n\n`a code span\nA A`\n\n    A A\n\nHere $A$ .\n";
     assert_eq!(repaired(kept), kept);
+    // A `$$` the converter left unpaired does not hide the headings after it.
+    assert_eq!(
+        repaired("$$\nx.$$\\end{array}\n$$\n\n## Order α \\alpha\n"),
+        "$$\nx.$$\\end{array}\n$$\n\n## Order $\\alpha$\n"
+    );
     assert_eq!(
         repaired("## The k k case\n\n`[a](#the-k-k-case)` and [a](#the-k-k-case), $k$\n"),
         "## The $k$ case\n\n`[a](#the-k-k-case)` and [a](#the-k-case), $k$\n"
