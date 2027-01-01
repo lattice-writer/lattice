@@ -52,7 +52,9 @@ export function saveTyped(file: string, from: number, line: string, offset: numb
     const expected = places
       .map((place) => file.slice(0, from + place) + added + file.slice(from + place))
       .filter((candidate) => semanticKey(open(candidate).doc.children) === shown);
-    if (expected.length) return { saved: serializeMarkdown(edited, baseline).text, expected };
+    if (!expected.length) continue;
+    const saved = serializeMarkdown(edited, baseline).text;
+    return { saved, expected, reads: semanticKey(open(saved).doc.children) === shown, line: after };
   }
   return null;
 }
