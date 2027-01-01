@@ -18,7 +18,8 @@ name: Flake hunt
 # - The perf-bench layout checks once in Chromium: they flake too, and CI is
 #   the only other place they run.
 # - The `#[ignore]`d LaTeX build and SyncTeX tests under a real TeX
-#   (the `tex` job below); nothing else runs them.
+#   (the `tex` job below), on macOS; windows-installer.yml runs them on
+#   Windows.
 #
 # It runs by hand only (`gh workflow run flake-hunt.yml`), and a dispatch runs
 # every job: its daily and Monday schedules are off.

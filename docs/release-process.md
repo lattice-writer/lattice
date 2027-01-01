@@ -70,6 +70,13 @@ On main itself the e2e is judged against `scripts/gpui-e2e-known-failures.json` 
 A step that fails there and is not listed is fixed, or listed with its owner, before the tag.
 
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
+Dispatch **Windows installer (experimental)** (`windows-installer.yml`) on main too, and wait for its `latex-tests` job: it runs every LaTeX test of `lattice-core`, the `#[ignore]`d ones included, under TeX Live on Windows, which no other job does.
+Its `build` job is the installer check that the tag push runs again.
+
+```bash
+gh workflow run windows-installer.yml --ref main
+```
+
 When you start that gate, also dispatch every `ci.yml` job, and the whole GPUI e2e on Linux and on Windows, on main:
 
 ```bash

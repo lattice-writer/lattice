@@ -242,9 +242,10 @@ On a disposable Windows runner, the workflow:
 7. Only then creates the checksum/metadata/instructions and uploads the checked
    installer. Failures retain diagnostic logs/screenshots, not an installer.
 
-The runner does not install TeX or assert that a LaTeX build succeeds. That
-integration check can be added separately once its CI cost is agreed. The
-workflow also does not establish consumer SmartScreen reputation.
+The installer check does not install TeX or assert that a LaTeX build succeeds.
+A run by hand also runs `lattice-core`'s LaTeX tests under TeX Live, in a job of
+its own (`latex-tests`). The workflow also does not establish consumer
+SmartScreen reputation.
 
 Before calling Windows support stable, manually test a clean Windows 11 account:
 download without signing in, verify SHA-256, inspect publisher/SmartScreen
