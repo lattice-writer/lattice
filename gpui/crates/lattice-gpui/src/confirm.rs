@@ -463,7 +463,7 @@ impl Render for ConfirmHost {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "offscreen-shots"))]
 mod tests {
     use super::*;
     use gpui::TestAppContext;
