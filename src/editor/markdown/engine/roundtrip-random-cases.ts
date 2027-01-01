@@ -123,6 +123,16 @@ export const listSandwich = fc.tuple(
   lineEnding,
 ).map(fileOf);
 
+/**
+ * A block above dividers, for the edit that deletes it: the file may then start with a divider, or a `+++` line,
+ * and hold a second one, which is how frontmatter is spelled.
+ */
+export const dividerBelow = fc.tuple(
+  fc.oneof(aList, word),
+  fc.array(fc.constantFrom("---", " ---", "***", "+++", "x"), { minLength: 1, maxLength: 4 }),
+  lineEnding,
+).map(([first, rest, ending]) => [[first, ...rest], ending] as [string[], string]).map(fileOf);
+
 /** Typed text that no generated file holds, so removing it must give the file back. */
 export const TYPED = "qzj";
 export const WIDTH = 120;

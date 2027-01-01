@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, semanticKey, serializeMarkdown, type OpenedMarkdown } from "./markdown-document";
 import { DELIMITERS, saveTyped, WRAPPERS } from "./typed-syntax-test-utils";
-import { applyEdit, edit, FORMATS, listSandwich, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
+import { applyEdit, dividerBelow, edit, FORMATS, listSandwich, markdownFile, TYPED, WIDTH, type Edit } from "./roundtrip-random-cases";
 
 const schema = engineSchema();
 const RUNS = Number(process.env.LATTICE_ROUNDTRIP_RUNS ?? 0);
@@ -153,10 +153,16 @@ function formatted(paragraph: PmNode): string[] {
  * letter and two emoji outside the BMP, which are two code units each.
  */
 const character = fc.constantFrom("a", "Z", "7", "好", "后", "𠮷", ".", ",", "!", "?", ":", ";", ")", "(", "\"", "'", "。", "，", "！", "？", "：", "（", "）", "「", "」", "…", "—", "✅", "😀", "👍", " ", "=", "\\");
-const run = fc.record({
+const plainRun = fc.record({
   text: fc.array(character, { minLength: 1, maxLength: 4 }).map((characters) => characters.join("")),
   formats: fc.subarray([...FORMATS]),
 });
+/** Runs of `=` beside asterisks, which take longer texts than the characters above ever line up. */
+const equalsRun = fc.record({
+  text: fc.array(fc.constantFrom("*", "=", "=", "=", "a"), { minLength: 3, maxLength: 6 }).map((characters) => characters.join("")),
+  formats: fc.subarray([...FORMATS]),
+});
+const run = fc.oneof({ weight: 5, arbitrary: plainRun }, { weight: 1, arbitrary: equalsRun });
 
 /** Where a paragraph stands. In a quote or a list item the later lines of its source start with a prefix. */
 const HOLDERS = ["doc", "blockquote", "bulletList"] as const;
@@ -200,6 +206,18 @@ describe("saving and reopening random documents", () => {
   it("keeps two lists apart when the block between them is deleted", () => {
     // The deleted block is the second one the editor shows: a list shown as source is one block.
     fc.assert(fc.property(listSandwich, (file) => check(file, { kind: "drop", at: 1, pick: 0 })), { seed: SEED, numRuns: RUNS || 300 });
+  }, RUNS ? 3_600_000 : 60_000);
+
+  it("keeps dividers as dividers when the block above them is deleted", () => {
+    fc.assert(fc.property(dividerBelow, (file) => {
+      const { doc, baseline } = open(file);
+      const edit = applyEdit(doc, { kind: "drop", at: 0, pick: 0 })!.doc;
+      const saved = serializeMarkdown(edit, baseline).text;
+      expect(semanticKey(open(saved).doc.children), JSON.stringify([file, saved])).toBe(semanticKey(edit.children));
+      // Only the line the file now opens with may be spelled anew.
+      const left = file.slice(file.search(/\r?\n\r?\n/)).replace(/^[\r\n]+/, "");
+      expect([left, left.replace("---", "----"), left.replace("+++", "\\+++")], JSON.stringify(file)).toContain(saved);
+    }), { seed: SEED, numRuns: RUNS || 300 });
   }, RUNS ? 3_600_000 : 60_000);
 
   it("keeps bold, italic, strikethrough and highlight beside any punctuation and each other", () => {
@@ -276,6 +294,9 @@ describe("cases the random documents found", () => {
     ["a backslash before the letter beside struck punctuation", [marked("a\\x"), marked("。", "strike")]],
     ["text holding = after a highlight", [marked("a", "highlight"), marked("=b")]],
     ["a highlighted backslash before punctuation", [marked("\\;", "highlight")]],
+    ["a highlight of asterisks around three equals signs", [marked("x"), marked("*===*", "highlight"), marked("y")]],
+    ["a bold highlight holding three equals signs", [marked("x"), marked("*===a", "bold", "highlight"), marked("y")]],
+    ["three equals signs before another pair", [marked("===a b===")]],
   ])("keeps %s", (_name, content) => {
     const { doc, baseline } = open("x\n");
     const edited = doc.copy(Fragment.from(schema.nodes.paragraph!.create(null, content)));
@@ -413,6 +434,33 @@ describe("cases the random documents found", () => {
     const saved = serializeMarkdown(edited, baseline).text;
     expect(saved).toBe(written);
     expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it.each([
+    ["the block above two dividers is deleted", "- a\n\n---\n\n ---\n\n- b\n", "----\n\n ---\n\n- b\n"],
+    ["the block above two `+++` lines is deleted", "a\n\n+++\n\n+++\n", "\\+++\n\n+++\n"],
+    ["the frontmatter above two dividers is deleted", "---\na: 1\n---\n\n---\n\n---\n", "----\n\n---\n"],
+  ])("keeps the text below as body when %s", (_name, file, written) => {
+    const { doc, baseline } = open(file);
+    const edited = applyEdit(doc, { kind: "drop", at: 0, pick: 0 })!.doc;
+    const saved = serializeMarkdown(edited, baseline).text;
+    expect(saved).toBe(written);
+    expect(semanticKey(open(saved).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it("writes dividers put into an empty file so that they do not read as frontmatter", () => {
+    const { doc, baseline } = open("");
+    const divider = schema.nodes.horizontalRule!.create();
+    const edited = doc.copy(Fragment.from([divider, schema.nodes.paragraph!.create(null, schema.text("a")), divider]));
+    const saved = serializeMarkdown(edited, baseline);
+    expect(saved).toMatchObject({ text: "----\n\na\n\n---", verified: true });
+    expect(semanticKey(open(saved.text).doc.children)).toBe(semanticKey(edited.children));
+  });
+
+  it("keeps frontmatter as it is when the text under it changes", () => {
+    const { doc, baseline } = open("---\na: 1\n---\n\nb\n\n---\n");
+    const edited = new Transform(doc).insert(doc.child(0).nodeSize + 1, schema.text("z")).doc;
+    expect(serializeMarkdown(edited, baseline).text).toBe("---\na: 1\n---\n\nzb\n\n---\n");
   });
 
   it("rejects a save that drops the next block's indent", () => {
