@@ -49,7 +49,8 @@ mod tests {
                     );
                     let next = left % running.len();
                     left /= running.len();
-                    running.remove(next).send(()).unwrap();
+                    // A receiver is gone only if `add` forgot its stop.
+                    running.remove(next).send(()).ok();
                 }
                 assert!(
                     done.now_or_never().is_some(),
