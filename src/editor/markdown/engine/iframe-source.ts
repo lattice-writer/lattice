@@ -60,6 +60,12 @@ function openTag(source: string): OpenTag | null {
   return tag;
 }
 
+/**
+ * Whether `source` is one iframe, closed, and nothing else. Left open, a browser
+ * reads whatever follows it as the iframe's own text.
+ */
+export const isLoneIframe = (source: string): boolean => openTag(source) !== null && /<\/iframe\s*>\s*$/i.test(source);
+
 const quoteLength = (value: string) => (/^["']/.test(value) ? 1 : 0);
 
 /** Where the tag's `style` sets `property`: the last declaration, which is the one that counts. */
