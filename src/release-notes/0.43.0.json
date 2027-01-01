@@ -14,8 +14,8 @@
     },
     {
       "title": {
-        "en": "Add papers shows what is missing or different",
-        "zh": "添加论文时写明缺什么、哪里不同"
+        "en": "Add papers shows what is missing or different on the Mac",
+        "zh": "Mac 版：添加论文时写明缺什么、哪里不同"
       },
       "body": {
         "en": "A link or PDF names a missing title, author or year, and a value that differs from yours sits beside it. Nothing changes until you press Update. A link you already cite is not added twice. (#2317, #2319, #2322, #2326)",
@@ -53,8 +53,8 @@
       "zh": "保存和导出要覆盖已有文件时会先问。没打扩展名的文件名会先补全。(#2291, #2298)"
     },
     {
-      "en": "Tracked changes name who made them, also after moves, undo and version switches. (#2288, #2292)",
-      "zh": "修订记录写明是谁改的，移动、撤销和切换版本之后也一样。(#2288, #2292)"
+      "en": "Tracked changes in the Mac app name who made them, also after moves, undo and version switches. (#2288, #2292)",
+      "zh": "Mac 版的修订记录写明是谁改的，移动、撤销和切换版本之后也一样。(#2288, #2292)"
     },
     {
       "en": "TeX Live on Windows. Build errors are reported again, figure previews typeset, and editing the body reuses the precompiled preamble. (#2247, #2262, #2264, #2280)",
@@ -73,8 +73,8 @@
       "zh": "图：粘贴会替换选中的文字，改过的绘图会重新渲染，它们需要的导言行会自动加上，加不了时说明原因。(#2263, #2265, #2269, #2271, #2275, #2278)"
     },
     {
-      "en": "Locked and read-only files refuse every change the same way, including an import that differs only in letter case. (#2254, #2266)",
-      "zh": "锁定和只读的文件对任何改动都一样拒绝，包括只差大小写的导入。(#2254, #2266)"
+      "en": "Locked and read-only files in the Mac app refuse every change the same way, including an import that differs only in letter case. (#2254, #2266)",
+      "zh": "Mac 版里锁定和只读的文件对任何改动都一样拒绝，包括只差大小写的导入。(#2254, #2266)"
     },
     {
       "en": "Option+Esc opens LaTeX completions on a Mac. Ctrl+Space still works where macOS leaves it free. (#2295)",

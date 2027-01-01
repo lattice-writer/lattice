@@ -18,7 +18,7 @@ The **Papers** panel (`⌘⌥2`) holds the papers this project cites, with how m
 
 To add papers, click **+** in the **Search or add papers** box (or the Add papers button in the panel's toolbar), or just paste into that box. Paste anything you have: DOIs, arXiv IDs, links, titles or whole BibTeX entries, one per line. Then choose **Add papers** (it reads **Add 3 papers** once Lattice has found them). Lattice looks each one up and writes it into your `.bib` file.
 
-Add papers compares what a link or PDF says with your entry, including papers you already have. A row names a missing title, author or year and offers **Edit entry**. A value that differs is shown beside yours, with yours picked; nothing is written until you press **Update**, which changes only the fields you picked.
+In the Mac app, Add papers compares what a link or PDF says with your entry, including papers you already have. A row names a missing title, author or year and offers **Edit entry**. A value that differs is shown beside yours, with yours picked; nothing is written until you press **Update**, which changes only the fields you picked.
 
 ![Add papers, with a paste box and Enter manually, Linked library and Zotero options](images/en-add-papers.webp)
 
