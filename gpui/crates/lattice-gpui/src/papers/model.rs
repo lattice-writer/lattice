@@ -32,6 +32,7 @@ pub(crate) mod test_support {
             doi: None,
             url: None,
             title: title.into(),
+            title_latex: None,
             authors: String::new(),
             year: None,
             venue: None,

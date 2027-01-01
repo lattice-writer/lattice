@@ -35,7 +35,7 @@ const INTENT_TASKS: Record<AnnotationIntent, string> = {
 };
 
 /** A bibliography entry the agent may cite, by key. */
-export type AnnotationCitation = { key: string; title?: string };
+export type AnnotationCitation = { key: string; title?: string; titleLatex?: string };
 
 export type AnnotationRevisionRequest = {
   path: string;
@@ -94,7 +94,8 @@ function annotationRevisionPrompt(request: AnnotationRevisionRequest): string {
       "Cite only with \\cite{key} and a key from <bibliography>. Never invent a key.",
       "If no entry there supports the passage, ask which source to cite instead.",
       "<bibliography>",
-      ...(request.citations ?? []).slice(0, 300).map((entry) => entry.title ? `${entry.key}: ${entry.title}` : entry.key),
+      ...(request.citations ?? []).slice(0, 300).map((entry) => entry.title
+        ? `${entry.key}: ${entry.title}${entry.titleLatex ? ` (LaTeX: ${entry.titleLatex})` : ""}` : entry.key),
       "</bibliography>",
     );
   }

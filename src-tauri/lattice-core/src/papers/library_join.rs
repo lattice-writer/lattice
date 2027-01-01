@@ -66,7 +66,9 @@ pub(super) fn take_bundles(
                     // A webpage capture is named by its URL, so an entry citing
                     // another URL is another work whatever it is called.
                     (bundle.source_url.is_empty() || citation.url.is_none())
-                        && titles.iter().any(|title| paper_titles_match(&citation.title, title))
+                        && titles
+                            .iter()
+                            .any(|title| paper_titles_match(citation.written_title(), title))
                 });
             (index, fitting.map(|(position, _)| position).collect())
         })

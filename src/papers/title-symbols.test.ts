@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { bibTextToPlain } from "./bib-document";
+import { titleSearchKey, titleSymbols } from "./title-symbols";
+
+// `title_math/symbols/tests.rs` generates the same titles and pins the same hash.
+const PIECES = ["$", "\\", "{", "}", " ", "a", "5", ".", "-", "_", "^", "π", "\\$", "\\pi", "\\(", "\\)",
+  "\\textbackslash{}", "\\frac", "\\mathbb", "\\ensuremath{", "𝜂"];
+
+function* titles(): Generator<string> {
+  for (let length = 0; length <= 4; length += 1) {
+    const digits = new Array<number>(length).fill(0);
+    for (let number = 0; number < PIECES.length ** length; number += 1) {
+      let left = number;
+      for (let at = 0; at < length; at += 1) {
+        digits[at] = left % PIECES.length;
+        left = Math.floor(left / PIECES.length);
+      }
+      yield digits.map((piece) => PIECES[piece]).join("");
+    }
+  }
+  // Longer titles, from a fixed linear congruential sequence.
+  let seed = 1312;
+  const next = (below: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 8) % below;
+  };
+  for (let count = 0; count < 40_000; count += 1) {
+    yield Array.from({ length: 5 + next(12) }, () => PIECES[next(PIECES.length)]).join("");
+  }
+}
+
+describe("title symbols", () => {
+  it("spells real titles and leaves prices alone", () => {
+    for (const [written, shown] of [
+      ["$\\pi_{0.5}$: a VLA", "π0.5: a VLA"],
+      ["$π_0.5$", "π0.5"],
+      ["$\\pi_0$", "π₀"],
+      ["{$\\eta_0$}-RL", "{η₀}-RL"],
+      ["\\$\\textbackslash{}eta\\_0\\$-RL", "η₀-RL"],
+      ["L\\$\\textasciicircum{}2\\$WAM", "L²WAM"],
+      ["$S^2$-JEPA and $\\tau$-bench", "S²-JEPA and τ-bench"],
+      ["$O(\\epsilon^{-7/4})$", "O(ε^(−7/4))"],
+      ["Learning on {$\\providecommand\\mathbb{\\mathbf}\\mathbb{R}^n$}", "Learning on {ℝⁿ}"],
+      ["Matching for $5.82", "Matching for $5.82"],
+      ["\\$100-\\$200 Robots", "\\$100-\\$200 Robots"],
+    ]) expect(titleSymbols(written!), written).toBe(shown);
+    for (const query of ["pi0", "π0", "π₀"]) expect(titleSearchKey("π₀: a model")).toContain(titleSearchKey(query));
+  });
+
+  it("keeps a price's dollar and spells a formula in a BibTeX value", () => {
+    expect(bibTextToPlain("{$\\pi_{0.5}$} for \\$5.82")).toBe("π0.5 for $5.82");
+    expect(bibTextToPlain("Matching for $5.82")).toBe("Matching for $5.82");
+  });
+
+  it("converts once, touches only formulas, and matches Rust over every generated title", () => {
+    let hash = 0x811c9dc5;
+    const encoder = new TextEncoder();
+    let checked = 0;
+    for (const title of titles()) {
+      const shown = titleSymbols(title);
+      if (titleSymbols(shown) !== shown) expect.fail(`twice differs: ${JSON.stringify(title)}`);
+      if (!title.includes("$") && !title.includes("\\(") && !title.includes("\\ensuremath") && shown !== title) {
+        expect.fail(`no formula, yet changed: ${JSON.stringify(title)}`);
+      }
+      for (const byte of encoder.encode(`${shown}\u0000`)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+      checked += 1;
+    }
+    expect([checked, hash]).toEqual([244_205, 1_598_969_702]);
+  }, 60_000);
+});

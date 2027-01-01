@@ -71,7 +71,7 @@ pub(crate) fn remember_rewrite(root: &Path, before: &str, after: &str, keys: &[&
         .map(|entry| {
             let old = old.iter().find(|old| old.key == entry.key);
             let source = Source {
-                title: entry.title,
+                title: entry.written_title().to_string(),
                 arxiv_id: entry.arxiv_id.or_else(|| old?.arxiv_id.clone()),
                 url: entry.url.or_else(|| old?.url.clone()),
             };
@@ -86,7 +86,7 @@ pub(super) fn restore(root: &Path, citations: &mut [CitationInfo]) {
     let ledger = read(root);
     for citation in citations {
         let Some(source) = ledger.sources.get(&citation.key.to_lowercase()) else { continue };
-        if paper_titles_match(&source.title, &citation.title) {
+        if paper_titles_match(&source.title, citation.written_title()) {
             citation.arxiv_id = citation.arxiv_id.take().or_else(|| source.arxiv_id.clone());
             citation.url = citation.url.take().or_else(|| source.url.clone());
         }

@@ -136,7 +136,7 @@ pub(super) fn pick_citation(
     let titled = |raw: &str| {
         project::parse_bibliography(raw)
             .first()
-            .is_some_and(|entry| same_title(&entry.title, title))
+            .is_some_and(|entry| same_title(entry.written_title(), title))
     };
     if let Some(raw) = from_cff.as_ref().filter(|raw| titled(raw)) {
         return Some((raw.clone(), "CITATION.cff"));
@@ -159,12 +159,13 @@ pub(super) fn pick_citation(
 pub(super) fn commit_by_title(
     root: &Path, bibliography: &str, history: HistoryMode, raw: &str,
 ) -> Result<Merged, String> {
-    let wanted = project::parse_bibliography(raw).first().map(|entry| entry.title.clone());
+    let wanted =
+        project::parse_bibliography(raw).first().map(|entry| entry.written_title().to_string());
     commit_merged(root, bibliography, history, &|base| {
         let existing = wanted.as_deref().and_then(|wanted| {
             project::parse_bibliography(base)
                 .into_iter()
-                .find(|entry| same_title(&entry.title, wanted))
+                .find(|entry| same_title(entry.written_title(), wanted))
         });
         match existing {
             Some(entry) => Ok((complete_entry(base, &entry.key, raw, true), entry.key, true)),
@@ -182,7 +183,7 @@ pub(super) fn pick_titled_citation(
     let titled = |raw: &str| {
         project::parse_bibliography(raw)
             .first()
-            .is_some_and(|entry| same_title(&entry.title, title))
+            .is_some_and(|entry| same_title(entry.written_title(), title))
     };
     if let Some(raw) = cff.and_then(|cff| cff_bibtex(cff, repository)).filter(|raw| titled(raw)) {
         return Some((raw, "CITATION.cff"));

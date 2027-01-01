@@ -308,6 +308,8 @@ export type BuildResult = {
 
 export type PaperSummary = {
   arxivId: string;
+  /** The title's LaTeX, when `title` reads differently. */
+  titleLatex?: string;
   /** Normalized DOI from the authoritative bibliography entry. */
   doi?: string;
   /** The cited page for webpage references; how the row fetches when there is no arXiv id. */

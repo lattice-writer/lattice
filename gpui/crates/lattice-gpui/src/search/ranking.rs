@@ -2,6 +2,7 @@
 //! and the marks quick open draws under the typed characters
 //! (`markMatch` in `src/project/quick-open-dialog.tsx`).
 
+use lattice_core::title_math::title_search_key;
 use std::ops::Range;
 
 /// Whether `hay[at]` starts a word: the first character, or one after a
@@ -75,18 +76,18 @@ pub struct RankedRow<'a> {
 /// row says, higher at a word's start; then every spaced part of the query
 /// somewhere, then runs of it at word starts.
 pub fn score_item(item: &RankedRow, query: &str) -> i64 {
-    let needle = query.to_lowercase();
+    let needle = title_search_key(query);
     if needle.is_empty() {
         return 1;
     }
-    let label = item.label.to_lowercase();
+    let label = title_search_key(item.label);
     if label == needle {
         return 1000;
     }
     if label.starts_with(&needle) {
         return 950;
     }
-    let hay = format!("{label} {} {}", item.detail, item.group).to_lowercase();
+    let hay = title_search_key(&format!("{label} {} {}", item.detail, item.group));
     if let Some(at) = hay.find(&needle) {
         let chars: Vec<char> = hay.chars().collect();
         let at = hay[..at].chars().count();

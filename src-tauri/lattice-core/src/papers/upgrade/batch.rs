@@ -287,7 +287,7 @@ fn confirm_at_doi(candidate: &Candidate, entry: &str, timeout: Duration) -> Resu
         return Err(Outcome::Rejected("The upgraded entry could not be read.".into()));
     };
     if previous.doi == current.doi
-        && previous.title == current.title
+        && previous.written_title() == current.written_title()
         && previous.year == current.year
         && previous.venue == current.venue
         && previous.authors == current.authors

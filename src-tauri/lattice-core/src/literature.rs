@@ -63,6 +63,9 @@ fn merge(alpha: Vec<LiteratureHit>, open: Vec<OpenAlexWork>) -> Vec<LiteratureHi
         hits.push(from_openalex(work));
     }
 
+    for hit in &mut hits {
+        hit.title = crate::title_math::title_symbols(&hit.title);
+    }
     hits
 }
 

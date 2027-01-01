@@ -19,6 +19,8 @@ const MACRO_DEFINITION_TOKEN =
 export type CitationInfo = {
   key: string;
   title: string;
+  /** The title's LaTeX, when `title` reads differently. */
+  titleLatex?: string;
   authors: string;
   year: string;
   venue: string;

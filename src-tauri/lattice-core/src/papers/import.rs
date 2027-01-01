@@ -65,7 +65,7 @@ pub(super) fn import_report(key: &str, source: &str, action: &str) -> String {
 pub(super) fn cancelled(title: &str) -> ImportResult {
     ImportResult {
         arxiv_id: String::new(),
-        title: title.to_string(),
+        title: crate::title_math::title_symbols(title),
         paper_path: String::new(),
         citation_key: None,
         citation_output: String::new(),
@@ -300,9 +300,10 @@ pub fn import_reference(
     let record = project::parse_bibliography(resolution.bibtex()).into_iter().next();
     let (record_arxiv, record_url) =
         record.map(|record| (record.arxiv_id, record.url)).unwrap_or_default();
+    let written_title = resolved_entry.written_title().to_string();
     let resolved_arxiv = resolved_entry.arxiv_id.or(preferred_arxiv).or(record_arxiv);
     let source = Source {
-        title: resolved_entry.title.clone(),
+        title: written_title,
         arxiv_id: resolved_arxiv.clone(),
         url: resolved_entry.url.clone().or(record_url),
     };

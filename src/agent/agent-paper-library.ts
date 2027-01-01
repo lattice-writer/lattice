@@ -7,6 +7,7 @@ export const MAX_AGENT_PAPER_LIBRARY_SIZE = 2_000;
 
 interface AgentPaperLibraryEntry {
   title: string;
+  titleLatex?: string;
   arxivId: string;
   citationKey?: string;
   path: string;
@@ -37,6 +38,7 @@ export function buildAgentPaperLibrary(input: {
       const view = paper.hasFullText ? "fulltext" as const : "blog" as const;
       return {
         title: paper.title,
+        ...(paper.titleLatex ? { titleLatex: paper.titleLatex } : {}),
         arxivId: paper.arxivId,
         ...(paper.citationKey ? { citationKey: paper.citationKey } : {}),
         path: agentPaperPath(paper.arxivId, view),

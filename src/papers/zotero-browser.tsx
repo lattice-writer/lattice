@@ -38,6 +38,7 @@ import { hostErrorMessage } from "../app-utils";
 import { findInLibrary, parsePastedReferences } from "./paper-add";
 import { keepsNoPdf } from "./paper-source";
 import { folderCounts, folderItems, folderRows, type ZoteroItem, type ZoteroLibrary } from "./zotero";
+import { titleSearchKey } from "./title-symbols";
 
 /** A paper as its row shows it. */
 export type ZoteroPaper = {
@@ -167,9 +168,9 @@ export function ZoteroBrowser(props: {
     const title = record?.title || item.citationKey;
     return { item, title, byline: record?.byline ?? "", existing: record ? findInLibrary(props.papers, record.identity) : undefined };
   }), [items, props.papers]);
-  const needle = state.paperQuery.trim().toLocaleLowerCase();
+  const needle = titleSearchKey(state.paperQuery.trim());
   const shownPapers = needle
-    ? papers.filter((paper) => `${paper.title} ${paper.byline} ${paper.item.citationKey}`.toLocaleLowerCase().includes(needle))
+    ? papers.filter((paper) => titleSearchKey(`${paper.title} ${paper.byline} ${paper.item.citationKey}`).includes(needle))
     : papers;
   const tickable = shownPapers.filter(canTick);
   const ticked = tickable.filter((paper) => state.ticked.has(paper.item.citationKey));

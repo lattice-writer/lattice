@@ -88,7 +88,11 @@ fn push(tokens: &mut Vec<Token>, text: &str, from: usize, to: usize) {
         offset_from: from,
         offset_to: to,
         position: tokens.len(),
-        text: text[from..to].to_string(),
+        // "π₀" is indexed and asked for as "pi0".
+        text: match &text[from..to] {
+            word if word.is_ascii() => word.to_string(),
+            word => crate::title_math::title_search_key(word),
+        },
         position_length: 1,
     });
 }

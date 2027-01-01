@@ -257,10 +257,14 @@ pub(super) fn scored(
     prose: bool,
 ) -> Vec<(i64, Entry)> {
     let rank = if prose { prose_score } else { score };
+    let query = lattice_core::title_math::title_search_key(query);
     let mut scored: Vec<(i64, usize)> = entries
         .iter()
         .enumerate()
-        .filter_map(|(ix, entry)| rank(&entry.haystack().to_lowercase(), query).map(|s| (s, ix)))
+        .filter_map(|(ix, entry)| {
+            let haystack = lattice_core::title_math::title_search_key(&entry.haystack());
+            rank(&haystack, &query).map(|s| (s, ix))
+        })
         .collect();
     scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     scored

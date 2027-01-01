@@ -39,7 +39,7 @@ use tantivy::{
 };
 
 /// Bump to rebuild every index: a schema, analyzer or line-reading change.
-const SCHEMA_VERSION: u32 = 2;
+const SCHEMA_VERSION: u32 = 3;
 const TOKENIZER: &str = "lattice_paper";
 const WORD_TOKENIZER: &str = "lattice_paper_words";
 /// tantivy's floor is 15 MB per indexing thread; a whole library's text
@@ -355,7 +355,7 @@ fn query_terms(query: &str, typing: bool) -> Vec<QueryTerm> {
             // The raw word, not its stem, against the unstemmed words:
             // "attenti" stems to itself, which no stem ("attent") starts
             // with, but "attention" does.
-            let word = &query[from..to];
+            let word = &crate::title_math::title_search_key(&query[from..to]);
             let prefix =
                 (typing && index == last && word.chars().all(|c| c.is_ascii_alphanumeric()))
                     .then(|| word.to_lowercase());

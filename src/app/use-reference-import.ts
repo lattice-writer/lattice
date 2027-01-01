@@ -18,6 +18,7 @@ import { textGapSentence, type TextGap } from "../papers/text-gap";
 import { defaultCitationFor } from "../editor/latex/citation-command";
 import { subscribeTauriEvent } from "./effect-helpers";
 import { showError, showNotice, showWarning } from "./notify";
+import { titleSymbols } from "../papers/title-symbols";
 
 /** The note writer for Zotero annotations, loaded when a batch brings some, so the app's first load carries none of it. */
 const zoteroNotes = () => import("../papers/zotero-annotations");
@@ -481,7 +482,7 @@ export function useReferenceImport({
       if (importRoot !== null && mode === "add") {
         // The record a title from the Papers box resolved to: it settles in
         // the list as "Just added", like the box's other adds.
-        const result = await importReference(formatBibEntry(draft), { notices: "problems", label: draft.title });
+        const result = await importReference(formatBibEntry(draft), { notices: "problems", label: titleSymbols(draft.title) });
         if (!result || projectRootRef.current !== importRoot) return;
         setBibEntry({ open: false, importRoot: null });
         if (insertCite && result.citationKey) onCite(defaultCitationFor(result.citationKey));

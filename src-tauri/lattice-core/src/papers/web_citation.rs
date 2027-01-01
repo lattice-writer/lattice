@@ -103,7 +103,9 @@ fn resolve_web_citation_with(
             false => Err("The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.".to_string()),
         };
     };
-    let title = project::parse_bibliography(&own.bibtex).first().map(|entry| entry.title.clone());
+    let title = project::parse_bibliography(&own.bibtex)
+        .first()
+        .map(|entry| entry.written_title().to_string());
     // What bibcite read before the page was rendered may be the site's.
     let of_the_page = title.as_deref().is_some_and(|it| paper_titles_match(it, bibcite.title()));
     let bibcite = if of_the_page { bibcite } else { bibcite.without_values() };
@@ -291,7 +293,9 @@ pub(crate) fn alphaxiv_bibtex(paper: &crate::alphaxiv::Paper) -> Result<String, 
     let entries = project::parse_bibliography(raw);
     let entry = entries
         .first()
-        .filter(|entry| entries.len() == 1 && paper_titles_match(&entry.title, &paper.title))
+        .filter(|entry| {
+            entries.len() == 1 && paper_titles_match(entry.written_title(), &paper.title)
+        })
         .ok_or_else(|| "alphaXiv did not supply a matching citation.".to_string())?;
     let (head, body) =
         raw.split_once(',').ok_or_else(|| "Invalid alphaXiv citation.".to_string())?;
@@ -316,7 +320,7 @@ fn same_identified_work(entry: &CitationInfo, record: &CitationInfo) -> bool {
     let doi = entry.doi.as_deref().zip(record.doi.as_deref());
     (arxiv.is_some_and(|(a, b)| same_arxiv_work(a, b))
         || doi.is_some_and(|(a, b)| a.eq_ignore_ascii_case(b)))
-        && paper_titles_match(&entry.title, &record.title)
+        && paper_titles_match(entry.written_title(), record.written_title())
 }
 
 /// Give the entry that the text saved from the record's address was added for
@@ -329,8 +333,8 @@ fn link_from_saved_text(root: &Path, record: &CitationInfo, entries: &mut [Citat
     let cited = entries.iter_mut().find(|entry| {
         entry.url.is_none()
             && entry.key == saved.citation_key
-            && (paper_titles_match(&entry.title, &saved.title)
-                || paper_titles_match(&entry.title, &record.title))
+            && (paper_titles_match(entry.written_title(), &saved.title)
+                || paper_titles_match(entry.written_title(), record.written_title()))
     });
     if let Some(entry) = cited {
         entry.url = Some(url.to_string());
@@ -345,7 +349,7 @@ fn left_without_a_link(entry: &CitationInfo, record: &CitationInfo, before: &str
     if entry.url.is_some()
         || entry.doi.is_some()
         || entry.arxiv_id.is_some()
-        || !paper_titles_match(&entry.title, &record.title)
+        || !paper_titles_match(entry.written_title(), record.written_title())
         || !(year(&entry.year).is_empty() || year(&entry.year) == year(&record.year))
         || project::bibliography_entry_spans(before)
             .into_iter()

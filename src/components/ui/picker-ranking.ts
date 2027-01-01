@@ -1,3 +1,4 @@
+import { titleSearchKey } from "../../papers/title-symbols";
 // Ranking shared by the keyboard pickers (quick open and the search pickers).
 
 /**
@@ -52,12 +53,12 @@ const wordStart = (hay: string, at: number) => at === 0 || /[\s/._\-·(]/.test(h
  * ("agent show" finds Show Agent), then runs of it at word starts.
  */
 export function scoreItem(item: RankedRow, query: string): number {
-  const needle = query.toLocaleLowerCase();
+  const needle = titleSearchKey(query);
   if (!needle) return 1;
-  const label = item.label.toLocaleLowerCase();
+  const label = titleSearchKey(item.label);
   if (label === needle) return 1000;
   if (label.startsWith(needle)) return 950;
-  const hay = `${label} ${item.detail ?? ""} ${item.group ?? ""} ${item.keywords ?? ""}`.toLocaleLowerCase();
+  const hay = titleSearchKey(`${label} ${item.detail ?? ""} ${item.group ?? ""} ${item.keywords ?? ""}`);
   const at = hay.indexOf(needle);
   if (at >= 0) return (wordStart(hay, at) ? 700 : 500) - Math.min(at, 200);
   const terms = needle.split(/\s+/).filter(Boolean);

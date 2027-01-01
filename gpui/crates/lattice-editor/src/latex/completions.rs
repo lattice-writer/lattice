@@ -3,6 +3,7 @@
 //! `latexCommandCompletions`, `citationCompletions` and
 //! `referenceCompletions`).
 
+use lattice_core::title_math::title_search_key;
 use std::sync::LazyLock;
 
 use gpui::{App, WeakEntity};
@@ -213,9 +214,10 @@ impl CompletionSource for CitationSource {
             .citations()
             .iter()
             .filter(|citation| {
+                let typed = title_search_key(&typed);
                 typed.is_empty()
-                    || citation.key.to_lowercase().contains(&typed)
-                    || citation.title.to_lowercase().contains(&typed)
+                    || title_search_key(&citation.key).contains(&typed)
+                    || title_search_key(&citation.title).contains(&typed)
             })
             .collect();
         citations.sort_by(|a, b| locale_order(&a.key, &b.key));

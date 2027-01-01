@@ -26,6 +26,7 @@ import { paperLinkHref } from "../../../../papers/paper-link";
 import type { MarkdownDocEntry } from "../../markdown-workspace-index";
 import type { ChromeHost } from "./chrome-host";
 import { SuggestionListbox, suggestionExtension, type MenuStore } from "./suggestion-menu";
+import { titleSearchKey } from "../../../../papers/title-symbols";
 
 // --- Wiki links -------------------------------------------------------------
 
@@ -109,8 +110,8 @@ function matchPapers(papers: readonly PaperSummary[], query: string): PaperSumma
     if (!paper.arxivId || !(paper.hasFullText || paper.hasBlog)) return false;
     const key = `${paper.arxivId}\0${paper.citationKey ?? ""}`;
     if (seen.has(key)) return false;
-    const haystack = `${paper.title} ${paper.citationKey ?? ""}`.toLowerCase();
-    if (!words.every((word) => haystack.includes(word))) return false;
+    const haystack = titleSearchKey(`${paper.title} ${paper.citationKey ?? ""}`);
+    if (!words.every((word) => haystack.includes(titleSearchKey(word)))) return false;
     seen.add(key);
     return true;
   });

@@ -413,7 +413,7 @@ fn inspect_with(
                 continue;
             };
             if let Some(entry) = project::parse_bibliography(&raw).first() {
-                probe.title = entry.title.clone();
+                probe.title = entry.written_title().to_string();
                 probe.authors = entry.bibtex_authors.clone();
                 probe.year = entry.year.clone();
             }
@@ -466,8 +466,9 @@ fn finish(root: &Path, mut probe: LocalPdfProbe) -> Result<LocalPdfProbe, String
             .zip(entry.arxiv_id.as_deref())
             .is_some_and(|(held, new)| same_arxiv_work(held, new))
             || held.doi.as_ref().zip(entry.doi.as_ref()).is_some_and(|(held, new)| held == new);
-        (same_id || (!entry.title.is_empty() && same_title(&held.title, &entry.title)))
-            .then_some(held.key)
+        (same_id
+            || (!entry.title.is_empty() && same_title(held.written_title(), entry.written_title())))
+        .then_some(held.key)
     });
     Ok(probe)
 }

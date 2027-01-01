@@ -3,6 +3,7 @@
 //! A card's record is found as `lattice_core::papers::inspect_local_pdf`
 //! says; nothing is written until the writer adds.
 
+use lattice_core::title_math::title_symbols;
 use std::path::PathBuf;
 
 use gpui::{Context, Window};
@@ -109,7 +110,7 @@ impl AddPapers {
             };
             return Row {
                 candidates: probe.candidates.clone(),
-                ..row(RowState::Choose, probe.title.clone(), byline)
+                ..row(RowState::Choose, title_symbols(&probe.title), byline)
             };
         }
         let original = probe.candidates.clone();
@@ -132,7 +133,7 @@ impl AddPapers {
             import_input: Some(reference.input.clone()),
             pdf: Some(probe.clone()),
             missing: super::facts::missing_of_pdf(&probe),
-            ..row(RowState::New, probe.title.clone(), byline)
+            ..row(RowState::New, title_symbols(&probe.title), byline)
         }
     }
 

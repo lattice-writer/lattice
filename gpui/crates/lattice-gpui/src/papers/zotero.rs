@@ -20,6 +20,7 @@
 //! once per read, so a keystroke in a search box redraws without either.
 
 use crate::settings::localized::LocalizedPlaceholder as _;
+use lattice_core::title_math::title_search_key;
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -494,14 +495,16 @@ impl ZoteroBrowser {
 
     /// The folder's papers the paper search keeps.
     pub(super) fn shown_papers(&self, cx: &App) -> Vec<ZoteroPaper> {
-        let needle = self.paper_query.read(cx).value().trim().to_lowercase();
+        let needle = title_search_key(self.paper_query.read(cx).value().trim());
         self.folder_papers(cx)
             .iter()
             .filter(|paper| {
                 needle.is_empty()
-                    || format!("{} {} {}", paper.title, paper.byline, paper.citation_key)
-                        .to_lowercase()
-                        .contains(&needle)
+                    || title_search_key(&format!(
+                        "{} {} {}",
+                        paper.title, paper.byline, paper.citation_key
+                    ))
+                    .contains(&needle)
             })
             .cloned()
             .collect()

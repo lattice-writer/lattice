@@ -1,0 +1,89 @@
+use super::*;
+
+// `src/papers/title-symbols.test.ts` generates the same titles and pins the same
+// hash, which is what holds the two conversions to one result.
+const PIECES: [&str; 21] = [
+    "$",
+    "\\",
+    "{",
+    "}",
+    " ",
+    "a",
+    "5",
+    ".",
+    "-",
+    "_",
+    "^",
+    "π",
+    "\\$",
+    "\\pi",
+    "\\(",
+    "\\)",
+    "\\textbackslash{}",
+    "\\frac",
+    "\\mathbb",
+    "\\ensuremath{",
+    "𝜂",
+];
+
+fn titles() -> impl Iterator<Item = String> {
+    let short = (0..=4u32).flat_map(|length| {
+        (0..PIECES.len().pow(length)).map(move |mut number| {
+            (0..length)
+                .map(|_| {
+                    let piece = PIECES[number % PIECES.len()];
+                    number /= PIECES.len();
+                    piece
+                })
+                .collect::<String>()
+        })
+    });
+    // Longer titles, from a fixed linear congruential sequence.
+    let mut seed = 1312u32;
+    let mut next = move |below: usize| {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as usize % below
+    };
+    let long = (0..40_000)
+        .map(move |_| (0..5 + next(12)).map(|_| PIECES[next(PIECES.len())]).collect::<String>());
+    short.chain(long)
+}
+
+#[test]
+fn spells_real_titles_and_leaves_prices_alone() {
+    for (written, shown) in [
+        (r"$\pi_{0.5}$: a VLA", "π0.5: a VLA"),
+        ("$π_0.5$", "π0.5"),
+        (r"$\pi_0$", "π₀"),
+        (r"{$\eta_0$}-RL", "{η₀}-RL"),
+        (r"\$\textbackslash{}eta\_0\$-RL", "η₀-RL"),
+        (r"L\$\textasciicircum{}2\$WAM", "L²WAM"),
+        (r"$S^2$-JEPA and $\tau$-bench", "S²-JEPA and τ-bench"),
+        (r"$O(\epsilon^{-7/4})$", "O(ε^(−7/4))"),
+        (r"Learning on {$\providecommand\mathbb{\mathbf}\mathbb{R}^n$}", "Learning on {ℝⁿ}"),
+        ("Matching for $5.82", "Matching for $5.82"),
+        (r"\$100-\$200 Robots", r"\$100-\$200 Robots"),
+    ] {
+        assert_eq!(title_symbols(written), shown, "{written}");
+    }
+    for query in ["pi0", "π0", "π₀"] {
+        assert!(title_search_key("π₀: a model").contains(&title_search_key(query)), "{query}");
+    }
+}
+
+#[test]
+fn converts_once_touches_only_formulas_and_matches_typescript() {
+    let (mut hash, mut checked) = (0x811c_9dc5u32, 0);
+    for title in titles() {
+        let shown = title_symbols(&title);
+        assert_eq!(title_symbols(&shown), shown, "twice differs: {title:?}");
+        if !title.contains('$') && !title.contains("\\(") && !title.contains("\\ensuremath") {
+            assert_eq!(shown, title, "no formula, yet changed");
+        }
+        for byte in shown.bytes().chain([0]) {
+            hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+        }
+        checked += 1;
+    }
+    assert_eq!((checked, hash), (244_205, 1_598_969_702));
+}

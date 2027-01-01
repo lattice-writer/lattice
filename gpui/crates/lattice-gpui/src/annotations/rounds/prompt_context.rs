@@ -20,7 +20,11 @@ pub(super) fn citations(root: &Path) -> Vec<revision::Citation> {
                 .into_iter()
                 .map(|citation| revision::Citation {
                     key: citation.key,
-                    title: Some(citation.title).filter(|title| !title.is_empty()),
+                    title: Some(match &citation.title_latex {
+                        Some(latex) => format!("{} (LaTeX: {latex})", citation.title),
+                        None => citation.title,
+                    })
+                    .filter(|title| !title.is_empty()),
                 })
                 .collect()
         })

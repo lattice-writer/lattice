@@ -48,6 +48,7 @@ import { BibRow } from "./bib-row";
 import { useBibSourceSync } from "./use-bib-source-sync";
 import "./bib-visual-editor.css";
 import { sameIgnoringCase as sameKey } from "../lib/equality";
+import { titleSearchKey } from "./title-symbols";
 
 /** The reference last in front in each file, for the next list of it. */
 const selectedByPath = new Map<string, string>();
@@ -180,7 +181,7 @@ export function BibVisualEditor(props: BibVisualEditorProps) {
     return { all: rows.length, unused, cited: usages ? rows.length - unused : rows.length };
   }, [isUnused, rows, usages]);
   const shown = useMemo(() => {
-    const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const terms = titleSearchKey(query).split(/\s+/).filter(Boolean);
     const matching = rows.filter((row) => (
       (filter === "all" || (filter === "unused") === isUnused(row.entry.key))
       && terms.every((term) => row.summary.haystack.includes(term))

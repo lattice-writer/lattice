@@ -195,19 +195,21 @@ pub fn bib_text_to_plain(value: &str) -> String {
     static ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\([&%$#_{}])").unwrap());
     static MARKUP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\[A-Za-z]+\*?\s*").unwrap());
     static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
-    let text = SYMBOL_ACCENT.replace_all(value, |captures: &Captures| accented(captures));
+    // Formulas first, while their braces and dollars still stand.
+    let value = crate::title_math::title_symbols(value);
+    let text = SYMBOL_ACCENT.replace_all(&value, |captures: &Captures| accented(captures));
     let text = LETTER_ACCENT.replace_all(&text, |captures: &Captures| accented(captures));
     let text = COMMAND.replace_all(&text, |captures: &Captures| {
         letter(&captures[1]).map_or_else(|| captures[0].to_string(), str::to_string)
     });
-    // An escaped `&`, `%`, `#` or `_` is kept as itself, and must survive
-    // the steps that drop markup: it is held as a private-use stand-in. An
-    // escaped `{`, `}` or `$` goes, as the Tauri app's `bibTextToPlain`
-    // unescapes it before dropping every brace and dollar: `\{x\}` reads
+    // An escaped `&`, `%`, `#`, `_` or `$` is kept as itself, and must
+    // survive the steps that drop markup: it is held as a private-use
+    // stand-in. An escaped `{` or `}` goes, as the Tauri app's
+    // `bibTextToPlain` unescapes it before dropping every brace: `\{x\}` reads
     // `x`, and the list's titles, search text and sort order agree with it.
     let text = ESCAPE.replace_all(&text, |captures: &Captures| {
         let ch = captures[1].chars().next().unwrap_or(' ');
-        if matches!(ch, '{' | '}' | '$') {
+        if matches!(ch, '{' | '}') {
             return String::new();
         }
         char::from_u32(0xF0000 + ch as u32).map_or_else(String::new, String::from)
@@ -216,7 +218,7 @@ pub fn bib_text_to_plain(value: &str) -> String {
     let text = MARKUP.replace_all(&text, "");
     let text: String = text
         .chars()
-        .filter(|ch| !matches!(ch, '{' | '}' | '$'))
+        .filter(|ch| !matches!(ch, '{' | '}'))
         .map(|ch| match ch as u32 {
             code @ 0xF0000..=0xF00FF => char::from_u32(code - 0xF0000).unwrap_or(ch),
             _ => ch,
@@ -335,13 +337,12 @@ pub fn summarize_entry(
     .find(|venue| !venue.is_empty())
     .unwrap_or_else(|| if arxiv_id.is_empty() { String::new() } else { "arXiv".into() });
     let title = plain("title");
-    let haystack = format!(
+    let haystack = crate::title_math::title_search_key(&format!(
         "{}\n{title}\n{authors}\n{}\n{venue}\n{year}\n{}\n{doi}\n{arxiv_id}",
         entry.key,
         bib_text_to_plain(&raw_authors),
         entry.kind
-    )
-    .to_lowercase();
+    ));
     BibSummary { title, authors, short_authors, year, venue, doi, arxiv_id, url, haystack }
 }
 
@@ -459,9 +460,10 @@ mod tests {
         );
         assert_eq!(bib_text_to_plain(r"``Quoted'' 1--2 $\alpha$"), "“Quoted” 1–2 α");
         assert_eq!(bib_text_to_plain(r"50\% \_x\_"), "50% _x_");
-        // `bibTextToPlain` unescapes these, then drops every brace and
-        // dollar: worked by hand from bib-document.ts.
-        assert_eq!(bib_text_to_plain(r"50\$ prize \{x\}"), "50 prize x");
+        // `bibTextToPlain` unescapes these, then drops every brace and keeps
+        // a price's dollar: worked by hand from bib-document.ts.
+        assert_eq!(bib_text_to_plain(r"50\$ prize \{x\}"), "50$ prize x");
+        assert_eq!(bib_text_to_plain(r"Matching for $5.82"), "Matching for $5.82");
     }
 
     #[test]

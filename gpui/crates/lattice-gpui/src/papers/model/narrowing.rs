@@ -3,6 +3,7 @@
 //! paper, the filters, sorts and groups the toolbar offers, and how a query
 //! ranks the library, metadata first, then the full-text index's papers.
 
+use lattice_core::title_math::title_search_key;
 use lattice_i18n::t;
 use std::{cmp::Ordering, collections::HashMap};
 
@@ -349,9 +350,11 @@ fn metadata_matches(paper: &PaperSummary, tokens: &[String]) -> bool {
     .flatten()
     .filter(|part| !part.is_empty())
     .collect::<Vec<_>>()
-    .join(" ")
-    .to_lowercase();
-    tokens.iter().all(|token| haystack.contains(token.as_str()))
+    .join(" ");
+    let haystack = title_search_key(&haystack);
+    tokens
+        .iter()
+        .all(|token| haystack.contains(&title_search_key(token)))
 }
 
 /// A paper added from this window, which a search for what was typed keeps

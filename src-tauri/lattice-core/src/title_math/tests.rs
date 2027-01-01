@@ -150,9 +150,10 @@ fn real_titles_keep_their_formulas_and_give_clean_keys() {
             continue;
         }
         // The title a list reads from the entry is the one that was asked for.
-        let read = parse_bibliography(&format!("@misc{{k, title={{{written}}}}}")).remove(0).title;
+        let entry = parse_bibliography(&format!("@misc{{k, title={{{written}}}}}")).remove(0);
+        let read = entry.written_title();
         let compared = |title: &str| comparable_title(title).replace('\\', "");
-        assert_eq!(compared(&read), compared(title), "{title}");
+        assert_eq!(compared(read), compared(title), "{title}");
     }
     // A resolver's record keeps its own text; only its formulas change.
     assert_eq!(portable_title(r"{$η_0$}-RL \& more"), r"{$\eta_0$}-RL \& more");

@@ -4,6 +4,7 @@
 //! cites each key, what opening a reference's paper does, and a new entry as
 //! the file will hold it.
 
+use lattice_core::title_math::title_search_key;
 use std::{cmp::Ordering, collections::HashMap, sync::LazyLock};
 
 use icu_collator::{
@@ -158,7 +159,7 @@ pub fn shown<'a>(
     sort: BibSort,
     usages: Option<&Usages>,
 ) -> Vec<&'a Row> {
-    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let terms: Vec<String> = query.split_whitespace().map(title_search_key).collect();
     let mut matching: Vec<&Row> = rows
         .iter()
         .filter(|row| {
@@ -629,9 +630,10 @@ mod tests {
             },
             summary: BibSummary {
                 title: title.into(),
+                title_latex: None,
                 year: year.into(),
                 authors: authors.into(),
-                haystack: format!("{key} {title} {authors} {year}").to_lowercase(),
+                haystack: title_search_key(&format!("{key} {title} {authors} {year}")),
                 ..Default::default()
             },
             index,

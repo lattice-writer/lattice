@@ -12,6 +12,7 @@ import { msg } from "@lingui/core/macro";
 import { i18n } from "../i18n";
 import { paperAuthorNames, paperShortAuthors } from "./paper-identity";
 import { explicitArxivId } from "./arxiv-id";
+import { titleSearchKey, titleSymbols } from "./title-symbols";
 
 export type BibField = {
   /** The field name as written. */
@@ -313,7 +314,8 @@ const LETTERS: Record<string, string> = {
 
 /** BibTeX's LaTeX as the reader sees it: accents composed, groups and markup commands dropped, dashes and quotes typeset. */
 export function bibTextToPlain(value: string): string {
-  return value
+  // Formulas first, while their braces and dollars still stand.
+  return titleSymbols(value)
     // \"{o}, \"o, {\"o}, \c c, \v{s}
     .replace(/\\(["'`^~=.])\s*(?:\{\s*(\\?[A-Za-z])\s*\}|(\\?[A-Za-z]))/g, (_, accent: string, braced?: string, bare?: string) => (
       `${(braced ?? bare ?? "").replace(/^\\/, "")}${ACCENTS[accent]}`.normalize()
@@ -327,7 +329,6 @@ export function bibTextToPlain(value: string): string {
     .replace(/\\[A-Za-z]+\*?\s*(?=\{)/g, "")
     .replace(/\\[A-Za-z]+\*?\s*/g, "")
     .replace(/[{}]/g, "")
-    .replace(/\$/g, "")
     .replace(/---/g, "—")
     .replace(/--/g, "–")
     .replace(/``/g, "“")
@@ -385,7 +386,7 @@ export function summarizeEntry(source: string, entry: BibEntry, macros: Map<stri
   const title = plain("title");
   return {
     title, authors, shortAuthors, year, venue, doi, arxivId, url,
-    haystack: `${entry.key}\n${title}\n${authors}\n${bibTextToPlain(rawAuthors)}\n${venue}\n${year}\n${entry.kind}\n${doi}\n${arxivId}`.toLowerCase(),
+    haystack: titleSearchKey(`${entry.key}\n${title}\n${authors}\n${bibTextToPlain(rawAuthors)}\n${venue}\n${year}\n${entry.kind}\n${doi}\n${arxivId}`),
   };
 }
 

@@ -12,6 +12,9 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
+mod symbols;
+pub use symbols::{title_search_key, title_symbols};
+
 enum Part<'a> {
     Text(&'a str),
     /// What stands between a pair of dollars, and the whole of it as written.

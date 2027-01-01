@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { paperKey, hostErrorMessage } from "../app-utils";
 import type { PaperSummary } from "../app-types";
 import { baseArxivId } from "../papers/arxiv-id";
+import { titleSearchKey } from "../papers/title-symbols";
 
 /** A line of a paper that matched, around its first match; `highlights` are `[from, to)` ranges of `text`. */
 export type PaperLineHit = { path: string; line: number; text: string; highlights?: [number, number][] };
@@ -27,7 +28,7 @@ export function paperSearchIdentity(paper: { arxivId?: string | null; title: str
  * arXiv URLs and versioned IDs reduce to the versionless ID stored by imports.
  */
 function filterPapers(papers: readonly PaperSummary[], query: string): PaperSummary[] {
-  const tokens = query.toLocaleLowerCase().split(/\s+/).filter(Boolean).map((token) => {
+  const tokens = titleSearchKey(query).split(/\s+/).filter(Boolean).map((token) => {
     const arxivId = /\b(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[a-z]{2})?\/\d{7}(?:v\d+)?)\b/i
       .exec(token)?.[1];
     if (arxivId) return baseArxivId(arxivId);
@@ -38,8 +39,8 @@ function filterPapers(papers: readonly PaperSummary[], query: string): PaperSumm
   if (!tokens.length) return [...papers];
   return papers.filter((paper) => {
     // Author braces only group names ("{V}aswani"); a query never types them.
-    const haystack = [paper.title, paper.authors?.replace(/[{}]/g, ""), paper.citationKey, paper.arxivId, paper.doi, paper.url]
-      .filter(Boolean).join(" ").toLocaleLowerCase();
+    const haystack = titleSearchKey([paper.title, paper.authors?.replace(/[{}]/g, ""), paper.citationKey, paper.arxivId, paper.doi, paper.url]
+      .filter(Boolean).join(" "));
     return tokens.every((token) => haystack.includes(token));
   });
 }
@@ -64,10 +65,10 @@ export function rankPapers(
     recentImport.citationKey ? recentImport.citationKey === paper.citationKey
       : recentImport.arxivId && baseArxivId(recentImport.arxivId) === baseArxivId(paper.arxivId)
   ));
-  const lowered = query.toLocaleLowerCase();
+  const lowered = titleSearchKey(query);
   const textRank = (paper: PaperSummary) => textMatches.get(paperSearchIdentity(paper))?.rank ?? Infinity;
   const relevance = (paper: PaperSummary) => {
-    const title = paper.title.trim().toLocaleLowerCase();
+    const title = titleSearchKey(paper.title.trim());
     if (title === lowered) return 4;
     if (title.startsWith(lowered)) return 3;
     if (title.includes(lowered)) return 2;

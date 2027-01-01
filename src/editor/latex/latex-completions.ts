@@ -8,6 +8,7 @@ import { referenceKindLabel } from "./latex-text";
 import { compoundEntries, compoundKeysIn } from "./compound-keys";
 import { readCompoundProject } from "./compound-project";
 import { paperBylineAuthors } from "../../papers/paper-identity";
+import { titleSearchKey } from "../../papers/title-symbols";
 
 const GRAPHICS_FILE = /\.(png|jpe?g|pdf|svg|eps|webp)$/i;
 
@@ -15,7 +16,7 @@ export const textBefore = (state: EditorState, position: number, size = 600) =>
   state.sliceDoc(Math.max(0, position - size), position);
 
 const matchesQuery = (query: string, ...fields: string[]) =>
-  !query || fields.some((field) => field.toLocaleLowerCase().includes(query));
+  !query || fields.some((field) => titleSearchKey(field).includes(titleSearchKey(query)));
 
 const KEY_CHARACTER = /[^,{}%\s]/;
 

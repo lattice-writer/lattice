@@ -146,6 +146,7 @@ fn listed(title: &str, authors: &str, year: &str) -> PaperSummary {
         doi: None,
         url: None,
         title: title.into(),
+        title_latex: None,
         authors: authors.into(),
         year: Some(year.into()),
         venue: None,

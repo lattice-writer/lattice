@@ -249,7 +249,11 @@ pub struct FileChange {
 #[serde(rename_all = "camelCase")]
 pub struct CitationInfo {
     pub key: String,
+    /// The title as shown: its formulas spelled as symbols.
     pub title: String,
+    /// The title's LaTeX, when `title` reads differently.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_latex: Option<String>,
     pub authors: String,
     /// The author list as BibTeX writes it, braces kept: `{Google Brain}` is
     /// one corporate name, which the brace-free `authors` cannot tell apart
@@ -269,6 +273,13 @@ pub struct CitationInfo {
     /// that links it to its captured content.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+}
+
+impl CitationInfo {
+    /// The title as the entry writes it, which is what titles are matched on.
+    pub fn written_title(&self) -> &str {
+        self.title_latex.as_deref().unwrap_or(&self.title)
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -488,7 +488,7 @@ impl AddReference {
                 self.saving = true;
                 self.error = None;
                 let how = *save;
-                let label = draft.title.trim().to_string();
+                let label = lattice_core::title_math::title_symbols(draft.title.trim());
                 let cite = self.insert_cite && how != ProjectSave::Edit;
                 cx.emit(AddReferenceEvent::Save {
                     key,

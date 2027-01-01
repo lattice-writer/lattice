@@ -1,3 +1,4 @@
+import { titleSearchKey } from "../papers/title-symbols";
 /**
  * Page search across the workspace: wiki-link autocomplete in the Markdown
  * editor and media-src autocomplete in the property panel.
@@ -28,7 +29,7 @@ const CJK_WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
 
 /** The distinct index words of `text`. */
 function termsOf(text: string): string[] {
-  const lower = text.toLowerCase();
+  const lower = titleSearchKey(text);
   const words = lower.split(WORD_BREAK).map((word) => word.replace(/[àèéìòóù]/g, (vowel) => PLAIN_VOWELS[vowel]));
   const segmented = [...lower.matchAll(CJK_RUN)].flatMap(([run]) =>
     [...CJK_WORDS.segment(run)].filter((segment) => segment.isWordLike).map((segment) => segment.segment));
@@ -37,7 +38,7 @@ function termsOf(text: string): string[] {
 
 /** Lower case with single spaces: how whole names are compared with the query. */
 function normalizeName(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ").trim();
+  return titleSearchKey(text).replace(/\s+/g, " ").trim();
 }
 
 const EXACT = 7;

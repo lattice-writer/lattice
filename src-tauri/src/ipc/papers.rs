@@ -115,7 +115,7 @@ fn local_pdf_card(probe_id: String, probe: &papers::LocalPdfProbe) -> LocalPdfCa
     LocalPdfCard {
         probe_id,
         file_name: probe.file_name.clone(),
-        title: probe.title.clone(),
+        title: lattice_core::title_math::title_symbols(&probe.title),
         authors: probe.authors.clone(),
         year: probe.year.clone(),
         found,

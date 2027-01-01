@@ -113,13 +113,22 @@ pub(crate) fn parse_bibliography(bibliography: &str) -> Vec<CitationInfo> {
                 .get("author")
                 .map(|value| normalize_bibliography_value(value))
                 .unwrap_or_default();
+            // Read before the braces go: they are part of a formula. `\$` is a
+            // price's dollar.
+            let shown = raw.get("title").map(|value| {
+                let symbols = crate::title_math::title_symbols(value);
+                clean_bibliography_value(&symbols).replace("\\$", "$")
+            });
             let fields = raw
                 .into_iter()
                 .map(|(name, value)| (name, clean_bibliography_value(&value)))
                 .collect::<BTreeMap<_, _>>();
             let field = |name: &str| fields.get(name).cloned().unwrap_or_default();
+            let written = field("title");
+            let title = shown.unwrap_or_default();
             CitationInfo {
-                title: field("title"),
+                title_latex: (title != written).then_some(written),
+                title,
                 authors: field("author"),
                 bibtex_authors,
                 year: field("year"),
