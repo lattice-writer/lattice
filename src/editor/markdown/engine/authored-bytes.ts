@@ -99,6 +99,15 @@ function lineAt(text: string, offset: number) {
   return { start, indent: /^[ \t]*/.exec(text.slice(start))![0].length };
 }
 
+/** The indent of the last line before `offset` that holds more than white space. */
+function indentAbove(text: string, offset: number): number {
+  const above = text.slice(0, lineAt(text, offset).start).trimEnd();
+  return lineAt(above, above.length).indent;
+}
+
+/** Whether nothing at all is on the line at `offset`, as on a blank line of a code block. */
+const onEmptyLine = (text: string, offset: number) => (!offset || text[offset - 1] === "\n") && (text[offset] ?? "\n") === "\n";
+
 /**
  * `source` with what turned `before` into `after`. Where the file has white
  * space the serializer would not write and the edit lands beside it, the edit
@@ -124,10 +133,15 @@ export function carryEdit(source: string, before: string, after: string, overPad
     const end = to === from ? start : Math.max(start, place(to, true));
     // New lines take the indent the file gives the line they are written at.
     const line = lineAt(source, start);
-    const extra = " ".repeat(Math.max(0, line.indent - lineAt(before, from).indent));
-    let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
     const wholeLines = to === from && insert.endsWith("\n") && (!from || before[from - 1] === "\n");
+    // An empty line has no indent to go by, so the line above it tells the file's.
+    const empty = to === from && !wholeLines && onEmptyLine(before, from) && onEmptyLine(source, start);
+    const extra = " ".repeat(Math.max(0, empty
+      ? indentAbove(source, start) - indentAbove(before, from)
+      : line.indent - lineAt(before, from).indent));
+    let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
     if (wholeLines) [start, text] = [line.start, extra + text];
+    else if (empty && !insert.startsWith("\n")) text = extra + text;
     splices.push({ from: start, to: wholeLines ? start : end, insert: text });
     if (to !== from) continue;
     for (const padding of authored) {

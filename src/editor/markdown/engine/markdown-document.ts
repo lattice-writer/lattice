@@ -543,12 +543,13 @@ function carriedRun(
  * against the blocks its source holds now. The component's `inner` attribute
  * is not that source: the editor's node keeps the one it was opened with.
  */
-function spliceBody(component: PmNode, baseline: MarkdownBaseline, outer: KeptSource | undefined): string | null {
+function spliceBody(component: PmNode, baseline: MarkdownBaseline, replaced: readonly BaselineEntry[], outer: KeptSource | undefined): string | null {
   // The component it was read from: of its name, the one holding the most of its blocks. The very nodes count
-  // before equal ones, so of two bodies that mean the same each is written back from its own.
+  // before equal ones, so of two bodies that mean the same each is written back from its own. Where none
+  // of that tells them apart, as when a body's only block is typed in, the one being replaced is it.
   let from: BaselineEntry | null = null;
   let best = -1;
-  for (const entry of baseline.entries) {
+  for (const entry of [...replaced, ...baseline.entries]) {
     const { node } = entry;
     if (node.type.name !== "latticeComponent" || node.attrs.name !== component.attrs.name) continue;
     const same = component.children.filter((child) => node.children.includes(child)).length;
@@ -599,7 +600,7 @@ function serializeRun(
   for (const [mode, authoredSpacing, splice, keep] of attempts) {
     // Each stringify consumes its tree (safe mode rewrites raw nodes in place).
     const given = keep ? kept : undefined;
-    const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, given) : undefined;
+    const keptBody = splice ? (component: PmNode) => spliceBody(component, baseline, replaced, given) : undefined;
     const source = splice && fences.size ? (node: PmNode) => fences.get(node) ?? given?.(node) ?? null : given;
     const options = { ...baseline.options, authoredSpacing, keptBody, kept: source };
     const tree = documentToMarkdownTree(nodes, options);
