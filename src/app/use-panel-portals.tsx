@@ -18,7 +18,6 @@ import { SynaraLoadingSurface } from "../agent/synara-loading-surface";
 import { paperImportStageLabel } from "../papers/paper-import-progress";
 import type { NewEntryRequest, NewEntryType } from "../project/project-new-entries";
 import type { SymbolOccurrence } from "../project/references-panel";
-import type { EditorComment } from "../editor/comments/editor-comment-data";
 import type { AppLocale, Theme } from "../settings/app-settings";
 import type { TrellisController } from "../trellis/trellis-controller";
 import { PanelErrorBoundary } from "../telemetry/panel-error-boundary";
@@ -30,6 +29,8 @@ import { useStableHandlers } from "./effect-helpers";
 import { showError, showNotice } from "./notify";
 import { OpeningOverlay } from "./opening-overlay";
 import type { OpenDocuments } from "./use-open-documents";
+import type { useEditorComments } from "./use-editor-comments";
+import { useFormulaRepair } from "./use-formula-repair";
 import type { usePaperActions } from "./use-paper-actions";
 import type { usePreviewPrewarm } from "./use-preview-prewarm";
 import type { useProjectLibrary } from "./use-project-library";
@@ -47,7 +48,7 @@ const PAPERS_LOADING = { status: "loading" } as const;
 export function usePanelPortals({
   project, documents, trellis, agentPresent, theme, appLocale, tree, prewarm, projectSearch, newEntry, gitFiles,
   library, overleafSyncing, paperActions, referenceImport, openSymbolOccurrence, synara, tools,
-  checkReferences, citationReasons,
+  checkReferences, comments,
 }: {
   project: ProjectSnapshot | null;
   documents: OpenDocuments;
@@ -68,9 +69,11 @@ export function usePanelPortals({
   synara: SynaraHost;
   tools: Pick<ToolDrawers, "open">;
   checkReferences: () => void;
-  /** The project's citation reasons, which a paper's uses show in Papers. */
-  citationReasons: readonly EditorComment[];
+  /** The project's annotations: Papers shows its citation reasons, and a formula repair moves its notes. */
+  comments: ReturnType<typeof useEditorComments>;
 }) {
+  const { citationReasons } = comments;
+  const fixFormulas = useFormulaRepair(project?.root, documents, comments);
   const { file: activeFile, paper: activePaper, asset: activeAsset, openPaper } = documents;
   const { papers, paperLoad, citations, unusedSymbols } = library;
   const { open: projectSearchOpen, setOpen: setProjectSearchOpen, openFind: openProjectFind } = projectSearch;
@@ -139,6 +142,7 @@ export function usePanelPortals({
     onFetchFullText: (paper: PaperSummary) => void paperActions.fetchAndOpenPaper(paper),
     onCancelFetch: paperActions.cancelPaperFetches,
     onDeletePaper: paperActions.deletePaper,
+    onFixFormulas: (paper: PaperSummary) => void fixFormulas(paper),
     onEditBibEntry: (paper: PaperSummary) => void referenceImport.editBibEntry(paper),
     onOpenCitationUse: (usage: SymbolOccurrence) => void openSymbolOccurrence(usage),
     setImportInput: referenceImport.setInput,

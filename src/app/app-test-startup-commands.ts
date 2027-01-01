@@ -18,5 +18,8 @@ export function mockAppCommand(command: string, args?: unknown) {
   if (command === "editor_images_leaving_with") return [];
   // No export finishes a typed name onto a file that is already there.
   if (command === "unasked_replacement") return null;
+  // Papers are searched for doubled formulas on entry and in their menu; none have any.
+  if (command === "papers_awaiting_formula_repair") return [];
+  if (command === "can_fix_paper_formulas") return false;
   throw new Error(`Unexpected command: ${command}`);
 }

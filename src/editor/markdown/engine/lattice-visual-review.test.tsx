@@ -421,4 +421,9 @@ describe("heading anchors on a keystroke (R-PERF-10)", () => {
     expect(plannedHeadings(editor.state)).not.toBe(before);
     expect(document.getElementById("two-more")).not.toBeNull();
   });
+
+  it("keeps a heading's formula in its anchor, where a Contents link points", () => {
+    renderEditor("## The $K$ case");
+    expect(document.getElementById("the-k-case")).not.toBeNull();
+  });
 });

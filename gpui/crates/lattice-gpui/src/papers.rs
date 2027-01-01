@@ -62,6 +62,7 @@ mod downloads;
 pub mod drag;
 mod event;
 mod field;
+mod formulas;
 mod inspector;
 pub(crate) use inspector::uses::{anchor_reasons, role_label};
 mod keys;

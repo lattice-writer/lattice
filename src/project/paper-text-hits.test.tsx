@@ -30,7 +30,7 @@ function renderSearch(query: string) {
   vi.mocked(invoke).mockImplementation(async (command) => (command === "search_paper_library" ? MATCHES : []));
   const props: ComponentProps<typeof PaperLibrary> = {
     projectKey: "/tmp/paper", papers: [attention, lora], activePaper: null, paperFetchStates: {}, importInput: query, importing: false,
-    onReveal: vi.fn(), onPaper: vi.fn(), onFetchFullText: vi.fn(), onCancelFetch: vi.fn(), onDeletePaper: vi.fn(), onEditBibEntry: vi.fn(),
+    onReveal: vi.fn(), onPaper: vi.fn(), onFetchFullText: vi.fn(), onCancelFetch: vi.fn(), onDeletePaper: vi.fn(), onFixFormulas: vi.fn(), onEditBibEntry: vi.fn(),
     setImportInput: vi.fn(), onImport: vi.fn(), onCancelImport: vi.fn(), onAddPapers: vi.fn(), onSearchLiterature: vi.fn(),
   };
   render(<PaperLibrary {...props} />);

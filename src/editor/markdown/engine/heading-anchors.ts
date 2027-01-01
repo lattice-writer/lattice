@@ -66,7 +66,9 @@ export function documentHeadings(doc: PmNode, paper: boolean): DocumentHeading[]
         const text = child.textContent;
         const generatedContents = paper && parent === doc && child.attrs.level === 2 && text.trim() === CONTENTS_TITLE
           && isGeneratedContentsList(parent.maybeChild(index + 1));
-        headings.push({ pos, id: slug(text), text, title: headingTitle(child), level: child.attrs.level as number, generatedContents });
+        const title = headingTitle(child);
+        // A formula is part of the anchor, as it is where the Markdown is read as text (a Contents link's target).
+        headings.push({ pos, id: slug(titleText(title)), text, title, level: child.attrs.level as number, generatedContents });
       } else if (HOLDERS.has(child.type.name)) {
         visit(child, pos + 1);
       }

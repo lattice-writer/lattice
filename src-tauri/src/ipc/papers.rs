@@ -4,7 +4,8 @@ use super::{current_root, in_project, run_blocking};
 use crate::app_state::AppState;
 use crate::citation_health::CitationHealth;
 use crate::literature::LiteraturePage;
-use crate::papers::{ImportResult, PaperSummary, PaperTextMatch};
+use crate::papers::{FormulaAnchor, ImportResult, PaperSummary, PaperTextMatch};
+use crate::project::EditorComment;
 use crate::zotero::{self, ZoteroAnnotation, ZoteroLibrary};
 use crate::{literature, paper_pdf_proxy, papers};
 use serde::Serialize;
@@ -301,6 +302,52 @@ pub async fn list_papers(
         // after it should not wait for the index.
         papers::refresh_search_index(root);
         Ok(listed)
+    })
+    .await
+}
+
+/// The Papers whose full text an earlier converter wrote formulas twice into,
+/// not yet tried without being asked.
+#[tauri::command]
+pub async fn papers_awaiting_formula_repair(
+    state: State<'_, AppState>, window: Window,
+) -> Result<Vec<String>, String> {
+    in_project(&state, &window, "Formula repair scan", |root| {
+        Ok(papers::papers_awaiting_formula_repair(root))
+    })
+    .await
+}
+
+/// Put one untouched Paper's doubled formulas right; false when it is left alone.
+#[tauri::command]
+pub async fn repair_paper_formulas_unasked(
+    state: State<'_, AppState>, window: Window, arxiv_id: String,
+) -> Result<bool, String> {
+    in_project(&state, &window, "Formula repair", move |root| {
+        papers::repair_formulas_unasked(root, &arxiv_id)
+    })
+    .await
+}
+
+/// Whether the Paper's menu offers to fix its formulas.
+#[tauri::command]
+pub async fn can_fix_paper_formulas(
+    state: State<'_, AppState>, window: Window, arxiv_id: String,
+) -> Result<bool, String> {
+    in_project(&state, &window, "Formula check", move |root| {
+        Ok(papers::can_fix_formulas(root, &arxiv_id))
+    })
+    .await
+}
+
+/// The repair the writer asked for: the old text is kept beside the new, and
+/// the returned anchors say where the Paper's annotations now are.
+#[tauri::command]
+pub async fn fix_paper_formulas(
+    state: State<'_, AppState>, window: Window, arxiv_id: String, comments: Vec<EditorComment>,
+) -> Result<Vec<FormulaAnchor>, String> {
+    in_project(&state, &window, "Formula repair", move |root| {
+        papers::fix_formulas(root, &arxiv_id, &comments)
     })
     .await
 }

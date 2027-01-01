@@ -14,6 +14,7 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import type { OtOp } from "../overleaf/ot";
 import { paperPdfReading } from "../papers/paper-pdf-reading";
 
+import { readPaperDocuments } from "./paper-documents";
 export { paperDocumentPath, readPaperDocuments, type PaperView } from "./paper-documents";
 export type { SaveStatus } from "./save-activity";
 export { documentKind, type OpenDocumentsDeps };
@@ -52,7 +53,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     mode, setMode, htmlModesRef, documentModeRef, bibModeRef, viewModeFor,
     intentRef, viewIntentRef, setOpening, setNavIndex, navLockRef,
     persistenceReadyRoot, tabsSettledRoot, flushRef, captureViewportRef, viewStates, vanishedRef,
-    showFileText, closePaper, paperBuffersDirty, addTab, flush, bufferText, flushAndCheckDirty, recordDiskVersion, accept, isOutsideText,
+    showFileText, setPaperBuffers, closePaper, paperBuffersDirty, addTab, flush, bufferText, flushAndCheckDirty, recordDiskVersion, accept, isOutsideText,
     typeFileText,
   } = store;
   const { save, saveStatus, saveActivityRef } = useDocumentSave(store);
@@ -69,6 +70,14 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     persistViewStates();
     persistLayout();
   }, [captureViewportRef, persistLayout, persistViewStates]);
+
+  /** Re-read the open Paper's files after something else rewrote them, unless they hold unsaved edits. */
+  const reloadPaper = useCallback(async (arxivId: string) => {
+    const stillClean = () => renderedRef.current.paper?.arxivId === arxivId && !flushAndCheckDirty("paper");
+    if (!stillClean()) return;
+    const { markdown, blog, failure } = await readPaperDocuments(arxivId);
+    if (!failure && stillClean()) setPaperBuffers(markdown, blog);
+  }, [flushAndCheckDirty, renderedRef, setPaperBuffers]);
 
   const close = useCallback(async (key: string) => {
     const { file: activeFile, paper: openPaperNow, asset: openAsset, assetPaths: assets } = renderedRef.current;
@@ -316,7 +325,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     viewModeFor,
     viewStates,
     // Intents.
-    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper,
+    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, reloadPaper,
     recentPaths,
     // Buffers.
     /** The last write to disk, for the status bar's save slot. */

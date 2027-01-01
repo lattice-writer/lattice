@@ -39,6 +39,7 @@ mod citation;
 mod citation_report;
 mod convert;
 mod entry_fill;
+mod formula_repair;
 mod github_citation;
 mod github_pdf;
 mod ids;
@@ -82,6 +83,10 @@ pub(crate) use citation::{
 };
 pub use citation_report::{Checked, CitationReport, Conflict, FieldSource};
 pub use entry_fill::with_values;
+pub use formula_repair::{
+    can_fix_formulas, fix_formulas, papers_awaiting_formula_repair, repair_formulas_unasked,
+    FormulaAnchor,
+};
 pub(crate) use ids::{arxiv_base_id, explicit_arxiv_id};
 pub use import::{import_reference, import_reference_with_held, FullText, HeldEntry};
 pub use library::{

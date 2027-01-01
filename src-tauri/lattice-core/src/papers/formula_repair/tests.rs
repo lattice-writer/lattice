@@ -1,0 +1,286 @@
+//! What the formula repair may change, from the task's own rules: an edited or
+//! annotated paper is never rewritten unasked, text holding no doubled formula
+//! stays byte for byte, and repairing twice is repairing once.
+
+use super::*;
+use crate::papers::test_support::TestProject;
+
+const ID: &str = "2612.00001";
+const OLD_CONVERTER: &str = "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@a4bd5f876483cfce17daae5039f1b54f34092766";
+
+// As an earlier arxiv2md and the import's own normalization stored a paper.
+const OLD: &str = r##"---
+title: "Why does π 0 \\pi_{0} forget? ✓"
+url: "https://arxiv.org/abs/2612.00001"
+---
+
+## Contents
+- [1 Top- k k spectra](#1-top-k-k-spectra)
+  - [1.1 The case π 0.5 \pi_{0.5}](#1-1-the-case-π-0-5-pi-0-5)
+
+## Abstract
+
+Abstract We fix k k and study π 0 \pi_{0} , which costs $5 or less.
+
+Nothing else here.
+
+## 1 Top- k k spectra
+
+With $k$ in hand, see [the case](#1-1-the-case-π-0-5-pi-0-5) and the filename file_name.
+
+### 1.1 The case π 0.5 \pi_{0.5}
+"##;
+
+const FIXED: &str = r##"---
+title: "Why does $\\pi_{0}$ forget? ✓"
+url: "https://arxiv.org/abs/2612.00001"
+---
+
+## Contents
+- [1 Top- $k$ spectra](#1-top-k-spectra)
+  - [1.1 The case $\pi_{0.5}$](#1-1-the-case-pi-0-5)
+
+## Abstract
+
+Abstract We fix k k and study π 0 \pi_{0} , which costs $5 or less.
+
+Nothing else here.
+
+## 1 Top- $k$ spectra
+
+With $k$ in hand, see [the case](#1-1-the-case-pi-0-5) and the filename file_name.
+
+### 1.1 The case $\pi_{0.5}$
+"##;
+
+fn metadata(markdown: &str, converter: &str) -> PaperMetadata {
+    let title = parse_title(markdown).unwrap_or_default();
+    PaperMetadata::new(ID, ID, title, converter, "arxiv-html", "", markdown)
+}
+
+fn project(markdown: &str, converter: &str) -> TestProject {
+    let project = TestProject::new("");
+    project.write_bundle(markdown, &metadata(markdown, converter));
+    project
+}
+
+fn read(project: &TestProject, file: &str) -> String {
+    fs::read_to_string(project.root.join(format!(".research/papers/{ID}/{file}"))).unwrap()
+}
+
+fn note(id: &str, text: &str, quote: &str) -> EditorComment {
+    let at = text.find(quote).unwrap();
+    let from = text[..at].encode_utf16().count() as u32;
+    serde_json::from_value(serde_json::json!({
+        "id": id, "path": format!(".research/papers/{ID}/paper.md"),
+        "from": from, "to": from + quote.encode_utf16().count() as u32,
+        "quote": quote, "body": "", "authorId": "a", "authorName": "A",
+        "createdAt": "1", "updatedAt": "1",
+    }))
+    .unwrap()
+}
+
+fn annotate(project: &TestProject, comments: &[EditorComment]) {
+    let file = serde_json::json!({"schemaVersion": 2, "rounds": [], "annotations": comments});
+    project.write(".research/annotations.json", &file.to_string());
+}
+
+#[test]
+fn an_untouched_paper_is_repaired_once_with_its_links_and_hash() {
+    let project = project(OLD, OLD_CONVERTER);
+    assert_eq!(papers_awaiting_formula_repair(&project.root), [ID]);
+    assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
+
+    // The abstract's second line says "costs $5", whose lone dollar leaves the
+    // whole line as it was.
+    assert_eq!(read(&project, "paper.md"), FIXED);
+    assert_eq!(read(&project, "paper.legacy.md"), OLD);
+    let stored = PaperMetadata::read(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
+    assert_eq!(stored.paper_sha256, sha256_hex(FIXED));
+    assert_eq!(stored.title, r"Why does $\pi_{0}$ forget? ✓");
+    assert!(papers_awaiting_formula_repair(&project.root).is_empty());
+
+    // Tried once: the old text put back is left alone.
+    project.write_bundle(OLD, &metadata(OLD, OLD_CONVERTER));
+    assert!(papers_awaiting_formula_repair(&project.root).is_empty());
+    assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(false));
+    assert_eq!(read(&project, "paper.md"), OLD);
+}
+
+#[test]
+fn an_abstract_and_a_label_are_read_with_care() {
+    let old = "## Abstract\n\nAbstract We fix k k and π 0 \\pi_{0} .\n\n## Appendix A A bound on A A\n\nHere $k$ and $A$ .\n";
+    let fixed = "## Abstract\n\nAbstract We fix $k$ and $\\pi_{0}$ .\n\n## Appendix A A bound on $A$\n\nHere $k$ and $A$ .\n";
+    assert_eq!(text::apply(old, &text::repairs(old, heading_slug)), fixed);
+}
+
+/// Every combination of what the writer may have done to a paper and who
+/// wrote it: 3 converters × edited × 3 states of the annotations × tried.
+#[test]
+fn only_an_untouched_earlier_conversion_is_rewritten_unasked() {
+    for converter in [OLD_CONVERTER, ARXIV2MD.requirement, "pdf-inspector@1.17.0"] {
+        for edited in [false, true] {
+            for annotations in ["none", "on the paper", "unreadable"] {
+                for tried in [false, true] {
+                    let project = project(OLD, converter);
+                    let mut stored = OLD.to_string();
+                    if edited {
+                        stored.push_str("\nMy own note.\n");
+                        project.write(&format!(".research/papers/{ID}/paper.md"), &stored);
+                    }
+                    match annotations {
+                        "on the paper" => annotate(&project, &[note("n", &stored, "Nothing")]),
+                        "unreadable" => {
+                            project.write(".research/annotations.json", "{");
+                        }
+                        _ => {}
+                    }
+                    if tried {
+                        record_attempt(&project.root, TRIED, ID, REPAIR);
+                    }
+                    let expected =
+                        converter == OLD_CONVERTER && !edited && annotations == "none" && !tried;
+                    let case = format!("{converter} {edited} {annotations} {tried}");
+                    let listed = !papers_awaiting_formula_repair(&project.root).is_empty();
+                    assert_eq!(listed, expected, "{case}");
+                    assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(expected), "{case}");
+                    assert_eq!(read(&project, "paper.md") != stored, expected, "{case}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn asking_repairs_an_edited_paper_and_moves_its_annotations() {
+    let project = project(OLD, OLD_CONVERTER);
+    let edited = OLD.replace("Nothing else here.", "Nothing else here 😀, said I.");
+    project.write(&format!(".research/papers/{ID}/paper.md"), &edited);
+    let comments = [
+        note("after", &edited, "said I"),
+        note("inside", &edited, "π 0.5"),
+        note("before", &edited, "url"),
+    ];
+    annotate(&project, &comments);
+    assert!(can_fix_formulas(&project.root, ID));
+
+    let moved = fix_formulas(&project.root, ID, &comments).unwrap();
+
+    let new = read(&project, "paper.md");
+    assert_eq!(read(&project, "paper.legacy.md"), edited);
+    assert!(!can_fix_formulas(&project.root, ID));
+    let quoted = |id: &str| {
+        let moved = moved.iter().find(|moved| moved.id == id).unwrap();
+        let units: Vec<u16> = new.encode_utf16().collect();
+        let at = String::from_utf16(&units[moved.from as usize..moved.to as usize]).unwrap();
+        assert_eq!(at, moved.quote);
+        assert!(new.contains(&format!("{}{}{}", moved.prefix, moved.quote, moved.suffix)));
+        moved.quote.clone()
+    };
+    assert_eq!(quoted("after"), "said I");
+    // The first "π 0.5" is in the Contents entry, now one formula.
+    assert_eq!(quoted("inside"), r"$\pi_{0.5}$");
+}
+
+/// A fixed xorshift generator, so every run reads the same documents.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % n as u64) as usize
+    }
+
+    fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str {
+        from[self.below(from.len())]
+    }
+}
+
+const SEED: u64 = 0x1314;
+const CASES: usize = 4000;
+
+/// Words a paper holds that are not a doubled formula, however they repeat,
+/// then two letters that are one when they stand twice.
+const PROSE: [&str; 13] = [
+    "the",
+    "Appendix",
+    "filename",
+    "file_name",
+    "22,000",
+    "$k$",
+    "$A$",
+    "`x x_1`",
+    "\\$5",
+    "(2024)",
+    "-",
+    "A",
+    "k",
+];
+const NEVER_DOUBLED: usize = 11;
+/// Formulas as a page shows them and as LaTeX.
+const SHOWN: [&str; 5] = ["π 0", "β", "S 2", "O ( n )", "α → β"];
+const TEX: [&str; 5] = ["\\pi_{0}", "\\beta", "S^{2}", "\\mathcal{O}(n)", "\\alpha\\to\\beta"];
+
+/// A paper of headings, Contents, abstract and body, each line drawn by `line`.
+fn paper(random: &mut Random, line: &mut dyn FnMut(&mut Random) -> String) -> String {
+    let mut out = format!("---\ntitle: {}\n---\n", serde_json::to_string(&line(random)).unwrap());
+    out.push_str("\n## Contents\n");
+    let headings: Vec<String> = (0..random.below(3) + 1).map(|_| line(random)).collect();
+    for heading in &headings {
+        out.push_str(&format!("- [{heading}](#{})\n", heading_slug(heading)));
+    }
+    out.push_str(&format!("\n## Abstract\n\n{}\n", line(random)));
+    for heading in &headings {
+        out.push_str(&format!("\n## {heading}\n\n{}\n", line(random)));
+    }
+    out
+}
+
+#[test]
+fn a_paper_with_no_doubled_formula_keeps_every_byte() {
+    let mut random = Random(SEED);
+    for case in 0..CASES {
+        // A line holds formulas in one spelling only, so none is doubled.
+        let paper = paper(&mut random, &mut |random| {
+            let formulas = if random.below(2) == 0 { SHOWN } else { TEX };
+            let words: Vec<&str> = (0..random.below(8) + 1)
+                .map(|_| match random.below(3) {
+                    0 => random.pick(&formulas),
+                    _ => random.pick(&PROSE[..NEVER_DOUBLED]),
+                })
+                .collect();
+            words.join(" ")
+        });
+        assert_eq!(text::repairs(&paper, heading_slug), [], "case {case} of seed {SEED}: {paper}");
+    }
+}
+
+#[test]
+fn repairing_twice_is_repairing_once() {
+    let mut random = Random(SEED);
+    let mut changed = 0;
+    for case in 0..CASES {
+        let paper = paper(&mut random, &mut |random| {
+            let words: Vec<String> = (0..random.below(6) + 1)
+                .map(|_| {
+                    let at = random.below(SHOWN.len());
+                    match random.below(6) {
+                        0 => format!("{} {}", SHOWN[at], TEX[at]),
+                        1 => SHOWN[at].to_string(),
+                        2 => TEX[at].to_string(),
+                        3 => "k k".to_string(),
+                        _ => random.pick(&PROSE).to_string(),
+                    }
+                })
+                .collect();
+            words.join(" ")
+        });
+        let once = text::apply(&paper, &text::repairs(&paper, heading_slug));
+        changed += usize::from(once != paper);
+        let again = text::repairs(&once, heading_slug);
+        assert_eq!(again, [], "case {case} of seed {SEED}: {paper}\n=> {once}");
+    }
+    assert!(changed > CASES / 2, "only {changed} papers held anything to repair");
+}

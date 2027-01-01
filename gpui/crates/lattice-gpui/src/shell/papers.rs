@@ -15,6 +15,7 @@ use trellis::runtime::engine::ViewPlacement;
 use super::Shell;
 
 mod add_reference;
+mod formulas;
 pub(super) mod prewarm;
 mod web_refresh;
 #[cfg(target_os = "macos")]
@@ -96,6 +97,7 @@ impl Shell {
                 }
             }
             PapersEvent::Refetch(paper) => self.refetch_web_page((**paper).clone(), cx),
+            PapersEvent::FixFormulas(paper) => self.fix_formulas((**paper).clone(), cx),
             PapersEvent::Listed => {
                 #[cfg(target_os = "macos")]
                 self.capture_web_stills(cx);

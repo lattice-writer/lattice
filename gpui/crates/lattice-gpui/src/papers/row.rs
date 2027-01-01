@@ -565,6 +565,9 @@ impl PapersPanel {
                         .on_click(move |_, _, cx| model::open_link(&link, cx)),
                 );
             }
+            if super::formulas::fixable(root.as_deref(), &menu_paper) {
+                menu = menu.item(super::formulas::menu_item(view.clone(), menu_paper.clone()));
+            }
             if super::web_refresh::refetchable(root.as_deref(), &menu_paper) {
                 menu = menu.item(super::web_refresh::menu_item(
                     view.clone(),
