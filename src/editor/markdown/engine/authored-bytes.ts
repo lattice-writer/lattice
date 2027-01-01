@@ -7,6 +7,7 @@
  * where the two spellings part from the file, the edit may not fit.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { changedRuns, splitLines } from "../../../overleaf/changed-runs";
 import { preciseOps } from "../../../overleaf/ot";
 
 /** `[from, to)` of one text replaced by `insert`. */
@@ -31,6 +32,58 @@ function changes(before: string, after: string): Change[] {
   return result;
 }
 
+/** At most this many lines that differ in more than white space are aligned one by one. */
+const MAX_UNMATCHED_LINES = 400;
+
+/**
+ * What turns the serializer's spelling into the file's, line against line:
+ * lines that differ only in white space are the same line, so the blank lines
+ * and indents of one never pair with the text of another.
+ */
+function formatting(spelled: string, source: string): Change[] {
+  const a = splitLines(spelled);
+  const b = splitLines(source);
+  const key = (line: string) => line.replace(/\s+/g, "");
+  const runs = changedRuns(a.map(key), b.map(key), MAX_UNMATCHED_LINES);
+  if (!runs) return changes(spelled, source);
+  const result: Change[] = [];
+  let at = 0;
+  let x = 0;
+  let y = 0;
+  const take = (aTo: number, bTo: number) => {
+    const chunk = a.slice(x, aTo).join("");
+    for (const { from, to, insert } of changes(chunk, b.slice(y, bTo).join(""))) result.push({ from: at + from, to: at + to, insert });
+    at += chunk.length;
+    x = aTo;
+    y = bTo;
+  };
+  for (const run of [...runs, { aFrom: a.length, aTo: a.length, bFrom: b.length, bTo: b.length }]) {
+    while (x < run.aFrom) take(x + 1, y + 1);
+    take(run.aTo, run.bTo);
+  }
+  return result;
+}
+
+/**
+ * The same insertion told as whole lines, where it can be: a diff may place a
+ * new line after the indent of the next one, and would then move that indent.
+ */
+function fromLineStart(change: Change, text: string): Change {
+  let { from, insert } = change;
+  if (change.to !== from || !insert.includes("\n")) return change;
+  while (from && text[from - 1] !== "\n" && text[from - 1] === insert.at(-1)) {
+    insert = insert.at(-1)! + insert.slice(0, -1);
+    from -= 1;
+  }
+  return { from, to: from, insert };
+}
+
+/** The spaces and tabs that open the line holding `offset`, and where that line starts. */
+function lineAt(text: string, offset: number) {
+  const start = offset ? text.lastIndexOf("\n", offset - 1) + 1 : 0;
+  return { start, indent: /^[ \t]*/.exec(text.slice(start))![0].length };
+}
+
 /**
  * `source` with what turned `before` into `after`. Where the file has white
  * space the serializer would not write and the edit lands beside it, the edit
@@ -38,7 +91,7 @@ function changes(before: string, after: string): Change[] {
  * fence that holds one blank line needs.
  */
 export function carryEdit(source: string, before: string, after: string, overPadding: boolean): string {
-  const authored = changes(before, source);
+  const authored = formatting(before, source);
   /** Where an offset of `before` stands in `source`; `end` closes a replaced range, so it takes no bytes added there. */
   const place = (offset: number, end: boolean) => {
     let shift = 0;
@@ -50,9 +103,17 @@ export function carryEdit(source: string, before: string, after: string, overPad
     return offset + shift;
   };
   const splices: Change[] = [];
-  for (const { from, to, insert } of changes(before, after)) {
-    const start = place(from, false);
-    splices.push({ from: start, to: to === from ? start : Math.max(start, place(to, true)), insert });
+  for (const change of changes(before, after)) {
+    const { from, to, insert } = fromLineStart(change, before);
+    let start = place(from, false);
+    const end = to === from ? start : Math.max(start, place(to, true));
+    // New lines take the indent the file gives the line they are written at.
+    const line = lineAt(source, start);
+    const extra = " ".repeat(Math.max(0, line.indent - lineAt(before, from).indent));
+    let text = insert.replace(/\n(?=[^\n])/g, `\n${extra}`);
+    const wholeLines = to === from && insert.endsWith("\n") && (!from || before[from - 1] === "\n");
+    if (wholeLines) [start, text] = [line.start, extra + text];
+    splices.push({ from: start, to: wholeLines ? start : end, insert: text });
     if (to !== from) continue;
     for (const padding of authored) {
       if (padding.from !== padding.to || !/^\s+$/.test(padding.insert)) continue;
@@ -60,7 +121,7 @@ export function carryEdit(source: string, before: string, after: string, overPad
       // A space typed where the file already ends its line with one, as after an empty item's marker, is that space.
       const typedSpace = padding.from === from && /^[ \t]/.test(insert) && /^[ \t]+$/.test(padding.insert)
         && (before[from] ?? "\n") === "\n";
-      if (!overPadding && !typedSpace) continue;
+      if (!typedSpace && !(overPadding && padding.insert.includes("\n"))) continue;
       const at = place(padding.from, true);
       splices.push({ from: at, to: at + padding.insert.length, insert: "" });
     }
