@@ -29,6 +29,19 @@ function holdsTable(node: PmNode): boolean {
   return node.children.some((child) => child.type.name === "table" || holdsTable(child));
 }
 
+/** Every list in `nodes`, at any depth. */
+function listsIn(nodes: readonly PmNode[]): PmNode[] {
+  const lists: PmNode[] = [];
+  const take = (node: PmNode) => {
+    if (node.type.name.endsWith("List")) lists.push(node);
+  };
+  for (const node of nodes) {
+    take(node);
+    node.descendants(take);
+  }
+  return lists;
+}
+
 /** A block as the file holds it. */
 type Held = { node: PmNode; source: string; gapBefore: string };
 
@@ -56,11 +69,27 @@ export function* carriedSources(
   // A block moved into or out of a column keeps its own bytes another way (columns-kept.ts).
   if ((nodes.some(holdsRow) || was.some(holdsRow))
     && (nodes.length !== was.length || nodes.reduce((count, node, index) => count + changedBlocks(was[index]!, node), 0) > 1)) return;
-  const spelled = (blocks: readonly PmNode[], mode: "literal" | "safe") => (
-    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode)
+  const spelled = (blocks: readonly PmNode[], mode: "literal" | "safe", held?: readonly PmNode[]) => (
+    stringifyMarkdownTree(documentToMarkdownTree(blocks, { ...options, freshColumns: true, held }) as unknown as Parameters<typeof stringifyMarkdownTree>[0], mode)
   );
+  const held = listsIn(was);
+  /** How many lines of `before` are not lines of `after`. */
+  const lost = (before: string, after: string) => {
+    const lines = new Set(after.split("\n"));
+    return before.split("\n").filter((line) => !lines.has(line)).length;
+  };
+  /**
+   * `was` and `nodes` spelled. Of two lists that part by their markers, the writer changes the second; the added
+   * one takes the other marker instead where that leaves more of the old spelling standing.
+   */
+  const pair = (mode: "literal" | "safe") => {
+    const before = spelled(was, mode);
+    const plain = spelled(nodes, mode);
+    const kept = spelled(nodes, mode, held);
+    return [before, kept !== plain && lost(before, kept) < lost(before, plain) ? kept : plain] as const;
+  };
   // Where the typed text is Markdown syntax as it stands, the safe spelling tells which escapes it needs.
-  const spellings = (["literal", "safe"] as const).map((mode) => [spelled(was, mode), spelled(nodes, mode)] as const);
+  const spellings = (["literal", "safe"] as const).map(pair);
   // Quoted indents last, so an edit that already fits keeps its spelling.
   const tried = new Set<string>();
   // Blocks only deleted around the rest: what stays differs just where it now stands together, as two lists

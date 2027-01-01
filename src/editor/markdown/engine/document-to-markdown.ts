@@ -35,6 +35,8 @@ export type SerializeOptions = {
   freshColumns?: boolean;
   /** A fence spliced in place, or the bytes of a block beside a move into or out of a column. */
   kept?: KeptSource;
+  /** The lists the file already holds: where a list is added beside one of them, the added one takes another marker. */
+  held?: readonly PmNode[];
 };
 
 const styled = (node: MdNode, style: LatticeNodeStyle): MdNode => ({ ...node, data: { lattice: style } });
@@ -56,8 +58,11 @@ function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNo
     if (source === null) return block(node, options);
     // Written as `html` so its bytes go out untouched; the blank lines around it are still those of what it is.
     return spaced(node, { type: "html", value: source, data: { kept: block(node, { ...options, kept: undefined }) } }, options);
-  }));
+  }), options.held);
 }
+
+/** The marker a list is written with unless the list above takes it. */
+const listMarker = (node: PmNode) => String(node.type.name === "orderedList" ? node.attrs.delimiter ?? "." : node.attrs.bullet ?? "-");
 
 /**
  * A list shown as source holds its indent and markers in its own text, so only
@@ -65,8 +70,14 @@ function blocks(nodes: readonly PmNode[], options: SerializeOptions, head?: PmNo
  * neighbours, that one takes another bullet or number delimiter, or the two
  * would read as one list. The last item of a list above a source list must also
  * hold more than its indent, or the source list would read as its child.
+ *
+ * A list added beside one the file holds likewise takes the other marker
+ * itself: the writer would change the second of the two, rewriting a list
+ * nothing was typed in.
  */
-function keepSourceListsApart(nodes: readonly PmNode[], trees: MdNode[]): MdNode[] {
+function keepSourceListsApart(nodes: readonly PmNode[], trees: MdNode[], held?: readonly PmNode[]): MdNode[] {
+  // By content: a component's body is read again, so its lists are not the editor's own nodes.
+  const holds = (node: PmNode) => Boolean(held?.some((other) => other.eq(node)));
   let previous: string | undefined;
   nodes.forEach((node, index) => {
     const tree = trees[index]!;
@@ -82,6 +93,12 @@ function keepSourceListsApart(nodes: readonly PmNode[], trees: MdNode[]): MdNode
     const style = tree.data?.lattice;
     const own = (tree.ordered ? style?.delimiter : style?.bullet) ?? (tree.ordered ? "." : "-");
     const beside = [sourceListMarker(nodes[index - 1], -1), sourceListMarker(nodes[index + 1], 0)];
+    if (held && !holds(node)) {
+      for (const side of [index - 1, index + 1]) {
+        const other = nodes[side];
+        if (other && holds(other) && trees[side]!.type === "list" && trees[side]!.ordered === tree.ordered) beside.push(listMarker(other));
+      }
+    }
     if (!beside.includes(own)) {
       previous = own;
       return;

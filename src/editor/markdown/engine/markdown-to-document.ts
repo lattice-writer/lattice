@@ -140,7 +140,8 @@ function blockToDocument(node: RootContent, context: Context): JSONContent {
     return block(node, context);
   } catch (error) {
     if (!(error instanceof Unmodelled)) throw error;
-    return rawBlock("unsupported", source);
+    // HTML never closed in a list runs into the line breaks under it, which are not the block's own.
+    return rawBlock("unsupported", source.replace(/\n+$/, ""));
   }
 }
 

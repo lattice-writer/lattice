@@ -36,13 +36,14 @@ const MAX_UNMATCHED_LINES = 400;
 
 /**
  * What turns the serializer's spelling into the file's, line against line:
- * lines that differ only in white space are the same line, so the blank lines
+ * lines that differ only in white space or list marker are the same line, so the blank lines
  * and indents of one never pair with the text of another.
  */
 function formatting(spelled: string, source: string): Change[] {
   const a = splitLines(spelled);
   const b = splitLines(source);
-  const key = (line: string) => line.replace(/\s+/g, "");
+  // Nor does a list marker: a file may part two lists the other way round.
+  const key = (line: string) => line.replace(/^([ \t>]*)(?:[*+]|(\d+)\))(?=\s)/, (_, lead: string, number?: string) => (number ? `${lead}${number}.` : `${lead}-`)).replace(/\s+/g, "");
   const runs = changedRuns(a.map(key), b.map(key), MAX_UNMATCHED_LINES);
   if (!runs) return changes(spelled, source);
   const result: Change[] = [];
