@@ -23,9 +23,10 @@ import { ScrollArea } from "../components/ui/scroll-area";
 import { comboKeys, parseKeyName } from "../app/key-combos";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { useProgressiveRows } from "../hooks/use-progressive-rows";
+import { BibliographyTidy, type AuditScanFindings } from "./bibliography-tidy";
 import { loadAuditReport, saveAuditReport } from "./bibliography-audit-storage";
 import { auditKey, auditReport, carryOver, keptAfterRecheck, settleBatch, without } from "./audit-carry-over";
-import { auditEntryTitle, auditIssueText, auditResultMessage, auditSourceName, auditSourceOutcome, auditStatusLabel, isSilent, type CodedAuditIssue } from "./audit-messages";
+import { auditEntryTitle, auditResultMessage, auditSourceName, auditSourceOutcome, auditStatusLabel, isSilent } from "./audit-messages";
 import { Disclosure } from "./audit-disclosure";
 import { fixGroup, type FixGroup } from "./audit-groups";
 import { REFERENCE_CHECK_SHORTCUTS, referenceCheckAction } from "./reference-check-keys";
@@ -42,7 +43,7 @@ import { mediaQueryStore } from "../lib/media-query-store";
 export type AuditEntry = { path: string; key: string; title: string; bibtex: string; issues: string[]; inline?: string; line?: number; fingerprint?: string };
 /** A file the scan read references from: a `.bib` file or a root document's inline list. */
 type AuditCoverage = { path: string; kind: "bibliography" | "inline"; entries: number };
-type AuditScan = { entries: AuditEntry[]; issues: ({ path: string; key?: string } & CodedAuditIssue)[]; coverage?: AuditCoverage[] };
+type AuditScan = AuditScanFindings & { entries: AuditEntry[]; coverage?: AuditCoverage[] };
 /** Stored in the saved report as a key; the panel translates it where it renders. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- persisted message key, translated in publicationMessage
 const REFERENCE_CHANGED_MESSAGE = "Reference changed since the last check. Check this reference again.";
@@ -103,6 +104,7 @@ export function BibliographyAudit(props: {
   onPrepare: () => Promise<boolean>;
   onApply: (entry: AuditEntry, result: AuditResult) => Promise<void>;
   onApplied?: () => void;
+  onSetTitle?: (path: string, key: string, before: string, after: string) => Promise<string>;
   /** Opens a file at a line: an inline reference's `\bibitem`, a `.bib` entry. */
   onOpenSource?: (path: string, line: number) => void;
   /** The checks need the paper tools, and they are missing. */
@@ -759,10 +761,7 @@ export function BibliographyAudit(props: {
     <div className="bibliography-audit-results">
     {error && <p role="alert" className="bibliography-audit-alert" data-tone="danger">{error}</p>}
     {storageFailed && <p role="alert" className="bibliography-audit-alert">{t`Could not save the report on this device. Keep this window open to retain the results.`}</p>}
-    {scan && scan.issues.length > 0 && shownView === "all" && <Disclosure className="bibliography-audit-local"
-      summary={<><AlertTriangle size={13} aria-hidden="true" /><span>{scan.issues.length === 1 ? t`1 thing to tidy in the bibliography` : t`${scan.issues.length} things to tidy in the bibliography`}</span></>}>
-      <ul>{scan.issues.map((issue, index) => <li key={index}><code>{issue.path}{issue.key ? `, ${issue.key}` : ""}</code><p>{auditIssueText(issue)}</p></li>)}</ul>
-    </Disclosure>}
+    {scan && <BibliographyTidy scan={scan} hidden={shownView !== "all"} disabled={busy || loading || applying !== null} onSetTitle={props.onSetTitle} onError={setError} setScan={setScan} setResults={setResults} setApplied={setApplied} setKept={setKept} />}
     {shown.slice(0, rows.shown).map((index, position) => {
       const entry = scan!.entries[index];
       const result = results[index];

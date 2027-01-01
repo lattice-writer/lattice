@@ -57,6 +57,7 @@ mod running;
 mod selection;
 mod summary;
 mod tabs;
+mod titles;
 mod typeset;
 mod view;
 
@@ -114,6 +115,8 @@ pub struct Audit {
     pub(super) coverage: Vec<(String, String, usize)>,
     /// What the scan found to tidy in the files themselves.
     pub(super) issues: Vec<AuditIssue>,
+    /// The titles a PDF cannot print, and those repaired in this sheet.
+    titles: Vec<titles::TitleRow>,
     pub(super) results: HashMap<usize, Finding>,
     pub(super) applied: HashSet<usize>,
     pub(super) kept: HashSet<usize>,
@@ -180,6 +183,7 @@ impl Audit {
             entries: Vec::new(),
             coverage: Vec::new(),
             issues: Vec::new(),
+            titles: Vec::new(),
             run_total: 0,
             run_done: HashSet::new(),
             results: HashMap::new(),
@@ -466,6 +470,7 @@ impl Audit {
             .map(|file| (file.path.clone(), file.kind.to_string(), file.entries))
             .collect();
         self.issues = scan.issues;
+        titles::adopt(&mut self.titles, scan.title_repairs);
         self.selected.clear();
         let open = self.open.and_then(|index| {
             let key = audit_key(self.entries.get(index)?);

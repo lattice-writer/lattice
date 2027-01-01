@@ -311,10 +311,15 @@ msgstr "已选 {0} 条"
 msgid "{0} suggestions"
 msgstr "{0} 条修订建议"
 
-#. placeholder {0}: scan.issues.length
-#: src/papers/bibliography-audit.tsx
+#. placeholder {0}: issues.length
+#: src/papers/bibliography-tidy.tsx
 msgid "{0} things to tidy in the bibliography"
 msgstr "文献库里有 {0} 处要整理"
+
+#. placeholder {0}: rows.length
+#: src/papers/bibliography-tidy.tsx
+msgid "{0} titles will not print properly"
+msgstr "{0} 条标题在 PDF 里会出错"
 
 #. placeholder {0}: compactCount(votes, i18n.locale)
 #. placeholder {0}: formatCount(votes, i18n.locale)
@@ -1509,9 +1514,13 @@ msgstr "“{shownQuery}”共 1 条结果"
 msgid "1 suggestion"
 msgstr "1 条修订建议"
 
-#: src/papers/bibliography-audit.tsx
+#: src/papers/bibliography-tidy.tsx
 msgid "1 thing to tidy in the bibliography"
 msgstr "文献库里有 1 处要整理"
+
+#: src/papers/bibliography-tidy.tsx
+msgid "1 title will not print properly"
+msgstr "1 条标题在 PDF 里会出错"
 
 #: src/project/arxiv-export-dialog.tsx
 msgid "1 to fix"
@@ -2219,6 +2228,7 @@ msgstr "已取消管理员授权，未更新任何内容。"
 
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
+#: src/papers/bibliography-tidy.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
 msgstr "修改后"
@@ -3026,6 +3036,7 @@ msgstr "改为"
 
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
+#: src/papers/bibliography-tidy.tsx
 msgid "Before"
 msgstr "之前"
 
@@ -7532,6 +7543,10 @@ msgstr "一键修复"
 #: src/editor/latex/latex-diagnostics.ts
 msgid "Fix case"
 msgstr "修正大小写"
+
+#: src/papers/bibliography-tidy.tsx
+msgid "Fix title"
+msgstr "改好标题"
 
 #: src/app/whats-new-dialog.tsx
 msgid "Fixed"
@@ -13431,6 +13446,10 @@ msgstr "pdfLaTeX 没有中日韩文字的字体。在导言区加上 {command}�
 msgid "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX."
 msgstr "pdfLaTeX 没有中日韩文字的字体。文档已经加载了 {loaded}，改用 XeLaTeX 编译即可。"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "pdfLaTeX stops with an error on this title."
+msgstr "用 pdfLaTeX 编译到这条标题会报错。"
+
 #: src/overleaf/overleaf-presence.tsx
 msgid "People in this Overleaf project"
 msgstr "项目成员"
@@ -18390,6 +18409,10 @@ msgstr "PDF 还不是最新的，先修好编译错误再试"
 msgid "The PDF is not on this Mac: {path}"
 msgstr "这台 Mac 上找不到这个 PDF：{path}"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "The PDF prints the formula as code."
+msgstr "PDF 里公式会印成代码。"
+
 #: src/canvas/paper-reader.tsx
 #: src/trellis/trellis-document-views.tsx
 msgid "The PDF took too long to load. Try again, or open the article in your browser."
@@ -19579,6 +19602,10 @@ msgstr "标题栏工具"
 msgid "Title Case"
 msgstr "首字母大写"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "Title fixed"
+msgstr "已改好"
+
 #: src/app/use-reference-import.ts
 msgid "Title, author, and year are required."
 msgstr "标题、作者、年份必填"
@@ -19923,6 +19950,7 @@ msgstr "仅下划线"
 #: src/canvas/document-canvas.tsx
 #: src/editor/editor-keymap.ts
 #: src/papers/bib-visual-editor.tsx
+#: src/papers/bibliography-tidy.tsx
 #: src/pdf/pdf-annotations.tsx
 #: src/trellis/delete-workspace.ts
 #: src/trellis/trellis-workspace.tsx

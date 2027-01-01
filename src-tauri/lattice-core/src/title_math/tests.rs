@@ -1,6 +1,7 @@
 use super::*;
 use crate::citation_audit::entry_fields;
 use crate::project::parse_bibliography;
+use crate::web_metadata::bib_text;
 use std::sync::LazyLock;
 
 static LETTERED: LazyLock<Regex> = LazyLock::new(|| Regex::new("η([A-Za-z])").unwrap());
@@ -181,4 +182,79 @@ fn a_symbol_outside_a_formula_is_written_for_pdflatex_and_reads_back() {
         let title = format!("A {symbol}b");
         assert_eq!(without_stand_ins(&bib_title(&title)), title);
     }
+}
+
+#[test]
+fn a_repair_names_how_the_title_fails() {
+    for (value, expected) in [
+        (r"\$\textbackslash{}eta\_0\$-RL", Some((TitleFault::Code, r"{$\eta_0$}-RL"))),
+        (r"L\$\textasciicircum{}2\$WAM", Some((TitleFault::Code, r"L{$^2$}WAM"))),
+        (r"\$η\_0\$-RL", Some((TitleFault::Error, r"{$\eta_0$}-RL"))),
+        (r"{$η_0$}-RL \& more", Some((TitleFault::Error, r"{$\eta_0$}-RL \& more"))),
+        (r"$π_{0.5}$", Some((TitleFault::Error, r"{$\pi_{0.5}$}"))),
+        (r"π0.5: Flow", Some((TitleFault::Error, r"{{\ensuremath{\pi}}}0.5: Flow"))),
+        (r"{{\ensuremath{\pi}}}0.5 at 5× → 10²", None),
+        // These compile, and are as their writer left them.
+        (r"$\eta_0$-RL", None),
+        (r"$a − b$", Some((TitleFault::Error, r"{$a - b$}"))),
+        (r"$3×$ faster, $a → b$", None),
+        (r"Up ↑ and $↓$", None),
+        (r"Matching Them for \$5.82", None),
+        (r"From \$100-\$200", None),
+        (r"\emph{Costs} \$a\$", None),
+    ] {
+        let found = repaired_title(value);
+        let found = found.as_ref().map(|(fault, after)| (*fault, after.as_str()));
+        assert_eq!(found, expected, "{value}");
+    }
+}
+
+/// Every title of up to five pieces, as an earlier add escaped it, whole or
+/// with a style's braces around its start: the repair writes what adding the
+/// paper writes, which reads back as the title (the check above).
+#[test]
+fn every_short_escaped_title_is_repaired_to_what_adding_it_writes() {
+    const PIECES: [&str; 12] = ["$", "\\", "{", "}", " ", "a", "5", "%", "_", "^", "η", "\\mathbb"];
+    let mut digits = [0usize; 5];
+    let mut repaired = 0;
+    for length in 0..=digits.len() {
+        for mut number in 0..PIECES.len().pow(length as u32) {
+            for digit in digits.iter_mut().take(length) {
+                *digit = number % PIECES.len();
+                number /= PIECES.len();
+            }
+            let title: String = digits[..length].iter().map(|&at| PIECES[at]).collect();
+            let old = bib_text(&title);
+            let written = bib_title(&title);
+            let has_formula = parts(&title)
+                .iter()
+                .any(|part| matches!(part, Part::Math(math, _) if formula(math).is_some()));
+            let after = repaired_title(&old).map(|(_, after)| after);
+            if has_formula {
+                assert_eq!(after.as_deref(), Some(written.as_str()), "{title:?} was {old:?}");
+                repaired += 1;
+            } else {
+                assert!(after.is_none_or(|after| after == written), "{title:?} was {old:?}");
+            }
+            // Without a formula, `written` can be the very bytes of an escaped
+            // one (`$a\$` is written as `$a$` once was), so only a value that
+            // holds a formula must be left alone.
+            if written.contains("{$") {
+                assert_eq!(repaired_title(&written), None, "repaired twice: {title:?}");
+            }
+            for (at, _) in title.char_indices().skip(1) {
+                let (first, rest) = title.split_at(at);
+                let kept = format!("{{{}}}{}", bib_text(first), bib_text(rest));
+                if let Some((_, after)) = repaired_title(&kept) {
+                    let words = |value: &str| comparable_title(value).replace('\\', "");
+                    assert_eq!(
+                        words(&read_back(&after)),
+                        words(&read_back(&bib_title(&title))),
+                        "{kept:?} was repaired to {after:?}"
+                    );
+                }
+            }
+        }
+    }
+    assert!(repaired > 1_000, "{repaired}");
 }

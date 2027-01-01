@@ -64,6 +64,7 @@ pub fn scan(root: &Path) -> Result<AuditScan, String> {
     // Citation key, DOI and title identities, each to every (path, key) using it.
     let mut groups: [HashMap<String, Vec<(String, String)>>; 3] = Default::default();
     let mut coverage = Vec::new();
+    let mut title_repairs = Vec::new();
     for (path, source) in audit_sources(root)? {
         let read = entries.len();
         if has_conflict_markers(&source) {
@@ -80,6 +81,7 @@ pub fn scan(root: &Path) -> Result<AuditScan, String> {
             let unparsed = finding("unparsed-constructs", &[("count", &count)], message);
             issues.push(audit_issue(&path, None, unparsed));
         }
+        title_repairs.extend(titles::repairs(&path, &source, &spans));
         for (key, start, end) in spans {
             let bibtex = source[start..end].to_string();
             let issue = |found: Finding| audit_issue(&path, Some(&key), found);
@@ -150,7 +152,7 @@ pub fn scan(root: &Path) -> Result<AuditScan, String> {
         });
     }
     coverage.extend(lists);
-    Ok(AuditScan { entries, issues, coverage })
+    Ok(AuditScan { entries, issues, coverage, title_repairs })
 }
 
 fn local_validation(entry: &str) -> Vec<Finding> {

@@ -468,6 +468,100 @@ pub(crate) fn portable_title(value: &str) -> String {
     out
 }
 
+/// What `bib_text` may have written for one character.
+const ESCAPED: [(&str, char); 10] = [
+    ("\\textbackslash{}", '\\'),
+    ("\\textbraceleft{}", '{'),
+    ("\\textbraceright{}", '}'),
+    ("\\textasciicircum{}", '^'),
+    ("\\textasciitilde{}", '~'),
+    ("\\$", '$'),
+    ("\\_", '_'),
+    ("\\&", '&'),
+    ("\\%", '%'),
+    ("\\#", '#'),
+];
+
+/// A value that is a title escaped as plain text, split at the braces a style
+/// was later given to keep capitals: each run's text and the brace ending it.
+/// `None` for a value holding any other LaTeX.
+fn escaped_runs(value: &str) -> Option<Vec<(String, &str)>> {
+    let (mut runs, mut run, mut rest) = (Vec::new(), String::new(), value);
+    while let Some(next) = rest.chars().next() {
+        if next == '\\' {
+            let (written, meant) = ESCAPED.iter().find(|(written, _)| rest.starts_with(written))?;
+            run.push(*meant);
+            rest = &rest[written.len()..];
+            continue;
+        }
+        match next {
+            '{' | '}' => runs.push((std::mem::take(&mut run), &rest[..1])),
+            '$' | '&' | '%' | '#' | '_' | '^' | '~' => return None,
+            _ => run.push(next),
+        }
+        rest = &rest[next.len_utf8()..];
+    }
+    runs.push((run, ""));
+    Some(runs)
+}
+
+/// Whether `title` holds a symbol pdfLaTeX has no character for, in a formula
+/// or typed in its text. LaTeX itself defines Latin-1 and the few others let
+/// through here.
+fn stops_pdflatex(title: &str) -> bool {
+    let undefined = |c: char| {
+        c > '\u{ff}'
+            && !matches!(c, '←' | '↑' | '→' | '↓' | '†' | '‖' | '⟨' | '⟩' | '…')
+            && (command_for(c).is_some()
+                || SUPERSCRIPTS.contains(c)
+                || SUBSCRIPTS.contains(c)
+                || matches!(c, '−' | '′' | 'ℝ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℂ' | '𝐀'..='𝟿'))
+    };
+    parts(title).iter().any(|part| match part {
+        Part::Math(math, _) => math.contains(undefined),
+        // Only what the writer can spell in text.
+        Part::Text(text) => text.contains(|c| undefined(c) && in_text(c).is_some()),
+    })
+}
+
+/// How a `.bib` title goes wrong in a pdfLaTeX document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TitleFault {
+    /// The formula's source is printed.
+    Code,
+    /// The document does not compile.
+    Error,
+}
+
+/// A `.bib` title value an earlier add escaped as plain text, or one holding a
+/// symbol that stops pdfLaTeX, written as adding its paper writes it today.
+/// `None` when there is nothing of the kind to change.
+pub(crate) fn repaired_title(value: &str) -> Option<(TitleFault, String)> {
+    // Each formula with its dollars.
+    fn formulas(text: &str) -> impl Iterator<Item = String> + '_ {
+        parts(text).into_iter().filter_map(|part| match part {
+            Part::Math(_, written) => Some(written.to_string()),
+            Part::Text(_) => None,
+        })
+    }
+    if let Some(runs) = escaped_runs(value) {
+        let text: String = runs.iter().map(|(run, _)| run.as_str()).collect();
+        let inside: Vec<String> = runs.iter().flat_map(|(run, _)| formulas(run)).collect();
+        // A formula a brace cuts in two is left for the writer.
+        if !inside.is_empty() && inside.iter().cloned().eq(formulas(&text)) {
+            let written: String = runs
+                .iter()
+                .flat_map(|(run, brace)| [bib_title(run), (*brace).to_string()])
+                .collect();
+            let fault = if stops_pdflatex(&text) { TitleFault::Error } else { TitleFault::Code };
+            return (written != value).then_some((fault, written));
+        }
+    }
+    let written = portable_title(value);
+    (stops_pdflatex(value) && !stops_pdflatex(&written)).then_some((TitleFault::Error, written))
+}
+
 /// `value` as a title to show, compare or make a key from: the stand-ins and
 /// the spelling of a symbol in text are for TeX alone.
 pub(crate) fn without_stand_ins(value: &str) -> std::borrow::Cow<'_, str> {

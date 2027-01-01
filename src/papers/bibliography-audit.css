@@ -78,6 +78,15 @@
 .bibliography-audit-local li code { font: var(--type-micro-size)/var(--type-micro-line-height) var(--editor-font); color: var(--text-secondary); }
 .bibliography-audit-local li p { color: var(--text-primary); }
 
+/* Titles a PDF cannot print, each with its value before and after. */
+.bibliography-audit-titles { margin-bottom: var(--space-2); padding: var(--space-4) var(--space-5); border-radius: var(--radius-icon); background: var(--status-warning-soft); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
+.bibliography-audit-titles h3 { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: inherit; font-weight: var(--weight-medium); color: color-mix(in srgb, var(--status-warning) 75%, var(--text-primary)); }
+.bibliography-audit-titles ul { margin: var(--space-4) 0 var(--space-1); padding: 0 0 0 var(--space-12); list-style: none; display: grid; gap: var(--space-8); }
+.bibliography-audit-titles li { display: grid; gap: var(--space-2); min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.bibliography-audit-titles li > code { font: var(--type-micro-size)/var(--type-micro-line-height) var(--editor-font); color: var(--text-secondary); }
+.bibliography-audit-titles dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); }
+.bibliography-audit-titles dt { color: var(--text-secondary); }
+.bibliography-audit-titles dd { margin: 0; min-width: 0; font-family: var(--editor-font); }
 .bibliography-audit-group { margin: var(--space-8) 0 var(--space-2); padding: 0 var(--space-4); display: flex; align-items: center; gap: var(--space-3); color: var(--text-primary); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); font-weight: var(--weight-medium); }
 .bibliography-audit-group:first-child { margin-top: var(--space-2); }
 .bibliography-audit-group > span { color: var(--text-secondary); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }

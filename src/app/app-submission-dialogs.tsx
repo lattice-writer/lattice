@@ -39,6 +39,20 @@ export const AppSubmissionDialogs = memo(function AppSubmissionDialogs({
   projectRootRef, externalEditsRef, compile,
 }: SubmissionDialogsProps) {
   const { t } = useLingui();
+  const adopt = async (root: string, path: string) => {
+  // The update was written straight to disk, not through a save, so
+  // nothing would otherwise schedule its Overleaf upload. Left
+  // unsynced, it meets the next unrelated sync as a local edit and
+  // any Overleaf change to the bibliography in between turns into a
+  // conflict.
+  if (projectRootRef.current !== root) return;
+  externalEditsRef.current([path]);
+  const content = await invoke<string>("read_project_file", { projectRoot: root, path: path });
+  if (projectRootRef.current !== root) return;
+  accept(path, content, "clean");
+  // The drawer refreshes derived citation/history data once per
+  // apply action (including bulk), outside the durable-write path.
+  };
   return (<>
     <LazyMount when={audit.root === project.root}>
       <BibliographyAudit
@@ -54,24 +68,22 @@ export const AppSubmissionDialogs = memo(function AppSubmissionDialogs({
           audit.setOpen(false);
           void showingErrors(() => openFile(path, { line }));
         }}
+        onSetTitle={async (path, key, before, after) => {
+          const root = project.root;
+          if (!await save()) throw new Error(t`Save pending edits before updating references.`);
+          if (projectRootRef.current !== root) throw new Error(t`The project or its permissions changed. Check references again.`);
+          const entry = await invoke<string>("bibliography_title_set", { projectRoot: root, path, key, before, after });
+          await adopt(root, path);
+          void refreshAfterSave(root, false, true);
+          return entry;
+        }}
         onApply={async (entry, result) => {
           const root = project.root;
           if (!result.after) throw new Error(t`This reference cannot be updated.`);
           if (!await save()) throw new Error(t`Save pending edits before updating references.`);
           if (projectRootRef.current !== root) throw new Error(t`The project or its permissions changed. Check references again.`);
           await invoke("bibliography_audit_apply", { projectRoot: root, path: entry.path, key: entry.key, before: result.before, after: result.after });
-          // The update was written straight to disk, not through a save, so
-          // nothing would otherwise schedule its Overleaf upload. Left
-          // unsynced, it meets the next unrelated sync as a local edit and
-          // any Overleaf change to the bibliography in between turns into a
-          // conflict.
-          if (projectRootRef.current !== root) return;
-          externalEditsRef.current([entry.path]);
-          const content = await invoke<string>("read_project_file", { projectRoot: root, path: entry.path });
-          if (projectRootRef.current !== root) return;
-          accept(entry.path, content, "clean");
-          // The drawer refreshes derived citation/history data once per
-          // apply action (including bulk), outside the durable-write path.
+          await adopt(root, entry.path);
         }}
       />
     </LazyMount>

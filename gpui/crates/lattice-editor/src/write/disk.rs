@@ -448,6 +448,18 @@ pub fn choose_citation_values(
     lattice_core::citation_audit::choose(root, path, key, before, after)
 }
 
+pub fn set_citation_title(
+    permit: &Permit,
+    root: &Path,
+    path: &str,
+    key: &str,
+    before: &str,
+    after: &str,
+) -> Result<String, String> {
+    let _signed = permit.check(&[&root.join(path)])?;
+    lattice_core::citation_audit::set_title(root, path, key, before, after)
+}
+
 pub fn apply_citation_format(
     permit: &Permit,
     root: &Path,

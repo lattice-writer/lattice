@@ -286,6 +286,11 @@ impl Audit {
     ) -> AnyElement {
         let mut children: Vec<AnyElement> = Vec::new();
         if listing.view.is_none()
+            && let Some(titles) = self.titles_list(cx)
+        {
+            children.push(div().pb(px(4.)).child(titles).into_any_element());
+        }
+        if listing.view.is_none()
             && let Some(issues) = self.issues_list(cx)
         {
             children.push(div().pb(px(4.)).child(issues).into_any_element());

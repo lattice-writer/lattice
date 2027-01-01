@@ -395,6 +395,7 @@ pub fn run() {
             ipc::bibliography::bibliography_audit_batch,
             ipc::bibliography::bibliography_audit_entry,
             ipc::bibliography::bibliography_audit_apply,
+            ipc::bibliography::bibliography_title_set,
             ipc::papers::search_literature,
             ipc::papers::import_reference,
             ipc::papers::cancel_reference_import,

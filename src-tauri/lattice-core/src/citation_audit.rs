@@ -39,6 +39,7 @@ mod publication;
 #[cfg(test)]
 mod round_trip_tests;
 mod scan;
+mod titles;
 mod venue;
 
 pub use apply::{apply, choose, primary_entry};
@@ -60,8 +61,10 @@ pub(crate) fn prepare_supplied(raw: &str) -> String {
         .filter(|prepared| project::bibliography_entry_spans(prepared).len() == 1)
         .unwrap_or_else(|| with_portable_title(raw.trim()))
 }
+pub use crate::title_math::TitleFault;
 pub(crate) use bibtex::with_portable_title;
 pub use scan::scan;
+pub use titles::{set_title, TitleRepair};
 pub use venue::short_venue;
 // The stages share these through `use super::*`.
 use apply::registered_entry;
@@ -115,6 +118,8 @@ pub struct AuditScan {
     pub entries: Vec<AuditEntry>,
     pub issues: Vec<AuditIssue>,
     pub coverage: Vec<AuditCoverage>,
+    /// The entries whose title prints as code or stops pdfLaTeX.
+    pub title_repairs: Vec<TitleRepair>,
 }
 
 /// One file the scan read references from, so the report states what it

@@ -311,10 +311,15 @@ msgstr "{0} selected"
 msgid "{0} suggestions"
 msgstr "{0} suggestions"
 
-#. placeholder {0}: scan.issues.length
-#: src/papers/bibliography-audit.tsx
+#. placeholder {0}: issues.length
+#: src/papers/bibliography-tidy.tsx
 msgid "{0} things to tidy in the bibliography"
 msgstr "{0} things to tidy in the bibliography"
+
+#. placeholder {0}: rows.length
+#: src/papers/bibliography-tidy.tsx
+msgid "{0} titles will not print properly"
+msgstr "{0} titles will not print properly"
 
 #. placeholder {0}: compactCount(votes, i18n.locale)
 #. placeholder {0}: formatCount(votes, i18n.locale)
@@ -1509,9 +1514,13 @@ msgstr "1 result for “{shownQuery}”"
 msgid "1 suggestion"
 msgstr "1 suggestion"
 
-#: src/papers/bibliography-audit.tsx
+#: src/papers/bibliography-tidy.tsx
 msgid "1 thing to tidy in the bibliography"
 msgstr "1 thing to tidy in the bibliography"
+
+#: src/papers/bibliography-tidy.tsx
+msgid "1 title will not print properly"
+msgstr "1 title will not print properly"
 
 #: src/project/arxiv-export-dialog.tsx
 msgid "1 to fix"
@@ -2219,6 +2228,7 @@ msgstr "Administrator approval was cancelled, so nothing was updated."
 
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
+#: src/papers/bibliography-tidy.tsx
 #: src/plugins/plugin-run.tsx
 msgid "After"
 msgstr "After"
@@ -3026,6 +3036,7 @@ msgstr "becomes"
 
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 #: src/papers/bib-format-button.tsx
+#: src/papers/bibliography-tidy.tsx
 msgid "Before"
 msgstr "Before"
 
@@ -7532,6 +7543,10 @@ msgstr "Fix all"
 #: src/editor/latex/latex-diagnostics.ts
 msgid "Fix case"
 msgstr "Fix case"
+
+#: src/papers/bibliography-tidy.tsx
+msgid "Fix title"
+msgstr "Fix title"
 
 #: src/app/whats-new-dialog.tsx
 msgid "Fixed"
@@ -13431,6 +13446,10 @@ msgstr "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add {command
 msgid "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX."
 msgstr "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX."
 
+#: src/papers/bibliography-tidy.tsx
+msgid "pdfLaTeX stops with an error on this title."
+msgstr "pdfLaTeX stops with an error on this title."
+
 #: src/overleaf/overleaf-presence.tsx
 msgid "People in this Overleaf project"
 msgstr "People in this Overleaf project"
@@ -18390,6 +18409,10 @@ msgstr "The PDF is not compiled from this source yet, so Lattice cannot find the
 msgid "The PDF is not on this Mac: {path}"
 msgstr "The PDF is not on this Mac: {path}"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "The PDF prints the formula as code."
+msgstr "The PDF prints the formula as code."
+
 #: src/canvas/paper-reader.tsx
 #: src/trellis/trellis-document-views.tsx
 msgid "The PDF took too long to load. Try again, or open the article in your browser."
@@ -19579,6 +19602,10 @@ msgstr "Title bar tools"
 msgid "Title Case"
 msgstr "Title Case"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "Title fixed"
+msgstr "Title fixed"
+
 #: src/app/use-reference-import.ts
 msgid "Title, author, and year are required."
 msgstr "Title, author, and year are required."
@@ -19923,6 +19950,7 @@ msgstr "Underline only"
 #: src/canvas/document-canvas.tsx
 #: src/editor/editor-keymap.ts
 #: src/papers/bib-visual-editor.tsx
+#: src/papers/bibliography-tidy.tsx
 #: src/pdf/pdf-annotations.tsx
 #: src/trellis/delete-workspace.ts
 #: src/trellis/trellis-workspace.tsx

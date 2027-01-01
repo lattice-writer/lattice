@@ -140,7 +140,9 @@ pub(super) fn registered_entry(
     Ok(entry_span(source, key)?.map(|(start, end)| source[start..end].to_string()))
 }
 
-fn registered_source<'a>(sources: &'a [(String, String)], path: &str) -> Result<&'a str, String> {
+pub(super) fn registered_source<'a>(
+    sources: &'a [(String, String)], path: &str,
+) -> Result<&'a str, String> {
     let source = sources
         .iter()
         .find(|(registered, _)| registered == path)
@@ -153,7 +155,7 @@ fn registered_source<'a>(sources: &'a [(String, String)], path: &str) -> Result<
 }
 
 /// Duplicate keys make the target ambiguous, so they are an error, not a guess.
-fn entry_span(source: &str, key: &str) -> Result<Option<(usize, usize)>, String> {
+pub(super) fn entry_span(source: &str, key: &str) -> Result<Option<(usize, usize)>, String> {
     let mut matches =
         project::bibliography_entry_spans(source).into_iter().filter(|(k, _, _)| k == key);
     let first = matches.next();

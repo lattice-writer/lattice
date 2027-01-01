@@ -181,6 +181,20 @@ pub async fn bibliography_audit_apply(
     .await
 }
 
+/// Repairs one entry's title, or takes the repair back; returns the entry.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn bibliography_title_set(
+    state: State<'_, AppState>, window: Window, project_root: String, path: String, key: String,
+    before: String, after: String,
+) -> Result<String, String> {
+    let _lease = state.lease(&project_root, Lease::Shared).await;
+    let root = scoped_root(&state, &window, &project_root)?;
+    run_blocking("Bibliography title repair", move || {
+        citation_audit::set_title(&root, &path, &key, &before, &after)
+    })
+    .await
+}
+
 /// How papers are written into a `.bib` (Settings › Literature services).
 #[tauri::command]
 pub async fn get_citation_format() -> Result<citation_format::CitationFormat, String> {
