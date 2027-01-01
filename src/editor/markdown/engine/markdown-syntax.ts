@@ -298,6 +298,9 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
         ? (node as Parent).children.map((item) => (item as Parent).children?.[0]).find((first) => first?.type === "thematicBreak" && styleOf(first)?.markup)
         : undefined;
       const rule = divider ? styleOf(divider)!.markup!.charAt(0) : undefined;
+      // The stock writer remembers the marker of the list above into a quote or footnote under it, and would give
+      // that one's first list the other marker though no list stands over it.
+      if ((parent as Parent | undefined)?.children[0] === node) state.bulletLastUsed = undefined;
       return withOption(state, "rule", rule as Options["rule"], () => withOption(state, ordered ? "bulletOrdered" : "bullet", marker as never, () => (
         withOption(state, "incrementListMarker", style?.incrementListMarker, () => stock.list!(node, parent, state, info))
       )));

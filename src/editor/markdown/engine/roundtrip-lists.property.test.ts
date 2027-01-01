@@ -55,17 +55,20 @@ describe("adding a list", () => {
   });
 
   it("keeps the file's bytes when a list is added above one of its lists", () => {
+    const quote = (text: string) => text.replace(/^(?=.)/gm, "> ");
+    const footnote = (text: string) => `t[^1]\n\n[^1]: n\n\n${text.replace(/^(?=.)/gm, "    ")}`;
+    // A quote below a list, which a holder puts inside a footnote or another quote.
+    const underList = (text: string) => `1. **a**\n\n${quote(text)}`;
     const held = fc.constantFrom(
       (text: string) => text,
-      (text: string) => text.replace(/^(?=.)/gm, "> "),
-      (text: string) => `t[^1]\n\n[^1]: n\n\n${text.replace(/^(?=.)/gm, "    ")}`,
+      quote,
+      footnote,
+      (text: string) => quote(underList(text)),
+      (text: string) => footnote(underList(text)),
     );
     const types = fc.constantFrom("bulletList", "orderedList");
     fc.assert(fc.property(markdownFile, held, types, fc.nat(100), (body, holder, type, pick) => {
       const file = holder(body.replace(/\r\n/g, "\n"));
-      // Known: with a quote inside a footnote or another quote, below another list, the added list can still
-      // rewrite the tables or drop the blank lines under it.
-      fc.pre(!/^( {4}>|> >)/m.test(file));
       const { doc, baseline } = open(file);
       // Above a list that no other list stands over, outside any list item.
       const spots: number[] = [];
@@ -101,12 +104,14 @@ describe("adding a list", () => {
     ["an indented list and its table", `  - a\n\n${table("    ")}`, `  * qzj\n\n  - a\n\n${table("    ")}`],
     ["a loose list in a quote", "> - a\n>\n> - a\n", "> * qzj\n>\n> - a\n>\n> - a\n"],
     ["a numbered list in a quote", "> 1. a\n>\n> 2. a\n", "> 1) qzj\n>\n> 1. a\n>\n> 2. a\n"],
+    ["a numbered list in a quote below a list in a footnote", "t[^1]\n\n[^1]: n\n\n    1. **a**\n\n    > 1. a\n    >\n    > 2. a\n", "t[^1]\n\n[^1]: n\n\n    1. **a**\n\n    > 1) qzj\n    >\n    > 1. a\n    >\n    > 2. a\n"],
     ["a list in a footnote", "t[^1]\n\n[^1]: n\n\n    -   _a_\n", "t[^1]\n\n[^1]: n\n\n    * qzj\n\n    -   _a_\n"],
-  ])("adds a list above %s without rewriting it", (_name, file, written) => {
+  ])("adds a list above %s without rewriting it", (name, file, written) => {
     const { doc, baseline } = open(file);
     let at = -1;
     doc.descendants((node, pos) => {
-      if (at < 0 && /List$/.test(node.type.name)) at = pos;
+      // The quoted list, where there is one below a list.
+      if ((at < 0 || name.includes("below a list")) && /List$/.test(node.type.name)) at = pos;
     });
     const edited = new Transform(doc).insert(at, typedList(written.includes("1) ") ? "orderedList" : "bulletList", TYPED)).doc;
     const saved = serializeMarkdown(edited, baseline);
