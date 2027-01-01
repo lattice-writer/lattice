@@ -198,7 +198,7 @@ fn commands() -> &'static Regex {
 pub(crate) fn document_bibliographies(root: &Path, document: &str) -> Vec<String> {
     let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
     let mut found = Vec::new();
-    for_each_bibliography(root, document, |name, bib, macros| {
+    for_each_bibliography(root, document, false, |name, bib, macros| {
         found.extend(resolve_named(root, &base, name, macros, bib));
     });
     let mut seen = BTreeSet::new();
@@ -209,11 +209,12 @@ pub(crate) fn document_bibliographies(root: &Path, document: &str) -> Vec<String
 }
 
 /// The `.bib` files `document` names that lie outside the project, as paths
-/// from its folder, where BibTeX and latexmk read them (`../refs.bib`).
+/// from its folder, where BibTeX and latexmk read them (`../refs.bib`). An
+/// `\input` file may itself be outside the project and name one.
 pub(crate) fn bibliographies_above(root: &Path, document: &str) -> Vec<String> {
     let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
     let mut found = BTreeSet::new();
-    for_each_bibliography(root, document, |name, bib, macros| {
+    for_each_bibliography(root, document, true, |name, bib, macros| {
         let values = match name.strip_prefix('\\') {
             Some(macro_name) => macros.get(macro_name).cloned().unwrap_or_default(),
             None => vec![name.to_string()],
@@ -230,9 +231,11 @@ pub(crate) fn bibliographies_above(root: &Path, document: &str) -> Vec<String> {
 
 /// Call `visit` with each name a bibliography command gives in `document` and
 /// its inputs: the name, whether BibTeX adds `.bib` to it, and the macros
-/// defined so far.
+/// defined so far. Inputs outside the project are read only with `outside`:
+/// what they name inside it is no target for a write.
 fn for_each_bibliography(
-    root: &Path, document: &str, mut visit: impl FnMut(&str, bool, &HashMap<String, Vec<String>>),
+    root: &Path, document: &str, outside: bool,
+    mut visit: impl FnMut(&str, bool, &HashMap<String, Vec<String>>),
 ) {
     let base = Path::new(document).parent().unwrap_or(Path::new("")).to_path_buf();
     let mut queue = vec![document.to_string()];
@@ -242,7 +245,12 @@ fn for_each_bibliography(
         if visited.len() >= MAX_SOURCES || !visited.insert(source.clone()) {
             continue;
         }
-        let Ok(path) = safe_path(root, &source) else { continue };
+        // A source that climbs out of the project is one `outside` queued.
+        let path = match normalize(Path::new(&source)) {
+            Some(_) => safe_path(root, &source).ok(),
+            None => Some(root.join(&source)).filter(|path| path.is_file()),
+        };
+        let Some(path) = path else { continue };
         let Ok(text) = fs::read_to_string(&path) else { continue };
         for line in text.lines().map(strip_comment) {
             for capture in definitions().captures_iter(line) {
@@ -261,6 +269,9 @@ fn for_each_bibliography(
                         let name = with_extension(argument, "tex");
                         if let Some(relative) = resolve(root, &base, &name) {
                             inputs.push(relative);
+                        } else if outside {
+                            // TeX reads it from the root document's folder.
+                            inputs.push(base.join(&name).to_string_lossy().into_owned());
                         }
                     }
                     "bibliography" => {

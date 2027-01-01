@@ -123,6 +123,22 @@ mod tests {
         }
     }
 
+    /// So must a citation whose `\\bibliography` sits in an `\\input` file that
+    /// is itself outside the project.
+    #[test]
+    fn a_bibliography_named_by_an_input_outside_the_project_is_found() {
+        let folder = TempDir::new("live-preview-outside-input");
+        folder.write("thesis/paper/main.tex", "\\input{../shared/back}\n");
+        folder.write("thesis/shared/back.tex", "\\input{../shared/refs}\n");
+        folder.write("thesis/shared/refs.tex", "\\bibliography{../refs}\n");
+        folder.write("thesis/refs.bib", "@book{knuth}");
+        let found = present(&folder.join("thesis/paper"), Path::new("main.tex"));
+        assert_eq!(
+            found,
+            BTreeSet::from([fs::canonicalize(folder.join("thesis/refs.bib")).unwrap()])
+        );
+    }
+
     /// A name that climbs out of the document's build folder writes nothing.
     #[test]
     fn nothing_is_linked_above_the_documents_build_folder() {
