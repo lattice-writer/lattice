@@ -69,7 +69,8 @@ fn price_dollar(math: &str, after: &str) -> bool {
     if !(digit(math) || math.strip_prefix('.').is_some_and(digit)) {
         return false;
     }
-    if digit(math) && digit(after) {
+    // The next amount, or an old escaped formula glued to this one.
+    if digit(math) && digit(after) || after.starts_with("\\textbackslash{}") {
         return true;
     }
     // "$0^-$" ends in a charge, not a dash.

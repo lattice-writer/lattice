@@ -211,7 +211,8 @@ const render = (math: string) => trim(new Reader(math).sequence(null, false).rep
  */
 function priceDollar(math: string, after: string): boolean {
   if (!/^\.?[0-9]/.test(math)) return false;
-  if (isDigit(math[0]) && isDigit(after[0])) return true;
+  // The next amount, or an old escaped formula glued to this one.
+  if ((isDigit(math[0]) && isDigit(after[0])) || after.startsWith("\\textbackslash{}")) return true;
   // "$0^-$" ends in a charge, not a dash.
   if (/(?:[([/~`"“‘]|(?<![\^_])[-–—])$/u.test(math)) return true;
   // Braces a formula cannot leave open or close: "200 {".
