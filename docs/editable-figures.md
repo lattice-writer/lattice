@@ -143,7 +143,8 @@ merge as conflict markers
 (`src/editor/insert/figure-needs.ts`, `src/project/figure-needs-actions.ts`;
 the watcher is `src/project/figure-source-refresh.ts`; in the native app
 `gpui/crates/lattice-gpui/src/insert/figure_needs.rs` and
-`shell/figure_needs.rs`).
+`shell/figure_needs.rs`). In the native app a root that a draft or a read-only
+role holds back is completed once the file can be written.
 
 ## Opening the drawing
 
@@ -179,7 +180,8 @@ A draw.io file of several pages uses the first; the entry's second line,
 `% editable-figure page: 1 (of 3: …)`, names them, and changing its number chooses another.
 
 From then on, when the drawing changes on disk and an entry beside it names it,
-Lattice renders it again and the watcher rebuilds the document. Only those two
+Lattice renders it again (`figure-source-refresh.ts`; in the native app
+`shell/figure_refresh.rs`) and the watcher rebuilds the document. Only those two
 programs run, from their standard locations: a project cannot name one. Without
 the program a notice says to install it.
 

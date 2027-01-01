@@ -503,11 +503,26 @@ fn may_render_unattended(root: &Path, source: &str) -> bool {
 /// that may take 90 seconds must not hold up an Overleaf sync (`install`).
 pub struct PreparedRefresh {
     source: String,
+    /// The drawing's folder, relative to the project.
+    directory: String,
     stem: String,
     tool: Tool,
     scratch: Scratch,
     /// Whether the watcher asked for this render rather than the user.
     unattended: bool,
+}
+
+impl PreparedRefresh {
+    /// The files `install_figure_refresh` replaces, relative to the project.
+    pub fn outputs(&self) -> Vec<String> {
+        rendered_names(self.tool, &self.stem)
+            .into_iter()
+            .map(|name| match self.directory.as_str() {
+                "" => name,
+                directory => format!("{directory}/{name}"),
+            })
+            .collect()
+    }
 }
 
 /// What a refresh request comes to before anything is written.
@@ -530,6 +545,7 @@ fn prepare(
     let scratch = render_figure(root, &figure, page_of(&figure), render)?;
     Ok(RefreshPlan::Ready(PreparedRefresh {
         source: source.to_string(),
+        directory: figure.directory,
         stem: figure.stem,
         tool: figure.tool,
         scratch,

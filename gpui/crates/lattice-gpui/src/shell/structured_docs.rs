@@ -62,6 +62,8 @@ impl Shell {
                 });
             }
         }
+        // What may be written just changed: a draft or a read-only role ended.
+        self.retry_held_figures(cx);
     }
 
     /// `editor`'s deck or visual Markdown editor reported a new context.

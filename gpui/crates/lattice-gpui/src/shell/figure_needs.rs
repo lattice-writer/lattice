@@ -1,11 +1,12 @@
 //! A figure's entry file changed on disk (its drawing was saved with compound
 //! numbers, say): the root documents that include it get what it now needs
 //! (`insert/figure_needs.rs`), as the classic app does
-//! (`figure-source-refresh.ts`).
+//! (`figure-needs-actions.ts`). `figure_refresh.rs` watches, and runs this
+//! again for a root the write entry refused.
 
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::path::{Path, PathBuf};
 
-use gpui::{AppContext as _, Context, Task};
+use gpui::{AppContext as _, Context};
 use lattice_editor::write;
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
@@ -15,12 +16,12 @@ use super::{
     parts::{self, Part},
 };
 use crate::{
-    insert::figure_needs::{Completion, Shown, complete_figure_needs},
+    insert::{
+        figure_held::Job,
+        figure_needs::{Completion, Shown, complete_figure_needs},
+    },
     notices::{self, Notice},
 };
-
-/// A file is read once its writes pause this long.
-const PAUSE: Duration = Duration::from_millis(800);
 
 pub(super) const PART: Part = Part {
     install: |_, _| Box::new(FigureNeedsWatch::default()),
@@ -31,48 +32,15 @@ pub(super) const PART: Part = Part {
 
 #[derive(Default)]
 struct FigureNeedsWatch {
-    /// The wait for each changed `.tex` file, the latest change winning.
-    waits: HashMap<String, Task<()>>,
     shown: Shown,
 }
 
 impl Shell {
-    /// The watcher reported `paths` of the open project.
-    pub(super) fn figure_entries_changed(&mut self, paths: &[String], cx: &mut Context<Self>) {
-        let Some(project) = self.project.clone() else {
-            return;
-        };
-        let id = project.entity_id();
-        for path in paths {
-            if !path.to_ascii_lowercase().ends_with(".tex") {
-                continue;
-            }
-            let entry = path.clone();
-            let wait = cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(PAUSE).await;
-                this.update(cx, |this, cx| {
-                    // Another project may be open by now.
-                    if this
-                        .project
-                        .as_ref()
-                        .is_some_and(|project| project.entity_id() == id)
-                    {
-                        this.complete_figure_entry(entry, cx);
-                    }
-                })
-                .ok();
-            });
-            self.parts
-                .get_mut::<FigureNeedsWatch>()
-                .waits
-                .insert(path.clone(), wait);
-        }
-    }
-
-    fn complete_figure_entry(&mut self, entry: String, cx: &mut Context<Self>) {
+    pub(super) fn complete_figure_entry(&mut self, entry: String, cx: &mut Context<Self>) {
         let Some(project) = &self.project else {
             return;
         };
+        let id = project.entity_id();
         let project = project.read(cx);
         let folder = project.root().to_path_buf();
         let paths: Vec<String> = project
@@ -97,11 +65,24 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let (folder, entry, (done, error)) = done.await;
             this.update(cx, |this, cx| {
+                let refused: Vec<Vec<PathBuf>> = done
+                    .iter()
+                    .filter(|(_, completion)| completion.refused.is_some())
+                    .map(|(root, _)| vec![folder.join(root)])
+                    .collect();
                 for (root, completion) in done {
                     this.tell_figure_needs(&folder, &entry, &root, completion, cx);
                 }
                 if let Some(error) = error {
                     notices::error(t!("Could not update the figure"), error, cx);
+                }
+                // Another project may be open by now.
+                if this
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| project.entity_id() == id)
+                {
+                    this.hold_figure_job(Job::Entry(entry), refused, cx);
                 }
             })
             .ok();
@@ -119,6 +100,8 @@ impl Shell {
     ) {
         let info = |message| Notice::new(ToastLevel::Info, message).source(t!("Figures"));
         if completion.text.is_some() {
+            // The notice saying this root was held is out of date.
+            notices::dismiss(&format!("figure-needs:{root}:{entry}"), cx);
             let message = t!(
                 "Added what {entryPath} now needs to the preamble of {rootPath}",
                 entryPath = entry,
@@ -159,9 +142,10 @@ impl Shell {
         }
         let key = format!("figure-needs:{root}:{entry}");
         if let Some(refused) = completion.refused {
+            let later = t!("Lattice adds these lines once the file can be written:");
             let notice = Notice::new(ToastLevel::Warning, refused)
                 .source(t!("Figures"))
-                .detail(completion.withheld.join("\n"))
+                .detail(format!("{later}\n\n{}", completion.withheld.join("\n")))
                 .key(key)
                 .persistent();
             notices::show(notice, cx);

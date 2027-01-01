@@ -93,6 +93,10 @@ msgstr "Git 在 {files} 里留下了冲突标记。"
 msgid "Go to the matching \\begin or \\end"
 msgstr "跳到配对的 \\begin 或 \\end"
 
+#: lattice-gpui/src/shell/figure_needs.rs
+msgid "Lattice adds these lines once the file can be written:"
+msgstr "这个文件能写入时，Lattice 会自动加上这几行："
+
 #: lattice-gpui/src/shell/parent_folder.rs
 msgid "Lattice opened it as a project of its own, with a history of its own. To keep working in a manuscript’s history, open the manuscript’s folder instead."
 msgstr "Lattice 已把它作为独立项目打开，它有自己的历史记录。若要继续使用某篇稿件的历史记录，请改为打开该稿件的文件夹。"

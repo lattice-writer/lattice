@@ -86,7 +86,7 @@ impl Shell {
             if let ProjectEvent::FilesChanged(paths) = event {
                 this.watched_files_changed(paths.as_deref(), window, cx);
                 this.pdf_files_changed(paths.as_deref(), window, cx);
-                this.figure_entries_changed(paths.as_deref().unwrap_or_default(), cx);
+                this.figure_files_changed(paths.as_deref().unwrap_or_default(), cx);
             }
         });
         let watch = self.build_watch();
@@ -95,6 +95,7 @@ impl Shell {
         watch._pause = None;
         watch.marks.clear();
         watch._project = Some(subscription);
+        self.figure_project_entered(project.entity_id(), cx);
         self.repair_left_project(cx);
         self.run_build(BuildRequest::entry(), window, cx);
     }

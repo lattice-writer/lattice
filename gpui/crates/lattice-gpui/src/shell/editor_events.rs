@@ -37,6 +37,17 @@ impl Shell {
         }
         editor.update(cx, |panel, cx| panel.refresh_colour_swatches(cx));
         self.editors.push(editor.downgrade());
+        // A tab closed mid-draft ends it with no report. Deferred: the draft
+        // lifts as the editor's own entities are released.
+        cx.observe_release(editor, |_, _, cx| {
+            let shell = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                shell
+                    .update(cx, |this, cx| this.retry_held_figures(cx))
+                    .ok();
+            });
+        })
+        .detach();
         self.show_outline(cx);
         self.show_editable(cx);
     }

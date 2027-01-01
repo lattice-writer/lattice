@@ -220,6 +220,15 @@ pub fn import_drawing_path(
     project::import_drawing_path(root, dropped)
 }
 
+pub fn install_figure_refresh(
+    permit: &Permit,
+    root: &Path,
+    prepared: &project::PreparedRefresh,
+) -> Result<project::FigureRefresh, String> {
+    check_all(permit, &targets(root, prepared.outputs().iter()))?;
+    project::install_figure_refresh(root, prepared)
+}
+
 pub fn import_editable_figure(
     permit: &Permit,
     root: &Path,

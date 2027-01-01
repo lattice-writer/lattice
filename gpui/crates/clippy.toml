@@ -53,6 +53,7 @@ disallowed-methods = [
     { path = "lattice_core::project::import_sources", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::project::import_files", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::project::import_drawing_path", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
+    { path = "lattice_core::project::install_figure_refresh", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::project::import_editable_figure", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::project::add_manuscript", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
     { path = "lattice_core::project::convert_tldr_board", reason = "change project files through lattice_editor::write::disk, which asks for a Permit" },
