@@ -30,6 +30,7 @@ import { documentBlocks, rawBlock, type BlockRange, type ParseOptions } from "./
 import { semanticKey } from "./semantic-key";
 import { spliceFence } from "./fence-splice";
 import { movedBodies } from "./source-move";
+import { openBlocksLast } from "./open-blocks";
 
 export { semanticKey } from "./semantic-key";
 
@@ -353,7 +354,7 @@ type Assembly = { entries: BaselineEntry[]; labels: Labels; verified: boolean; s
  * keep them apart. `outer` is given for a component's body: the kept bytes of the file it stands in.
  */
 export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline): SerializedMarkdown {
-  const saved = serializeBlocks(doc, baseline);
+  const saved = serializeBlocks(openBlocksLast(doc, baseline.entries.map((entry) => entry.node)), baseline);
   const entries = openedAsBody(saved.baseline.entries, saved.baseline.trailing);
   if (!entries) return saved;
   const body = entries.map((entry) => entry.gapBefore + entry.source).join("") + saved.baseline.trailing;

@@ -649,6 +649,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1068 "keeps a
 top-level block whose content did not change is written back with its **original source bytes**.
 Only the edited blocks go through canonical serialization. A document with no changed block is
 written back byte-identical.
+HTML that is never closed (`<!--`, `<pre>` and the other blocks a blank line does not end) takes in all that follows it, so where a file already has such a block,
+what the editor shows below it is written above it: the block keeps its bytes and stays last (`open-blocks.property.test.ts`).
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2575 "re-serializes only the edited block and leaves tight boundaries alone"`;
 `…:2550 "keeps converter Markdown editable and byte-identical: %s"` (nothing is rewritten when nothing changed);
 `src/editor/markdown/visual-markdown-block-model.test.ts:5 "owns exact block slices while preserving every gap and envelope byte"`.
