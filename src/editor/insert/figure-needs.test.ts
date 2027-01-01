@@ -1,5 +1,7 @@
+import { EditorState } from "@codemirror/state";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { editableFigureChanges } from "./editable-figure";
 import { completePreamble, figureNeedsOf } from "./figure-needs";
 
 const plain = "% editable-figure source: scheme.reactio\n\\includegraphics{scheme.pdf}\n";
@@ -106,14 +108,6 @@ describe("completing a root document's preamble", () => {
     // Complete once: nothing more the second time.
     expect(completePreamble(text!, "", "figures/scheme.tex", needs).text).toBeNull();
   });
-  // A definition may need a package added with it; with no package line yet, both go before the document.
-  it("puts the definitions after the packages when the document has no package line", () => {
-    const bare = "\\documentclass{article}\n\\begin{document}\n\\end{document}\n";
-    const needs = { packages: ["xcolor"], preamble: [String.raw`\definecolor{c}{rgb}{1,0,0}`] };
-    const { text, added } = completePreamble(bare, "", "scheme.tex", needs);
-    expect(text).toBe("\\documentclass{article}\n\\usepackage{xcolor}\n\\definecolor{c}{rgb}{1,0,0}\n\\begin{document}\n\\end{document}\n");
-    expect(added).toEqual([String.raw`\usepackage{xcolor}`, String.raw`\definecolor{c}{rgb}{1,0,0}`]);
-  });
   it("adds a drawing program's whole block of definitions, once", () => {
     const block = RCMPD;
     const entry = ["% editable-figure source: s.reactio", ...block.map((line) => `% editable-figure preamble: ${line}`), String.raw`\begin{tikzpicture}\node {\rcmpd{1}};\end{tikzpicture}`].join("\n");
@@ -201,5 +195,52 @@ describe("a changed entry's preamble lines", () => {
       expect(added).toEqual(asks ? [] : lines);
       expect(text).toBe(asks || !lines.length ? null : source.replace("\\begin{document}", `${lines.join("\n")}\n\\begin{document}`));
     }), { seed: 1214, numRuns: 300 });
+  });
+});
+
+// A definition may use a package added with it, so it has to follow every
+// `\usepackage` line, whether or not the document had one to add after.
+describe("added definitions follow the packages added with them", () => {
+  const DEFINITIONS = [String.raw`\definecolor{c}{rgb}{1,0,0}`, String.raw`\DeclareMathOperator{\argmax}{argmax}`];
+  const subsets = <T,>(items: T[]): T[][] => items.reduce<T[][]>((all, item) => [...all, ...all.map((set) => [...set, item])], [[]]);
+  const cases = [[], [String.raw`\usepackage{graphicx}`], [String.raw`\usepackage{xcolor}`, String.raw`\usepackage{amsmath}`]].flatMap((loads) =>
+    [[], [String.raw`\graphicspath{{img/}}`]].flatMap((path) =>
+      [[], [String.raw`\title{T}`]].flatMap((other) =>
+        ["", "figures"].flatMap((directory) =>
+          subsets(["xcolor", "amsmath", "tikz"]).flatMap((packages) =>
+            subsets(DEFINITIONS).map((preamble) => ({
+              source: [String.raw`\documentclass{article}`, ...loads, ...path, ...other, String.raw`\begin{document}`, "X", String.raw`\end{document}`, ""].join("\n"),
+              directory,
+              packages,
+              preamble,
+            })))))));
+
+  const check = (text: string, { packages, preamble, directory }: (typeof cases)[number], label: string) => {
+    const lines = text.split("\n");
+    const loads = lines.flatMap((line, at) => (line.startsWith("\\usepackage") ? [at] : []));
+    for (const name of directory ? ["graphicx", ...packages] : packages) expect(lines.filter((line) => line === `\\usepackage{${name}}`), label).toHaveLength(1);
+    for (const definition of preamble) {
+      const at = lines.indexOf(definition);
+      expect(at, label).toBeGreaterThan(Math.max(-1, ...loads));
+      expect(at, label).toBeLessThan(lines.indexOf(String.raw`\begin{document}`));
+      expect(lines.lastIndexOf(definition), label).toBe(at);
+    }
+  };
+
+  it("when a changed entry completes the preamble, in every case", () => {
+    expect(cases).toHaveLength(768);
+    for (const item of cases) {
+      const entry = item.directory ? `${item.directory}/scheme.tex` : "scheme.tex";
+      const { text } = completePreamble(item.source, "", entry, item);
+      check(text ?? item.source, item, JSON.stringify(item));
+    }
+  });
+
+  it("when a figure is pasted, in every case", () => {
+    for (const item of cases) {
+      const at = item.source.indexOf("X");
+      const { changes } = editableFigureChanges(item.source, { from: at, to: at }, { ...item, entry: "scheme.tex", source: "scheme.reactio" });
+      check(EditorState.create({ doc: item.source }).update({ changes }).state.doc.toString(), item, JSON.stringify(item));
+    }
   });
 });
