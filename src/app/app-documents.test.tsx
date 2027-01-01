@@ -466,14 +466,14 @@ describe("documents and editors", () => {
     );
     await waitFor(() => expect(screen.getByRole("link", { name: "Visually edited view" })).toBeInTheDocument());
     fireEvent.click(await screen.findByRole("checkbox"));
-    await waitFor(() => expect(editor.state.doc.toString()).toContain("- [x] Review preview"));
+    await waitFor(() => expect(editor.state.doc.toString()).toContain("  [x] Review preview"));
 
     // Source edits reach the preview on an idle budget rather than per keystroke, but an edit the preview itself
     // published is handed straight back: a document older than the one it last emitted reads as a remote revert and
     // would roll the user's typing back once the budget elapsed. Outlast the budget, twice, and confirm both
     // surfaces still agree.
     const expectPreviewEditKept = () => {
-      expect(editor.state.doc.toString()).toContain("- [x] Review preview");
+      expect(editor.state.doc.toString()).toContain("  [x] Review preview");
       expect(screen.getByRole("checkbox")).toBeChecked();
       expect(screen.getByRole("link", { name: "Visually edited view" })).toBeInTheDocument();
     };
