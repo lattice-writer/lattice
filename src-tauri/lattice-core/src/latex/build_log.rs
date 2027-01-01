@@ -259,7 +259,7 @@ const LOG_FILE: &str = r"([^\n:]+\.[A-Za-z0-9]+)";
 /// `./main.tex:4: Emergency stop.` that names where it happened.
 fn prompt_errors(log: &str) -> Vec<Diagnostic> {
     let prompt = Regex::new(r"(?m)^! (.+)$").unwrap();
-    let stop = Regex::new(&format!(r"(?m)^{LOG_FILE}:(\d+): Emergency stop\.$")).unwrap();
+    let stop = Regex::new(&format!(r"(?m)^{LOG_FILE}:(\d+): Emergency stop\.\r?$")).unwrap();
     let errors = prompt.captures_iter(log).filter_map(|capture| {
         let after = &log[capture.get(0)?.end()..];
         let before_next = prompt.find(after).map_or(after.len(), |next| next.start());

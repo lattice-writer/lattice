@@ -160,6 +160,11 @@ fn a_missing_input_file_is_an_error_where_it_was_input() {
         located(&parse_diagnostics(&pass(MISSING_INPUT))),
         [("error", Some("main.tex"), Some(4), "LaTeX Error: File `nosuchfile.tex' not found.")]
     );
+    // TeX on Windows ends its lines with CRLF.
+    assert_eq!(
+        located(&parse_diagnostics(&pass(MISSING_INPUT).replace('\n', "\r\n"))),
+        [("error", Some("main.tex"), Some(4), "LaTeX Error: File `nosuchfile.tex' not found.")]
+    );
     // A missing package keeps its install advice, and is not reported twice.
     let package = MISSING_INPUT.replace("nosuchfile.tex", "algorithm.sty");
     let diagnostics = parse_diagnostics(&pass(&package));
