@@ -52,10 +52,16 @@ pub fn missing_tex_tools(report: Option<&DoctorReport>) -> Vec<&'static str> {
         .into_iter()
         .filter(|name| !tool_ok(report, name))
         .collect();
-    if !TEX_ENGINES.iter().any(|name| tool_ok(report, name)) {
+    if !tex_installed(Some(report)) {
         missing.push("pdflatex");
     }
     missing
+}
+
+/// Whether there is a TeX to build with at all, even one without some of
+/// the tools above.
+pub fn tex_installed(report: Option<&DoctorReport>) -> bool {
+    report.is_some_and(|report| TEX_ENGINES.iter().any(|name| tool_ok(report, name)))
 }
 
 pub fn conference_fonts_missing(report: Option<&DoctorReport>) -> bool {
@@ -79,6 +85,19 @@ pub fn missing_paper_tools(report: Option<&DoctorReport>) -> Vec<&'static str> {
 /// What compiling needs: a TeX toolchain and the conference fonts.
 pub fn compile_setup_missing(report: Option<&DoctorReport>) -> bool {
     !missing_tex_tools(report).is_empty() || conference_fonts_missing(report)
+}
+
+/// What an installed TeX still lacks to compile, by check name; empty when
+/// it lacks nothing, or there is no TeX at all.
+pub fn incomplete_tex_parts(report: Option<&DoctorReport>) -> Vec<&'static str> {
+    if !tex_installed(report) {
+        return Vec::new();
+    }
+    let mut missing = missing_tex_tools(report);
+    if conference_fonts_missing(report) {
+        missing.push("conference-fonts");
+    }
+    missing
 }
 
 /// Only the paper tools are missing: writing, compiling and reading all
@@ -229,6 +248,19 @@ mod tests {
         let none = report(&["pdflatex", "xelatex", "lualatex", "synctex"]);
         assert_eq!(missing_tex_tools(Some(&none)), ["synctex", "pdflatex"]);
         assert!(missing_tex_tools(None).is_empty());
+    }
+
+    #[test]
+    fn an_installed_tex_names_what_it_lacks() {
+        let partial = report(&["latexmk", "conference-fonts", "uv"]);
+        assert_eq!(
+            incomplete_tex_parts(Some(&partial)),
+            ["latexmk", "conference-fonts"]
+        );
+        let none = report(&["pdflatex", "xelatex", "lualatex", "synctex"]);
+        assert!(incomplete_tex_parts(Some(&none)).is_empty());
+        assert!(incomplete_tex_parts(Some(&report(&["uv"]))).is_empty());
+        assert!(incomplete_tex_parts(None).is_empty());
     }
 
     #[test]
