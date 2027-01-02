@@ -534,7 +534,10 @@ pub fn check(accepts: Accepts, value: &Value, installed: &Installed) -> Result<(
     let fits = match accepts {
         Accepts::Switch => value.is_boolean(),
         Accepts::OneOf(tags) => text.is_some_and(|text| tags().contains(&text)),
-        Accepts::Range(min, max) => value.as_f64().is_some_and(|n| (min..=max).contains(&n)),
+        // The bounds as they are shown: an `f32`'s 1.2 is over 1.2.
+        Accepts::Range(min, max) => value
+            .as_f64()
+            .is_some_and(|n| (rounded(min)..=rounded(max)).contains(&n)),
         Accepts::Steps(steps) => value
             .as_f64()
             .is_some_and(|n| steps().iter().any(|step| (step - n).abs() < 1e-3)),
@@ -544,7 +547,10 @@ pub fn check(accepts: Accepts, value: &Value, installed: &Installed) -> Result<(
             text.is_some_and(|id| id.is_empty() || installed.themes.iter().any(|theme| theme == id))
         }
         Accepts::Accent => text.and_then(Accent::parse).is_some(),
-        Accepts::Template => text.is_some_and(usable_citation_template),
+        // Empty is the default: the citation command's own form.
+        Accepts::Template => {
+            text.is_some_and(|text| text.is_empty() || usable_citation_template(text))
+        }
     };
     if fits {
         Ok(())
@@ -570,7 +576,7 @@ pub fn describe(accepts: Accepts, installed: &Installed) -> String {
             .collect::<Vec<_>>()
             .join(" | "),
         Accepts::Accent => format!("theme | {} | #rrggbb", tags::<AccentPreset>().join(" | ")),
-        Accepts::Template => "a citation template holding {key}".into(),
+        Accepts::Template => "a citation template holding {key}, or \"\" for none".into(),
     }
 }
 

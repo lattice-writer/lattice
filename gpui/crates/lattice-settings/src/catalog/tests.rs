@@ -54,7 +54,7 @@ fn valid(rng: &mut Rng, accepts: Accepts) -> Value {
         Accepts::OneOf(tags) => json!(rng.pick(&tags())),
         Accepts::Range(min, max) => {
             // Whole numbers suit every range but the line heights.
-            if max <= 2.4 {
+            if max <= 3. {
                 json!((min * 20. + rng.below(((max - min) * 20.) as usize + 1) as f64) / 20.)
             } else {
                 let low = if min == 0. { 2. } else { min };
@@ -317,5 +317,20 @@ fn every_setting_is_in_the_catalog_or_excluded_with_why() {
         assert!(paths.iter().any(|path| path == item.id), "{}", item.id);
         check(accepts, &value(&Settings::default(), item.id), &installed())
             .unwrap_or_else(|why| panic!("{}: {why}", item.id));
+        // Both ends of a range, as `describe` shows them, are taken. One
+        // open tab is none: a strip always holds the one in front.
+        if let Accepts::Range(..) = accepts
+            && item.id != "appearance.maxOpenTabs"
+        {
+            for end in describe(accepts, &installed()).split("..") {
+                let end: f64 = end.parse().unwrap();
+                plan(
+                    &Settings::default(),
+                    &[(item.id.to_owned(), json!(end))],
+                    &installed(),
+                )
+                .unwrap_or_else(|why| panic!("{}: {why}", item.id));
+            }
+        }
     }
 }
