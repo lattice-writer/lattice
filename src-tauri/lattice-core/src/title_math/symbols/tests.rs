@@ -55,6 +55,8 @@ fn spells_real_titles_and_leaves_prices_alone() {
         (r"$\pi_{0.5}$: a VLA", "π0.5: a VLA"),
         ("$π_0.5$", "π0.5"),
         (r"$\pi_0$", "π₀"),
+        ("$J^P=0^-$", "Jᴾ=0⁻"),
+        ("$0^{-+}$ and $x_-$", "0⁻⁺ and x₋"),
         (r"{$\eta_0$}-RL", "{η₀}-RL"),
         (r"\$\textbackslash{}eta\_0\$-RL", "η₀-RL"),
         (r"L\$\textasciicircum{}2\$WAM", "L²WAM"),
@@ -68,6 +70,20 @@ fn spells_real_titles_and_leaves_prices_alone() {
     }
     for query in ["pi0", "π0", "π₀"] {
         assert!(title_search_key("π₀: a model").contains(&title_search_key(query)), "{query}");
+    }
+}
+
+#[test]
+fn a_one_character_script_reads_the_same_with_or_without_braces() {
+    // Every printable ASCII character that can be a script by itself.
+    for c in ('!'..='~').filter(|c| !"{}\\$^_".contains(*c)) {
+        for mark in ['^', '_'] {
+            for (before, after) in [("$x", "$"), (r"$\text{x", "}$")] {
+                let bare = format!("{before}{mark}{c}{after}");
+                let braced = format!("{before}{mark}{{{c}}}{after}");
+                assert_eq!(title_symbols(&bare), title_symbols(&braced), "{bare}");
+            }
+        }
     }
 }
 
@@ -94,7 +110,7 @@ fn converts_once_touches_only_formulas_and_matches_typescript() {
         }
         checked += 1;
     }
-    assert_eq!((checked, hash), (244_205, 535_648_790));
+    assert_eq!((checked, hash), (244_205, 1_589_082_268));
 }
 
 #[test]
@@ -161,7 +177,7 @@ fn every_price_keeps_its_dollar_before_every_formula() {
     for title in ["$100/$.50", "\\$5/\\$.50"] {
         assert_eq!(title_symbols(title), title);
     }
-    for (written, shown) in [("$0^-$) and $2_-$.", "0^-) and 2-."), ("$2\\{x$}", "2{x}")] {
+    for (written, shown) in [("$0^-$) and $2_-$.", "0⁻) and 2₋."), ("$2\\{x$}", "2{x}")] {
         assert_eq!(title_symbols(written), shown, "{written}");
     }
 }

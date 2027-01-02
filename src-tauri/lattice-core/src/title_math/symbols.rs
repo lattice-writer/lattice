@@ -252,6 +252,16 @@ fn subscript(text: &str) -> String {
     }
 }
 
+/// What a character typed in a formula, or in its `\text`, reads as.
+fn character(c: char, text: bool) -> char {
+    match c {
+        '~' => ' ',
+        '-' if !text => '−',
+        '\'' if !text => '′',
+        _ => c,
+    }
+}
+
 struct Reader {
     chars: Vec<char>,
     at: usize,
@@ -287,7 +297,7 @@ impl Reader {
             Some('\\') => self.command(text),
             Some(c) => {
                 self.at += 1;
-                c.to_string()
+                character(c, text).to_string()
             }
         };
         self.depth -= 1;
@@ -311,12 +321,8 @@ impl Reader {
                 }
                 _ => {
                     self.at += 1;
-                    match c {
-                        '{' | '}' | '$' => {}
-                        '~' => out.push(' '),
-                        '-' if !text => out.push('−'),
-                        '\'' if !text => out.push('′'),
-                        _ => out.push(c),
+                    if !matches!(c, '{' | '}' | '$') {
+                        out.push(character(c, text));
                     }
                 }
             }

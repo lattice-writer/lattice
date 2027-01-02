@@ -65,6 +65,14 @@ function subscript(text: string): string {
   return alphanumeric(text) ? `_${text}` : `_(${text})`;
 }
 
+/** What a character typed in a formula, or in its `\text`, reads as. */
+function character(c: string, text: boolean): string {
+  if (c === "~") return " ";
+  if (c === "-" && !text) return "−";
+  if (c === "'" && !text) return "′";
+  return c;
+}
+
 class Reader {
   private at = 0;
   private depth = 0;
@@ -96,7 +104,7 @@ class Reader {
     } else if (c === "\\") read = this.command(text);
     else if (c !== undefined && c !== "}") {
       this.at += 1;
-      read = c;
+      read = character(c, text);
     }
     this.depth -= 1;
     return read;
@@ -117,10 +125,7 @@ class Reader {
       } else {
         this.at += 1;
         if (c === "{" || c === "}" || c === "$") continue;
-        if (c === "~") out += " ";
-        else if (c === "-" && !text) out += "−";
-        else if (c === "'" && !text) out += "′";
-        else out += c;
+        out += character(c, text);
       }
     }
     return out;

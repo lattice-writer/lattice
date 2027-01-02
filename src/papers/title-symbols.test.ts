@@ -36,6 +36,8 @@ describe("title symbols", () => {
       ["$\\pi_{0.5}$: a VLA", "π0.5: a VLA"],
       ["$π_0.5$", "π0.5"],
       ["$\\pi_0$", "π₀"],
+      ["$J^P=0^-$", "Jᴾ=0⁻"],
+      ["$0^{-+}$ and $x_-$", "0⁻⁺ and x₋"],
       ["{$\\eta_0$}-RL", "{η₀}-RL"],
       ["\\$\\textbackslash{}eta\\_0\\$-RL", "η₀-RL"],
       ["L\\$\\textasciicircum{}2\\$WAM", "L²WAM"],
@@ -64,8 +66,20 @@ describe("title symbols", () => {
       }
     }
     for (const title of ["$100/$.50", "\\$5/\\$.50"]) expect(titleSymbols(title), title).toBe(title);
-    for (const [written, shown] of [["$0^-$) and $2_-$.", "0^-) and 2-."], ["$2\\{x$}", "2{x}"]]) {
+    for (const [written, shown] of [["$0^-$) and $2_-$.", "0⁻) and 2₋."], ["$2\\{x$}", "2{x}"]]) {
       expect(titleSymbols(written!), written).toBe(shown);
+    }
+  });
+
+  it("reads a one-character script the same with or without braces", () => {
+    // Every printable ASCII character that can be a script by itself.
+    const alone = Array.from({ length: 94 }, (_, at) => String.fromCharCode(33 + at)).filter((c) => !"{}\\$^_".includes(c));
+    for (const c of alone) {
+      for (const mark of ["^", "_"]) {
+        for (const write of [(script: string) => `$x${mark}${script}$`, (script: string) => `$\\text{x${mark}${script}}$`]) {
+          expect(titleSymbols(write(c)), write(c)).toBe(titleSymbols(write(`{${c}}`)));
+        }
+      }
     }
   });
 
@@ -107,7 +121,7 @@ describe("title symbols", () => {
       for (const byte of encoder.encode(`${shown}\u0000`)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
       checked += 1;
     }
-    expect([checked, hash]).toEqual([244_205, 535_648_790]);
+    expect([checked, hash]).toEqual([244_205, 1_589_082_268]);
   }, 60_000);
 });
 
