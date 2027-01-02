@@ -68,7 +68,8 @@ function ownLine<T extends { element: Element }>(found: T | null, y: number): T 
   const leading = (parseFloat(getComputedStyle(found.element.parentElement!).lineHeight) - box.height) / 2;
   const away = Math.max(box.top - y, y - box.bottom);
   // No line height to read (`normal`): the whole strip.
-  return Number.isNaN(leading) || away <= Math.max(leading, 1) ? found : null;
+  // Rounded up: a pointer's position is a whole pixel, the box's is not.
+  return Number.isNaN(leading) || away <= Math.max(Math.ceil(leading), 1) ? found : null;
 }
 
 /** The formula the pointer is on, an inline one from its strip too. */
