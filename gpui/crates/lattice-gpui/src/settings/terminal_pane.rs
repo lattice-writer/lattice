@@ -300,9 +300,12 @@ fn font(
         &dialog.fields.installed_fonts,
         &settings.font_family,
     );
-    let face = controls::font_select("terminal-font", choices, |family, cx| {
-        super::update(cx, |s| s.terminal.font_family = family)
-    });
+    let face = controls::font_select(
+        "terminal-font",
+        choices,
+        &dialog.fields.font_names,
+        |family, cx| super::update(cx, |s| s.terminal.font_family = family),
+    );
     let mut rows = vec![row(
         dialog,
         Row::new("terminal-font", t!("Font"))

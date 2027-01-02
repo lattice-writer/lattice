@@ -23,7 +23,7 @@ use gpui::{
     AnyElement, App, Edges, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
-use lattice_i18n::t;
+use lattice_i18n::{Locale, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
     components::{Select, Switch},
@@ -31,7 +31,7 @@ use lattice_ui::{
     tokens::FONT_WEIGHT_SEMIBOLD,
 };
 
-use super::font_choices::FontChoices;
+use super::font_choices::{FontChoices, FontNames};
 
 /// `--settings-control-width`.
 pub const CONTROL_WIDTH: Pixels = px(170.);
@@ -432,13 +432,35 @@ pub fn select<T: Copy + PartialEq + 'static>(
 }
 
 /// A font select in the control column: a searchable list of `choices`,
-/// which hands `on_change` the family the chosen one stores.
+/// which hands `on_change` the family the chosen one stores. A search also
+/// takes a family's own name and its Chinese ones, and the Chinese interface
+/// shows the Simplified one, as the system font panel does.
 pub(super) fn font_select(
     id: &'static str,
     choices: FontChoices,
+    names: &FontNames,
     on_change: impl Fn(String, &mut App) + 'static,
 ) -> AnyElement {
     let families = choices.families;
+    let mut labels = choices.labels;
+    let chinese = lattice_i18n::locale() == Locale::ZhCn;
+    let terms: Vec<SharedString> = families
+        .iter()
+        .zip(&mut labels)
+        .map(|(family, label)| {
+            let Some(names) = names.get(family) else {
+                return SharedString::default();
+            };
+            // A label that says something else ("(not installed)") stays.
+            if let Some(name) = names.simplified.as_ref().filter(|_| chinese)
+                && label.as_ref() == family.as_str()
+            {
+                *label = name.clone().into();
+            }
+            // A line each, so a search never runs from one into the next.
+            format!("{family}\n{}", names.all.join("\n")).into()
+        })
+        .collect();
     div()
         .w(CONTROL_WIDTH)
         .min_w(CONTROL_WIDTH)
@@ -446,10 +468,11 @@ pub(super) fn font_select(
         .child(
             Select::new(
                 ElementId::Name(format!("settings-select-{id}").into()),
-                choices.labels,
+                labels,
                 Some(choices.selected),
             )
             .searchable(t!("Search fonts"), t!("No matching fonts"))
+            .search_terms(terms)
             .search_only_from(choices.search_only_from)
             .on_change(move |ix, _, cx| {
                 if let Some(family) = families.get(*ix) {

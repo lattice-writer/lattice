@@ -72,6 +72,8 @@ pub struct Fields {
     pub author_name: Entity<InputState>,
     /// The font families installed as Settings opened (`font_choices`).
     pub installed_fonts: Rc<[String]>,
+    /// Their Chinese names (`font_names`).
+    pub font_names: Rc<super::font_choices::FontNames>,
     /// Each settings page's sliders, made as Settings opens (`sliders`).
     pub sliders: super::sliders::Sliders,
     /// Settings › Terminal's sliders, fields and lists.
@@ -183,6 +185,7 @@ impl SettingsDialog {
         });
         let installed_fonts: Rc<[String]> =
             super::font_choices::installed_families(cx.text_system().all_font_names()).into();
+        let font_names = Rc::new(super::font_choices::font_names(&installed_fonts));
         let custom_accent = input(
             appearance
                 .accent
@@ -269,6 +272,7 @@ impl SettingsDialog {
                 search,
                 author_name,
                 installed_fonts,
+                font_names,
                 sliders,
                 terminal,
                 open_tabs_custom: appearance.max_open_tabs != 0

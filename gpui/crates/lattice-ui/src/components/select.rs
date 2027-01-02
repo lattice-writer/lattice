@@ -18,17 +18,19 @@
 //!
 //! A [`searchable`](Select::searchable) select, for a list too long to read
 //! through, heads the list with a search field that holds the keyboard: it
-//! keeps the options whose labels contain what is typed, the arrows and Enter
-//! work from the field, and only the rows on screen are built.
+//! keeps the options whose labels or search terms contain what is typed (an
+//! input method's composition waits until it is committed), the arrows and
+//! Enter work from the field, and only the rows on screen are built.
 
 use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, ClickEvent, ElementId, Entity, FocusHandle,
-    Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement as _, Pixels, RenderOnce, ScrollHandle, ScrollStrategy, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, UniformListScrollHandle, Window,
-    anchored, deferred, div, point, prelude::FluentBuilder as _, px, uniform_list,
+    Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, ListSizingBehavior,
+    MouseButton, ParentElement as _, Pixels, RenderOnce, ScrollHandle, ScrollStrategy,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    UniformListScrollHandle, Window, anchored, deferred, div, point, prelude::FluentBuilder as _,
+    px, uniform_list,
 };
 use gpui_kit::base::{
     ElementExt as _, POPUP_PRIORITY, Select as BaseSelect, Selectable,
@@ -206,6 +208,9 @@ struct SelectMemory {
     scroll: ScrollHandle,
     /// A searchable list's field and scroll.
     search: Option<Search>,
+    /// What the field held at its last change. Text still being composed
+    /// is in the field but raises no change, so it filters nothing.
+    query: SharedString,
     /// When the list last closed: it plays its exit until the pop tier's
     /// exit has run (`popup-motion.css`).
     closed: Option<std::time::Instant>,
@@ -232,10 +237,11 @@ impl SelectMemory {
 }
 
 /// The options listed, by index: with nothing typed, those before
-/// `search_only_from` and the chosen one; else every one whose label holds
-/// what is typed, in any case.
+/// `search_only_from` and the chosen one; else every one whose label or
+/// search terms hold what is typed, in any case.
 fn listed(
     options: &[SharedString],
+    terms: &[SharedString],
     query: &str,
     selected: Option<usize>,
     search_only_from: usize,
@@ -247,6 +253,9 @@ fn listed(
                 ix < search_only_from || selected == Some(ix)
             } else {
                 options[ix].to_lowercase().contains(&query)
+                    || terms
+                        .get(ix)
+                        .is_some_and(|term| term.to_lowercase().contains(&query))
             }
         })
         .collect()
@@ -266,6 +275,7 @@ pub struct Select {
     /// The search field's placeholder and the words for no match.
     search: Option<(SharedString, SharedString)>,
     search_only_from: usize,
+    search_terms: Vec<SharedString>,
     on_change: Option<ChangeHandler>,
 }
 
@@ -286,6 +296,7 @@ impl Select {
             default_open: false,
             search: None,
             search_only_from: usize::MAX,
+            search_terms: Vec::new(),
             on_change: None,
         }
     }
@@ -335,6 +346,12 @@ impl Select {
         self
     }
 
+    /// More text a search finds each option by, in the options' order.
+    pub fn search_terms(mut self, terms: Vec<SharedString>) -> Self {
+        self.search_terms = terms;
+        self
+    }
+
     /// Called with the chosen option's index.
     pub fn on_change(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
@@ -356,8 +373,9 @@ impl RenderOnce for Select {
             let search = search_placeholder.map(|placeholder| {
                 let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
                 // Typing lights the first match.
-                let typing = cx.subscribe(&input, |m: &mut SelectMemory, _, event, cx| {
+                let typing = cx.subscribe(&input, |m: &mut SelectMemory, input, event, cx| {
                     if let InputEvent::Change = event {
+                        m.query = input.read(cx).value();
                         m.highlight(Some(0));
                         cx.notify();
                     }
@@ -376,6 +394,7 @@ impl RenderOnce for Select {
                 bounds: Bounds::default(),
                 scroll: ScrollHandle::new(),
                 search,
+                query: SharedString::default(),
                 closed: None,
             }
         });
@@ -406,12 +425,10 @@ impl RenderOnce for Select {
             .selected
             .and_then(|ix| self.options.get(ix).cloned())
             .unwrap_or_else(|| self.placeholder.clone());
-        let query = search
-            .as_ref()
-            .map(|search| search.input.read(cx).value())
-            .unwrap_or_default();
+        let query = memory.read(cx).query.clone();
         let shown = Rc::new(listed(
             &self.options,
+            &self.search_terms,
             &query,
             selected,
             self.search_only_from,
@@ -419,9 +436,15 @@ impl RenderOnce for Select {
         let count = shown.len();
         // Where the chosen option stands with nothing typed, as the list opens.
         let chosen_row = selected.and_then(|selected| {
-            listed(&self.options, "", Some(selected), self.search_only_from)
-                .iter()
-                .position(|&ix| ix == selected)
+            listed(
+                &self.options,
+                &[],
+                "",
+                Some(selected),
+                self.search_only_from,
+            )
+            .iter()
+            .position(|&ix| ix == selected)
         });
         // The keys go to the search field where there is one.
         let list_focus = search
@@ -442,6 +465,9 @@ impl RenderOnce for Select {
                         .update(cx, |input, cx| input.set_value("", window, cx));
                 }
                 memory.update(cx, |m, cx| {
+                    if open {
+                        m.query = SharedString::default();
+                    }
                     if m.open && !open && !reduce {
                         m.closed = Some(std::time::Instant::now());
                     }
@@ -579,15 +605,13 @@ impl RenderOnce for Select {
                                     .child(Field::new(&search.input).search().compact()),
                             )
                             .child({
-                                // A set height, so the field stays put as
-                                // matches come and go.
+                                // As tall as the matches, up to the cap.
                                 let rows = div()
                                     .relative()
                                     // One line a row, as the list counts on.
                                     .whitespace_nowrap()
                                     .overflow_hidden()
                                     .text_ellipsis()
-                                    .h(LIST_MAX_HEIGHT - MENU_INSET * 2.)
                                     .child(fill);
                                 if count == 0 {
                                     rows.child(
@@ -605,7 +629,9 @@ impl RenderOnce for Select {
                                             range.map(|at| row(at, cx)).collect()
                                         })
                                         .track_scroll(&search.scroll)
-                                        .size_full(),
+                                        .with_sizing_behavior(ListSizingBehavior::Infer)
+                                        .w_full()
+                                        .max_h(LIST_MAX_HEIGHT - MENU_INSET * 2.),
                                     )
                                     .child(FluidScrollbar::vertical(child("bar"), &handle))
                                 }
