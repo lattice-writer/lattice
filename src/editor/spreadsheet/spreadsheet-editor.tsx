@@ -48,8 +48,14 @@ const VIEW_KEYS = ["zoomRatio", "scrollTop", "scrollLeft"] as const;
  * The formula engine's work: its own mutations, and the computed values it
  * writes with the cell mutation an edit uses, flagged `fromFormula`. What
  * they change is derived (SPREADSHEET_DERIVED_ORIGIN).
+ *
+ * The flag alone does not make it so: Univer also flags the write that puts an
+ * edit's own formula into its cell, sent ahead of the edit's mutation, which
+ * then changes nothing more (`writesFormula`).
  */
 const derivedMutation = (id: string, options: IExecutionOptions | undefined) => id.startsWith("formula.") || options?.fromFormula === true;
+/** A computed result changes a cell's value, never its formula or the shared formula it follows. */
+const writesFormula = ({ previous, next }: LocalCellChange) => (previous?.f ?? null) !== (next?.f ?? null) || (previous?.si ?? null) !== (next?.si ?? null);
 
 export type SpreadsheetEditorProps = {
   path: string;
@@ -473,7 +479,7 @@ function SpreadsheetEditorSurface({
         return;
       }
       const cellMutation = localCellMutation(command.id, command.params, workbook, renderedSnapshot);
-      const origin = derived ? SPREADSHEET_DERIVED_ORIGIN : SPREADSHEET_LOCAL_ORIGIN;
+      const origin = derived && !cellMutation?.changes.some(writesFormula) ? SPREADSHEET_DERIVED_ORIGIN : SPREADSHEET_LOCAL_ORIGIN;
       if (cellMutation && applySpreadsheetCellChanges(doc, renderedSnapshot.sheets[cellMutation.sheetId], cellMutation.changes, origin)) {
         updateSnapshotCells(renderedSnapshot.sheets[cellMutation.sheetId], cellMutation.changes);
         if (remoteSyncQueued) applyRemoteSnapshot();
