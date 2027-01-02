@@ -21,7 +21,6 @@ import {
   type AgentProjectDocumentToolRequest,
 } from "../agent/agent-project-document-tools";
 import { diagnosticSeverity, type CompileDiagnostic } from "../build/compile-diagnostics";
-import { withCommandNames } from "../build/compile-explain";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { listenInThisWindow } from "./window-events";
 import type { AgentHostContextSnapshot } from "../agent/agent-host-context";
@@ -31,7 +30,7 @@ export type McpHostPageState = {
   root: string | null;
   document: { path: string; text: string; line: number; column: number } | null;
   selection: { text: string; startLine: number; endLine: number } | null;
-  build: { state: "idle" | "running" | "succeeded" | "failed"; rootDocument: string | null; diagnostics: CompileDiagnostic[] } | null;
+  build: { state: "idle" | "running" | "succeeded" | "failed"; rootDocument: string | null; diagnostics: CompileDiagnostic[]; compiled: { log: string; rootDocument: string | undefined } | null } | null;
   pdf: { page: number; pageCount: number } | null;
   /** The keys `lattice-mcp`'s tools read (`gpui .../agent/host_context.rs::workspace`), not the panel's snapshot. */
   context: Record<string, unknown>;
@@ -53,23 +52,27 @@ const CALL_PATIENCE_MS = 55_000;
 // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
 const NO_PROJECT = "Open a Lattice project before creating a document.";
 
-function diagnosticsOf(state: McpHostPageState["build"]) {
-  return state?.diagnostics.map((diagnostic) => ({
+/** The build as the host reads it. The explanations load only when a command is undefined: they stay out of startup. */
+async function buildOf({ state, rootDocument, diagnostics, compiled }: NonNullable<McpHostPageState["build"]>) {
+  const named = compiled && diagnostics.some((diagnostic) => diagnostic.message.startsWith("Undefined control sequence"))
+    ? (await import("../build/compile-explain")).withCommandNames(diagnostics, compiled.log, compiled.rootDocument)
+    : diagnostics;
+  return { state, rootDocument, diagnostics: named.map((diagnostic) => ({
     file: diagnostic.file ?? null,
     line: diagnostic.line ?? null,
     severity: diagnosticSeverity(diagnostic.level),
     message: diagnostic.message,
-  })) ?? [];
+  })) };
 }
 
-function shown(state: McpHostPageState) {
+async function shown(state: McpHostPageState) {
   return {
     root: state.root,
     document: state.document,
     selection: state.selection
       ? { text: state.selection.text, startLine: state.selection.startLine, endLine: state.selection.endLine }
       : null,
-    build: state.build ? { ...state.build, diagnostics: diagnosticsOf(state.build) } : null,
+    build: state.build ? await buildOf(state.build) : null,
     pdf: state.pdf,
     context: state.context,
     documents: state.documents,
@@ -183,7 +186,8 @@ function readState(input: McpHostPageInput): McpHostPageState {
       ? {
         state: building ? "running" : outcome?.status ?? "idle",
         rootDocument: outcome?.rootDocument ?? build?.rootDocument ?? null,
-        diagnostics: build ? withCommandNames(build.diagnostics, build.log, build.rootDocument) : [],
+        diagnostics: build?.diagnostics ?? [],
+        compiled: build ? { log: build.log, rootDocument: build.rootDocument } : null,
       }
       : null,
     pdf: input.pdfPageCount ? { page: input.pdfPage, pageCount: input.pdfPageCount } : null,
@@ -209,7 +213,7 @@ async function replyTo(
       // eslint-disable-next-line lingui/no-unlocalized-strings -- reply to the program connected over MCP, never shown in Lattice
       return { result: null, error: "That project is not the one this window shows." };
     }
-    if (request.kind === "state") return { result: shown(read()) };
+    if (request.kind === "state") return { result: await shown(read()) };
     if (request.kind === "reveal") {
       const { path, line } = request.payload as { path: string; line?: number };
       await actions.reveal(path, line);
