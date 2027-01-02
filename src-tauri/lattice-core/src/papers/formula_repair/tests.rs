@@ -551,3 +551,16 @@ fn repairing_twice_is_repairing_once() {
     }
     assert!(changed > CASES / 2, "only {changed} papers held anything to repair");
 }
+
+/// arXiv's abstract page can fail while the conversion succeeds; the title is
+/// then the converter's own, here as it wrote it for 2410.24164.
+#[test]
+fn an_unlisted_title_holds_each_formula_once() {
+    let markdown = concat!(
+        "---\ntitle: \"π 0 \\\\pi_{0} : A Vision-Language-Action Flow Model\"\n---\n\n",
+        "## IV The $\\pi_{0}$ Model\n",
+    );
+    let (markdown, title) = titled(markdown.to_string(), None, "2410.24164");
+    assert_eq!(title, r"$\pi_{0}$ : A Vision-Language-Action Flow Model");
+    assert_eq!(parse_title(&markdown), Some(title));
+}
