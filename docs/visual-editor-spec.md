@@ -1577,6 +1577,7 @@ controls only, with no separate "edit equation" button. It stays selected after 
 Rendering happens without an intermediate source placeholder, and LaTeX 2.09 font macros are
 supported (`{\sc …}` renders upright, `{\sl …}` slanted).
 Part of a display formula is selected by dragging in it, as in an inline one (R-INL-2); double-clicking it opens its field with the symbol under the pointer selected.
+The pointer over a display formula is the text cursor, and hovering it draws no band.
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1429`, `:2757`, `:2643 "renders complete-editor math before any viewport intersection, with LaTeX 2.09 font compatibility macros"`, `:482`.
 
 **R-BLK-5: Mermaid `[KEEP]`.** A ` ```mermaid ` fence is an ordinary fenced code block:
