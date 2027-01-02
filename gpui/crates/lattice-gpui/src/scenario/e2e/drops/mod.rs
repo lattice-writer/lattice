@@ -416,6 +416,7 @@ impl Run {
             })
         })?;
         // A narrow editor panel stacks the split, with no divider to drag.
+        self.show_pdf(cx, false).await?;
         let window_size = self.with_window(cx, |_, window, _| window.viewport_size())?;
         let height = f32::from(window_size.height);
         self.resize_to(cx, WIDE_WINDOW, height).await?;
@@ -447,6 +448,7 @@ impl Run {
         cx.update(|cx| crate::editor_panel::views::set_split_ratio(ratio, cx));
 
         self.close_tab(cx, panel)?;
+        self.show_pdf(cx, true).await?;
         std::fs::remove_file(&path).ok();
         self.resize_to(cx, f32::from(window_size.width), height)
             .await?;

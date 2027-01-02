@@ -389,7 +389,9 @@ impl Run {
 
         // Alone, the form spans the panel; beside the source it is laid out
         // narrower, the source taking the rest. A narrow editor panel stacks
-        // the two at one width, so the window is widened for this.
+        // the two at one width, so the PDF is put away and the window
+        // widened for this.
+        self.show_pdf(cx, false).await?;
         let window_size = self.with_window(cx, |_, window, _| window.viewport_size())?;
         let height = f32::from(window_size.height);
         self.resize_to(cx, WIDE_WINDOW, height).await?;
@@ -422,6 +424,7 @@ impl Run {
             })
         })?;
         self.press(cx, 'w', true).await?;
+        self.show_pdf(cx, true).await?;
         // The writer goes back to the manuscript, as the steps after expect.
         self.open(cx, &root.join("main.tex"), None)?;
         Ok(())

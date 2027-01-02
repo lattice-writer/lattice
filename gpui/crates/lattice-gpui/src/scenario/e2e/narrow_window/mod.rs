@@ -252,6 +252,23 @@ impl Run {
         self.with_window(cx, |_, window, _| f32::from(window.viewport_size().width))
     }
 
+    /// Hide the PDF, or bring it back. Beside it the editor panel can be
+    /// too narrow to stand its split side by side, in the widest window a
+    /// screen holds.
+    pub(super) async fn show_pdf(&self, cx: &mut AsyncApp, shown: bool) -> Result<()> {
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                if shown {
+                    shell.show_view("pdf", false, window, cx)
+                } else {
+                    shell.hide_view("pdf", cx)
+                }
+            })
+        })?;
+        self.settle_workspace(cx).await?;
+        Ok(())
+    }
+
     /// Forget what the titlebar's and the chip's probes recorded, then draw
     /// until the folds have settled: the titlebar measures its edges on one
     /// frame and folds on the next.
