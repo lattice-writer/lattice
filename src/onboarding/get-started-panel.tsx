@@ -24,6 +24,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowUpRight, ListChecks } from "lucide-react";
 import { restartAgentRuntime } from "../agent/agent-environment";
 import { toMessage } from "../app-utils";
+import { joinList } from "../i18n";
 import { showError, showWarning } from "../app/notify";
 import { Button } from "../components/ui/button";
 import { PanelHeader } from "../components/ui/panel-header";
@@ -277,7 +278,7 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
 
   const extraOf = (step: GetStartedStep): ReactNode => {
     if (step.id === "latex" && texIncomplete && !checking) {
-      return <p>{t`Missing: ${missingTexParts.join(", ")}`}</p>;
+      return <p>{t`Missing: ${joinList(missingTexParts)}`}</p>;
     }
     if (step.id === "cite" && paperToolsMissing) {
       return (

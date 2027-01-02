@@ -22,6 +22,7 @@ import { buttonClassName } from "../components/ui/button-styles";
 import { logAction, notifyWarning } from "../telemetry/app-notify";
 import { texPackageUpdateMessage } from "./tex-package-updates";
 import { toMessage } from "../app-utils";
+import { joinList } from "../i18n";
 
 /** Notification source label for the LaTeX install wizard. */
 const TEX_SETUP_SOURCE = "LaTeX setup";
@@ -76,7 +77,7 @@ export function TexSetupWizard(props: {
       const missingTools = [...missingTexToolNames(report), ...missingPaperToolNames(report)];
       const fontCheck = report.checks.find((check) => check.name === "conference-fonts");
       const issues = [
-        ...(missingTools.length > 0 ? [t`Missing tools: ${missingTools.join(", ")}`] : []),
+        ...(missingTools.length > 0 ? [t`Missing tools: ${joinList(missingTools)}`] : []),
         ...(fontCheck?.ok !== true ? [fontCheck ? doctorCheckDetail(fontCheck) : t`Conference font verification is missing.`] : []),
       ];
       if (issues.length > 0) {
