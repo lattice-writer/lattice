@@ -346,7 +346,7 @@ describe("SpreadsheetEditor", () => {
     expect(formulas["lattice.spreadsheet.formulas.all"].menuItemFactory()).toMatchObject({ title: "全部函数…", type: 0 });
     const exportMenu = univerMock.menus.filter(({ item }) => item.id === "lattice.spreadsheet.export-xlsx").at(-1);
     expect(exportMenu).toMatchObject({
-      item: { title: "导出 Excel", tooltip: "导出 Excel", icon: "ExportIcon", order: Number.MAX_SAFE_INTEGER },
+      item: { title: "导出 Excel", tooltip: "导出 Excel", icon: "ExportIcon", order: Number.MAX_SAFE_INTEGER - 1 },
       path: "ribbon.start.others",
     });
     act(() => exportMenu?.item.action());

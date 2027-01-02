@@ -364,21 +364,6 @@ export function createSpreadsheetUniver(
       : options);
   }
   injector.get(IMenuManagerService).mergeMenu({
-    "ribbon.start.others": {
-      [CALCULATION_MENU_ID]: {
-        // After Export, so a narrow row gives this one up first.
-        order: Number.MAX_SAFE_INTEGER,
-        menuItemFactory: () => ({
-          id: CALCULATION_MENU_ID,
-          commandId: "sheets-formula-ui.operation.calculation-options",
-          title: "sheets-formula-ui.calculation.title",
-          tooltip: "sheets-formula-ui.calculation.title",
-          // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
-          icon: "CalculationOptionsIcon",
-          type: MenuItemType.BUTTON,
-        }),
-      },
-    },
     "ribbon.start.layout": {
       [FORMULAS_MENU_ID]: {
         order: -2,
@@ -396,6 +381,23 @@ export function createSpreadsheetUniver(
           order: 0,
           menuItemFactory: () => ({ id: "formula-ui.operation.more-functions", title: translate(SPREADSHEET_MESSAGES.allFunctions), type: MenuItemType.BUTTON }),
         },
+      },
+    },
+  });
+  injector.get(IMenuManagerService).mergeMenu({
+    "ribbon.start.others": {
+      [CALCULATION_MENU_ID]: {
+        // After Export, so a narrow row gives this one up first.
+        order: Number.MAX_SAFE_INTEGER,
+        menuItemFactory: () => ({
+          id: CALCULATION_MENU_ID,
+          commandId: "sheets-formula-ui.operation.calculation-options",
+          title: "sheets-formula-ui.calculation.title",
+          tooltip: "sheets-formula-ui.calculation.title",
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
+          icon: "CalculationOptionsIcon",
+          type: MenuItemType.BUTTON,
+        }),
       },
     },
   });
