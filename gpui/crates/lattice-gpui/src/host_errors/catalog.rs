@@ -711,6 +711,16 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("This drawing is not plain, uncompressed XML text, so Lattice cannot check what it links to. Save it as plain SVG.", &[]),
     },
     Entry {
+        file: "(std::io)",
+        literal: "error sending request for url ({url})",
+        text: Text::Message("error sending request for url ({url})", &[("url", Arg::Param(0))]),
+    },
+    Entry {
+        file: "(std::io)",
+        literal: "HTTP status {kind} error ({status}) for url ({url})",
+        text: Text::Message("HTTP status {kind} error ({status}) for url ({url})", &[("kind", Arg::Param(0)), ("status", Arg::Param(1)), ("url", Arg::Param(2))]),
+    },
+    Entry {
         file: "project/index_sources.rs",
         literal: "Could not read {}: {message}",
         text: Text::Message("Could not read {path}: {error}", &[("path", Arg::Param(0)), ("error", Arg::Param(1))]),
@@ -2549,6 +2559,321 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "papers/web_citation.rs",
         literal: "{reason}\nBrowser-rendered extraction failed: {error}",
         text: Text::Message("{reason}\nBrowser-rendered extraction failed: {error}", &[("reason", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "papers/web_citation.rs",
+        literal: "The page has no title.",
+        text: Text::Message("The page has no title.", &[]),
+    },
+    Entry {
+        file: "papers/web_citation.rs",
+        literal: "The page's citation is not a BibTeX entry.",
+        text: Text::Message("The page's citation is not a BibTeX entry.", &[]),
+    },
+    Entry {
+        file: "papers/web_citation.rs",
+        literal: "alphaXiv did not supply a matching citation.",
+        text: Text::Message("alphaXiv did not supply a matching citation.", &[]),
+    },
+    Entry {
+        file: "papers/web_bundle.rs",
+        literal: "Browser-rendered extraction failed: {error}",
+        text: Text::Message("Browser-rendered extraction failed: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/github_pdf.rs",
+        literal: "GitHub could not find this file, or it is in a private repository. Check the link; private repositories are not supported.",
+        text: Text::Message("GitHub could not find this file, or it is in a private repository. Check the link; private repositories are not supported.", &[]),
+    },
+    Entry {
+        file: "papers/github_pdf.rs",
+        literal: "GitHub refused the download (its limit for unauthenticated requests is spent). Retry later.",
+        text: Text::Message("GitHub refused the download (its limit for unauthenticated requests is spent). Retry later.", &[]),
+    },
+    Entry {
+        file: "papers/github_citation.rs",
+        literal: "GitHub has no such repository (or it is private). Check the URL.",
+        text: Text::Message("GitHub has no such repository (or it is private). Check the URL.", &[]),
+    },
+    Entry {
+        file: "papers/github_citation.rs",
+        literal: "GitHub returned invalid JSON: {error}",
+        text: Text::Message("GitHub returned invalid JSON: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/github_citation.rs",
+        literal: "Could not reach GitHub: {error}",
+        text: Text::Message("Could not reach GitHub: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/github_citation.rs",
+        literal: "The GitHub file exceeds the 1 MB citation limit.",
+        text: Text::Message("The GitHub file exceeds the 1 MB citation limit.", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "arXiv returned HTTP {status} for the source archive.",
+        text: Text::Message("arXiv returned HTTP {status} for the source archive.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "arXiv returned a PDF instead of TeX source",
+        text: Text::Message("arXiv returned a PDF instead of TeX source", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "arXiv returned an unrecognized source archive",
+        text: Text::Message("arXiv returned an unrecognized source archive", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "The arXiv source fallback also failed: {source_error}",
+        text: Text::Message("The arXiv source fallback also failed: {source_error}", &[("source_error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "The PDF fallback also failed: {pdf_error}",
+        text: Text::Message("The PDF fallback also failed: {pdf_error}", &[("pdf_error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "arxiv2md did not produce paper.md",
+        text: Text::Message("arxiv2md did not produce paper.md", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "arxiv2md produced an empty document from a failed ar5iv rendering.",
+        text: Text::Message("arxiv2md produced an empty document from a failed ar5iv rendering.", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "the converter did not produce document.md",
+        text: Text::Message("the converter did not produce document.md", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "the converter produced a document with no body",
+        text: Text::Message("the converter produced a document with no body", &[]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "Could not create the source download client: {error}",
+        text: Text::Message("Could not create the source download client: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/convert.rs",
+        literal: "Could not create the PDF download client: {error}",
+        text: Text::Message("Could not create the PDF download client: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "arXiv returned missing or ambiguous {name}; no citation was added.",
+        text: Text::Message("arXiv returned missing or ambiguous {name}; no citation was added.", &[("name", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "arXiv returned metadata for a different paper.",
+        text: Text::Message("arXiv returned metadata for a different paper.", &[]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "arXiv returned an invalid publication date.",
+        text: Text::Message("arXiv returned an invalid publication date.", &[]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "arXiv returned no authors.",
+        text: Text::Message("arXiv returned no authors.", &[]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "Could not create arXiv client: {error}",
+        text: Text::Message("Could not create arXiv client: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/citation.rs",
+        literal: "arXiv title lookup returned HTTP {status}.",
+        text: Text::Message("arXiv title lookup returned HTTP {status}.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "alphaxiv.rs",
+        literal: "Could not create alphaXiv client: {error}",
+        text: Text::Message("Could not create alphaXiv client: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "alphaxiv.rs",
+        literal: "alphaXiv overview request failed: {error}",
+        text: Text::Message("alphaXiv overview request failed: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "alphaxiv.rs",
+        literal: "alphaXiv overview returned HTTP {status}.",
+        text: Text::Message("alphaXiv overview returned HTTP {status}.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "alphaxiv.rs",
+        literal: "Could not read alphaXiv overview: {error}",
+        text: Text::Message("Could not read alphaXiv overview: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Webpage import needs a Firecrawl API key. Add one in Settings → Literature services (this build has no shared key).",
+        text: Text::Message("Webpage import needs a Firecrawl API key. Add one in Settings → Literature services (this build has no shared key).", &[]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Firecrawl rejected the API key. Check it in Settings → Literature services.",
+        text: Text::Message("Firecrawl rejected the API key. Check it in Settings → Literature services.", &[]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "The active Firecrawl key has insufficient credits. Check its quota or change the key in Settings → Literature services.",
+        text: Text::Message("The active Firecrawl key has insufficient credits. Check its quota or change the key in Settings → Literature services.", &[]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Firecrawl is rate-limiting the active key. Wait a moment and retry.",
+        text: Text::Message("Firecrawl is rate-limiting the active key. Wait a moment and retry.", &[]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Firecrawl request failed: {error}",
+        text: Text::Message("Firecrawl request failed: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Firecrawl returned an unreadable response: {error}",
+        text: Text::Message("Firecrawl returned an unreadable response: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Firecrawl reported success with no content.",
+        text: Text::Message("Firecrawl reported success with no content.", &[]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "Could not create the Firecrawl client: {error}",
+        text: Text::Message("Could not create the Firecrawl client: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "The source link is missing or no longer available (HTTP {status}). Check the citation's DOI or replace its URL; retrying the same link may not help.",
+        text: Text::Message("The source link is missing or no longer available (HTTP {status}). Check the citation's DOI or replace its URL; retrying the same link may not help.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "The source denied access (HTTP {status}). It may require sign-in or block automated access.",
+        text: Text::Message("The source denied access (HTTP {status}). It may require sign-in or block automated access.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "firecrawl.rs",
+        literal: "The source returned HTTP {status} after browser rendering. Try again later or use another source URL.",
+        text: Text::Message("The source returned HTTP {status} after browser rendering. Try again later or use another source URL.", &[("status", Arg::Param(0))]),
+    },
+    Entry {
+        file: "literature_credentials.rs",
+        literal: "secure credential store unavailable",
+        text: Text::Message("secure credential store unavailable", &[]),
+    },
+    Entry {
+        file: "papers/import.rs",
+        literal: "bibcite reported a key absent from its bibliography.",
+        text: Text::Message("bibcite reported a key absent from its bibliography.", &[]),
+    },
+    Entry {
+        file: "papers/bibliography.rs",
+        literal: "bibcite returned an invalid JSON report: {error}",
+        text: Text::Message("bibcite returned an invalid JSON report: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "'{query}' is not a DOI.",
+        text: Text::Message("''{query}'' is not a DOI.", &[("query", Arg::Param(0))]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "bibcite could not resolve that query.",
+        text: Text::Message("bibcite could not resolve that query.", &[]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "bibcite returned no candidate previews.",
+        text: Text::Message("bibcite returned no candidate previews.", &[]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "bibcite returned an incomplete ambiguity report.",
+        text: Text::Message("bibcite returned an incomplete ambiguity report.", &[]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "bibcite returned invalid JSON.",
+        text: Text::Message("bibcite returned invalid JSON.", &[]),
+    },
+    Entry {
+        file: "project/citation_lookup.rs",
+        literal: "bibcite did not return BibTeX for that query.",
+        text: Text::Message("bibcite did not return BibTeX for that query.", &[]),
+    },
+    Entry {
+        file: "papers/reference_search.rs",
+        literal: "Crossref's reference search failed: {error}",
+        text: Text::Message("Crossref's reference search failed: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "No citation was added.",
+        text: Text::Message("No citation was added.", &[]),
+    },
+    Entry {
+        file: "papers/bundle_assets.rs",
+        literal: "Invalid paper asset manifest: {error}",
+        text: Text::Message("Invalid paper asset manifest: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "commands/python_tools.rs",
+        literal: "Lattice's paper tools are not installed.",
+        text: Text::Message("Lattice's paper tools are not installed.", &[]),
+    },
+    Entry {
+        file: "commands.rs",
+        literal: "{} is not installed: {error}",
+        text: Text::Message("{tool} is not installed: {error}", &[("tool", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "commands.rs",
+        literal: "{} is not a regular executable file.",
+        text: Text::Message("{tool} is not a regular executable file.", &[("tool", Arg::Param(0))]),
+    },
+    Entry {
+        file: "commands.rs",
+        literal: "{} reported {version_line:?}; Lattice requires {name} {MANAGED_UV_VERSION}.",
+        text: Text::Message("{tool} reported {found}; Lattice requires {name} {version}.", &[("tool", Arg::Param(0)), ("found", Arg::Param(1)), ("name", Arg::Param(2)), ("version", Arg::Param(3))]),
+    },
+    Entry {
+        file: "commands.rs",
+        literal: "{} could not run: {error}",
+        text: Text::Message("{tool} could not run: {error}", &[("tool", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "commands.rs",
+        literal: "{} exited with {}: {}",
+        text: Text::Message("{tool} exited with {status}: {error}", &[("tool", Arg::Param(0)), ("status", Arg::Param(1)), ("error", Arg::Param(2))]),
+    },
+    Entry {
+        file: "ipc.rs",
+        literal: "{label} stopped unexpectedly: {error}",
+        text: Text::Message("{label} stopped unexpectedly: {error}", &[("label", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
+        file: "ipc/papers.rs",
+        literal: "Paper import state is unavailable.",
+        text: Text::Message("Paper import state is unavailable.", &[]),
+    },
+    Entry {
+        file: "ipc/papers.rs",
+        literal: "PDF check state is unavailable.",
+        text: Text::Message("PDF check state is unavailable.", &[]),
     },
     Entry {
         file: "citation_audit/apply.rs",

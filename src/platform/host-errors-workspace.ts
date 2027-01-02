@@ -29,11 +29,14 @@ function osErrorText(code: string): string | null {
   }
 }
 
-/** Entries for text the Rust standard library writes, not Lattice; the catalog test checks them by example instead of by source file. */
+/** Entries for text the Rust standard library or a dependency writes, not Lattice; the catalog test checks them by example instead of by source file. */
 export const STD_ERRORS_FILE = "(std::io)";
 
 export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
   [STD_ERRORS_FILE, "{} (os error {})", ([message, code]) => osErrorText(code) ?? `${message} (os error ${code})`],
+  // A download that never arrived, as reqwest words it.
+  [STD_ERRORS_FILE, "error sending request for url ({url})", ([url]) => t`error sending request for url (${url})`],
+  [STD_ERRORS_FILE, "HTTP status {kind} error ({status}) for url ({url})", ([kind, status, url]) => t`HTTP status ${kind} error (${status}) for url (${url})`],
   // The shapes every module wraps an I/O error in; the path stays as written.
   ["project/index_sources.rs", "Could not read {}: {message}", ([path, error]) => t`Could not read ${path}: ${error}`],
   ["overleaf/files.rs", "Could not write {rel}: {error}", ([path, error]) => t`Could not write ${path}: ${error}`],

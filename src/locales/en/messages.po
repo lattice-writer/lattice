@@ -30,6 +30,10 @@ msgstr " Startup log: {excerpt}"
 msgid "."
 msgstr "."
 
+#: src/platform/host-errors-papers.ts
+msgid "''{query}'' is not a DOI."
+msgstr "''{query}'' is not a DOI."
+
 #. placeholder {0}: target.folder
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "“{0}” already has files and isn’t linked to Overleaf\n"
@@ -837,6 +841,10 @@ msgstr "{kind}: {detail}"
 msgid "{label} at {place}. Click to jump there"
 msgstr "{label} at {place}. Click to jump there"
 
+#: src/platform/host-errors-papers.ts
+msgid "{label} stopped unexpectedly: {error}"
+msgstr "{label} stopped unexpectedly: {error}"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "{label}. {actionLabel}"
 msgstr "{label}. {actionLabel}"
@@ -1281,10 +1289,30 @@ msgid "{tool} could not convert the figure. {tail}"
 msgstr "{tool} could not convert the figure. {tail}"
 
 #: src/platform/host-errors-papers.ts
+msgid "{tool} could not run: {error}"
+msgstr "{tool} could not run: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} exited with {status}: {error}"
+msgstr "{tool} exited with {status}: {error}"
+
+#: src/platform/host-errors-papers.ts
 msgid "{tool} failed.\n"
 "{output}{errors}"
 msgstr "{tool} failed.\n"
 "{output}{errors}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} is not a regular executable file."
+msgstr "{tool} is not a regular executable file."
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} is not installed: {error}"
+msgstr "{tool} is not installed: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} reported {found}; Lattice requires {name} {version}."
+msgstr "{tool} reported {found}; Lattice requires {name} {version}."
 
 #: src/platform/host-errors-project.ts
 msgid "{tool} took too long to convert the figure."
@@ -2430,6 +2458,18 @@ msgstr "Allow shell escape"
 msgid "Alpha"
 msgstr "Alpha"
 
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv did not supply a matching citation."
+msgstr "alphaXiv did not supply a matching citation."
+
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv overview request failed: {error}"
+msgstr "alphaXiv overview request failed: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv overview returned HTTP {status}."
+msgstr "alphaXiv overview returned HTTP {status}."
+
 #: src/papers/add-papers-sheet.tsx
 #: src/project/paper-library.tsx
 msgid "Already in Papers"
@@ -2797,6 +2837,46 @@ msgstr "arXiv id"
 msgid "arXiv identifier"
 msgstr "arXiv identifier"
 
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned a PDF instead of TeX source"
+msgstr "arXiv returned a PDF instead of TeX source"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned an invalid publication date."
+msgstr "arXiv returned an invalid publication date."
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned an unrecognized source archive"
+msgstr "arXiv returned an unrecognized source archive"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned HTTP {status} for the source archive."
+msgstr "arXiv returned HTTP {status} for the source archive."
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned metadata for a different paper."
+msgstr "arXiv returned metadata for a different paper."
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned missing or ambiguous {name}; no citation was added."
+msgstr "arXiv returned missing or ambiguous {name}; no citation was added."
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned no authors."
+msgstr "arXiv returned no authors."
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv title lookup returned HTTP {status}."
+msgstr "arXiv title lookup returned HTTP {status}."
+
+#: src/platform/host-errors-papers.ts
+msgid "arxiv2md did not produce paper.md"
+msgstr "arxiv2md did not produce paper.md"
+
+#: src/platform/host-errors-papers.ts
+msgid "arxiv2md produced an empty document from a failed ar5iv rendering."
+msgstr "arxiv2md produced an empty document from a failed ar5iv rendering."
+
 #: src/build/compile-explain.ts
 msgid "arydshln and colortbl clash at this table’s end"
 msgstr "arydshln and colortbl clash at this table’s end"
@@ -3090,6 +3170,10 @@ msgid "Beth"
 msgstr "Beth"
 
 #: src/platform/host-errors-papers.ts
+msgid "bibcite could not resolve that query."
+msgstr "bibcite could not resolve that query."
+
+#: src/platform/host-errors-papers.ts
 msgid "bibcite did not return a citation key."
 msgstr "bibcite did not return a citation key."
 
@@ -3097,9 +3181,33 @@ msgstr "bibcite did not return a citation key."
 msgid "bibcite did not return a citation."
 msgstr "bibcite did not return a citation."
 
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return BibTeX for that query."
+msgstr "bibcite did not return BibTeX for that query."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite reported a key absent from its bibliography."
+msgstr "bibcite reported a key absent from its bibliography."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned an incomplete ambiguity report."
+msgstr "bibcite returned an incomplete ambiguity report."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned an invalid JSON report: {error}"
+msgstr "bibcite returned an invalid JSON report: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned invalid JSON."
+msgstr "bibcite returned invalid JSON."
+
 #: src/papers/audit-messages.ts
 msgid "bibcite returned invalid upgrade JSON."
 msgstr "bibcite returned invalid upgrade JSON."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned no candidate previews."
+msgstr "bibcite returned no candidate previews."
 
 #: src/platform/host-errors-papers.ts
 msgid "bibcite timed out after {elapsed}"
@@ -3343,6 +3451,10 @@ msgstr "Browser dialogs are only available to a browser workspace."
 #: src/telemetry/app-log-store.ts
 msgid "Browser storage is full or unavailable. New entries still reach the log file on disk, but this list may be lost on restart."
 msgstr "Browser storage is full or unavailable. New entries still reach the log file on disk, but this list may be lost on restart."
+
+#: src/platform/host-errors-papers.ts
+msgid "Browser-rendered extraction failed: {error}"
+msgstr "Browser-rendered extraction failed: {error}"
 
 #: src/app/palette-sections.ts
 #: src/app/slow-build-notice.ts
@@ -5270,13 +5382,33 @@ msgstr "Could not copy the source link"
 msgid "Could not create {file}: {error}"
 msgstr "Could not create {file}: {error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not create alphaXiv client: {error}"
+msgstr "Could not create alphaXiv client: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create arXiv client: {error}"
+msgstr "Could not create arXiv client: {error}"
+
 #: src/platform/host-errors-setup.ts
 msgid "Could not create the endpoint settings folder: {error}"
 msgstr "Could not create the endpoint settings folder: {error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the Firecrawl client: {error}"
+msgstr "Could not create the Firecrawl client: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the PDF download client: {error}"
+msgstr "Could not create the PDF download client: {error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not create the report folder: {error}"
 msgstr "Could not create the report folder: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the source download client: {error}"
+msgstr "Could not create the source download client: {error}"
 
 #: src/platform/host-errors-themes.ts
 msgid "Could not create the themes folder: {error}"
@@ -5448,6 +5580,10 @@ msgstr "Could not proofread"
 msgid "Could not put back {error}"
 msgstr "Could not put back {error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not reach GitHub: {error}"
+msgstr "Could not reach GitHub: {error}"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
 msgstr "Could not reach Overleaf ({error})."
@@ -5481,6 +5617,10 @@ msgstr "Could not read {path}"
 #: src/platform/host-errors-workspace.ts
 msgid "Could not read {path}: {error}"
 msgstr "Could not read {path}: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not read alphaXiv overview: {error}"
+msgstr "Could not read alphaXiv overview: {error}"
 
 #: src/platform/host-errors-papers.ts
 msgid "Could not read the arXiv title lookup: {error}"
@@ -5870,6 +6010,10 @@ msgstr "Crossref lookup stopped"
 #: src/project/citation-health.ts
 msgid "Crossref reports update type: {updateType}"
 msgstr "Crossref reports update type: {updateType}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Crossref's reference search failed: {error}"
+msgstr "Crossref's reference search failed: {error}"
 
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "CSV (comma)"
@@ -7071,6 +7215,10 @@ msgstr "ERROR"
 msgid "Error details copied"
 msgstr "Error details copied"
 
+#: src/platform/host-errors-workspace.ts
+msgid "error sending request for url ({url})"
+msgstr "error sending request for url ({url})"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Estimator / unit vector mark"
 msgstr "Estimator / unit vector mark"
@@ -7543,6 +7691,26 @@ msgstr "Firecrawl"
 msgid "Firecrawl could not scrape the page: {reason}"
 msgstr "Firecrawl could not scrape the page: {reason}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl is rate-limiting the active key. Wait a moment and retry."
+msgstr "Firecrawl is rate-limiting the active key. Wait a moment and retry."
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl rejected the API key. Check it in Settings → Literature services."
+msgstr "Firecrawl rejected the API key. Check it in Settings → Literature services."
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl reported success with no content."
+msgstr "Firecrawl reported success with no content."
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl request failed: {error}"
+msgstr "Firecrawl request failed: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl returned an unreadable response: {error}"
+msgstr "Firecrawl returned an unreadable response: {error}"
+
 #: src/project/paper-list-toolbar.tsx
 msgid "First author"
 msgstr "First author"
@@ -7993,6 +8161,18 @@ msgid "GitHub answered HTTP {status} for {url}."
 msgstr "GitHub answered HTTP {status} for {url}."
 
 #: src/platform/host-errors-papers.ts
+msgid "GitHub could not find this file, or it is in a private repository. Check the link; private repositories are not supported."
+msgstr "GitHub could not find this file, or it is in a private repository. Check the link; private repositories are not supported."
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub has no such repository (or it is private). Check the URL."
+msgstr "GitHub has no such repository (or it is private). Check the URL."
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub refused the download (its limit for unauthenticated requests is spent). Retry later."
+msgstr "GitHub refused the download (its limit for unauthenticated requests is spent). Retry later."
+
+#: src/platform/host-errors-papers.ts
 msgid "GitHub refused the request (its hourly limit for unauthenticated lookups is spent). Retry later, or cite the repository with its BibTeX."
 msgstr "GitHub refused the request (its hourly limit for unauthenticated lookups is spent). Retry later, or cite the repository with its BibTeX."
 
@@ -8000,6 +8180,10 @@ msgstr "GitHub refused the request (its hourly limit for unauthenticated lookups
 #: src/telemetry/linux-release-notice.ts
 msgid "GitHub Releases"
 msgstr "GitHub Releases"
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub returned invalid JSON: {error}"
+msgstr "GitHub returned invalid JSON: {error}"
 
 #: src/platform/host-errors-setup.ts
 msgid "Give between 1 and {count} models."
@@ -8440,6 +8624,10 @@ msgstr "HTML zoom controls"
 #: src/canvas/html-preview.tsx
 msgid "HTML zoom percentage"
 msgstr "HTML zoom percentage"
+
+#: src/platform/host-errors-workspace.ts
+msgid "HTTP status {kind} error ({status}) for url ({url})"
+msgstr "HTTP status {kind} error ({status}) for url ({url})"
 
 #: src/components/ui/color-picker.tsx
 msgid "Hue"
@@ -9170,6 +9358,10 @@ msgstr "Invalid or repeated title bar button id `{id}`."
 #: src/platform/host-errors-overleaf.ts
 msgid "Invalid Overleaf host: {error}"
 msgstr "Invalid Overleaf host: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Invalid paper asset manifest: {error}"
+msgstr "Invalid paper asset manifest: {error}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Invalid PDF source position."
@@ -9905,6 +10097,10 @@ msgid "Lattice's managed {tool} failed user-level verification.\n"
 "{error}"
 msgstr "Lattice's managed {tool} failed user-level verification.\n"
 "{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Lattice's paper tools are not installed."
+msgstr "Lattice's paper tools are not installed."
 
 #: src/platform/host-errors-papers.ts
 msgid "Lattice's required `uv` tool is not available yet. Open Settings → TeX doctor → Install required tools, then try again."
@@ -11335,6 +11531,10 @@ msgstr "No changes since the last version."
 #: src/canvas/proofread-card.tsx
 msgid "No changes suggested"
 msgstr "No changes suggested"
+
+#: src/platform/host-errors-papers.ts
+msgid "No citation was added."
+msgstr "No citation was added."
 
 #: src/platform/host-errors-papers.ts
 msgid "No citation was returned."
@@ -13224,6 +13424,10 @@ msgstr "Paper import cancelled before making changes."
 msgid "Paper import cancelled."
 msgstr "Paper import cancelled."
 
+#: src/platform/host-errors-papers.ts
+msgid "Paper import state is unavailable."
+msgstr "Paper import state is unavailable."
+
 #: src/app/open-document-intents.ts
 msgid "Paper switch"
 msgstr "Paper switch"
@@ -13365,6 +13569,10 @@ msgstr "Pause syncing"
 #: src/trellis/trellis-titles.ts
 msgid "PDF"
 msgstr "PDF"
+
+#: src/platform/host-errors-papers.ts
+msgid "PDF check state is unavailable."
+msgstr "PDF check state is unavailable."
 
 #: src/platform/host-errors-papers.ts
 msgid "PDF conversion failed: {error}"
@@ -16010,6 +16218,10 @@ msgstr "Section sign"
 msgid "Sections and labels"
 msgstr "Sections and labels"
 
+#: src/platform/host-errors-papers.ts
+msgid "secure credential store unavailable"
+msgstr "secure credential store unavailable"
+
 #: src/project/arxiv-export.ts
 msgid "See the log for why"
 msgstr "See the log for why"
@@ -17600,6 +17812,10 @@ msgstr "The {what} download was interrupted: {error}"
 msgid "the acknowledgement did not arrive in time"
 msgstr "the acknowledgement did not arrive in time"
 
+#: src/platform/host-errors-papers.ts
+msgid "The active Firecrawl key has insufficient credits. Check its quota or change the key in Settings → Literature services."
+msgstr "The active Firecrawl key has insufficient credits. Check its quota or change the key in Settings → Literature services."
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "The address before /chat/completions, often ending in /v1."
 msgstr "The address before /chat/completions, often ending in /v1."
@@ -17770,6 +17986,10 @@ msgid "The argument of {command} runs to the end of the file. Add the {BRACE_CLO
 msgstr "The argument of {command} runs to the end of the file. Add the {BRACE_CLOSE} it is missing."
 
 #: src/platform/host-errors-papers.ts
+msgid "The arXiv source fallback also failed: {source_error}"
+msgstr "The arXiv source fallback also failed: {source_error}"
+
+#: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "The bibliography already contains duplicate citation keys. Resolve them before importing."
 
@@ -17926,6 +18146,14 @@ msgstr "The converted board could not be written: {error}"
 #: src/platform/host-errors-project.ts
 msgid "The converted figure could not be read."
 msgstr "The converted figure could not be read."
+
+#: src/platform/host-errors-papers.ts
+msgid "the converter did not produce document.md"
+msgstr "the converter did not produce document.md"
+
+#: src/platform/host-errors-papers.ts
+msgid "the converter produced a document with no body"
+msgstr "the converter produced a document with no body"
 
 #: src/platform/host-errors-workspace.ts
 msgid "The copy is not UTF-8 text."
@@ -18199,6 +18427,10 @@ msgstr "The full PDF is rebuilding in the background. Page breaks, references an
 msgid "The git token is empty."
 msgstr "The git token is empty."
 
+#: src/platform/host-errors-papers.ts
+msgid "The GitHub file exceeds the 1 MB citation limit."
+msgstr "The GitHub file exceeds the 1 MB citation limit."
+
 #: src/papers/audit-messages.ts
 msgid "The inline reference agrees with the verified record."
 msgstr "The inline reference agrees with the verified record."
@@ -18388,8 +18620,16 @@ msgid "The page has no readable citation metadata; it may require JavaScript."
 msgstr "The page has no readable citation metadata; it may require JavaScript."
 
 #: src/platform/host-errors-papers.ts
+msgid "The page has no title."
+msgstr "The page has no title."
+
+#: src/platform/host-errors-papers.ts
 msgid "The page yielded almost no content (it may require sign-in or block scraping)."
 msgstr "The page yielded almost no content (it may require sign-in or block scraping)."
+
+#: src/platform/host-errors-papers.ts
+msgid "The page's citation is not a BibTeX entry."
+msgstr "The page's citation is not a BibTeX entry."
 
 #: src/platform/host-errors-plugins.ts
 msgid "The panel `{id}`'s entry must be an .html file."
@@ -18418,6 +18658,10 @@ msgstr "The paragraph you typed is shown. Page breaks and what follows it catch 
 #: src/canvas/annotation-review.tsx
 msgid "The passage changed after the agent read it. Try again to have it read the passage as it is now."
 msgstr "The passage changed after the agent read it. Try again to have it read the passage as it is now."
+
+#: src/platform/host-errors-papers.ts
+msgid "The PDF fallback also failed: {pdf_error}"
+msgstr "The PDF fallback also failed: {pdf_error}"
 
 #: src/platform/host-errors-papers.ts
 msgid "The PDF has almost no text layer; a scanned paper needs OCR, which is not available."
@@ -18804,8 +19048,20 @@ msgid "The source changed since the PDF was built. Build again, then annotate."
 msgstr "The source changed since the PDF was built. Build again, then annotate."
 
 #: src/platform/host-errors-papers.ts
+msgid "The source denied access (HTTP {status}). It may require sign-in or block automated access."
+msgstr "The source denied access (HTTP {status}). It may require sign-in or block automated access."
+
+#: src/platform/host-errors-papers.ts
 msgid "The source gzip is unreadable: {error}"
 msgstr "The source gzip is unreadable: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "The source link is missing or no longer available (HTTP {status}). Check the citation's DOI or replace its URL; retrying the same link may not help."
+msgstr "The source link is missing or no longer available (HTTP {status}). Check the citation's DOI or replace its URL; retrying the same link may not help."
+
+#: src/platform/host-errors-papers.ts
+msgid "The source returned HTTP {status} after browser rendering. Try again later or use another source URL."
+msgstr "The source returned HTTP {status} after browser rendering. Try again later or use another source URL."
 
 #: src/project/arxiv-export.ts
 msgid "The source spells file names in another case"
@@ -20770,6 +21026,10 @@ msgstr "Warning"
 #: src/project/paper-row.tsx
 msgid "Web page"
 msgstr "Web page"
+
+#: src/platform/host-errors-papers.ts
+msgid "Webpage import needs a Firecrawl API key. Add one in Settings → Literature services (this build has no shared key)."
+msgstr "Webpage import needs a Firecrawl API key. Add one in Settings → Literature services (this build has no shared key)."
 
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts

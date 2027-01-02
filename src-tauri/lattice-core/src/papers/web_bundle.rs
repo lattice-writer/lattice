@@ -171,7 +171,8 @@ pub(super) fn capture(
             Ok(_) => ("Lattice found no article text on this page.".to_string(), false),
             Err(direct) => (direct.message.clone(), direct.offline),
         };
-        let message = format!("{first}\nBrowser-rendered extraction failed: {error}");
+        let rendering = format!("Browser-rendered extraction failed: {error}");
+        let message = format!("{first}\n{rendering}");
         DownloadError { message, offline }
     })?;
     let title = title.or_else(|| named(rendered.title.clone()));

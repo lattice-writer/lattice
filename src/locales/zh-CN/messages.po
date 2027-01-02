@@ -30,6 +30,10 @@ msgstr "启动日志：{excerpt}"
 msgid "."
 msgstr "。"
 
+#: src/platform/host-errors-papers.ts
+msgid "''{query}'' is not a DOI."
+msgstr "“{query}”不是 DOI。请检查后再试。"
+
 #. placeholder {0}: target.folder
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "“{0}” already has files and isn’t linked to Overleaf\n"
@@ -837,6 +841,11 @@ msgstr "{kind}：{detail}"
 msgid "{label} at {place}. Click to jump there"
 msgstr "{label} 在 {place}，点击跳转"
 
+#: src/platform/host-errors-papers.ts
+msgid "{label} stopped unexpectedly: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：{label} stopped unexpectedly: {error}"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "{label}. {actionLabel}"
 msgstr "{label}。{actionLabel}"
@@ -1281,10 +1290,33 @@ msgid "{tool} could not convert the figure. {tail}"
 msgstr "{tool} 无法转换此图。{tail}"
 
 #: src/platform/host-errors-papers.ts
+msgid "{tool} could not run: {error}"
+msgstr "{tool} 运行不了。请打开 设置 → TeX 检查 → 安装所需工具。\n"
+"原因：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} exited with {status}: {error}"
+msgstr "{tool} 异常退出（{status}）。请打开 设置 → TeX 检查 → 安装所需工具。\n"
+"原因：{error}"
+
+#: src/platform/host-errors-papers.ts
 msgid "{tool} failed.\n"
 "{output}{errors}"
 msgstr "{tool} 运行失败。请稍后重试；下面是它输出的原始信息。\n"
 "{output}{errors}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} is not a regular executable file."
+msgstr "{tool} 不是可执行文件。请打开 设置 → TeX 检查 → 安装所需工具。"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} is not installed: {error}"
+msgstr "{tool} 没有安装。请打开 设置 → TeX 检查 → 安装所需工具。\n"
+"原因：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} reported {found}; Lattice requires {name} {version}."
+msgstr "{tool} 的版本是 {found}，Lattice 需要 {name} {version}。请打开 设置 → TeX 检查 → 安装所需工具。"
 
 #: src/platform/host-errors-project.ts
 msgid "{tool} took too long to convert the figure."
@@ -2430,6 +2462,18 @@ msgstr "允许 shell escape"
 msgid "Alpha"
 msgstr "阿尔法"
 
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv did not supply a matching citation."
+msgstr "alphaXiv 没有给出对得上的引用。请改贴 arXiv 链接或官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv overview request failed: {error}"
+msgstr "没能从 alphaXiv 取到概览，请检查网络后再试：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "alphaXiv overview returned HTTP {status}."
+msgstr "取概览时 alphaXiv 返回了 HTTP {status}。请过一会儿再试。"
+
 #: src/papers/add-papers-sheet.tsx
 #: src/project/paper-library.tsx
 msgid "Already in Papers"
@@ -2797,6 +2841,48 @@ msgstr "arXiv 编号"
 msgid "arXiv identifier"
 msgstr "arXiv 编号"
 
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned a PDF instead of TeX source"
+msgstr "arXiv 只提供 PDF，没有 TeX 源码"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned an invalid publication date."
+msgstr "arXiv 返回的发表日期无效。请过一会儿再试，或改贴官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned an unrecognized source archive"
+msgstr "arXiv 给的源码包格式认不出来"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned HTTP {status} for the source archive."
+msgstr "下载源码时 arXiv 返回了 HTTP {status}。请过一会儿再试。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned metadata for a different paper."
+msgstr "arXiv 返回的是另一篇论文的信息。请检查编号后再试。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned missing or ambiguous {name}; no citation was added."
+msgstr "arXiv 页面上的 {name} 缺失或有歧义，没有添加引用。请过一会儿再试，或改贴官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv returned no authors."
+msgstr "arXiv 没有返回作者。请过一会儿再试，或改贴官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arXiv title lookup returned HTTP {status}."
+msgstr "按标题查 arXiv 时返回了 HTTP {status}。请过一会儿再试。"
+
+#: src/platform/host-errors-papers.ts
+msgid "arxiv2md did not produce paper.md"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：arxiv2md did not produce paper.md"
+
+#: src/platform/host-errors-papers.ts
+msgid "arxiv2md produced an empty document from a failed ar5iv rendering."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：arxiv2md produced an empty document from a failed ar5iv rendering."
+
 #: src/build/compile-explain.ts
 msgid "arydshln and colortbl clash at this table’s end"
 msgstr "arydshln 与 colortbl 在此表格结尾处冲突"
@@ -3090,6 +3176,10 @@ msgid "Beth"
 msgstr "贝特"
 
 #: src/platform/host-errors-papers.ts
+msgid "bibcite could not resolve that query."
+msgstr "bibcite 查不到对应的引用。请给完整标题、DOI 或 arXiv 链接，或手动填写。"
+
+#: src/platform/host-errors-papers.ts
 msgid "bibcite did not return a citation key."
 msgstr "bibcite 没有返回引用名。请重试，或改用 DOI、arXiv 链接。"
 
@@ -3097,9 +3187,39 @@ msgstr "bibcite 没有返回引用名。请重试，或改用 DOI、arXiv 链接
 msgid "bibcite did not return a citation."
 msgstr "bibcite 没有返回引用条目。请重试，或改用 DOI、arXiv 链接。"
 
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return BibTeX for that query."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite did not return BibTeX for that query."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite reported a key absent from its bibliography."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite reported a key absent from its bibliography."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned an incomplete ambiguity report."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite returned an incomplete ambiguity report."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned an invalid JSON report: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite returned an invalid JSON report: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned invalid JSON."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite returned invalid JSON."
+
 #: src/papers/audit-messages.ts
 msgid "bibcite returned invalid upgrade JSON."
 msgstr "bibcite 返回的升级 JSON 无效。"
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite returned no candidate previews."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：bibcite returned no candidate previews."
 
 #: src/platform/host-errors-papers.ts
 msgid "bibcite timed out after {elapsed}"
@@ -3343,6 +3463,10 @@ msgstr "浏览器对话框只能在浏览器工作区中使用"
 #: src/telemetry/app-log-store.ts
 msgid "Browser storage is full or unavailable. New entries still reach the log file on disk, but this list may be lost on restart."
 msgstr "日志列表存不下了，新日志仍会写入文件，但重启后列表可能清空"
+
+#: src/platform/host-errors-papers.ts
+msgid "Browser-rendered extraction failed: {error}"
+msgstr "用浏览器渲染网页也没能提取到正文：{error}"
 
 #: src/app/palette-sections.ts
 #: src/app/slow-build-notice.ts
@@ -5270,13 +5394,38 @@ msgstr "没能复制出处链接"
 msgid "Could not create {file}: {error}"
 msgstr "无法创建 {file}：{error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not create alphaXiv client: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not create alphaXiv client: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create arXiv client: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not create arXiv client: {error}"
+
 #: src/platform/host-errors-setup.ts
 msgid "Could not create the endpoint settings folder: {error}"
 msgstr "无法创建接口设置文件夹：{error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the Firecrawl client: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not create the Firecrawl client: {error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the PDF download client: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not create the PDF download client: {error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not create the report folder: {error}"
 msgstr "无法创建报告文件夹：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not create the source download client: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not create the source download client: {error}"
 
 #: src/platform/host-errors-themes.ts
 msgid "Could not create the themes folder: {error}"
@@ -5448,6 +5597,10 @@ msgstr "校对失败"
 msgid "Could not put back {error}"
 msgstr "无法放回 {error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Could not reach GitHub: {error}"
+msgstr "连不上 GitHub，请检查网络后再试：{error}"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
 msgstr "无法连接 Overleaf（{error}）"
@@ -5481,6 +5634,11 @@ msgstr "读不到 {path}"
 #: src/platform/host-errors-workspace.ts
 msgid "Could not read {path}: {error}"
 msgstr "无法读取 {path}：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Could not read alphaXiv overview: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Could not read alphaXiv overview: {error}"
 
 #: src/platform/host-errors-papers.ts
 msgid "Could not read the arXiv title lookup: {error}"
@@ -5870,6 +6028,10 @@ msgstr "Crossref 查询已停止"
 #: src/project/citation-health.ts
 msgid "Crossref reports update type: {updateType}"
 msgstr "Crossref 报告的更新类型：{updateType}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Crossref's reference search failed: {error}"
+msgstr "Crossref 的参考文献搜索失败：{error}"
 
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "CSV (comma)"
@@ -7071,6 +7233,10 @@ msgstr "错误"
 msgid "Error details copied"
 msgstr "已复制"
 
+#: src/platform/host-errors-workspace.ts
+msgid "error sending request for url ({url})"
+msgstr "网络请求没发出去，请检查网络后再试（{url}）"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Estimator / unit vector mark"
 msgstr "估计量 / 单位向量记号"
@@ -7543,6 +7709,28 @@ msgstr "Firecrawl"
 msgid "Firecrawl could not scrape the page: {reason}"
 msgstr "Firecrawl 无法抓取该网页：{reason}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl is rate-limiting the active key. Wait a moment and retry."
+msgstr "Firecrawl 正在限制当前密钥的请求频率。请稍等再试。"
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl rejected the API key. Check it in Settings → Literature services."
+msgstr "Firecrawl 不接受这个 API 密钥。请到 设置 → 文献来源 检查。"
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl reported success with no content."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Firecrawl reported success with no content."
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl request failed: {error}"
+msgstr "连不上网页抓取服务 Firecrawl，请检查网络后再试：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Firecrawl returned an unreadable response: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Firecrawl returned an unreadable response: {error}"
+
 #: src/project/paper-list-toolbar.tsx
 msgid "First author"
 msgstr "第一作者"
@@ -7993,6 +8181,18 @@ msgid "GitHub answered HTTP {status} for {url}."
 msgstr "GitHub 对 {url} 返回了 HTTP {status}。"
 
 #: src/platform/host-errors-papers.ts
+msgid "GitHub could not find this file, or it is in a private repository. Check the link; private repositories are not supported."
+msgstr "GitHub 找不到这个文件，或者它在私有仓库里。请检查链接；不支持私有仓库。"
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub has no such repository (or it is private). Check the URL."
+msgstr "GitHub 上没有这个仓库（或者它是私有的）。请检查链接。"
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub refused the download (its limit for unauthenticated requests is spent). Retry later."
+msgstr "GitHub 拒绝了下载（未登录请求的额度用完了）。请过一会儿再试。"
+
+#: src/platform/host-errors-papers.ts
 msgid "GitHub refused the request (its hourly limit for unauthenticated lookups is spent). Retry later, or cite the repository with its BibTeX."
 msgstr "GitHub 拒绝了请求（未登录查询的每小时额度已用完）。请稍后再试，或用该仓库的 BibTeX 引用它。"
 
@@ -8000,6 +8200,11 @@ msgstr "GitHub 拒绝了请求（未登录查询的每小时额度已用完）�
 #: src/telemetry/linux-release-notice.ts
 msgid "GitHub Releases"
 msgstr "GitHub 发布页"
+
+#: src/platform/host-errors-papers.ts
+msgid "GitHub returned invalid JSON: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：GitHub returned invalid JSON: {error}"
 
 #: src/platform/host-errors-setup.ts
 msgid "Give between 1 and {count} models."
@@ -8440,6 +8645,10 @@ msgstr "HTML 缩放控件"
 #: src/canvas/html-preview.tsx
 msgid "HTML zoom percentage"
 msgstr "HTML 缩放百分比"
+
+#: src/platform/host-errors-workspace.ts
+msgid "HTTP status {kind} error ({status}) for url ({url})"
+msgstr "网站返回了错误 {status}，请过一会儿再试（{url}）"
 
 #: src/components/ui/color-picker.tsx
 msgid "Hue"
@@ -9170,6 +9379,11 @@ msgstr "标题栏按钮 ID `{id}` 无效或重复。"
 #: src/platform/host-errors-overleaf.ts
 msgid "Invalid Overleaf host: {error}"
 msgstr "Overleaf 地址无效：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Invalid paper asset manifest: {error}"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Invalid paper asset manifest: {error}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Invalid PDF source position."
@@ -9905,6 +10119,10 @@ msgid "Lattice's managed {tool} failed user-level verification.\n"
 "{error}"
 msgstr "Lattice 管理的 {tool} 未通过用户级验证。\n"
 "{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Lattice's paper tools are not installed."
+msgstr "Lattice 的论文工具还没装好。请打开 设置 → TeX 检查 → 安装所需工具，然后再试。"
 
 #: src/platform/host-errors-papers.ts
 msgid "Lattice's required `uv` tool is not available yet. Open Settings → TeX doctor → Install required tools, then try again."
@@ -11335,6 +11553,11 @@ msgstr "上次保存后没有改动"
 #: src/canvas/proofread-card.tsx
 msgid "No changes suggested"
 msgstr "无需修改"
+
+#: src/platform/host-errors-papers.ts
+msgid "No citation was added."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：No citation was added."
 
 #: src/platform/host-errors-papers.ts
 msgid "No citation was returned."
@@ -13224,6 +13447,11 @@ msgstr "已取消导入，没有改动"
 msgid "Paper import cancelled."
 msgstr "已取消导入论文"
 
+#: src/platform/host-errors-papers.ts
+msgid "Paper import state is unavailable."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：Paper import state is unavailable."
+
 #: src/app/open-document-intents.ts
 msgid "Paper switch"
 msgstr "切换论文"
@@ -13365,6 +13593,11 @@ msgstr "暂停同步"
 #: src/trellis/trellis-titles.ts
 msgid "PDF"
 msgstr "PDF"
+
+#: src/platform/host-errors-papers.ts
+msgid "PDF check state is unavailable."
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：PDF check state is unavailable."
 
 #: src/platform/host-errors-papers.ts
 msgid "PDF conversion failed: {error}"
@@ -16010,6 +16243,10 @@ msgstr "节标记"
 msgid "Sections and labels"
 msgstr "章节与标签"
 
+#: src/platform/host-errors-papers.ts
+msgid "secure credential store unavailable"
+msgstr "用不了系统钥匙串。请确认钥匙串已解锁，然后再试。"
+
 #: src/project/arxiv-export.ts
 msgid "See the log for why"
 msgstr "原因见日志"
@@ -17600,6 +17837,10 @@ msgstr "{what} 下载中断：{error}"
 msgid "the acknowledgement did not arrive in time"
 msgstr "确认超时"
 
+#: src/platform/host-errors-papers.ts
+msgid "The active Firecrawl key has insufficient credits. Check its quota or change the key in Settings → Literature services."
+msgstr "当前的 Firecrawl 密钥额度不够了。请查看它的额度，或到 设置 → 文献来源 换一个。"
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "The address before /chat/completions, often ending in /v1."
 msgstr "/chat/completions 之前的部分，通常以 /v1 结尾。"
@@ -17770,6 +18011,10 @@ msgid "The argument of {command} runs to the end of the file. Add the {BRACE_CLO
 msgstr "{command} 的参数一直延续到文件末尾。补上缺少的 {BRACE_CLOSE}。"
 
 #: src/platform/host-errors-papers.ts
+msgid "The arXiv source fallback also failed: {source_error}"
+msgstr "改用 arXiv 源码也没成功：{source_error}"
+
+#: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "参考文献中已有重复的引用名，请先处理再导入"
 
@@ -17926,6 +18171,16 @@ msgstr "无法写入转换后的画板：{error}"
 #: src/platform/host-errors-project.ts
 msgid "The converted figure could not be read."
 msgstr "无法读取转换后的图。"
+
+#: src/platform/host-errors-papers.ts
+msgid "the converter did not produce document.md"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：the converter did not produce document.md"
+
+#: src/platform/host-errors-papers.ts
+msgid "the converter produced a document with no body"
+msgstr "Lattice 内部出错，这一步没做成。请再试一次；还是不行，就复制这条消息反馈给我们。\n"
+"原文：the converter produced a document with no body"
 
 #: src/platform/host-errors-workspace.ts
 msgid "The copy is not UTF-8 text."
@@ -18199,6 +18454,10 @@ msgstr "完整 PDF 正在后台重新编译。完成后，分页、引用和跳�
 msgid "The git token is empty."
 msgstr "Git 令牌是空的。"
 
+#: src/platform/host-errors-papers.ts
+msgid "The GitHub file exceeds the 1 MB citation limit."
+msgstr "GitHub 上的引用文件超过 1 MB，读不了。请改贴它的 BibTeX。"
+
 #: src/papers/audit-messages.ts
 msgid "The inline reference agrees with the verified record."
 msgstr "这条正文内文献与核实记录一致。"
@@ -18388,8 +18647,16 @@ msgid "The page has no readable citation metadata; it may require JavaScript."
 msgstr "网页中没有可读取的引用信息，可能需要 JavaScript 才能显示"
 
 #: src/platform/host-errors-papers.ts
+msgid "The page has no title."
+msgstr "这个网页没有标题，认不出是哪篇作品。请改贴它的 DOI、arXiv 链接或官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
 msgid "The page yielded almost no content (it may require sign-in or block scraping)."
 msgstr "该网页几乎没有抓取到内容（可能需要登录，或禁止抓取）"
+
+#: src/platform/host-errors-papers.ts
+msgid "The page's citation is not a BibTeX entry."
+msgstr "网页给出的引用不是 BibTeX 条目。请改贴它的 DOI 或官方 BibTeX。"
 
 #: src/platform/host-errors-plugins.ts
 msgid "The panel `{id}`'s entry must be an .html file."
@@ -18418,6 +18685,10 @@ msgstr "已显示你输入的段落。分页和其后的内容稍后跟上。"
 #: src/canvas/annotation-review.tsx
 msgid "The passage changed after the agent read it. Try again to have it read the passage as it is now."
 msgstr "AI 助手读过之后这一段又改了。请重试，让它按现在的内容修改。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The PDF fallback also failed: {pdf_error}"
+msgstr "改用 PDF 也没成功：{pdf_error}"
 
 #: src/platform/host-errors-papers.ts
 msgid "The PDF has almost no text layer; a scanned paper needs OCR, which is not available."
@@ -18804,8 +19075,20 @@ msgid "The source changed since the PDF was built. Build again, then annotate."
 msgstr "PDF 编译之后源码有改动。请重新编译后再批注。"
 
 #: src/platform/host-errors-papers.ts
+msgid "The source denied access (HTTP {status}). It may require sign-in or block automated access."
+msgstr "来源网站拒绝访问（HTTP {status}），可能要登录，或不允许自动访问。请改贴 DOI 或官方 BibTeX。"
+
+#: src/platform/host-errors-papers.ts
 msgid "The source gzip is unreadable: {error}"
 msgstr "源码 gzip 无法读取：{error}"
+
+#: src/platform/host-errors-papers.ts
+msgid "The source link is missing or no longer available (HTTP {status}). Check the citation's DOI or replace its URL; retrying the same link may not help."
+msgstr "来源链接不存在或已经失效（HTTP {status}）。请核对引用的 DOI 或换一个链接；原链接重试多半没用。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The source returned HTTP {status} after browser rendering. Try again later or use another source URL."
+msgstr "渲染网页时来源返回了 HTTP {status}。请过一会儿再试，或换一个链接。"
 
 #: src/project/arxiv-export.ts
 msgid "The source spells file names in another case"
@@ -20770,6 +21053,10 @@ msgstr "警告"
 #: src/project/paper-row.tsx
 msgid "Web page"
 msgstr "网页"
+
+#: src/platform/host-errors-papers.ts
+msgid "Webpage import needs a Firecrawl API key. Add one in Settings → Literature services (this build has no shared key)."
+msgstr "导入网页需要 Firecrawl 的 API 密钥。请到 设置 → 文献来源 添加（这个版本没有内置的共享密钥）。"
 
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts

@@ -84,7 +84,10 @@ pub(super) fn convert_paper(
             requested,
             base,
             output_dir,
-            &format!("{html_error}\nThe arXiv source fallback also failed: {source_error}"),
+            &format!(
+                "{html_error}\n{}",
+                format!("The arXiv source fallback also failed: {source_error}")
+            ),
         ),
         Err(error) => Err(error),
     }
@@ -198,7 +201,8 @@ fn pdf_fallback(
 ) -> Result<Conversion, String> {
     let body = download_pdf_text(&format!("https://arxiv.org/pdf/{requested}"))
         .map_err(|pdf_error| {
-            format!("{previous_error}\nThe PDF fallback also failed: {pdf_error}")
+            let failed = format!("The PDF fallback also failed: {pdf_error}");
+            format!("{previous_error}\n{failed}")
         })?
         .marked_body();
     let title = body

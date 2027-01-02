@@ -604,7 +604,7 @@ impl Render for AddReference {
             div()
                 .text_role(TextRole::Caption, cx)
                 .text_color(mix(palette.danger, palette.text, 0.2))
-                .child(error)
+                .child(crate::host_errors::text(&error))
                 .into_any_element()
         });
         // The lookup's own failure says so under the way past it; once the

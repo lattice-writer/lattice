@@ -190,7 +190,7 @@ fn parse_citation_resolution(
         return Err(if stderr.is_empty() {
             "bibcite could not resolve that query.".to_string()
         } else {
-            stderr.to_string()
+            format!("bibcite failed.\n{stderr}")
         });
     }
     citation_from_report(&value.ok_or_else(|| "bibcite returned invalid JSON.".to_string())?)
