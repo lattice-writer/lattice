@@ -16,7 +16,6 @@ use serde_json::Value;
 pub use lattice_mcp::tools::*;
 
 pub mod app;
-pub mod interface;
 pub mod panel;
 pub mod project;
 
@@ -54,8 +53,6 @@ pub fn call(world: &World, name: &str, arguments: &Value) -> Result<Answer, Stri
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Native {
     App(app::AppCall),
-    /// The Agent panel's, which this catalog does not list.
-    Interface(interface::InterfaceCall),
     Panel(panel::PanelCall),
     OpenProject(project::OpenCall),
 }
@@ -64,7 +61,6 @@ impl Native {
     pub fn of(call: &HostCall) -> Option<Self> {
         match call.kind {
             app::KIND => call.payload().cloned().map(Self::App),
-            interface::KIND => call.payload().cloned().map(Self::Interface),
             panel::KIND => call.payload().cloned().map(Self::Panel),
             project::KIND => call.payload().cloned().map(Self::OpenProject),
             _ => None,

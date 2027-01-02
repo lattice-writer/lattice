@@ -23,7 +23,6 @@
 //! app's state directory.
 
 mod actions;
-pub mod agent;
 pub mod capture;
 mod change;
 mod names;

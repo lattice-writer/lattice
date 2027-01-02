@@ -33,7 +33,7 @@ use crate::{
         annotations as annotation_list,
         protocol::{self, Step},
         resources::{self, Subscriptions},
-        tools::{Action, Effect, Native},
+        tools::{self, Action, Answer, Effect, Native},
         world::World,
     },
 };
@@ -673,7 +673,14 @@ fn answer(
             Some(Native::App(call)) => {
                 let windows = windows.clone();
                 cx.spawn(async move |cx| {
-                    let outcome = app_control::run(call, who.clone(), windows, cx).await;
+                    let outcome = app_control::run(
+                        call,
+                        who.clone(),
+                        windows,
+                        app_control::BUILD_PATIENCE,
+                        cx,
+                    )
+                    .await;
                     let value = match outcome {
                         Ok(reply) => match &reply.picture {
                             Some(png) => protocol::tool_result_with_image(&reply.value, png),
@@ -697,13 +704,49 @@ fn answer(
                 })
                 .detach();
             }
-            // The Agent panel's interface tools are not listed to a program.
-            Some(Native::Interface(_)) | None => {
+            None => {
                 let value = protocol::tool_error("That tool is not available here.");
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
         },
     }
+}
+
+/// `app_map` or `app_change` from the Agent's panel: the call an outside agent
+/// makes, for the panel's project at `root` whatever the call names. The
+/// answer is data, so a picture of the window rides in it as a base64 PNG.
+pub async fn panel_app(
+    tool: &str,
+    mut arguments: Value,
+    root: Option<PathBuf>,
+    by: &str,
+    cx: &mut AsyncApp,
+) -> Result<Value, String> {
+    let (world, windows) = gather(cx);
+    if let Some(arguments) = arguments.as_object_mut() {
+        match root {
+            Some(root) => arguments.insert("project".into(), json!(root.to_string_lossy())),
+            None => arguments.remove("project"),
+        };
+    }
+    let known = tools::app::TOOLS
+        .iter()
+        .find(|known| known.name == tool)
+        .ok_or_else(|| format!("{tool} is not a tool of the Agent's panel."))?;
+    let call = match known.call(&world, &arguments)? {
+        Answer::Host(call) => match Native::of(&call) {
+            Some(Native::App(call)) => call,
+            _ => return Err(format!("{tool} is not an app tool.")),
+        },
+        _ => return Err(format!("{tool} is not an app tool.")),
+    };
+    let patience = app_control::PANEL_BUILD_PATIENCE;
+    let reply = app_control::run(call, by.to_string(), windows, patience, cx).await?;
+    let mut value = reply.value;
+    if let Some(png) = reply.picture {
+        value["picture"] = json!({ "mimeType": "image/png", "base64": png });
+    }
+    Ok(value)
 }
 
 /// Run an action that does not need the window, off the main thread, in the

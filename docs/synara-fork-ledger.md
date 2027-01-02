@@ -1143,3 +1143,11 @@ PR 80 fixes Ctrl+K and Ctrl+H in the embedded Agent input on a Mac.
 - **Host shortcuts:** the embedded frame's matcher (`latticeHostShortcuts.ts`) reuses Synara's exact-modifier rule. On a Mac, ⌘ and Ctrl are told apart, so Ctrl+K and Ctrl+H edit the prompt again and ⌘K and the other Lattice keys still reach Lattice. Elsewhere Ctrl is the shortcut key.
 - **Tests:** `latticeHostShortcuts.test.ts` checks all 16 modifier combinations against the combinations Lattice keeps, on a Mac and on Windows.
 - **Not run here:** no Lattice test, type check, build or end-to-end run was made for this pin before merging; they run with the release check on main.
+
+**Follow-up pin `f895a8f24` (fork PR [128](https://github.com/leo1oel/synara/pull/128)).** The pin is PR 128's merge commit on `amp/lattice-v1.6.8-sync`, on top of `1b0988a129`, the version whose CI passed.
+PR 128 gives the native app's Agent panel `app_map` and `app_change` in place of the four `interface_*` tools.
+
+- **Tools:** the two declarations are the ones Lattice's MCP server lists, without the `project` argument, because the panel acts on its own project.
+- **Manual build mode:** a model that has these tools starts the compile itself; the classic app's model still asks the user to press Build.
+- **Tests:** the bounded check in `mcpTransport.lattice.test.ts` expects `app_map`, `app_change` and the three panel tools where the host offers them and none of the old four.
+- **Run before pinning:** the touched fork tests, the server and web type checks, and one real Claude turn each for changing a setting, undoing it, compiling in manual mode and asking for shell escape, on a release build of the native app with the fork staged at `1b0988a129`, whose files the merge commit matches.

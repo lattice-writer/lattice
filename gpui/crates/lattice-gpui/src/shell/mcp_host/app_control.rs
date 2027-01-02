@@ -1,5 +1,5 @@
-//! `app_map` and `app_change` performed: an outside agent reads the catalog
-//! of settings and the interface map, and changes them, compiles or opens a
+//! `app_map` and `app_change` performed: an agent reads the catalog of
+//! settings and the interface map, and changes them, compiles or opens a
 //! row of Settings. Everything a call names is checked before anything
 //! changes, so one refusal refuses the whole call.
 
@@ -24,7 +24,12 @@ use crate::{
 };
 
 /// How long `build: start` waits, under the socket's request timeout.
-const BUILD_PATIENCE: Duration = Duration::from_secs(150);
+pub(super) const BUILD_PATIENCE: Duration = Duration::from_secs(150);
+
+/// The same for the Agent's panel, whose runtime gives up on a call after 30
+/// seconds (`LATTICE_INTERFACE_TOOL_TIMEOUT_MS` in the Synara fork): this
+/// leaves time for the picture and the relay.
+pub(super) const PANEL_BUILD_PATIENCE: Duration = Duration::from_secs(20);
 
 /// How many of the latest changes the map lists, and of a build's problems.
 const RECENT: usize = 8;
@@ -62,11 +67,12 @@ fn reply(value: Value) -> Reply {
     }
 }
 
-/// Perform a call as the agent `by`.
+/// Perform a call as the agent `by`, waiting `patience` for a compile.
 pub(super) async fn run(
     call: AppCall,
     by: String,
     windows: Windows,
+    patience: Duration,
     cx: &mut AsyncApp,
 ) -> Result<Reply, String> {
     match call {
@@ -78,7 +84,7 @@ pub(super) async fn run(
             cx.update(|cx| map(area.as_deref(), site.as_ref(), shell.as_ref(), cx))
                 .map(|text| reply(Value::String(text)))
         }
-        AppCall::Change { change, site } => perform(change, site, by, windows, cx).await,
+        AppCall::Change { change, site } => perform(change, site, by, windows, patience, cx).await,
     }
 }
 
@@ -217,7 +223,7 @@ fn build_value(shell: &Entity<Shell>, root: &Path, cx: &App) -> Value {
     if shell.read(cx).root(cx).as_deref() != Some(root) {
         return json!({
             "state": "unknown",
-            "note": "That project is in a background tab; call open_project to read its compile.",
+            "note": "That project is in a background tab, so its compile cannot be read. Bring it to the front with open_project, or ask the user to switch to its tab.",
         });
     }
     let build = shell.read(cx).mcp_build(cx);
@@ -348,7 +354,7 @@ fn front<'a>(
     let root = cx.update(|cx| view.0.read(cx).root(cx));
     if root.as_deref() != Some(site.root.as_path()) {
         return Err(
-            "That project is in a background tab; call open_project to bring it to the front."
+            "That project is in a background tab. Bring it to the front with open_project, or ask the user to switch to its tab."
                 .to_string(),
         );
     }
@@ -379,6 +385,7 @@ async fn perform(
     site: Option<Site>,
     by: String,
     windows: Windows,
+    patience: Duration,
     cx: &mut AsyncApp,
 ) -> Result<Reply, String> {
     let view = front(site.as_ref(), &windows, cx);
@@ -506,7 +513,7 @@ async fn perform(
                         })
                     })
                     .map_err(|_| "That window is gone.".to_string())?;
-                let patience = cx.background_executor().timer(BUILD_PATIENCE);
+                let patience = cx.background_executor().timer(patience);
                 answer["build"] = match select(settled, patience).await {
                     Either::Left(_) => {
                         let root = site.as_ref().map(|site| site.root.clone());

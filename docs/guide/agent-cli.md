@@ -105,7 +105,7 @@ Keys and accounts kept in the keychain are not read.
 
 Each change is listed in **Settings › Appearance › Changes** with what it set, the program that made it and your request as it passed it on, and a **Take back**.
 Taking one back leaves alone any setting you have changed yourself since.
-The Agent's panel has its own four interface tools (`interface_map`, `interface_change`, `interface_undo`, `interface_reset`) for hiding places and coloring regions, so you can also ask it in plain words ("hide the Git and history buttons", "去掉工作区"); its changes are in the same list.
+The Agent's panel has the same two tools, for the project it is in, with the same items left to you, so you can also ask it in plain words ("hide the Git and history buttons", "去掉工作区"); its changes are in the same list.
 These tools exist in the native Mac app only, as do the annotation notes above: the classic app on Windows and Linux offers the other 14 tools (see [The three systems](#the-three-systems)).
 
 Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and none closes or creates a project or quits Lattice. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.

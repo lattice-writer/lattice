@@ -77,8 +77,8 @@ const SIDECAR_LOG_DIR: &str = "lattice-logs";
 /// time and CPU (LATA-40). Smaller semi-spaces save little more, and
 /// --optimize-for-size cost ~70% more CPU to start.
 const SIDECAR_V8_FLAGS: [&str; 1] = ["--max-semi-space-size=8"];
-/// The fork declares `interface_map` and its siblings only where this is
-/// `true` (`latticeInterfaceTools.ts`).
+/// The fork declares `app_map`, `app_change` and the panel tools only where
+/// this is `true` (`latticeInterfaceTools.ts`).
 const INTERFACE_TOOLS_OFFERED: &str = "LATTICE_INTERFACE_TOOLS_ENABLED";
 
 #[derive(Clone, Debug, Serialize)]
@@ -195,8 +195,8 @@ impl SynaraRuntime {
         self
     }
 
-    /// Have the fork declare its interface tools (`interface_map`,
-    /// `interface_change`, `interface_undo`, `interface_reset`). Only a host
+    /// Have the fork declare its app and panel tools (`app_map`,
+    /// `app_change`, `panel_create` and its siblings). Only a host
     /// that keeps an interface config can answer them, which is the native
     /// app alone; the classic app, the Mac build included, answers
     /// `interface_unavailable`, so its model is never shown them.
