@@ -224,7 +224,7 @@ describe("SpreadsheetEditor over Univer", () => {
     ["typed over another formula", "B6", ({ sheet }) => sheet().getRange("B6").setValue("=B3+1"), "=B3+1"],
     ["pasted", "J21", ({ api, sheet }) => {
       sheet().getRange("J21").activate();
-      // Univer registers its paste command some seconds after it has rendered.
+      // Univer registers its paste command only some time after the workbook is up.
       return waitFor(() => api.pasteIntoSheet(undefined, "=B3+1"), { timeout: 5_000 });
     }, "=B3+1"],
   ])("saves a formula %s, with its result", async (_label, notation, edit, formula) => {
