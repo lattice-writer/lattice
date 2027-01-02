@@ -47,11 +47,13 @@ describe("paper formulas", () => {
     await typeIntoPaper();
     scan.resolve([ID, "other"]);
     await waitFor(() => expect(repairs()).toEqual(["other"]));
-    await openTreeFile("main.tex");
+    // The switch itself waits for the save, so the Paper stays on screen until it lands.
+    const left = openTreeFile("main.tex");
     await waitFor(() => expect(invokeCalls("write_project_file")).toHaveLength(1));
     await pause(50);
     expect(repairs()).toEqual(["other"]);
     written.resolve();
+    await left;
     await waitFor(() => expect(repairs()).toEqual(["other", ID]));
   });
 
