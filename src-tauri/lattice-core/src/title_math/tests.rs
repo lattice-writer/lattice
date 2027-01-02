@@ -326,6 +326,8 @@ fn a_repair_leaves_no_bare_character_pdflatex_stops_at() {
         assert_eq!(repaired_title(written), None, "{written}");
         assert_eq!(portable_title(written), written);
     }
+    // TeX pairs these dollars though the list of formulas does not.
+    assert_eq!(repaired_title("$ x_i $ nets"), None);
     // What may be a formula without its dollars is listed and not guessed at.
     for title in ["x_{ij} nets", r"\alpha_i bounds", "$x_i and π", r"The \mathcal{X} space"] {
         assert_eq!(repaired_title(title), Some((TitleFault::Manual, title.to_string())), "{title}");

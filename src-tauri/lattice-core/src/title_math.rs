@@ -506,7 +506,8 @@ const FORMULA_ONLY: &str =
 
 /// A title's text with each character LaTeX would take as markup written as
 /// that character, and whether something is left that may be a formula missing
-/// its dollars (`x_{i}`, `\alpha`, a lone `$`), which is not guessed at.
+/// its dollars (`x_{i}`, `\alpha`, a lone `$`), which is not guessed at. What
+/// stands between two dollars TeX would pair (`$ x $`) is math, left as it is.
 fn specials_in_text(text: &str) -> (String, bool) {
     let math_only = |name: &str| {
         FORMULA_ONLY.split_whitespace().any(|command| command == name)
@@ -516,7 +517,7 @@ fn specials_in_text(text: &str) -> (String, bool) {
                 .any(|symbol| command_for(symbol) == Some(name))
             || matches!(name, "times" | "cdot" | "pm")
     };
-    let (mut out, mut unsure) = (String::new(), false);
+    let (mut out, mut unsure, mut math) = (String::new(), false, false);
     let mut rest = text;
     while let Some(next) = rest.chars().next() {
         let mut taken = next.len_utf8();
@@ -547,10 +548,24 @@ fn specials_in_text(text: &str) -> (String, bool) {
                 } else if matches!(name, "verb" | "begin") {
                     taken = rest.len();
                 } else {
-                    unsure |= math_only(name);
+                    unsure |= !math && math_only(name);
                 }
                 out.push_str(&rest[..taken]);
             }
+            '$' => {
+                let lone = !math
+                    && after.starts_with(|c: char| c.is_ascii_digit())
+                    && !after.replace("\\\\", "").replace("\\$", "").contains('$');
+                if lone {
+                    // A price's dollar.
+                    out.push_str("\\$");
+                } else {
+                    taken += usize::from(after.starts_with('$'));
+                    math = !math;
+                    out.push_str(&rest[..taken]);
+                }
+            }
+            _ if math => out.push(next),
             '&' | '%' | '#' => out.extend(['\\', next]),
             '_' | '^' if after.starts_with('{') => {
                 unsure = true;
@@ -558,17 +573,11 @@ fn specials_in_text(text: &str) -> (String, bool) {
             }
             '_' => out.push_str("\\_"),
             '^' => out.push_str("\\textasciicircum{}"),
-            // A price's dollar.
-            '$' if after.starts_with(|c: char| c.is_ascii_digit()) => out.push_str("\\$"),
-            '$' => {
-                unsure = true;
-                out.push(next);
-            }
             _ => out.push(next),
         }
         rest = &rest[taken..];
     }
-    (out, unsure)
+    (out, unsure || math)
 }
 
 /// Text outside a formula, where `\$` and the like already mean the character.
