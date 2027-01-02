@@ -1879,6 +1879,19 @@ body > [role="tooltip"].univer-bg-gray-700 > div + div { display: none; }
 }
 /* Buttons, checkboxes and the close button ring in Univer's blue. */
 :root[data-theme="dark"] [class*="focus-visible:!univer-outline-primary-300"] { --univer-primary-300: var(--focus-ring); }
+/* The formula error and circular reference notices are the grid's colour, and
+   their shadow does not show on it: give them the menus' surface and ring. */
+:root[data-theme="dark"] [class*="univer-z-[100]"].univer-shadow {
+  background: var(--surface-elevated) !important;
+  box-shadow: var(--elevation-popover) !important;
+}
+/* The blue strokes of Univer's two-tone icons are 2.6:1 on dark menus. */
+:root[data-theme="dark"] .univerjs-icon { --univer-primary-600: var(--univer-primary-400); }
+/* A switched-on toolbar button is filled with `gray.500`, a text grey in dark
+   mode that leaves its light icon at 2.1:1. */
+:root[data-theme="dark"] [class*="univer-bg-gray-200"][class*="dark:!univer-bg-gray-500"] {
+  background: var(--toolbar-active-surface) !important;
+}
 
 /* Highlights painted in the source (latex-highlight-paint.ts). On paper the
    tint sits under black ink, so a light editor shows exactly that; a dark one
