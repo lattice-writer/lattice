@@ -87,7 +87,8 @@ function applyStyle(cell: ExcelJS.Cell, style: UniverStyle): void {
     horizontal: typeof style.ht === "number" ? HORIZONTAL_ALIGNMENTS[style.ht - 1] : undefined,
     vertical: typeof style.vt === "number" ? VERTICAL_ALIGNMENTS[style.vt - 1] : undefined,
     wrapText: style.tb === 3,
-    shrinkToFit: style.tb === 2,
+    // Excel takes one or the other. Univer's clip (`tb: 2`) just cuts the text off.
+    shrinkToFit: style.stf === 1 && style.tb !== 3,
   });
   if (alignment) cell.alignment = alignment;
   if (typeof style.n?.pattern === "string") cell.numFmt = style.n.pattern;

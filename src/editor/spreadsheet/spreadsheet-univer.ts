@@ -29,6 +29,7 @@ import { tintedSurface } from "../../settings/theme-customization";
 
 const FORMULAS_MENU_ID = "lattice.spreadsheet.formulas";
 const EXPORT_MENU_ID = "lattice.spreadsheet.export-xlsx";
+const CALCULATION_MENU_ID = "lattice.spreadsheet.calculation-options";
 const CHROME_SURFACE_LIGHT = "#F4F4F5";
 const CHROME_SURFACE_DARK = "#18181A";
 // eslint-disable-next-line lingui/no-unlocalized-strings -- spreadsheet function names are formula syntax
@@ -50,11 +51,12 @@ const HIDDEN_MENU_ITEMS = [
     .map((category) => `formula-ui.operation.insert-function.${category}`),
   "sheet.toolbar.text-to-number",
   // Univer 1.x additions the single row and its overflow do not carry: the
-  // ribbon's Paste selector (the context menu and ⌘V paste), shrink to fit,
-  // feature search, calculation options and the view controls.
+  // ribbon's Paste selector (the context menu and ⌘V paste), feature search and
+  // the view controls.
   "sheet.menu.paste",
-  "sheet.command.set-shrink-to-fit",
   "ui.operation.open-feature-search",
+  // Univer puts this under a second "Tools" heading in the overflow; Lattice
+  // lists it beside Export instead.
   "sheets-formula-ui.operation.calculation-options",
   "sheet.toolbar.sheet-frozen",
   "sheet.menu.zoom-ratio",
@@ -362,6 +364,20 @@ export function createSpreadsheetUniver(
       : options);
   }
   injector.get(IMenuManagerService).mergeMenu({
+    "ribbon.start.others": {
+      [CALCULATION_MENU_ID]: {
+        order: Number.MAX_SAFE_INTEGER - 1,
+        menuItemFactory: () => ({
+          id: CALCULATION_MENU_ID,
+          commandId: "sheets-formula-ui.operation.calculation-options",
+          title: "sheets-formula-ui.calculation.title",
+          tooltip: "sheets-formula-ui.calculation.title",
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
+          icon: "CalculationOptionsIcon",
+          type: MenuItemType.BUTTON,
+        }),
+      },
+    },
     "ribbon.start.layout": {
       [FORMULAS_MENU_ID]: {
         order: -2,
