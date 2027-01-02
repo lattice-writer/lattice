@@ -119,7 +119,7 @@ fn add_note(
             annotation.set("Rect", rect_object(rect));
             annotation.set(
                 "QuadPoints",
-                quads.iter().flatten().map(|value| Object::Real(*value as f32)).collect::<Vec<_>>(),
+                quads.iter().flatten().map(|value| real(*value)).collect::<Vec<_>>(),
             );
             annotation.set("CA", 1);
             let appearance = new.add_object(highlight_appearance(rect, quads));
@@ -251,7 +251,13 @@ fn bounds(quads: &[[f64; 8]]) -> [f64; 4] {
 }
 
 fn rect_object(rect: [f64; 4]) -> Object {
-    rect.iter().map(|value| Object::Real(*value as f32)).collect::<Vec<_>>().into()
+    rect.iter().map(|value| real(*value)).collect::<Vec<_>>().into()
+}
+
+/// A coordinate as it is written: to `f32` precision, which is as fine as
+/// readers keep it, not every digit of the `f64` the page was measured in.
+fn real(value: f64) -> Object {
+    Object::from(value as f32)
 }
 
 /// A PDF text string: plain bytes for ASCII, else UTF-16BE behind its BOM,
@@ -455,6 +461,20 @@ mod tests {
             vec![140.0, 0.0, 360.0, 120.0],
             "a popup below the page is lifted onto it"
         );
+    }
+
+    #[test]
+    fn writes_coordinates_to_f32_precision() {
+        let original = sample_pdf();
+        let (x, y) = (123.456_789_012, 700.987_654_321);
+        let review = ReviewPdf {
+            digest: sha256_hex(&original),
+            notes: vec![note(2, ReviewMark::Note { x, y }, "x")],
+        };
+        let document = Document::load_mem(&annotate(original, &review).unwrap()).unwrap();
+        let rect = annotations(&document, 2)[0].get(b"Rect").unwrap().as_array().unwrap().clone();
+        assert_eq!(rect[0].as_float_f64().unwrap(), 123.45679);
+        assert_eq!(rect[3].as_float_f64().unwrap(), 700.9877);
     }
 
     #[test]
