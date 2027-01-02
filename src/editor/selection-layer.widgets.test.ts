@@ -14,6 +14,8 @@ class Formula extends WidgetType {
   }
   toDOM() {
     const dom = document.createElement(this.block ? "div" : "span");
+    // The editor sets the property on a widget; jsdom, unlike a browser, does not reflect it to the attribute.
+    dom.setAttribute("contenteditable", "false");
     dom.getBoundingClientRect = () => box(300, 100, 340, 130);
     return dom;
   }
