@@ -7490,6 +7490,7 @@ msgid "Figure ready: {0}. Open a LaTeX file to include it."
 msgstr "Figure ready: {0}. Open a LaTeX file to include it."
 
 #: src/app/editable-figure-paste.ts
+#: src/app/use-project-imports.ts
 #: src/app/use-project-tree.ts
 #: src/project/figure-converters-actions.ts
 #: src/project/figure-needs-actions.ts
@@ -8746,7 +8747,7 @@ msgstr "Import"
 msgid "Import cancelled. “{0}” remains in the bibliography — cite it with {citationCommand}; full-text enrichment stopped."
 msgstr "Import cancelled. “{0}” remains in the bibliography — cite it with {citationCommand}; full-text enrichment stopped."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Import figures"
 msgstr "Import figures"
 
@@ -8754,7 +8755,7 @@ msgstr "Import figures"
 msgid "Import figures into {targetDirectory}"
 msgstr "Import figures into {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Import files"
 msgstr "Import files"
 
@@ -8780,11 +8781,11 @@ msgstr "Import ZIP"
 msgid "Important"
 msgstr "Important"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported “{name}” into {targetDirectory}"
 msgstr "Imported “{name}” into {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported “{name}” into the project root"
 msgstr "Imported “{name}” into the project root"
 
@@ -8796,27 +8797,27 @@ msgstr "Imported “{title}” — cite it with {citationCommand}."
 msgid "Imported “{title}”."
 msgstr "Imported “{title}”."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figure into {targetDirectory}."
 msgstr "Imported {count} figure into {targetDirectory}."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figure into the project root."
 msgstr "Imported {count} figure into the project root."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figures into {targetDirectory}."
 msgstr "Imported {count} figures into {targetDirectory}."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figures into the project root."
 msgstr "Imported {count} figures into the project root."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} items into {targetDirectory}"
 msgstr "Imported {count} items into {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} items into the project root"
 msgstr "Imported {count} items into the project root"
 
@@ -8825,7 +8826,7 @@ msgstr "Imported {count} items into the project root"
 msgid "Imported arXiv:{0}"
 msgstr "Imported arXiv:{0}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Importing files…"
 msgstr "Importing files…"
 
@@ -12223,7 +12224,7 @@ msgstr "Nothing has changed yet"
 msgid "Nothing here"
 msgstr "Nothing here"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Nothing imported"
 msgstr "Nothing imported"
 
@@ -14072,7 +14073,7 @@ msgid "project"
 msgstr "project"
 
 #: src/app/palette-sections.ts
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 #: src/trellis/trellis-titles.ts
 msgid "Project"
 msgstr "Project"
@@ -16787,11 +16788,11 @@ msgid "Skipped"
 msgstr "Skipped"
 
 #. placeholder {0}: skipped[0]
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Skipped “{0}”, which is already there."
 msgstr "Skipped “{0}”, which is already there."
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Skipped {skippedCount} items that are already there."
 msgstr "Skipped {skippedCount} items that are already there."
 
