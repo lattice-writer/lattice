@@ -29,7 +29,7 @@
   font-weight: var(--weight-medium);
 }
 
-.plugin-browse { display: flex; flex-direction: column; gap: var(--space-3); }
+.plugin-browse { margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .plugin-browse-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--row-height-compact); }
 .plugin-browse-bar [data-slot="select-trigger"] { flex: none; width: auto; }
 .plugin-browse-status {

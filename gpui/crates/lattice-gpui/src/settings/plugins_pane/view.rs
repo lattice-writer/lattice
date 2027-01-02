@@ -113,8 +113,8 @@ impl PluginsPane {
                 .min_w_0()
                 .child(Field::new(&self.search).search().compact()),
         );
-        // Browse's status line and rows follow the bar as closely as the
-        // Tauri app's, inside the intro's group rather than a page gap below.
+        // Browse's status line and rows sit 8px under the bar, as the Tauri
+        // app's, inside the intro's group rather than a page gap below.
         let browse = (self.view == View::Browse).then(|| self.browse(window, cx));
         if let Some(intro) = groups.first_mut() {
             let first = std::mem::replace(intro, div().into_any_element());
@@ -127,7 +127,7 @@ impl PluginsPane {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(4.))
+                        .gap(px(8.))
                         .child(bar)
                         .children(browse),
                 )
