@@ -30,7 +30,7 @@ pub(super) enum Entry {
         section: Section,
         keys: Option<SharedString>,
         action: std::rc::Rc<dyn Action>,
-        keywords: &'static str,
+        keywords: SharedString,
         detail: Option<SharedString>,
         recent: bool,
         /// The leading group it is listed in, over its section.

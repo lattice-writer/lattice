@@ -12,7 +12,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import {
-  BookOpen, Cloud, Compass, Eye, FolderOpen, Hammer, LayoutPanelLeft, Library, PenLine, Puzzle, Search, Settings, SunMoon, type LucideIcon,
+  BookOpen, Cloud, Compass, Eye, FolderOpen, Hammer, LayoutPanelLeft, Library, PenLine, Puzzle, Search, Settings, SunMoon, Table2, type LucideIcon,
 } from "lucide-react";
 import { PickerDialog, type PickerNoMatch, type SearchPickerItem } from "../components/ui/search-picker-dialog";
 import { searchPickerRow } from "../components/ui/picker-row";
@@ -35,7 +35,7 @@ const PluginRun = lazy(loadPluginRun);
 /** Each section's icon; its name and order are `PALETTE_SECTIONS`'. */
 const SECTION_ICONS: Record<PaletteSection, LucideIcon> = {
   navigate: Compass, edit: PenLine, build: Hammer, view: Eye, layout: LayoutPanelLeft,
-  research: Library, overleaf: Cloud, project: FolderOpen, appearance: SunMoon,
+  research: Library, overleaf: Cloud, project: FolderOpen, appearance: SunMoon, spreadsheet: Table2,
 };
 /** Every icon a row repeats: the sections', a Paper's, a setting's, a plugin command's and Find in project's. */
 const ROW_ICONS: Record<PaletteSection | "paper" | "setting" | "find" | "plugin", LucideIcon> = {

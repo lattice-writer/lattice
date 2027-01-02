@@ -25,6 +25,8 @@ vi.mock("./spreadsheet-univer", async (importOriginal) => {
 });
 
 import { SpreadsheetEditor } from "./spreadsheet-editor";
+import { SPREADSHEET_COMMANDS, runSpreadsheetCommand } from "./spreadsheet-commands";
+import { scoreItem } from "../../components/ui/picker-ranking";
 
 const FIXTURE = readFileSync("src/editor/spreadsheet/fixtures/univer-0.25.1.lattice-sheet", "utf8");
 const TUTORIAL = readFileSync("src-tauri/templates/tutorial/attention-results.lattice-sheet", "utf8");
@@ -310,5 +312,54 @@ describe("SpreadsheetEditor over Univer", () => {
     await act(async () => { await api.undo(); });
     await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 });
     expect(written()).toEqual(workbookOf(FIXTURE));
+  });
+});
+
+/** A selection each command has something to change in; the fixture merges A8:C8. */
+const SELECTIONS: Record<string, string> = {
+  unmerge: "A8:C8", sum: "B3:B5", average: "B3:B5", count: "B3:B5", max: "B3:B5", min: "B3:B5",
+  "clear-formats": "A1:D2", "align-left": "A1:D2", "fewer-decimals": "B3:B5", "freeze-selection": "C4",
+};
+
+describe("spreadsheet commands from the palette", () => {
+  it.each([
+    ["加粗", "bold"], ["粗体", "bold"], ["bold", "bold"], ["求和", "sum"], ["sum", "sum"], ["插入行", "insert-row-above"],
+    ["insert row", "insert-row-above"], ["冻结首行", "freeze-first-row"], ["freeze", "freeze-first-row"], ["百分比", "percent"],
+    ["合并", "merge"], ["缩小字体填充", "shrink-to-fit"], ["计算选项", "calculation-options"], ["导出 Excel", "export-excel"],
+  ])("finds %s", (query, id) => {
+    const rows = SPREADSHEET_COMMANDS.map((item) => ({ id: item.id, score: scoreItem({ label: item.label.message!, keywords: item.keywords }, query) }));
+    // The first of the best, as the palette keeps the list's order between equals.
+    expect(rows.reduce((best, row) => (row.score > best.score ? row : best)).id).toBe(id);
+  });
+
+  const changing = SPREADSHEET_COMMANDS.map((item) => item.id).filter((id) => id !== "calculation-options" && id !== "export-excel");
+
+  it.each(changing)("runs %s on the selection, and one undo takes it back", async (id) => {
+    const { api, sheet, onChange, written } = await open(FIXTURE);
+    act(() => { sheet().getRange(SELECTIONS[id] ?? "B2:C3").activate(); });
+    // Something for the commands that take formatting or a freeze away.
+    if (id === "align-left") act(() => { runSpreadsheetCommand("a.lattice-sheet", "align-right"); });
+    if (id === "unfreeze") act(() => { runSpreadsheetCommand("a.lattice-sheet", "freeze-first-column"); });
+    if (id === "align-left" || id === "unfreeze") await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 });
+    const before = onChange.mock.calls.length ? written() : workbookOf(FIXTURE);
+    onChange.mockClear();
+
+    await act(async () => { runSpreadsheetCommand("a.lattice-sheet", id); });
+    await waitFor(() => expect(written()).not.toEqual(before), { timeout: 5_000 });
+
+    onChange.mockClear();
+    await act(async () => { await api.undo(); });
+    await waitFor(() => expect(written()).toEqual(before), { timeout: 5_000 });
+  });
+
+  it("leaves ⌘K and Ctrl+K in the sheet to the app", async () => {
+    await open(FIXTURE);
+    const pressed = vi.fn<(event: KeyboardEvent) => void>();
+    window.addEventListener("keydown", pressed);
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", keyCode: 75, bubbles: true, cancelable: true, ...modifier }));
+    }
+    window.removeEventListener("keydown", pressed);
+    expect(pressed.mock.calls.map(([event]) => event.defaultPrevented)).toEqual([false, false]);
   });
 });

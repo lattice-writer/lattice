@@ -2368,15 +2368,30 @@ msgstr "算法块（需要 algorithm 与 algpseudocode）"
 msgid "Align center"
 msgstr "居中"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Align center"
+msgstr "居中"
+
 #: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align left"
 msgstr "靠左"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Align left"
+msgstr "左对齐"
+
 #: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align right"
 msgstr "靠右"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Align right"
+msgstr "右对齐"
 
 #: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
@@ -3036,6 +3051,11 @@ msgstr "这台 Mac 的架构（{arch}）不支持自动安装 uv"
 msgid "Auxiliary files"
 msgstr "临时文件"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Average"
+msgstr "平均值"
+
 #: src/components/ui/color-picker.tsx
 msgid "Azure"
 msgstr "天蓝色"
@@ -3384,6 +3404,11 @@ msgstr "正文词数"
 msgid "Bold"
 msgstr "加粗"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Bold"
+msgstr "粗体"
+
 #: src/editor/latex/latex-shortcuts.ts
 msgid "Bold (\\textbf)"
 msgstr "粗体（\\textbf）"
@@ -3670,6 +3695,11 @@ msgstr "缓存"
 msgid "Cached paper has no full-text body."
 msgstr "缓存的论文没有正文"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Calculation options"
+msgstr "计算选项"
+
 #: src/project/submission-items.tsx
 msgid "Call for papers URL or note"
 msgstr "征稿链接或说明"
@@ -3748,9 +3778,19 @@ msgstr "取消创建"
 msgid "Cancel download"
 msgstr "取消下载"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Cancel freeze"
+msgstr "取消冻结"
+
 #: src/build/tex-setup-wizard.tsx
 msgid "Cancel installation"
 msgstr "取消安装"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Cancel merge"
+msgstr "取消合并"
 
 #: src/build/compile-diagnostics-panel.tsx
 msgid "Cancel repair"
@@ -4578,6 +4618,11 @@ msgstr "正在清理…"
 msgid "Clear"
 msgstr "清空"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Clear contents"
+msgstr "清除内容"
+
 #: src/project/paper-list-toolbar.tsx
 msgid "Clear filter"
 msgstr "清除筛选"
@@ -4585,6 +4630,11 @@ msgstr "清除筛选"
 #: src/project/paper-list-toolbar.tsx
 msgid "Clear filter: {filter}"
 msgstr "清除筛选：{filter}"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Clear formats"
+msgstr "清除格式"
 
 #: src/telemetry/app-log.tsx
 msgid "Clear log search"
@@ -5970,6 +6020,11 @@ msgstr "无法验证插件列表，暂时不能安装新插件。"
 msgid "Couldn't verify the theme list. Nothing new can be installed."
 msgstr "无法验证主题列表，暂时不能安装新主题。"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Count"
+msgstr "计数"
+
 #: src/editor/latex/citation-roles.ts
 msgctxt "why a passage cites a paper"
 msgid "Counterexample"
@@ -6043,6 +6098,11 @@ msgstr "Crossref 的参考文献搜索失败：{error}"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "CSV (comma)"
 msgstr "CSV（逗号分隔）"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Currency"
+msgstr "货币"
 
 #: src/project/quick-open-dialog.tsx
 msgid "Current"
@@ -6196,6 +6256,11 @@ msgstr "小数位数"
 msgid "Deck ids must use kebab-case letters and numbers."
 msgstr "幻灯片 ID 只能用小写字母、数字和连字符（kebab-case）"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Decrease decimal places"
+msgstr "减少小数位"
+
 #: src/papers/bib-entry-dialog.tsx
 msgid "Decrement year"
 msgstr "年份减一"
@@ -6289,6 +6354,16 @@ msgstr "Overleaf 上也删"
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Delete row"
 msgstr "删除行"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Delete selected columns"
+msgstr "删除选中列"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Delete selected rows"
+msgstr "删除选中行"
 
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Delete table"
@@ -7343,6 +7418,7 @@ msgstr "导出 1 条批注…"
 msgid "Export diagnostic log"
 msgstr "导出日志"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 msgid "Export Excel"
 msgstr "导出 Excel"
@@ -8017,6 +8093,21 @@ msgstr "按标题搜到"
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fourth-level heading."
 msgstr "四级标题"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze first column"
+msgstr "冻结首列"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze first row"
+msgstr "冻结首行"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze to active cell"
+msgstr "冻结至活动单元格"
 
 #: src/history/compare-versions.tsx
 msgid "From"
@@ -8983,6 +9074,11 @@ msgstr "没有结论"
 msgid "Incorrect indefinite article."
 msgstr "不定冠词用错了。"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Increase decimal places"
+msgstr "增加小数位"
+
 #: src/papers/bib-entry-dialog.tsx
 msgid "Increment year"
 msgstr "年份加一"
@@ -9113,9 +9209,19 @@ msgstr "保存后插入引用"
 msgid "Insert column left"
 msgstr "左插一列"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert column left"
+msgstr "在左侧插入列"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Insert column right"
 msgstr "右插一列"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert column right"
+msgstr "在右侧插入列"
 
 #: src/editor/insert/figure-insert-dialog.tsx
 msgid "Insert figure"
@@ -9135,9 +9241,19 @@ msgstr "引用编号"
 msgid "Insert row above"
 msgstr "上插一行"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert row above"
+msgstr "在上方插入行"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Insert row below"
 msgstr "下插一行"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert row below"
+msgstr "在下方插入行"
 
 #: src/app/use-command-table.ts
 #: src/editor/insert/table-generator-dialog.tsx
@@ -9495,6 +9611,11 @@ msgstr "它通过你在 Mac 上登录的 AI 工具工作。这里的校对、润
 #: src/editor/latex/latex-selection-toolbar.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Italic"
+msgstr "斜体"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
 msgid "Italic"
 msgstr "斜体"
 
@@ -10911,6 +11032,11 @@ msgstr "公式、图和引用未标记：全部标记的文档没能编译通过
 msgid "Matrix"
 msgstr "矩阵"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Max"
+msgstr "最大值"
+
 #: src/settings/model-endpoint-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Max output"
@@ -10972,6 +11098,11 @@ msgstr "中标题"
 msgid "Merge \\input files into {rootDocument}"
 msgstr "将 \\input 文件合并到 {rootDocument}"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Merge all"
+msgstr "全部合并"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Merge cells"
 msgstr "合并单元格"
@@ -11032,6 +11163,11 @@ msgstr "方法"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Middle table rule"
 msgstr "表格中线"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Min"
+msgstr "最小值"
 
 #: src/settings/citation-format-settings.tsx
 msgid "Minimal"
@@ -13760,6 +13896,11 @@ msgstr "用 pdfLaTeX 编译到这条标题会报错。"
 #: src/overleaf/overleaf-presence.tsx
 msgid "People in this Overleaf project"
 msgstr "项目成员"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Percentage"
+msgstr "百分比"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Permission denied."
@@ -16718,6 +16859,11 @@ msgstr "显示 {0} 条中的 {MATCH_LIMIT} 条；输入更多关键词以缩小�
 msgid "Shown"
 msgstr "已显示"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Shrink to fit"
+msgstr "缩小字体填充"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Side-by-side column block"
 msgstr "并排分栏块"
@@ -17051,6 +17197,7 @@ msgstr "拆分单个公式"
 msgid "Spot {0} of {1}"
 msgstr "第 {0}/{1} 处"
 
+#: src/app/palette-sections.ts
 #: src/editor/spreadsheet/spreadsheet-editor.tsx
 msgid "Spreadsheet"
 msgstr "表格"
@@ -17243,6 +17390,11 @@ msgstr "支持流式回复"
 msgid "Strikethrough"
 msgstr "删除线"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Strikethrough"
+msgstr "删除线"
+
 #: src/settings/theme-settings.tsx
 msgid "Strong"
 msgstr "强"
@@ -17304,6 +17456,11 @@ msgstr "建议的指令"
 msgctxt "Overleaf tracked changes"
 msgid "Suggestions"
 msgstr "修订"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Sum"
+msgstr "求和"
 
 #: src/editor/latex/latex-command-completions.ts
 #: src/editor/latex/latex-vocabulary.ts
@@ -20301,6 +20458,11 @@ msgstr "未超出 arXiv 的大小限制"
 msgid "Underline"
 msgstr "下划线"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Underline"
+msgstr "下划线"
+
 #: src/history/export-changes-dialog.tsx
 msgid "Underline only"
 msgstr "仅下划线"
@@ -21295,6 +21457,11 @@ msgstr "作为浮动表格"
 #: src/history/compare-versions.tsx
 msgid "Wrap long lines"
 msgstr "长行自动换行"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Wrap text"
+msgstr "自动换行"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Wreath product"

@@ -2,7 +2,7 @@ import type { SearchPickerItem } from "../components/ui/search-picker-dialog";
 import type { AppCommand } from "./use-app-commands";
 
 /** What the writer is looking at, as far as the palette's suggestions go. */
-export type PaletteSurface = "source" | "markdown" | "paper" | null;
+export type PaletteSurface = "source" | "markdown" | "paper" | "sheet" | null;
 
 const RECENT_SHOWN = 3;
 
@@ -15,6 +15,7 @@ const SURFACE_COMMANDS: Record<Exclude<PaletteSurface, null>, readonly string[]>
   source: ["build", "sync-pdf", "cite", "ref"],
   markdown: ["find", "quick-open", "discover"],
   paper: ["find", "discover", "quick-open"],
+  sheet: ["sheet-bold", "sheet-sum", "sheet-insert-row-above", "sheet-freeze-first-row"],
 };
 
 export function paletteSurface(open: { file: string; paper: boolean; asset: boolean }): PaletteSurface {
@@ -22,6 +23,7 @@ export function paletteSurface(open: { file: string; paper: boolean; asset: bool
   if (open.asset || !open.file) return null;
   if (/\.tex$/i.test(open.file)) return "source";
   if (/\.(?:md|markdown)$/i.test(open.file)) return "markdown";
+  if (/\.lattice-sheet$/i.test(open.file)) return "sheet";
   return null;
 }
 

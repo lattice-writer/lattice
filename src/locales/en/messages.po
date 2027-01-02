@@ -2364,13 +2364,28 @@ msgstr "Algorithm block (requires algorithm and algpseudocode)"
 msgid "Align center"
 msgstr "Align center"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Align center"
+msgstr "Align center"
+
 #: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Align left"
 msgstr "Align left"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Align left"
+msgstr "Align left"
+
 #: src/editor/markdown/engine/views/fitted-page.tsx
 #: src/editor/markdown/engine/views/image-view.tsx
+msgid "Align right"
+msgstr "Align right"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
 msgid "Align right"
 msgstr "Align right"
 
@@ -3030,6 +3045,11 @@ msgstr "Automatic uv installation is not available for this Mac architecture ({a
 msgid "Auxiliary files"
 msgstr "Auxiliary files"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Average"
+msgstr "Average"
+
 #: src/components/ui/color-picker.tsx
 msgid "Azure"
 msgstr "Azure"
@@ -3372,6 +3392,11 @@ msgstr "Body words"
 msgid "Bold"
 msgstr "Bold"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Bold"
+msgstr "Bold"
+
 #: src/editor/latex/latex-shortcuts.ts
 msgid "Bold (\\textbf)"
 msgstr "Bold (\\textbf)"
@@ -3658,6 +3683,11 @@ msgstr "cached"
 msgid "Cached paper has no full-text body."
 msgstr "Cached paper has no full-text body."
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Calculation options"
+msgstr "Calculation options"
+
 #: src/project/submission-items.tsx
 msgid "Call for papers URL or note"
 msgstr "Call for papers URL or note"
@@ -3736,9 +3766,19 @@ msgstr "Cancel creation"
 msgid "Cancel download"
 msgstr "Cancel download"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Cancel freeze"
+msgstr "Cancel freeze"
+
 #: src/build/tex-setup-wizard.tsx
 msgid "Cancel installation"
 msgstr "Cancel installation"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Cancel merge"
+msgstr "Cancel merge"
 
 #: src/build/compile-diagnostics-panel.tsx
 msgid "Cancel repair"
@@ -4566,6 +4606,11 @@ msgstr "Cleaning…"
 msgid "Clear"
 msgstr "Clear"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Clear contents"
+msgstr "Clear contents"
+
 #: src/project/paper-list-toolbar.tsx
 msgid "Clear filter"
 msgstr "Clear filter"
@@ -4573,6 +4618,11 @@ msgstr "Clear filter"
 #: src/project/paper-list-toolbar.tsx
 msgid "Clear filter: {filter}"
 msgstr "Clear filter: {filter}"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Clear formats"
+msgstr "Clear formats"
 
 #: src/telemetry/app-log.tsx
 msgid "Clear log search"
@@ -5952,6 +6002,11 @@ msgstr "Couldn't verify the plugin list. Nothing new can be installed."
 msgid "Couldn't verify the theme list. Nothing new can be installed."
 msgstr "Couldn't verify the theme list. Nothing new can be installed."
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Count"
+msgstr "Count"
+
 #: src/editor/latex/citation-roles.ts
 msgctxt "why a passage cites a paper"
 msgid "Counterexample"
@@ -6025,6 +6080,11 @@ msgstr "Crossref's reference search failed: {error}"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "CSV (comma)"
 msgstr "CSV (comma)"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Currency"
+msgstr "Currency"
 
 #: src/project/quick-open-dialog.tsx
 msgid "Current"
@@ -6178,6 +6238,11 @@ msgstr "Decimal places"
 msgid "Deck ids must use kebab-case letters and numbers."
 msgstr "Deck ids must use kebab-case letters and numbers."
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Decrease decimal places"
+msgstr "Decrease decimal places"
+
 #: src/papers/bib-entry-dialog.tsx
 msgid "Decrement year"
 msgstr "Decrement year"
@@ -6271,6 +6336,16 @@ msgstr "Delete on Overleaf too"
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Delete row"
 msgstr "Delete row"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Delete selected columns"
+msgstr "Delete selected columns"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Delete selected rows"
+msgstr "Delete selected rows"
 
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Delete table"
@@ -7325,6 +7400,7 @@ msgstr "Export 1 note…"
 msgid "Export diagnostic log"
 msgstr "Export diagnostic log"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 msgid "Export Excel"
 msgstr "Export Excel"
@@ -7997,6 +8073,21 @@ msgstr "Found by the PDF’s title"
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fourth-level heading."
 msgstr "Fourth-level heading."
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze first column"
+msgstr "Freeze first column"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze first row"
+msgstr "Freeze first row"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Freeze to active cell"
+msgstr "Freeze to active cell"
 
 #: src/history/compare-versions.tsx
 msgid "From"
@@ -8962,6 +9053,11 @@ msgstr "Inconclusive"
 msgid "Incorrect indefinite article."
 msgstr "Incorrect indefinite article."
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Increase decimal places"
+msgstr "Increase decimal places"
+
 #: src/papers/bib-entry-dialog.tsx
 msgid "Increment year"
 msgstr "Increment year"
@@ -9092,7 +9188,17 @@ msgstr "Insert cite at cursor after saving"
 msgid "Insert column left"
 msgstr "Insert column left"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert column left"
+msgstr "Insert column left"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
+msgid "Insert column right"
+msgstr "Insert column right"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
 msgid "Insert column right"
 msgstr "Insert column right"
 
@@ -9114,7 +9220,17 @@ msgstr "Insert reference"
 msgid "Insert row above"
 msgstr "Insert row above"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Insert row above"
+msgstr "Insert row above"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
+msgid "Insert row below"
+msgstr "Insert row below"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
 msgid "Insert row below"
 msgstr "Insert row below"
 
@@ -9473,6 +9589,11 @@ msgstr "It works through the AI tools you are signed in to there. Proofread, Pol
 #: src/editor/latex/latex-selection-toolbar.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Italic"
+msgstr "Italic"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
 msgid "Italic"
 msgstr "Italic"
 
@@ -10889,6 +11010,11 @@ msgstr "Maths, figures and citations are left unmarked: the fully marked documen
 msgid "Matrix"
 msgstr "Matrix"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Max"
+msgstr "Max"
+
 #: src/settings/model-endpoint-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "Max output"
@@ -10950,6 +11076,11 @@ msgstr "Medium section heading."
 msgid "Merge \\input files into {rootDocument}"
 msgstr "Merge \\input files into {rootDocument}"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Merge all"
+msgstr "Merge all"
+
 #: src/editor/markdown/engine/views/table-controls.tsx
 msgid "Merge cells"
 msgstr "Merge cells"
@@ -11010,6 +11141,11 @@ msgstr "Method"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Middle table rule"
 msgstr "Middle table rule"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Min"
+msgstr "Min"
 
 #: src/settings/citation-format-settings.tsx
 msgid "Minimal"
@@ -13735,6 +13871,11 @@ msgstr "pdfLaTeX stops with an error on this title."
 #: src/overleaf/overleaf-presence.tsx
 msgid "People in this Overleaf project"
 msgstr "People in this Overleaf project"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Percentage"
+msgstr "Percentage"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Permission denied."
@@ -16693,6 +16834,11 @@ msgstr "Showing {MATCH_LIMIT} of {0} rules; type more to narrow the list"
 msgid "Shown"
 msgstr "Shown"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Shrink to fit"
+msgstr "Shrink to fit"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Side-by-side column block"
 msgstr "Side-by-side column block"
@@ -17026,6 +17172,7 @@ msgstr "Split one equation"
 msgid "Spot {0} of {1}"
 msgstr "Spot {0} of {1}"
 
+#: src/app/palette-sections.ts
 #: src/editor/spreadsheet/spreadsheet-editor.tsx
 msgid "Spreadsheet"
 msgstr "Spreadsheet"
@@ -17218,6 +17365,11 @@ msgstr "Streams replies"
 msgid "Strikethrough"
 msgstr "Strikethrough"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Strikethrough"
+msgstr "Strikethrough"
+
 #: src/settings/theme-settings.tsx
 msgid "Strong"
 msgstr "Strong"
@@ -17279,6 +17431,11 @@ msgstr "Suggested instructions"
 msgctxt "Overleaf tracked changes"
 msgid "Suggestions"
 msgstr "Suggestions"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Sum"
+msgstr "Sum"
 
 #: src/editor/latex/latex-command-completions.ts
 #: src/editor/latex/latex-vocabulary.ts
@@ -20274,6 +20431,11 @@ msgstr "Under arXiv’s size limit"
 msgid "Underline"
 msgstr "Underline"
 
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Underline"
+msgstr "Underline"
+
 #: src/history/export-changes-dialog.tsx
 msgid "Underline only"
 msgstr "Underline only"
@@ -21268,6 +21430,11 @@ msgstr "Wrap in table float"
 #: src/history/compare-versions.tsx
 msgid "Wrap long lines"
 msgstr "Wrap long lines"
+
+#: src/editor/spreadsheet/spreadsheet-commands.ts
+msgctxt "spreadsheet"
+msgid "Wrap text"
+msgstr "Wrap text"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Wreath product"

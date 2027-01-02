@@ -9,6 +9,7 @@ import "../shared/install";
 import { mount } from "../shared/boot";
 import { DocumentIsland } from "../shared/document";
 import { serveAgentTools } from "../shared/agent-tools";
+import { SheetCommands } from "./commands";
 import { SpreadsheetEditor } from "../../../src/editor/spreadsheet/spreadsheet-editor";
 import type { SpreadsheetFileViewState } from "../../../src/app-types";
 
@@ -16,7 +17,8 @@ import type { SpreadsheetFileViewState } from "../../../src/app-types";
 serveAgentTools("sheet");
 mount(() => (
   <DocumentIsland<SpreadsheetFileViewState>
-    editor={(document) => (
+    editor={(document) => (<>
+      <SheetCommands path={document.path} />
       <SpreadsheetEditor
         path={document.path}
         source={document.source}
@@ -27,6 +29,6 @@ mount(() => (
         initialViewState={document.initialViewState}
         onViewState={document.onViewState}
       />
-    )}
+    </>)}
   />
 ));

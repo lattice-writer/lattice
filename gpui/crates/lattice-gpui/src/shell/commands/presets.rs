@@ -32,7 +32,7 @@ pub(super) fn preset_commands(context: &CommandContext, out: &mut Vec<Command>) 
             section: Section::Layout,
             action,
             palette: true,
-            keywords: "preset",
+            keywords: "preset".into(),
             detail: None,
             recent: true,
             keys_of: None,

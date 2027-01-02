@@ -16,6 +16,8 @@ pub enum Section {
     Overleaf,
     Project,
     Appearance,
+    /// The sheet in front's own commands (`sheet_commands.rs`).
+    Spreadsheet,
 }
 
 impl Section {
@@ -30,6 +32,7 @@ impl Section {
             Section::Overleaf => t!("Overleaf"),
             Section::Project => t!("Project"),
             Section::Appearance => t!("Appearance"),
+            Section::Spreadsheet => t!("Spreadsheet"),
         }
     }
 
@@ -44,6 +47,7 @@ impl Section {
             Section::Overleaf => Icon::CLOUD,
             Section::Project => Icon::FOLDER_OPEN,
             Section::Appearance => Icon::SUN_MOON,
+            Section::Spreadsheet => Icon::TABLE_2,
         }
     }
 }
