@@ -207,6 +207,14 @@ describe("SpreadsheetEditor over Univer", () => {
     expect(output).toEqual(workbookOf(TUTORIAL));
   });
 
+  it("offers Format painter and Clear formatting as soon as a file is open", async () => {
+    await open(FIXTURE);
+    // Univer left to itself takes more than 3 s.
+    await waitFor(() => {
+      for (const name of ["Format painter", "Clear formatting"]) expect(document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)?.disabled).toBe(false);
+    }, { timeout: 2_000 });
+  });
+
   it("draws an outside rewrite and works its formulas out again", async () => {
     const { sheet, rewrite } = await open(FIXTURE);
     const next = JSON.parse(FIXTURE) as LatticeSpreadsheetFile;
@@ -226,6 +234,7 @@ describe("SpreadsheetEditor over Univer", () => {
 
     await waitFor(() => expect(sheet().getSheetName()).toBe("Renamed"), { timeout: 5_000 });
     expect(sheet().getRange("B3").getValue()).toBe(100);
+    await waitFor(() => expect(sheet().getRange("B6").getValue()).toBe(107), { timeout: 5_000 });
   });
 
   it("keeps reserved characters out of a typed value, and takes the edit back on undo", async () => {

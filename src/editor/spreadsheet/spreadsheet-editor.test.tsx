@@ -44,6 +44,7 @@ vi.mock("@univerjs/core", async (importOriginal) => ({
           getRenderUnitById: () => null,
           created$: { subscribe: () => ({ unsubscribe: vi.fn() }) },
           register: vi.fn(),
+          onStage: () => new Promise(() => {}),
           mergeMenu: (schema: Record<string, unknown>) => { univerMock.menuSchemas.push(schema); },
         }),
       };
