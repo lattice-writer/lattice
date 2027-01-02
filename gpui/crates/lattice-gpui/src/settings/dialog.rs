@@ -40,6 +40,7 @@ use lattice_settings::SettingsTab;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
     components::{LayerPlacement, ModalLayer, rise_in},
+    scrollbar::FluidScrollbar,
 };
 
 use super::localized::LocalizedPlaceholder as _;
@@ -56,6 +57,9 @@ const DIALOG_HEIGHT: Pixels = px(640.);
 /// At or below this dialog width the sections and the page take turns.
 const NARROW_WIDTH: Pixels = px(560.);
 pub(super) const NAV_WIDTH: Pixels = px(200.);
+/// The page's scrollbar starts under the close button: its 10px inset, its
+/// 28px and a 4px gap (`.settings-content > .lattice-scrollbar`).
+const CLOSE_BAND: Pixels = px(42.);
 /// How long a revealed row stays washed (`settings-row-reveal`).
 const REVEAL: Duration = Duration::from_millis(1600);
 
@@ -107,6 +111,9 @@ pub struct SettingsDialog {
     scroll: ScrollHandle,
     /// The left column's own scroll, apart from the page's.
     pub(super) nav_scroll: ScrollHandle,
+    /// Tracks the search results' box for its rows' places; it scrolls
+    /// nothing itself.
+    pub(super) result_rows: ScrollHandle,
     pub(super) query: String,
     /// The result the arrows have reached.
     pub(super) result: usize,
@@ -294,6 +301,7 @@ impl SettingsDialog {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             nav_scroll: ScrollHandle::new(),
+            result_rows: ScrollHandle::new(),
             query: String::new(),
             result: 0,
             reveal: None,
@@ -542,11 +550,32 @@ impl SettingsDialog {
                         self.open_entry(entry, cx);
                     }
                 }
+                if key != "enter" {
+                    self.show_result();
+                }
                 cx.stop_propagation();
                 cx.notify();
             }
             _ => {}
         }
+    }
+
+    /// Scroll the left column until the result the arrows reached is whole.
+    fn show_result(&self) {
+        // The box's first child is the hover's fill; the rows follow it.
+        let rows = &self.result_rows;
+        let (Some(first), Some(row)) = (
+            rows.bounds_for_item(1),
+            rows.bounds_for_item(self.result + 1),
+        ) else {
+            return;
+        };
+        // Measured within the list, so keys that outrun a frame still land.
+        let top = row.top() - first.top();
+        let height = self.nav_scroll.bounds().size.height;
+        let offset = self.nav_scroll.offset();
+        let y = offset.y.max(-top).min(height - top - row.size.height);
+        self.nav_scroll.set_offset(point(offset.x, y));
     }
 
     /// The window's live preview, for its rows in Editor & builds.
@@ -626,6 +655,18 @@ impl SettingsDialog {
                     .track_scroll(&self.scroll)
                     .when(narrow, |this| this.child(self.back_button(cx)))
                     .child(page),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(CLOSE_BAND)
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .child(FluidScrollbar::vertical(
+                        "settings-page-scrollbar",
+                        &self.scroll,
+                    )),
             )
             .into_any_element()
     }

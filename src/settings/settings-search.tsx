@@ -28,6 +28,9 @@ export function SettingsSearch({ inputRef, ...props }: {
   const activeIndex = Math.min(active, Math.max(0, results.length - 1));
   const searching = props.query.trim().length > 0;
   const listRef = useRef<HTMLDivElement>(null);
+  // Where the pointer last was over a result. Rows the keys scroll under a
+  // resting pointer report the same place, and must not take the choice.
+  const pointer = useRef<string | null>(null);
   // A new query starts at the top, not where the last list was scrolled to.
   const changeQuery = (query: string) => {
     if (listRef.current) listRef.current.scrollTop = 0;
@@ -52,9 +55,13 @@ export function SettingsSearch({ inputRef, ...props }: {
         onClear={() => changeQuery("")}
         onKeyDown={(event) => {
           if (!results.length) return;
-          if (event.key === "ArrowDown") setActive(Math.min(activeIndex + 1, results.length - 1));
-          else if (event.key === "ArrowUp") setActive(Math.max(activeIndex - 1, 0));
-          else if (event.key === "Enter") props.onOpen(results[activeIndex]);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            const next = Math.max(0, Math.min(activeIndex + step, results.length - 1));
+            pointer.current = null;
+            setActive(next);
+            document.getElementById(`settings-search-result-${next}`)?.scrollIntoView?.({ block: "nearest" });
+          } else if (event.key === "Enter") props.onOpen(results[activeIndex]);
           else return;
           event.preventDefault();
         }}
@@ -73,7 +80,11 @@ export function SettingsSearch({ inputRef, ...props }: {
                 aria-selected={index === activeIndex}
                 aria-current={settingsEntryKey(entry) === props.current ? "true" : undefined}
                 className={index === activeIndex ? "active" : ""}
-                onMouseEnter={() => setActive(index)}
+                onMouseMove={(event) => {
+                  const at = `${event.screenX},${event.screenY}`;
+                  if (pointer.current !== null && pointer.current !== at) setActive(index);
+                  pointer.current = at;
+                }}
                 onClick={() => props.onOpen(entry)}
               >
                 <span className="settings-search-result-label">{entry.label}</span>
