@@ -90,7 +90,6 @@
 import "../shared/install";
 import { useCallback, useEffect, useMemo, useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { t as tGlobal } from "@lingui/core/macro";
 import { EditorSelection, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { undoDepth } from "@codemirror/commands";
