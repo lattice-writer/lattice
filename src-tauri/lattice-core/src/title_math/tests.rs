@@ -395,3 +395,24 @@ fn every_short_title_a_fix_writes_has_no_bare_markup_and_reads_as_it_did() {
     }
     assert!(fixed > 1_000, "{fixed}");
 }
+
+/// Every title of up to four pieces, written as plain text into a `.bib`, reads
+/// back as typed, in the Papers list and in `bib_text_to_plain`.
+#[test]
+fn every_short_title_written_as_text_reads_back_as_typed() {
+    const PIECES: [&str; 12] =
+        ["x", " y", "~", "\\", "{", "}", "_", "^", "&", "%", "#", "textbackslash"];
+    for length in 1..=4u32 {
+        for mut number in 0..PIECES.len().pow(length) {
+            let mut title = String::from("a");
+            for _ in 0..length {
+                title.push_str(PIECES[number % PIECES.len()]);
+                number /= PIECES.len();
+            }
+            let written = crate::web_metadata::bib_text(&title);
+            assert_eq!(crate::bib_document::bib_text_to_plain(&written), title, "{written}");
+            let entry = format!("@misc{{k, title={{{written}}}}}");
+            assert_eq!(parse_bibliography(&entry).remove(0).title, title, "{written}");
+        }
+    }
+}
