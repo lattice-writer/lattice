@@ -323,7 +323,7 @@ export function composeOps(first: OtOp[], second: OtOp[]): OtOp[] {
   return result;
 }
 
-type OtSend = { version: number; ops: OtOp[] } | null;
+type OtSend = { version: number; ops: OtOp[]; tracked?: boolean } | null;
 
 /**
  * Thrown when the server's view and ours have provably diverged. Recovering
@@ -351,8 +351,9 @@ export class OtDesyncError extends Error {}
 export class OtDocument {
   /** Sent, not yet acknowledged. */
   private inflight: OtOp[] | null = null;
-  /** Typed while `inflight` was outstanding. */
-  private pending: OtOp[] | null = null;
+  private inflightTracked: boolean | undefined = undefined;
+  /** Typed while `inflight` was outstanding, split whenever `tracked` changes. */
+  private pendingQueue: { ops: OtOp[]; tracked?: boolean }[] = [];
   /**
    * Every connection `inflight` has gone out on. Overleaf names a new
    * connection id each time the socket reconnects and stamps it on the update
@@ -409,15 +410,31 @@ export class OtDocument {
    * nothing left to wait for: it is settled here without moving the version,
    * and anything typed meanwhile goes out in its place as a fresh operation.
    */
+  private makeSend(version: number, ops: OtOp[], tracked: boolean | undefined): NonNullable<OtSend> {
+    return tracked === undefined ? { version, ops } : { version, ops, tracked };
+  }
+
+  private takeNextPending(): NonNullable<OtSend> | null {
+    while (this.pendingQueue.length > 0) {
+      const next = this.pendingQueue.shift()!;
+      if (next.ops.length === 0) continue;
+      this.inflight = next.ops;
+      this.inflightTracked = next.tracked;
+      return this.makeSend(this.version, this.inflight, this.inflightTracked);
+    }
+    return null;
+  }
+
   resend(): (NonNullable<OtSend> & { dupIfSource: readonly string[] }) | null {
     if (!this.inflight) return null;
-    if (this.inflight.length) return { version: this.version, ops: this.inflight, dupIfSource: [...this.submitted] };
+    if (this.inflight.length) {
+      return { ...this.makeSend(this.version, this.inflight, this.inflightTracked), dupIfSource: [...this.submitted] };
+    }
     this.inflight = null;
+    this.inflightTracked = undefined;
     this.submitted = [];
-    if (!this.pending) return null;
-    this.inflight = this.pending;
-    this.pending = null;
-    return { version: this.version, ops: this.inflight, dupIfSource: [] };
+    const next = this.takeNextPending();
+    return next ? { ...next, dupIfSource: [] } : null;
   }
 
   /**
@@ -427,12 +444,12 @@ export class OtDocument {
    * copy is already ahead of that.
    */
   get sentText(): string | null {
-    return this.inflight && !this.pending ? this.text : null;
+    return this.inflight && this.pendingQueue.length === 0 ? this.text : null;
   }
 
   /** True when everything typed here has reached the server. */
   get settled(): boolean {
-    return this.inflight === null && this.pending === null;
+    return this.inflight === null && this.pendingQueue.length === 0;
   }
 
   /**
@@ -441,7 +458,7 @@ export class OtDocument {
    * would reject a second operation built on a version it has not confirmed.
    * `ops` is the edit itself, sent or not, for moving anchors with the text.
    */
-  local(nextText: string): { send: OtSend; replaced: boolean; ops: OtOp[] } {
+  local(nextText: string, tracked?: boolean): { send: OtSend; replaced: boolean; ops: OtOp[] } {
     const typed = diffToOps(this.text, nextText);
     // See `asOverleafStores`: when it changes what was typed, `text` takes
     // the stored form and the caller has to show it in place of the original.
@@ -449,11 +466,14 @@ export class OtDocument {
     this.text = replaced ? applyOps(this.text, ops) ?? nextText : nextText;
     if (ops.length === 0) return { send: null, replaced, ops };
     if (this.inflight) {
-      this.pending = this.pending ? composeOps(this.pending, ops) : ops;
+      const last = this.pendingQueue.at(-1);
+      if (last && last.tracked === tracked) last.ops = composeOps(last.ops, ops);
+      else this.pendingQueue.push({ ops, tracked });
       return { send: null, replaced, ops };
     }
     this.inflight = ops;
-    return { send: { version: this.version, ops }, replaced, ops };
+    this.inflightTracked = tracked;
+    return { send: this.makeSend(this.version, ops, tracked), replaced, ops };
   }
 
   /**
@@ -465,6 +485,7 @@ export class OtDocument {
   anchor(): { version: number } | null {
     if (this.inflight) return null;
     this.inflight = [];
+    this.inflightTracked = undefined;
     return { version: this.version };
   }
 
@@ -482,22 +503,16 @@ export class OtDocument {
     if (atVersion === null) throw new OtDesyncError(i18n._(msg`An update from Overleaf did not fit this document; it needs to be reloaded.`));
     this.atVersion = atVersion;
     this.inflight = null;
+    this.inflightTracked = undefined;
     this.submitted = [];
     this.version += 1;
-    if (!this.pending) return { send: null };
     // Work typed while waiting can cancel out entirely against someone else's
     // edit — both deleted the same words. There is then nothing to send, and
     // sending an empty operation anyway is worse than useless: the server
     // either rejects it and disconnects or never answers, stalling every
     // later edit (docs/overleaf-protocol.md). Overleaf's own client drops it
     // the same way.
-    if (this.pending.length === 0) {
-      this.pending = null;
-      return { send: null };
-    }
-    this.inflight = this.pending;
-    this.pending = null;
-    return { send: { version: this.version, ops: this.inflight } };
+    return { send: this.takeNextPending() };
   }
 
   /**
@@ -528,10 +543,14 @@ export class OtDocument {
     if (atVersion === null) throw new OtDesyncError(i18n._(msg`An update from Overleaf did not fit this document; it needs to be reloaded.`));
     let incoming = ops;
     if (this.inflight) [this.inflight, incoming] = transformBoth(this.inflight, incoming);
-    if (this.pending) {
-      [this.pending, incoming] = transformBoth(this.pending, incoming);
-      // Cancelled out entirely (see `acknowledge`): nothing is left to send.
-      if (this.pending.length === 0) this.pending = null;
+    if (this.pendingQueue.length > 0) {
+      const nextQueue: { ops: OtOp[]; tracked?: boolean }[] = [];
+      for (const entry of this.pendingQueue) {
+        let transformed: OtOp[];
+        [transformed, incoming] = transformBoth(entry.ops, incoming);
+        if (transformed.length > 0) nextQueue.push({ ops: transformed, tracked: entry.tracked });
+      }
+      this.pendingQueue = nextQueue;
     }
     const next = applyOps(this.text, incoming);
     if (next === null) throw new OtDesyncError(i18n._(msg`An update from Overleaf did not fit this document; it needs to be reloaded.`));
@@ -568,7 +587,8 @@ export class OtDocument {
     this.atVersion = text;
     this.version = version;
     this.inflight = null;
-    this.pending = null;
+    this.inflightTracked = undefined;
+    this.pendingQueue = [];
     this.submitted = [];
   }
 }

@@ -558,6 +558,50 @@ pub(super) fn rejection_message(rejected: String) -> String {
     }
 }
 
+/// Whether this Overleaf project supports native Track Changes (determined by
+/// the project owner's plan and server configuration).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackChangesCapability {
+    Supported,
+    Unsupported,
+    #[default]
+    Unknown,
+}
+
+impl TrackChangesCapability {
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("supported") => Self::Supported,
+            Some("unsupported") => Self::Unsupported,
+            _ => Self::Unknown,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Supported => "supported",
+            Self::Unsupported => "unsupported",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// Derive capability from `joinProject`'s project object.
+    pub fn from_project(
+        features_flag: Option<bool>, track_changes_state_truthy: bool, has_features: bool,
+    ) -> Self {
+        match features_flag {
+            Some(true) => Self::Supported,
+            Some(false) => Self::Unsupported,
+            // When `features` omits `trackChanges` (or is absent with a default
+            // false/empty `trackChangesState`), stay Unknown so a REST probe confirms.
+            None if has_features => Self::Unknown,
+            None if track_changes_state_truthy => Self::Supported,
+            None => Self::Unknown,
+        }
+    }
+}
+
 /// Read the project-wide track-changes setting as it applies to one account.
 ///
 /// Overleaf stores `true` for everyone, `false` for nobody, or a map naming

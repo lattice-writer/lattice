@@ -3,8 +3,9 @@ import { history, redo, undo } from "@codemirror/commands";
 import { EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
-  acceptAll, decideAtCaret, decideHunk, moveToChange, rejectAll, reviewModeExtension, reviewOf,
+  acceptAll, decideAtCaret, decideHunk, moveToChange, rejectAll, reviewModeExtension, reviewOf, setOverleafSyncedPaths,
 } from "./review-mode-extension";
+import { hostExternalChange } from "../editor/host-change";
 import { createReviewModeStore } from "./review-mode-store";
 
 const BASE = "\\section{Intro}\nAttention lets a decoder look at encoder states.\n\\begin{equation}\nE = mc^2\n\\end{equation}\n\\caption{Old results.}\n";
@@ -234,5 +235,38 @@ describe("review mode in the source editor", () => {
     // A file review mode does not track has no marks.
     const figure = editor(store, "plot data\n", "data.csv");
     expect(reviewOf(figure)).toBeNull();
+  });
+
+  it("keeps overleafSynced lockstep across user keystrokes and ignores hostExternalChange transactions", async () => {
+    const { store } = await reviewing();
+    setOverleafSyncedPaths(new Set(["main.tex"]));
+    try {
+      const view = editor(store, BASE);
+      expect(reviewOf(view)?.overleafSynced).toBe(true);
+      expect(texts(view)).toEqual([]);
+
+      // Keystroke 1 & 2 advance the base quietly in lockstep with user typing.
+      type(view, BASE.indexOf("Intro"), BASE.indexOf("Intro") + 5, "Overview");
+      expect(reviewOf(view)?.hunks).toEqual([]);
+      expect(store.baseFor("main.tex")).toBe(BASE.replace("Intro", "Overview"));
+      expect(view.dom.querySelectorAll(".cm-tracked-change-insert").length).toBe(0);
+
+      const afterFirst = view.state.doc.toString();
+      type(view, afterFirst.length, afterFirst.length, "Extra line.\n");
+      expect(reviewOf(view)?.hunks).toEqual([]);
+      expect(store.baseFor("main.tex")).toBe(`${afterFirst}Extra line.\n`);
+
+      // A host/external replacement must NOT advance the base as user typing.
+      const beforeHost = view.state.doc.toString();
+      view.dispatch({
+        changes: { from: beforeHost.length, insert: "External edit.\n" },
+        annotations: hostExternalChange.of(true),
+      });
+      expect(store.baseFor("main.tex")).toBe(beforeHost);
+      expect(reviewOf(view)?.hunks).toHaveLength(1);
+      expect(texts(view)).toEqual(["+External edit.\n"]);
+    } finally {
+      setOverleafSyncedPaths(new Set());
+    }
   });
 });

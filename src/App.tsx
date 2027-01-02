@@ -449,8 +449,8 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     flushWholeFilesBeforeProjectTransitionRef.current = flushDeferredWholeFileSync;
   }, [flushDeferredWholeFileSync]);
   useLayoutEffect(() => {
-    externalOverleafEditsRef.current = overleafRealtime.suspendPaths;
-  }, [overleafRealtime.suspendPaths]);
+    externalOverleafEditsRef.current = overleaf.noteExternalEdits;
+  }, [overleaf.noteExternalEdits]);
 
   const applyOpenSlideMutation = useApplyOpenSlideMutation({
     projectRef, activeFileRef, accept, recordSavedPaths, refreshProject, refreshHistory, loadFile, clearEditor,

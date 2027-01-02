@@ -43,7 +43,7 @@ export const AppSettingsDialog = memo(function AppSettingsDialog({
   synara: Pick<SynaraHost, "runtime" | "retry">;
   overleaf: Pick<
     ReturnType<typeof useOverleafWorkspace>,
-    "overleafSyncMode" | "overleafRealtime" | "refreshOverleafLink"
+    "overleafSyncMode" | "overleafRealtime" | "refreshOverleafLink" | "toggleOverleafTrackChanges" | "togglingTrackChanges"
   >;
   texSetup: TexSetup;
   buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "cleanProject" | "cleaning" | "building">;
@@ -75,7 +75,13 @@ export const AppSettingsDialog = memo(function AppSettingsDialog({
         onOverleafRemoteDeleteChange={setOverleafRemoteDelete}
         overleafChannel={overleafSyncMode === "live" ? overleafRealtime.status : "off"}
         overleafChannelDetail={overleafRealtime.detail}
+        overleafPermission={overleafRealtime.permission}
+        overleafCapability={overleafRealtime.capability}
+        overleafRemoteTrackChanges={overleafRealtime.remoteTrackChanges}
+        onOverleafReconnect={overleafRealtime.reconnect}
         onOverleafLinkChanged={overleaf.refreshOverleafLink}
+        onOverleafToggleTrackChanges={overleaf.toggleOverleafTrackChanges}
+        overleafTogglingTrackChanges={overleaf.togglingTrackChanges}
         onOverleafSyncModeChange={overleafSyncModeSetting.set}
         tab={tab}
         setTab={(next) => {

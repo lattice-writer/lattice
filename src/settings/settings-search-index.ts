@@ -129,6 +129,8 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
     { tab: "overleaf", place: overleaf, id: "overleaf-connection", label: t`Connection` },
     { tab: "overleaf", place: overleaf, id: "overleaf-sync-mode", label: t`Sync mode`, terms: `${t`Live sync`} ${t`Manual`}` },
     { tab: "overleaf", place: overleaf, id: "overleaf-remote-delete", label: t`When you delete a file here`, terms: `${t`Ask before deleting`} ${t`Delete on Overleaf too`} ${t`Keep it on Overleaf`}`, description: t`Overleaf history keeps a copy` },
+    { tab: "overleaf", place: overleaf, id: "overleaf-sync-track-changes", label: t`Sync tracked changes with Overleaf`, terms: `${t`Review`} ${t`Track Changes`} ${t`Refresh`}`, description: t`Tags only your edits as Overleaf suggestions; co-author suggestions keep working.` },
+    { tab: "overleaf", place: overleaf, id: "overleaf-auto-move-agent-edits", label: t`Move all Agent edits to Overleaf`, terms: `${t`Review`} ${t`Track Changes`} ${t`Agent`}`, description: t`When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account.` },
     { tab: "literature", label: literature, place: t`Integrations` },
     { tab: "literature", place: literature, id: "literature-full-text", label: t`Also save full text (Markdown)`, terms: `${t`Adding papers`} ${t`Citation only`} arXiv PDF` },
     ...[["openalex", "OpenAlex"], ["semanticscholar", "Semantic Scholar"], ["firecrawl", "Firecrawl"]].map(([id, name]) => (

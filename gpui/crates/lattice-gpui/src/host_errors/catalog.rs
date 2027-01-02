@@ -1576,7 +1576,7 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("This project is not linked to an Overleaf project.", &[]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "That Overleaf project name cannot be used as a folder name.",
         text: Text::Message("That Overleaf project name cannot be used as a folder name.", &[]),
     },
@@ -1591,52 +1591,52 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Lattice can't save files in that folder. Choose another one.", &[]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "This project is already linked to an Overleaf project.",
         text: Text::Message("This project is already linked to an Overleaf project.", &[]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "These files are too large for Overleaf: {}.",
         text: Text::Message("These files are too large for Overleaf: {files}.", &[("files", Arg::Param(0))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Overleaf does not allow these file names. Rename them first: {}.",
         text: Text::Message("Overleaf does not allow these file names. Rename them first: {files}.", &[("files", Arg::Param(0))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "This project has no files that can be uploaded to Overleaf.",
         text: Text::Message("This project has no files that can be uploaded to Overleaf.", &[]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Resolve the conflict markers before publishing: {}.",
         text: Text::Message("Resolve the conflict markers before publishing: {files}.", &[("files", Arg::Param(0))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Could not prepare {path} for Overleaf: {error}",
         text: Text::Message("Could not prepare {path} for Overleaf: {error}", &[("path", Arg::Param(0)), ("error", Arg::Param(1))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Could not upload the project to Overleaf: {error}",
         text: Text::Message("Could not upload the project to Overleaf: {error}", &[("error", Arg::Param(0))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Overleaf could not create the project ({status}): {detail}",
         text: Text::Message("Overleaf could not create the project ({status}): {detail}", &[("status", Arg::Param(0)), ("detail", Arg::Param(1))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "Overleaf created {}/project/{project_id}, but Lattice could not link this folder: {error}",
         text: Text::Message("Overleaf created {host}/project/{id}, but Lattice could not link this folder: {error}", &[("host", Arg::Param(0)), ("id", Arg::Param(1)), ("error", Arg::Param(2))]),
     },
     Entry {
-        file: "overleaf/link.rs",
+        file: "overleaf/link/transfer.rs",
         literal: "{} is not a folder.",
         text: Text::Message("{path} is not a folder.", &[("path", Arg::Param(0))]),
     },
@@ -2029,6 +2029,156 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "overleaf_git_token.rs",
         literal: "That does not look like an Overleaf git token.",
         text: Text::Message("That does not look like an Overleaf git token.", &[]),
+    },
+    Entry {
+        file: "ipc/overleaf_realtime.rs",
+        literal: "Overleaf Review sync is enabled, but this account or project cannot send tracked suggestions.",
+        text: Text::Message("Overleaf Review sync is enabled, but this account or project cannot send tracked suggestions.", &[]),
+    },
+    Entry {
+        file: "overleaf/doc_push.rs",
+        literal: "Overleaf Review sync is enabled, but this Overleaf project does not support Track Changes. Turn off Overleaf Review sync before syncing.",
+        text: Text::Message("Overleaf Review sync is enabled, but this Overleaf project does not support Track Changes. Turn off Overleaf Review sync before syncing.", &[]),
+    },
+    Entry {
+        file: "overleaf/doc_push.rs",
+        literal: "Overleaf Review sync is enabled, but this account cannot suggest changes on Overleaf.",
+        text: Text::Message("Overleaf Review sync is enabled, but this account cannot suggest changes on Overleaf.", &[]),
+    },
+    Entry {
+        file: "overleaf/doc_push.rs",
+        literal: "Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing.",
+        text: Text::Message("Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing.", &[]),
+    },
+    Entry {
+        file: "overleaf/files.rs",
+        literal: "This project was relinked while checkpointing.",
+        text: Text::Message("This project was relinked while checkpointing.", &[]),
+    },
+    Entry {
+        file: "overleaf/git_sync.rs",
+        literal: "Turn off Overleaf Review sync before syncing through git.",
+        text: Text::Message("Turn off Overleaf Review sync before syncing through git.", &[]),
+    },
+    Entry {
+        file: "overleaf/link.rs",
+        literal: "This project was relinked while syncing.",
+        text: Text::Message("This project was relinked while syncing.", &[]),
+    },
+    Entry {
+        file: "overleaf/link/track_changes.rs",
+        literal: "Overleaf Review sync is unavailable while syncing through git.",
+        text: Text::Message("Overleaf Review sync is unavailable while syncing through git.", &[]),
+    },
+    Entry {
+        file: "overleaf/link/transfer.rs",
+        literal: "This folder is already linked to a different Overleaf project. Stop syncing it first before linking another project.",
+        text: Text::Message("This folder is already linked to a different Overleaf project. Stop syncing it first before linking another project.", &[]),
+    },
+    Entry {
+        file: "overleaf/link/transfer.rs",
+        literal: "This folder is already linked to an Overleaf project.",
+        text: Text::Message("This folder is already linked to an Overleaf project.", &[]),
+    },
+    Entry {
+        file: "overleaf/link/transfer.rs",
+        literal: "This folder already contains files. Try downloading again.",
+        text: Text::Message("This folder already contains files. Try downloading again.", &[]),
+    },
+    Entry {
+        file: "overleaf/link/via.rs",
+        literal: "Turn off Overleaf Review sync before switching to git sync.",
+        text: Text::Message("Turn off Overleaf Review sync before switching to git sync.", &[]),
+    },
+    Entry {
+        file: "overleaf/review/capability.rs",
+        literal: "This Overleaf account can no longer open the project.",
+        text: Text::Message("This Overleaf account can no longer open the project.", &[]),
+    },
+    Entry {
+        file: "overleaf/sync/send.rs",
+        literal: "Overleaf Review sync is enabled, but {names} cannot be sent as live suggestions (for example, carriage returns, emoji, invalid UTF-8, or non-standard text extensions). Remove those characters or turn off Overleaf Review sync to upload plainly.",
+        text: Text::Message("Overleaf Review sync is enabled, but {names} cannot be sent as live suggestions (for example, carriage returns, emoji, invalid UTF-8, or non-standard text extensions). Remove those characters or turn off Overleaf Review sync to upload plainly.", &[("names", Arg::Param(0))]),
+    },
+    Entry {
+        file: "overleaf/sync/send.rs",
+        literal: "Overleaf Review sync is enabled, so text edits must be sent over the live channel instead of uploaded untracked. Reconnect or turn off Overleaf Review sync to upload plainly.",
+        text: Text::Message("Overleaf Review sync is enabled, so text edits must be sent over the live channel instead of uploaded untracked. Reconnect or turn off Overleaf Review sync to upload plainly.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/mod.rs",
+        literal: "Two selected edits have overlapping {label} ranges. Resolve them one at a time.",
+        text: Text::Message("Two selected edits have overlapping {label} ranges. Resolve them one at a time.", &[("label", Arg::Param(0))]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf replaced text next to this edit; sync or merge this file manually before moving this edit to Overleaf.",
+        text: Text::Message("Overleaf replaced text next to this edit; sync or merge this file manually before moving this edit to Overleaf.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf Review sync isn’t available with Git bridge sync.",
+        text: Text::Message("Overleaf Review sync isn’t available with Git bridge sync.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Two selected edits map to overlapping ranges on Overleaf. Resolve them one at a time.",
+        text: Text::Message("Two selected edits map to overlapping ranges on Overleaf. Resolve them one at a time.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Reviewer accounts cannot revert plain text on Overleaf to turn it into a suggestion.",
+        text: Text::Message("Reviewer accounts cannot revert plain text on Overleaf to turn it into a suggestion.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "This edit contains carriage returns or emoji/math symbols outside the BMP that Overleaf cannot promote live.",
+        text: Text::Message("This edit contains carriage returns or emoji/math symbols outside the BMP that Overleaf cannot promote live.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Track Changes isn't available on this Overleaf project.",
+        text: Text::Message("Track Changes isn't available on this Overleaf project.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Your Overleaf account cannot directly promote edits in this project.",
+        text: Text::Message("Your Overleaf account cannot directly promote edits in this project.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf text changed unexpectedly while preparing suggestions.",
+        text: Text::Message("Overleaf text changed unexpectedly while preparing suggestions.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf changed while preparing suggestions; please retry.",
+        text: Text::Message("Overleaf changed while preparing suggestions; please retry.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf live connection closed before sending suggestions.",
+        text: Text::Message("Overleaf live connection closed before sending suggestions.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Overleaf changed while reverting plain text; check the document before retrying.",
+        text: Text::Message("Overleaf changed while reverting plain text; check the document before retrying.", &[]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Could not confirm suggestions after reverting plain text ({err_msg}); Overleaf may still apply them. Check Overleaf before retrying.",
+        text: Text::Message("Could not confirm suggestions after reverting plain text ({err}); Overleaf may still apply them. Check Overleaf before retrying.", &[("err", Arg::Param(0))]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Failed to apply suggestions ({err_msg}). Reverted plain text was restored on Overleaf; please retry.",
+        text: Text::Message("Failed to apply suggestions ({err}). Reverted plain text was restored on Overleaf; please retry.", &[("err", Arg::Param(0))]),
+    },
+    Entry {
+        file: "overleaf/track_changes_conflict/promote.rs",
+        literal: "Failed to confirm suggestions after reverting plain text ({err_msg}); Overleaf's document changed or could not be restored automatically. Check Overleaf before retrying.",
+        text: Text::Message("Failed to confirm suggestions after reverting plain text ({err}); Overleaf's document changed or could not be restored automatically. Check Overleaf before retrying.", &[("err", Arg::Param(0))]),
     },
     Entry {
         file: "papers/import.rs",

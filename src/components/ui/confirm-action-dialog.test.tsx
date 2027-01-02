@@ -77,4 +77,21 @@ describe("ConfirmActionProvider", () => {
     await waitFor(() => expect(screen.getByText("alternative")).toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("supports a secondary alternative action alongside confirm and alternative", async () => {
+    render(<Harness request={() => chooseAction({
+      title: "Resolve conflict?",
+      message: "Choose how to resolve.",
+      confirmLabel: "Keep mine",
+      secondaryAlternativeLabel: "Keep theirs",
+      alternativeLabel: "Keep both",
+    })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Request" }));
+
+    const keepTheirs = await screen.findByRole("button", { name: "Keep theirs" });
+    expect(keepTheirs).toHaveClass("ui-button--ghost");
+    fireEvent.click(keepTheirs);
+
+    await waitFor(() => expect(screen.getByText("secondary")).toBeInTheDocument());
+  });
 });

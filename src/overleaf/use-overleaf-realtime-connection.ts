@@ -21,7 +21,7 @@ const RECONNECT_MAX_MS = 30_000;
 export function useOverleafRealtimeConnection({
   store, enabled, projectRoot: root, projectPermission, callbacksRef,
   publicIdRef, connectionRootRef, uncertainRef, reconcileUnknownRef, requestReconnectRef,
-  noteDocumentTree, noteProject, stopEverything,
+  noteDocumentTree, noteProject, resetProject, stopEverything,
 }: {
   store: OverleafConnectionStore;
   enabled: boolean;
@@ -38,6 +38,7 @@ export function useOverleafRealtimeConnection({
   requestReconnectRef: RefObject<(reason: string, immediate?: boolean) => void>;
   noteDocumentTree: ReturnType<typeof useOverleafDocumentTree>["noteDocumentTree"];
   noteProject: ReturnType<typeof useOpenDocReview>["noteProject"];
+  resetProject: ReturnType<typeof useOpenDocReview>["resetProject"];
   /** Let go of every document, on the way to shutting the connection down. */
   stopEverything: () => void;
 }) {
@@ -48,6 +49,7 @@ export function useOverleafRealtimeConnection({
       setStatus("off");
       setDetail(null);
       noteDocumentTree([]);
+      resetProject();
       setProjectPermission({ projectRoot: null, permission: "unknown" });
       stopEverything();
       connectionRootRef.current = null;
@@ -77,8 +79,16 @@ export function useOverleafRealtimeConnection({
       needsReconnect = true;
       lastReason = reason;
       forgetPermission();
-      if (connecting) droppedWhileConnecting = true;
-      if (retryTimer || connecting) return;
+      if (connecting) {
+        if (!immediate) droppedWhileConnecting = true;
+        return;
+      }
+      if (retryTimer) {
+        if (!immediate) return;
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      if (immediate) retryAttempt = 0;
       const delay = immediate ? 0 : Math.min(RECONNECT_BASE_MS * 2 ** retryAttempt, RECONNECT_MAX_MS);
       if (!immediate) retryAttempt += 1;
       setStatus("connecting");
@@ -168,12 +178,13 @@ export function useOverleafRealtimeConnection({
       // failure: no synchronizer remains for the old project, so release its
       // rooms instead of carrying their paths into the next project.
       stopEverything();
+      resetProject();
       if (connectionRootRef.current === connectingRoot) connectionRootRef.current = null;
       void invoke("overleaf_rt_disconnect", { projectRoot: connectingRoot }).catch(() => {});
     };
     // The refs are stable; listed because they arrive as arguments.
   }, [
-    noteDocumentTree, noteProject, enabled, root, setDetail, setProjectPermission, setStatus, stopEverything,
+    noteDocumentTree, noteProject, resetProject, enabled, root, setDetail, setProjectPermission, setStatus, stopEverything,
     callbacksRef, connectionRootRef, publicIdRef, reconcileUnknownRef, requestReconnectRef, uncertainRef,
   ]);
 

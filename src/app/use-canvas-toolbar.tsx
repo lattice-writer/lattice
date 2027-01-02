@@ -54,7 +54,7 @@ export function useCanvasToolbar({
       onComments={() => tools.open("comments")}
       reviewing={reviewing}
       onReview={() => void (reviewing
-        ? reviewMode.confirmStop()
+        ? reviewMode.confirmStop(overleaf.blockedLivePathsCount)
         : reviewMode.start(file ? { path: file, text: bufferText(file) ?? "" } : undefined))}
       inBrowserTab={inBrowserTab}
       onMoveWorkspace={onMoveWorkspace}

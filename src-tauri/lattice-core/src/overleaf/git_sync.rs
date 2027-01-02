@@ -41,6 +41,9 @@ fn ready(root: &Path, token: Option<String>) -> Result<(SyncState, String, Strin
     if state.sync_via != SyncVia::Git {
         return Err("This project is not set to sync through git.".to_string());
     }
+    if state.sync_track_changes {
+        return Err("Turn off Overleaf Review sync before syncing through git.".to_string());
+    }
     let token = token.filter(|token| !token.trim().is_empty()).ok_or(MISSING_TOKEN)?;
     let url = bridge_url(&state)?;
     Ok((state, url, token))
@@ -84,10 +87,16 @@ pub fn git_abort_merge(root: &Path) -> Result<(), String> {
 /// A bridge outcome in the shape of the web sync's result, so everything that
 /// reads one reads this too; the sync time is recorded with it.
 fn reported(
-    root: &Path, mut state: SyncState, outcome: bridge::Outcome,
+    root: &Path, state: SyncState, outcome: bridge::Outcome,
 ) -> Result<OverleafSyncResult, String> {
-    state.last_sync = Some(now_iso());
-    save_state(root, &state)?;
+    super::link::with_state_lock(root, || {
+        let mut latest = load_state(root)?;
+        if latest.project_id != state.project_id {
+            return Ok(());
+        }
+        latest.last_sync = Some(now_iso());
+        save_state(root, &latest)
+    })?;
     Ok(OverleafSyncResult {
         written: outcome.written,
         pulled: outcome.pulled,

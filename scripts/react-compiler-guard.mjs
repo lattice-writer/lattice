@@ -139,7 +139,7 @@ const BASELINE = {
   "src/overleaf/use-overleaf-login.ts": 1,
   "src/overleaf/use-overleaf-project-snapshot.ts": 1,
   "src/overleaf/use-overleaf-realtime-connection.ts": 1,
-  "src/overleaf/use-overleaf-realtime.ts": 2,
+  "src/overleaf/use-overleaf-realtime.ts": 1,
   "src/overleaf/use-overleaf-track-changes.ts": 1,
   "src/papers/bib-entry-dialog.tsx": 1,
   "src/papers/bibliography-audit.tsx": 1,

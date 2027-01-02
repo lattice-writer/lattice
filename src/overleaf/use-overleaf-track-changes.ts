@@ -9,7 +9,7 @@
  * its author's membership in the project; folding the lookup into the change
  * list would lose the name the moment someone left.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { isProvisional } from "./overleaf-suggestions";
@@ -74,7 +74,8 @@ export function useOverleafTrackChanges(options: {
   // Actions finish asynchronously after the render that started them, so they
   // read the latest options rather than the ones they closed over.
   const latest = useRef(options);
-  useEffect(() => {
+  const inFlightRef = useRef(false);
+  useLayoutEffect(() => {
     latest.current = options;
   });
 
@@ -109,62 +110,172 @@ export function useOverleafTrackChanges(options: {
     [authors, unknownAuthor],
   );
 
-  /** Run an action for `ids`; it answers with the document it changed, which is reloaded if still open. */
-  const run = useCallback(async (ids: string[], action: (current: typeof options) => Promise<string>) => {
+  /** Run an action for `ids`; it answers with the project & document it changed, which is reloaded if still open. */
+  const run = useCallback(async (ids: string[], action: (current: typeof options) => Promise<{ projectRoot: string; docId: string }>) => {
     if (!ids.length) return;
+    if (inFlightRef.current) {
+      throw new Error(t`An edit is still on its way to Overleaf. Try again in a moment.`);
+    }
     if (!latest.current.canAct) {
       const message = t`This account cannot accept or reject suggestions here.`;
       setError(message);
       throw new Error(message);
     }
+    inFlightRef.current = true;
     setBusy(ids.length === 1 ? ids[0]! : "all");
     setError(null);
     try {
-      const targetDocId = await action(latest.current);
-      // The mutation belongs to the document captured by the request. If the
-      // writer moved meanwhile, reloading the newly visible document is both
-      // unrelated and disruptive; reopening the target observes the change.
-      if (latest.current.docId === targetDocId) latest.current.reload();
+      const target = await action(latest.current);
+      // The mutation belongs to the project & document captured by the request.
+      if (
+        latest.current.projectRoot === target.projectRoot
+        && latest.current.docId === target.docId
+      ) {
+        latest.current.reload();
+      }
     } catch (reason) {
       setError(String(reason));
       throw reason;
     } finally {
+      inFlightRef.current = false;
       setBusy(null);
     }
   }, [t]);
 
-  const accept = useCallback((changeIds: string[]) => run(changeIds, async ({ docId, projectRoot, settledVersion }) => {
+  const resolveProvisionalIds = useCallback(async (
+    projectRoot: string,
+    docId: string,
+    version: number,
+    requestedIds: string[],
+    knownChanges: TrackedChange[],
+  ): Promise<TrackedChange[] | null> => {
+    if (!requestedIds.some((id) => isProvisional({ id }))) {
+      return knownChanges.filter((change) => requestedIds.includes(change.id));
+    }
+    const read = await invoke<{ resumed?: boolean; caughtUp?: unknown[]; changes?: TrackedChange[] }>(
+      "overleaf_rt_doc_ranges",
+      { projectRoot, docId, version },
+    ).catch(() => null);
+    if (!read?.resumed || read.caughtUp?.length || !read.changes) return null;
+    const serverChanges = read.changes;
+    const uniqueIds = Array.from(new Set(requestedIds));
+    const claimed = new Set<string>(
+      knownChanges
+        .filter((c) => !isProvisional(c) && !uniqueIds.includes(c.id))
+        .map((c) => c.id),
+    );
+    const resolvedByReqId = new Map<string, TrackedChange>();
+    // Claim all direct non-provisional IDs first so provisional matching cannot steal them.
+    for (const id of uniqueIds) {
+      if (isProvisional({ id })) continue;
+      const direct = serverChanges.find((c) => c.id === id && !claimed.has(c.id));
+      if (!direct) return null;
+      claimed.add(direct.id);
+      resolvedByReqId.set(id, direct);
+    }
+    for (const id of uniqueIds) {
+      if (!isProvisional({ id })) continue;
+      const snap = knownChanges.find((c) => c.id === id);
+      if (!snap) return null;
+      const candidates = serverChanges.filter((c) => (
+        !isProvisional(c)
+        && !claimed.has(c.id)
+        && c.deletion === snap.deletion
+        && c.text === snap.text
+        && c.userId === snap.userId
+        && Math.abs(c.position - snap.position) <= 64
+      ));
+      const match = candidates.length === 1
+        ? candidates[0]
+        : (() => {
+          const exact = candidates.filter((c) => c.position === snap.position);
+          return exact.length === 1 ? exact[0] : undefined;
+        })();
+      if (!match) return null;
+      claimed.add(match.id);
+      resolvedByReqId.set(id, match);
+    }
+    const resolved = uniqueIds
+      .map((id) => resolvedByReqId.get(id))
+      .filter((item): item is TrackedChange => Boolean(item));
+    return resolved.length === uniqueIds.length ? resolved : null;
+  }, []);
+
+  const accept = useCallback((changeIds: string[]) => run(changeIds, async ({ docId, projectRoot, settledVersion, changes }) => {
     if (!docId) throw new Error(t`Open the document this suggestion is in first.`);
     if (!projectRoot) throw new Error(t`Open the linked Overleaf project first.`);
-    // Worked out here and not yet read back from Overleaf (./overleaf-suggestions):
-    // Overleaf has no such id to accept.
-    if (settledVersion() === null || changeIds.some((id) => isProvisional({ id }))) {
+    const version = settledVersion();
+    if (version === null) {
       throw new Error(t`An edit is still on its way to Overleaf. Try accepting again in a moment.`);
     }
-    await invoke("overleaf_accept_changes", { projectRoot, docId, changeIds });
-    return docId;
-  }), [run, t]);
+    let resolvedIds = changeIds;
+    if (changeIds.some((id) => isProvisional({ id }))) {
+      const matched = await resolveProvisionalIds(projectRoot, docId, version, changeIds, changes);
+      if (!matched) {
+        throw new Error(t`An edit is still on its way to Overleaf. Try accepting again in a moment.`);
+      }
+      if (
+        !latest.current.canAct
+        || latest.current.projectRoot !== projectRoot
+        || latest.current.docId !== docId
+        || latest.current.settledVersion() !== version
+      ) {
+        throw new Error(t`An edit is still on its way to Overleaf. Try accepting again in a moment.`);
+      }
+      resolvedIds = matched.map((c) => c.id);
+    }
+    await invoke("overleaf_accept_changes", { projectRoot, docId, changeIds: resolvedIds });
+    return { projectRoot, docId };
+  }), [run, t, resolveProvisionalIds]);
 
   const reject = useCallback((toReject: TrackedChange[]) => run(toReject.map((change) => change.id), async (current) => {
     if (!current.docId) throw new Error(t`Open the document this suggestion is in first.`);
     if (!current.projectRoot) throw new Error(t`Open the linked Overleaf project first.`);
-    const reservation = current.reserveOperation();
+    const docId = current.docId;
+    const projectRoot = current.projectRoot;
+    let targets = toReject;
+    if (toReject.some((c) => isProvisional(c))) {
+      const version = current.settledVersion();
+      if (version === null) {
+        throw new Error(t`An edit is still on its way to Overleaf. Try rejecting again in a moment.`);
+      }
+      const matched = await resolveProvisionalIds(
+        projectRoot,
+        docId,
+        version,
+        toReject.map((c) => c.id),
+        current.changes,
+      );
+      if (!matched) {
+        throw new Error(t`An edit is still on its way to Overleaf. Try rejecting again in a moment.`);
+      }
+      if (
+        !latest.current.canAct
+        || latest.current.projectRoot !== projectRoot
+        || latest.current.docId !== docId
+        || latest.current.settledVersion() !== version
+      ) {
+        throw new Error(t`An edit is still on its way to Overleaf. Try rejecting again in a moment.`);
+      }
+      targets = matched;
+    }
+    const reservation = latest.current.reserveOperation();
     if (reservation === null) {
       throw new Error(t`An edit is still on its way to Overleaf. Try rejecting again in a moment.`);
     }
     try {
       await invoke("overleaf_reject_changes", {
-        projectRoot: current.projectRoot,
+        projectRoot,
         docId: reservation.docId,
         version: reservation.version,
-        changes: toReject,
+        changes: targets,
       });
     } catch (reason) {
-      current.noteReservedOperationUnknown(reservation, reason);
+      latest.current.noteReservedOperationUnknown(reservation, reason);
       throw reason;
     }
-    return reservation.docId;
-  }), [run, t]);
+    return { projectRoot, docId: reservation.docId };
+  }), [run, t, resolveProvisionalIds]);
 
   return { authorName, busy, error, accept, reject };
 }

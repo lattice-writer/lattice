@@ -56,6 +56,28 @@ describe("the project's track-changes setting", () => {
     await typeAndSend(result, "alpha!?");
     expect(tracked()).toEqual([true, false]);
   });
+
+  it("snapshots tracked synchronously before async hash or docAck resolves", async () => {
+    const { result } = await mountLive();
+    emit({ type: "trackChangesToggled", on: true });
+    await act(async () => {
+      result.current.pushLocal("alpha!");
+      vi.advanceTimersByTime(300);
+    });
+    // Queue a second edit while tracked is still true, then toggle off before docAck.
+    await act(async () => {
+      result.current.pushLocal("alpha!!");
+      vi.advanceTimersByTime(300);
+    });
+    emit({ type: "trackChangesToggled", on: false });
+    await act(async () => {
+      emit({ type: "docAck", docId: DOC_A, version: 10 });
+    });
+    await waitFor(() => expect(tracked()).toEqual([true, true]));
+    emit({ type: "docAck", docId: DOC_A, version: 11 });
+    await typeAndSend(result, "alpha!!?");
+    expect(tracked()).toEqual([true, true, false]);
+  });
 });
 
 describe("suggestions as they are made", () => {

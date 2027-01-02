@@ -500,6 +500,12 @@ export type OverleafLink = {
   lastSync: string | null;
   /** Linked, but not syncing until it is resumed. */
   paused: boolean;
+  syncVia?: "rest" | "git";
+  permission?: string | null;
+  syncTrackChanges?: boolean;
+  autoMoveAgentEdits?: boolean;
+  trackChangesCapability?: string | null;
+  trackChangesCheckedAt?: string | null;
 };
 type OverleafConflict = {
   path: string;

@@ -36,12 +36,16 @@ export type ReviewModeState = Readonly<{
   notice: string | null;
   /** Counts the bases written to disk, so the PDF with changes marked follows an accept. */
   revision: number;
+  /** Bumped synchronously whenever bases are loaded, cleared, or updated via `setBase`. */
+  baseRevision: number;
+  /** Bumped only after `review_mode_stop` succeeds on disk while still on the same project. */
+  stopConfirmedRevision: number;
 }>;
 
 type Loaded = { startedAt: string; bases: Record<string, string>; excluded?: string[] };
 
 /** The files review mode tracks: the paper's LaTeX and its bibliography, eight folders deep as the host looks. */
-const isReviewablePath = (path: string) => /\.(?:tex|bib)$/i.test(path) && path.split("/").length <= 8;
+export const isReviewablePath = (path: string) => /\.(?:tex|bib)$/i.test(path) && path.split("/").length <= 8;
 
 /** How long a base waits before it is written, so an accept-all or a run of accepts is one write. */
 const SAVE_DELAY_MS = 400;
@@ -54,13 +58,21 @@ const editorText = (text: string) => text.replace(/\r\n?/g, "\n");
 export type ReviewModeStore = ReturnType<typeof createReviewModeStore>;
 
 export function createReviewModeStore(call: typeof invoke = invoke) {
-  let state: ReviewModeState = { root: null, active: false, marked: false, notice: null, revision: 0 };
+  let state: ReviewModeState = {
+    root: null, active: false, marked: false, notice: null, revision: 0, baseRevision: 0, stopConfirmedRevision: 0,
+  };
   let bases = new Map<string, string>();
   /** Files the host left out when review mode was turned on (too big, or not text): never tracked. */
   let excluded = new Set<string>();
   /** When this review mode was turned on, naming it apart from an earlier one; null while it is off. */
   let session: string | null = null;
   let generation = 0;
+  let lifecycleTail: Promise<void> = Promise.resolve();
+  const enqueueLifecycle = <T,>(task: () => Promise<T>): Promise<T> => {
+    const run = lifecycleTail.then(task, task);
+    lifecycleTail = run.then(() => undefined, () => undefined);
+    return run;
+  };
   const listeners = new Set<() => void>();
   const views = new Map<string, Set<EditorView>>();
   const pushers = new Map<EditorView, (base: string | null) => void>();
@@ -107,7 +119,7 @@ export function createReviewModeStore(call: typeof invoke = invoke) {
     session = loaded?.startedAt ?? null;
     coauthor.clear();
     const same = state.active && state.root === root;
-    set({ root, active: loaded !== null, marked: loaded !== null && (!same || state.marked), notice: null });
+    set({ root, active: loaded !== null, marked: loaded !== null && (!same || state.marked), notice: null, baseRevision: state.baseRevision + 1 });
     push();
   };
 
@@ -119,42 +131,48 @@ export function createReviewModeStore(call: typeof invoke = invoke) {
     get: () => state,
 
     /** Read whether `root` is in review mode; a later load or switch wins. */
-    async load(root: string | null) {
+    load(root: string | null) {
       const current = ++generation;
-      const loaded = root ? await call<Loaded | null>("review_mode_load", { projectRoot: root }).catch(() => null) : null;
-      if (current === generation) adopt(root, loaded);
+      return enqueueLifecycle(async () => {
+        if (current !== generation) return;
+        const loaded = root ? await call<Loaded | null>("review_mode_load", { projectRoot: root }).catch(() => null) : null;
+        if (current === generation) adopt(root, loaded);
+      });
     },
 
     /**
      * Turn review mode on: every file's text now becomes its base. `open` is
      * the file in the editor, whose unsaved text is what the writer sees.
      */
-    async start(open?: { path: string; text: string }) {
+    start(open?: { path: string; text: string }) {
       const root = state.root;
-      if (!root || state.active) return;
+      if (!root || state.active) return Promise.resolve();
       const current = ++generation;
-      let loaded: Loaded;
-      try {
-        loaded = await call<Loaded>("review_mode_start", { projectRoot: root });
-      } catch (reason) {
-        if (current === generation) report(reason);
-        return;
-      }
-      if (current !== generation) return;
-      adopt(root, loaded);
-      if (open && store.baseFor(open.path) !== null) {
-        store.setBase(open.path, open.text);
-        push(open.path);
-      }
+      return enqueueLifecycle(async () => {
+        if (current !== generation) return;
+        let loaded: Loaded;
+        try {
+          loaded = await call<Loaded>("review_mode_start", { projectRoot: root });
+        } catch (reason) {
+          if (current === generation) report(reason);
+          return;
+        }
+        if (current !== generation) return;
+        adopt(root, loaded);
+        if (open && store.baseFor(open.path) !== null) {
+          store.setBase(open.path, open.text);
+          push(open.path);
+        }
+      });
     },
 
     /**
      * Turn review mode off: the files stay as they are and the bases are
      * deleted. When they could not be, review mode is read back as the disk has it.
      */
-    async stop() {
+    stop() {
       const root = state.root;
-      if (!root || !state.active) return;
+      if (!root || !state.active) return Promise.resolve();
       const current = ++generation;
       for (const timer of pendingSaves.values()) clearTimeout(timer);
       pendingSaves.clear();
@@ -162,21 +180,32 @@ export function createReviewModeStore(call: typeof invoke = invoke) {
       excluded = new Set();
       session = null;
       coauthor.clear();
-      set({ active: false, marked: false, notice: null });
+      set({ active: false, marked: false, notice: null, baseRevision: state.baseRevision + 1 });
       push();
-      try {
-        await call("review_mode_stop", { projectRoot: root });
-      } catch (reason) {
-        report(reason);
-        if (current === generation) await store.load(root);
-      }
+      return enqueueLifecycle(async () => {
+        try {
+          await call("review_mode_stop", { projectRoot: root });
+          if (current === generation && state.root === root && !state.active) {
+            set({ stopConfirmedRevision: state.stopConfirmedRevision + 1 });
+          }
+        } catch (reason) {
+          report(reason);
+          if (current === generation) {
+            const loaded = await call<Loaded | null>("review_mode_load", { projectRoot: root }).catch(() => null);
+            if (current === generation) adopt(root, loaded);
+          }
+        }
+      });
     },
 
     /** Turn review mode off once the writer agrees: the changes waiting stop being marked. */
-    async confirmStop() {
+    async confirmStop(blockedCount = 0) {
+      const message = blockedCount > 0
+        ? i18n._(msg`Your edits stay in the files, the changes waiting for review are no longer marked, and ${blockedCount} held file(s) will resume normal Overleaf syncing.`)
+        : i18n._(msg`Your edits stay in the files. The changes waiting for review are no longer marked.`);
       const agreed = await confirmAction({
         title: i18n._(msg`Stop tracking changes?`),
-        message: i18n._(msg`Your edits stay in the files. The changes waiting for review are no longer marked.`),
+        message,
         confirmLabel: i18n._(msg`Stop tracking`),
       });
       if (agreed) await store.stop();
@@ -193,13 +222,24 @@ export function createReviewModeStore(call: typeof invoke = invoke) {
       return bases.get(path) ?? "";
     },
 
+    /** Every tracked path currently holding a base in memory. */
+    trackedPaths: (): string[] => (state.active ? [...bases.keys()] : []),
+
     /** The editor's base for `path` changed: an accept, an undo of one, or a co-author's edit. */
-    setBase(path: string, base: string) {
-      if (store.baseFor(path) === null || bases.get(path) === base) return;
-      bases.set(path, base);
+    setBase(path: string, base: string, options?: { quiet?: boolean }) {
+      const normalized = editorText(base);
+      if (store.baseFor(path) === null || bases.get(path) === normalized) return;
+      bases.set(path, normalized);
+      if (!options?.quiet) set({ baseRevision: state.baseRevision + 1 });
       const timer = pendingSaves.get(path);
       if (timer !== undefined) clearTimeout(timer);
       pendingSaves.set(path, setTimeout(() => void flushSave(path), SAVE_DELAY_MS));
+    },
+
+    /** Update `path`'s base and immediately dispatch it to any mounted editors. */
+    pushBase(path: string, base: string) {
+      store.setBase(path, base);
+      push(path);
     },
 
     /** Write every waiting base now, before something reads them from disk (the PDF with changes marked). */

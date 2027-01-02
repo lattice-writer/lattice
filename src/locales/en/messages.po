@@ -80,6 +80,10 @@ msgstr "“{name}” is already in the project root"
 msgid "“{path}” differs in case from {file} on disk. Overleaf and arXiv can fail to find it."
 msgstr "“{path}” differs in case from {file} on disk. Overleaf and arXiv can fail to find it."
 
+#: src/app/overleaf-review-promotion.ts
+msgid "“{path}” has edits that were accepted locally or made while Track changes was off. Turn off Overleaf Review sync or resolve it in Overleaf before resuming live sync."
+msgstr "“{path}” has edits that were accepted locally or made while Track changes was off. Turn off Overleaf Review sync or resolve it in Overleaf before resuming live sync."
+
 #: src/editor/harper-spellcheck.ts
 msgid "“{problem}” isn't in the {languageName} dictionary"
 msgstr "“{problem}” isn't in the {languageName} dictionary"
@@ -188,6 +192,11 @@ msgstr "{0} could not be connected. Try Settings › MCP."
 #: src/papers/bibliography-audit.tsx
 msgid "{0} differ from a source's record"
 msgstr "{0} differ from a source's record"
+
+#. placeholder {0}: outcome.reports.length
+#: src/app/overleaf-review-promotion.ts
+msgid "{0} edit(s) differ from Overleaf’s current text (or are already synced as plain text). Choose how to resolve."
+msgstr "{0} edit(s) differ from Overleaf’s current text (or are already synced as plain text). Choose how to resolve."
 
 #. placeholder {0}: file.entries
 #: src/papers/bibliography-audit.tsx
@@ -1083,6 +1092,14 @@ msgstr "{operation} request error"
 #: src/telemetry/diagnostic-request.ts
 msgid "{operation} request success"
 msgstr "{operation} request success"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "{overlaps} edit(s) overlap an open Overleaf suggestion (including co-author suggestions). Choose how to resolve. (Cancel keeps Overleaf unchanged and leaves your local edits to reject or adjust.)"
+msgstr "{overlaps} edit(s) overlap an open Overleaf suggestion (including co-author suggestions). Choose how to resolve. (Cancel keeps Overleaf unchanged and leaves your local edits to reject or adjust.)"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "{overlaps} edit(s) overlap an open Overleaf suggestion and {diverged} diverged from Overleaf’s text. Choose how to resolve. (Cancel keeps Overleaf unchanged and leaves your local edits to reject or adjust.)"
+msgstr "{overlaps} edit(s) overlap an open Overleaf suggestion and {diverged} diverged from Overleaf’s text. Choose how to resolve. (Cancel keeps Overleaf unchanged and leaves your local edits to reject or adjust.)"
 
 #: src/history/compare-versions.tsx
 msgid "{paragraphs} changed paragraphs"
@@ -2480,6 +2497,10 @@ msgstr "alphaXiv overview returned HTTP {status}."
 msgid "Already in Papers"
 msgstr "Already in Papers"
 
+#: src/app/overleaf-review-promotion.ts
+msgid "Already moving edits for this file to Overleaf."
+msgstr "Already moving edits for this file to Overleaf."
+
 #. placeholder {0}: joinList(fix.unprinted)
 #: src/papers/bibliography-audit.tsx
 msgid "Also changes: {0}"
@@ -2520,7 +2541,9 @@ msgstr "An edit could not be saved, so the window stayed open. Close or quit aga
 msgid "An edit is still on its way to Overleaf. Try accepting again in a moment."
 msgstr "An edit is still on its way to Overleaf. Try accepting again in a moment."
 
+#: src/app/overleaf-review-promotion.ts
 #: src/overleaf/use-overleaf-realtime.ts
+#: src/overleaf/use-overleaf-track-changes.ts
 msgid "An edit is still on its way to Overleaf. Try again in a moment."
 msgstr "An edit is still on its way to Overleaf. Try again in a moment."
 
@@ -2539,6 +2562,10 @@ msgstr "An exec plugin needs `[targets]`."
 #: src/papers/bib-format.ts
 msgid "An existing bibliography entry has an invalid citation key."
 msgstr "An existing bibliography entry has an invalid citation key."
+
+#: src/app/use-overleaf-review-holds.ts
+msgid "An external or Agent edit was held locally because Track changes is off. Turn on Track changes or move held edits before resuming Overleaf sync."
+msgstr "An external or Agent edit was held locally because Track changes is off. Turn on Track changes or move held edits before resuming Overleaf sync."
 
 #: src/platform/host-errors-project.ts
 msgid "An imported file"
@@ -4070,6 +4097,11 @@ msgstr "Check this sentence again"
 msgid "checked"
 msgstr "checked"
 
+#. placeholder {0}: relativeTime(overleaf.lastChecked)
+#: src/history/review-mode-bar.tsx
+msgid "Checked {0}"
+msgstr "Checked {0}"
+
 #: src/project/submission-items.tsx
 msgid "checked {checked}"
 msgstr "checked {checked}"
@@ -4091,6 +4123,10 @@ msgstr "Checking {completed} of {progressTotal}…"
 msgid "Checking out files…"
 msgstr "Checking out files…"
 
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Checking Overleaf Track Changes support…"
+msgstr "Checking Overleaf Track Changes support…"
+
 #: src/overleaf/overleaf-connect.tsx
 msgid "Checking the connection to {linkedHost}…"
 msgstr "Checking the connection to {linkedHost}…"
@@ -4104,7 +4140,9 @@ msgstr "Checking this reference…"
 msgid "Checking your Overleaf connection…"
 msgstr "Checking your Overleaf connection…"
 
+#: src/history/review-mode-bar.tsx
 #: src/onboarding/get-started-panel.tsx
+#: src/overleaf/overleaf-connect.tsx
 #: src/papers/bibliography-audit.tsx
 #: src/project/arxiv-export-dialog.tsx
 msgid "Checking…"
@@ -5381,6 +5419,10 @@ msgstr "Could not check for same-title records: {error}. Retry or supply a DOI."
 msgid "Could not collect runtime logs."
 msgstr "Could not collect runtime logs."
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Could not confirm suggestions after reverting plain text ({err}); Overleaf may still apply them. Check Overleaf before retrying."
+msgstr "Could not confirm suggestions after reverting plain text ({err}); Overleaf may still apply them. Check Overleaf before retrying."
+
 #: src/canvas/paper-selection-actions.tsx
 msgid "Could not copy the source link"
 msgstr "Could not copy the source link"
@@ -5482,6 +5524,12 @@ msgstr "Could not find included file “{path}”."
 msgid "Could not find this passage in the PDF"
 msgstr "Could not find this passage in the PDF"
 
+#. placeholder {0}: String(reason)
+#: src/overleaf/overleaf-realtime-join.ts
+#: src/overleaf/overleaf-realtime-lifecycle.ts
+msgid "Could not hand this file back to Overleaf sync ({0}). Syncing remains paused for this file."
+msgstr "Could not hand this file back to Overleaf sync ({0}). Syncing remains paused for this file."
+
 #: src/overleaf/use-overleaf-realtime.ts
 msgid "Could not hand this file back to Overleaf sync ({detail}). Syncing remains paused for this file."
 msgstr "Could not hand this file back to Overleaf sync ({detail}). Syncing remains paused for this file."
@@ -5513,6 +5561,11 @@ msgstr "Could not locate your macOS Application Support folder."
 #: src/platform/host-errors-project.ts
 msgid "Could not lock {file}: {error}"
 msgstr "Could not lock {file}: {error}"
+
+#. placeholder {0}: toMessage(reason)
+#: src/app/overleaf-review-promotion.ts
+msgid "Could not move edits to Overleaf: {0}"
+msgstr "Could not move edits to Overleaf: {0}"
 
 #: src/app/open-linked-file.ts
 msgid "Could not open {name}. {message}"
@@ -5555,13 +5608,14 @@ msgstr "Could not open the Overleaf sign-in window: {error}"
 msgid "Could not open the PDF in a new window: {error}"
 msgstr "Could not open the PDF in a new window: {error}"
 
-#: src/app/use-overleaf-workspace.ts
+#: src/app/use-overleaf-link.ts
 msgid "Could not open the project because its Overleaf host is invalid."
 msgstr "Could not open the project because its Overleaf host is invalid."
 
-#: src/app/use-overleaf-workspace.ts
-msgid "Could not open the project on Overleaf: {message}"
-msgstr "Could not open the project on Overleaf: {message}"
+#. placeholder {0}: toMessage(reason)
+#: src/app/use-overleaf-link.ts
+msgid "Could not open the project on Overleaf: {0}"
+msgstr "Could not open the project on Overleaf: {0}"
 
 #: src/papers/zotero-link.ts
 msgid "Could not open Zotero"
@@ -5570,6 +5624,14 @@ msgstr "Could not open Zotero"
 #: src/papers/audit-messages.ts
 msgid "Could not parse {count} bibliography construct(s)."
 msgstr "Could not parse {count} bibliography construct(s)."
+
+#: src/app/overleaf-review-actions.ts
+msgid "Could not pause live editing for all files with local edits. Try again in a moment."
+msgstr "Could not pause live editing for all files with local edits. Try again in a moment."
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Could not pause live editing for this file. Try again in a moment."
+msgstr "Could not pause live editing for this file. Try again in a moment."
 
 #: src/canvas/proofread-card.tsx
 msgid "Could not polish"
@@ -5611,6 +5673,12 @@ msgstr "Could not reach Overleaf: {error}"
 msgid "Could not reach the TeX Live package repository. Check the network connection, then try again."
 msgstr "Could not reach the TeX Live package repository. Check the network connection, then try again."
 
+#. placeholder {0}: toMessage(err)
+#: src/app/overleaf-review-actions.ts
+#: src/app/overleaf-review-promotion.ts
+msgid "Could not read “{path}”: {0}"
+msgstr "Could not read “{path}”: {0}"
+
 #: src/platform/host-errors-project.ts
 msgid "Could not read {file}: {error}. Fix or delete that file."
 msgstr "Could not read {file}: {error}. Fix or delete that file."
@@ -5636,6 +5704,10 @@ msgstr "Could not read the arXiv title lookup: {error}"
 #: src/platform/host-errors-setup.ts
 msgid "Could not read the endpoint settings: {error}"
 msgstr "Could not read the endpoint settings: {error}"
+
+#: src/app/use-overleaf-link.ts
+msgid "Could not read the Overleaf project link. Refresh or reopen the project to retry."
+msgstr "Could not read the Overleaf project link. Refresh or reopen the project to retry."
 
 #: src/platform/host-errors-setup.ts
 msgid "Could not read the TeX Live installer archive: {error}"
@@ -5814,6 +5886,10 @@ msgstr "Could not unpack the rtex archive: {error}"
 msgid "Could not unpack the TeX Live installer: {error}"
 msgstr "Could not unpack the TeX Live installer: {error}"
 
+#: src/overleaf/overleaf-connect.tsx
+msgid "Could not update setting"
+msgstr "Could not update setting"
+
 #: src/project/figure-converters-actions.ts
 #: src/project/figure-converters.ts
 msgid "Could not update the figure"
@@ -5830,6 +5906,11 @@ msgstr "Could not upload the project to Overleaf: {error}"
 #: src/platform/host-errors-setup.ts
 msgid "Could not verify {file}: {error}"
 msgstr "Could not verify {file}: {error}"
+
+#. placeholder {0}: toMessage(err)
+#: src/app/overleaf-review-promotion.ts
+msgid "Could not verify Overleaf Review sync state: {0}"
+msgstr "Could not verify Overleaf Review sync state: {0}"
 
 #: src/platform/host-errors-setup.ts
 msgid "Could not wait for {program}: {error}"
@@ -6438,6 +6519,10 @@ msgstr "Discarded the agent's bibliography changes."
 #: src/app/mcp-clients.tsx
 msgid "Disconnect {name}"
 msgstr "Disconnect {name}"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "disconnected"
+msgstr "disconnected"
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -7422,6 +7507,14 @@ msgstr "Extend the block selection"
 #: src/trellis/trellis-header-tools.tsx
 msgid "Failed"
 msgstr "Failed"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Failed to apply suggestions ({err}). Reverted plain text was restored on Overleaf; please retry."
+msgstr "Failed to apply suggestions ({err}). Reverted plain text was restored on Overleaf; please retry."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Failed to confirm suggestions after reverting plain text ({err}); Overleaf's document changed or could not be restored automatically. Check Overleaf before retrying."
+msgstr "Failed to confirm suggestions after reverting plain text ({err}); Overleaf's document changed or could not be restored automatically. Check Overleaf before retrying."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Failed to send \"{path}\" to Overleaf: {error}"
@@ -9578,6 +9671,7 @@ msgstr "Keep {current}"
 msgid "Keep 1 change"
 msgstr "Keep 1 change"
 
+#: src/app/overleaf-review-promotion.ts
 #: src/editor/conflict-choices.ts
 #: src/project/import-conflict-dialog.tsx
 msgid "Keep both"
@@ -9608,6 +9702,10 @@ msgstr "Keep it on Overleaf"
 #: src/papers/bibliography-audit.tsx
 msgid "Keep mine"
 msgstr "Keep mine"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Keep mine as suggestion"
+msgstr "Keep mine as suggestion"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "Keep my fields"
@@ -9642,6 +9740,7 @@ msgstr "Keep the current text"
 msgid "Keep the text from before the agent"
 msgstr "Keep the text from before the agent"
 
+#: src/app/overleaf-review-promotion.ts
 #: src/editor/conflict-choices.ts
 msgid "Keep theirs"
 msgstr "Keep theirs"
@@ -9798,6 +9897,11 @@ msgstr "Last build"
 #: src/papers/bibliography-audit.tsx
 msgid "Last checked"
 msgstr "Last checked"
+
+#. placeholder {0}: relativeTime(trackChanges.checkedAt)
+#: src/overleaf/overleaf-connect.tsx
+msgid "Last checked {0}"
+msgstr "Last checked {0}"
 
 #: src/canvas/status-save-state.tsx
 msgid "Last synced"
@@ -10394,6 +10498,10 @@ msgstr "Link definition"
 msgid "Link this folder"
 msgstr "Link this folder"
 
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Link this project to Overleaf to sync tracked changes."
+msgstr "Link this project to Overleaf to sync tracked changes."
+
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Link to a page or external URL."
 msgstr "Link to a page or external URL."
@@ -10764,6 +10872,10 @@ msgstr "Manual"
 #: src/settings/settings-search-index.ts
 msgid "Manual only"
 msgstr "Manual only"
+
+#: src/overleaf/use-overleaf-realtime.ts
+msgid "manual refresh"
+msgstr "manual refresh"
 
 #: src/canvas/editor-status-bar.tsx
 msgid "Manuscript"
@@ -11173,6 +11285,12 @@ msgstr "Most downloaded"
 msgid "Move {title} to"
 msgstr "Move {title} to"
 
+#: src/history/review-mode-bar.tsx
+#: src/overleaf/overleaf-connect.tsx
+#: src/settings/settings-search-index.ts
+msgid "Move all Agent edits to Overleaf"
+msgstr "Move all Agent edits to Overleaf"
+
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Move left"
 msgstr "Move left"
@@ -11189,6 +11307,10 @@ msgstr "Move the block up or down"
 msgid "Move the line up or down"
 msgstr "Move the line up or down"
 
+#: src/app/overleaf-review-actions.ts
+msgid "Move them to Overleaf as your suggestions now, or keep them as-is and only track new edits going forward?"
+msgstr "Move them to Overleaf as your suggestions now, or keep them as-is and only track new edits going forward?"
+
 #: src/editor/markdown/engine/views/media-row-view.tsx
 msgid "Move this page"
 msgstr "Move this page"
@@ -11197,6 +11319,11 @@ msgstr "Move this page"
 msgid "Move this picture"
 msgstr "Move this picture"
 
+#: src/app/overleaf-review-actions.ts
+#: src/history/review-mode-extension.ts
+msgid "Move to Overleaf"
+msgstr "Move to Overleaf"
+
 #: src/trellis/trellis-labels.ts
 msgid "Moved"
 msgstr "Moved"
@@ -11204,6 +11331,24 @@ msgstr "Moved"
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Moved “{name}” to position {position} of {count}"
 msgstr "Moved “{name}” to position {position} of {count}"
+
+#. placeholder {0}: outcome.sentCount
+#: src/app/overleaf-review-promotion.ts
+msgid "Moved {0} edit(s) to Overleaf as suggestions"
+msgstr "Moved {0} edit(s) to Overleaf as suggestions"
+
+#. placeholder {0}: toMessage(writeErr)
+#: src/app/overleaf-review-promotion.ts
+msgid "Moved edits to Overleaf, but could not update the local file: {0}"
+msgstr "Moved edits to Overleaf, but could not update the local file: {0}"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Moved edits to Overleaf, but the local file changed meanwhile. Review the refreshed document."
+msgstr "Moved edits to Overleaf, but the local file changed meanwhile. Review the refreshed document."
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Moved edits to Overleaf, but the open editor changed before applying the update."
+msgstr "Moved edits to Overleaf, but the open editor changed before applying the update."
 
 #: src/app/project-tab-transfer.ts
 msgid "Moving project tab…"
@@ -12314,6 +12459,7 @@ msgstr "Numbered single-line equation"
 msgid "of {maxLine}"
 msgstr "of {maxLine}"
 
+#: src/overleaf/overleaf-connect.tsx
 #: src/settings/theme-settings.tsx
 msgid "Off"
 msgstr "Off"
@@ -12365,6 +12511,10 @@ msgstr "Older release"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Omega"
 msgstr "Omega"
+
+#: src/overleaf/overleaf-connect.tsx
+msgid "On"
+msgstr "On"
 
 #. placeholder {0}: shortQuote(annotation.quote)
 #: src/pdf/review-pdf-sheet.tsx
@@ -12967,6 +13117,7 @@ msgstr "Over arXiv’s size limit"
 #: src/app/palette-sections.ts
 #: src/canvas/status-save-state.tsx
 #: src/history/conflict-resolver.tsx
+#: src/history/review-mode-bar.tsx
 #: src/project/welcome-recent-list.tsx
 #: src/settings/appearance-settings-pane.tsx
 #: src/settings/settings-dialog.tsx
@@ -12982,6 +13133,14 @@ msgstr "Overleaf acknowledged version {version} while this document is at {curre
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Overleaf can't store emoji and some other special characters, so they were replaced with � — the same thing everyone else in the project sees."
 msgstr "Overleaf can't store emoji and some other special characters, so they were replaced with � — the same thing everyone else in the project sees."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf changed while preparing suggestions; please retry."
+msgstr "Overleaf changed while preparing suggestions; please retry."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf changed while reverting plain text; check the document before retrying."
+msgstr "Overleaf changed while reverting plain text; check the document before retrying."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf changed while this was syncing. Sync again to merge those changes."
@@ -13109,6 +13268,15 @@ msgstr "Overleaf is still preparing file uploads. Try syncing again in a moment.
 msgid "Overleaf keeps refusing live editing for this project, though you are still signed in. Check that the project still opens on Overleaf."
 msgstr "Overleaf keeps refusing live editing for this project, though you are still signed in. Check that the project still opens on Overleaf."
 
+#. placeholder {0}: state.reason
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Overleaf live channel is offline ({0}). Reconnect or click Refresh."
+msgstr "Overleaf live channel is offline ({0}). Reconnect or click Refresh."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf live connection closed before sending suggestions."
+msgstr "Overleaf live connection closed before sending suggestions."
+
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Overleaf live editing disconnected ({reason}). Reconnecting in {seconds} s…"
 msgstr "Overleaf live editing disconnected ({reason}). Reconnecting in {seconds} s…"
@@ -13128,6 +13296,14 @@ msgstr "Overleaf no longer has {deleted} but has {kept}, a name this disk may ta
 #: src/app/overleaf-sync-warnings.ts
 msgid "Overleaf no longer has the folder {folder}. It stays here because it still holds files that never sync: {names}. Delete them here if you no longer need them."
 msgstr "Overleaf no longer has the folder {folder}. It stays here because it still holds files that never sync: {names}. Delete them here if you no longer need them."
+
+#: src/history/review-mode-bar.tsx
+msgid "Overleaf off"
+msgstr "Overleaf off"
+
+#: src/history/review-mode-bar.tsx
+msgid "Overleaf paused"
+msgstr "Overleaf paused"
 
 #: src/canvas/canvas-toolbar.tsx
 msgid "Overleaf project actions"
@@ -13181,7 +13357,11 @@ msgstr "Overleaf removed this part."
 msgid "Overleaf renamed or removed {file} while it was edited here, and Lattice could not tell where the edit belongs, so it stays here unsent. Copy the edit into the right file, then delete {file} here."
 msgstr "Overleaf renamed or removed {file} while it was edited here, and Lattice could not tell where the edit belongs, so it stays here unsent. Copy the edit into the right file, then delete {file} here."
 
-#: src/overleaf/use-overleaf-realtime.ts
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf replaced text next to this edit; sync or merge this file manually before moving this edit to Overleaf."
+msgstr "Overleaf replaced text next to this edit; sync or merge this file manually before moving this edit to Overleaf."
+
+#: src/overleaf/overleaf-realtime-lifecycle.ts
 msgid "Overleaf replayed updates before Lattice could identify this connection. Syncing remains paused for this file."
 msgstr "Overleaf replayed updates before Lattice could identify this connection. Syncing remains paused for this file."
 
@@ -13205,6 +13385,71 @@ msgstr "Overleaf returned HTTP {status} during upload"
 msgid "Overleaf returned HTTP {status} during upload; retry after {seconds} s"
 msgstr "Overleaf returned HTTP {status} during upload; retry after {seconds} s"
 
+#: src/history/review-mode-bar.tsx
+msgid "Overleaf Review"
+msgstr "Overleaf Review"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Overleaf Review sync became unavailable while moving edits. Review the document and try again."
+msgstr "Overleaf Review sync became unavailable while moving edits. Review the document and try again."
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Overleaf Review sync is currently unavailable."
+msgstr "Overleaf Review sync is currently unavailable."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, but {names} cannot be sent as live suggestions (for example, carriage returns, emoji, invalid UTF-8, or non-standard text extensions). Remove those characters or turn off Overleaf Review sync to upload plainly."
+msgstr "Overleaf Review sync is enabled, but {names} cannot be sent as live suggestions (for example, carriage returns, emoji, invalid UTF-8, or non-standard text extensions). Remove those characters or turn off Overleaf Review sync to upload plainly."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, but this account cannot suggest changes on Overleaf."
+msgstr "Overleaf Review sync is enabled, but this account cannot suggest changes on Overleaf."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, but this account or project cannot send tracked suggestions."
+msgstr "Overleaf Review sync is enabled, but this account or project cannot send tracked suggestions."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, but this Overleaf project does not support Track Changes. Turn off Overleaf Review sync before syncing."
+msgstr "Overleaf Review sync is enabled, but this Overleaf project does not support Track Changes. Turn off Overleaf Review sync before syncing."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing."
+msgstr "Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is enabled, so text edits must be sent over the live channel instead of uploaded untracked. Reconnect or turn off Overleaf Review sync to upload plainly."
+msgstr "Overleaf Review sync is enabled, so text edits must be sent over the live channel instead of uploaded untracked. Reconnect or turn off Overleaf Review sync to upload plainly."
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Overleaf Review sync is no longer active. Turn it back on before moving edits."
+msgstr "Overleaf Review sync is no longer active. Turn it back on before moving edits."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync is unavailable while syncing through git."
+msgstr "Overleaf Review sync is unavailable while syncing through git."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf Review sync isn’t available with Git bridge sync."
+msgstr "Overleaf Review sync isn’t available with Git bridge sync."
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Overleaf Review sync isn’t available with Git bridge sync. Switch to Overleaf sync in Settings › Overleaf."
+msgstr "Overleaf Review sync isn’t available with Git bridge sync. Switch to Overleaf sync in Settings › Overleaf."
+
+#: src/overleaf/overleaf-connect.tsx
+msgid "Overleaf Review sync unavailable"
+msgstr "Overleaf Review sync unavailable"
+
+#. placeholder {0}: toMessage(err)
+#: src/app/use-overleaf-review-holds.ts
+msgid "Overleaf Review sync unavailable: {0}"
+msgstr "Overleaf Review sync unavailable: {0}"
+
+#: src/app/overleaf-review-promotion.ts
+msgid "Overleaf Review sync was turned off. No edits were sent to Overleaf."
+msgstr "Overleaf Review sync was turned off. No edits were sent to Overleaf."
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf sent an unreadable zip archive: {error}"
 msgstr "Overleaf sent an unreadable zip archive: {error}"
@@ -13220,6 +13465,10 @@ msgstr "Overleaf sent version {version} while this document is at {current}."
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf session expired. Reconnect in Settings → Overleaf."
 msgstr "Overleaf session expired. Reconnect in Settings → Overleaf."
+
+#: src/history/review-mode-bar.tsx
+msgid "Overleaf settings"
+msgstr "Overleaf settings"
 
 #: src/app/use-command-table.ts
 msgid "Overleaf source pack"
@@ -13241,6 +13490,14 @@ msgstr "Overleaf sync is finishing. Try switching projects again in a moment."
 #: src/overleaf/overleaf-connect.tsx
 msgid "Overleaf sync paused"
 msgstr "Overleaf sync paused"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Overleaf syncing is paused. Resume syncing to use Overleaf Review."
+msgstr "Overleaf syncing is paused. Resume syncing to use Overleaf Review."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf text changed unexpectedly while preparing suggestions."
+msgstr "Overleaf text changed unexpectedly while preparing suggestions."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf turned this request away, though the session is still valid."
@@ -14626,9 +14883,12 @@ msgstr "Reference:"
 msgid "References"
 msgstr "References"
 
+#: src/history/review-mode-bar.tsx
+#: src/overleaf/overleaf-connect.tsx
 #: src/overleaf/overleaf-review.tsx
 #: src/plugins/plugin-settings.tsx
 #: src/project/figure-inventory-dialog.tsx
+#: src/settings/settings-search-index.ts
 #: src/settings/theme-browse.tsx
 msgid "Refresh"
 msgstr "Refresh"
@@ -15236,6 +15496,10 @@ msgstr "Resolve changes to {path}"
 msgid "Resolve conflicts in {path}"
 msgstr "Resolve conflicts in {path}"
 
+#: src/app/overleaf-review-promotion.ts
+msgid "Resolve Overleaf Review conflict"
+msgstr "Resolve Overleaf Review conflict"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Resolve the conflict markers before publishing: {files}."
 msgstr "Resolve the conflict markers before publishing: {files}."
@@ -15497,6 +15761,7 @@ msgid "Revert to saved"
 msgstr "Revert to saved"
 
 #: src/history/review-mode-bar.tsx
+#: src/settings/settings-search-index.ts
 msgid "Review"
 msgstr "Review"
 
@@ -15509,6 +15774,10 @@ msgstr "Review"
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Review {0} proposals"
 msgstr "Review {0} proposals"
+
+#: src/overleaf/overleaf-connect.tsx
+msgid "Review & Track Changes"
+msgstr "Review & Track Changes"
 
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Review 1 proposal"
@@ -15554,6 +15823,14 @@ msgstr "Review…"
 #: src/plugins/plugin-settings.tsx
 msgid "Reviewed"
 msgstr "Reviewed"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Reviewer accounts can’t promote or accept changes in the classic editor. Use Overleaf or the GPUI app to suggest live."
+msgstr "Reviewer accounts can’t promote or accept changes in the classic editor. Use Overleaf or the GPUI app to suggest live."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Reviewer accounts cannot revert plain text on Overleaf to turn it into a suggestion."
+msgstr "Reviewer accounts cannot revert plain text on Overleaf to turn it into a suggestion."
 
 #. placeholder {0}: rounds.revisable
 #: src/editor/comments/editor-comments-panel.tsx
@@ -16705,6 +16982,11 @@ msgstr "Sigma"
 msgid "Sign in once: run <0>claude</0> or <1>codex</1> in Terminal."
 msgstr "Sign in once: run <0>claude</0> or <1>codex</1> in Terminal."
 
+#. placeholder {0}: state.host
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Sign in to {0} in Settings › Overleaf to check Track Changes."
+msgstr "Sign in to {0} in Settings › Overleaf to check Track Changes."
+
 #: src/overleaf/overleaf-connect.tsx
 msgid "Sign in to {linkedHost} to resume syncing"
 msgstr "Sign in to {linkedHost} to resume syncing"
@@ -16717,6 +16999,10 @@ msgstr "Sign in to {linkedHost}, then resume"
 #: src/overleaf/use-overleaf-login.ts
 msgid "Sign in to Overleaf"
 msgstr "Sign in to Overleaf"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Sign in to Overleaf in Settings › Overleaf to check Track Changes."
+msgstr "Sign in to Overleaf in Settings › Overleaf to check Track Changes."
 
 #: src/overleaf/overleaf-connect.tsx
 msgid "Sign out"
@@ -17182,6 +17468,10 @@ msgstr "Stop on first error"
 msgid "Stop run"
 msgstr "Stop run"
 
+#: src/history/review-mode-bar.tsx
+msgid "Stop syncing to Overleaf"
+msgstr "Stop syncing to Overleaf"
+
 #: src/trellis/trellis-workspace.tsx
 msgid "Stop the build"
 msgstr "Stop the build"
@@ -17310,6 +17600,10 @@ msgstr "Switch away from “{name}”?"
 msgid "Switch command"
 msgstr "Switch command"
 
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Switch Overleaf sync mode to Live sync so tracked changes sync in real time."
+msgstr "Switch Overleaf sync mode to Live sync so tracked changes sync in real time."
+
 #: src/app/app-titlebar.tsx
 #: src/app/leave-project.ts
 msgid "Switch project"
@@ -17416,10 +17710,23 @@ msgstr "Sync paused"
 msgid "Sync pending file moves with Overleaf before comparing file contents."
 msgstr "Sync pending file moves with Overleaf before comparing file contents."
 
+#: src/history/review-mode-bar.tsx
+msgid "Sync to Overleaf Review"
+msgstr "Sync to Overleaf Review"
+
+#: src/overleaf/overleaf-connect.tsx
+#: src/settings/settings-search-index.ts
+msgid "Sync tracked changes with Overleaf"
+msgstr "Sync tracked changes with Overleaf"
+
 #: src/app/use-command-table.ts
 #: src/canvas/canvas-toolbar.tsx
 msgid "Sync with Overleaf"
 msgstr "Sync with Overleaf"
+
+#: src/history/review-mode-bar.tsx
+msgid "Sync your tracked changes with Overleaf Review"
+msgstr "Sync your tracked changes with Overleaf Review"
 
 #: src/canvas/status-save-state.tsx
 msgid "Synced {synced}"
@@ -17521,6 +17828,11 @@ msgstr "Table of contents"
 #: src/settings/settings-search-index.ts
 msgid "tabs outline chip Linear"
 msgstr "tabs outline chip Linear"
+
+#: src/overleaf/overleaf-connect.tsx
+#: src/settings/settings-search-index.ts
+msgid "Tags only your edits as Overleaf suggestions; co-author suggestions keep working."
+msgstr "Tags only your edits as Overleaf suggestions; co-author suggestions keep working."
 
 #: src/agent/synara-loading-surface.tsx
 msgid "Taking longer than usual"
@@ -18407,9 +18719,18 @@ msgstr "The figure's file to include is not text."
 msgid "The file changed while it was saving. Review the latest text and save again."
 msgstr "The file changed while it was saving. Review the latest text and save again."
 
+#: src/app/overleaf-review-actions.ts
+#: src/app/overleaf-review-promotion.ts
+msgid "The file changed while moving edits. Review the updated text and try again."
+msgstr "The file changed while moving edits. Review the updated text and try again."
+
 #: src/history/conflict-resolver.tsx
 msgid "The file changed while the dialog was open. Nothing was saved."
 msgstr "The file changed while the dialog was open. Nothing was saved."
+
+#: src/app/overleaf-review-promotion.ts
+msgid "The file is reloading from disk. Try again in a moment."
+msgstr "The file is reloading from disk. Try again in a moment."
 
 #: src/platform/host-errors-workspace.ts
 msgid "The file name is too long."
@@ -18589,7 +18910,7 @@ msgstr "The Overleaf project changed before the document joined."
 msgid "the Overleaf project connection is no longer active"
 msgstr "the Overleaf project connection is no longer active"
 
-#: src/overleaf/use-overleaf-realtime.ts
+#: src/overleaf/overleaf-realtime-join.ts
 msgid "The Overleaf project connection is no longer active."
 msgstr "The Overleaf project connection is no longer active."
 
@@ -18833,7 +19154,7 @@ msgstr "The plugin's result has no kind."
 msgid "The presentation project must be a directory."
 msgstr "The presentation project must be a directory."
 
-#: src/overleaf/use-overleaf-realtime.ts
+#: src/overleaf/overleaf-realtime-join.ts
 msgid "The previous Overleaf document could not be released. Syncing remains paused."
 msgstr "The previous Overleaf document could not be released. Syncing remains paused."
 
@@ -19455,7 +19776,7 @@ msgstr "This document changed in the same place"
 msgid "This document drifted from Overleaf's copy, so live editing stopped. Syncing will reconcile it."
 msgstr "This document drifted from Overleaf's copy, so live editing stopped. Syncing will reconcile it."
 
-#: src/overleaf/use-overleaf-realtime.ts
+#: src/overleaf/overleaf-realtime-join.ts
 msgid "This document drifted while live editing started, so Lattice stopped joining it. Syncing will reconcile it."
 msgstr "This document drifted while live editing started, so Lattice stopped joining it. Syncing will reconcile it."
 
@@ -19474,6 +19795,10 @@ msgstr "This drawing is not plain, uncompressed XML text, so Lattice cannot chec
 #: src/platform/host-errors-project.ts
 msgid "This drawing links to a file outside the project. Embed the image in the drawing, or keep it inside the project."
 msgstr "This drawing links to a file outside the project. Embed the image in the drawing, or keep it inside the project."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This edit contains carriage returns or emoji/math symbols outside the BMP that Overleaf cannot promote live."
+msgstr "This edit contains carriage returns or emoji/math symbols outside the BMP that Overleaf cannot promote live."
 
 #: src/app/remove-reference-action.ts
 msgid "This entry is cited in {count} places."
@@ -19531,6 +19856,18 @@ msgstr "This file is not UTF-8 text, so Lattice cannot open it. Convert it to UT
 #: src/app/use-project-tree.ts
 msgid "This file type can’t be opened in an editor"
 msgstr "This file type can’t be opened in an editor"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This folder already contains files. Try downloading again."
+msgstr "This folder already contains files. Try downloading again."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This folder is already linked to a different Overleaf project. Stop syncing it first before linking another project."
+msgstr "This folder is already linked to a different Overleaf project. Stop syncing it first before linking another project."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This folder is already linked to an Overleaf project."
+msgstr "This folder is already linked to an Overleaf project."
 
 #: src/platform/host-errors-project.ts
 msgid "This folder now holds a different project. Open it again to choose."
@@ -19616,6 +19953,10 @@ msgstr "This looks like a typo. Did you mean “{word}”?"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "This Overleaf account"
 msgstr "This Overleaf account"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This Overleaf account can no longer open the project."
+msgstr "This Overleaf account can no longer open the project."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "This Overleaf account can no longer open the project. It may have been removed from the project, or the project deleted."
@@ -19760,6 +20101,14 @@ msgstr "This project syncs with “{0}”"
 #: src/overleaf/overleaf-connect.tsx
 msgid "This project uses {linkedHost}. Sign out and connect to it to resume"
 msgstr "This project uses {linkedHost}. Sign out and connect to it to resume"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project was relinked while checkpointing."
+msgstr "This project was relinked while checkpointing."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project was relinked while syncing."
+msgstr "This project was relinked while syncing."
 
 #: src/app/use-editor-comments.ts
 msgid "This project's annotations are still being read. Try again in a moment."
@@ -20052,6 +20401,22 @@ msgstr "Top-level section heading"
 msgid "Track changes"
 msgstr "Track changes"
 
+#: src/settings/settings-search-index.ts
+msgid "Track Changes"
+msgstr "Track Changes"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Track Changes isn’t available on this Overleaf project (requires a paid or institutional Overleaf plan for the project owner). Local Track Changes still works."
+msgstr "Track Changes isn’t available on this Overleaf project (requires a paid or institutional Overleaf plan for the project owner). Local Track Changes still works."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Track Changes isn't available on this Overleaf project."
+msgstr "Track Changes isn't available on this Overleaf project."
+
+#: src/app/overleaf-review-actions.ts
+msgid "Track new edits only"
+msgstr "Track new edits only"
+
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 msgid "Tracked change"
 msgstr "Tracked change"
@@ -20153,6 +20518,14 @@ msgstr "Turn it on"
 msgid "Turn off {name}"
 msgstr "Turn off {name}"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Turn off Overleaf Review sync before switching to git sync."
+msgstr "Turn off Overleaf Review sync before switching to git sync."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Turn off Overleaf Review sync before syncing through git."
+msgstr "Turn off Overleaf Review sync before syncing through git."
+
 #: src/plugins/plugin-settings.tsx
 msgid "Turn on"
 msgstr "Turn on"
@@ -20166,13 +20539,29 @@ msgstr "Turn on {name}"
 msgid "Turn on {name}?"
 msgstr "Turn on {name}?"
 
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Turn on Overleaf Review sync before enabling automatic moving."
+msgstr "Turn on Overleaf Review sync before enabling automatic moving."
+
 #: src/settings/mcp-host-pane.tsx
 msgid "Turn on the Lattice MCP host?"
 msgstr "Turn on the Lattice MCP host?"
 
+#: src/app/overleaf-review-promotion.ts
+msgid "Turn on Track changes to review held edits before moving them."
+msgstr "Turn on Track changes to review held edits before moving them."
+
 #: src/build/compile-explain.ts
 msgid "Two places set {command}, so references to it may point at the wrong one. Rename one of them."
 msgstr "Two places set {command}, so references to it may point at the wrong one. Rename one of them."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Two selected edits have overlapping {label} ranges. Resolve them one at a time."
+msgstr "Two selected edits have overlapping {label} ranges. Resolve them one at a time."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Two selected edits map to overlapping ranges on Overleaf. Resolve them one at a time."
+msgstr "Two selected edits map to overlapping ranges on Overleaf. Resolve them one at a time."
 
 #: src/build/compile-explain.ts
 msgid "Two subscripts in a row"
@@ -21032,6 +21421,11 @@ msgstr "Waiting for the build to finish. Stop the build if it is stuck."
 msgid "Waiting for the document to compile"
 msgstr "Waiting for the document to compile"
 
+#: src/app/overleaf-review-actions.ts
+#: src/app/use-overleaf-workspace.ts
+msgid "Waiting for Track changes edits to finish moving to Overleaf."
+msgstr "Waiting for Track changes edits to finish moving to Overleaf."
+
 #: src/overleaf/overleaf-connect-parts.tsx
 msgid "Waiting for you to sign in in the Overleaf window…"
 msgstr "Waiting for you to sign in in the Overleaf window…"
@@ -21108,6 +21502,11 @@ msgstr "What’s new in Lattice"
 #: src/settings/literature-settings.tsx
 msgid "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
 msgstr "When off, adding a paper adds only its citation. Its full text can still be saved later from the paper’s row."
+
+#: src/overleaf/overleaf-connect.tsx
+#: src/settings/settings-search-index.ts
+msgid "When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account."
+msgstr "When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account."
 
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
@@ -21348,6 +21747,15 @@ msgstr "You are still signed in. Check that the project still opens on Overleaf;
 msgid "You can close this once the transfer finishes"
 msgstr "You can close this once the transfer finishes"
 
+#. placeholder {0}: pendingFiles.length
+#: src/app/overleaf-review-actions.ts
+msgid "You have {totalHunks} local tracked changes in {0} files"
+msgstr "You have {totalHunks} local tracked changes in {0} files"
+
+#: src/app/overleaf-review-actions.ts
+msgid "You have {totalHunks} local tracked changes in this file"
+msgstr "You have {totalHunks} local tracked changes in this file"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "You have read-only access to this Overleaf project, so edits stay on this machine."
 msgstr "You have read-only access to this Overleaf project, so edits stay on this machine."
@@ -21390,6 +21798,10 @@ msgid "Your comment on {name} did not reach Overleaf: its copy reads differently
 msgstr "Your comment on {name} did not reach Overleaf: its copy reads differently around the selected text, which changed here since the last sync. Try again once the file has synced."
 
 #: src/history/review-mode-store.ts
+msgid "Your edits stay in the files, the changes waiting for review are no longer marked, and {blockedCount} held file(s) will resume normal Overleaf syncing."
+msgstr "Your edits stay in the files, the changes waiting for review are no longer marked, and {blockedCount} held file(s) will resume normal Overleaf syncing."
+
+#: src/history/review-mode-store.ts
 msgid "Your edits stay in the files. The changes waiting for review are no longer marked."
 msgstr "Your edits stay in the files. The changes waiting for review are no longer marked."
 
@@ -21428,6 +21840,14 @@ msgid "your Overleaf account"
 msgstr "your Overleaf account"
 
 #: src/platform/host-errors-overleaf.ts
+msgid "Your Overleaf account cannot directly promote edits in this project."
+msgstr "Your Overleaf account cannot directly promote edits in this project."
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Your Overleaf account has read-only access to this project."
+msgstr "Your Overleaf account has read-only access to this project."
+
+#: src/platform/host-errors-overleaf.ts
 msgid "Your Overleaf role on this project is reviewer, which cannot move or rename files. Local moves have been kept; syncing resumes once the project owner gives you edit access."
 msgstr "Your Overleaf role on this project is reviewer, which cannot move or rename files. Local moves have been kept; syncing resumes once the project owner gives you edit access."
 
@@ -21442,6 +21862,10 @@ msgstr "Your Overleaf session ended. Your edits stay on this Mac until you sign 
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "Your Overleaf session expired"
 msgstr "Your Overleaf session expired"
+
+#: src/overleaf/use-overleaf-track-changes-availability.ts
+msgid "Your Overleaf session expired. Reconnect in Settings › Overleaf to check Track Changes."
+msgstr "Your Overleaf session expired. Reconnect in Settings › Overleaf to check Track Changes."
 
 #: src/overleaf/overleaf-connect.tsx
 msgid "Your Overleaf session expired. Sign in again"

@@ -61,6 +61,7 @@ mod root_document;
 mod sync;
 #[cfg(test)]
 mod test_support;
+mod track_changes_conflict;
 mod upload;
 
 pub use account::{
@@ -79,9 +80,14 @@ pub use git_sync::{
     git_abort_merge, git_finish_merge, git_probe, git_sync, MISSING_TOKEN as GIT_TOKEN_MISSING,
 };
 pub use link::{
-    adopt_project, clone_project, clone_target, download_folders, project_link, publish_project,
-    realtime_config, record_relocation, reopen_local_copy, set_paused, set_permission,
-    set_realtime_metadata, set_sync_via, sync_via, CloneTarget, OverleafLink, SyncVia,
+    adopt_project, adopt_project_checked, clone_fresh_project, clone_project, clone_target,
+    download_folders, project_link, publish_project, realtime_config, record_relocation,
+    record_track_changes_capability_for_project, reopen_local_copy, set_auto_move_agent_edits,
+    set_auto_move_agent_edits_for_project, set_paused, set_permission, set_realtime_metadata,
+    set_realtime_metadata_for_project, set_sync_track_changes, set_sync_track_changes_for_project,
+    set_sync_track_changes_with_unpromoted, set_sync_track_changes_with_unpromoted_for_project,
+    set_sync_via, set_unpromoted_and_accepted_paths, set_unpromoted_track_changes_paths, sync_via,
+    CloneFreshOutcome, CloneTarget, OverleafLink, SyncVia,
 };
 pub use local_copies::{
     display_path, local_copies, remember_local_copy, remembered_local_copies, LocalCopy,
@@ -93,13 +99,22 @@ pub use projects::{
 pub use review::{
     accept_changes, change_authors, chat_messages, comment_anchors, delete_entity, delete_message,
     delete_thread, edit_message, history_add_label, history_delete_label, history_diff,
-    history_files, history_restore_file, history_revert, history_updates, reply_to_thread,
+    history_files, history_restore_file, history_revert, history_updates,
+    probe_track_changes_capability, probe_track_changes_capability_with_project, reply_to_thread,
     resolve_thread, send_chat_message, threads, OverleafCommentAnchor, OverleafLabel,
     OverleafMessage, OverleafThread, OverleafUpdate,
 };
-pub use root_document::{record_root_document, reported_root_document};
+pub use root_document::{
+    record_root_document, record_root_document_for_project, reported_root_document,
+};
 pub use sync::{
     classify_sync_error, delete_unchanged, prefetch, preview, probe, remove_ignored,
     sync_prefetched, sync_relocations, ConflictSide, OverleafChange, OverleafConflict,
     OverleafPreview, OverleafProbe, OverleafSyncResult, RemoteDelete, READ_AHEAD_ROUNDS,
+};
+pub use track_changes_conflict::{
+    analyze_hunks_against_remote, build_promote_ops, check_file_review_conflicts,
+    compute_local_text_after_resolution, overleaf_older_text_from_changes, promote_file_hunks,
+    ConflictResolution, HunkConflictReport, HunkSyncStatus, LocalHunkInput, PromoteOutcome,
+    PromotePlan,
 };

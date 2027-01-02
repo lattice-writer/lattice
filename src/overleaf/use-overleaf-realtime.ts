@@ -21,15 +21,19 @@ import { i18n } from "../i18n";
 import { hostErrorText } from "../platform/host-error-text";
 import { OtDocument, preciseOps, type OtOp } from "./ot";
 import { channelFields, projectAccess } from "./overleaf-connection-store";
-import { DocumentProofs, joinDelivery } from "./overleaf-document-proof";
+import { DocumentProofs } from "./overleaf-document-proof";
+import { startRealtimeDocJoin } from "./overleaf-realtime-join";
+import {
+  pauseRealtimePaths, reconcileUnknownDoc,
+  type PendingCancelLeave, type RealtimeLifecycleRefs,
+} from "./overleaf-realtime-lifecycle";
 import { onOverleafEvent } from "./overleaf-realtime-listen";
 import { useOverleafRealtimeConnection } from "./use-overleaf-realtime-connection";
-import type { Suggester } from "./overleaf-suggestions";
 import { useOpenDocReview } from "./use-open-doc-review";
 import { useOverleafDocumentTree } from "./use-overleaf-document-tree";
 import {
-  driftNotice, isOwnUpdate, overleafDocHash, replacedNotice, retrying, unconfirmedNotice, unprovenJoin,
-  type CommentRange, type DocUpdateEvent, type JoinedDoc, type OverleafCommentTarget,
+  driftNotice, isOwnUpdate, overleafDocHash, replacedNotice, unconfirmedNotice,
+  type CommentRange, type DocUpdateEvent, type OverleafCommentTarget,
   type OverleafRealtimeOptions, type OverleafRemoteTextContext, type ReservedOperation, type TrackedChange,
 } from "./overleaf-realtime-model";
 
@@ -48,8 +52,6 @@ const HASH_INTERVAL_MS = 5_000;
  * or someone typing without a pause would send nothing until they stopped.
  */
 const SEND_INTERVAL_MS = 250;
-/** Between attempts to re-read a document a reject left stale. */
-const RESYNC_RETRY_MS = 2_000;
 
 export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   // For rendered text and caller-initiated actions only. `t` changes identity
@@ -64,10 +66,16 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   // re-read: accepting one is an endpoint, not an operation, so nothing on the
   // channel would otherwise tell us the ranges moved.
   const [reloadNonce, bumpReloadNonce] = useReducer(increment, 0);
+  // Stays true across transient remote-text write IPC calls so keystrokes
+  // typed while applying a co-author update remain in lockstep.
+  const [docSynced, setDocSynced] = useReducer((_: boolean, next: boolean) => next, false);
 
   const publicId = useRef<string | null>(null);
   const suspendedPaths = useRef(new Set<string>());
   useEffect(() => () => suspendedPaths.current.clear(), [options.projectRoot]);
+  const isHeldOrSuspended = (path: string) => (
+    suspendedPaths.current.has(path) || Boolean(callbacks.current.heldPaths?.current.has(path))
+  );
   /**
    * Every document this connection is holding, not only the one on screen: a
    * document that still owes the server an operation stays after the writer
@@ -75,7 +83,14 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
    * switch, the last edit made in it would go too.
    */
   const documents = useRef<Map<string, OtDocument>>(new Map());
-  const { docs, entities, livePaths, pathsByDocId, publishLivePaths, noteDocumentTree } = useOverleafDocumentTree(documents, store);
+  const joining = useRef(new Map<string, Set<Promise<boolean>>>());
+  const pendingCancelLeaves = useRef(new Map<string, PendingCancelLeave>());
+  const { docs, entities, livePaths, pathsByDocId, publishLivePaths, noteDocumentTree } = useOverleafDocumentTree(
+    documents,
+    store,
+    joining,
+    pendingCancelLeaves,
+  );
   /** Updates received after joining a room but before its snapshot reaches React. */
   const joiningUpdates = useRef<Map<string, DocUpdateEvent[]>>(new Map());
   /** Documents kept alive only until they settle, then left. */
@@ -86,17 +101,18 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
    * catch-up proves what happened.
    */
   const uncertain = useRef<Set<string>>(new Set());
-  const reconciling = useRef<Set<string>>(new Set());
+  const reconciling = useRef(new Map<string, object>());
   /** The one being edited: local typing goes here, and it drives the editor. */
   const docId = useRef<string | null>(null);
   const sendTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Typed but not yet sent (see `SEND_INTERVAL_MS`), so not yet in the document. */
   const unsentText = useRef<string | null>(null);
-  /** Set by `reload`: take the server's copy instead of resuming from ours. */
-  const forceFullJoin = useRef(false);
+  /** Set by `reload` / `resumePaths({ forceFullJoin: true })`: take the server's copy instead of resuming for these doc ids. */
+  const forceFullJoinDocIds = useRef(new Set<string>());
+  const pendingResumePaths = useRef(new Set<string>());
   /** Copies missing an operation sent outside them (a reject's inverse): nothing is sent or applied until a full join. */
   const resyncing = useRef(new Set<string>());
-  const flushRef = useRef<(id: string | null, send: { version: number; ops: OtOp[] } | null, dupIfSource?: readonly string[]) => Promise<void>>(async () => undefined);
+  const flushRef = useRef<(id: string | null, send: { version: number; ops: OtOp[]; tracked?: boolean } | null, dupIfSource?: readonly string[]) => Promise<void>>(async () => undefined);
   const reconcileUnknownRef = useRef<(id: string) => void>(() => undefined);
   const sendTypingRef = useRef<(id: string) => void>(() => undefined);
   const requestReconnectRef = useRef<(reason: string, immediate?: boolean) => void>(() => undefined);
@@ -108,6 +124,8 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   const leaving = useRef(new Map<string, Promise<boolean>>());
   /** Connections lost, counted once their documents are released; see `release`. */
   const drops = useRef(0);
+  /** Bumped on every teardown/disconnect so A1→B→A2 settlements cannot touch A2. */
+  const connectionEpoch = useRef(0);
   const documentEpoch = useRef(0);
   /** When each document last sent a hash; see `HASH_INTERVAL_MS`. */
   const lastHashed = useRef(new WeakMap<OtDocument, number>());
@@ -156,7 +174,10 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     if (!resyncing.current.has(id) || docId.current !== id || !doc?.settled || deliveryPending(doc) || uncertain.current.has(id)) return;
     bumpReloadNonce();
   }, []);
-  const { openDoc, setOpenDoc, patchOpenDoc, shiftAnchors, onReviewEvent, noteProject, suggester } = useOpenDocReview((id) => {
+  const {
+    openDoc, setOpenDoc, patchOpenDoc, shiftAnchors, onReviewEvent, noteProject, resetProject, suggester,
+    capability, remoteTrackChanges, setLocalOptIn,
+  } = useOpenDocReview((id) => {
     const doc = documents.current.get(id);
     const projectRoot = connectionRoot.current;
     return doc && projectRoot && docId.current === id && doc.settled && !typingUnsent() && !deliveryPending(doc)
@@ -191,6 +212,7 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     if (!doc || !projectRoot) return;
     cancelDrain(id);
     const proof = proofOf(doc);
+    const releaseReceipt = proof.receipt;
     const checkpoint = proof.checkpoint(doc);
     const drop = drops.current;
     const held = () => connectionRoot.current === projectRoot && documents.current.get(id) === doc;
@@ -200,26 +222,40 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     // held, no sync would take it. A project switch closes them too, and
     // this hook then holds nothing: no pause to report.
     const pending = invoke("overleaf_rt_leave_doc", {
-      projectRoot, docId: id, receipt: proof.receipt, checkpoint,
+      projectRoot, docId: id, receipt: releaseReceipt, checkpoint,
     }).then(() => "checkpointed" as const, (reason) => {
+      if (held() && proofOf(doc).receipt !== releaseReceipt) return "replaced" as const;
       if (drops.current !== drop && doc.settled) return "released" as const;
       const detail = String(reason);
       if (held()) callbacks.current.onNotice(i18n._(msg`Could not hand this file back to Overleaf sync (${detail}). Syncing remains paused for this file.`));
       return null;
     }).then((outcome) => {
-      if (outcome && held()) {
-        uncertain.current.delete(id);
-        reconciling.current.delete(id);
-        documents.current.delete(id);
-        if (outcome === "checkpointed") proofs.current.park(id, doc, checkpoint);
-        publishLivePaths();
+      if (!outcome) return false;
+      if (!held()) return true;
+      if (proofOf(doc).receipt !== releaseReceipt) return true;
+      uncertain.current.delete(id);
+      reconciling.current.delete(id);
+      documents.current.delete(id);
+      if (outcome === "checkpointed" && !forceFullJoinDocIds.current.has(id)) {
+        proofs.current.park(id, doc, checkpoint);
       }
-      return outcome !== null;
+      publishLivePaths();
+      const releasedPath = pathsByDocId.current.get(id);
+      if (
+        releasedPath
+        && pendingResumePaths.current.delete(releasedPath)
+        && releasedPath === callbacks.current.activeFile
+        && !suspendedPaths.current.has(releasedPath)
+        && !callbacks.current.heldPaths?.current.has(releasedPath)
+      ) {
+        bumpReloadNonce();
+      }
+      return true;
     }).finally(() => {
       if (leaving.current.get(id) === pending) leaving.current.delete(id);
     });
     leaving.current.set(id, pending);
-  }, [publishLivePaths]);
+  }, [pathsByDocId, publishLivePaths]);
 
   /** Release a document that has settled and is no longer the one being edited (or is draining). */
   const releaseIfDone = useCallback((id: string, doc: OtDocument) => {
@@ -257,18 +293,22 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     documentEpoch.current += 1;
     clearSendTimer();
     const previous = docId.current;
+    const prevPath = previous ? pathsByDocId.current.get(previous) : undefined;
     const typed = unsentText.current;
     unsentText.current = null;
     docId.current = null;
     setLiveFile(false);
+    setDocSynced(false);
     setOpenDoc(null);
+    if (prevPath) callbacks.current.onLeaveLive?.([prevPath]);
     publishUnacknowledged();
     const doc = previous ? documents.current.get(previous) : undefined;
     if (!previous || !doc) return;
 
     if (typed !== null && canContribute.current) {
-      // The last thing typed leaves the same way everything before it did.
-      const { send, replaced } = proofOf(doc).typed(doc, typed);
+      // Snapshot tracked flag synchronously before flushing/queueing.
+      const tracked = suggester() !== null;
+      const { send, replaced } = proofOf(doc).typed(doc, typed, tracked);
       if (replaced) noteReplaced();
       void flushRef.current(previous, send);
     }
@@ -284,26 +324,65 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       if (!held || held.settled) release(previous);
       else markOutcomeUnknown(previous, i18n._(msg`the acknowledgement did not arrive in time`));
     }, DRAIN_TIMEOUT_MS));
-  }, [markOutcomeUnknown, publishUnacknowledged, release, setLiveFile, setOpenDoc]);
+  }, [markOutcomeUnknown, pathsByDocId, publishUnacknowledged, release, setLiveFile, setOpenDoc, suggester]);
 
   /** Every document goes, on the way to shutting the connection down. */
   const stopEverything = useCallback(() => {
+    connectionEpoch.current += 1;
     stopDocument();
     for (const id of [...documents.current.keys()]) release(id);
     // Intentional project teardown has no remaining frontend sync owner.
     documents.current.clear();
     proofs.current.unpark();
     leaving.current.clear();
+    joining.current.clear();
+    reconciling.current.clear();
+    pendingCancelLeaves.current.clear();
     resyncing.current.clear();
+    pendingResumePaths.current.clear();
+    forceFullJoinDocIds.current.clear();
     publishLivePaths();
   }, [publishLivePaths, release, stopDocument]);
+
+  /** Pause live OT for `paths` without queuing an ordinary REST sync. Returns `false` if any leave failed or remains owned/joining. */
+  const pausePaths = useCallback(
+    (paths: readonly string[]): Promise<boolean> => pauseRealtimePaths(
+      paths,
+      callbacks.current.projectRoot,
+      callbacks.current.activeFile,
+      {
+        connectionRoot, drops, connectionEpoch, documents, joining, leaving,
+        pendingCancelLeaves, pendingResumePaths, suspendedPaths, unsentText, pathsByDocId,
+        onLeaveLive: (left) => callbacks.current.onLeaveLive?.(left),
+        onNotice: (message) => callbacks.current.onNotice(message),
+        publishLivePaths, stopDocument, bumpReloadNonce, release,
+      },
+    ),
+    [pathsByDocId, publishLivePaths, release, stopDocument],
+  );
+
+  /** Unpark and require a full server join for every doc matching `paths` on next open/resume. */
+  const invalidateParkedProofs = useCallback((paths: readonly string[]) => {
+    if (!paths.length) return;
+    const targetSet = new Set(paths);
+    for (const [id, docPath] of pathsByDocId.current.entries()) {
+      if (!targetSet.has(docPath)) continue;
+      proofs.current.unpark(id);
+      forceFullJoinDocIds.current.add(id);
+    }
+  }, [pathsByDocId]);
 
   /** Hand disk edits to ordinary sync without discarding unacknowledged OT. */
   const suspendPaths = useCallback((paths: readonly string[]) => {
     const { projectRoot, activeFile } = callbacks.current;
     if (!projectRoot || !paths.length) return;
-    for (const path of paths) suspendedPaths.current.add(path);
-    if (activeFile && suspendedPaths.current.has(activeFile)) {
+    const targetSet = new Set(paths);
+    for (const path of paths) {
+      pendingResumePaths.current.delete(path);
+      suspendedPaths.current.add(path);
+    }
+    callbacks.current.onLeaveLive?.(paths);
+    if (activeFile && targetSet.has(activeFile)) {
       // The buffer and disk no longer share OT's base. Preserve the buffer for
       // save's three-way merge; only already-owned operations may still drain.
       unsentText.current = null;
@@ -314,14 +393,46 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   }, [stopDocument]);
 
   /** Rejoin only files whose ordinary sync completed and whose OT has drained. */
-  const resumePaths = useCallback((paths: readonly string[]) => {
+  const resumePaths = useCallback((paths: readonly string[], options?: { forceFullJoin?: boolean }) => {
     const { projectRoot, activeFile } = callbacks.current;
     if (!projectRoot) return;
     for (const path of paths) {
-      const owned = [...documents.current.keys()].some((id) => pathsByDocId.current.get(id) === path);
-      if (owned || !suspendedPaths.current.delete(path)) continue;
-      if (path === activeFile) bumpReloadNonce();
+      if (callbacks.current.heldPaths?.current.has(path)) continue;
+      const unsettledOwner = [...documents.current.entries()].some(
+        ([id, doc]) => pathsByDocId.current.get(id) === path && (!doc.settled || !leaving.current.has(id)),
+      );
+      if (unsettledOwner) continue;
+      const leavingSettled = [...documents.current.entries()].some(
+        ([id, doc]) => pathsByDocId.current.get(id) === path && doc.settled && leaving.current.has(id),
+      );
+      if (!suspendedPaths.current.delete(path)) continue;
+      if (options?.forceFullJoin) {
+        for (const [id, docPath] of pathsByDocId.current.entries()) {
+          if (docPath !== path) continue;
+          proofs.current.unpark(id);
+          forceFullJoinDocIds.current.add(id);
+        }
+      }
+      if (leavingSettled) {
+        pendingResumePaths.current.add(path);
+      } else if (path === activeFile) {
+        bumpReloadNonce();
+      }
     }
+  }, [pathsByDocId]);
+
+  /** True when `path` still owns an unsettled OT operation, unsent typing, or pending remote delivery. */
+  const hasInFlightOp = useCallback((path: string) => {
+    if (docId.current && pathsByDocId.current.get(docId.current) === path && unsentText.current !== null) {
+      const openDoc = documents.current.get(docId.current);
+      if (openDoc && unsentText.current !== openDoc.text) return true;
+    }
+    for (const [id, doc] of documents.current.entries()) {
+      if (pathsByDocId.current.get(id) === path && (!doc.settled || deliveryPending(doc))) {
+        return true;
+      }
+    }
+    return false;
   }, [pathsByDocId]);
 
   /**
@@ -330,13 +441,19 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
    * and must keep blocking ordinary sync.
    */
   const stopAfterDisconnect = useCallback((reason: string) => {
+    const livePathsNow = [...documents.current.keys()]
+      .map((id) => pathsByDocId.current.get(id))
+      .filter((p): p is string => Boolean(p));
+    if (livePathsNow.length) callbacks.current.onLeaveLive?.(livePathsNow);
     stopDocument();
     for (const [id, doc] of [...documents.current.entries()]) {
       if (doc.settled) release(id);
       else markOutcomeUnknown(id, reason);
     }
     drops.current += 1;
-  }, [markOutcomeUnknown, release, stopDocument]);
+    connectionEpoch.current += 1;
+    reconciling.current.clear();
+  }, [markOutcomeUnknown, pathsByDocId, release, stopDocument]);
 
   const fail = useCallback((message: string, projectRoot = connectionRoot.current) => {
     if (!projectRoot || connectionRoot.current !== projectRoot) return;
@@ -357,14 +474,19 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
    */
   const dropDocument = useCallback((id: string, message: string) => {
     if (docId.current === id) {
+      const path = pathsByDocId.current.get(id);
+      clearSendTimer();
+      unsentText.current = null;
       docId.current = null;
       setLiveFile(false);
+      setDocSynced(false);
       setOpenDoc(null);
       setDetail(message);
+      if (path) callbacks.current.onLeaveLive?.([path]);
       publishUnacknowledged();
     }
     release(id);
-  }, [publishUnacknowledged, release, setDetail, setLiveFile, setOpenDoc]);
+  }, [pathsByDocId, publishUnacknowledged, release, setDetail, setLiveFile, setOpenDoc]);
 
   // OT advances synchronously, but checking/writing the disk crosses IPC. Keep
   // deliveries ordered and never send an intermediate editor snapshot back
@@ -424,7 +546,10 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       }
     }).finally(() => {
       delivery.pending -= 1;
-      if (!delivery.pending && isCurrent()) setLiveFile(true);
+      if (!delivery.pending && isCurrent()) {
+        setLiveFile(true);
+        setDocSynced(true);
+      }
       resyncIfDue(id);
     });
   }, [pathsByDocId, resyncIfDue, setDetail, setLiveFile, suspendPaths]);
@@ -437,59 +562,27 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
    * it is not, the outcome remains unknown: a late server apply is still
    * possible, so the document stays held rather than being handed to REST.
    */
-  const reconcileUnknown = useCallback(async (id: string) => {
-    const doc = documents.current.get(id);
-    const projectRoot = connectionRoot.current;
-    if (reconciling.current.has(id) || !doc || !uncertain.current.has(id) || !projectRoot) return;
-    reconciling.current.add(id);
-    try {
-      const receipt = crypto.randomUUID();
-      const joined = await invoke<JoinedDoc>("overleaf_rt_join_doc", { projectRoot, docId: id, fromVersion: doc.version, receipt });
-      if (connectionRoot.current !== projectRoot || documents.current.get(id) !== doc) return;
-      proofOf(doc).receipt = receipt;
-      if (!joined.resumed) return;
-      const caughtUp = joined.caughtUp ?? [];
-      if (!publicId.current && caughtUp.length) {
-        // With an operation already in flight, replaying a source we cannot
-        // identify may apply our own text a second time. Keep the outcome
-        // unknown until the connection supplies our public id.
-        if (docId.current === id) {
-          setDetail(i18n._(msg`Overleaf replayed updates before Lattice could identify this connection. Syncing remains paused for this file.`));
-        }
-        return;
-      }
-      const sawOurUpdate = caughtUp.some((update) => isMine(update.source, doc));
-      const baseContent = doc.text;
-      const result = proofOf(doc).replay(doc, caughtUp, publicId.current, resyncing.current.has(id));
-      shiftAnchors(id, result.applied);
-      if (docId.current === id) {
-        patchOpenDoc(id, (current) => ({ comments: joined.comments ?? current.comments, changes: joined.changes ?? current.changes }));
-        deliverRemoteText(id, result.text, baseContent, { ops: result.applied, carryTyping: true });
-      }
-      if (result.send) void flushRef.current(id, result.send);
-      else resendAfterReplay(id, doc);
-      if (sawOurUpdate || doc.settled) {
-        uncertain.current.delete(id);
-        publishLivePaths();
-        if (docId.current === id) setDetail(null);
-      }
-      publishUnacknowledged();
-      releaseIfDone(id, doc);
-      resyncIfDue(id);
-    } catch {
-      // Still unknown. Keeping the path in livePaths is the safety mechanism;
-      // a later ack or reconnect can resolve it without a blind retransmit.
-    } finally {
-      if (connectionRoot.current === projectRoot) reconciling.current.delete(id);
-    }
-  }, [deliverRemoteText, patchOpenDoc, publishLivePaths, publishUnacknowledged, releaseIfDone, resyncIfDue, setDetail, shiftAnchors]);
+  const reconcileUnknown = useCallback((id: string): Promise<boolean> => {
+    const refs: RealtimeLifecycleRefs = {
+      connectionRoot, drops, connectionEpoch, publicId, docId, documents, joining, leaving,
+      reconciling, uncertain, resyncing, pendingCancelLeaves, pendingResumePaths, suspendedPaths,
+      unsentText, pathsByDocId, proofOf,
+      onNotice: (message) => callbacks.current.onNotice(message),
+      onLeaveLive: (left) => callbacks.current.onLeaveLive?.(left),
+      publishLivePaths, publishUnacknowledged, stopDocument, bumpReloadNonce, release,
+      releaseIfDone, resyncIfDue, setDetail, patchOpenDoc, deliverRemoteText, shiftAnchors,
+      flush: (doc, send) => flushRef.current(doc, send),
+      resendAfterReplay,
+    };
+    return reconcileUnknownDoc(id, refs);
+  }, [deliverRemoteText, patchOpenDoc, pathsByDocId, publishLivePaths, publishUnacknowledged, release, releaseIfDone, resyncIfDue, setDetail, shiftAnchors, stopDocument]);
   useEffect(() => {
     reconcileUnknownRef.current = (id) => void reconcileUnknown(id);
   }, [reconcileUnknown]);
 
   /** Send whatever a document says is ready, if anything. */
   const flush = useCallback(async (
-    id: string | null, send: { version: number; ops: OtOp[] } | null, dupIfSource: readonly string[] = [],
+    id: string | null, send: { version: number; ops: OtOp[]; tracked?: boolean } | null, dupIfSource: readonly string[] = [],
   ) => {
     if (!send || !id) return;
     const projectRoot = connectionRoot.current;
@@ -497,6 +590,9 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       markOutcomeUnknown(id, i18n._(msg`the Overleaf project connection is no longer active`));
       return;
     }
+    // Snapshot `tracked` synchronously before `await overleafDocHash` so a
+    // concurrent toggle cannot reclassify ops typed before the toggle.
+    const tracked = send.tracked ?? (suggester() !== null);
     const doc = documents.current.get(id);
     // Recorded before the send can fail: an operation whose answer is lost
     // with its connection must still be recognised as ours when it is
@@ -512,10 +608,8 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     if (hashDue) lastHashed.current.set(doc!, now);
     try {
       const hash = hashDue ? await overleafDocHash(sentText) : null;
-      // Tracked as of sending, as Overleaf's own editor does: typing queued
-      // behind an answer goes out under the setting the answer finds.
       await invoke("overleaf_rt_send_ops", {
-        projectRoot, docId: id, version: send.version, ops: send.ops, tracked: suggester() !== null,
+        projectRoot, docId: id, version: send.version, ops: send.ops, tracked,
         ...(dupIfSource.length ? { dupIfSource } : {}), ...(hash ? { hash } : {}),
       });
     } catch (reason) {
@@ -628,7 +722,7 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   useOverleafRealtimeConnection({
     store, enabled: options.enabled, projectRoot: options.projectRoot, projectPermission, callbacksRef: callbacks,
     publicIdRef: publicId, connectionRootRef: connectionRoot, uncertainRef: uncertain, reconcileUnknownRef, requestReconnectRef,
-    noteDocumentTree, noteProject, stopEverything,
+    noteDocumentTree, noteProject, resetProject, stopEverything,
   });
 
   // ---- the open file ------------------------------------------------------
@@ -642,12 +736,15 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   const activeDocId = options.activeFile ? docs.get(options.activeFile) ?? null : null;
 
   useEffect(() => {
+    const id = activeDocId;
+    const wasOpen = id !== null && docId.current === id;
     stopDocument();
     // Only text documents Overleaf tracks can be edited live; anything else
     // (figures, files added since we joined) keeps going through syncing.
-    const id = activeDocId;
     if (!options.documents || status !== "live" || !options.activeFile || !id) return;
-    if (suspendedPaths.current.has(options.activeFile)) return;
+    if (isHeldOrSuspended(options.activeFile)) {
+      return;
+    }
     const activeFile = options.activeFile;
     let cancelled = false;
     const pendingUpdates: DocUpdateEvent[] = [];
@@ -657,132 +754,16 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     // again, so the timer that would have given up its room has to go, or it
     // would fire in the middle of typing.
     cancelDrain(id);
-    // A document we still hold is one we were editing a moment ago. Asking to
-    // resume from its version makes the server replay what it did meanwhile
-    // instead of only stating where it ended up, which is the difference
-    // between keeping work that never reached it and overwriting it.
-    const current = documents.current.get(id);
-    const resync = resyncing.current.has(id) && current?.settled === true;
-    const fullJoin = forceFullJoin.current || resync;
-    forceFullJoin.current = false;
-    // Lands over the stale copy the editor shows; typing since goes to regular sync's merge.
-    const replacedText = resync ? current.text : null;
-    let held = fullJoin ? undefined : current;
-    let parkedAt: number | undefined;
-    if (fullJoin) proofs.current.unpark(id);
-    const joiningRoot = connectionRoot.current;
-    if (!joiningRoot) {
-      setDetail(i18n._(msg`The Overleaf project connection is no longer active.`));
-      return;
-    }
-    const receipt = crypto.randomUUID();
-    const pauseUnproven = ([reason, message]: [string, string]) => {
-      markOutcomeUnknown(id, reason);
-      setDetail(message);
-    };
-    void (async () => {
-      const pendingLeave = leaving.current.get(id);
-      if (pendingLeave) {
-        if (!await pendingLeave) throw new Error(i18n._(msg`The previous Overleaf document could not be released. Syncing remains paused.`));
-        held = undefined;
-      }
-      parkedAt = held || fullJoin ? undefined : proofs.current.parkedAt(id);
-      // A copy a reject left stale stays blocked: keep re-reading while it is open.
-      return retrying(() => (cancelled ? Promise.resolve(null) : invoke<JoinedDoc>("overleaf_rt_join_doc", {
-        projectRoot: joiningRoot, docId: id, fromVersion: held?.version ?? parkedAt ?? null, receipt,
-      })), RESYNC_RETRY_MS, (reason) => {
-        if (resync && !cancelled) setDetail(String(reason));
-        return resync && !cancelled;
-      });
-    })().then((joined) => {
-      if (!joined) return;
-      if (cancelled) {
-        // Joined after the writer moved on. Leave, or the room stays
-        // subscribed for the rest of the session. A replacement join for the
-        // same document owns that room now, so the stale attempt must not
-        // unsubscribe it.
-        if (!documents.current.has(id) && !joiningUpdates.current.has(id)) {
-          void invoke("overleaf_rt_leave_doc", { projectRoot: joiningRoot, docId: id, receipt, checkpoint: null }).catch(() => {});
-        }
-        return;
-      }
-      let text = joined.text;
-      const heldProof = held && proofOf(held);
-      if (heldProof) heldProof.receipt = receipt;
-      if (held && !held.settled && !joined.resumed) {
-        pauseUnproven(unprovenJoin("noReplay", activeFile));
-        return;
-      }
-      // Settled: once everything typed in it was acknowledged, the local
-      // copy's text is a text Overleaf's grew from too.
-      const heldShared = held && !joined.resumed && held.settled ? heldProof?.localCopy(held)?.text ?? null : null;
-      const resumedLeft = parkedAt === undefined ? null : proofs.current.resume(id, joined, publicId.current, receipt);
-      if (held && joined.resumed) {
-        const caughtUp = joined.caughtUp ?? [];
-        if (held.waiting && !publicId.current && caughtUp.length) {
-          pauseUnproven(unprovenJoin("noPublicId", activeFile));
-          return;
-        }
-        // Classified before replaying: an acknowledgement in the replay
-        // forgets which connections carried the operation it answers.
-        const sawOurUpdate = caughtUp.some((update) => isMine(update.source, held));
-        const result = proofOf(held).replay(held, caughtUp, publicId.current, resyncing.current.has(id));
-        text = result.text;
-        if (result.send) void flush(id, result.send);
-        else resendAfterReplay(id, held);
-        if (held.settled || sawOurUpdate) uncertain.current.delete(id);
-      } else if (resumedLeft) {
-        documents.current.set(id, resumedLeft);
-        text = resumedLeft.text;
-      } else {
-        // Either the first time here, or the server would not reach back far
-        // enough. Its copy is the only thing both sides agree on.
-        const doc = held ?? new OtDocument(joined.text, joined.version);
-        doc.reset(joined.text, joined.version);
-        proofs.current.start(doc, receipt);
-        documents.current.set(id, doc);
-        uncertain.current.delete(id);
-        resyncing.current.delete(id);
-      }
-      // Joining the socket room and returning its snapshot cross an async IPC
-      // boundary. Updates can arrive in between; replay them over the snapshot
-      // instead of silently leaving the local buffer one version behind.
-      const ownsBuffer = pendingByDocument.get(id) === pendingUpdates;
-      const buffered = ownsBuffer ? pendingUpdates.splice(0) : [];
-      if (ownsBuffer) pendingByDocument.delete(id);
-      const joinedDocument = documents.current.get(id);
-      const bufferedApplied: [OtOp[], Suggester | null][] = [];
-      if (joinedDocument) {
-        buffered.sort((left, right) => left.version - right.version);
-        try {
-          for (const update of buffered) {
-            const result = proofOf(joinedDocument).remote(joinedDocument, update.ops, update.version);
-            text = result.text;
-            if (result.applied.length) bufferedApplied.push([result.applied, update.suggestedBy ?? null]);
-          }
-        } catch (reason) {
-          const message = toMessage(reason);
-          if (joinedDocument.settled) dropDocument(id, message);
-          else markOutcomeUnknown(id, message);
-          setDetail(message);
-          callbacks.current.onNotice(i18n._(msg`This document drifted while live editing started, so Lattice stopped joining it. Syncing will reconcile it.`));
-          return;
-        }
-      }
-      publishLivePaths();
-      docId.current = id;
-      publishUnacknowledged();
-      setOpenDoc({ id, comments: joined.comments ?? [], changes: joined.changes ?? [] });
-      for (const [applied, by] of bufferedApplied) shiftAnchors(id, applied, by);
-      setDetail(null);
-      const resumed = (held && joined.resumed) || resumedLeft;
-      const { base, ...how } = joinDelivery(text, {
-        replacedText, heldShared, agreed: resumed ? null : joined.agreed ?? null,
-        local: resumed && joinedDocument ? proofOf(joinedDocument).localCopy(joinedDocument) : null,
-      });
-      deliverRemoteText(id, text, base, how);
-    }).catch((reason) => {
-      if (!cancelled) setDetail(String(reason));
+    startRealtimeDocJoin({
+      id, activeFile, wasOpen,
+      isCancelled: () => cancelled,
+      isHeldOrSuspended,
+      pendingUpdates, pendingByDocument,
+      connectionRoot, drops, connectionEpoch, publicId, docId, documents, joining, leaving,
+      pendingCancelLeaves, forceFullJoinDocIds, resyncing, uncertain, proofs, pathsByDocId,
+      onNotice: (message) => callbacks.current.onNotice(message),
+      setDetail, publishLivePaths, publishUnacknowledged, markOutcomeUnknown,
+      dropDocument, flush, resendAfterReplay, setOpenDoc, shiftAnchors, deliverRemoteText,
     });
     return () => {
       cancelled = true;
@@ -791,7 +772,7 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
   }, [
     options.activeFile, options.documents, options.projectRoot, activeDocId, status, reloadNonce,
     deliverRemoteText, stopDocument, flush, dropDocument, markOutcomeUnknown, publishLivePaths, publishUnacknowledged, setOpenDoc, shiftAnchors,
-    setDetail,
+    setDetail, pathsByDocId,
   ]);
 
   // ---- local edits and out-of-band operations -------------------------------
@@ -804,10 +785,15 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     // Read again rather than closing over it: the writer may have moved to
     // another file in the meantime, and this text belongs to the old one.
     const current = docId.current === id ? documents.current.get(id) : null;
-    if (text === null || !current) return;
-    const { send, replaced, ops } = proofOf(current).typed(current, text);
+    const path = pathsByDocId.current.get(id);
+    if (text === null || !current || (path && isHeldOrSuspended(path))) {
+      if (text !== null) publishUnacknowledged();
+      return;
+    }
+    const by = suggester();
+    const { send, replaced, ops } = proofOf(current).typed(current, text, by !== null);
     // Queued behind an answer or not, the text has moved: so have anchors.
-    shiftAnchors(id, ops, suggester());
+    shiftAnchors(id, ops, by);
     // Typing that changed nothing settles here; anything else waits on its ack.
     publishUnacknowledged();
     void flush(id, send);
@@ -818,14 +804,21 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       noteReplaced();
       deliverRemoteText(id, current.text, text, { carryTyping: true });
     }
-  }, [deliverRemoteText, flush, publishUnacknowledged, shiftAnchors, suggester]);
+  }, [deliverRemoteText, flush, pathsByDocId, publishUnacknowledged, shiftAnchors, suggester]);
   useEffect(() => {
     sendTypingRef.current = sendTyping;
+  }, [sendTyping]);
+
+  /** Flush any coalesced unsent typing immediately for the open document. */
+  const flushTyping = useCallback(() => {
+    if (docId.current && unsentText.current !== null) sendTyping(docId.current);
   }, [sendTyping]);
 
   /** Feed the editor's current text in; ops go out when it differs. */
   const pushLocal = useCallback((text: string) => {
     const id = docId.current;
+    const activePath = callbacks.current.activeFile;
+    if (activePath && isHeldOrSuspended(activePath)) return;
     // Resyncing: typing stays in the editor, for the re-join to hand to regular sync.
     if (!id || !documents.current.has(id) || !canContribute.current || deliveryPending(documents.current.get(id)) || resyncing.current.has(id)) return;
     // Coalesce keystrokes: one operation per SEND_INTERVAL_MS keeps the
@@ -888,6 +881,8 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       : detail && hostErrorText(detail),
     /** True when the open file is being edited through the live channel. */
     liveFile,
+    /** Stays true while a live document applies ongoing remote-text deliveries. */
+    docSynced,
     /**
      * True while the open file holds local work Overleaf has not acknowledged
      * (typed, sent, queued, or of unknown outcome): live, but not yet synced.
@@ -905,6 +900,9 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
     docId: openDoc?.id ?? null,
     permission,
     canWrite,
+    capability,
+    remoteTrackChanges,
+    setLocalOptIn,
     /** Everything in the project by path, with the id its endpoints take (deleting a file needs it). */
     entities,
     /** Comment anchors in the open document, as Overleaf holds them. */
@@ -947,9 +945,11 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       return doc?.settled ? doc.version : null;
     },
     /** Re-read the open document, after accepting or rejecting a suggestion. */
-    reload: () => {
+    reload: useCallback(() => {
+      const activePath = callbacks.current.activeFile;
+      if (activePath && isHeldOrSuspended(activePath)) return;
       const id = docId.current;
-      const doc = openDocument();
+      const doc = id ? documents.current.get(id) : undefined;
       // A reject's re-join is owed; it starts once Overleaf answers.
       if (id && resyncing.current.has(id)) {
         resyncIfDue(id);
@@ -964,16 +964,24 @@ export function useOverleafRealtime(options: OverleafRealtimeOptions) {
       // reload follows a change no operation describes — a suggestion
       // accepted, or rejected by an operation we never applied here — so our
       // copy is exactly what cannot be trusted.
-      forceFullJoin.current = true;
+      if (id) forceFullJoinDocIds.current.add(id);
       bumpReloadNonce();
-    },
+    }, [resyncIfDue, setDetail]),
+    /** Force an immediate reconnect attempt on the live channel. */
+    reconnect: useCallback(() => {
+      requestReconnectRef.current(i18n._(msg`manual refresh`), true);
+    }, []),
     pushLocal,
+    flushTyping,
     /** Before the window leaves its project (#1208). */
     leaveProject: () => loadLeave().then(({ leaveEveryDocument }) => leaveEveryDocument({ root: connectionRoot, documents, leaving, stopDocument, release })),
     /** Undo leaveProject unless a doc is open. */
     rejoin: () => docId.current ?? bumpReloadNonce(),
+    pausePaths,
     suspendPaths,
     resumePaths,
+    invalidateParkedProofs,
+    hasInFlightOp,
     anchorComment,
   };
 }

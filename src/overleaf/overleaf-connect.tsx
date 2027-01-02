@@ -8,9 +8,9 @@
  * empty, error, downloading) says in plain language what is happening and
  * what to do next.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Cloud, CloudAlert, Link2 } from "lucide-react";
+import { Cloud, CloudAlert, Link2, RotateCw } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { InfinityLoader } from "../components/ui/activity-icons";
 import { Button } from "../components/ui/button";
@@ -24,7 +24,9 @@ import { LoadingAnnouncement } from "../components/ui/loading-status";
 import { notifyError, notifyInfo } from "../telemetry/app-notify";
 import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
 import { onOverleafSessionChanged } from "./overleaf-realtime-listen";
+import type { OverleafPermission, TrackChangesCapability } from "./overleaf-realtime-model";
 import { useOverleafLogin } from "./use-overleaf-login";
+import { useOverleafTrackChangesAvailability } from "./use-overleaf-track-changes-availability";
 import type { OverleafRemoteDelete, OverleafSyncMode } from "../settings/app-settings";
 import "./overleaf-connect.css";
 import { Glyph, LoginControls, LoginMessages, OVERLEAF_SOURCE, RetryRow } from "./overleaf-connect-parts";
@@ -72,6 +74,14 @@ export function OverleafSettingsSection(props: {
   /** State of the live editing channel, so a failed start is visible here. */
   channel: "off" | "connecting" | "live" | "error";
   channelDetail: string | null;
+  permission?: OverleafPermission | null;
+  capability?: TrackChangesCapability;
+  remoteOn?: boolean;
+  onReconnectChannel?: () => void;
+  /** Shared toggle flow (local review start + hunk conflict prompt) when mounted inside the workspace. */
+  onToggleTrackChanges?: (enabled: boolean) => Promise<void>;
+  /** True while the workspace is already toggling Track Changes (e.g. from the Review Bar). */
+  togglingTrackChanges?: boolean;
   /**
    * Unlinking here has to reach the rest of the app: the toolbar, the live
    * channel, chat and collaborators all key off the project link, and without
@@ -82,31 +92,78 @@ export function OverleafSettingsSection(props: {
   const { t } = useLingui();
   const [status, setStatus] = useState<OverleafStatus | null>(null);
   const [link, setLink] = useState<OverleafLink | null>(null);
+  const [linkSettled, setLinkSettled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [togglingTrackChanges, setTogglingTrackChanges] = useState(false);
+  const loadGenRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const login = useOverleafLogin((session) => {
     setStatus(session);
     if (session.connected) props.onLinkChanged();
   });
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setStatus(await invoke<OverleafStatus>("overleaf_status"));
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    const gen = ++loadGenRef.current;
+    if (!opts?.silent) setLoading(true);
+    const [statusResult, linkResult] = await Promise.allSettled([
+      invoke<OverleafStatus>("overleaf_status"),
+      invoke<OverleafLink | null>("overleaf_link"),
+    ]);
+    if (!mountedRef.current || loadGenRef.current !== gen) return;
+    if (statusResult.status === "fulfilled") {
+      setStatus(statusResult.value);
       setLoadError(null);
-    } catch (reason) {
+    } else {
       setStatus(null);
-      setLoadError(toMessage(reason));
+      setLoadError(toMessage(statusResult.reason));
     }
-    // Whether the *open project* is tied to an Overleaf project is separate
-    // from whether the account is connected, and only the former can be
-    // stopped per project.
-    setLink(await invoke<OverleafLink | null>("overleaf_link").catch(() => null));
+    if (linkResult.status === "fulfilled") {
+      setLink(linkResult.value);
+      setLinkSettled(true);
+      setLinkError(null);
+    } else {
+      setLinkError(toMessage(linkResult.reason));
+    }
     setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  const trackChanges = useOverleafTrackChangesAvailability({
+    projectRoot: props.projectRoot,
+    status,
+    statusError: loadError,
+    link,
+    mode: props.syncMode,
+    channel: props.channel,
+    channelDetail: props.channelDetail,
+    permission: props.permission,
+    capability: props.capability,
+    remoteOn: props.remoteOn,
+    linkSettled,
+    onReconnectChannel: props.onReconnectChannel,
+    onLinkUpdated: () => {
+      void load({ silent: true });
+      props.onLinkChanged();
+    },
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) void load(); });
+    return () => { cancelled = true; };
+  }, [load]);
+  // Refresh link/status silently when the live channel connects.
+  useEffect(() => {
+    if (props.channel !== "live") return;
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) void load({ silent: true }); });
+    return () => { cancelled = true; };
+  }, [props.channel, load]);
   // The backend marks the session expired the moment Overleaf turns it away,
   // from whichever request noticed; this page must not keep saying signed in.
   useEffect(() => onOverleafSessionChanged(() => void load()), [load]);
@@ -279,6 +336,67 @@ Linked projects stop syncing until you sign in again. Downloaded files stay on t
           onChange={props.onRemoteDeleteChange}
           options={{ ask: t`Ask before deleting`, always: t`Delete on Overleaf too`, never: t`Keep it on Overleaf` }}
         />
+      </SettingsGroup>
+      <SettingsGroup title={t`Review & Track Changes`}>
+        <SettingsRow
+          label={t`Sync tracked changes with Overleaf`}
+          description={(
+            <>
+              {linkError ?? trackChanges.reason ?? t`Tags only your edits as Overleaf suggestions; co-author suggestions keep working.`}
+              {trackChanges.checkedAt && ` ${t`Last checked ${relativeTime(trackChanges.checkedAt)}`}`}
+            </>
+          )}
+          data-setting="overleaf-sync-track-changes"
+        >
+          <Button
+            size="compact"
+            disabled={trackChanges.checking || !props.projectRoot || trackChanges.availability.kind === "notLinked"}
+            onClick={() => void trackChanges.refresh()}
+          >
+            <RotateCw size={12} aria-hidden="true" />
+            {trackChanges.checking ? t`Checking…` : t`Refresh`}
+          </Button>
+          <Button
+            size="compact"
+            aria-label={t`Sync tracked changes with Overleaf`}
+            disabled={(trackChanges.availability.kind !== "available" && !trackChanges.syncEnabled) || togglingTrackChanges || Boolean(props.togglingTrackChanges)}
+            aria-pressed={trackChanges.syncEnabled}
+            onClick={() => {
+              if (togglingTrackChanges || props.togglingTrackChanges) return;
+              setTogglingTrackChanges(true);
+              const toggle = props.onToggleTrackChanges ?? trackChanges.setSyncEnabled;
+              void toggle(!trackChanges.syncEnabled)
+                .then(() => load({ silent: true }))
+                .catch((reason) => {
+                  notifyError(OVERLEAF_SOURCE, t`Overleaf Review sync unavailable`, { detail: toMessage(reason) });
+                })
+                .finally(() => {
+                  if (mountedRef.current) setTogglingTrackChanges(false);
+                });
+            }}
+          >
+            {trackChanges.syncEnabled ? t`On` : t`Off`}
+          </Button>
+        </SettingsRow>
+        <SettingsRow
+          label={t`Move all Agent edits to Overleaf`}
+          description={t`When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account.`}
+          data-setting="overleaf-auto-move-agent-edits"
+        >
+          <Button
+            size="compact"
+            aria-label={t`Move all Agent edits to Overleaf`}
+            disabled={!props.projectRoot || togglingTrackChanges || Boolean(props.togglingTrackChanges) || (!trackChanges.autoMoveAgent && (trackChanges.availability.kind !== "available" || !trackChanges.syncEnabled))}
+            aria-pressed={trackChanges.autoMoveAgent}
+            onClick={() => {
+              void trackChanges.setAutoMoveAgent(!trackChanges.autoMoveAgent).catch((reason) => {
+                notifyError(OVERLEAF_SOURCE, t`Could not update setting`, { detail: toMessage(reason) });
+              });
+            }}
+          >
+            {trackChanges.autoMoveAgent ? t`On` : t`Off`}
+          </Button>
+        </SettingsRow>
       </SettingsGroup>
     </div>
   );

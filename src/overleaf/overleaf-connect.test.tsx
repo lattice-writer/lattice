@@ -208,4 +208,23 @@ describe("Overleaf settings section", () => {
     for (const notice of notices) expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pause syncing|Resume syncing/ })).not.toBeInTheDocument();
   });
+
+  it("clears loading when a silent refresh supersedes an initial non-silent load", async () => {
+    let resolveFirstStatus: (value: OverleafStatus) => void = () => {};
+    const firstStatus = new Promise<OverleafStatus>((resolve) => { resolveFirstStatus = resolve; });
+    let statusCalls = 0;
+    let linkCalls = 0;
+    mockInvoke({
+      overleaf_status: () => (++statusCalls === 1 ? firstStatus : connected),
+      overleaf_link: () => (++linkCalls === 1 ? new Promise<OverleafLink>(() => {}) : linkedProject),
+    });
+    const { rerender } = render(settings({ channel: "off" }));
+    // Trigger silent refresh (channel switches to "live") while initial non-silent load is still pending.
+    rerender(settings({ channel: "live" }));
+    expect(await screen.findByText(/Connected as researcher@example\.edu/)).toBeInTheDocument();
+    expect(screen.getByText(/This project syncs with “Attention Paper”/)).toBeInTheDocument();
+    resolveFirstStatus(disconnected);
+    await firstStatus;
+    expect(screen.getByText(/Connected as researcher@example\.edu/)).toBeInTheDocument();
+  });
 });

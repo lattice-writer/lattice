@@ -22,6 +22,7 @@ import {
 } from "./app-settings";
 import type { ProjectSnapshot, SettingsTab } from "../app-types";
 import { beginWindowDrag, titleBarDoubleClick } from "../app-utils";
+import type { OverleafPermission, TrackChangesCapability } from "../overleaf/overleaf-realtime-model";
 import { OverleafSettingsSection } from "../overleaf/overleaf-connect";
 import { TerminalSettingsPane } from "./terminal-settings-pane";
 import { LiteratureSettings } from "./literature-settings";
@@ -73,8 +74,14 @@ export type SettingsDialogProps = DoctorSettingsProps & {
   onOverleafRemoteDeleteChange: (mode: OverleafRemoteDelete) => void;
   overleafChannel: "off" | "connecting" | "live" | "error";
   overleafChannelDetail: string | null;
+  overleafPermission?: OverleafPermission | null;
+  overleafCapability?: TrackChangesCapability;
+  overleafRemoteTrackChanges?: boolean;
+  onOverleafReconnect?: () => void;
   /** Called when this project stops (or starts) being linked to Overleaf. */
   onOverleafLinkChanged: () => void;
+  onOverleafToggleTrackChanges?: (enabled: boolean) => Promise<void>;
+  overleafTogglingTrackChanges?: boolean;
   onOverleafSyncModeChange: (mode: OverleafSyncMode) => void;
   appearance: AppearanceSettings;
   setAppearance: (appearance: AppearanceSettings) => void;
@@ -285,7 +292,13 @@ export function SettingsDialog(props: SettingsDialogProps) {
         onRemoteDeleteChange={props.onOverleafRemoteDeleteChange}
         channel={props.overleafChannel}
         channelDetail={props.overleafChannelDetail}
+        permission={props.overleafPermission}
+        capability={props.overleafCapability}
+        remoteOn={props.overleafRemoteTrackChanges}
+        onReconnectChannel={props.onOverleafReconnect}
         onLinkChanged={props.onOverleafLinkChanged}
+        onToggleTrackChanges={props.onOverleafToggleTrackChanges}
+        togglingTrackChanges={props.overleafTogglingTrackChanges}
       />
     ),
     doctor: <DoctorSettings {...props} />,

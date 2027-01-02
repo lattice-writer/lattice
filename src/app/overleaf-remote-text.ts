@@ -7,6 +7,7 @@ import { noteHostFileWrites } from "../agent/agent-host-writes";
 import { reviewMode } from "../history/review-mode-store";
 import { preciseOps, rebaseOnto } from "../overleaf/ot";
 import type { OverleafRemoteTextContext } from "../overleaf/use-overleaf-realtime";
+import type { AcceptExpectation } from "./use-document-store";
 import type { OverleafWorkspaceDeps } from "./use-overleaf-workspace";
 
 /** An editor save can land between reading the saved text and writing over it; try again this often. */
@@ -30,8 +31,8 @@ const SAVE_RACE_RETRIES = 2;
  */
 export async function applyOverleafRemoteText(
   deps: Pick<OverleafWorkspaceDeps,
-    "projectRef" | "projectOperationGenerationRef" | "activeFileRef" | "sourceRef" | "savedSourceRef"
-    | "accept">,
+    "projectRef" | "projectOperationGenerationRef" | "activeFileRef" | "sourceRef" | "savedSourceRef">
+    & { accept: (path: string, content: string, expect: AcceptExpectation) => boolean },
   text: string,
   context: OverleafRemoteTextContext,
 ): Promise<boolean> {

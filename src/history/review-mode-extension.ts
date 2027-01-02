@@ -15,7 +15,7 @@
  * carries the base forward with it (`advancedBase`).
  */
 import { invertedEffects } from "@codemirror/commands";
-import { EditorSelection, StateEffect, StateField, type EditorState, type Extension, type Transaction } from "@codemirror/state";
+import { EditorSelection, StateEffect, StateField, Transaction, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, showPanel, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../i18n";
@@ -28,11 +28,14 @@ import {
 } from "./review-mode-diff";
 import { reviewMode, type ReviewModeStore } from "./review-mode-store";
 import { hoverAnchor } from "../editor/hover-anchor";
+import { isHostChange } from "../editor/host-change";
 import { overlayFrom } from "../editor/source-overlays";
 
 type Review = Readonly<{
   /** Null while review mode is off for this file. */
   base: string | null;
+  /** True while Overleaf Review sync currently owns this file's marks. */
+  overleafSynced: boolean;
   hunks: readonly ReviewHunk[];
   changes: readonly TrackedChange[];
   decorations: DecorationSet;
@@ -47,35 +50,79 @@ type Review = Readonly<{
  */
 type Step = Readonly<{ session: string; from: string | null }>;
 const setBase = StateEffect.define<{ base: string | null; step: Step | null }>();
+const syncOverleafMarks = StateEffect.define<null>();
 
-const OFF: Review = { base: null, hunks: [], changes: [], decorations: Decoration.none };
+let overleafSyncedPaths: ReadonlySet<string> = new Set();
+const mountedReviewViews = new Set<{ view: EditorView; path: string }>();
 
-function review(state: EditorState, base: string | null): Review {
-  if (base === null) return OFF;
+/** Suppress local review decorations for files currently live-synced with Overleaf Review. */
+export function setOverleafSyncedPaths(paths: ReadonlySet<string>) {
+  const prev = overleafSyncedPaths;
+  if (prev.size === paths.size && [...paths].every((p) => prev.has(p))) return;
+  overleafSyncedPaths = paths;
+  for (const entry of mountedReviewViews) {
+    if (prev.has(entry.path) !== paths.has(entry.path)) {
+      entry.view.dispatch({ effects: syncOverleafMarks.of(null) });
+    }
+  }
+}
+
+/** Synchronously remove `paths` from Overleaf-synced mark suppression. */
+export function removeOverleafSyncedPaths(paths: readonly string[]) {
+  if (!paths.length || overleafSyncedPaths.size === 0) return;
+  const next = new Set(overleafSyncedPaths);
+  let changed = false;
+  for (const path of paths) {
+    if (next.delete(path)) changed = true;
+  }
+  if (changed) setOverleafSyncedPaths(next);
+}
+
+const OFF: Review = { base: null, overleafSynced: false, hunks: [], changes: [], decorations: Decoration.none };
+const OFF_OVERLEAF_SYNCED: Review = { base: null, overleafSynced: true, hunks: [], changes: [], decorations: Decoration.none };
+
+function review(state: EditorState, base: string | null, path: string): Review {
+  const overleafSynced = overleafSyncedPaths.has(path);
+  if (base === null) return overleafSynced ? OFF_OVERLEAF_SYNCED : OFF;
   const text = state.doc.toString();
   const hunks = reviewHunks(base, text);
   const changes = reviewChanges(base, text, hunks);
-  return { base, hunks, changes, decorations: buildTrackedChangeDecorations(state.doc, [...changes]) };
+  const decorations = overleafSynced
+    ? Decoration.none
+    : buildTrackedChangeDecorations(state.doc, [...changes]);
+  return { base, overleafSynced, hunks, changes, decorations };
 }
 
 function reviewField(path: string, store: ReviewModeStore) {
   return StateField.define<Review>({
-    create: (state) => review(state, store.baseFor(path)),
+    create: (state) => review(state, store.baseFor(path), path),
     update(value, tr) {
       let base = value.base;
+      let overleafChanged = false;
       for (const effect of tr.effects) {
+        if (effect.is(syncOverleafMarks)) {
+          overleafChanged = true;
+          continue;
+        }
         if (!effect.is(setBase)) continue;
         const { step } = effect.value;
         if (step === null || (step.session === store.session() && step.from === base)) base = effect.value.base;
       }
-      if (base === value.base && !tr.docChanged) return value;
-      if (base !== null && base === value.base && isCoauthorEdit(tr, path, store)) {
-        const advanced = advancedBase(base, tr.startState.doc.toString(), value.hunks, tr.changes);
-        base = advanced.base;
-        // Said once the transaction is through: React hears the store, and a state update is no place to render.
-        if (advanced.touched) queueMicrotask(() => store.setNotice(i18n._(msg`A co-author edited text you changed. Both versions are kept.`)));
+      if (base === value.base && !tr.docChanged && !overleafChanged) return value;
+      if (base !== null && base === value.base && tr.docChanged) {
+        if (value.overleafSynced && value.hunks.length === 0 && !isHostChange(tr) && !tr.annotation(Transaction.remote)) {
+          // User typing on an Overleaf-synced document is tracked by Overleaf
+          // (`meta.tc`); keep local base in lockstep so local Track Changes does
+          // not double-mark the user's own keystrokes or disable Overleaf Review.
+          base = tr.newDoc.toString();
+        } else if (isCoauthorEdit(tr, path, store)) {
+          const advanced = advancedBase(base, tr.startState.doc.toString(), value.hunks, tr.changes);
+          base = advanced.base;
+          // Said once the transaction is through: React hears the store, and a state update is no place to render.
+          if (advanced.touched) queueMicrotask(() => store.setNotice(i18n._(msg`A co-author edited text you changed. Both versions are kept.`)));
+        }
       }
-      return review(tr.state, base);
+      return review(tr.state, base, path);
     },
     provide: (field) => [EditorView.decorations.from(field, (value) => value.decorations), overlayFrom(field, (value) => value.decorations)],
   });
@@ -106,9 +153,17 @@ function acceptBase(view: EditorView, base: string) {
 
 /** The hunk at the caret (touching either end counts), or the first after it; its index, or -1. */
 function hunkIndexAt(hunks: readonly ReviewHunk[], pos: number, after = false): number {
-  const at = hunks.findIndex((hunk) => hunk.from <= pos && pos <= hunk.to);
-  if (at >= 0 || !after) return at;
-  return hunks.findIndex((hunk) => hunk.from > pos);
+  let lo = 0;
+  let hi = hunks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (hunks[mid]!.to < pos) lo = mid + 1;
+    else hi = mid;
+  }
+  const hunk = hunks[lo];
+  if (!hunk) return -1;
+  if (hunk.from <= pos) return lo;
+  return after ? lo : -1;
 }
 
 function select(view: EditorView, hunk: ReviewHunk | undefined) {
@@ -194,7 +249,7 @@ export function rejectAll(view: EditorView): boolean {
 }
 
 /** What the review bar shows for one editor. */
-type ReviewBarState = Readonly<{ count: number; index: number }>;
+type ReviewBarState = Readonly<{ count: number; index: number; overleafSynced: boolean }>;
 
 /** The editor hosting a review bar: its panel, and word whenever what the bar shows changes. */
 export type ReviewPanel = Readonly<{
@@ -223,9 +278,10 @@ export const reviewPanels = {
 };
 
 function barState(view: EditorView): ReviewBarState {
-  const value = reviewOf(view);
-  if (!value) return { count: 0, index: -1 };
-  return { count: value.hunks.length, index: hunkIndexAt(value.hunks, view.state.selection.main.head) };
+  const field = viewFields.get(view)?.field;
+  const raw = field ? view.state.field(field, false) : undefined;
+  if (!raw || raw.base === null) return { count: 0, index: -1, overleafSynced: Boolean(raw?.overleafSynced) };
+  return { count: raw.hunks.length, index: hunkIndexAt(raw.hunks, view.state.selection.main.head), overleafSynced: raw.overleafSynced };
 }
 
 function reviewPanel(path: string) {
@@ -251,7 +307,7 @@ function reviewPanel(path: string) {
       },
       update(update: ViewUpdate) {
         const next = barState(update.view);
-        if (next.count === current.count && next.index === current.index) return;
+        if (next.count === current.count && next.index === current.index && next.overleafSynced === current.overleafSynced) return;
         current = next;
         for (const listener of listeners) listener();
       },
@@ -263,15 +319,32 @@ function reviewPanel(path: string) {
   };
 }
 
+export type LocalMoveToOverleafHook = Readonly<{
+  enabled: boolean;
+  available: boolean;
+  autoMoveAgentEdits: boolean;
+  toggling?: boolean;
+  blockedPaths?: ReadonlySet<string>;
+  onMoveHunk: (path: string, hunk: ReviewHunk, base: string, current: string) => void;
+}>;
+
+let moveToOverleafHook: LocalMoveToOverleafHook | null = null;
+export function setLocalMoveToOverleafHook(hook: LocalMoveToOverleafHook | null) {
+  moveToOverleafHook = hook;
+}
+
 /** Review mode for the editor of `path`: its marks, hover card, bar and undoable accepts. */
 export function reviewModeExtension(path: string, store: ReviewModeStore = reviewMode): Extension {
   const field = reviewField(path, store);
   const panel = reviewPanel(path);
   const sync = ViewPlugin.fromClass(class {
     private readonly unregister: () => void;
+    private readonly mountedEntry: { view: EditorView; path: string };
 
     constructor(readonly view: EditorView) {
       viewFields.set(view, { field, store });
+      this.mountedEntry = { view, path };
+      mountedReviewViews.add(this.mountedEntry);
       // A base the store changed (review mode turned on or off) is not the writer's undo step.
       const apply = (base: string | null) => {
         if (base !== view.state.field(field).base) view.dispatch({ effects: setBase.of({ base, step: null }) });
@@ -288,18 +361,23 @@ export function reviewModeExtension(path: string, store: ReviewModeStore = revie
     private destroyed = false;
 
     update(update: ViewUpdate) {
-      const base = update.state.field(field).base;
-      if (base !== null && base !== update.startState.field(field).base) store.setBase(path, base);
+      const next = update.state.field(field);
+      const prev = update.startState.field(field);
+      if (next.base !== null && next.base !== prev.base) {
+        const quiet = next.overleafSynced && next.hunks.length === 0 && prev.overleafSynced && prev.hunks.length === 0;
+        store.setBase(path, next.base, quiet ? { quiet: true } : undefined);
+      }
     }
 
     destroy() {
       this.destroyed = true;
+      mountedReviewViews.delete(this.mountedEntry);
       this.unregister();
     }
   });
   const hover = hoverTooltip((view, pos) => {
     const value = view.state.field(field);
-    if (value.base === null) return null;
+    if (value.base === null || value.overleafSynced) return null;
     const hits = trackedChangesAtPosition(view.state.doc, [...value.changes], pos);
     if (!hits.length) return null;
     let from = pos;
@@ -319,17 +397,54 @@ export function reviewModeExtension(path: string, store: ReviewModeStore = revie
       end: Math.min(to, line.to),
       above: true,
       arrow: true,
-      create: () => ({
-        getCoords: hoverAnchor(view, pos),
-        dom: buildTrackedChangeTooltipDom(cards, {
+      create: () => {
+        const dom = buildTrackedChangeTooltipDom(cards, {
           authorName: () => i18n._(msg({ message: "You", context: "the writer, as the author of a tracked change" })),
           drawn: (change) => hunkWords(base, view.state.doc.toString(), value.hunks[Number(change.id.split(":")[1])]),
           canAct: () => true,
           onAccept: (change) => decideHunk(view, hunkIndexOf(view, change), true, false),
           onReject: (change) => decideHunk(view, hunkIndexOf(view, change), false, false),
-        }),
-        resize: false,
-      }),
+        });
+        const hook = moveToOverleafHook;
+        if (hook?.enabled && hook?.available && !hook.toggling && (!hook.autoMoveAgentEdits || hook.blockedPaths?.has(path))) {
+          const actionRows = dom.querySelectorAll<HTMLElement>(".cm-tracked-change-tooltip-actions");
+          cards.forEach((card, cardIdx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = i18n._(msg`Move to Overleaf`);
+            btn.addEventListener("mousedown", (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            });
+            btn.addEventListener("click", (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              const latestHook = moveToOverleafHook;
+              if (
+                !latestHook?.enabled
+                || !latestHook.available
+                || latestHook.toggling
+                || (latestHook.autoMoveAgentEdits && !latestHook.blockedPaths?.has(path))
+              ) {
+                return;
+              }
+              const latest = reviewOf(view);
+              if (!latest || latest.base === null) return;
+              const idx = hunkIndexOf(view, card);
+              const latestHunk = latest.hunks[idx];
+              if (latestHunk) {
+                latestHook.onMoveHunk(path, latestHunk, latest.base, view.state.doc.toString());
+              }
+            });
+            (actionRows[cardIdx] ?? dom).appendChild(btn);
+          });
+        }
+        return {
+          getCoords: hoverAnchor(view, pos),
+          dom,
+          resize: false,
+        };
+      },
     };
   });
   return [
@@ -339,6 +454,9 @@ export function reviewModeExtension(path: string, store: ReviewModeStore = revie
     invertedEffects.of((tr) => tr.effects.flatMap((effect) => (effect.is(setBase) && effect.value.step !== null
       ? [setBase.of({ base: tr.startState.field(field).base, step: { session: effect.value.step.session, from: effect.value.base } })]
       : []))),
-    showPanel.compute([field], (state) => (state.field(field).base === null ? null : panel)),
+    showPanel.compute([field], (state) => {
+      const value = state.field(field);
+      return value.base !== null || value.overleafSynced ? panel : null;
+    }),
   ];
 }

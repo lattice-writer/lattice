@@ -506,9 +506,10 @@ export type ConfirmActionOptions = {
   destructive?: boolean;
   alternativeLabel?: string;
   alternativeDestructive?: boolean;
+  secondaryAlternativeLabel?: string;
 };
 
-export type ConfirmActionChoice = "confirm" | "alternative" | "cancel";
+export type ConfirmActionChoice = "confirm" | "alternative" | "secondary" | "cancel";
 
 type ConfirmActionHandler = (options: ConfirmActionOptions) => Promise<ConfirmActionChoice | boolean>;
 

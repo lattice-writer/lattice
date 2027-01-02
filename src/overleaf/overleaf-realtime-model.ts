@@ -18,10 +18,13 @@ export type DocEntry = { id: string; path: string };
 export type EntityEntry = { id: string; path: string; kind: "doc" | "file" | "folder" };
 /** What this account may do to the project, as Overleaf reports it. */
 export type OverleafPermission = "owner" | "readAndWrite" | "review" | "readOnly" | "unknown";
+export type TrackChangesCapability = "supported" | "unsupported" | "unknown";
 export type JoinedProject = {
   publicId: string | null; docs: DocEntry[]; entities: EntityEntry[]; permission: OverleafPermission;
   /** Overleaf's track-changes setting for this account: whether our edits go out as suggestions. */
   trackChanges?: boolean;
+  /** Whether the connected Overleaf project supports Track Changes. */
+  trackChangesCapability?: TrackChangesCapability;
   /** Our account, and the colour our suggestions are drawn in. */
   userId?: string | null; ownHue?: number;
 };
@@ -95,10 +98,13 @@ export type OverleafRealtimeOptions = {
   documents: boolean;
   projectRoot: string | null;
   activeFile: string | null;
+  /** Paths held locally for Agent review that OT must never join or push. */
+  heldPaths?: { readonly current: ReadonlySet<string> };
   /** Return false to preserve divergent local work and fall back to regular sync. */
   onRemoteText: (text: string, context: OverleafRemoteTextContext) => boolean | void | Promise<boolean | void>;
   onNotice: (message: string) => void;
   onNeedsSync?: (paths: readonly string[]) => void;
+  onLeaveLive?: (paths: readonly string[]) => void;
 };
 
 export const driftNotice = () => i18n._(msg`This document drifted from Overleaf's copy, so live editing stopped. Syncing will reconcile it.`);

@@ -75,7 +75,8 @@ pub use codec::Submission;
 pub use events::{parse_comment_ranges, presence_hue};
 pub use events::{CatchUpUpdate, CommentRange, Suggester};
 pub use events::{
-    EntityEntry, JoinedDoc, OtOp, Permission, PresenceUser, RealtimeEvent, TrackedChange,
+    EntityEntry, JoinedDoc, OtOp, Permission, PresenceUser, RealtimeEvent, TrackChangesCapability,
+    TrackedChange,
 };
 
 /// Both halves of the bridge present themselves as the same desktop browser.

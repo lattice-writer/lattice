@@ -59,6 +59,59 @@ describe("accepting tracked changes", () => {
     expect(invoke).not.toHaveBeenCalledWith("overleaf_accept_changes", expect.anything());
   });
 
+  it("resolves a provisional suggestion via overleaf_rt_doc_ranges before accepting", async () => {
+    const provisional: TrackedChange = { ...CHANGE, id: "provisional:1234", position: 5 };
+    const serverMatch: TrackedChange = { ...CHANGE, id: "server-99", position: 5 };
+    const reload = vi.fn();
+    const { result } = mount({ changes: [provisional], reload }, {
+      overleaf_rt_doc_ranges: { resumed: true, caughtUp: [], changes: [serverMatch] },
+    });
+    await act(() => result.current.accept([provisional.id]));
+    expect(invoke).toHaveBeenCalledWith("overleaf_rt_doc_ranges", { projectRoot: "/tmp/project", docId: "doc-1", version: 12 });
+    expect(invoke).toHaveBeenCalledWith("overleaf_accept_changes", { projectRoot: "/tmp/project", docId: "doc-1", changeIds: ["server-99"] });
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("does not reserve the OT wire when resolving a provisional suggestion fails before reject", async () => {
+    const provisional: TrackedChange = { ...CHANGE, id: "provisional:1234", position: 5 };
+    const reserveOperation = vi.fn(() => ({ docId: "doc-1", version: 12 }));
+    const { result } = mount({ changes: [provisional], reserveOperation }, {
+      overleaf_rt_doc_ranges: { resumed: false, caughtUp: [], changes: [] },
+    });
+    await act(async () => {
+      await expect(result.current.reject([provisional])).rejects.toThrow(/edit is still on its way/i);
+    });
+    expect(reserveOperation).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith("overleaf_reject_changes", expect.anything());
+  });
+
+  it("maps duplicate provisional suggestions to distinct server IDs and fails on partial resolution", async () => {
+    const p1: TrackedChange = { ...CHANGE, id: "provisional:1", position: 10, text: "dup" };
+    const p2: TrackedChange = { ...CHANGE, id: "provisional:2", position: 40, text: "dup" };
+    const s1: TrackedChange = { ...CHANGE, id: "server-1", position: 10, text: "dup" };
+    const s2: TrackedChange = { ...CHANGE, id: "server-2", position: 40, text: "dup" };
+    const { result, rerender } = mount({ changes: [p1, p2] }, {
+      overleaf_rt_doc_ranges: { resumed: true, caughtUp: [], changes: [s1, s2] },
+    });
+    await act(() => result.current.accept([p1.id, p2.id]));
+    expect(invoke).toHaveBeenCalledWith("overleaf_accept_changes", {
+      projectRoot: "/tmp/project",
+      docId: "doc-1",
+      changeIds: ["server-1", "server-2"],
+    });
+
+    vi.mocked(invoke).mockClear();
+    mockInvoke({
+      overleaf_change_authors: [],
+      overleaf_rt_doc_ranges: { resumed: true, caughtUp: [], changes: [s1] },
+    });
+    rerender("doc-2");
+    await act(async () => {
+      await expect(result.current.accept([p1.id, p2.id])).rejects.toThrow(/edit is still on its way/i);
+    });
+    expect(invoke).not.toHaveBeenCalledWith("overleaf_accept_changes", expect.anything());
+  });
+
   it("does not reload a different document after an accept finishes", async () => {
     let finishAccept!: () => void;
     const reload = vi.fn();

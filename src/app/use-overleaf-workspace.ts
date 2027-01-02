@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useSyncExternalStore, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { logAction } from "../telemetry/app-notify";
 import { diagnosticInvoke } from "../telemetry/diagnostic-request";
-import { showError, showNotice, showWarning } from "./notify";
+import { showNotice, showWarning } from "./notify";
 import { clearTimer, restartTimer, visibleInterval } from "./effect-helpers";
 import { minimumSyncGap, startOverleafLivePoll } from "./overleaf-live-poll";
 import { useLatestRef } from "../hooks/use-latest-ref";
@@ -12,7 +11,7 @@ import { useStoreSlice } from "../hooks/use-store-slice";
 import { useSharedSetting } from "../settings/shared-setting";
 import { isWholeFileEditorPath, toMessage } from "../app-utils";
 import { useOverleafRemoteDeletes } from "./use-overleaf-remote-deletes";
-import { onOverleafEvent, onOverleafSessionChanged } from "../overleaf/overleaf-realtime-listen";
+import { onOverleafEvent } from "../overleaf/overleaf-realtime-listen";
 import {
   bridgeFields, createOverleafConnectionStore, type OverleafConnectionStore,
 } from "../overleaf/overleaf-connection-store";
@@ -24,16 +23,17 @@ import { useOverleafChat } from "../overleaf/use-overleaf-chat";
 import { useOverleafPresence, type PresenceUser } from "../overleaf/use-overleaf-presence";
 import { useOverleafComments } from "../overleaf/use-overleaf-comments";
 import { useOverleafTrackChanges } from "../overleaf/use-overleaf-track-changes";
+import { useOverleafTrackChangesAvailability } from "../overleaf/use-overleaf-track-changes-availability";
+import { removeOverleafSyncedPaths } from "../history/review-mode-extension";
 import { collabPeopleHues, peopleHuesFromKey, peopleHuesKey } from "../overleaf/overleaf-collab-people";
 import { projectOverleafEditorComments } from "../overleaf/overleaf-editor-comments";
 import { type PresenceCursor } from "../overleaf/overleaf-editor-extensions";
 import { AUTO_COMMIT_MESSAGES } from "../history/version-messages";
 import { reviewMode } from "../history/review-mode-store";
 import { applyOverleafRemoteText } from "./overleaf-remote-text";
-import { readOverleafLink } from "./read-overleaf-link";
 import type { AcceptExpectation } from "./use-document-store";
 import type {
-  AssetPreview, BuildResult, EditorPosition, OpenProjectFile, OverleafLink, OverleafProbe,
+  AssetPreview, BuildResult, EditorPosition, OpenProjectFile, OverleafProbe,
   OverleafSyncResult, PaperSummary, ProjectSnapshot, RefreshProject,
 } from "../app-types";
 import { SYNC_OPERATION } from "../telemetry/app-log-export";
@@ -42,6 +42,8 @@ import { conflictOpener, reportSyncOutcome } from "./overleaf-sync-outcome";
 import { overleafSyncSummary } from "./overleaf-sync-summary";
 import { unsettledPaths } from "./overleaf-sync-unsettled";
 import { useBuildAutoversion } from "./use-build-autoversion";
+import { useOverleafLinkState } from "./use-overleaf-link";
+import { useOverleafReviewHolds } from "./use-overleaf-review-holds";
 
 type OverleafSyncOptions = {
   auto?: boolean;
@@ -64,7 +66,6 @@ const OVERLEAF_WHOLE_FILE_IDLE_MS = 60_000;
  */
 export type OverleafWorkspaceDeps = {
   project: ProjectSnapshot | null;
-  /** Imperative project identity; async work compares against it before committing. */
   projectRef: RefObject<ProjectSnapshot | null>;
   projectOperationGenerationRef: RefObject<number>;
   activeFile: string;
@@ -74,18 +75,13 @@ export type OverleafWorkspaceDeps = {
   source: string;
   sourceRef: RefObject<string>;
   savedSourceRef: RefObject<string>;
-  /** Show durable text for the open file, only while its buffer still holds `expect` (a compare-and-swap). */
-  accept: (path: string, content: string, expect: AcceptExpectation) => boolean;
+  accept: (path: string, content: string, expect: "clean" | AcceptExpectation) => boolean;
   editorPosition: EditorPosition | null;
   editorPositionRef: RefObject<EditorPosition | null>;
   build: BuildResult | null;
-  /** Bumped whenever a save actually writes, so pushes follow real edits. */
   saveGeneration: number;
-  /** Paths written since the hook last observed saveGeneration. */
   savedPathsRef: RefObject<Set<string>>;
-  /** Whole-file documents currently mounted as editable surfaces. */
   wholeFileEditingPaths: readonly string[];
-  /** Mounted whole-file documents that have an uncommitted control edit. */
   wholeFileDraftPaths: readonly string[];
   save: () => Promise<boolean>;
   compile: () => Promise<void>;
@@ -94,63 +90,62 @@ export type OverleafWorkspaceDeps = {
   }) => Promise<boolean>;
   refreshProject: RefreshProject;
   openProjectFile: OpenProjectFile;
-  /** True while a sync owns the project; a switch has to wait it out. */
   overleafSyncingRef: RefObject<boolean>;
-  /** Resolves when the in-flight Overleaf sync has finished its disk refresh. */
   overleafSyncSettledRef: RefObject<Promise<void> | null>;
   resolveOverleafSyncRef: RefObject<(() => void) | null>;
-  /** Settings › Overleaf, where a signed-out writer signs in again. */
   openOverleafSettingsRef: RefObject<() => void>;
 };
 
-/**
- * The Overleaf bridge: link discovery, syncing (manual, automatic and live),
- * the realtime channel and everything that rides it — presence, chat, comment
- * threads and tracked changes.
- */
 export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
   const {
     project, projectRef, projectOperationGenerationRef, activeFile, activeFileRef, activePaper, activeAsset,
-    source, sourceRef, savedSourceRef, editorPosition, editorPositionRef, build,
+    source, sourceRef, savedSourceRef, accept, editorPosition, editorPositionRef, build,
     saveGeneration, savedPathsRef, wholeFileEditingPaths, wholeFileDraftPaths, save, compile, loadFile, refreshProject, openProjectFile,
     overleafSyncingRef, overleafSyncSettledRef, resolveOverleafSyncRef, openOverleafSettingsRef,
   } = deps;
   const { t } = useLingui();
 
-  // Made once per mount and kept: nothing is ever dispatched to this reducer.
   const [overleafStore] = useReducer(keepStore, null, createOverleafConnectionStore);
   const {
     linkFor: overleafLinkFor, syncing: overleafSyncing, remoteChanges: overleafRemoteChanges,
     pickerOpen: overleafPickerOpen, reviewOpen: overleafReviewOpen, collabOpen: overleafCollabOpen,
     collabTab: overleafCollabTab, conflictPath, selfId: overleafSelfId, docPaths: overleafDocPaths,
   } = useStoreSlice(overleafStore, bridgeFields);
-  // Every window's, so a switch to manual in one stops live syncing in all.
   const [overleafSyncMode] = useSharedSetting(overleafSyncModeSetting);
   const {
     setLinkFor: setOverleafLinkFor, setSyncing: setOverleafSyncing, setRemoteChanges: setOverleafRemoteChanges,
     setPickerOpen: setOverleafPickerOpen, setReviewOpen: setOverleafReviewOpen, setCollabOpen: setOverleafCollabOpen,
     setCollabTab: setOverleafCollabTab, setConflictPath, noteChannelEvent, forgetChannel,
   } = overleafStore.getState();
+
   const overleafLinkLoadGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+
   const currentOverleafLink = overleafLinkFor?.root === project?.root ? overleafLinkFor : null;
   const overleafLink = currentOverleafLink?.active ? currentOverleafLink.link : null;
   const overleafProjectLinked = currentOverleafLink !== null;
   const overleafStartupCheckedRoot = useRef<string | null>(null);
   const overleafSyncRef = useRef<(options?: OverleafSyncOptions) => Promise<void>>(async () => {});
   const overleafTransportRetryRef = useRef(false);
-  /** Syncs Overleaf refused in a row while the session stayed valid. */
   const overleafRefusalsRef = useRef(0);
-  // Tokens distinguish edits arriving during a network-bound sync from the
-  // batch it owns. A completed older pass must not retire the newer work.
   const externalChangesRef = useRef(new Map<string, symbol>());
-  const [externalChangeGeneration, bumpExternalChangeGeneration] = useReducer(increment, 0);
-  const overleafSyncOwed = useCallback((path: string) => externalChangesRef.current.has(path), []);
-  const oweSync = useCallback((paths: Iterable<string>) => {
-    for (const path of paths) externalChangesRef.current.set(path, Symbol());
-    bumpExternalChangeGeneration();
-  }, []);
-  const resumeRealtimePathsRef = useRef<(paths: readonly string[]) => void>(() => {});
-  /** Files the realtime channel owns; syncing must not touch them. */
+  const blockedLivePathsRef = useRef(new Set<string>());
+  const promotingPathsRef = useRef(new Map<string, symbol>());
+  const pausedForTogglePathsRef = useRef(new Set<string>());
+  const enablingTrackChangesRef = useRef(false);
+  const togglingTrackChangesRef = useRef<symbol | null>(null);
+  const overleafLinkLoadedRootRef = useRef<string | null>(null);
+  const pendingPreLinkPathsRef = useRef(new Set<string>());
+  const prevLinkKeyRef = useRef<string | null>(null);
+  const resumeRealtimePathsRef = useRef<(paths: readonly string[], options?: { forceFullJoin?: boolean }) => void>(() => {});
+  const suspendRealtimePathsRef = useRef<(paths: readonly string[]) => void>(() => {});
+  const pauseRealtimePathsRef = useRef<(paths: readonly string[]) => Promise<boolean>>(async () => true);
+  const invalidateParkedProofsRef = useRef<(paths: readonly string[]) => void>(() => {});
+  const hasInFlightRealtimeOpRef = useRef<(path: string) => boolean>(() => false);
+  const oweSyncRef = useRef<(paths: Iterable<string>) => void>(() => {});
+  const holdPendingPreLinkRef = useRef<(root: string, pending: readonly string[]) => void>(() => {});
+  const resetHoldsRef = useRef<() => void>(() => {});
+  const hydrateHoldsRef = useRef<(root: string) => void>(() => {});
   const overleafLivePathsRef = useRef<string[]>([]);
   const wholeFileEditingPathsRef = useLatestRef(wholeFileEditingPaths);
   const wholeFileDraftPathsRef = useLatestRef(wholeFileDraftPaths);
@@ -159,21 +154,18 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
   const wholeFileBoundaryTimerRef = useRef<number | null>(null);
   const wholeFileBoundaryPathsRef = useRef(new Set<string>());
   const flushDeferredWholeFileSyncRef = useRef<(paths?: readonly string[]) => Promise<void>>(async () => {});
-  /** Whether the realtime channel is up, for the poll loop to read. */
   const overleafChannelLiveRef = useRef(false);
-  /** Path → Overleaf's id and kind, which is what its endpoints take. */
   const overleafEntitiesRef = useRef<Map<string, { id: string; kind: string }>>(new Map());
   const lastAutoSyncRef = useRef(0);
-  /** Every automatic sync stamps the rate-limit clock before it starts. */
+
   const autoSync = useCallback((options: Omit<OverleafSyncOptions, "auto"> = {}) => {
+    if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) return Promise.resolve();
     lastAutoSyncRef.current = Date.now();
     return overleafSyncRef.current({ auto: true, ...options });
   }, []);
-  /** A project-scoped operation stays current until the window switches projects. */
   const projectGuard = useCallback((root: string, generation: number) => () => (
     projectOperationGenerationRef.current === generation && projectRef.current?.root === root
   ), [projectOperationGenerationRef, projectRef]);
-  /** Mark a sync (or publish) as owning the project, so a switch mid-sync queues behind it. Returns the release. */
   const holdSyncGate = useCallback(() => {
     overleafSyncingRef.current = true;
     setOverleafSyncing(true);
@@ -193,6 +185,9 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     const drafts = new Set(wholeFileDraftPathsRef.current);
     return Array.from(new Set([
       ...overleafLivePathsRef.current,
+      ...blockedLivePathsRef.current,
+      ...promotingPathsRef.current.keys(),
+      ...pausedForTogglePathsRef.current,
       ...wholeFileEditingPathsRef.current.filter((path) => !included.has(path) || drafts.has(path)),
     ]));
   }, [wholeFileDraftPathsRef, wholeFileEditingPathsRef]);
@@ -204,77 +199,33 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     return paths;
   }, [savedPathsRef]);
 
-  /** Read `root`'s link; a newer load or a project switch discards the answer. */
-  const loadOverleafLink = useCallback((root: string) => {
-    const generation = ++overleafLinkLoadGenerationRef.current;
-    // A project without the state file is simply not linked.
-    void readOverleafLink(root).catch(() => null).then((linkFor) => {
-      if (generation === overleafLinkLoadGenerationRef.current) setOverleafLinkFor(linkFor);
-    });
-  }, [setOverleafLinkFor]);
-
-  // Whether the open project is linked drives the toolbar sync button and auto-sync.
-  useEffect(() => {
-    setOverleafLinkFor(null);
-    if (project?.root) loadOverleafLink(project.root);
-    return () => { overleafLinkLoadGenerationRef.current += 1; };
-  }, [loadOverleafLink, project?.root, setOverleafLinkFor]);
-
-  /** Re-read the link after Settings changes it, so unlinking reaches every surface that rides it. */
-  const refreshOverleafLink = useCallback(() => {
-    const root = projectRef.current?.root;
-    if (root) loadOverleafLink(root);
-  }, [loadOverleafLink, projectRef]);
-  // A session Overleaf turned away ends syncing and live editing here too,
-  // whichever window's request found out; the link stays for the next sign-in.
-  useEffect(() => onOverleafSessionChanged(refreshOverleafLink), [refreshOverleafLink]);
-
-  const publishProjectToOverleaf = useCallback(async (projectName: string): Promise<boolean> => {
-    if (!project || overleafSyncingRef.current) return false;
-    const publishRoot = project.root;
-    const stillCurrent = projectGuard(publishRoot, projectOperationGenerationRef.current);
-    // Publishing mutates Overleaf and the local sync baseline, so it holds the sync gate.
-    const release = holdSyncGate();
-    return save().then(async (saved) => {
-      if (!saved || !stillCurrent()) return false;
-      const link = await invoke<OverleafLink>("overleaf_publish_project", { projectRoot: publishRoot, projectName });
-      if (!stillCurrent()) return false;
-      setOverleafLinkFor({ root: publishRoot, link, active: true });
-      return true;
-    }).finally(release);
-  }, [holdSyncGate, overleafSyncingRef, project, projectGuard, projectOperationGenerationRef, save, setOverleafLinkFor]);
-
-  const openCurrentOverleafProject = useCallback(() => {
-    if (!overleafLink) return;
-    try {
-      const url = new URL(`/project/${encodeURIComponent(overleafLink.projectId)}`, overleafLink.host);
-      void openUrl(url.toString()).catch((reason) => {
-        const message = toMessage(reason);
-        showError(t`Could not open the project on Overleaf: ${message}`);
-      });
-    } catch {
-      showError(t`Could not open the project because its Overleaf host is invalid.`);
-    }
-  }, [overleafLink, t]);
+  const { meta, refreshOverleafLink, publishProjectToOverleaf, openCurrentOverleafProject } = useOverleafLinkState({
+    project, projectRef, projectOperationGenerationRef, overleafSyncingRef, mountedRef,
+    overleafLinkLoadGenerationRef, overleafLinkLoadedRootRef, pendingPreLinkPathsRef, prevLinkKeyRef,
+    holdPendingPreLinkRef, setOverleafLinkFor, overleafLink, save, holdSyncGate, projectGuard,
+  });
 
   const settleRemoteDeletes = useOverleafRemoteDeletes(overleafRemoteDeletePolicy, overleafEntitiesRef, projectGuard);
 
   const runOverleafSync = useCallback(async (options?: OverleafSyncOptions) => {
     if (!project || overleafSyncingRef.current) return;
+    if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) {
+      if (!options?.auto) showNotice(t`Waiting for Track changes edits to finish moving to Overleaf.`);
+      return;
+    }
     const syncRoot = project.root;
     const syncGeneration = projectOperationGenerationRef.current;
     const stillCurrent = projectGuard(syncRoot, syncGeneration);
     const release = holdSyncGate();
     const trace = logAction("Overleaf", t`Sync`, options?.auto ? t`automatic` : t`requested`, SYNC_OPERATION);
-    // Saving below clears the dirty flag, cancelling the pending autosave
-    // compile; remember it so the PDF still catches up with the edit.
     const hadUnsavedEdits = sourceRef.current !== savedSourceRef.current;
     try {
       if (!(await save())) return;
       if (!stillCurrent()) return;
+      const reviewed = await reviewMode.beforeSync();
+      if (!stillCurrent()) return;
       const livePaths = currentOverleafLivePaths(options?.auto ? options.includeWholeFilePaths : wholeFileEditingPathsRef.current);
       const externalBatch = new Map(externalChangesRef.current);
-      const reviewed = await reviewMode.beforeSync();
       const result = await diagnosticInvoke<OverleafSyncResult>("overleaf_sync", {
         projectRoot: syncRoot,
         live: livePaths,
@@ -288,22 +239,14 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
         merged: result.merged.length, conflicts: result.conflicts.length, deleted_local: result.deletedLocal.length,
         read_only: result.readOnly === true,
       });
-      // Edited here while the sync ran: left as they were, so they still need
-      // to go up. Queue them like any other disk edit, which also keeps them
-      // out of the realtime rejoin below until that next sync settles them.
-      if (result.editedDuringSync?.length) oweSync(result.editedDuringSync);
-      // Pending whole-file paths omitted from `livePaths` went up with this
-      // sync; forget them so a later blur does not download the project again.
+      if (result.editedDuringSync?.length) oweSyncRef.current(result.editedDuringSync);
       for (const path of deferredWholeFilePathsRef.current) {
         if (!livePaths.includes(path)) deferredWholeFilePathsRef.current.delete(path);
       }
-      // Old versions uploaded PDF-inspection renders from an app-owned folder.
-      // Remove those silently, outside the user's remote-delete preference.
       if (result.automaticRemoteDeletes?.length && !result.readOnly) {
         await settleRemoteDeletes(result.automaticRemoteDeletes, syncRoot, syncGeneration, true);
         if (!stillCurrent()) return;
       }
-      // What happens to a file deleted here is the user's call (a setting).
       if (result.skippedRemoteDeletes.length) {
         await settleRemoteDeletes(result.skippedRemoteDeletes, syncRoot, syncGeneration);
         if (!stillCurrent()) return;
@@ -311,28 +254,21 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
       const openConflict = conflictOpener(stillCurrent, openProjectFile);
       for (const { message, action } of overleafSyncWarnings(result, openConflict)) showWarning(message, "Overleaf", action);
       await reviewMode.afterSync(reviewed, [...result.pulled, ...result.merged]);
-      // Merged and conflicted files were rewritten on disk like pulled ones;
-      // the editor must reload them or it would save over the incoming edits.
       const changedOnDisk = new Set([
         ...result.pulled,
         ...result.merged,
         ...result.conflicts.map((item) => item.path),
-        // A disk-only edit can be pushed without a pull. The editor still
-        // needs those bytes before it can safely rejoin the realtime room.
         ...[...externalBatch.keys()].filter((path) => !livePaths.includes(path)
           && !result.deletedLocal.includes(path) && !result.skippedRemoteDeletes.includes(path)),
       ]);
-      if (!(await reportSyncOutcome({ result, projectRoot: syncRoot, stillCurrent, openConflict, restored: oweSync }))) return;
+      if (!(await reportSyncOutcome({ result, projectRoot: syncRoot, stillCurrent, openConflict, restored: (paths) => oweSyncRef.current(paths) }))) return;
       let reloadBlockedPath: string | null = null;
       if (changedOnDisk.size || result.deletedLocal.length) {
         await refreshProject({ expectedRoot: syncRoot, generation: syncGeneration });
         if (!stillCurrent()) return;
-        // Navigation continues during the sync: reload the file active now.
         const currentActiveFile = activeFileRef.current;
         if (currentActiveFile && changedOnDisk.has(currentActiveFile)) {
           const buffer = sourceRef.current;
-          // The editor takes in only what changed and keeps its place; a
-          // saved view put back over it predates the change and lands off by it.
           const reloaded = await loadFile(currentActiveFile, {
             restoreView: false,
             expectedProjectRoot: syncRoot,
@@ -344,17 +280,12 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
           if (!stillCurrent()) return;
         }
       }
-      // A pushed agent checkpoint already owns its build (and manual build mode
-      // stays manual), but flushed unsaved edits lost their autosave compile.
       const incoming = result.pulled.length > 0 || result.merged.length > 0
         || result.conflicts.length > 0 || result.deletedLocal.length > 0;
       if (incoming || hadUnsavedEdits) {
         await compile();
         if (!stillCurrent()) return;
       }
-      // Rejoin realtime for what this pass settled. External edits count only
-      // if no newer edit replaced their token; anything still pending, blocked,
-      // conflicted, deleted or left behind stays out.
       const reconciled = new Set([...result.pushed, ...result.pulled, ...result.merged]);
       for (const [path, token] of externalBatch) {
         if (path === reloadBlockedPath || livePaths.includes(path) || externalChangesRef.current.get(path) !== token) continue;
@@ -362,15 +293,16 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
         reconciled.add(path);
       }
       for (const path of [
-        ...externalChangesRef.current.keys(), ...(reloadBlockedPath ? [reloadBlockedPath] : []), ...unsettledPaths(result),
+        ...externalChangesRef.current.keys(),
+        ...promotingPathsRef.current.keys(),
+        ...pausedForTogglePathsRef.current,
+        ...(reloadBlockedPath ? [reloadBlockedPath] : []),
+        ...unsettledPaths(result),
       ]) reconciled.delete(path);
       if (!result.readOnly) resumeRealtimePathsRef.current([...reconciled]);
-      // A quiet background no-op still logs, so a gap in sync history is explained.
       if (!options?.auto || result.pulled.length || result.pushed.length || result.merged.length) {
         trace.ok(overleafSyncSummary(result));
       } else trace.finish("success", overleafSyncSummary(result));
-      // Only a real content change becomes a version: committing a no-op woke
-      // the filesystem watcher and reloaded unrelated previews.
       if (incoming || hadUnsavedEdits || result.pushed.length > 0) {
         void invoke<string | null>("git_auto_commit", {
           message: AUTO_COMMIT_MESSAGES.overleafSync, author: null, projectRoot: syncRoot,
@@ -384,23 +316,16 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
         const retryable = isTransientOverleafTransportFailure(reason)
           || (refused && overleafRefusalsRef.current < OVERLEAF_REFUSAL_RETRIES);
         if (options?.auto && retryable) {
-          // The live loop retries on its rate-limited cadence: retrying now
-          // risks another 429, and a toast for a brief outage interrupts work.
           overleafTransportRetryRef.current = true;
           trace.enrich({ retry_scheduled: true });
           trace.fail(reason, { toast: false });
         } else if (isOverleafSignedOut(reason)) {
-          // What happened and what Lattice does about it, with the backend's
-          // advice ("Reconnect in Settings → Overleaf") as the action; its
-          // own words stay in Copy and the log.
           trace.fail(reason, {
             title: t`Overleaf sync paused`,
             detail: t`Your Overleaf session ended. Your edits stay on this Mac until you sign in`,
             primaryAction: { label: t`Sign in to Overleaf`, onClick: () => openOverleafSettingsRef.current() },
           });
         } else if (refused) {
-          // Signed in, yet this project's requests keep being turned away:
-          // most often a share that was removed. Live mode stops retrying.
           overleafTransportRetryRef.current = false;
           trace.fail(reason, {
             title: t`Overleaf refused this project`,
@@ -422,12 +347,21 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
       release();
     }
   }, [
-    activeFileRef, compile, currentOverleafLivePaths, holdSyncGate, loadFile, oweSync, openOverleafSettingsRef, openProjectFile,
+    activeFileRef, compile, currentOverleafLivePaths, holdSyncGate, loadFile, openOverleafSettingsRef, openProjectFile,
     overleafSyncingRef, project, projectGuard, projectOperationGenerationRef, refreshOverleafLink, refreshProject,
     save, savedSourceRef, settleRemoteDeletes, sourceRef, t, wholeFileEditingPathsRef,
   ]);
+  useLayoutEffect(() => {
+    overleafSyncRef.current = runOverleafSync;
+  }, [runOverleafSync]);
 
-  overleafSyncRef.current = runOverleafSync;
+  const flushBoundaryPathsSoon = useCallback(() => {
+    restartTimer(wholeFileBoundaryTimerRef, OVERLEAF_WHOLE_FILE_SETTLE_MS, () => {
+      const pathsToFlush = Array.from(wholeFileBoundaryPathsRef.current);
+      wholeFileBoundaryPathsRef.current.clear();
+      void flushDeferredWholeFileSyncRef.current(pathsToFlush);
+    });
+  }, []);
 
   const flushDeferredWholeFileSync = useCallback(async (paths?: readonly string[]) => {
     if (!overleafLink || overleafSyncMode !== "live" || !project?.root) return;
@@ -438,7 +372,7 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     const ready = requested.filter((path) => deferred.has(path) && !drafts.has(path));
     if (!ready.length) {
       if (requested.some((path) => deferred.has(path))) {
-        restartTimer(wholeFileIdleTimerRef, OVERLEAF_WHOLE_FILE_SETTLE_MS, () => void flushDeferredWholeFileSyncRef.current(requested));
+        restartTimer(wholeFileIdleTimerRef, OVERLEAF_WHOLE_FILE_IDLE_MS, () => void flushDeferredWholeFileSyncRef.current());
       }
       return;
     }
@@ -446,31 +380,27 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     if (overleafSyncingRef.current) await overleafSyncSettledRef.current;
     if (projectRef.current?.root !== syncRoot) return;
     const pathsToSync = ready.filter((path) => deferred.has(path));
-    if (pathsToSync.length) await autoSync({ includeWholeFilePaths: pathsToSync });
-  }, [
-    autoSync, captureSavedPaths, overleafLink, overleafSyncMode, overleafSyncSettledRef, overleafSyncingRef, project?.root, projectRef,
-    wholeFileDraftPathsRef,
-  ]);
+    if (!pathsToSync.length) return;
+    if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) {
+      if (paths) {
+        for (const p of pathsToSync) wholeFileBoundaryPathsRef.current.add(p);
+        flushBoundaryPathsSoon();
+      } else {
+        restartTimer(wholeFileIdleTimerRef, OVERLEAF_WHOLE_FILE_SETTLE_MS, () => void flushDeferredWholeFileSyncRef.current());
+      }
+      return;
+    }
+    await autoSync({ includeWholeFilePaths: pathsToSync });
+  }, [autoSync, captureSavedPaths, flushBoundaryPathsSoon, overleafLink, overleafSyncMode, overleafSyncSettledRef, overleafSyncingRef, project?.root, projectRef, wholeFileDraftPathsRef]);
   useLayoutEffect(() => {
     flushDeferredWholeFileSyncRef.current = flushDeferredWholeFileSync;
   }, [flushDeferredWholeFileSync]);
-
-  /** Sync the whole-file paths whose editors just closed, once cleanup writes settle. */
-  const flushBoundaryPathsSoon = useCallback(() => {
-    restartTimer(wholeFileBoundaryTimerRef, OVERLEAF_WHOLE_FILE_SETTLE_MS, () => {
-      const pathsToFlush = Array.from(wholeFileBoundaryPathsRef.current);
-      wholeFileBoundaryPathsRef.current.clear();
-      void flushDeferredWholeFileSyncRef.current(pathsToFlush);
-    });
-  }, []);
 
   const previousWholeFileEditingPathsRef = useRef<readonly string[]>(wholeFileEditingPaths);
   useEffect(() => {
     const editing = new Set(wholeFileEditingPaths);
     const left = previousWholeFileEditingPathsRef.current.filter((path) => !editing.has(path));
     previousWholeFileEditingPathsRef.current = wholeFileEditingPaths;
-    // A document switch can batch with the editor's final persistence update,
-    // so capture that path here rather than rely on the save-generation effect.
     for (const path of left) {
       if (savedPathsRef.current.delete(path)) deferredWholeFilePathsRef.current.add(path);
     }
@@ -487,12 +417,11 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     return () => window.removeEventListener("blur", onBlur);
   }, [overleafLink, overleafSyncMode]);
 
-  // Nothing queued for one project may carry over to the next.
   useEffect(() => {
     const clearProjectSyncState = () => {
+      resetHoldsRef.current();
       overleafTransportRetryRef.current = false;
       overleafRefusalsRef.current = 0;
-      externalChangesRef.current.clear();
       deferredWholeFilePathsRef.current.clear();
       wholeFileBoundaryPathsRef.current.clear();
       savedPathsRef.current.clear();
@@ -500,48 +429,41 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
       clearTimer(wholeFileBoundaryTimerRef);
     };
     clearProjectSyncState();
+    if (project?.root) hydrateHoldsRef.current(project.root);
     return clearProjectSyncState;
   }, [project?.root, savedPathsRef]);
 
-  // Live mode keeps a linked project current (overleaf-live-poll.ts).
   useEffect(() => {
     if (!overleafLink || overleafSyncMode !== "live" || !project?.root) return;
     return startOverleafLivePoll({
       projectRoot: project.root, autoSync, channelLive: overleafChannelLiveRef, syncing: overleafSyncingRef,
       transportRetry: overleafTransportRetryRef, externalChanges: externalChangesRef,
-      refusals: overleafRefusalsRef, lastAutoSync: lastAutoSyncRef,
+      heldPaths: blockedLivePathsRef, refusals: overleafRefusalsRef, lastAutoSync: lastAutoSyncRef,
     });
   }, [autoSync, overleafLink, overleafSyncMode, overleafSyncingRef, project?.root]);
 
-  // Editing through Overleaf's own channel.
   const overleafRealtime = useOverleafRealtime({
     store: overleafStore,
     enabled: overleafLink !== null,
     documents: overleafSyncMode === "live",
     projectRoot: project?.root ?? null,
-    // Whole-file editors (slides, boards, sheets) serialize at once; character OT would compete.
     activeFile: isWholeFileEditorPath(activeFile) ? null : activeFile,
+    heldPaths: blockedLivePathsRef,
     onRemoteText: (text, context) => applyOverleafRemoteText(deps, text, context),
     onNotice: (message) => showNotice(message),
-    onNeedsSync: oweSync,
+    onNeedsSync: (paths) => oweSyncRef.current(paths),
+    onLeaveLive: removeOverleafSyncedPaths,
   });
   useLayoutEffect(() => {
-    resumeRealtimePathsRef.current = overleafRealtime.resumePaths;
-  }, [overleafRealtime.resumePaths]);
-  // The poll loop and the sync read these mid-flight, as rendered (the first
-  // poll after connecting keeps its short cadence). "Channel live" means
-  // carrying documents: in manual mode it stays up for chat alone.
-  useLayoutEffect(() => {
+    suspendRealtimePathsRef.current = overleafRealtime.suspendPaths;
+    pauseRealtimePathsRef.current = overleafRealtime.pausePaths;
+    invalidateParkedProofsRef.current = overleafRealtime.invalidateParkedProofs;
+    hasInFlightRealtimeOpRef.current = overleafRealtime.hasInFlightOp;
     overleafEntitiesRef.current = overleafRealtime.entities;
     overleafChannelLiveRef.current = overleafRealtime.status === "live" && overleafSyncMode === "live";
     overleafLivePathsRef.current = overleafRealtime.livePaths;
   });
 
-  /**
-   * Push after the quiet period, waiting out the rest of the sync gap rather
-   * than dropping the push. `gate` can hold it ("wait", rechecked each second)
-   * or give it up ("drop"). Returns the cancel.
-   */
   const schedulePush = useCallback((gate: () => "go" | "wait" | "drop" = () => "go") => {
     let timer = 0;
     const attempt = () => {
@@ -555,20 +477,6 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     return () => window.clearTimeout(timer);
   }, [autoSync]);
 
-  // Disk writes do not bump saveGeneration; give them the same quiet period,
-  // held while another sync or an unacknowledged OT operation owns the file.
-  useEffect(() => {
-    if (!overleafLink || overleafSyncMode !== "live" || !externalChangesRef.current.size) return;
-    return schedulePush(() => {
-      const pending = [...externalChangesRef.current.keys()];
-      if (!pending.length) return "drop";
-      return overleafSyncingRef.current || pending.some((path) => overleafLivePathsRef.current.includes(path)) ? "wait" : "go";
-    });
-  }, [externalChangeGeneration, overleafLink, overleafSyncMode, overleafSyncingRef, project?.root, schedulePush]);
-
-  // On first open, probe before downloading the whole project. Wait for
-  // joinProject: it records the root folder id uploads require and lets the
-  // probe exclude realtime-owned documents. A failed probe means a full sync.
   useEffect(() => {
     const projectRoot = project?.root;
     if (!projectRoot) return;
@@ -580,19 +488,25 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     overleafStartupCheckedRoot.current = projectRoot;
     let cancelled = false;
     const linkGeneration = overleafLinkLoadGenerationRef.current;
-    const stillCurrent = () => !cancelled
-      && projectRef.current?.root === projectRoot && overleafLinkLoadGenerationRef.current === linkGeneration;
+    const stillCurrent = () => !cancelled && projectRef.current?.root === projectRoot && overleafLinkLoadGenerationRef.current === linkGeneration;
     void invoke<OverleafProbe>("overleaf_probe", { projectRoot, checkLocal: true, live: currentOverleafLivePaths() }).then((probe) => {
       if (!stillCurrent() || (probe.versionKnown && !probe.changed && !probe.localChanged)) return;
+      if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) {
+        overleafTransportRetryRef.current = true;
+        return;
+      }
       void autoSync({ observedRemoteVersion: probe.remoteVersion });
     }).catch(() => {
-      if (stillCurrent()) void autoSync();
+      if (!stillCurrent()) return;
+      if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) {
+        overleafTransportRetryRef.current = true;
+        return;
+      }
+      void autoSync();
     });
     return () => { cancelled = true; };
   }, [autoSync, currentOverleafLivePaths, overleafLink, overleafRealtime.status, overleafSyncMode, project?.root, projectRef]);
 
-  // The channel carries what presence cannot get elsewhere: our connection id,
-  // and which file each document id is.
   useEffect(() => {
     if (overleafLink === null || !project?.root) {
       forgetChannel();
@@ -603,19 +517,14 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
   }, [forgetChannel, noteChannelEvent, overleafLink, project?.root]);
 
   const overleafPresence = useOverleafPresence({
-    // An unlinked project has no presence scope, or the last roster outlives a switch.
     projectRoot: overleafLink ? project?.root ?? null : null,
     docId: overleafRealtime.docId,
     selfId: overleafSelfId,
     readCaret: () => {
       const position = editorPositionRef.current;
-      return position?.path === activeFileRef.current
-        ? { row: position.line - 1, column: position.column }
-        : { row: 0, column: 0 };
+      return position?.path === activeFileRef.current ? { row: position.line - 1, column: position.column } : { row: 0, column: 0 };
     },
   });
-
-  // Publishing is the only way an already-open browser sees our caret.
   useEffect(() => {
     if (editorPosition?.path === activeFile) overleafPresence.publish(editorPosition.line - 1, editorPosition.column);
   }, [editorPosition, activeFile, overleafPresence]);
@@ -629,36 +538,19 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     } else showNotice(t`This collaborator is not in a file right now.`);
   }, [overleafDocPaths, openProjectFile, t]);
 
-  /** Carets to draw, which is only ever the document being edited live. */
   const overleafActiveCursors = useMemo<PresenceCursor[]>(() => {
     const docId = overleafRealtime.docId;
     if (!docId || activePaper || activeAsset || overleafDocPaths.get(docId) !== activeFile) return [];
-    // Carets from before a dropped connection point at text that may since
-    // have moved; the avatars stay through the grace period, the carets do not.
     if (overleafPresence.reconnecting) return [];
     return overleafPresence.peers
-      .filter((peer): peer is PresenceUser & { row: number; column: number } => (
-        peer.docId === docId && peer.row !== null && peer.column !== null
-      ))
+      .filter((peer): peer is PresenceUser & { row: number; column: number } => peer.docId === docId && peer.row !== null && peer.column !== null)
       .map(({ name, hue, row, column }) => ({ name: name || t`Anonymous`, hue, row, column }));
   }, [activeAsset, activeFile, activePaper, overleafDocPaths, overleafPresence.peers, overleafPresence.reconnecting, overleafRealtime.docId, t]);
 
-  // Chat, comment threads and suggestions ride the linked project's channel.
   const overleafChannel = { enabled: overleafLink !== null, projectRoot: project?.root ?? null };
   const overleafChat = useOverleafChat(overleafChannel);
-
-  // Where each thread sits in the live document: the channel's copy moves with
-  // typing, while the REST snapshot points at where the words used to be.
-  const overleafAnchors = useMemo(
-    () => new Map(overleafRealtime.comments.map((range) => [range.threadId, range])),
-    [overleafRealtime.comments],
-  );
-  const overleafComments = useOverleafComments({
-    ...overleafChannel,
-    anchor: overleafRealtime.anchorComment,
-  });
-
-  // Acting on a suggestion reports no operation, so the document is re-read afterwards.
+  const overleafAnchors = useMemo(() => new Map(overleafRealtime.comments.map((range) => [range.threadId, range])), [overleafRealtime.comments]);
+  const overleafComments = useOverleafComments({ ...overleafChannel, anchor: overleafRealtime.anchorComment });
   const overleafTrackChanges = useOverleafTrackChanges({
     ...overleafChannel,
     docId: overleafRealtime.docId,
@@ -670,35 +562,97 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     reload: overleafRealtime.reload,
   });
 
-  // Overleaf's threads dressed as editor comments, so they highlight and answer
-  // in place; the id prefix routes replies to Overleaf, not the comments file.
-  // Each mark takes its author's colour from the collaboration panels. The
-  // roster changes on every caret move, so the projection keys on the hues
-  // themselves rather than on the arrays they were read from.
-  const overleafPeopleHuesKey = peopleHuesKey(
-    collabPeopleHues(overleafPresence.peers, overleafRealtime.changes, overleafTrackChanges.authorName),
-  );
+  const trackChangesAvailability = useOverleafTrackChangesAvailability({
+    projectRoot: project?.root ?? null,
+    status: meta.status,
+    statusError: meta.statusError,
+    link: currentOverleafLink?.link ?? null,
+    mode: overleafSyncMode,
+    channel: overleafRealtime.status,
+    channelDetail: overleafRealtime.detail,
+    permission: overleafRealtime.permission,
+    capability: overleafRealtime.capability,
+    remoteOn: overleafRealtime.remoteTrackChanges,
+    linkSettled: project?.root != null && meta.linkSettledRoot === project.root,
+    onLinkUpdated: refreshOverleafLink,
+    onReconnectChannel: overleafRealtime.reconnect,
+  });
+  const overleafAvailable = trackChangesAvailability.availability.kind === "available";
+  const overleafReviewActive = trackChangesAvailability.syncEnabled && overleafAvailable;
+  const realtimeLocalOptIn = trackChangesAvailability.syncEnabled
+    && overleafRealtime.permission !== "readOnly"
+    && overleafRealtime.permission !== "review"
+    && overleafRealtime.capability !== "unsupported"
+    && currentOverleafLink?.link.trackChangesCapability !== "unsupported";
+  const reviewState = useSyncExternalStore(reviewMode.subscribe, reviewMode.get);
+
+  const holds = useOverleafReviewHolds({
+    project, projectRef, projectOperationGenerationRef, activeFile, activeFileRef, source, sourceRef, savedSourceRef,
+    saveGeneration, mountedRef, overleafSyncingRef, overleafSyncSettledRef, openOverleafSettingsRef,
+    overleafLinkLoadedRootRef, blockedLivePathsRef, externalChangesRef, promotingPathsRef, pausedForTogglePathsRef,
+    enablingTrackChangesRef, togglingTrackChangesRef, pendingPreLinkPathsRef, prevLinkKeyRef, resumeRealtimePathsRef,
+    currentOverleafLink, overleafProjectLinked, overleafDocPaths,
+    realtimeDocId: overleafRealtime.docId,
+    realtimeDocSynced: overleafRealtime.docSynced,
+    realtimeChanges: overleafRealtime.changes,
+    realtimeCanWrite: overleafRealtime.canWrite,
+    rawResumeRealtimePaths: overleafRealtime.resumePaths,
+    suspendRealtimePathsRef, pauseRealtimePathsRef, invalidateParkedProofsRef, hasInFlightRealtimeOpRef,
+    flushRealtimeTyping: overleafRealtime.flushTyping,
+    setRealtimeLocalOptIn: overleafRealtime.setLocalOptIn,
+    realtimeLocalOptIn, reviewState,
+    syncEnabled: trackChangesAvailability.syncEnabled,
+    autoMoveAgent: trackChangesAvailability.autoMoveAgent,
+    overleafAvailable, overleafReviewActive,
+    checking: trackChangesAvailability.checking,
+    reason: trackChangesAvailability.reason,
+    checkedAt: trackChangesAvailability.checkedAt,
+    setSyncEnabled: trackChangesAvailability.setSyncEnabled,
+    refreshAvailability: trackChangesAvailability.refresh,
+    acceptRemoteChanges: overleafTrackChanges.accept,
+    rejectRemoteChanges: overleafTrackChanges.reject,
+    accept, projectGuard, refreshOverleafLink,
+  });
+  useLayoutEffect(() => {
+    oweSyncRef.current = holds.oweSync;
+    holdPendingPreLinkRef.current = holds.holdPendingPreLink;
+    resetHoldsRef.current = holds.resetHoldsForProject;
+    hydrateHoldsRef.current = holds.hydrateHoldsForProject;
+  });
+
+  const overleafLinked = overleafLink !== null;
+  useEffect(() => {
+    if (!overleafLinked || overleafSyncMode !== "live" || !externalChangesRef.current.size) return;
+    return schedulePush(() => {
+      if (promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null) return "wait";
+      const unheld = [...externalChangesRef.current.keys()].filter((path) => !blockedLivePathsRef.current.has(path));
+      if (!unheld.length) return "drop";
+      return overleafSyncingRef.current || unheld.some((path) => overleafLivePathsRef.current.includes(path)) ? "wait" : "go";
+    });
+  }, [holds.externalChangeGeneration, overleafLinked, overleafSyncMode, overleafSyncingRef, project?.root, schedulePush]);
+
+  const overleafPeopleHuesKey = peopleHuesKey(collabPeopleHues(overleafPresence.peers, overleafRealtime.changes, overleafTrackChanges.authorName));
   const overleafEditorComments = useMemo(() => projectOverleafEditorComments(
     overleafComments.threads, overleafComments.anchors, overleafDocPaths, overleafRealtime.docId, overleafAnchors,
     peopleHuesFromKey(overleafPeopleHuesKey),
   ), [overleafComments.threads, overleafComments.anchors, overleafDocPaths, overleafRealtime.docId, overleafAnchors, overleafPeopleHuesKey]);
-  // App's comment handlers are declared before this hook runs; they read the newest actions here.
   const overleafCommentsRef = useLatestRef(overleafComments);
 
-  // Keep the badge quiet while someone is reading the conversation.
   const { messages: overleafChatMessages, markRead: markOverleafChatRead } = overleafChat;
   useEffect(() => {
     if (overleafCollabOpen && overleafCollabTab === "chat") markOverleafChatRead();
   }, [overleafCollabOpen, overleafCollabTab, overleafChatMessages, markOverleafChatRead]);
 
-  // Everything typed goes to the live channel, which ignores text it already
-  // has. The hook's return object is rebuilt every render; depend on members.
   const { liveFile: overleafLiveFile, pushLocal: overleafPushLocal } = overleafRealtime;
   useEffect(() => {
-    if (overleafLiveFile) overleafPushLocal(source);
-  }, [overleafLiveFile, overleafPushLocal, source]);
+    if (
+      overleafLiveFile && !holds.togglingTrackChanges && !enablingTrackChangesRef.current
+      && (!activeFile || (!blockedLivePathsRef.current.has(activeFile) && !promotingPathsRef.current.has(activeFile)))
+    ) {
+      overleafPushLocal(source);
+    }
+  }, [activeFile, holds.togglingTrackChanges, overleafLiveFile, overleafPushLocal, source]);
 
-  // A live channel that could not start is otherwise invisible. Say so once.
   const overleafRealtimeNotified = useRef<string | null>(null);
   useEffect(() => {
     const detail = overleafRealtime.detail;
@@ -707,11 +661,6 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     showNotice(t`Live editing with Overleaf could not start (${detail}). Your project still syncs every few seconds.`);
   }, [overleafRealtime.detail, overleafRealtime.status, t]);
 
-  // Live mode also pushes, keyed off *saves*: autosave clears the dirty flag
-  // long before any sensible push delay, so watching dirty text cancelled it.
-  // Keyed off whether there is a link, not the link object: every sync re-reads
-  // it anew, and a re-run cancelled the push after the saved paths were taken.
-  const overleafLinked = overleafLink !== null;
   useEffect(() => {
     if (!overleafLinked || overleafSyncMode !== "live" || saveGeneration === 0) return;
     const savedPaths = captureSavedPaths();
@@ -724,13 +673,12 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
       if (wholeFileBoundaryPathsRef.current.size) flushBoundaryPathsSoon();
       restartTimer(wholeFileIdleTimerRef, OVERLEAF_WHOLE_FILE_IDLE_MS, () => void flushDeferredWholeFileSyncRef.current());
     }
-    // Whole-file saves wait for a document boundary (or the idle fallback)
-    // instead of a project download after every serialized control change.
     if (!savedPaths.some((path) => !isWholeFileEditorPath(path))) return;
-    return schedulePush(() => (overleafSyncingRef.current ? "wait" : "go"));
+    return schedulePush(() => (
+      overleafSyncingRef.current || promotingPathsRef.current.size > 0 || togglingTrackChangesRef.current !== null ? "wait" : "go"
+    ));
   }, [captureSavedPaths, flushBoundaryPathsSoon, overleafLinked, overleafSyncMode, overleafSyncingRef, saveGeneration, savedPathsRef, schedulePush, wholeFileEditingPathsRef]);
 
-  // Manual mode never syncs on its own; it only badges incoming work.
   useEffect(() => {
     if (!overleafLink || overleafSyncMode !== "manual" || !project?.root) {
       setOverleafRemoteChanges(false);
@@ -738,12 +686,10 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
     }
     const projectRoot = project.root;
     let stopped = false;
-    // A check that cannot run leaves the badge as it was.
     const check = () => invoke<OverleafProbe>("overleaf_probe", { projectRoot }).then((probe) => {
       if (!stopped) setOverleafRemoteChanges(probe.changed);
     }, () => undefined);
     void check();
-    // Off screen, nobody sees the badge: focus checks again when the window is back.
     const stopPolling = visibleInterval(() => void check(), 30_000, { catchUp: false });
     window.addEventListener("focus", check);
     return () => {
@@ -756,27 +702,26 @@ export function useOverleafWorkspace(deps: OverleafWorkspaceDeps) {
   useBuildAutoversion(build, overleafLink);
 
   return {
-    overleafLink, overleafProjectLinked, overleafSyncing,
-    overleafSyncMode,
+    overleafLink, overleafProjectLinked, overleafSyncing, overleafSyncMode,
+    blockedLivePathsCount: holds.blockedLivePathsCount,
+    togglingTrackChanges: holds.togglingTrackChanges,
     overleafRemoteChanges, setOverleafRemoteChanges,
     overleafPickerOpen, setOverleafPickerOpen,
     overleafReviewOpen, setOverleafReviewOpen,
     overleafCollabOpen, setOverleafCollabOpen,
     overleafCollabTab, setOverleafCollabTab,
     conflictPath, setConflictPath,
-    /** Read by callers that must reach the newest sync without re-subscribing. */
     overleafSyncRef, overleafSyncingRef,
-    refreshOverleafLink, publishProjectToOverleaf, runOverleafSync, flushDeferredWholeFileSync, settleRemoteDeletes,
+    refreshOverleafLink,
+    toggleOverleafTrackChanges: holds.toggleOverleafTrackChanges,
+    publishProjectToOverleaf, runOverleafSync, flushDeferredWholeFileSync, settleRemoteDeletes,
     openCurrentOverleafProject, jumpToOverleafPeer,
     overleafRealtime, overleafPresence, overleafChat, overleafComments,
-    /** The comment handlers in App reach the newest actions through this ref. */
     overleafCommentsRef,
     overleafTrackChanges, overleafDocPaths, overleafEditorComments, overleafActiveCursors,
-    /** Whether an outside write handed `path` to a sync that has not settled it yet. */
-    overleafSyncOwed,
+    overleafSyncOwed: holds.overleafSyncOwed,
+    noteExternalEdits: holds.noteExternalEdits,
   };
 }
 
 const keepStore = (store: OverleafConnectionStore) => store;
-
-const increment = (count: number) => count + 1;

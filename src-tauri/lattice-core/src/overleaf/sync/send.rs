@@ -6,7 +6,7 @@
 //! files, and everything when the live channel cannot be reached.
 
 use super::super::api::{folders_above, send as request, HistoryVersion, Remote};
-use super::super::doc_push::{may_become_a_file, LiveDocs, LivePush};
+use super::super::doc_push::{may_become_a_file, LiveDocs, LiveOpen, LivePush};
 use super::super::upload::Uploader;
 use crate::util::{sha256_hex, url_encode};
 use crate::wide_event;
@@ -44,6 +44,56 @@ impl Sent {
     }
 }
 
+fn check_sync_track_changes_uploads(
+    sync_track_changes: bool, live: Option<&LiveDocs>, cached_capability: Option<&str>,
+    held: &BTreeMap<String, Vec<u8>>, documents: &BTreeMap<String, Vec<u8>>,
+    uploads: &BTreeMap<String, Vec<u8>>,
+) -> Result<(), String> {
+    if !sync_track_changes {
+        return Ok(());
+    }
+    if let Some(live) = live {
+        // When connected, only block paths confirmed to be Overleaf `doc`
+        // entities; binary UTF-8 `fileRef`s (e.g., .svg, .json, .csv) upload cleanly.
+        let blocked: Vec<&str> = documents
+            .keys()
+            .chain(uploads.keys())
+            .filter(|path| live.is_remote_doc(path))
+            .map(String::as_str)
+            .collect();
+        if !blocked.is_empty() {
+            let names = blocked.join(", ");
+            return Err(format!(
+                "Overleaf Review sync is enabled, but {names} cannot be sent as live suggestions (for example, carriage returns, emoji, invalid UTF-8, or non-standard text extensions). Remove those characters or turn off Overleaf Review sync to upload plainly."
+            ));
+        }
+        return Ok(());
+    }
+    let blocked: Vec<&str> = documents
+        .keys()
+        .chain(uploads.keys().filter(|path| {
+            held.get(*path).is_some_and(|theirs| std::str::from_utf8(theirs).is_ok())
+        }))
+        .map(String::as_str)
+        .collect();
+    if !blocked.is_empty() {
+        return Err(
+            "Overleaf Review sync is enabled, so text edits must be sent over the live channel instead of uploaded untracked. Reconnect or turn off Overleaf Review sync to upload plainly."
+                .to_string(),
+        );
+    }
+    if !uploads.is_empty()
+        && crate::overleaf_rt::TrackChangesCapability::parse(cached_capability)
+            != crate::overleaf_rt::TrackChangesCapability::Supported
+    {
+        return Err(
+            "Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
 /// Send `files` to Overleaf. `held` is Overleaf's copy the sync planned
 /// against, read at history version `version_before` when that is known.
 pub(super) fn send(
@@ -56,7 +106,10 @@ pub(super) fn send(
     }
     wide_event::record("upload_bytes", files.values().map(Vec::len).sum::<usize>());
     let step = wide_event::step("upload");
-    let live = LiveDocs::open(linked, &files, held);
+    let live = match LiveDocs::open_for_sync(linked, &files, held) {
+        LiveOpen::Connected(live) => Some(*live),
+        LiveOpen::NoCandidates | LiveOpen::Unreachable => None,
+    };
     let (live_files, uploads): (BTreeMap<_, _>, BTreeMap<_, _>) =
         files.into_iter().partition(|(path, _)| live.as_ref().is_some_and(|live| live.takes(path)));
     // Documents Overleaf already holds that still go up whole: all of them
@@ -64,6 +117,20 @@ pub(super) fn send(
     // WebSockets), and the odd edit the channel would not carry exactly.
     let (documents, mut uploads): (BTreeMap<_, _>, BTreeMap<_, _>) =
         uploads.into_iter().partition(|(path, bytes)| is_document(held, path, bytes));
+    // Never silently fall back to plain multipart uploads for any existing
+    // text document while Overleaf Review sync is opted in, and validate live
+    // Track Changes capability before uploading any new files.
+    check_sync_track_changes_uploads(
+        linked.state.sync_track_changes,
+        live.as_ref(),
+        linked.state.track_changes_capability.as_deref(),
+        held,
+        &documents,
+        &uploads,
+    )?;
+    if let Some(live) = live.as_ref() {
+        live.validate_tracked()?;
+    }
 
     // Whatever is not checked file by file goes only while the project holds
     // still: the project's history version is all there is to tell by
@@ -103,7 +170,7 @@ pub(super) fn send(
     if !outcome.stood_down.is_empty() {
         wide_event::record("stood_down", outcome.stood_down.len());
     }
-    if let Some(live) = live {
+    if let Some(live) = live.filter(|_| !live_files.is_empty()) {
         let LivePush { sent, stale } = live.push(&live_files, held)?;
         outcome.stood_down.extend(stale);
         outcome.sent.extend(live_files.into_iter().filter(|(path, _)| sent.contains(path)));
@@ -234,4 +301,30 @@ fn edits(linked: &Remote, client: &Client, path: &str, from: i64, to: i64) -> Op
         edits.by_others |= others;
     }
     Some(edits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_track_changes_rejects_new_uploads_unless_cached_supported() {
+        let held = BTreeMap::new();
+        let docs = BTreeMap::new();
+        let uploads = BTreeMap::from([("new.tex".to_string(), b"hello".to_vec())]);
+        for bad in [Some("unsupported"), Some("unknown"), None] {
+            let err = check_sync_track_changes_uploads(true, None, bad, &held, &docs, &uploads)
+                .unwrap_err();
+            assert!(err.contains("could not be confirmed"), "bad={bad:?}, got: {err}");
+        }
+        assert!(check_sync_track_changes_uploads(
+            true,
+            None,
+            Some("supported"),
+            &held,
+            &docs,
+            &uploads,
+        )
+        .is_ok());
+    }
 }

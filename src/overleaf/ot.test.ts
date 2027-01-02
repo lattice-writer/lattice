@@ -571,4 +571,25 @@ describe("resuming a document from a known version", () => {
     // present and neither overwrote the other.
     expect(doc.text).toBe("quick fox runs");
   });
+
+  it("splits pendingQueue whenever tracked changes while an op is in flight", () => {
+    const doc = new OtDocument("a", 1);
+    const first = doc.local("ab", true).send!;
+    expect(first).toEqual({ version: 1, ops: [{ p: 1, i: "b" }], tracked: true });
+    // First queued edit is tracked: true, second is tracked: false, third is tracked: false (coalesces).
+    expect(doc.local("abc", true).send).toBeNull();
+    expect(doc.local("abcd", false).send).toBeNull();
+    expect(doc.local("abcde", false).send).toBeNull();
+
+    // Remote insertion at 0 shifts every queued entry cleanly without merging tracked flags.
+    doc.remote([{ p: 0, i: "!" }], 1);
+    expect(doc.text).toBe("!abcde");
+
+    const second = doc.acknowledge(2).send!;
+    expect(second).toEqual({ version: 3, ops: [{ p: 3, i: "c" }], tracked: true });
+    const third = doc.acknowledge(3).send!;
+    expect(third).toEqual({ version: 4, ops: [{ p: 4, i: "de" }], tracked: false });
+    expect(doc.acknowledge(4).send).toBeNull();
+    expect(doc.settled).toBe(true);
+  });
 });

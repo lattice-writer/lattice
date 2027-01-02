@@ -115,7 +115,7 @@ export function ConfirmActionProvider({ children }: { children: ReactNode }) {
           <div
             className="modal confirm-action-modal"
             data-destructive={copy.destructive}
-            data-has-alternative={Boolean(current.options.alternativeLabel)}
+            data-has-alternative={Boolean(current.options.alternativeLabel || current.options.secondaryAlternativeLabel)}
           >
             {copy.destructive && (
               <div className="modal-icon" data-tone="danger" aria-hidden="true"><Trash2 size={18} /></div>
@@ -126,6 +126,11 @@ export function ConfirmActionProvider({ children }: { children: ReactNode }) {
               <Button autoFocus variant="ghost" onClick={() => settle("cancel")}>
                 {current.options.cancelLabel ?? t`Cancel`}
               </Button>
+              {current.options.secondaryAlternativeLabel && (
+                <Button variant="ghost" onClick={() => settle("secondary")}>
+                  {current.options.secondaryAlternativeLabel}
+                </Button>
+              )}
               {current.options.alternativeLabel && (current.options.alternativeDestructive
                 ? dangerButton("alternative", current.options.alternativeLabel)
                 : <Button variant="secondary" onClick={() => settle("alternative")}>{current.options.alternativeLabel}</Button>)}

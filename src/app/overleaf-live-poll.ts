@@ -35,13 +35,21 @@ export type OverleafLivePoll = {
   transportRetry: Ref<boolean>;
   /** Disk writes still to send. */
   externalChanges: Ref<ReadonlyMap<string, symbol>>;
+  /** Paths held locally for Agent review (never trigger background full-project syncs). */
+  heldPaths?: Ref<ReadonlySet<string>>;
   refusals: Ref<number>;
   lastAutoSync: Ref<number>;
 };
 
 /** Poll until the returned stop runs. */
 export function startOverleafLivePoll(poll: OverleafLivePoll): () => void {
-  const { projectRoot, autoSync, channelLive, syncing, transportRetry, externalChanges, refusals, lastAutoSync } = poll;
+  const { projectRoot, autoSync, channelLive, syncing, transportRetry, externalChanges, heldPaths, refusals, lastAutoSync } = poll;
+  const hasUnheldExternal = () => {
+    for (const path of externalChanges.current.keys()) {
+      if (!heldPaths?.current.has(path)) return true;
+    }
+    return false;
+  };
   let stopped = false;
   const timer: TimerRef = { current: null };
   let running = false;
@@ -51,7 +59,7 @@ export function startOverleafLivePoll(poll: OverleafLivePoll): () => void {
   const tick = async () => {
     if (stopped || running) return;
     clearTimer(timer);
-    const owed = transportRetry.current || externalChanges.current.size > 0;
+    const owed = transportRetry.current || hasUnheldExternal();
     // Off screen the loop rests: no probe until the window is shown again,
     // which ticks at once (as focus does). Without this an idle window behind
     // others asked Overleaf every 3 s while its live channel was down, for as
@@ -76,7 +84,7 @@ export function startOverleafLivePoll(poll: OverleafLivePoll): () => void {
         wait = probe?.versionKnown ? baseWait() : OVERLEAF_BLIND_POLL_MS;
         const sinceLastSync = Date.now() - lastAutoSync.current;
         const gapElapsed = sinceLastSync >= minimumSyncGap(channelLive.current);
-        const retry = transportRetry.current || externalChanges.current.size > 0;
+        const retry = transportRetry.current || hasUnheldExternal();
         if (stopped) return;
         if (retry && gapElapsed) {
           await autoSync();

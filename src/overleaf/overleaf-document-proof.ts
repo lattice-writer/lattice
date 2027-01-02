@@ -56,9 +56,9 @@ export class DocumentProof {
   }
 
   /** `doc.local` with the local copy's text, which the document then holds exactly. */
-  typed(doc: OtDocument, text: string) {
+  typed(doc: OtDocument, text: string, tracked?: boolean) {
     this.remember(doc);
-    const result = doc.local(text);
+    const result = doc.local(text, tracked);
     if (!this.broken) {
       this.behind = [];
       this.known = true;

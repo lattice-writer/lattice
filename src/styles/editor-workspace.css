@@ -326,7 +326,7 @@ body:has(.modal-backdrop, .drawer-backdrop) :is(.latex-selection-toolbar-anchor,
 }
 .cm-tracked-change-tooltip-actions button:first-child { background: var(--control-active-soft); }
 .cm-tracked-change-tooltip-actions button:first-child::before { content: "\2713" / ""; }
-.cm-tracked-change-tooltip-actions button:last-child::before { content: "\2715" / ""; }
+.cm-tracked-change-reject::before { content: "\2715" / ""; }
 .cm-tracked-change-tooltip-actions button:hover:not(:disabled) { background: var(--control-hover-surface); }
 .cm-tracked-change-tooltip-actions button:first-child:hover:not(:disabled) { background: color-mix(in srgb, var(--control-active) 24%, transparent); }
 .cm-tracked-change-tooltip-actions button:disabled { opacity: .5; cursor: default; }

@@ -16,11 +16,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { OtDocument, OtOp } from "./ot";
 import type { OverleafEvent } from "./overleaf-realtime-listen";
-import { anchorsAfter, type JoinedDoc, type JoinedProject, type OpenDoc } from "./overleaf-realtime-model";
+import { anchorsAfter, type JoinedDoc, type JoinedProject, type OpenDoc, type TrackChangesCapability } from "./overleaf-realtime-model";
 import { isProvisional, type Suggester } from "./overleaf-suggestions";
 
 /** How long the document has to stay quiet before its suggestions are read back. */
-export const SUGGESTION_REFRESH_MS = 1_500;
+export const SUGGESTION_REFRESH_MS = 400;
 
 /**
  * `quiet` answers with the open document and its project when nothing of ours
@@ -28,13 +28,19 @@ export const SUGGESTION_REFRESH_MS = 1_500;
  */
 export function useOpenDocReview(quiet: (id: string) => { doc: OtDocument; projectRoot: string } | null) {
   const [openDoc, setOpenDoc] = useState<OpenDoc | null>(null);
+  const [capability, setCapability] = useState<TrackChangesCapability>("unknown");
+  const [remoteTrackChanges, setRemoteTrackChanges] = useState(false);
   /**
    * Overleaf's track-changes setting for this account, and who we are. While
    * it is on, our edits go out as suggestions: Overleaf leaves tracking to
    * the client that sends an update, so ignoring it makes a writer's typing
    * plain edits in a project that asked for suggestions.
    */
-  const suggesting = useRef<{ on: boolean; by: Suggester }>({ on: false, by: { userId: null, hue: 0 } });
+  const suggesting = useRef<{ on: boolean; localOptIn: boolean; by: Suggester }>({
+    on: false,
+    localOptIn: false,
+    by: { userId: null, hue: 0 },
+  });
   const latestQuiet = useRef(quiet);
   useEffect(() => {
     latestQuiet.current = quiet;
@@ -58,6 +64,7 @@ export function useOpenDocReview(quiet: (id: string) => { doc: OtDocument; proje
     switch (payload.type) {
       case "trackChangesToggled":
         suggesting.current = { ...suggesting.current, on: payload.on };
+        setRemoteTrackChanges(payload.on);
         return true;
       case "changesAccepted":
         // Accepted suggestions become ordinary text without an operation, so
@@ -108,11 +115,33 @@ export function useOpenDocReview(quiet: (id: string) => { doc: OtDocument; proje
 
   return {
     openDoc, setOpenDoc, patchOpenDoc, shiftAnchors, onReviewEvent,
+    capability, remoteTrackChanges,
     /** Read the setting, and who we are, from a connect answer. */
     noteProject: useCallback((joined: JoinedProject) => {
-      suggesting.current = { on: joined.trackChanges === true, by: { userId: joined.userId ?? null, hue: joined.ownHue ?? 0 } };
+      const remoteOn = joined.trackChanges === true;
+      suggesting.current = {
+        ...suggesting.current,
+        on: remoteOn,
+        by: { userId: joined.userId ?? null, hue: joined.ownHue ?? 0 },
+      };
+      setRemoteTrackChanges(remoteOn);
+      setCapability(joined.trackChangesCapability ?? "unknown");
+    }, []),
+    /** Clear project-scoped review state when switching projects or disconnecting. */
+    resetProject: useCallback(() => {
+      suggesting.current = { on: false, localOptIn: false, by: { userId: null, hue: 0 } };
+      setOpenDoc(null);
+      setRemoteTrackChanges(false);
+      setCapability("unknown");
+    }, []),
+    /** Toggle per-project Overleaf Review sync (only tags this account's edits with `meta.tc`). */
+    setLocalOptIn: useCallback((enabled: boolean) => {
+      suggesting.current = { ...suggesting.current, localOptIn: enabled };
     }, []),
     /** Who our edits are suggested by, or null while they go out as ordinary edits. */
-    suggester: useCallback(() => (suggesting.current.on ? suggesting.current.by : null), []),
+    suggester: useCallback(
+      () => (suggesting.current.on || suggesting.current.localOptIn ? suggesting.current.by : null),
+      [],
+    ),
   };
 }

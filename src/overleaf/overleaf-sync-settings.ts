@@ -8,7 +8,11 @@
  */
 import type { RefObject } from "react";
 import {
-  OVERLEAF_REMOTE_DELETE_KEY, OVERLEAF_SYNC_MODE_KEY, loadOverleafRemoteDelete, loadOverleafSyncMode, type OverleafRemoteDelete,
+  OVERLEAF_REMOTE_DELETE_KEY,
+  OVERLEAF_SYNC_MODE_KEY,
+  loadOverleafRemoteDelete,
+  loadOverleafSyncMode,
+  type OverleafRemoteDelete,
 } from "../settings/app-settings";
 import { sharedSetting } from "../settings/shared-setting";
 

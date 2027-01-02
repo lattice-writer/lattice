@@ -177,4 +177,47 @@ describe("review mode's store", () => {
     expect(review.get()).toMatchObject({ active: false, marked: false });
     expect(call).toHaveBeenLastCalledWith("review_mode_stop", { projectRoot: "/project" });
   });
+
+  it("double-calling stop while review_mode_stop is in flight still confirms stop and recovers on error", async () => {
+    let stopDeferred: { promise: Promise<void>; resolve: () => void; reject: (err: Error) => void } | null = null;
+    const makeDeferred = () => {
+      let resolve!: () => void;
+      let reject!: (err: Error) => void;
+      const promise = new Promise<void>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const call = vi.fn(async (command: string) => {
+      if (command === "review_mode_load") {
+        return { startedAt: "2026-11-08T00:00:00Z", bases: { "main.tex": "base" }, excluded: [] };
+      }
+      if (command === "review_mode_stop") {
+        return stopDeferred!.promise;
+      }
+      return null;
+    });
+    const review = createReviewModeStore(call as never);
+
+    await review.load("/project");
+    stopDeferred = makeDeferred();
+    const beforeRev = review.get().stopConfirmedRevision;
+    const first = review.stop();
+    const second = review.stop();
+    stopDeferred.resolve();
+    await Promise.all([first, second]);
+    expect(review.get().stopConfirmedRevision).toBe(beforeRev + 1);
+
+    await review.load("/project");
+    stopDeferred = makeDeferred();
+    const loadsBefore = call.mock.calls.filter(([cmd]) => cmd === "review_mode_load").length;
+    const failFirst = review.stop();
+    const failSecond = review.stop();
+    stopDeferred.reject(new Error("disk busy"));
+    await Promise.all([failFirst, failSecond]);
+    const loadsAfter = call.mock.calls.filter(([cmd]) => cmd === "review_mode_load").length;
+    expect(loadsAfter).toBe(loadsBefore + 1);
+    expect(review.get().active).toBe(true);
+  });
 });
