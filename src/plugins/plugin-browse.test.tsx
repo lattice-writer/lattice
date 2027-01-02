@@ -135,3 +135,10 @@ it("matches across words and scripts, and sorts by downloads or date", () => {
   expect(sortPlugins([wordCount, crossref], "popular").map((plugin) => plugin.id)).toEqual([crossref.id, wordCount.id]);
   expect(sortPlugins([crossref, wordCount], "recent").map((plugin) => plugin.id)).toEqual([wordCount.id, crossref.id]);
 });
+
+it("never nests the loading announcement in a paragraph", async () => {
+  vi.mocked(invoke).mockImplementation(async (command) => (command === "plugins_list" ? list : new Promise(() => {})));
+  await browse();
+  expect(document.querySelector(".plugin-browse-status .loading-announcement")).not.toBeNull();
+  expect(document.querySelector("p p")).toBeNull();
+});

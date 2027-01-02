@@ -100,10 +100,10 @@ function ListingStatus({ load, loading }: { load: ListingLoad; loading: boolean 
   const { t } = useLingui();
   if (loading) {
     return (
-      <p className="plugin-browse-status">
+      <div className="plugin-browse-status">
         {t`Loading…`}
         <LoadingAnnouncement message={t`Loading the plugin list`} />
-      </p>
+      </div>
     );
   }
   if (load.failure) return <p className="plugin-browse-status plugin-browse-status-danger">{load.failure}</p>;
