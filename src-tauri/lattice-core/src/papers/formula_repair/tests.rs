@@ -289,10 +289,13 @@ fn only_an_untouched_earlier_conversion_is_rewritten_unasked() {
                     let expected =
                         converter == OLD_CONVERTER && !edited && annotations == "none" && !tried;
                     let case = format!("{converter} {edited} {annotations} {tried}");
+                    let before = files(&project.root);
                     let listed = !papers_awaiting_formula_repair(&project.root).is_empty();
                     assert_eq!(listed, expected, "{case}");
                     assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(expected), "{case}");
                     assert_eq!(read(&project, "paper.md") != stored, expected, "{case}");
+                    // A paper left alone keeps every file, its record and notes too.
+                    assert!(expected || files(&project.root) == before, "{case}");
                 }
             }
         }
@@ -372,6 +375,11 @@ fn only_the_doubled_formula_is_replaced() {
     assert_eq!(repaired("## Models & π 0 \\pi_{0}\n"), "## Models & $\\pi_{0}$\n");
     assert_eq!(repaired("## Models &π 0 \\pi_{0}\n"), "## Models &π 0 \\pi_{0}\n");
     assert_eq!(repaired("## Square x 2 x^{ 2 }\n"), "## Square $x^{ 2 }$\n");
+    // A space beside the formula stays, and a table's bar is not part of it.
+    assert_eq!(repaired("## Model  π 0 \\pi_{0}\n"), "## Model  $\\pi_{0}$\n");
+    assert_eq!(repaired("## The α \\alpha  case\n"), "## The $\\alpha$  case\n");
+    let table = "## Abstract\n\nα \\alpha| Result\n";
+    assert_eq!(repaired(table), table);
     // Inside display maths and code nothing is read or relinked. The body's
     // `$A$` would vouch for "A A" anywhere else.
     let body = "\n## Notes\n\nHere $A$ .\n";
@@ -386,12 +394,13 @@ fn only_the_doubled_formula_is_replaced() {
         "````\n```\nA A\n````",
         "~~~~\n~~~\nA A\n~~~~",
         "    A A",
+        "``$` and $x A A y$ then `$``",
     ] {
         let kept = format!("## Abstract\n\n{protected}\n{body}");
         assert_eq!(repaired(&kept), kept, "{protected}");
     }
     // A formula written only as code says nothing of the words above it.
-    for code in ["Run `$Bye$` now.", "    $Bye$", "> ```\n> $Bye$\n> ```"] {
+    for code in ["Run `$Bye$` now.", "    $Bye$", "> ```\n> $Bye$\n> ```", ">     $Bye$"] {
         let kept = format!("## Bye Bye\n\n{code}\n");
         assert_eq!(repaired(&kept), kept, "{code}");
     }
@@ -404,6 +413,11 @@ fn only_the_doubled_formula_is_replaced() {
     assert_eq!(
         repaired("## The k k case\n\n``[a](#the-k-k-case)`` and [a](#the-k-k-case), $k$\n"),
         "## The $k$ case\n\n``[a](#the-k-k-case)`` and [a](#the-k-case), $k$\n"
+    );
+    // A link written as an example stays as written; a nested entry follows.
+    assert_eq!(
+        repaired("## The k k case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-k-case)\n\n$k$\n"),
+        "## The $k$ case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-case)\n\n$k$\n"
     );
     // A label's capital stays a label once the label itself was repaired.
     let once = repaired("## Model Model A A bound\n\n$Model$ and $A$\n");

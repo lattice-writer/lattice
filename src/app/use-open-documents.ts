@@ -14,7 +14,7 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import type { OtOp } from "../overleaf/ot";
 import { paperPdfReading } from "../papers/paper-pdf-reading";
 
-import { paperDocumentPath, readPaperDocuments } from "./paper-documents";
+import { paperDocumentPath } from "./paper-documents";
 export { paperDocumentPath, readPaperDocuments, type PaperView } from "./paper-documents";
 export type { SaveStatus } from "./save-activity";
 export { documentKind, type OpenDocumentsDeps };
@@ -53,7 +53,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     mode, setMode, htmlModesRef, documentModeRef, bibModeRef, viewModeFor,
     intentRef, viewIntentRef, setOpening, setNavIndex, navLockRef,
     persistenceReadyRoot, tabsSettledRoot, flushRef, captureViewportRef, viewStates, vanishedRef,
-    showFileText, setPaperBuffers, closePaper, paperBuffersDirty, addTab, flush, bufferText, flushAndCheckDirty, recordDiskVersion, accept, isOutsideText,
+    showFileText, closePaper, paperBuffersDirty, addTab, flush, bufferText, flushAndCheckDirty, recordDiskVersion, accept, isOutsideText,
     typeFileText,
   } = store;
   const { save, saveStatus, saveActivityRef } = useDocumentSave(store);
@@ -71,25 +71,15 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     persistLayout();
   }, [captureViewportRef, persistLayout, persistViewStates]);
 
-  /** Whether the Paper `arxivId` has edits not yet on disk, in its reading view or its text opened as a file. */
-  const holdsPaperEdits = useCallback((arxivId: string) => (
-    (renderedRef.current.paper?.arxivId === arxivId && flushAndCheckDirty("paper"))
-    || (fileRef.current === paperDocumentPath(arxivId, "fulltext") && flushAndCheckDirty("file"))
-  ), [fileRef, flushAndCheckDirty, renderedRef]);
-
-  /** Re-read the open Paper's files after something else rewrote them, unless they hold unsaved edits. */
-  const reloadPaper = useCallback(async (arxivId: string) => {
-    // A read that a save, another open or another project overtook is stale.
-    const ownsProject = captureProjectScope();
-    const opened = intentRef.current;
-    const saves = saveActivityRef.current.generation;
-    const stillClean = () => ownsProject() && intentRef.current === opened
-      && saveActivityRef.current.generation === saves && !saveActivityRef.current.pending
-      && renderedRef.current.paper?.arxivId === arxivId && !flushAndCheckDirty("paper");
-    if (!stillClean()) return;
-    const { markdown, blog, failure, overtaken } = await readPaperDocuments(arxivId);
-    if (!failure && !overtaken() && stillClean()) setPaperBuffers(markdown, blog);
-  }, [captureProjectScope, flushAndCheckDirty, intentRef, renderedRef, saveActivityRef, setPaperBuffers]);
+  /**
+   * Whether the Paper's text is on screen or loaded, where an edit or a note can
+   * land at any moment. Waits out the saves under way, which may be writing it.
+   */
+  const holdsPaper = useCallback(async (arxivId: string) => {
+    await saveActivityRef.current.queue;
+    return renderedRef.current.paper?.arxivId === arxivId
+      || fileRef.current === paperDocumentPath(arxivId, "fulltext");
+  }, [fileRef, renderedRef, saveActivityRef]);
 
   const close = useCallback(async (key: string) => {
     const { file: activeFile, paper: openPaperNow, asset: openAsset, assetPaths: assets } = renderedRef.current;
@@ -337,7 +327,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     viewModeFor,
     viewStates,
     // Intents.
-    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, reloadPaper, holdsPaperEdits,
+    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, holdsPaper,
     recentPaths,
     // Buffers.
     /** The last write to disk, for the status bar's save slot. */

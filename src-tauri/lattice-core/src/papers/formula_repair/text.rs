@@ -194,6 +194,13 @@ fn code_spans(line: &str, open: &mut Option<usize>) -> Vec<Range<usize>> {
     spans
 }
 
+/// The dollars of `line` that open or close maths: one written as code does not.
+fn maths_marks(line: &str, code: &[Range<usize>]) -> Vec<usize> {
+    let mut marks = dollars(line);
+    marks.retain(|at| !code.iter().any(|span| span.contains(at)));
+    marks
+}
+
 struct Word<'a> {
     range: Range<usize>,
     text: &'a str,
@@ -204,9 +211,9 @@ struct Word<'a> {
 /// The words of `line`, split at single spaces; `None` where its maths or code
 /// marks do not pair up, so what is inside them cannot be told.
 fn words(line: &str) -> Option<Vec<Word<'_>>> {
-    let marks = dollars(line);
     let mut open = None;
     let code = code_spans(line, &mut open);
+    let marks = maths_marks(line, &code);
     if !marks.len().is_multiple_of(2) || open.is_some() {
         return None;
     }
@@ -248,6 +255,19 @@ fn is_drawn(word: &str, tex: &[Word<'_>]) -> bool {
     })
 }
 
+/// Whether a table's or an emphasis's mark at either edge of `tex` is also at
+/// that edge of the `shown` words: else whose it is cannot be told.
+fn edges_drawn(shown: &[Word<'_>], tex: &[Word<'_>]) -> bool {
+    let mark = |c: Option<char>| match c {
+        Some('‖') => Some('|'),
+        c => c.filter(|c| matches!(c, '|' | '&' | '_' | '^' | '~')),
+    };
+    let first = |words: &[Word<'_>]| mark(words.first().and_then(|word| word.text.chars().next()));
+    let last = |words: &[Word<'_>]| mark(words.last().and_then(|word| word.text.chars().last()));
+    first(tex).is_none_or(|c| first(shown) == Some(c))
+        && last(tex).is_none_or(|c| last(shown) == Some(c))
+}
+
 /// Whether the braces of `tex` close, so that no group is cut short.
 fn balanced(tex: &[Word<'_>]) -> bool {
     let (mut depth, mut escaped) = (0_i32, false);
@@ -278,6 +298,11 @@ fn doubled(line: &str, maths: &HashSet<String>, commands: &Commands) -> Vec<Edit
     let mut edits = Vec::new();
     let mut at = 0;
     while at < words.len() {
+        // A space beside the formula stays: no match starts or ends on one.
+        if words[at].text.is_empty() {
+            at += 1;
+            continue;
+        }
         let mut best: Option<(usize, usize)> = None;
         let mut letters = String::new();
         for split in at + 1..words.len().min(at + MOST_SHOWN + 1) {
@@ -305,12 +330,13 @@ fn doubled(line: &str, maths: &HashSet<String>, commands: &Commands) -> Vec<Edit
                 if tex.len() > letters.len() {
                     break;
                 }
-                if tex != letters || !balanced(&words[split..end]) {
+                if words[end - 1].text.is_empty() || tex != letters || !balanced(&words[split..end])
+                {
                     continue;
                 }
                 let own =
                     words[at..split].iter().any(|word| !is_drawn(word.text, &words[split..end]));
-                if own {
+                if own || !edges_drawn(&words[at..split], &words[split..end]) {
                     break;
                 }
                 let sure = words[split..end].iter().any(|word| is_plainly_tex(word.text)) || {
@@ -383,9 +409,17 @@ fn entry_text(line: &str) -> Option<Range<usize>> {
     }
 }
 
-/// Whether the line is indented as a code block is.
-fn indented(line: &str) -> bool {
-    line.starts_with("    ") || line.starts_with('\t')
+/// Whether the line is indented as a code block is, in a quote or out of one.
+fn indented(mut line: &str) -> bool {
+    loop {
+        if line.starts_with("    ") || line.starts_with('\t') {
+            return true;
+        }
+        let Some(quoted) = line.trim_start_matches(' ').strip_prefix('>') else {
+            return false;
+        };
+        line = quoted.strip_prefix(' ').unwrap_or(quoted);
+    }
 }
 
 /// The lines to read, and the others outside maths and code.
@@ -495,15 +529,17 @@ fn unquoted(quoted: &str) -> Option<(String, Vec<usize>)> {
 /// The links of `line` to a heading, as the ranges of their fragments, but for
 /// those written as maths or code.
 fn fragments(line: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    // An indented line is code, but for a list's nested entry.
+    let example = indented(line) && !line.trim_start().starts_with("- ");
     let code = code_spans(line, &mut None);
     let quoted = move |at: usize| {
-        code.iter().any(|span| span.contains(&at)) || dollars(&line[..at]).len() % 2 == 1
+        code.iter().any(|span| span.contains(&at)) || maths_marks(&line[..at], &code).len() % 2 == 1
     };
     line.match_indices("](#").filter_map(move |(found, _)| {
         let linked = line[..found].contains('[') && !line[..found].ends_with('\\');
         let start = found + 3;
         let length = line[start..].find(')')?;
-        (linked && !quoted(found)).then_some(start..start + length)
+        (linked && !example && !quoted(found)).then_some(start..start + length)
     })
 }
 
@@ -518,10 +554,7 @@ pub(super) fn repairs(markdown: &str, slug: impl Fn(&str) -> String) -> Vec<Edit
         .iter()
         .filter(|(_, line)| !indented(line))
         .flat_map(|(_, line)| {
-            let code = code_spans(line, &mut None);
-            let mut marks = dollars(line);
-            marks.retain(|at| !code.iter().any(|span| span.contains(at)));
-            marks
+            maths_marks(line, &code_spans(line, &mut None))
                 .as_chunks::<2>()
                 .0
                 .iter()

@@ -12,13 +12,26 @@ export function paperDocumentPath(arxivId: string, view: PaperView): string {
   return `.research/papers/${arxivId}/${view === "blog" ? "blog.md" : "paper.md"}`;
 }
 
-/** The last repair of each Paper's full text, settled once the file is written. */
+/** The repairs under way or done, by project and rewritten file, each settled once the file is. */
 const rewrites = new Map<string, Promise<void>>();
+const rewriteKey = (root: string | undefined, path: string) => `${root}\n${path}`;
 
-/** Reads of `arxivId` wait out `repair`, which rewrites its full text. */
-export function rewritingPaper<T>(arxivId: string, repair: Promise<T>): Promise<T> {
-  rewrites.set(arxivId, Promise.resolve(repair).then(() => {}, () => {}));
+/** Reads of the Paper's full text in `root` wait out `repair`, which may rewrite it. */
+export function rewritingPaper(root: string, arxivId: string, repair: Promise<boolean>): Promise<boolean> {
+  const key = rewriteKey(root, paperDocumentPath(arxivId, "fulltext"));
+  // One that wrote nothing leaves no read to do again.
+  const forget = () => { rewrites.delete(key); };
+  rewrites.set(key, repair.then((rewrote) => { if (!rewrote) forget(); }, forget));
   return repair;
+}
+
+/** `read` of `path`, after a repair rewriting it; `overtaken` once one began since, so the value may be older. */
+export async function readPastRewrite<T>(root: string | undefined, path: string, read: () => Promise<T>) {
+  const key = rewriteKey(root, path);
+  const before = rewrites.get(key);
+  if (before) await before;
+  const value = await read();
+  return { value, overtaken: () => { const now = rewrites.get(key); return now !== undefined && now !== before; } };
 }
 
 /**
@@ -28,19 +41,18 @@ export function rewritingPaper<T>(arxivId: string, repair: Promise<T>): Promise<
  * rejection discard the other. Library rows stay local on open — refreshing
  * alphaXiv in the foreground made a cached Paper switch wait on the network.
  */
-export async function readPaperDocuments(arxivId: string) {
-  const before = rewrites.get(arxivId);
-  if (before) await before;
-  const [fullText, blog] = await Promise.allSettled([
-    invoke<string>("read_paper", { arxivId }),
-    invoke<string | null>("read_paper_blog_local", { arxivId }),
-  ]);
+export async function readPaperDocuments(arxivId: string, root: string | undefined) {
+  const { value: [fullText, blog], overtaken } = await readPastRewrite(root, paperDocumentPath(arxivId, "fulltext"), () => (
+    Promise.allSettled([
+      invoke<string>("read_paper", { arxivId }),
+      invoke<string | null>("read_paper_blog_local", { arxivId }),
+    ])
+  ));
   return {
     markdown: fullText.status === "fulfilled" ? fullText.value : "",
     blog: blog.status === "fulfilled" ? blog.value : null,
     failure: fullText.status === "rejected" ? fullText.reason as unknown : null,
-    // A repair began since the read did, so this may be the text from before it.
-    overtaken: () => rewrites.get(arxivId) !== before,
+    overtaken,
   };
 }
 

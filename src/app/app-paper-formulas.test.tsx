@@ -1,4 +1,4 @@
-import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, pause, ROOT } from "./app-test-utils";
+import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, openTreeFile, pause, ROOT } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
 import { documentCanvas } from "./app-test-canvas";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -36,21 +36,41 @@ async function typeIntoPaper() {
 const repairs = () => invokeCalls("repair_paper_formulas_unasked").map(([, args]) => (args as { arxivId: string }).arxivId);
 
 describe("paper formulas", () => {
-  it("repairs on entry and re-reads the Paper in front", async () => {
+  it("repairs a Paper on screen only once it is left and its save has landed", async () => {
+    const scan = deferred<string[]>();
+    const written = deferred<void>();
+    renderPaper({
+      papers_awaiting_formula_repair: () => scan.promise,
+      repair_paper_formulas_unasked: true,
+      write_project_file: () => written.promise,
+    });
+    await typeIntoPaper();
+    scan.resolve([ID, "other"]);
+    await waitFor(() => expect(repairs()).toEqual(["other"]));
+    await openTreeFile("main.tex");
+    await waitFor(() => expect(invokeCalls("write_project_file")).toHaveLength(1));
+    await pause(50);
+    expect(repairs()).toEqual(["other"]);
+    written.resolve();
+    await waitFor(() => expect(repairs()).toEqual(["other", ID]));
+  });
+
+  it("opens a Paper under repair only once it is written", async () => {
     const repaired = deferred<boolean>();
     const paper = renderPaper({
       papers_awaiting_formula_repair: [ID],
       repair_paper_formulas_unasked: () => repaired.promise,
     });
-    await openPaper("Formula paper");
-    expect(await screen.findByRole("heading", { name: "Doubled body" })).toBeInTheDocument();
     await expectInvoked("repair_paper_formulas_unasked", { arxivId: ID, projectRoot: ROOT });
+    await openPaper("Formula paper");
+    await pause(50);
+    expect(invokeCalls("read_paper")).toHaveLength(0);
     paper.rewrite();
     repaired.resolve(true);
     expect(await screen.findByRole("heading", { name: "Repaired body" })).toBeInTheDocument();
   });
 
-  it("leaves a Paper edited or annotated since the scan, and tries the others after a failure", async () => {
+  it("leaves a Paper on screen or annotated since the scan, and tries the others after a failure", async () => {
     const scan = deferred<string[]>();
     renderPaper({
       papers_awaiting_formula_repair: () => scan.promise,
@@ -59,9 +79,9 @@ describe("paper formulas", () => {
         return false;
       },
       list_annotations: { annotations: [note(NOTED)], rounds: [] },
-      write_project_file: () => new Promise(() => {}),
     });
-    await typeIntoPaper();
+    await openPaper("Formula paper");
+    await screen.findByRole("heading", { name: "Doubled body" });
     scan.resolve(["fails", NOTED, ID, "last"]);
     await waitFor(() => expect(repairs()).toContain("last"));
     expect(repairs()).toEqual(["fails", "last"]);
@@ -103,29 +123,5 @@ describe("paper formulas", () => {
     await act(async () => first.resolve("# Doubled body"));
     expect(await screen.findByRole("heading", { name: "Repaired body" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Doubled body" })).toBeNull();
-  });
-
-  it("drops a re-read that an edit and its save overtook", async () => {
-    const reread = deferred<string>();
-    const scan = deferred<string[]>();
-    let reads = 0;
-    renderPaper({
-      papers_awaiting_formula_repair: () => scan.promise,
-      repair_paper_formulas_unasked: true,
-      read_paper: () => (++reads === 1 ? "# Doubled body" : reread.promise),
-      write_project_file: () => {},
-    });
-    await openPaper("Formula paper");
-    await screen.findByRole("heading", { name: "Doubled body" });
-    scan.resolve([ID]);
-    await waitFor(() => expect(reads).toBe(2));
-    const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
-    act(() => editor.commands.insertContentAt(editor.state.doc.content.size - 1, " typed"));
-    await waitFor(() => expect(invokeCalls("write_project_file").length).toBeGreaterThan(0), { timeout: 5000 });
-    await pause(300);
-    await act(async () => reread.resolve("# Stale body"));
-    await pause(1000);
-    expect(screen.queryByRole("heading", { name: "Stale body" })).toBeNull();
-    expect(editor.state.doc.textContent).toContain("typed");
   });
 });

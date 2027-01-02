@@ -6,7 +6,7 @@ import { paperTabKey, toMessage } from "../app-utils";
 import { afterNextPaintOpportunity } from "./effect-helpers";
 import { showFileOpenFailure } from "./file-open-failure";
 import { showError, showNotice } from "./notify";
-import { paperDocumentPath, preferredPaperView, readPaperDocuments, type PaperView } from "./paper-documents";
+import { paperDocumentPath, preferredPaperView, readPaperDocuments, readPastRewrite, type PaperView } from "./paper-documents";
 import { readDocumentText } from "./read-document";
 import { excalidrawBoardFor, isTldrawBoardPath } from "./tldraw-board";
 import { modeOnLoad, withEditorFor } from "./document-view-modes";
@@ -54,7 +54,11 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
       setMode((current) => modeOnLoad(path, previousPath, current, options?.revealSource, viewModes()));
       if (options?.navigateToLine !== undefined) requestLine(path, options.navigateToLine, options.word);
     };
-    const commitLoaded = ([content, gateOk]: [string, boolean]) => {
+    const read = () => readPastRewrite(expectedRoot, path, () => readDocumentText(path, expectedRoot));
+    const commitLoaded = async ([loaded, gateOk]: [Awaited<ReturnType<typeof read>>, boolean]) => {
+      // Read again what a repair rewrote meanwhile, as openPaper does.
+      while (loaded.overtaken() && isLatestLoad()) loaded = await read();
+      const content = loaded.value;
       if (!gateOk || !isLatestLoad() || options?.canCommit?.() === false) return false;
       showLoadedDocument(content);
       // Where you last were in this file, unless the caller is about to send
@@ -74,7 +78,7 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
       return true;
     };
     return Promise.all([
-      readDocumentText(path, expectedRoot),
+      read(),
       options?.gate ?? Promise.resolve(true),
     ]).then(commitLoaded).catch((reason: unknown) => {
       if (isLatestLoad()) showFileOpenFailure(reason, expectedRoot, path);
@@ -272,7 +276,8 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
       if (flushRef.current?.() === false) return null;
       const flushMs = performance.now() - flushStartedAt;
       const contentLoadStartedAt = performance.now();
-      const readPaper = () => readPaperDocuments(target.arxivId);
+      const root = projectRef.current?.root;
+      const readPaper = () => readPaperDocuments(target.arxivId, root);
       const isPaperDocument = (path: string | null) => (
         path === paperDocumentPath(target.arxivId, "fulltext") || path === paperDocumentPath(target.arxivId, "blog")
       );
@@ -284,7 +289,7 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
         ? (await save()) && isLatestLoad() ? await readPaper() : null
         : await Promise.all([save(), readPaper()]).then(([saved, loaded]) => (saved ? loaded : null));
       // Read again what a repair rewrote meanwhile: a save would put the old text back.
-      while (results?.overtaken()) results = await readPaper();
+      while (results?.overtaken() && isLatestLoad()) results = await readPaper();
       if (!results) return null;
       const { markdown: fullText, blog, failure } = results;
       if (!isLatestLoad()) return null;
@@ -323,7 +328,7 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
     if (options.line) requestLine(paperDocumentPath(target.arxivId, options.view), options.line);
     return true;
   }, [
-    captureProjectScope, choosePaperView, depsRef, flushAndCheckDirty, flushRef, intentRef, paperBuffersDirty,
+    captureProjectScope, choosePaperView, depsRef, flushAndCheckDirty, flushRef, intentRef, paperBuffersDirty, projectRef,
     renderedRef, requestLine, save, savedRef, setAsset, setMode, setOpening, setPaper, setPaperBuffers, setPaperView,
     showTab, t, textRef,
   ]);
