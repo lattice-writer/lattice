@@ -274,7 +274,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p>改 Lattice 本身, 以及编译:</p>
 <ul>
 <li><code>app_map</code>——不给分区时, 返回各分区、最近的改动和上次编译。给出分区(<code>appearance</code>、<code>editor</code>、<code>terminal</code>、<code>builds</code>、<code>agent</code>、<code>integrations</code>、<code>app</code> 或 <code>interface</code>)时, 列出每一项的 id、名称、当前值、可选值和谁能改。</li>
-<li><code>app_change</code>——按这些 id 改设置、隐藏或显示位置、给区域改色, 撤回某次改动, 启动或停止屏幕上那个项目的编译, 或替你打开某一项在设置里的那一行。一项被拒, 整次调用不改。编译走的就是你按的“编译”, 答复里带结果和问题。程序被告知: 只有你开口才改设置, 编译可以自己启动。</li>
+<li><code>app_change</code>——按这些 id 改设置、隐藏或显示位置、给区域改色, 撤回某次改动, 启动或停止屏幕上那个项目的编译, 或替你打开某一项在设置里的那一行。一项被拒, 整次调用不改。编译过程和你按“编译”一样, 答复里带结果和问题。在原生 Mac 版里, 即使编译失败, 你正在看的标签页、光标和键盘焦点也不动。程序被告知: 只有你开口才改设置, 编译可以自己启动。</li>
 </ul>
 <p>有些项只能你自己改, <code>app_change</code> 只能替你打开它们: 连接进来的程序、shell escape、AI 助手的权限和工作文件夹、面板和插件授权、密钥和账户、模型端点、环境变量、运行命令、终端 shell、更新、Overleaf 的同步方式和远端删除、链接在哪里打开。
 存在钥匙串里的密钥和账户不会被读取。</p>
