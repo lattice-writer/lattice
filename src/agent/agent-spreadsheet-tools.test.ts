@@ -11,8 +11,8 @@ import {
   waitForAgentSpreadsheetDocument,
 } from "./agent-spreadsheet-tools";
 import { applySpreadsheetBatch, readSpreadsheet } from "../editor/spreadsheet/spreadsheet-operations";
-import { seedSpreadsheetDoc, spreadsheetDocContent } from "../editor/spreadsheet/spreadsheet-yjs";
-import type { SpreadsheetCellValue } from "../editor/spreadsheet/spreadsheet-types";
+import { seedSpreadsheetDoc, serializeSpreadsheetFile, spreadsheetDocContent } from "../editor/spreadsheet/spreadsheet-yjs";
+import type { LatticeSpreadsheetFile, SpreadsheetCellValue } from "../editor/spreadsheet/spreadsheet-types";
 
 const cleanups: Array<() => void> = [];
 
@@ -126,23 +126,32 @@ describe("agent spreadsheet host protocol", () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
-  it("updates a closed sheet's file text through the lazily loaded model, as App's resolver does", async () => {
+  it("reads formula results from the values a closed sheet holds now, and saves them with an update", async () => {
+    // B1 and C1 still hold the results of A1 = 1180, as an outside program that rewrote A1 leaves them.
+    const doc = seededDoc([[9999]]);
+    applySpreadsheetBatch(doc, { operations: [{ type: "set_formulas", range: "B1:C1", formulas: [["=A1*2.5", "=SUM(A1:B1)"]] }] });
+    const workbook = (JSON.parse(spreadsheetDocContent(doc)) as LatticeSpreadsheetFile).workbook;
+    const row = workbook.sheets[workbook.sheetOrder[0]].cellData[0];
+    Object.assign(row[1], { v: 2950, t: 2 });
+    Object.assign(row[2], { v: 4130, t: 2 });
+    let file = serializeSpreadsheetFile(workbook);
     const written: string[] = [];
-    const file = spreadsheetDocContent(seededDoc([["before"]]));
-    cleanups.push(registerAgentSpreadsheetDocumentResolver(async (path) => {
-      const { openSpreadsheetDoc, spreadsheetDocContent: content } = await loadAgentSpreadsheetModel();
-      const doc = openSpreadsheetDoc(file);
-      return { doc, canWrite: true, path, commit: async () => { written.push(content(doc)); }, dispose: () => doc.destroy() };
-    }));
-    await expect(readA1("closed.lattice-sheet")).resolves.toMatchObject({ ok: true, result: { values: [["before"]] } });
-    await expect(execute("batch_update", {
-      path: "closed.lattice-sheet", operations: [{ type: "set_values", range: "A1", values: [["after"]] }],
-    })).resolves.toMatchObject({ ok: true, result: { persistenceConfirmed: true } });
-    const saved = new Y.Doc();
-    saved.getText("content").insert(0, written[0] ?? "");
-    seedSpreadsheetDoc(saved);
-    cleanups.push(() => saved.destroy());
-    expect(values(saved, "A1")).toEqual([["after"]]);
+    const { closedSpreadsheetDocument } = await loadAgentSpreadsheetModel();
+    cleanups.push(registerAgentSpreadsheetDocumentResolver((path) => closedSpreadsheetDocument(path, {
+      read: async () => file,
+      write: async (content) => { written.push(content); file = content; },
+    })));
+    const results = async () => (await execute("read", { path: "closed.lattice-sheet", range: "B1:C1" }) as { result: { values: unknown } }).result.values;
+
+    await expect(results()).resolves.toEqual([[24997.5, 34996.5]]);
+    expect(written).toEqual([]);
+
+    await expect(execute("batch_update", { path: "closed.lattice-sheet", operations: [{ type: "set_values", range: "A1", values: [[100]] }] }))
+      .resolves.toMatchObject({ ok: true, result: { persistenceConfirmed: true } });
+    const saved = (JSON.parse(written[0]) as LatticeSpreadsheetFile).workbook;
+    const cells = saved.sheets[saved.sheetOrder[0]].cellData[0];
+    expect([cells[1].v, cells[2].v]).toEqual([250, 350]);
+    await expect(results()).resolves.toEqual([[250, 350]]);
   });
 
   it("keeps unfocused open sheets registered and prefers the focused pane", async () => {

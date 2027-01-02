@@ -135,7 +135,7 @@ export async function executeAgentSpreadsheetToolRequest(
       const args = withoutRoutingFields(request.args);
       let result: unknown;
       if (request.action === "read") {
-        result = model.readSpreadsheetRange(document.doc, args);
+        result = await model.readSpreadsheetRange(document.doc, args);
       } else {
         if (!document.canWrite) throw toolError("This spreadsheet is read-only.", "spreadsheet_read_only");
         // The writer's edits still waiting go out first, as theirs.

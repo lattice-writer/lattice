@@ -19,6 +19,7 @@ import {
 import { FUniver } from "@univerjs/core/facade";
 import { ExportIcon } from "@univerjs/icons";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
+import { CalculationMode } from "@univerjs/sheets-formula";
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
 import zhCN from "@univerjs/preset-sheets-core/locales/zh-CN";
 import "@univerjs/preset-sheets-core/lib/index.css";
@@ -357,6 +358,9 @@ export function createSpreadsheetUniver(
     footer: {},
     menu: Object.fromEntries(HIDDEN_MENU_ITEMS.map((id) => [id, { hidden: true }])),
     sheets: { scrollConfig: scrollConfig(appearance) },
+    // Univer by default computes only formulas with no stored result, and a
+    // file rewritten while closed still holds the results of its old values.
+    formula: { initialFormulaComputing: CalculationMode.FORCED },
   });
   const confirmService = new LatticeSpreadsheetConfirmService(translate, locale);
   for (const entry of preset.plugins) {
