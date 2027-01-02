@@ -91,6 +91,7 @@ export class BenchDriver {
     for (;;) {
       await this.nextFrame();
       await sleep(50);
+      await this.waitFor(`!window.__benchMoving(${JSON.stringify(selector)})`, { what: `${selector} to stop animating` });
       const next = await this.rect(selector);
       if (next.left === rect.left && next.top === rect.top && next.width === rect.width && next.height === rect.height) return next;
       rect = next;

@@ -40,6 +40,14 @@ window.__benchVisibleRect = (selector) => {
   const bottom = Math.min(rect.bottom, innerHeight);
   return right > left && bottom > top ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
 };
+// True while an animation or transition is still carrying the element, or one
+// of its ancestors, into place. A popup's entrance can hold its first frame for
+// longer than two reads are apart, so equal rects alone do not mean it arrived.
+window.__benchMoving = (selector) => {
+  const element = window.__benchQuery(selector);
+  return document.getAnimations().some((animation) => animation.playState === "running"
+    && Number.isFinite(animation.effect?.getComputedTiming().endTime) && animation.effect.target?.contains(element));
+};
 window.__benchNextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 // count ctrl-wheel notches at (x, y), one every intervalMs, timed in the
 // page: see BenchDriver.zoomWheel.
