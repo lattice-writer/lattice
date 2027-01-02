@@ -49,7 +49,9 @@ export const TARGET = "x86_64-pc-windows-msvc";
 
 /** Whether `cargo xwin` can run here at all, without downloading anything. */
 export function cargoXwinInstalled() {
-  const probe = spawnSync("cargo", ["xwin", "--version"], { encoding: "utf8", env: { ...process.env, PATH: cargoPath() } });
+  // From the filesystem root: in the checkout, rust-toolchain.toml makes rustup
+  // download the pinned toolchain before cargo answers (CI's test job has none).
+  const probe = spawnSync("cargo", ["xwin", "--version"], { cwd: path.parse(repo).root, encoding: "utf8", env: { ...process.env, PATH: cargoPath() } });
   return probe.status === 0;
 }
 
