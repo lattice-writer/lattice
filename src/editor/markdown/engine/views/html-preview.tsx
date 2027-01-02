@@ -123,6 +123,19 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   });
   const sourceShown = !source.trim() || (editable ? caretInside : readOnlySource);
 
+  // The selection goes in while the source is still hidden, and WebKit then keeps its own caret on the visible text
+  // beside the card, so a press there moves nothing. Setting the selection again once the source shows moves that caret.
+  useLayoutEffect(() => {
+    if (!sourceShown || !editor.isFocused) return;
+    const selection = window.getSelection();
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection ?? {};
+    const position = getPos();
+    const dom = typeof position === "number" ? editor.view.nodeDOM(position) : null;
+    if (!selection || !anchorNode || !focusNode || !dom?.contains(anchorNode)) return;
+    selection.removeAllRanges();
+    selection.setBaseAndExtent(anchorNode, anchorOffset!, focusNode, focusOffset!);
+  }, [editor, getPos, sourceShown]);
+
   /** Put `next` in the block; true when it went in. */
   const write = (next: string) => onLiveNode(editor, getPos, node, (position, transaction) => transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(next)));
   const editSource = () => {
