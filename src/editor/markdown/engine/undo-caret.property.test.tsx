@@ -19,20 +19,16 @@ const SEED = Number(process.env.LATTICE_ROUNDTRIP_SEED ?? 1);
 
 const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
 
-/** A host whose undo and redo put back the text it held before. */
+/**
+ * A host holding the file, which the test undoes and redoes a turn after the
+ * editor asked: in one turn, the text published and the text put back would
+ * reach the editor as no change at all.
+ */
 function renderHost(file: string) {
   const past: string[] = [];
   const future: string[] = [];
   let text = file;
   let view: ReturnType<typeof render> | null = null;
-  const step = (from: string[], to: string[]) => () => {
-    const next = from.pop();
-    if (next === undefined) return false;
-    to.push(text);
-    text = next;
-    view!.rerender(element());
-    return true;
-  };
   const props: Omit<VisualMarkdownEditorProps, "text"> = {
     activePath: "notes.md",
     onChangeMarkdown: vi.fn((next: string) => {
@@ -42,12 +38,25 @@ function renderHost(file: string) {
       view!.rerender(element());
       return true;
     }),
-    onUndo: step(past, future),
-    onRedo: step(future, past),
+    onUndo: () => true,
+    onRedo: () => true,
   };
   const element = () => <LatticeVisualMarkdownEditor {...props} text={text} />;
   view = render(element());
-  return { get text() { return text; }, get editor() { return surface().editor; } };
+  const step = async (key: "Mod-z" | "Mod-Shift-z") => {
+    const [from, to] = key === "Mod-z" ? [past, future] : [future, past];
+    press(surface().editor, key);
+    await settle();
+    await act(async () => {
+      const next = from.pop();
+      if (next === undefined) return;
+      to.push(text);
+      text = next;
+      view!.rerender(element());
+    });
+    await settle();
+  };
+  return { get text() { return text; }, get editor() { return surface().editor; }, undo: () => step("Mod-z"), redo: () => step("Mod-Shift-z") };
 }
 
 /** Let the host's text reach the editor, which loads it in a microtask. */
@@ -96,8 +105,7 @@ describe("adding a paragraph after an undo", () => {
 
     caretAt(editor, end);
     type(editor, "xyz");
-    press(editor, "Mod-z");
-    await settle();
+    await host.undo();
     // An edit the serializer spells by rewriting its block undoes to the file's own bytes all the same.
     expect(host.text, context).toBe(file);
     const { selection } = editor.state;
@@ -108,10 +116,8 @@ describe("adding a paragraph after an undo", () => {
     const added = editor.state.selection.$from.parent;
     expect(added.textContent, context).toBe(TYPED);
     // Undo again publishes the pending edit first; redo brings it back to read.
-    press(editor, "Mod-z");
-    await settle();
-    press(editor, "Mod-Shift-z");
-    await settle();
+    await host.undo();
+    await host.redo();
     expect(host.text, context).toMatch(new RegExp(`(^|\\n)${TYPED}(\\n\\n|\\n?$)`));
     let shown = 0;
     surface().editor.state.doc.forEach((node) => { if (node.type.name === "paragraph" && node.textContent === TYPED) shown += 1; });
@@ -132,11 +138,9 @@ describe("adding a paragraph after an undo", () => {
     const end = Selection.atStart(editor.state.doc).$from.end();
     caretAt(editor, end);
     act(() => { editor.view.dispatch(editor.state.tr.delete(end - 3, end)); });
-    press(editor, "Mod-z");
-    await settle();
+    await host.undo();
     expect(editor.state.selection.from).toBe(end);
-    press(editor, "Mod-Shift-z");
-    await settle();
+    await host.redo();
     expect(editor.state.selection.from).toBe(end - 3);
   });
 });
