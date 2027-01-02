@@ -3,7 +3,7 @@
 //! sequence of agent changes, writer changes and take-backs.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
 
@@ -363,6 +363,57 @@ fn values_set_back_and_forth_are_all_taken_back_out_of_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A later change of the shared terminal mark, on another of its settings,
+/// still stands when the ones before and after it are taken back.
+#[test]
+fn a_standing_terminal_change_keeps_the_shared_mark() {
+    let dir = scratch("shared-mark");
+    let path = file_in(&dir);
+    let mut host = TestHost::defaults(&path);
+    let made: Vec<u64> = [
+        ("terminal.cursor", 1),
+        ("terminal.ligatures", 1),
+        ("terminal.ligatures", 0),
+    ]
+    .iter()
+    .map(|&(id, n)| host.agent(&[(id, step_value(id, n))]).unwrap().unwrap())
+    .collect();
+    // The first goes back while the ligatures read as they did before it.
+    for n in [1, 3] {
+        take_back(&mut host, made[n - 1]).unwrap();
+        assert_eq!(host.marks(), ["terminal"], "after taking back {n}");
+    }
+    take_back(&mut host, made[1]).unwrap();
+    assert_eq!(host.marks(), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The marks the file should hold: for what the writer chose, and for every
+/// agent change not taken back.
+fn expected_marks(host: &TestHost, chosen: &BTreeMap<&str, Value>) -> Vec<String> {
+    let standing = host
+        .history
+        .history
+        .iter()
+        .filter(|entry| !entry.reverted)
+        .flat_map(|entry| entry.settings.iter())
+        .filter(|delta| delta.root.is_none())
+        .map(|delta| delta.id.as_str());
+    let units: BTreeSet<&str> = chosen
+        .keys()
+        .copied()
+        .chain(standing)
+        .map(|id| {
+            if id.starts_with("terminal.") {
+                "terminal"
+            } else {
+                id
+            }
+        })
+        .collect();
+    units.into_iter().map(str::to_owned).collect()
+}
+
 /// One step of a sequence.
 #[derive(Clone, Copy, Debug)]
 enum Op {
@@ -388,8 +439,9 @@ fn step_value(id: &str, n: u8) -> Value {
 
 /// LATT-1347: over every sequence of up to four steps, then every change
 /// left taken back in either order, each setting ends as the writer last
-/// chose it, else as it started, and is marked the writer's only if the
-/// writer chose something of it.
+/// chose it, else as it started. After every step and take-back it is marked
+/// the writer's exactly while the writer chose something of it or an agent's
+/// change of it stands.
 #[test]
 fn every_short_order_of_changes_ends_where_the_writer_left_it() {
     use Op::*;
@@ -448,6 +500,11 @@ fn every_short_order_of_changes_ends_where_the_writer_left_it() {
                         }
                     }
                 }
+                assert_eq!(
+                    host.marks(),
+                    expected_marks(&host, &chosen),
+                    "{sequence:?}, at {op:?}"
+                );
             }
             let mut left: Vec<u64> = host
                 .history
@@ -460,10 +517,15 @@ fn every_short_order_of_changes_ends_where_the_writer_left_it() {
             if newest_first {
                 left.reverse();
             }
+            let case = format!("{sequence:?}, newest first {newest_first}");
             for id in left {
                 take_back(&mut host, id).unwrap();
+                assert_eq!(
+                    host.marks(),
+                    expected_marks(&host, &chosen),
+                    "{case}: after taking back {id}"
+                );
             }
-            let case = format!("{sequence:?}, newest first {newest_first}");
             for id in [FONT, "terminal.cursor", "terminal.ligatures"] {
                 let expected = chosen
                     .get(id)
@@ -472,18 +534,6 @@ fn every_short_order_of_changes_ends_where_the_writer_left_it() {
                 assert_eq!(value(&host.settings, id), expected, "{case}: {id}");
             }
             assert_eq!(read(&path).as_ref(), Some(&host.settings), "{case}");
-            let mut units: Vec<&str> = chosen
-                .keys()
-                .map(|id| {
-                    if id.starts_with("terminal.") {
-                        "terminal"
-                    } else {
-                        id
-                    }
-                })
-                .collect();
-            units.dedup();
-            assert_eq!(host.marks(), units, "{case}");
             if chosen.is_empty() && newest_first {
                 assert_eq!(host.text(), start, "{case}");
             }
