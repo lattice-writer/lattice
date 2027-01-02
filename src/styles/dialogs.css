@@ -653,6 +653,9 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
    put while a long form scrolls between them. */
 .modal.sheet-dialog { width: var(--dialog-large-width); height: var(--dialog-large-height); padding: var(--drawer-content-inset); overflow: auto; display: flex; flex-direction: column; gap: var(--space-6); }
 .sheet-dialog > .drawer-header { position: sticky; z-index: 1; top: calc(-1 * var(--drawer-content-inset)); flex: none; height: 40px; margin: calc(-1 * var(--drawer-content-inset)) calc(-1 * var(--drawer-content-inset)) 0; padding: 0 var(--space-4) 0 var(--drawer-content-inset); border-bottom: 1px solid var(--border-subtle); background: var(--surface-panel-raised); }
+/* The dialog itself scrolls, so its scrollbar track starts under the 40px
+   title row rather than running up beside it. */
+.sheet-dialog::-webkit-scrollbar-track { margin-top: 40px; }
 .sheet-dialog > .drawer-copy { margin: 0; }
 /* The action row sits at the bottom of the fixed height: after a short form
    its auto margin takes up the room, and a long one scrolls under it. */
