@@ -130,7 +130,7 @@ impl Run {
             );
 
             // Undo takes back the one change that did all of it.
-            cx.update(interface::undo);
+            let _ = cx.update(interface::undo);
             self.settle_titlebar(cx).await?;
             let restored = self.titlebar_parts(cx);
             let tree_back = cx.update(|cx| cx.palette().project_tree());
@@ -216,7 +216,7 @@ impl Run {
     }
 
     /// LATT-152: what an agent's tool call does to the window. The call is
-    /// the one the MCP host and the Agent's panel both make: asked to hide
+    /// the one the Agent's panel makes: asked to hide
     /// the Git and history buttons and remove the workspace switcher, it
     /// does both as one change signed by the agent, refuses a way back, and
     /// `interface_undo` brings both back.
@@ -226,7 +226,13 @@ impl Run {
             world::World,
         };
         let run = |tool: &str, args: serde_json::Value, cx: &mut AsyncApp| {
-            let answer = tools::call(&World::default(), tool, &args);
+            let answer = match tools::interface::TOOLS
+                .iter()
+                .find(|known| known.name == tool)
+            {
+                Some(known) => known.call(&World::default(), &args),
+                None => Err(format!("no interface tool {tool}")),
+            };
             cx.update(|cx| match answer {
                 Ok(Answer::Host(call)) => match Native::of(&call) {
                     Some(Native::Interface(call)) => interface::agent::run(call, "claude-code", cx),

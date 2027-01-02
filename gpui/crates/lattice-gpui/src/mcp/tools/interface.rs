@@ -1,5 +1,6 @@
-//! The interface tools: `interface_map`, `interface_change`,
-//! `interface_undo` and `interface_reset`. They are the app's rather than a
+//! The Agent panel's interface tools: `interface_map`, `interface_change`,
+//! `interface_undo` and `interface_reset`. An outside agent has `app_map`
+//! and `app_change` instead (`tools::app`). They are the app's rather than a
 //! project's, so a call names no project and answers with
 //! [`Answer::Host`] (kind `interface`), which the app performs on its main thread against
 //! the interface config (`crate::interface::agent`).
@@ -275,10 +276,11 @@ mod tests {
         assert!(call(json!({})).is_err());
     }
 
-    /// LATT-152: the four tools are listed to an outside agent with their
-    /// own names, which the Agent's panel declares too, and take no project.
+    /// LATT-152 and LATT-1344: the four tools keep the names the Agent's
+    /// panel declares, are not listed to an outside agent, and take no
+    /// project.
     #[test]
-    fn the_four_interface_tools_are_listed_and_take_no_project() {
+    fn the_four_interface_tools_are_the_panels_and_take_no_project() {
         let names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
         assert_eq!(
             names,
@@ -290,7 +292,7 @@ mod tests {
             ]
         );
         for name in &names {
-            assert!(crate::mcp::tools::catalog().tool(name).is_some(), "{name}");
+            assert!(crate::mcp::tools::catalog().tool(name).is_none(), "{name}");
         }
         for tool in TOOLS {
             assert!(tool.input_schema()["properties"].get("project").is_none());

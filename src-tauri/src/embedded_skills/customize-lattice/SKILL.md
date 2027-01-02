@@ -15,7 +15,7 @@ Do it with the tools, never by editing files: the writer sees the result immedia
 3. Look at the picture it returns, when it returns one, and check that the window shows what the writer asked. If not, change again or call `interface_undo`.
 4. Tell the writer what changed and that Settings > Appearance > Interface takes it back.
 
-`interface_undo` takes back the latest change, whoever made it. `interface_reset` shows everything and removes every color: use it only when the writer asks for the default interface.
+`interface_undo` takes back the latest change, whoever made it, including settings an outside agent changed. `interface_reset` shows everything and removes every color: use it only when the writer asks for the default interface.
 
 Settings, the command palette and Reset interface are protected and cannot be hidden, so the writer can always get back. Hiding a button only hides it: its command stays in the command palette and the menu bar.
 

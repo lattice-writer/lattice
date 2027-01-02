@@ -521,7 +521,7 @@ opens = "main"
         });
         self.settle_titlebar(cx).await?;
         let hidden_count = count(cx);
-        cx.update(crate::interface::undo);
+        let _ = cx.update(crate::interface::undo);
         self.settle_titlebar(cx).await?;
         let back = count(cx);
         steps.check(

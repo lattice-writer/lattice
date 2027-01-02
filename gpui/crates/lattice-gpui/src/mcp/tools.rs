@@ -1,10 +1,13 @@
 //! The tools this app serves: the shared registry (`lattice_mcp::tools`) and
-//! the eight that only its windows can perform.
+//! the six that only its windows can perform.
 //!
-//! The interface tools change the app's own window and the panel tools write
-//! a panel into it, so they answer [`Answer::Host`] and the host performs them
+//! The app tools read and change Lattice itself and the panel tools write a
+//! panel into its window, so they answer [`Answer::Host`] and the host performs them
 //! ([`Native`]); an app without those windows (the classic one) serves the
 //! shared 19 alone, and its agents are not told of the rest.
+//!
+//! [`interface`]'s four tools are no longer listed here: the Agent's panel
+//! declares and calls them by name (`agent/surface/interface.rs`).
 
 use std::sync::OnceLock;
 
@@ -12,13 +15,13 @@ use serde_json::Value;
 
 pub use lattice_mcp::tools::*;
 
+pub mod app;
 pub mod interface;
 pub mod panel;
 pub mod project;
 
-/// What an agent is told, after the shared instructions, of the interface
-/// tools.
-const INTERFACE_PARAGRAPH: &str = "To change Lattice's own window as the user asks (hide a button such as Git or history, remove the workspace switcher, recolor the Project tree), call interface_map for the places and their ids, then interface_change with those ids; the user takes each change back in Settings > Appearance > Interface, and interface_undo does too. Do not edit Lattice's settings files for this.";
+/// What an agent is told, after the shared instructions, of the app tools.
+const APP_PARAGRAPH: &str = "To change Lattice's look, settings or window as the user asks, or to compile, call app_map for the ids, then app_change; the user takes each change back in Settings > Appearance > Interface. Do not edit Lattice's settings files for this.";
 
 /// What an agent is told of the panel tools.
 const PANEL_PARAGRAPH: &str = "To add something of the user's own to Lattice, such as a panel on the left or a title bar button, call panel_create; its reply carries a picture and the page's console errors, and panel_update fixes what they show.";
@@ -26,12 +29,12 @@ const PANEL_PARAGRAPH: &str = "To add something of the user's own to Lattice, su
 /// What an agent is told of opening a project.
 const PROJECT_PARAGRAPH: &str = "To work on a project that is not open in Lattice, call open_project with its name or folder, then pass the folder it answers as `project` in later calls.";
 
-/// The catalog this app serves: 19 shared tools and 8 of its own.
+/// The catalog this app serves: 19 shared tools and 6 of its own.
 pub fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
         Catalog::shared()
-            .with(interface::TOOLS, INTERFACE_PARAGRAPH)
+            .with(app::TOOLS, APP_PARAGRAPH)
             .with(panel::TOOLS, PANEL_PARAGRAPH)
             .with(project::TOOLS, PROJECT_PARAGRAPH)
     })
@@ -50,6 +53,8 @@ pub fn call(world: &World, name: &str, arguments: &Value) -> Result<Answer, Stri
 /// A [`HostCall`] of this app, taken back out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Native {
+    App(app::AppCall),
+    /// The Agent panel's, which this catalog does not list.
     Interface(interface::InterfaceCall),
     Panel(panel::PanelCall),
     OpenProject(project::OpenCall),
@@ -58,6 +63,7 @@ pub enum Native {
 impl Native {
     pub fn of(call: &HostCall) -> Option<Self> {
         match call.kind {
+            app::KIND => call.payload().cloned().map(Self::App),
             interface::KIND => call.payload().cloned().map(Self::Interface),
             panel::KIND => call.payload().cloned().map(Self::Panel),
             project::KIND => call.payload().cloned().map(Self::OpenProject),
@@ -77,14 +83,14 @@ mod tests {
             .collect()
     }
 
-    /// LATT-288 and LATT-939: the native app serves the shared 19, its 7 window
-    /// and panel tools and open_project; an app without windows is told of the
-    /// 19 alone.
+    /// LATT-288, LATT-939 and LATT-1344: the native app serves the shared 19,
+    /// its 5 app and panel tools and open_project; an app without windows is
+    /// told of the 19 alone.
     #[test]
-    fn the_native_catalog_adds_eight_window_tools_to_the_shared_nineteen() {
+    fn the_native_catalog_adds_six_window_tools_to_the_shared_nineteen() {
         let shared = names(Catalog::shared().listed());
         let native = names(listed());
-        assert_eq!((shared.len(), native.len()), (19, 27));
+        assert_eq!((shared.len(), native.len()), (19, 25));
         assert!(shared.iter().all(|name| native.contains(name)));
         let added: Vec<_> = native
             .iter()
@@ -93,10 +99,8 @@ mod tests {
         assert_eq!(
             added,
             [
-                "interface_map",
-                "interface_change",
-                "interface_undo",
-                "interface_reset",
+                "app_map",
+                "app_change",
                 "panel_create",
                 "panel_update",
                 "panel_remove",
@@ -105,20 +109,20 @@ mod tests {
         );
     }
 
-    /// The Mac's `initialize` text is the shared base, then the interface and
+    /// The Mac's `initialize` text is the shared base, then the app and
     /// panel paragraphs, then the documentation link; the shared catalog
     /// alone says nothing of the window.
     #[test]
     fn the_instructions_are_assembled_for_the_host() {
         let native = catalog().instructions();
         let shared = Catalog::shared().instructions();
-        let (interface, panel) = (
-            native.find(INTERFACE_PARAGRAPH).unwrap(),
+        let (app, panel) = (
+            native.find(APP_PARAGRAPH).unwrap(),
             native.find(PANEL_PARAGRAPH).unwrap(),
         );
-        assert!(interface < panel);
+        assert!(app < panel);
         assert!(native.ends_with("/guide/zh-CN/)."));
-        assert!(!shared.contains("interface_map") && !shared.contains("panel_create"));
+        assert!(!shared.contains("app_map") && !shared.contains("panel_create"));
         assert!(shared.ends_with("/guide/zh-CN/)."));
     }
 }

@@ -107,7 +107,7 @@ impl Shell {
         }
     }
 
-    fn mcp_build(&self, cx: &App) -> Build {
+    pub(super) fn mcp_build(&self, cx: &App) -> Build {
         let panel = self.build_panel.read(cx);
         let state = if panel.running().is_some() {
             BuildState::Running

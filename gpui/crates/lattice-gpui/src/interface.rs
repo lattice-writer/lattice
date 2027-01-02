@@ -25,6 +25,7 @@
 mod actions;
 pub mod agent;
 pub mod capture;
+mod change;
 mod names;
 
 use std::{
@@ -33,8 +34,10 @@ use std::{
 };
 
 use gpui::{App, Global};
+use lattice_i18n::t;
 use lattice_settings::{
     TitlebarTool,
+    catalog::Kept,
     interface::{self, Actor, Interface, RegionColor, Setting, color_target, hide_target},
 };
 use lattice_ui::{LatticeTheme, Pick, Region, RegionPicks};
@@ -42,7 +45,8 @@ use lattice_ui::{LatticeTheme, Pick, Region, RegionPicks};
 pub(crate) use actions::{
     DefaultInterface, ResetInterface, UndoInterfaceChange, default_interface_checked,
 };
-pub use names::{actor_label, ago, describe_delta, name_of};
+pub use change::{agent_change, project_value, take_back, writer_chose, writer_chose_project};
+pub use names::{actor_label, ago, describe_change, describe_delta, kept_sentence, name_of};
 
 /// How often the file is checked for an edit made outside this app.
 const WATCH_INTERVAL: Duration = Duration::from_secs(1);
@@ -247,28 +251,43 @@ pub fn reset_all(by: Actor, cx: &mut App) -> Option<u64> {
     id
 }
 
-/// Take back one change in the history.
+/// Take back one change in the history, as the writer: what it leaves as it
+/// is, or why it cannot, shows in a notice.
 pub fn revert(id: u64, cx: &mut App) -> bool {
-    if state(cx).is_none() {
-        return false;
+    use crate::notices::{self, Notice};
+    match take_back(id, cx) {
+        Ok(kept) => {
+            if let Some(sentence) = kept_sentence(&kept) {
+                notices::show(
+                    Notice::new(lattice_ui::components::ToastLevel::Info, sentence)
+                        .key("interface-kept"),
+                    cx,
+                );
+            }
+            true
+        }
+        Err(error) => {
+            notices::error(t!("Couldn’t take the change back"), error, cx);
+            false
+        }
     }
-    sync_tools(cx);
-    let reverted = cx.global_mut::<InterfaceState>().model.revert(id);
-    if reverted {
-        changed(cx);
-    }
-    reverted
 }
 
-/// Take back the latest change not taken back.
-pub fn undo(cx: &mut App) -> Option<u64> {
-    state(cx)?;
-    sync_tools(cx);
-    let undone = cx.global_mut::<InterfaceState>().model.undo();
-    if undone.is_some() {
-        changed(cx);
+/// Take back the latest change not taken back: which, and what it left.
+pub fn undo(cx: &mut App) -> Result<Option<(u64, Vec<Kept>)>, String> {
+    if state(cx).is_none() {
+        return Ok(None);
     }
-    undone
+    sync_tools(cx);
+    let latest = model(cx)
+        .history
+        .iter()
+        .rev()
+        .find(|entry| !entry.reverted)
+        .map(|entry| entry.id);
+    latest
+        .map(|id| take_back(id, cx).map(|kept| (id, kept)))
+        .transpose()
 }
 
 /// Check the file every second, and take in an edit made outside the app.

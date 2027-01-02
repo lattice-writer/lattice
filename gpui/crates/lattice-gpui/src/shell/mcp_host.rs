@@ -16,6 +16,7 @@ use crate::shell::{
     parts::{self, Part},
 };
 
+mod app_control;
 mod discussion;
 mod documents;
 mod open_project;

@@ -9,12 +9,11 @@
 
 use gpui::App;
 use lattice_settings::interface::{
-    ANCHORS, Actor, Delta, Entry, Kind, REGIONS, RegionColor, Setting, color_target, hex,
-    hide_target,
+    ANCHORS, Actor, Entry, Kind, REGIONS, RegionColor, Setting, color_target, hex, hide_target,
 };
 use serde_json::{Value, json};
 
-use super::{describe_delta, model, name_of, session_default};
+use super::{describe_change, model, name_of, session_default};
 use crate::mcp::tools::interface::{ColorEdit, InterfaceCall, Patch};
 
 /// How many of the latest changes the map lists.
@@ -39,7 +38,7 @@ fn entry_value(entry: &Entry) -> Value {
         "change": entry.id,
         "by": entry.by.tag(),
         "undone": entry.reverted,
-        "did": entry.deltas.iter().map(describe_delta).collect::<Vec<_>>(),
+        "did": describe_change(entry),
     })
 }
 
@@ -105,10 +104,6 @@ fn merged(now: RegionColor, edit: &ColorEdit) -> RegionColor {
     }
 }
 
-fn deltas_value(deltas: &[Delta]) -> Vec<String> {
-    deltas.iter().map(describe_delta).collect()
-}
-
 fn answer_for(id: Option<u64>, verb: &str, cx: &App) -> Value {
     let Some(entry) = id.and_then(|id| model(cx).history.iter().find(|entry| entry.id == id))
     else {
@@ -117,7 +112,7 @@ fn answer_for(id: Option<u64>, verb: &str, cx: &App) -> Value {
     let mut value = json!({
         "changed": true,
         "change": entry.id,
-        verb: deltas_value(&entry.deltas),
+        verb: describe_change(entry),
         "undo": "interface_undo takes it back; the writer can too, in Settings > Appearance > Interface.",
     });
     if session_default(cx) {
@@ -153,10 +148,13 @@ pub fn run(call: InterfaceCall, by: &str, cx: &mut App) -> Result<Value, String>
             let id = super::edit(actor, edits, cx);
             Ok(answer_for(id, "did", cx))
         }
-        InterfaceCall::Undo => match super::undo(cx) {
-            Some(id) => {
+        InterfaceCall::Undo => match super::undo(cx)? {
+            Some((id, kept)) => {
                 let mut value = answer_for(Some(id), "undid", cx);
                 value["undo"] = json!("Taken back.");
+                if let Some(sentence) = super::kept_sentence(&kept) {
+                    value["kept"] = json!(sentence);
+                }
                 Ok(value)
             }
             None => Ok(json!({ "changed": false, "note": "There is no change to undo." })),

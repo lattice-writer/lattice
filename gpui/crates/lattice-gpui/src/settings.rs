@@ -101,6 +101,14 @@ impl AppSettings {
     }
 }
 
+/// The faces the font settings offer by name, installed or bundled.
+pub fn builtin_faces() -> impl Iterator<Item = &'static str> {
+    appearance_pane::SOURCE_FACES
+        .iter()
+        .chain(appearance_pane::PROSE_FACES)
+        .map(|(family, _)| *family)
+}
+
 /// Whether adding a paper saves its full text too, as Settings › Literature
 /// services and the Add papers sheet last chose (`saveFullTextSetting`).
 pub fn paper_full_text(cx: &App) -> lattice_core::papers::FullText {
@@ -266,6 +274,32 @@ pub fn update(cx: &mut App, edit: impl FnOnce(&mut Settings)) {
         }
         state.seen = modified(&path);
     }
+    let after = get(cx).clone();
+    crate::interface::writer_chose(&before, &after, cx);
+    apply(Some(&before), cx);
+}
+
+/// Where the settings are kept; none for a run that keeps them in memory.
+pub fn path(cx: &App) -> Option<PathBuf> {
+    cx.global::<AppSettings>().path.clone()
+}
+
+/// The settings as the file keeps them.
+pub fn saved(cx: &App) -> Settings {
+    cx.global::<AppSettings>().to_save()
+}
+
+/// Apply settings already written to the file, an agent's change or its
+/// take-back, without writing them again or counting them as the writer's.
+pub fn replace(cx: &mut App, mut settings: Settings) {
+    let before = get(cx).clone();
+    let state = cx.global_mut::<AppSettings>();
+    if state.saved_keymap.is_some() {
+        state.saved_keymap = Some(settings.appearance.editor_keymap);
+        settings.appearance.editor_keymap = EditorKeymap::Vim;
+    }
+    state.seen = state.path.as_deref().and_then(modified);
+    state.settings = settings;
     apply(Some(&before), cx);
 }
 
@@ -346,7 +380,8 @@ fn watch(cx: &mut App) {
                         settings.appearance.editor_keymap = EditorKeymap::Vim;
                     }
                     if settings != before {
-                        state.settings = settings;
+                        state.settings = settings.clone();
+                        crate::interface::writer_chose(&before, &settings, cx);
                         apply(Some(&before), cx);
                     }
                 }
