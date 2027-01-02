@@ -128,8 +128,8 @@ msgid "Follow the editor"
 msgstr "跟随编辑器"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Follow the editor uses the source editor’s font. The list shows the monospace fonts this computer has."
-msgstr "“跟随编辑器”使用源码编辑器的字体。列表里是这台电脑上的等宽字体。"
+msgid "Follow the editor uses the source editor’s font. The list shows the monospace fonts this computer has; search to pick any other installed font."
+msgstr "“跟随编辑器”使用源码编辑器的字体。列表显示这台电脑上的等宽字体；搜索可以选择其他任何已安装的字体。"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
@@ -186,6 +186,10 @@ msgstr "实时编辑、聊天和评论已关闭。你自己提交修改；同步
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Narrow column"
 msgstr "窄栏"
+
+#: lattice-gpui/src/settings/controls.rs
+msgid "No matching fonts"
+msgstr "没有匹配的字体"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Not available on this computer."
@@ -259,6 +263,10 @@ msgstr "Ruff 的检查结果（如没用到的 import）和语言服务器的提
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Saved in the system keychain"
 msgstr "已保存在系统钥匙串中"
+
+#: lattice-gpui/src/settings/controls.rs
+msgid "Search fonts"
+msgstr "搜索字体"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Selecting text copies it to the clipboard."
@@ -420,6 +428,10 @@ msgstr "标题栏 项目菜单 命令面板"
 #: lattice-gpui/src/settings/search.rs
 msgid "working folder parent study analysis scripts access"
 msgstr "工作文件夹 上级 研究 分析 脚本 访问"
+
+#: lattice-gpui/src/settings/font_choices.rs
+msgid "{0} (not installed)"
+msgstr "{0}（未安装）"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "{count} lines (default)"

@@ -15,25 +15,32 @@
 //! hover, one fill gliding between options (`crate::fluid_hover`). A long
 //! list scrolls inside its 320px cap under Lattice's scrollbar, and the keys
 //! keep the highlighted option in view.
+//!
+//! A [`searchable`](Select::searchable) select, for a list too long to read
+//! through, heads the list with a search field that holds the keyboard: it
+//! keeps the options whose labels contain what is typed, the arrows and Enter
+//! work from the field, and only the rows on screen are built.
 
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, anchored, deferred, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Bounds, ClickEvent, ElementId, Entity, FocusHandle,
+    Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement as _, Pixels, RenderOnce, ScrollHandle, ScrollStrategy, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, UniformListScrollHandle, Window,
+    anchored, deferred, div, point, prelude::FluentBuilder as _, px, uniform_list,
 };
 use gpui_kit::base::{
     ElementExt as _, POPUP_PRIORITY, Select as BaseSelect, Selectable,
     actions::{Confirm, SelectDown, SelectUp},
 };
+use gpui_kit::component::input::{InputEvent, InputState};
 
 use crate::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{
-        MENU_INSET, MenuItem, MenuSurface, PopFrom, Step, field::field_height, menu::MENU_OFFSET,
-        pop_in, pop_out, step_highlight,
+        Field, MENU_INSET, MenuItem, MenuSurface, PopFrom, Step, field::field_height,
+        menu::MENU_OFFSET, pop_in, pop_out, step_highlight,
     },
     fluid_hover::FluidHover,
     icons::ICON_SMALL,
@@ -49,6 +56,9 @@ type ChangeHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
 /// The tallest the list stands before it scrolls.
 const LIST_MAX_HEIGHT: Pixels = px(320.);
+/// A searchable list is at least this wide: its names run longer than its
+/// trigger.
+const SEARCH_LIST_MIN_WIDTH: Pixels = px(260.);
 
 /// A select's trigger: the field with its chosen value and a chevron.
 ///
@@ -194,19 +204,52 @@ struct SelectMemory {
     bounds: Bounds<Pixels>,
     /// The list's scroll, which follows the highlight.
     scroll: ScrollHandle,
+    /// A searchable list's field and scroll.
+    search: Option<Search>,
     /// When the list last closed: it plays its exit until the pop tier's
     /// exit has run (`popup-motion.css`).
     closed: Option<std::time::Instant>,
 }
 
+#[derive(Clone)]
+struct Search {
+    input: Entity<InputState>,
+    scroll: UniformListScrollHandle,
+    _typing: Rc<Subscription>,
+}
+
 impl SelectMemory {
-    /// Light `ix`, scrolled into view.
+    /// Light the row at `ix` of the rows listed, scrolled into view.
     fn highlight(&mut self, ix: Option<usize>) {
         self.highlighted = ix;
         if let Some(ix) = ix {
-            self.scroll.scroll_to_item(ix);
+            match &self.search {
+                Some(search) => search.scroll.scroll_to_item(ix, ScrollStrategy::Nearest),
+                None => self.scroll.scroll_to_item(ix),
+            }
         }
     }
+}
+
+/// The options listed, by index: with nothing typed, those before
+/// `search_only_from` and the chosen one; else every one whose label holds
+/// what is typed, in any case.
+fn listed(
+    options: &[SharedString],
+    query: &str,
+    selected: Option<usize>,
+    search_only_from: usize,
+) -> Vec<usize> {
+    let query = query.trim().to_lowercase();
+    (0..options.len())
+        .filter(|&ix| {
+            if query.is_empty() {
+                ix < search_only_from || selected == Some(ix)
+            } else {
+                options[ix].to_lowercase().contains(&query)
+            }
+        })
+        .collect()
 }
 
 /// A select: a trigger and its list of options.
@@ -220,6 +263,9 @@ pub struct Select {
     invalid: bool,
     disabled: bool,
     default_open: bool,
+    /// The search field's placeholder and the words for no match.
+    search: Option<(SharedString, SharedString)>,
+    search_only_from: usize,
     on_change: Option<ChangeHandler>,
 }
 
@@ -238,6 +284,8 @@ impl Select {
             invalid: false,
             disabled: false,
             default_open: false,
+            search: None,
+            search_only_from: usize::MAX,
             on_change: None,
         }
     }
@@ -269,6 +317,24 @@ impl Select {
         self
     }
 
+    /// Head the list with a search field; `none` is said when nothing
+    /// matches what is typed.
+    pub fn searchable(
+        mut self,
+        placeholder: impl Into<SharedString>,
+        none: impl Into<SharedString>,
+    ) -> Self {
+        self.search = Some((placeholder.into(), none.into()));
+        self
+    }
+
+    /// List the options from `ix` on only for a search (the chosen one is
+    /// always listed).
+    pub fn search_only_from(mut self, ix: usize) -> Self {
+        self.search_only_from = ix;
+        self
+    }
+
     /// Called with the chosen option's index.
     pub fn on_change(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
@@ -282,17 +348,39 @@ impl RenderOnce for Select {
             ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), name.into())
         };
         let (default_open, selected) = (self.default_open, self.selected);
-        let memory = window.use_keyed_state(child("memory"), cx, move |_, cx| SelectMemory {
-            open: default_open,
-            highlighted: selected,
-            trigger: cx.focus_handle(),
-            list: cx.focus_handle(),
-            bounds: Bounds::default(),
-            scroll: ScrollHandle::new(),
-            closed: None,
+        let search_placeholder = self
+            .search
+            .as_ref()
+            .map(|(placeholder, _)| placeholder.clone());
+        let memory = window.use_keyed_state(child("memory"), cx, move |window, cx| {
+            let search = search_placeholder.map(|placeholder| {
+                let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+                // Typing lights the first match.
+                let typing = cx.subscribe(&input, |m: &mut SelectMemory, _, event, cx| {
+                    if let InputEvent::Change = event {
+                        m.highlight(Some(0));
+                        cx.notify();
+                    }
+                });
+                Search {
+                    input,
+                    scroll: UniformListScrollHandle::new(),
+                    _typing: Rc::new(typing),
+                }
+            });
+            SelectMemory {
+                open: default_open,
+                highlighted: selected,
+                trigger: cx.focus_handle(),
+                list: cx.focus_handle(),
+                bounds: Bounds::default(),
+                scroll: ScrollHandle::new(),
+                search,
+                closed: None,
+            }
         });
         let reduce = cx.reduce_motion();
-        let (open, highlighted, trigger_focus, list_focus, bounds, scroll, closed) = {
+        let (open, highlighted, trigger_focus, list_focus, bounds, scroll, closed, search) = {
             let m = memory.read(cx);
             (
                 m.open && !self.disabled,
@@ -302,6 +390,7 @@ impl RenderOnce for Select {
                 m.bounds,
                 m.scroll.clone(),
                 m.closed,
+                m.search.clone(),
             )
         };
         // The list just closed: its picture leaves as a popup does.
@@ -317,20 +406,47 @@ impl RenderOnce for Select {
             .selected
             .and_then(|ix| self.options.get(ix).cloned())
             .unwrap_or_else(|| self.placeholder.clone());
-        let count = self.options.len();
+        let query = search
+            .as_ref()
+            .map(|search| search.input.read(cx).value())
+            .unwrap_or_default();
+        let shown = Rc::new(listed(
+            &self.options,
+            &query,
+            selected,
+            self.search_only_from,
+        ));
+        let count = shown.len();
+        // Where the chosen option stands with nothing typed, as the list opens.
+        let chosen_row = selected.and_then(|selected| {
+            listed(&self.options, "", Some(selected), self.search_only_from)
+                .iter()
+                .position(|&ix| ix == selected)
+        });
+        // The keys go to the search field where there is one.
+        let list_focus = search
+            .as_ref()
+            .map_or(list_focus, |search| search.input.focus_handle(cx));
         let on_change = self.on_change.clone();
 
         // Opening lights the chosen option; closing hands focus back to the
         // trigger (the headless select does it for Escape and Enter).
         let set_open = {
             let memory = memory.clone();
-            Rc::new(move |open: bool, cx: &mut App| {
+            let search = search.clone();
+            Rc::new(move |open: bool, window: &mut Window, cx: &mut App| {
+                // A list opens on the whole of it, whatever was last typed.
+                if let Some(search) = search.as_ref().filter(|_| open) {
+                    search
+                        .input
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                }
                 memory.update(cx, |m, cx| {
                     if m.open && !open && !reduce {
                         m.closed = Some(std::time::Instant::now());
                     }
                     m.open = open;
-                    m.highlight(selected);
+                    m.highlight(chosen_row);
                     cx.notify();
                 })
             })
@@ -342,7 +458,7 @@ impl RenderOnce for Select {
             Rc::new(
                 move |ix: Option<usize>, window: &mut Window, cx: &mut App| {
                     let trigger = memory.read(cx).trigger.clone();
-                    set_open(false, cx);
+                    set_open(false, window, cx);
                     trigger.focus(window, cx);
                     if let (Some(ix), Some(on_change)) = (ix, on_change.as_ref()) {
                         on_change(&ix, window, cx);
@@ -366,26 +482,29 @@ impl RenderOnce for Select {
                 .fill(cx.palette().accent_soft)
                 .radius(shape::MENU.inner())
                 .follow(highlighted, cx);
-            let rows = self
-                .options
-                .iter()
-                .enumerate()
-                .map(|(ix, label)| {
-                    let choose = commit.clone();
+            let row = {
+                let select = std::sync::Arc::new(self.id.clone());
+                let options = Rc::new(self.options.clone());
+                let shown = shown.clone();
+                let hover = hover.clone();
+                let choose = commit.clone();
+                Rc::new(move |at: usize, cx: &App| -> AnyElement {
+                    let ix = shown[at];
+                    let choose = choose.clone();
                     let row = MenuItem::new(
                         ElementId::NamedChild(
-                            std::sync::Arc::new(self.id.clone()),
+                            select.clone(),
                             SharedString::from(format!("option-{ix}")),
                         ),
-                        label.clone(),
+                        options[ix].clone(),
                     )
-                    .checked(self.selected == Some(ix))
-                    .highlighted(hover.lit(cx) == Some(ix))
+                    .checked(selected == Some(ix))
+                    .highlighted(hover.lit(cx) == Some(at))
                     .fluid()
                     .on_click(move |_, window, cx| choose(Some(ix), window, cx));
-                    hover.item(ix, row)
+                    hover.item(at, row).into_any_element()
                 })
-                .collect::<Vec<_>>();
+            };
             let lit = hover.clone();
             // The keys go on from the option the pointer lit.
             let mover = |step: Step| {
@@ -409,17 +528,29 @@ impl RenderOnce for Select {
             let fill = hover.highlight();
             let close = commit.clone();
             let confirm = commit.clone();
+            let picked = shown.clone();
+            let searching = search.is_some();
             // Enter and Space confirm here, in the list, rather than at the
             // headless root: after its own confirm the root hands focus back
             // to the list, which has closed by then.
             let surface = div()
                 .id(child("list"))
-                .track_focus(&list_focus)
+                .when(!searching, |list| list.track_focus(&list_focus))
                 .on_action(move |_: &SelectUp, _, cx| up(cx))
                 .on_action(move |_: &SelectDown, _, cx| down(cx))
-                .on_action(move |_: &Confirm, window, cx| confirm(hover.lit(cx), window, cx))
+                .on_action(move |_: &Confirm, window, cx| {
+                    // Nothing lit after typing: Enter takes the row the
+                    // keys stand on, the first match.
+                    let ix = hover
+                        .lit(cx)
+                        .or(highlighted.filter(|_| searching))
+                        .and_then(|at| picked.get(at).copied());
+                    confirm(ix, window, cx)
+                })
                 .on_key_down(move |event: &KeyDownEvent, _, cx| {
                     match event.keystroke.key.as_str() {
+                        // In a search field these move the caret.
+                        _ if searching => return,
                         "home" => home(cx),
                         "end" => end(cx),
                         _ => return,
@@ -434,11 +565,52 @@ impl RenderOnce for Select {
                     list.occlude()
                         .on_mouse_down_out(move |_, window, cx| close(None, window, cx))
                 })
-                .child(
-                    MenuSurface::new()
+                .child({
+                    let menu = MenuSurface::new()
                         .min_w(bounds.size.width)
-                        .max_h(LIST_MAX_HEIGHT)
-                        .child(
+                        .max_h(LIST_MAX_HEIGHT);
+                    match (&search, &self.search) {
+                        (Some(search), Some((_, none))) => menu
+                            .w(bounds.size.width.max(SEARCH_LIST_MIN_WIDTH))
+                            .max_h(LIST_MAX_HEIGHT + field_height(true))
+                            .child(
+                                div()
+                                    .pb(MENU_INSET)
+                                    .child(Field::new(&search.input).search().compact()),
+                            )
+                            .child({
+                                // A set height, so the field stays put as
+                                // matches come and go.
+                                let rows = div()
+                                    .relative()
+                                    // One line a row, as the list counts on.
+                                    .whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .text_ellipsis()
+                                    .h(LIST_MAX_HEIGHT - MENU_INSET * 2.)
+                                    .child(fill);
+                                if count == 0 {
+                                    rows.child(
+                                        div()
+                                            .px(px(10.))
+                                            .py(px(6.))
+                                            .text_color(cx.palette().text_secondary)
+                                            .child(none.clone()),
+                                    )
+                                } else {
+                                    let row = row.clone();
+                                    let handle = search.scroll.0.borrow().base_handle.clone();
+                                    rows.child(
+                                        uniform_list(child("rows"), count, move |range, _, cx| {
+                                            range.map(|at| row(at, cx)).collect()
+                                        })
+                                        .track_scroll(&search.scroll)
+                                        .size_full(),
+                                    )
+                                    .child(FluidScrollbar::vertical(child("bar"), &handle))
+                                }
+                            }),
+                        _ => menu.child(
                             // The fill and the bar are laid over the rows'
                             // viewport, which clips them.
                             div()
@@ -452,11 +624,12 @@ impl RenderOnce for Select {
                                         .max_h(LIST_MAX_HEIGHT - MENU_INSET * 2.)
                                         .overflow_y_scroll()
                                         .track_scroll(&scroll)
-                                        .children(rows),
+                                        .children((0..count).map(|at| row(at, cx))),
                                 )
                                 .child(FluidScrollbar::vertical(child("bar"), &scroll)),
                         ),
-                );
+                    }
+                });
             deferred(
                 anchored()
                     .position(point(bounds.left(), bounds.bottom() + MENU_OFFSET))
@@ -481,7 +654,7 @@ impl RenderOnce for Select {
             .disabled(self.disabled)
             .focus_handle(&trigger_focus)
             .content_focus_handle(&list_focus)
-            .on_open_change(move |open, _, cx| set_open(open, cx))
+            .on_open_change(move |open, window, cx| set_open(open, window, cx))
             .child(
                 div()
                     .id(child("anchor"))
@@ -506,7 +679,7 @@ impl RenderOnce for Select {
                             cx.stop_propagation();
                             let now = memory.read(cx).open;
                             if now == open {
-                                toggle(!open, cx);
+                                toggle(!open, window, cx);
                                 if !open {
                                     list_handle.focus(window, cx);
                                 }

@@ -23,12 +23,15 @@ use gpui::{
     AnyElement, App, Edges, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
     components::{Select, Switch},
     parity,
     tokens::FONT_WEIGHT_SEMIBOLD,
 };
+
+use super::font_choices::FontChoices;
 
 /// `--settings-control-width`.
 pub const CONTROL_WIDTH: Pixels = px(170.);
@@ -422,6 +425,35 @@ pub fn select<T: Copy + PartialEq + 'static>(
             .on_change(move |ix, window, cx| {
                 if let Some(value) = values.get(*ix) {
                     on_change(*value, window, cx);
+                }
+            }),
+        )
+        .into_any_element()
+}
+
+/// A font select in the control column: a searchable list of `choices`,
+/// which hands `on_change` the family the chosen one stores.
+pub(super) fn font_select(
+    id: &'static str,
+    choices: FontChoices,
+    on_change: impl Fn(String, &mut App) + 'static,
+) -> AnyElement {
+    let families = choices.families;
+    div()
+        .w(CONTROL_WIDTH)
+        .min_w(CONTROL_WIDTH)
+        .children(parity::probe(format!("settings/select/{id}")))
+        .child(
+            Select::new(
+                ElementId::Name(format!("settings-select-{id}").into()),
+                choices.labels,
+                Some(choices.selected),
+            )
+            .searchable(t!("Search fonts"), t!("No matching fonts"))
+            .search_only_from(choices.search_only_from)
+            .on_change(move |ix, _, cx| {
+                if let Some(family) = families.get(*ix) {
+                    on_change(family.clone(), cx);
                 }
             }),
         )

@@ -24,6 +24,7 @@ use lattice_ui::{
 use super::{
     controls::{self, PageWidth, Row, Wrap},
     dialog::SettingsDialog,
+    font_choices::font_choices,
     theme_art, theme_files,
 };
 
@@ -293,64 +294,21 @@ fn fonts(
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
     let appearance = super::get(cx).appearance.clone();
-    let (faces, value, other) = if source {
-        (
-            SOURCE_FACES,
-            appearance.source_font.clone(),
-            dialog.fields.source_other,
-        )
+    let (faces, value, id) = if source {
+        (SOURCE_FACES, appearance.source_font.clone(), "source-font")
     } else {
-        (
-            PROSE_FACES,
-            appearance.prose_font.clone(),
-            dialog.fields.prose_other,
-        )
+        (PROSE_FACES, appearance.prose_font.clone(), "prose-font")
     };
-    // "Default", each face, "Other font…": the index the select shows.
-    let mut options: Vec<(usize, SharedString)> = vec![(0, t!("Default").into())];
-    options.extend(
-        faces
-            .iter()
-            .enumerate()
-            .map(|(ix, (_, label))| (ix + 1, SharedString::from(*label))),
+    let installed = dialog.fields.installed_fonts.clone();
+    let choices = font_choices(
+        t!("Default").into(),
+        faces,
+        &installed,
+        &[],
+        &installed,
+        &value,
     );
-    options.push((faces.len() + 1, t!("Other font…").into()));
-    let chosen = if other {
-        faces.len() + 1
-    } else {
-        faces
-            .iter()
-            .position(|(family, _)| *family == value)
-            .map_or(0, |ix| ix + 1)
-    };
-    let name_field = if source {
-        dialog.fields.source_font_name.clone()
-    } else {
-        dialog.fields.prose_font_name.clone()
-    };
-    let this = cx.entity();
-    let pick = move |choice: usize, window: &mut Window, cx: &mut App| {
-        let other = choice == faces.len() + 1;
-        let typed = name_field.read(cx).value().trim().to_string();
-        this.update(cx, |dialog, cx| {
-            if source {
-                dialog.fields.source_other = other;
-            } else {
-                dialog.fields.prose_other = other;
-            }
-            cx.notify();
-        });
-        if other {
-            name_field.update(cx, |input, cx| input.focus(window, cx));
-        }
-        let family = match choice {
-            0 => String::new(),
-            _ if other => typed,
-            ix => faces[ix - 1].0.to_owned(),
-        };
-        if other && family.is_empty() {
-            return;
-        }
+    let face = controls::font_select(id, choices, move |family, cx| {
         super::update_appearance(cx, |a| {
             if source {
                 a.source_font = family;
@@ -358,46 +316,13 @@ fn fonts(
                 a.prose_font = family;
             }
         });
-    };
-    let face = controls::select(
-        if source { "source-font" } else { "prose-font" },
-        options,
-        chosen,
-        pick,
-    );
+    });
     let mut rows = vec![row(
         dialog,
-        Row::new(
-            if source { "source-font" } else { "prose-font" },
-            t!("Font"),
-        )
-        .control(face),
+        Row::new(id, t!("Font")).control(face),
         width,
         cx,
     )];
-    if other {
-        let field = if source {
-            dialog.fields.source_font_name.clone()
-        } else {
-            dialog.fields.prose_font_name.clone()
-        };
-        rows.push(
-            Row::new(
-                if source {
-                    "source-font-name"
-                } else {
-                    "prose-font-name"
-                },
-                t!("Font name"),
-            )
-            .control(
-                div()
-                    .w(controls::CONTROL_WIDTH)
-                    .child(lattice_ui::components::Field::new(&field)),
-            )
-            .render(width, cx),
-        );
-    }
     let (size_state, line_state, size_id, line_id) = if source {
         (
             dialog.fields.sliders.editor_font_size.clone(),
@@ -469,7 +394,6 @@ fn fonts(
     } else {
         EditorTypeGroup::Prose
     };
-    let this = cx.entity();
     let restore = Button::new(
         if source {
             "source-type-restore"
@@ -480,18 +404,8 @@ fn fonts(
     )
     .ghost()
     .compact()
-    .disabled(group.is_default(&appearance) && !other)
-    .on_click(move |_: &ClickEvent, _, cx| {
-        this.update(cx, |dialog, cx| {
-            if source {
-                dialog.fields.source_other = false;
-            } else {
-                dialog.fields.prose_other = false;
-            }
-            cx.notify();
-        });
-        super::restore_editor_type(group, cx);
-    });
+    .disabled(group.is_default(&appearance))
+    .on_click(move |_: &ClickEvent, _, cx| super::restore_editor_type(group, cx));
     controls::group_with_action(
         if source {
             t!("Source editor")

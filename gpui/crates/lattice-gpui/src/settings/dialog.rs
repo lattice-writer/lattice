@@ -70,18 +70,15 @@ pub enum SettingsEvent {
 pub struct Fields {
     pub search: Entity<InputState>,
     pub author_name: Entity<InputState>,
-    pub source_font_name: Entity<InputState>,
-    pub prose_font_name: Entity<InputState>,
+    /// The font families installed as Settings opened (`font_choices`).
+    pub installed_fonts: Rc<[String]>,
     /// Each settings page's sliders, made as Settings opens (`sliders`).
     pub sliders: super::sliders::Sliders,
     /// Settings › Terminal's sliders, fields and lists.
     pub terminal: super::terminal_pane::TerminalFields,
-    /// Whether a face is being typed by name ("Other font…").
-    pub source_other: bool,
     /// Whether the Open tabs row shows its slider ("Custom…"), kept while the
     /// slider is dragged across the presets it passes.
     pub open_tabs_custom: bool,
-    pub prose_other: bool,
     /// The custom accent's popover is open.
     pub custom_accent_open: bool,
     pub custom_accent: Entity<InputState>,
@@ -184,34 +181,8 @@ impl SettingsDialog {
             state.set_value(settings.author_name.clone(), window, cx);
             state
         });
-        let listed_source = super::appearance_pane::SOURCE_FACES
-            .iter()
-            .any(|(family, _)| *family == appearance.source_font);
-        let listed_prose = super::appearance_pane::PROSE_FACES
-            .iter()
-            .any(|(family, _)| *family == appearance.prose_font);
-        let source_other = !appearance.source_font.is_empty() && !listed_source;
-        let prose_other = !appearance.prose_font.is_empty() && !listed_prose;
-        let source_font_name = input(
-            if source_other {
-                &appearance.source_font
-            } else {
-                ""
-            },
-            "Fira Code".into(),
-            window,
-            cx,
-        );
-        let prose_font_name = input(
-            if prose_other {
-                &appearance.prose_font
-            } else {
-                ""
-            },
-            "Fira Code".into(),
-            window,
-            cx,
-        );
+        let installed_fonts: Rc<[String]> =
+            super::font_choices::installed_families(cx.text_system().all_font_names()).into();
         let custom_accent = input(
             appearance
                 .accent
@@ -222,7 +193,12 @@ impl SettingsDialog {
             cx,
         );
         let sliders = super::sliders::Sliders::new(appearance, cx);
-        let terminal = super::terminal_pane::TerminalFields::new(&settings.terminal, window, cx);
+        let terminal = super::terminal_pane::TerminalFields::new(
+            &settings.terminal,
+            &installed_fonts,
+            window,
+            cx,
+        );
 
         let mut subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
@@ -235,22 +211,6 @@ impl SettingsDialog {
                 if let InputEvent::Change = event {
                     let name = input.read(cx).value().to_string();
                     super::update(cx, |settings| settings.author_name = name);
-                }
-            }),
-            cx.subscribe(&source_font_name, |_, input, event: &InputEvent, cx| {
-                if let InputEvent::Change = event {
-                    let name = lattice_settings::normalize_font_name(Some(
-                        &serde_json::Value::String(input.read(cx).value().to_string()),
-                    ));
-                    super::update_appearance(cx, |appearance| appearance.source_font = name);
-                }
-            }),
-            cx.subscribe(&prose_font_name, |_, input, event: &InputEvent, cx| {
-                if let InputEvent::Change = event {
-                    let name = lattice_settings::normalize_font_name(Some(
-                        &serde_json::Value::String(input.read(cx).value().to_string()),
-                    ));
-                    super::update_appearance(cx, |appearance| appearance.prose_font = name);
                 }
             }),
             cx.subscribe(&custom_accent, |_, input, event: &InputEvent, cx| {
@@ -308,15 +268,12 @@ impl SettingsDialog {
             fields: Fields {
                 search,
                 author_name,
-                source_font_name,
-                prose_font_name,
+                installed_fonts,
                 sliders,
                 terminal,
-                source_other,
                 open_tabs_custom: appearance.max_open_tabs != 0
                     && !super::appearance_pane::TAB_LIMIT_PRESETS
                         .contains(&appearance.max_open_tabs),
-                prose_other,
                 custom_accent_open: false,
                 custom_accent,
                 themes: super::theme_files::load(),
@@ -412,30 +369,6 @@ impl SettingsDialog {
 
     fn sync_sliders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let appearance = super::get(cx).appearance.clone();
-        // A face set elsewhere (Undo, the file) shows as typed when unlisted;
-        // not while its name is being typed, nor an empty one.
-        for (other, name, face, faces) in [
-            (
-                &mut self.fields.source_other,
-                &self.fields.source_font_name,
-                &appearance.source_font,
-                super::appearance_pane::SOURCE_FACES,
-            ),
-            (
-                &mut self.fields.prose_other,
-                &self.fields.prose_font_name,
-                &appearance.prose_font,
-                super::appearance_pane::PROSE_FACES,
-            ),
-        ] {
-            if face.is_empty() || name.read(cx).focus_handle(cx).is_focused(window) {
-                continue;
-            }
-            *other = !faces.iter().any(|(family, _)| family == face);
-            if *other && name.read(cx).value().trim() != face {
-                name.update(cx, |input, cx| input.set_value(face.clone(), window, cx));
-            }
-        }
         self.fields.sliders.sync(&appearance, window, cx);
         let terminal = super::get(cx).terminal.clone();
         self.fields.terminal.sync(&terminal, window, cx);
