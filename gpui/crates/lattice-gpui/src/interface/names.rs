@@ -110,7 +110,8 @@ fn shown_value(value: &Value) -> String {
 /// What a take-back left as it is, in a sentence; none when it left nothing.
 pub fn kept_sentence(kept: &[Kept]) -> Option<String> {
     let names = |later: bool| {
-        kept.iter()
+        let names = kept
+            .iter()
             .filter(|kept| kept.later.is_some() == later)
             .map(|kept| setting_name(&kept.id))
             .collect::<Vec<_>>();

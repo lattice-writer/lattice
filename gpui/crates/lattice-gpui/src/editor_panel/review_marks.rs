@@ -592,7 +592,7 @@ impl EditorPanel {
 
 /// Who made a change, every name it has.
 pub(super) fn names(authors: &[Author]) -> SharedString {
-    authors
+    let names = authors
         .iter()
         .map(|author| match author {
             Author::You => tc!("the writer, as the author of a tracked change", "You").to_string(),
