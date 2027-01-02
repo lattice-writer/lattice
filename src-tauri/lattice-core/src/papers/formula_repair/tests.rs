@@ -229,11 +229,19 @@ fn only_the_same_projects_saves_wait() {
     let saves = crate::project::saves_lock(&held.root);
     let saving = saves.lock().unwrap();
     let waiting = save(held.root.clone());
-    for free in save(other.root.clone()) {
-        assert_eq!(free.join().unwrap(), Ok(()));
+    let free = save(other.root.clone());
+    // Bounded, so a lock shared between projects fails here rather than hangs.
+    for _ in 0..500 {
+        if free.iter().all(|save| save.is_finished()) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
-    std::thread::sleep(Duration::from_millis(200));
+    assert!(free.iter().all(|save| save.is_finished()));
     assert!(waiting.iter().all(|save| !save.is_finished()));
+    for save in free {
+        assert_eq!(save.join().unwrap(), Ok(()));
+    }
     drop(saving);
     for save in waiting {
         assert_eq!(save.join().unwrap(), Ok(()));
