@@ -204,6 +204,7 @@ To use another command for one citation, press Tab in the search (Shift+Tab goes
 <h2 id="the-papers-library">The Papers library<a class="anchor" href="#the-papers-library" aria-hidden="true">#</a></h2>
 <p>The <strong>Papers</strong> panel (<code>⌘⌥2</code>) holds the papers this project cites, with how many times each is cited. Open one to read it beside your draft, or drag it into the editor to cite it. <strong>Filter papers</strong> narrows the list, and <strong>Sort and group</strong> chooses its order and grouping.</p>
 <p>To add papers, click <strong>+</strong> in the <strong>Search or add papers</strong> box (or the Add papers button in the panel&#39;s toolbar), or just paste into that box. Paste anything you have: DOIs, arXiv IDs, links, titles or whole BibTeX entries, one per line. Then choose <strong>Add papers</strong> (it reads <strong>Add 3 papers</strong> once Lattice has found them). Lattice looks each one up and writes it into your <code>.bib</code> file.</p>
+<p>In the Mac app, Add papers compares what a link or PDF says with your entry, including papers you already have. A row names a missing title, author or year and offers <strong>Edit entry</strong>. A value that differs is shown beside yours, with yours picked; nothing is written until you press <strong>Update</strong>, which changes only the fields you picked.</p>
 <p><img src="images/en-add-papers.webp" alt="Add papers, with a paste box and Enter manually, Linked library and Zotero options"></p>
 <p>Other ways in, from the same sheet:</p>
 <ul>
@@ -355,6 +356,7 @@ When they differ, even only in how an author&#39;s name is written (a proceeding
 <li><strong>Verified</strong> — entries that match their published record.</li>
 </ul>
 <p><strong>Apply</strong> writes one fix into your <code>.bib</code>; <strong>Apply all</strong> takes every safe fix that only fills in missing metadata or upgrades a preprint, while leaving disputed values to you. The report is saved with the project so you can pick up where you left off.</p>
+<p>Check references also lists titles your PDF cannot print properly, such as a formula written as code or a Greek letter typed as plain text. <strong>Fix title</strong> rewrites only that title and keeps the citation key, and you can undo it while the report is open.</p>
 <div class="callout callout-tip" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2a4.3 4.3 0 0 0-2.6 7.7c.5.4.8 1 .9 1.6h3.4c.1-.6.4-1.2.9-1.6A4.3 4.3 0 0 0 8 2Zm-1.5 11.3h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tip</span></div><div class="callout-body"><p>The Agent can also run <code>upgrade_bibliography</code> and <code>cite</code> through the same verified <code>bibcite</code> pipeline, so asking the Agent to &quot;cite Attention Is All You Need&quot; or &quot;upgrade my arXiv preprints&quot; produces real, checked BibTeX entries.</p>
 </div></div>
 <h2 id="zotero">Zotero<a class="anchor" href="#zotero" aria-hidden="true">#</a></h2>
