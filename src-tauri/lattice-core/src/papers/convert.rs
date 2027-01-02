@@ -80,15 +80,10 @@ pub(super) fn convert_paper(
             converter: commands::ARXIV_SOURCE2MD.requirement,
             source: "arxiv-source",
         }),
-        Err(source_error) if !cancel.load(Ordering::Acquire) => pdf_fallback(
-            requested,
-            base,
-            output_dir,
-            &format!(
-                "{html_error}\n{}",
-                format!("The arXiv source fallback also failed: {source_error}")
-            ),
-        ),
+        Err(source_error) if !cancel.load(Ordering::Acquire) => {
+            let failed = format!("The arXiv source fallback also failed: {source_error}");
+            pdf_fallback(requested, base, output_dir, &format!("{html_error}\n{failed}"))
+        }
         Err(error) => Err(error),
     }
 }
