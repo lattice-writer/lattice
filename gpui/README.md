@@ -72,7 +72,7 @@ Everything outside `gpui/`, the Tauri app and the backend crate the two apps sha
 
 ```sh
 cd gpui
-script/fetch-pdfium                      # PDFium chromium/8125, SHA-256 checked, into vendor/
+script/fetch-pdfium                      # PDFium chromium/8179, SHA-256 checked, into vendor/
 cargo run --release -- path/to/project   # opens main.tex (or the .tex with \documentclass)
 ```
 
