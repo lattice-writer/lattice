@@ -13,7 +13,7 @@ use gpui::{
 };
 use gpui_kit::component::input::Input;
 use lattice_core::models::LiteratureHit;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Button, CheckState, Checkbox, Drawer, EmptyState, LayerPlacement, ModalLayer},
@@ -88,7 +88,7 @@ fn source_name(hit: &LiteratureHit) -> &'static str {
 /// paper they are instead.
 fn byline(hit: &LiteratureHit) -> Vec<String> {
     let authors = if !hit.authors.is_empty() {
-        let mut names = hit.authors[..hit.authors.len().min(2)].join(", ");
+        let mut names = join_list(&hit.authors[..hit.authors.len().min(2)]);
         if hit.authors.len() > 2 {
             names.push_str(t!(" et al."));
         }
@@ -412,7 +412,7 @@ impl Literature {
                     .flex_col()
                     .gap(px(4.))
                     .when(!hit.authors.is_empty(), |facts| {
-                        facts.child(fact(t!("Authors"), hit.authors.join(", "), cx))
+                        facts.child(fact(t!("Authors"), join_list(&hit.authors), cx))
                     })
                     .child(fact(t!("Source"), source, cx))
                     .map(|facts| match (&hit.arxiv_id, &hit.doi) {
@@ -619,7 +619,7 @@ impl Render for Literature {
                     .text_role(TextRole::Caption, cx)
                     .text_color(palette.text_secondary)
                     .child(div().min_w_0().truncate().child(count))
-                    .child(div().child(sources.join(", ")))
+                    .child(div().child(join_list(&sources)))
                     .into_any_element(),
             );
             let hover = FluidHover::new("literature-hover", window, cx)

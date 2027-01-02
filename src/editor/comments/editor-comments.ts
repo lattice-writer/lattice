@@ -3,7 +3,7 @@ import { RangeSet, StateEffect, StateField, type Extension, type StateEffectType
 import {
   activateHover, closeHoverTooltip, Decoration, EditorView, gutter, GutterMarker, hoverTooltip, type DecorationSet,
 } from "@codemirror/view";
-import { i18n } from "../../i18n";
+import { i18n, joinList } from "../../i18n";
 import { element } from "../dom-utils";
 import { keptSelections } from "../selection-layer";
 import { overlayFrom } from "../source-overlays";
@@ -143,8 +143,8 @@ export function formatCommentTimestamp(iso: string, now = Date.now(), locale = "
 }
 
 /** A gutter pin's label, naming the annotations on its line. */
-function defaultPinLabel(numbers: number[]): string {
-  const list = numbers.join(", ");
+export function defaultPinLabel(numbers: number[]): string {
+  const list = joinList(numbers.map(String));
   return numbers.length === 1 ? i18n._(msg`Annotation ${list}`) : i18n._(msg`Annotations ${list}`);
 }
 

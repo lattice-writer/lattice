@@ -352,7 +352,7 @@ impl Audit {
                         details.child(this.caption(
                             t!(
                                 "The conference's own citation export and Crossref disagree on: {0}. The conference export is kept.",
-                                disagreements.join(", ")
+                                join_list(&disagreements)
                             ),
                             ink,
                             cx,

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use gpui::Context;
 use lattice_core::papers as core_papers;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use crate::notices::NoticeAction;
 use crate::papers::add_sheet::facts::{Page, its_differs_words};
@@ -120,7 +120,7 @@ pub(crate) fn text_gap_sentence(gap: &core_papers::TextGap) -> String {
     } else {
         t!(
             "Its full text is incomplete: pages {pages} of {count} could not be fully read.",
-            pages = gap.page_ranges(),
+            pages = join_list(&gap.page_ranges().split(", ").collect::<Vec<_>>()),
             count = gap.page_count
         )
     }

@@ -2,7 +2,7 @@
 //! language: a place by its id, a change by what it set, who made it and
 //! how long ago.
 
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_settings::{
     catalog::{self, Kept, SettingDelta},
     interface::{Actor, Delta, Entry, Setting, hex},
@@ -110,11 +110,12 @@ fn shown_value(value: &Value) -> String {
 /// What a take-back left as it is, in a sentence; none when it left nothing.
 pub fn kept_sentence(kept: &[Kept]) -> Option<String> {
     let names = |later: bool| {
-        kept.iter()
+        let names = kept
+            .iter()
             .filter(|kept| kept.later.is_some() == later)
             .map(|kept| setting_name(&kept.id))
-            .collect::<Vec<_>>()
-            .join(", ")
+            .collect::<Vec<_>>();
+        join_list(&names)
     };
     let mut sentences = Vec::new();
     let (writers, later) = (names(false), names(true));

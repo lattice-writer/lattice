@@ -2613,7 +2613,6 @@ msgstr "批注"
 msgid "Annotation {0}"
 msgstr "批注 {0}"
 
-#: src/canvas/document-canvas.tsx
 #: src/editor/comments/editor-comments.ts
 msgid "Annotation {list}"
 msgstr "批注 {list}"
@@ -2638,7 +2637,6 @@ msgstr "已删除批注"
 msgid "Annotations"
 msgstr "批注"
 
-#: src/canvas/document-canvas.tsx
 #: src/editor/comments/editor-comments.ts
 msgid "Annotations {list}"
 msgstr "批注 {list}"
@@ -18181,7 +18179,7 @@ msgstr "编译结果不是有效的 PDF"
 msgid "The computer slept, so the connection is joined again."
 msgstr "电脑刚从睡眠中唤醒，正在重新连接"
 
-#. placeholder {0}: result.disagreements.map(fieldText).join(", ")
+#. placeholder {0}: joinList(result.disagreements.map(fieldText))
 #: src/papers/bibliography-audit.tsx
 msgid "The conference's own citation export and Crossref disagree on: {0}. The conference export is kept."
 msgstr "会议官方导出的引用与 Crossref 在这些字段上不一致：{0}。已保留会议官方的版本。"

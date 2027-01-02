@@ -17,6 +17,7 @@ import type { SettingsTab } from "../app-types";
 import { toMessage } from "../app-utils";
 import { describeProbe, type ProbeReport, PROBE_CHECKS } from "./model-endpoint-probe";
 import "./model-endpoint-settings.css";
+import { joinList } from "../i18n";
 
 /** Pi's API names (`src-tauri/lattice-core/src/model_endpoint.rs`). */
 type Protocol = "openai-completions" | "anthropic-messages" | "openai-responses" | "google-generative-ai";
@@ -262,7 +263,7 @@ export function ModelEndpointSettings(props: { openTab: (tab: SettingsTab) => vo
           </SettingsRow>
           <SwitchField
             label={t`More protocols`}
-            description={Object.values(ADVANCED_NAMES).join(", ")}
+            description={joinList(Object.values(ADVANCED_NAMES))}
             checked={state.advanced}
             disabled={ADVANCED.includes(draft.protocol)}
             onChange={(on) => dispatch({ type: "advanced", on })}

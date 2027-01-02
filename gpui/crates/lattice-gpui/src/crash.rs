@@ -33,7 +33,7 @@ use std::{
 };
 
 use gpui::{App, ClipboardItem, EntityId};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::components::ToastLevel;
 use serde::{Deserialize, Serialize};
 
@@ -315,7 +315,7 @@ pub fn saved_summary(note: &CrashNote) -> String {
         (_, failed) => t!(
             "{count} documents could not be saved before Lattice quit: {paths}",
             count = failed,
-            paths = note.failed.join(", ")
+            paths = join_list(&note.failed)
         ),
     }
 }

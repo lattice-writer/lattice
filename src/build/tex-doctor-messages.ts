@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 import { pdfFontsText } from "./build-log-messages";
 
 /** A TeX doctor check as `run_doctor` reports it (`DoctorCheck` in models.rs). */
@@ -96,7 +96,7 @@ function codedDetail(check: CodedDoctorCheck): string | null {
     case "kpsewhich-missing":
       return kpsewhichMissingText(check.name);
     case "files-missing":
-      return missingFilesText(check.name, params.files ?? "");
+      return missingFilesText(check.name, joinList((params.files ?? "").split(", ")));
     case "pdf-fonts-not-times":
       return pdfFontsText(params);
     case "pdf-unreadable": {

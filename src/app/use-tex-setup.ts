@@ -18,6 +18,7 @@ import { useRefState, whenIdle } from "./effect-helpers";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { isGetStartedShown } from "../onboarding/get-started-progress";
 import { useTexPackageUpdates } from "./use-tex-package-updates";
+import { joinList } from "../i18n";
 
 /**
  * The TeX toolchain check ("doctor"), the setup wizard, and on-demand installs
@@ -156,7 +157,7 @@ export function useTexSetup(rebuild: () => void) {
         if (outcome?.kind === "choosePackage") {
           update({ installing: false, packages: outcome.packages });
           // Log-only: the install sheet asks the question, no toast needed.
-          trace.note(t`Several packages provide this file`, outcome.packages.join(", "));
+          trace.note(t`Several packages provide this file`, joinList(outcome.packages));
           trace.finish("cancelled");
           return;
         }

@@ -9,6 +9,7 @@ import { Button } from "../components/ui/button";
 import { InlineEdits, type InlineEdit } from "../components/ui/inline-edits";
 import { InlineMessage } from "../components/ui/inline-message";
 import { SegmentedControl } from "../components/ui/segmented-control";
+import { joinList } from "../i18n";
 
 export type ProofreadCardState =
   | { status: "loading" }
@@ -235,7 +236,7 @@ function HeldNotice(props: { count: number; kinds: ProtectedKind[] }) {
     verbatim: t`verbatim code`,
     paragraph: t`paragraph breaks`,
   };
-  const changed = props.kinds.map((kind) => names[kind]).join(", ");
+  const changed = joinList(props.kinds.map((kind) => names[kind]));
   const { count } = props;
   return (
     <InlineMessage level="warning" className="proofread-card-held">

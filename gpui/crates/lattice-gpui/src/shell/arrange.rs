@@ -6,6 +6,7 @@
 //! (`close-document-tab.ts`, `keepDocumentSlot`).
 
 use gpui::{App, Context, Entity, Focusable as _, Window};
+use lattice_i18n::join_list;
 use trellis::model::{Edge, LayoutDocument, Placement, close_view};
 use trellis::runtime::engine::{OpenOptions, ViewPlacement};
 use trellis::{TrellisWorkspace, WorkspaceEvent};
@@ -488,7 +489,7 @@ impl Shell {
                     .iter()
                     .map(|view| engine.title_of(view))
                     .collect();
-                (entry.panel.id.clone(), titles.join(", "))
+                (entry.panel.id.clone(), join_list(&titles))
             })
             .collect()
     }

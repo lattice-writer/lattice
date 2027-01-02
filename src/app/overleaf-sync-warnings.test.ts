@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OverleafSyncResult } from "../app-types";
+import { activateAppLocale } from "../i18n";
 import { overleafSyncWarnings } from "./overleaf-sync-warnings";
 
 const result = (patch: Partial<OverleafSyncResult>): OverleafSyncResult => ({
@@ -51,6 +52,16 @@ describe("overleafSyncWarnings", () => {
     expect(overleafSyncWarnings(result({ keptFolders }), vi.fn())).toEqual([{
       message: "Overleaf no longer has the folder A. It stays here because it still holds files that never sync: A/main (local conflict 20260701-1200).pdf. Delete them here if you no longer need them.",
     }]);
+  });
+
+  it("lists file names with Chinese's enumeration comma", async () => {
+    await activateAppLocale("zh-CN");
+    try {
+      const files = ["a.tex", "b.tex"];
+      const warnings = overleafSyncWarnings(result({ skippedLarge: files, refusedIncoming: files, uploadedOverEdits: files }), vi.fn());
+      expect(warnings).toHaveLength(3);
+      for (const warning of warnings) expect(warning.message).toContain("a.tex、b.tex");
+    } finally { await activateAppLocale("en"); }
   });
 
   it("says nothing for a sync whose uploads met no one else's edit", () => {

@@ -7,7 +7,7 @@
 //! row; it scrolls on its own, so the list keeps its place. Sections part
 //! on hairlines, each heading a caption with its count beside it.
 
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use gpui::{
     AnyElement, AppContext as _, Context, ElementId, Hsla, InteractiveElement as _, IntoElement,
@@ -103,11 +103,11 @@ impl PapersPanel {
         let authors = if names.len() > 8 {
             t!(
                 "{names} and {count} more",
-                names = names[..6].join(", "),
+                names = join_list(&names[..6]),
                 count = names.len() - 6
             )
         } else {
-            names.join(", ")
+            join_list(&names)
         };
         let state = model::reading_state(paper);
         let cite_key = paper.citation_key.clone();

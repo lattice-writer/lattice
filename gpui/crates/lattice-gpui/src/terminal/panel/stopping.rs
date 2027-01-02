@@ -4,7 +4,7 @@
 //! shell) leaving the project asks first, naming what runs.
 
 use gpui::{App, Context, Entity, Window};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use super::TerminalPanel;
 
@@ -86,7 +86,7 @@ fn ask_stopping(
     } else {
         t!(
             "{name} is still running. Closing stops it.",
-            name = names.join(", ")
+            name = join_list(&names)
         )
     };
     crate::confirm::ask(

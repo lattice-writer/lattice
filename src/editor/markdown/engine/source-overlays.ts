@@ -27,6 +27,7 @@ import type { SourceMap } from "./source-map";
 import { drawnBlock } from "./block-notes";
 import { localId, placeLocalChanges, textHash, type LocalReview } from "./local-changes";
 import { t as tGlobal } from "@lingui/core/macro";
+import { joinList } from "../../../i18n";
 
 export type OverlayInputs = {
   cursors: readonly PresenceCursor[];
@@ -255,7 +256,7 @@ export function buildLocalOverlays(doc: PmNode, map: SourceMap | null, review: L
   }
   for (const block of blocks) {
     const id = localId(review.version, block.indices);
-    const author = [...new Set(block.indices.map((index) => review.changes[index]!.author))].join(", ");
+    const author = joinList([...new Set(block.indices.map((index) => review.changes[index]!.author))]);
     for (const [from, to] of block.nodes) {
       decorations.push(Decoration.node(from, to, { class: `lx-md-change-block is-${block.kind}` }));
     }

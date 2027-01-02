@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, ElementId, IntoElement, ParentElement as _, Pixels, SharedString,
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_settings::SettingsTab;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
@@ -179,7 +179,7 @@ impl ModelEndpointPane {
                     .control(protocol_select)
                     .render(width, cx),
                 Row::new("model-endpoint-advanced", t!("More protocols"))
-                    .description(ADVANCED_NAMES.map(|(_, name)| name).join(", "), cx)
+                    .description(join_list(&ADVANCED_NAMES.map(|(_, name)| name)), cx)
                     .control(more)
                     .wrap(Wrap::Never)
                     .render(width, cx),

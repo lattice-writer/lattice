@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use lattice_core::{git::GitLogEntry, project::HistoryItem};
-use lattice_i18n::{format_count, locale, t, tc};
+use lattice_i18n::{format_count, join_list, locale, t, tc};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Field, Segmented},
@@ -628,7 +628,7 @@ impl HistoryPanel {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
-                        .child(files.join(", ")),
+                        .child(join_list(&files)),
                 )
             })
             .into_any_element();

@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import type { CitationInfo, ReferenceInfo } from "../editor/latex/latex-text";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
 import { notifyError, notifyWarning } from "../telemetry/app-notify";
 
@@ -96,8 +96,8 @@ export function announceProjectIndex(notice: ProjectIndexNotice | null, retry: (
   }
   const notUtf8 = notice.files.filter((file) => file.reason === "notUtf8").map((file) => file.path);
   const unreadable = notice.files.flatMap((file) => (file.reason === "unreadable" ? [`${file.path} (${file.message})`] : []));
-  const encoded = notUtf8.join(", ");
-  const failed = unreadable.join(", ");
+  const encoded = joinList(notUtf8);
+  const failed = joinList(unreadable);
   const detail = [
     encoded ? i18n._(msg`Not UTF-8 text; convert to UTF-8 to include: ${encoded}`) : "",
     failed ? i18n._(msg`Could not be read: ${failed}`) : "",

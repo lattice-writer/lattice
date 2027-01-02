@@ -55,6 +55,7 @@ import { useHibernation } from "./use-hibernation";
 import { observeTabStripFades } from "./trellis-tab-fades";
 import { runningFiles } from "../terminal/run-state";
 import "./trellis.css";
+import { joinList } from "../i18n";
 
 // Before any workspace exists: Trellis writes some labels once, at creation.
 installTrellisLabels();
@@ -320,7 +321,7 @@ const TrellisWorkspace = memo(function TrellisWorkspace({ controller, projectRoo
       // writer's own layout (or their toggles), not with a chip each.
       const hidden = snapshot.hidden
         .filter((entry) => (!presetRef.current && !focusRef.current) || entry.views.some((item) => item.type === "file"))
-        .map((entry) => ({ panelId: entry.panelId, title: entry.views.map((item) => item.title).join(", ") }));
+        .map((entry) => ({ panelId: entry.panelId, title: joinList(entry.views.map((item) => item.title)) }));
       const previous = controller.ui.get().hidden;
       // Every layout change reports the hidden list; keep the old array when
       // nothing in it changed, so its subscribers (the titlebar) do not

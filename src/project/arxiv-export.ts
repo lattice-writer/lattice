@@ -10,7 +10,7 @@
  */
 import { msg } from "@lingui/core/macro";
 import { formatSize } from "../app-utils";
-import { i18n, joinPhrases } from "../i18n";
+import { i18n, joinPhrases, joinList } from "../i18n";
 
 export type ArxivOptions = { stripComments: boolean; mergeInputs: boolean };
 
@@ -84,13 +84,13 @@ export function summaryLine(pack: ArxivPackage) {
   const count = pack.files.length;
   const files = count === 1 ? i18n._(msg`1 file`) : i18n._(msg`${count} files`);
   const names = topLevelNames(pack.files.map((file) => file.path));
-  const shown = names.slice(0, LISTED_NAMES).join(", ") + (names.length > LISTED_NAMES ? ", …" : "");
+  const shown = joinList([...names.slice(0, LISTED_NAMES), ...(names.length > LISTED_NAMES ? ["…"] : [])]);
   return joinPhrases([files, formatSize(pack.totalBytes), shown]);
 }
 
 export function leftOutLine(leftOut: readonly string[]) {
   const hidden = leftOut.length - LISTED_NAMES;
-  const names = leftOut.slice(0, LISTED_NAMES).join(", ");
+  const names = joinList(leftOut.slice(0, LISTED_NAMES));
   return hidden > 0
     ? i18n._(msg`Left out: ${names} and ${hidden} more`)
     : i18n._(msg`Left out: ${names}`);

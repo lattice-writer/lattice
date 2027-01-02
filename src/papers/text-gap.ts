@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { joinList } from "../i18n";
 
 /** The pages of an added PDF the library has no full text of (lattice-core's `TextGap`). */
 export type TextGap = { pages: number[]; pageCount: number; noText: boolean };
@@ -11,7 +12,7 @@ function pageRanges(pages: number[]) {
     if (last && last[1] + 1 === page) last[1] = page;
     else ranges.push([page, page]);
   }
-  return ranges.map(([start, end]) => (start === end ? `${start}` : `${start}–${end}`)).join(", ");
+  return joinList(ranges.map(([start, end]) => (start === end ? `${start}` : `${start}–${end}`)));
 }
 
 /** Its parameters name the catalog's placeholders, which the native app shares. */

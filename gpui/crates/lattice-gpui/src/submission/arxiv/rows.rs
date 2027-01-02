@@ -6,7 +6,7 @@
 //! warning never blocks the export; a failure does.
 
 use lattice_core::latex::{ArxivPackage, Bibliography, CommentLine, CompileOutcome};
-use lattice_i18n::{join_phrases, t};
+use lattice_i18n::{join_list, join_phrases, t};
 
 use crate::submission::format_size;
 
@@ -122,25 +122,16 @@ pub fn summary_line(pack: &ArxivPackage) -> String {
             .map(|file| file.path.as_str())
             .collect::<Vec<_>>(),
     );
-    let mut shown = names
-        .iter()
-        .take(LISTED_NAMES)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
+    let mut shown = names.iter().take(LISTED_NAMES).cloned().collect::<Vec<_>>();
     if names.len() > LISTED_NAMES {
-        shown.push_str(", …");
+        shown.push("…".into());
     }
+    let shown = join_list(&shown);
     join_phrases(&[files, format_size(pack.total_bytes), shown])
 }
 
 pub fn left_out_line(left_out: &[String]) -> String {
-    let names = left_out
-        .iter()
-        .take(LISTED_NAMES)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
+    let names = join_list(&left_out[..left_out.len().min(LISTED_NAMES)]);
     let hidden = left_out.len().saturating_sub(LISTED_NAMES);
     if hidden > 0 {
         t!(
