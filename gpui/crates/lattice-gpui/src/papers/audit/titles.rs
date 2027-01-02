@@ -3,7 +3,8 @@
 //! and then Undo, which writes the old one back.
 
 use gpui::{
-    AnyElement, AppContext as _, Context, IntoElement, ParentElement as _, Styled as _, div, px,
+    AnyElement, AppContext as _, Context, IntoElement, ParentElement as _, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
 use lattice_core::citation_audit::{TitleFault, TitleRepair, content_fingerprint};
 use lattice_editor::write::disk;
@@ -150,8 +151,9 @@ impl Audit {
                             .child(text.to_string()),
                     )
             };
+            let manual = row.repair.fault == TitleFault::Manual;
             let fault = match row.repair.fault {
-                TitleFault::Error => {
+                TitleFault::Error | TitleFault::Manual => {
                     t!("pdfLaTeX stops with an error on this title.")
                 }
                 TitleFault::Code => {
@@ -195,13 +197,21 @@ impl Audit {
                             .child(format!("{}, {}", row.repair.path, row.repair.key)),
                     )
                     .child(fault.to_string())
+                    .when(manual, |row| {
+                        row.child(
+                            t!("It may be a formula or plain text, so edit it by hand.")
+                                .to_string(),
+                        )
+                    })
                     .child(value(t!("Before").to_string(), &row.repair.before))
-                    .child(value(t!("After").to_string(), &row.repair.after))
-                    .child(actions.child(if row.fixed {
-                        button.ghost()
-                    } else {
-                        button.tinted()
-                    })),
+                    .when(!manual, |item| {
+                        item.child(value(t!("After").to_string(), &row.repair.after))
+                            .child(actions.child(if row.fixed {
+                                button.ghost()
+                            } else {
+                                button.tinted()
+                            }))
+                    }),
             );
         }
         Some(list.into_any_element())

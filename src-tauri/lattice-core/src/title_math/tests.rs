@@ -309,3 +309,28 @@ fn a_math_alphabet_letter_is_written_for_pdflatex_and_reads_back() {
     assert_eq!(comparable_title(&bib_title("𝜋0.5 $𝐀$")), comparable_title("π0.5 $A$"));
     assert_eq!(key_title(&bib_title("𝜋0.5: Flow")), "𝜋0.5: Flow");
 }
+
+/// Seen in 0.43.0: Fix title left a bare `x_i` in the title it wrote.
+#[test]
+fn a_repair_leaves_no_bare_character_pdflatex_stops_at() {
+    for (title, written) in [
+        (r"$π$ for x_i", r"{$\pi$} for x\_i"),
+        ("x^2 R&D C# 50% of $1M", r"x\textasciicircum{}2 R\&D C\# 50\% of \$1M"),
+        (r"snake_case \& \url{a_b} \(y_1\)", r"snake\_case \& \url{a_b} \(y_1\)"),
+    ] {
+        assert_eq!(
+            repaired_title(title),
+            Some((TitleFault::Error, written.to_string())),
+            "{title}"
+        );
+        assert_eq!(repaired_title(written), None, "{written}");
+        assert_eq!(portable_title(written), written);
+    }
+    // What may be a formula without its dollars is listed and not guessed at.
+    for title in ["x_{ij} nets", r"\alpha_i bounds", "$x_i and π", r"The \mathcal{X} space"] {
+        assert_eq!(repaired_title(title), Some((TitleFault::Manual, title.to_string())), "{title}");
+    }
+    // The title a list reads is still the one written before the repair.
+    let entry = format!("@misc{{k, title={{{}}}}}", portable_title("x^2 of x_i & C#"));
+    assert_eq!(parse_bibliography(&entry).remove(0).title, "x^2 of x_i & C#");
+}
