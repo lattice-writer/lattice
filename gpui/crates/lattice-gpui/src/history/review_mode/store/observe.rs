@@ -74,6 +74,15 @@ pub fn same_content(path: &str, base: &str, text: &str) -> bool {
                 element.remove(counter);
             }
         }
+        // A save writes an empty one where an older file had none.
+        if let Some(app) = value.get_mut("appState").and_then(Value::as_object_mut)
+            && app
+                .get("lockedMultiSelections")
+                .and_then(Value::as_object)
+                .is_some_and(serde_json::Map::is_empty)
+        {
+            app.remove("lockedMultiSelections");
+        }
         Some(value)
     };
     drawing(base).is_some_and(|base| Some(base) == drawing(text))

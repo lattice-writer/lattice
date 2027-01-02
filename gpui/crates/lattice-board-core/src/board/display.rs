@@ -22,13 +22,8 @@
 //! upstream's `applyDarkModeFilter`), and `Paint::CanvasBackground` stands
 //! for the canvas color the `*_outline` arrowheads are filled with.
 //!
-//! Embeds (`iframe_like_items`): pages aren't loaded, so one upstream would
-//! load (an iframe, or an embed with an allowed link: `embeddable::
-//! shows_card`) is a card in neutral paints (`Paint::Neutral`, the
-//! backend's theme colors: a muted face with a border, an icon, the site's
-//! name and the address); an embed upstream wouldn't load keeps its
-//! placeholder, the grey box with the link (`createPlaceholderEmbeddableLabel`),
-//! exported or not. Left out: link icons
+//! Embeds: pages aren't loaded, and each is drawn as its plain box; the
+//! ported embed card (`iframe_like_items`) is not drawn here. Left out: link icons
 //! (the board view draws them over the scene; exports have none, as
 //! upstream's), selection rendering (overlay). The sticky note edge is a 0.5px stroke
 //! inside the paper's outline rather than a 1px one clipped to it. Upstream
@@ -634,6 +629,7 @@ fn sticky_items(e: &Element) -> Vec<DisplayItem> {
 }
 
 /// An iframe-like: the card, or upstream's placeholder (see the module notes).
+#[allow(dead_code)]
 fn iframe_like_items(e: &Element, m: &dyn Measure) -> Vec<DisplayItem> {
     use super::embeddable::{placeholder_label, shows_card};
     if !shows_card(e) {
@@ -875,8 +871,9 @@ pub fn element_display(
         | ElementType::Ellipse
         | ElementType::Line
         | ElementType::Arrow
-        | ElementType::FreeDraw => rough_items(e),
-        ElementType::Iframe | ElementType::Embeddable => iframe_like_items(e, m),
+        | ElementType::FreeDraw
+        | ElementType::Iframe
+        | ElementType::Embeddable => rough_items(e),
         ElementType::Text => text_items(e),
         ElementType::Image => image_items(e),
         ElementType::Frame | ElementType::MagicFrame => frame_items(e, m, o),

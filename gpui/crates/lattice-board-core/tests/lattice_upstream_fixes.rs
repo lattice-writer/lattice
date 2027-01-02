@@ -102,7 +102,11 @@ fn fix_a_png_with_another_text_chunk_first_is_read() {
 fn fix_a_locked_selection_survives_a_save() {
     let file = r##"{"type":"excalidraw","elements":[{"id":"r","type":"rectangle","width":40,"height":20,"locked":true,"groupIds":["g"]}],"appState":{"lockedMultiSelections":{"g":true},"gridSize":20,"viewBackgroundColor":"#ffffff"}}"##;
     let saved = Board::from_file(file).unwrap().file_json();
-    assert!(saved.contains("lockedMultiSelections"), "{saved}");
+    let saved: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(
+        saved["appState"]["lockedMultiSelections"],
+        serde_json::json!({"g": true})
+    );
 }
 
 #[test]

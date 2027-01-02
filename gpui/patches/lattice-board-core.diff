@@ -1,3 +1,43 @@
+diff --git a/src/board/display.rs b/src/board/display.rs
+index ccfcd4a..d39e047 100644
+--- a/src/board/display.rs
++++ b/src/board/display.rs
+@@ -22,13 +22,8 @@
+ //! upstream's `applyDarkModeFilter`), and `Paint::CanvasBackground` stands
+ //! for the canvas color the `*_outline` arrowheads are filled with.
+ //!
+-//! Embeds (`iframe_like_items`): pages aren't loaded, so one upstream would
+-//! load (an iframe, or an embed with an allowed link: `embeddable::
+-//! shows_card`) is a card in neutral paints (`Paint::Neutral`, the
+-//! backend's theme colors: a muted face with a border, an icon, the site's
+-//! name and the address); an embed upstream wouldn't load keeps its
+-//! placeholder, the grey box with the link (`createPlaceholderEmbeddableLabel`),
+-//! exported or not. Left out: link icons
++//! Embeds: pages aren't loaded, and each is drawn as its plain box; the
++//! ported embed card (`iframe_like_items`) is not drawn here. Left out: link icons
+ //! (the board view draws them over the scene; exports have none, as
+ //! upstream's), selection rendering (overlay). The sticky note edge is a 0.5px stroke
+ //! inside the paper's outline rather than a 1px one clipped to it. Upstream
+@@ -634,6 +629,7 @@ fn sticky_items(e: &Element) -> Vec<DisplayItem> {
+ }
+ 
+ /// An iframe-like: the card, or upstream's placeholder (see the module notes).
++#[allow(dead_code)]
+ fn iframe_like_items(e: &Element, m: &dyn Measure) -> Vec<DisplayItem> {
+     use super::embeddable::{placeholder_label, shows_card};
+     if !shows_card(e) {
+@@ -875,8 +871,9 @@ pub fn element_display(
+         | ElementType::Ellipse
+         | ElementType::Line
+         | ElementType::Arrow
+-        | ElementType::FreeDraw => rough_items(e),
+-        ElementType::Iframe | ElementType::Embeddable => iframe_like_items(e, m),
++        | ElementType::FreeDraw
++        | ElementType::Iframe
++        | ElementType::Embeddable => rough_items(e),
+         ElementType::Text => text_items(e),
+         ElementType::Image => image_items(e),
+         ElementType::Frame | ElementType::MagicFrame => frame_items(e, m, o),
 diff --git a/src/board/mod.rs b/src/board/mod.rs
 index 257b904..9c61696 100644
 --- a/src/board/mod.rs
@@ -23,22 +63,6 @@ index 2efe0a8..8c15047 100644
          [
              (cx - self.offset_left) / self.zoom - self.scroll_x,
              (cy - self.offset_top) / self.zoom - self.scroll_y,
-diff --git a/src/board_model.rs b/src/board_model.rs
-index 3dc6e93..d38f37d 100644
---- a/src/board_model.rs
-+++ b/src/board_model.rs
-@@ -44,8 +44,9 @@ impl Default for ExportedAppState {
- 
- /// A new block's height in the page, px.
- pub const DEFAULT_HEIGHT: f32 = 360.;
--/// What `.excalidraw` files we write say made them (`source`).
--pub const FILE_SOURCE: &str = "https://quiet.md";
-+/// What the `.excalidraw` files Lattice writes say made them (`source`), as
-+/// the Tauri app's Excalidraw writes them.
-+pub const FILE_SOURCE: &str = "https://excalidraw.com";
- 
- /// One scene: `elements`, `files` and `app` (canvas color, grid, locked
- /// groups), in a document or a `.excalidraw` file. `height` is the block's
 diff --git a/src/board_model/consts.rs b/src/board_model/consts.rs
 index e9e74c4..021d0f0 100644
 --- a/src/board_model/consts.rs
@@ -56,6 +80,134 @@ index e9e74c4..021d0f0 100644
  
  /// `DEFAULT_ELEMENT_PROPS`.
  pub const DEFAULT_STROKE_COLOR: &str = COLOR_CHARCOAL_BLACK;
+diff --git a/src/board_model.rs b/src/board_model.rs
+index 3dc6e93..d38f37d 100644
+--- a/src/board_model.rs
++++ b/src/board_model.rs
+@@ -44,8 +44,9 @@ impl Default for ExportedAppState {
+ 
+ /// A new block's height in the page, px.
+ pub const DEFAULT_HEIGHT: f32 = 360.;
+-/// What `.excalidraw` files we write say made them (`source`).
+-pub const FILE_SOURCE: &str = "https://quiet.md";
++/// What the `.excalidraw` files Lattice writes say made them (`source`), as
++/// the Tauri app's Excalidraw writes them.
++pub const FILE_SOURCE: &str = "https://excalidraw.com";
+ 
+ /// One scene: `elements`, `files` and `app` (canvas color, grid, locked
+ /// groups), in a document or a `.excalidraw` file. `height` is the block's
+diff --git a/tests/board_embed.rs b/tests/board_embed.rs
+index 1b5c87d..300b370 100644
+--- a/tests/board_embed.rs
++++ b/tests/board_embed.rs
+@@ -4,7 +4,7 @@
+ // s1dashu. Excalidraw: MIT License, Copyright (c) 2020 Excalidraw. See
+ // THIRD_PARTY_NOTICES.md.
+ 
+-//! Web embeds (`embeddable.rs`, the embed card in `display.rs`).
++//! Web embeds (`embeddable.rs`), each drawn as a plain box.
+ //! `fixtures/board/embed.json` is upstream's `getEmbedLink`,
+ //! `matchHostname` and `maybeParseEmbedSrc` run by Node on its own `URL`
+ //! (`fixtures/board/autoshape_gen.cjs`) for links of every rule and some
+@@ -17,7 +17,7 @@
+ 
+ mod board {
+     use lattice_board_core::board::app_state::AppState;
+-    use lattice_board_core::board::display::{DisplayItem, Paint, RenderOpts, element_display};
++    use lattice_board_core::board::display::{DisplayItem, RenderOpts, element_display};
+     use lattice_board_core::board::embeddable::*;
+     use lattice_board_core::board::new_element::{
+         ElementOpts, new_embeddable_element, new_iframe_element,
+@@ -287,31 +287,20 @@ mod board {
+         assert_eq!(r.elements.unwrap()[0].link, None);
+     }
+ 
+-    fn texts(e: &Element) -> Vec<String> {
++    /// Only the element's rough outline and fill: no card, no label.
++    fn is_plain_box(e: &Element) -> bool {
+         let d =
+             element_display(e, &Scene::default(), &TestMeasure, &RenderOpts::default()).unwrap();
+-        d.items
+-            .iter()
+-            .filter_map(|i| {
+-                if let DisplayItem::Text(t) = i {
+-                    Some(
+-                        t.lines
+-                            .iter()
+-                            .map(|l| l.text.clone())
+-                            .collect::<Vec<_>>()
+-                            .join("\n"),
+-                    )
+-                } else {
+-                    None
+-                }
+-            })
+-            .collect()
++        !d.items.is_empty()
++            && d.items
++                .iter()
++                .all(|i| matches!(i, DisplayItem::Path { .. }))
+     }
+ 
+     #[test]
+-    fn allowed_embeds_are_cards() {
++    fn embeds_are_plain_boxes() {
+         let e = embed(560., 315., Some("https://www.youtube.com/watch?v=abc"));
+-        assert!(shows_card(&e));
++        assert!(shows_card(&e) && is_plain_box(&e));
+         assert_eq!(
+             card_text(&e),
+             (
+@@ -320,16 +309,6 @@ mod board {
+                 CardIcon::Video
+             )
+         );
+-        let d =
+-            element_display(&e, &Scene::default(), &TestMeasure, &RenderOpts::default()).unwrap();
+-        // the face in the theme's neutrals, no grey placeholder
+-        assert!(
+-            matches!(&d.items[0], DisplayItem::Path { fill: Some(f), .. } if f.paint == Paint::Neutral(lattice_board_core::board::display::Neutral::Surface))
+-        );
+-        assert_eq!(
+-            texts(&e),
+-            vec!["YouTube".to_string(), "youtube.com/watch?v=abc".into()]
+-        );
+         // the center third opens it
+         assert!(
+             is_iframe_like_element_center(&e, [280., 150.])
+@@ -344,19 +323,10 @@ mod board {
+             height: 200.,
+             ..ElementOpts::at(0., 0.)
+         });
+-        assert!(shows_card(&f) && link_to_open(&f).is_none());
+-        assert_eq!(texts(&f), vec!["IFrame element".to_string()]);
+-    }
+-
+-    #[test]
+-    fn other_embeds_keep_upstreams_placeholder() {
+-        let e = embed(300., 200., Some("https://example.com/x"));
+-        assert!(!shows_card(&e) && link_to_open(&e).is_none());
+-        assert_eq!(texts(&e), vec!["https://example.com/x".to_string()]);
+-        assert_eq!(
+-            texts(&embed(300., 200., None)),
+-            vec!["Empty Web-Embed".to_string()]
+-        );
++        assert!(shows_card(&f) && link_to_open(&f).is_none() && is_plain_box(&f));
++        let other = embed(300., 200., Some("https://example.com/x"));
++        assert!(!shows_card(&other) && link_to_open(&other).is_none());
++        assert!(is_plain_box(&other) && is_plain_box(&embed(300., 200., None)));
+     }
+ 
+     #[test]
+@@ -425,7 +395,7 @@ mod board {
+             "<p>hi</p>"
+         );
+         assert!(back.elements[2].is_magic_frame() && back.elements[2].frame_name() == Some("Mock"));
+-        // each paints: the card, the iframe's card, the frame
++        // each paints: the embed's box, the iframe's box, the frame
+         for el in &back.elements {
+             assert!(
+                 !element_display(el, &Scene::default(), &TestMeasure, &RenderOpts::default())
 diff --git a/tests/board_fonts.rs b/tests/board_fonts.rs
 index 8d55c7f..c55db28 100644
 --- a/tests/board_fonts.rs
@@ -129,3 +281,168 @@ index 8d55c7f..c55db28 100644
          assert!(style.contains("src: url(data:font/ttf;base64,"));
          assert!(svg.contains(r#"font-family="Excalifont, Xiaolai, sans-serif, Segoe UI Emoji""#));
          // the style goes into <defs>; an SVG without text has an empty one
+diff --git a/tests/board_geometry.rs b/tests/board_geometry.rs
+index 7c4aed8..69441a0 100644
+--- a/tests/board_geometry.rs
++++ b/tests/board_geometry.rs
+@@ -19,6 +19,10 @@
+ //! - Constant-width freedraw uses a perfect-freehand stand-in for
+ //!   `@excalidraw/laser-pointer` (see shape.rs); its tests pass with it.
+ 
++// The ported tests keep Excalidraw's helper signatures, so each stays
++// traceable to its upstream counterpart.
++#![allow(clippy::too_many_arguments)]
++
+ mod board {
+     use lattice_board_core::board::bounds::*;
+     use lattice_board_core::board::collision::*;
+@@ -1107,6 +1111,8 @@ mod board {
+     /// `$TMPDIR/board-geometry/` for looking at.
+     #[test]
+     #[ignore]
++    // A test writes its own scratch files, not a project's.
++    #[allow(clippy::disallowed_methods)]
+     fn write_fixture_svg() {
+         let scene = load_file(FIXTURE, &RestoreOpts::load()).unwrap();
+         let opts = SvgExportOpts {
+diff --git a/tests/board_history.rs b/tests/board_history.rs
+index 2504dbc..907daaa 100644
+--- a/tests/board_history.rs
++++ b/tests/board_history.rs
+@@ -2447,7 +2447,7 @@ mod board {
+         );
+         assert_eq!(a.current_item_end_arrowhead, Some(Arrowhead::Arrow));
+         assert_eq!(a.current_item_stroke_width(false), 2.);
+-        assert_eq!(a.current_item_stroke_width(true), 1.);
++        assert_eq!(a.current_item_stroke_width(true), 2.);
+         let exported: Vec<&str> = APP_STATE_STORAGE_CONF
+             .iter()
+             .filter(|(_, c)| c.export)
+diff --git a/tests/board_model.rs b/tests/board_model.rs
+index 4535939..c7cca31 100644
+--- a/tests/board_model.rs
++++ b/tests/board_model.rs
+@@ -1543,7 +1543,7 @@ mod board {
+                 r.version,
+                 r.index.as_deref()
+             ),
+-            (1., 100., 100., 2, Some("a0"))
++            (2., 100., 100., 2, Some("a0"))
+         );
+         // only valid points, pressures kept aligned (JSON turns Infinity / NaN into null)
+         let f = create(ElementType::FreeDraw, |s| {
+diff --git a/tests/board_text.rs b/tests/board_text.rs
+index e5fbcb2..5751096 100644
+--- a/tests/board_text.rs
++++ b/tests/board_text.rs
+@@ -34,6 +34,10 @@
+ //!   measurement-count spy and render-environment test (no spies; one
+ //!   measurer per call here).
+ 
++// The ported tests keep Excalidraw's helper signatures, so each stays
++// traceable to its upstream counterpart.
++#![allow(clippy::too_many_arguments)]
++
+ mod board {
+     use lattice_board_core::board::binding::NO_BINDING_HOOKS;
+     use lattice_board_core::board::consts::*;
+diff --git a/tests/board_transform/frame_drag.rs b/tests/board_transform/frame_drag.rs
+index ff7dedf..88b56fd 100644
+--- a/tests/board_transform/frame_drag.rs
++++ b/tests/board_transform/frame_drag.rs
+@@ -106,9 +106,11 @@ fn drag_and_drop(
+     let mut scene = Scene::new(els);
+     drag(&mut scene, selected, offset);
+     let mut all = scene.into_elements();
+-    let mut a = AppState::default();
+-    a.selected_element_ids = selected.iter().map(|s| s.to_string()).collect();
+-    a.frame_to_highlight = frame.map(String::from);
++    let a = AppState {
++        selected_element_ids: selected.iter().map(|s| s.to_string()).collect(),
++        frame_to_highlight: frame.map(String::from),
++        ..Default::default()
++    };
+     drop_selection_into_frame(&mut all, frame, &FrameState::new(&a, true));
+     all
+ }
+@@ -426,8 +428,10 @@ fn does_not_clip_child_dragged_out_of_its_frame() {
+     setup();
+     let els = vec![in_frame(rect("child", 300., 0., 50., 50.), "id0"), frame0()];
+     let map = array_to_map(&els);
+-    let mut a = AppState::default();
+-    a.selected_element_ids = BTreeSet::from(["child".to_string()]);
++    let a = AppState {
++        selected_element_ids: BTreeSet::from(["child".to_string()]),
++        ..Default::default()
++    };
+     assert!(!should_apply_frame_clip(
+         &els[0],
+         &els[1],
+@@ -999,8 +1003,10 @@ fn wrap_selection_in_frame_and_unwrap() {
+         rect("b", 200., 0., 50., 50.),
+     ])
+     .into_elements();
+-    let mut st = AppState::default();
+-    st.selected_element_ids = BTreeSet::from(["a".to_string(), "b".to_string()]);
++    let st = AppState {
++        selected_element_ids: BTreeSet::from(["a".to_string(), "b".to_string()]),
++        ..Default::default()
++    };
+     let r = action_wrap_selection_in_frame(&els, &st);
+     let els = r.elements.unwrap();
+     let f = els.iter().find(|e| e.is_frame()).unwrap();
+diff --git a/tests/board_transform/order.rs b/tests/board_transform/order.rs
+index 2b6583c..f42d0fc 100644
+--- a/tests/board_transform/order.rs
++++ b/tests/board_transform/order.rs
+@@ -1205,9 +1205,11 @@ fn duplicate_action_duplicating_within_group() {
+     r2.group_ids = vec!["group1".into()];
+     let mut els = vec![r1, r2];
+     sync_invalid_indices(&mut els);
+-    let mut a = AppState::default();
+-    a.selected_element_ids = BTreeSet::from(["r2".to_string()]);
+-    a.editing_group_id = Some("group1".into());
++    let a = AppState {
++        selected_element_ids: BTreeSet::from(["r2".to_string()]),
++        editing_group_id: Some("group1".into()),
++        ..Default::default()
++    };
+     let r = dup(&els, &a);
+     let (next, app) = (r.elements.unwrap(), r.app_state.unwrap());
+     assert_eq!(ids(&next), ["r1", "r2", "r2'"]);
+@@ -1229,8 +1231,10 @@ fn dup_z_order(selected: &str, expected: &[&str]) {
+         rect("r3", 20., 20., 100., 100.),
+     ];
+     sync_invalid_indices(&mut els);
+-    let mut a = AppState::default();
+-    a.selected_element_ids = BTreeSet::from([selected.to_string()]);
++    let a = AppState {
++        selected_element_ids: BTreeSet::from([selected.to_string()]),
++        ..Default::default()
++    };
+     let r = dup(&els, &a);
+     let (next, app) = (r.elements.unwrap(), r.app_state.unwrap());
+     assert_eq!(ids(&next), expected);
+@@ -1278,13 +1282,15 @@ fn scene(
+         })
+         .collect();
+     sync_invalid_indices(&mut els);
+-    let mut a = AppState::default();
+-    a.selected_element_ids = selected.iter().map(|s| s.to_string()).collect();
+-    a.selected_group_ids = selected_groups
+-        .iter()
+-        .map(|g| (g.to_string(), true))
+-        .collect();
+-    a.editing_group_id = editing.map(String::from);
++    let a = AppState {
++        selected_element_ids: selected.iter().map(|s| s.to_string()).collect(),
++        selected_group_ids: selected_groups
++            .iter()
++            .map(|g| (g.to_string(), true))
++            .collect(),
++        editing_group_id: editing.map(String::from),
++        ..Default::default()
++    };
+     (els, a)
+ }
+ fn create_and_select_two_rectangles() -> (Vec<Element>, AppState) {

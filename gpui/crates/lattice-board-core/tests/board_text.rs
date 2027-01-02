@@ -34,6 +34,10 @@
 //!   measurement-count spy and render-environment test (no spies; one
 //!   measurer per call here).
 
+// The ported tests keep Excalidraw's helper signatures, so each stays
+// traceable to its upstream counterpart.
+#![allow(clippy::too_many_arguments)]
+
 mod board {
     use lattice_board_core::board::binding::NO_BINDING_HOOKS;
     use lattice_board_core::board::consts::*;

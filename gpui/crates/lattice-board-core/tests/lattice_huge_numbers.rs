@@ -4,7 +4,7 @@
 //! allocations are capped, so a loop that fills memory ends this binary and
 //! not the machine.
 
-// ponytail: one test in the binary, so the cap needs no bookkeeping per test.
+// One test in the binary, so the cap needs no bookkeeping per test.
 use lattice_board_core::board::shape::generate_element_shape;
 use lattice_board_core::whiteboard::Board;
 use std::alloc::{GlobalAlloc, Layout, System};

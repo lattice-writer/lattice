@@ -1,5 +1,6 @@
-// Lattice's property tests of the board file: what is written reads back, and
-// a merge of two edits keeps both.
+// Lattice's checks of the board file across cases: what is written reads back
+// (random cases, as the values have no end), and a merge of two edits keeps
+// both (every case up to a bound).
 
 use lattice_board_core::board::new_element::{ElementOpts, new_element};
 use lattice_board_core::board::types::{Element, ElementType};
@@ -214,12 +215,20 @@ fn rect(id: String, x: f64, index: String) -> Element {
 }
 
 /// Rule: when the open board and the file changed different elements, the
-/// merge holds every one of those changes and nothing else.
+/// merge holds every one of those changes and nothing else. Every choice of
+/// what happened to each of up to 4 shared elements, with 0 to 2 elements
+/// added on each side.
 #[test]
-fn property_a_merge_keeps_both_sides_changes() {
-    let mut rng = Rng(SEED);
-    for case in 0..CASES {
-        let base: Vec<Element> = (0..rng.below(8))
+fn every_merge_of_different_elements_keeps_both_sides_changes() {
+    let cases = (0..=4u32).flat_map(|shared| {
+        (0..6u32.pow(shared))
+            .flat_map(move |what| (0..9).map(move |added| (shared, what, added / 3, added % 3)))
+    });
+    let mut tried = 0;
+    for (shared, what, here, there) in cases {
+        let case = (shared, what, here, there);
+        tried += 1;
+        let base: Vec<Element> = (0..shared)
             .map(|i| rect(format!("b{i}"), 0., format!("a{i}")))
             .collect();
         let (mut local, mut remote) = (base.clone(), vec![]);
@@ -227,7 +236,7 @@ fn property_a_merge_keeps_both_sides_changes() {
         for (i, e) in base.iter().enumerate() {
             let mut theirs = Some(e.clone());
             let mut result = Some(0.);
-            match rng.below(6) {
+            match what / 6u32.pow(i as u32) % 6 {
                 // untouched
                 0 => {}
                 // edited here
@@ -265,11 +274,11 @@ fn property_a_merge_keeps_both_sides_changes() {
                 expected.insert(e.id.clone(), x);
             }
         }
-        for i in 0..rng.below(3) {
+        for i in 0..here {
             local.push(rect(format!("here{i}"), 4., format!("b{i}")));
             expected.insert(format!("here{i}"), 4.);
         }
-        for i in 0..rng.below(3) {
+        for i in 0..there {
             remote.push(rect(format!("there{i}"), 5., format!("c{i}")));
             expected.insert(format!("there{i}"), 5.);
         }
@@ -286,6 +295,7 @@ fn property_a_merge_keeps_both_sides_changes() {
             .filter(|e| !e.is_deleted)
             .map(|e| (e.id, e.x))
             .collect();
-        assert_eq!(merged, expected, "case {case}");
+        assert_eq!(merged, expected, "case {case:?}");
     }
+    assert_eq!(tried, (1 + 6 + 36 + 216 + 1296) * 9);
 }

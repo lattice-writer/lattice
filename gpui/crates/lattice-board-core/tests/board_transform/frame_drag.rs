@@ -106,9 +106,11 @@ fn drag_and_drop(
     let mut scene = Scene::new(els);
     drag(&mut scene, selected, offset);
     let mut all = scene.into_elements();
-    let mut a = AppState::default();
-    a.selected_element_ids = selected.iter().map(|s| s.to_string()).collect();
-    a.frame_to_highlight = frame.map(String::from);
+    let a = AppState {
+        selected_element_ids: selected.iter().map(|s| s.to_string()).collect(),
+        frame_to_highlight: frame.map(String::from),
+        ..Default::default()
+    };
     drop_selection_into_frame(&mut all, frame, &FrameState::new(&a, true));
     all
 }
@@ -426,8 +428,10 @@ fn does_not_clip_child_dragged_out_of_its_frame() {
     setup();
     let els = vec![in_frame(rect("child", 300., 0., 50., 50.), "id0"), frame0()];
     let map = array_to_map(&els);
-    let mut a = AppState::default();
-    a.selected_element_ids = BTreeSet::from(["child".to_string()]);
+    let a = AppState {
+        selected_element_ids: BTreeSet::from(["child".to_string()]),
+        ..Default::default()
+    };
     assert!(!should_apply_frame_clip(
         &els[0],
         &els[1],
@@ -999,8 +1003,10 @@ fn wrap_selection_in_frame_and_unwrap() {
         rect("b", 200., 0., 50., 50.),
     ])
     .into_elements();
-    let mut st = AppState::default();
-    st.selected_element_ids = BTreeSet::from(["a".to_string(), "b".to_string()]);
+    let st = AppState {
+        selected_element_ids: BTreeSet::from(["a".to_string(), "b".to_string()]),
+        ..Default::default()
+    };
     let r = action_wrap_selection_in_frame(&els, &st);
     let els = r.elements.unwrap();
     let f = els.iter().find(|e| e.is_frame()).unwrap();

@@ -4,7 +4,7 @@
 // s1dashu. Excalidraw: MIT License, Copyright (c) 2020 Excalidraw. See
 // THIRD_PARTY_NOTICES.md.
 
-//! Web embeds (`embeddable.rs`, the embed card in `display.rs`).
+//! Web embeds (`embeddable.rs`), each drawn as a plain box.
 //! `fixtures/board/embed.json` is upstream's `getEmbedLink`,
 //! `matchHostname` and `maybeParseEmbedSrc` run by Node on its own `URL`
 //! (`fixtures/board/autoshape_gen.cjs`) for links of every rule and some
@@ -17,7 +17,7 @@
 
 mod board {
     use lattice_board_core::board::app_state::AppState;
-    use lattice_board_core::board::display::{DisplayItem, Paint, RenderOpts, element_display};
+    use lattice_board_core::board::display::{DisplayItem, RenderOpts, element_display};
     use lattice_board_core::board::embeddable::*;
     use lattice_board_core::board::new_element::{
         ElementOpts, new_embeddable_element, new_iframe_element,
@@ -287,31 +287,20 @@ mod board {
         assert_eq!(r.elements.unwrap()[0].link, None);
     }
 
-    fn texts(e: &Element) -> Vec<String> {
+    /// Only the element's rough outline and fill: no card, no label.
+    fn is_plain_box(e: &Element) -> bool {
         let d =
             element_display(e, &Scene::default(), &TestMeasure, &RenderOpts::default()).unwrap();
-        d.items
-            .iter()
-            .filter_map(|i| {
-                if let DisplayItem::Text(t) = i {
-                    Some(
-                        t.lines
-                            .iter()
-                            .map(|l| l.text.clone())
-                            .collect::<Vec<_>>()
-                            .join("\n"),
-                    )
-                } else {
-                    None
-                }
-            })
-            .collect()
+        !d.items.is_empty()
+            && d.items
+                .iter()
+                .all(|i| matches!(i, DisplayItem::Path { .. }))
     }
 
     #[test]
-    fn allowed_embeds_are_cards() {
+    fn embeds_are_plain_boxes() {
         let e = embed(560., 315., Some("https://www.youtube.com/watch?v=abc"));
-        assert!(shows_card(&e));
+        assert!(shows_card(&e) && is_plain_box(&e));
         assert_eq!(
             card_text(&e),
             (
@@ -319,16 +308,6 @@ mod board {
                 Some("youtube.com/watch?v=abc".into()),
                 CardIcon::Video
             )
-        );
-        let d =
-            element_display(&e, &Scene::default(), &TestMeasure, &RenderOpts::default()).unwrap();
-        // the face in the theme's neutrals, no grey placeholder
-        assert!(
-            matches!(&d.items[0], DisplayItem::Path { fill: Some(f), .. } if f.paint == Paint::Neutral(lattice_board_core::board::display::Neutral::Surface))
-        );
-        assert_eq!(
-            texts(&e),
-            vec!["YouTube".to_string(), "youtube.com/watch?v=abc".into()]
         );
         // the center third opens it
         assert!(
@@ -344,19 +323,10 @@ mod board {
             height: 200.,
             ..ElementOpts::at(0., 0.)
         });
-        assert!(shows_card(&f) && link_to_open(&f).is_none());
-        assert_eq!(texts(&f), vec!["IFrame element".to_string()]);
-    }
-
-    #[test]
-    fn other_embeds_keep_upstreams_placeholder() {
-        let e = embed(300., 200., Some("https://example.com/x"));
-        assert!(!shows_card(&e) && link_to_open(&e).is_none());
-        assert_eq!(texts(&e), vec!["https://example.com/x".to_string()]);
-        assert_eq!(
-            texts(&embed(300., 200., None)),
-            vec!["Empty Web-Embed".to_string()]
-        );
+        assert!(shows_card(&f) && link_to_open(&f).is_none() && is_plain_box(&f));
+        let other = embed(300., 200., Some("https://example.com/x"));
+        assert!(!shows_card(&other) && link_to_open(&other).is_none());
+        assert!(is_plain_box(&other) && is_plain_box(&embed(300., 200., None)));
     }
 
     #[test]
@@ -425,7 +395,7 @@ mod board {
             "<p>hi</p>"
         );
         assert!(back.elements[2].is_magic_frame() && back.elements[2].frame_name() == Some("Mock"));
-        // each paints: the card, the iframe's card, the frame
+        // each paints: the embed's box, the iframe's box, the frame
         for el in &back.elements {
             assert!(
                 !element_display(el, &Scene::default(), &TestMeasure, &RenderOpts::default())

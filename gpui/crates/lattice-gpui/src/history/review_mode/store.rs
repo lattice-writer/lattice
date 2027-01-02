@@ -28,6 +28,8 @@
 mod authorship_tests;
 mod decide;
 mod observe;
+#[cfg(test)]
+mod observe_tests;
 mod renames;
 mod signing;
 mod sync;

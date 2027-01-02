@@ -547,24 +547,37 @@ pub(crate) fn picture(
         app: me.app.for_export(),
         ..Default::default()
     };
-    let href = |f: &super::types::FileData| -> Option<String> { f.data_url.clone() };
     let scene = super::json::serialize_as_json(
         &bd.elements,
         &bd.app,
         &bd.files,
         crate::whiteboard::FILE_SOURCE,
     );
+    Some((svg_of(&bd, &*me.m, background, dark), scene))
+}
+
+/// `bd` as an SVG. `dark` filters the whole picture from the root, images
+/// too, as the PNG's pixel filter does; the core's own dark colors would
+/// leave images as they are.
+fn svg_of(
+    bd: &crate::whiteboard::Board,
+    m: &dyn super::text_measure::Measure,
+    background: bool,
+    dark: bool,
+) -> String {
+    let href = |f: &super::types::FileData| -> Option<String> { f.data_url.clone() };
     let opts = super::export_svg::SvgExportOpts {
         background: bd.app.view_background_color.clone(),
         paint_background: background,
-        dark,
         image_href: Some(&href),
         ..Default::default()
     };
-    Some((
-        super::export_svg::export_to_svg(&bd.elements, &bd.files, &*me.m, &opts),
-        scene,
-    ))
+    let svg = super::export_svg::export_to_svg(&bd.elements, &bd.files, m, &opts);
+    if !dark {
+        return svg;
+    }
+    // the first `>` closes the root tag
+    svg.replacen('>', r#" filter="invert(93%) hue-rotate(180deg)">"#, 1)
 }
 
 /// An SVG drawn at `scale` as PNG bytes; `dark`: through upstream's dark
@@ -801,4 +814,22 @@ pub fn font_step(
         action_decrease_font_size(&els, &me.app, &*m, &hooks)
     };
     me.apply(r, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dark_svg_is_filtered_from_its_root() {
+        let m = super::super::text_measure::TestMeasure;
+        let board = crate::whiteboard::Board::default();
+        let root = |dark| {
+            let svg = svg_of(&board, &m, true, dark);
+            svg[..svg.find('>').unwrap()].to_string()
+        };
+        assert!(root(true).starts_with("<svg "));
+        assert!(root(true).ends_with(r#" filter="invert(93%) hue-rotate(180deg)""#));
+        assert!(!root(false).contains("filter="));
+    }
 }

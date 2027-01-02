@@ -10,8 +10,9 @@
 //! model, geometry, editing algorithms and history (`board`) over its data
 //! (`board_model`). The GPUI view is `lattice-board`.
 //!
-//! `board`, `board_model` and `order_key` are quiet.md's files, kept at its
-//! latest by `gpui/script/check-board-upstream` (docs/board-fork-ledger.md);
+//! `board`, `board_model` and `order_key` are quiet.md's files, matching the
+//! commit recorded in `scripts/board-upstream.json`, which
+//! `gpui/script/check-board-upstream` checks (docs/board-fork-ledger.md);
 //! change them through `gpui/patches/lattice-board-core.diff`.
 
 // The ported functions keep Excalidraw's signatures and shapes, so each
