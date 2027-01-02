@@ -72,6 +72,7 @@ vi.mock("@univerjs/preset-sheets-core", () => ({
 }));
 vi.mock("@univerjs/preset-sheets-core/locales/en-US", () => ({ default: {} }));
 vi.mock("@univerjs/preset-sheets-core/locales/zh-CN", () => ({ default: {} }));
+vi.mock("./spreadsheet-results", () => ({}));
 vi.mock("../../agent/agent-spreadsheet-tools", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../agent/agent-spreadsheet-tools")>();
   return {

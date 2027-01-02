@@ -88,7 +88,22 @@ function without(workbook: SpreadsheetWorkbookData, source: string, row: number,
   return output;
 }
 
-/** A value cell or a formula with its stored result, which opening a file leaves as it is. */
+/** `workbook` without its formulas' results, which opening a file works out again. */
+function withoutResults(workbook: SpreadsheetWorkbookData): SpreadsheetWorkbookData {
+  const output = structuredClone(workbook);
+  for (const sheet of Object.values(output.sheets)) {
+    for (const row of Object.values(sheet.cellData)) {
+      for (const value of Object.values(row)) {
+        if (!value.f) continue;
+        delete value.v;
+        delete value.t;
+      }
+    }
+  }
+  return output;
+}
+
+/** A value cell or a formula with a stored result, which need not be the right one. */
 const cell = (styleIds: string[]) => fc.tuple(
   fc.oneof(
     fc.string({ unit: fc.constantFrom("a", "Z", " ", "0", "7", ".", "=", "%", "<", "&", '"', "'", "中", "é", "😀"), minLength: 1, maxLength: 12 }).map((v) => ({ v, t: 1 })),
@@ -167,7 +182,7 @@ describe("SpreadsheetEditor over Univer", () => {
         const { sheet, onChange, written } = await open(source);
         act(() => { sheet().getRange("J21").setValue({ v: "typed", s: { bl: 1 } }); });
         await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 });
-        expect(without(written(), source, 20, 9)).toEqual(workbookOf(source));
+        expect(withoutResults(without(written(), source, 20, 9))).toEqual(withoutResults(workbookOf(source)));
       } finally {
         await close();
       }
@@ -196,17 +211,11 @@ describe("SpreadsheetEditor over Univer", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 });
     const output = without(written(), TUTORIAL, 20, 9);
     for (const row of Object.values(output.sheets.results.cellData)) {
-      for (const cell of Object.values(row)) {
-        if (cell.f) {
-          expect(cell.v).toEqual(expect.any(Number));
-          delete cell.v;
-          delete cell.t;
-        }
-      }
+      for (const cell of Object.values(row)) if (cell.f) expect(cell.v).toEqual(expect.any(Number));
     }
     // The plugin records Univer adds to a file that has none.
     delete output.resources;
-    expect(output).toEqual(workbookOf(TUTORIAL));
+    expect(withoutResults(output)).toEqual(workbookOf(TUTORIAL));
   });
 
   it("offers Format painter and Clear formatting as soon as a file is open", async () => {
@@ -274,6 +283,19 @@ describe("SpreadsheetEditor over Univer", () => {
     await waitFor(() => {
       for (const [row, column] of formulas) expect(results().getValue(row, column)?.v).toEqual(expect.any(Number));
     }, { timeout: 5_000 });
+    await close();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows results of the values a closed file was rewritten with, leaving the file alone until an edit", async () => {
+    const stale = JSON.parse(FIXTURE) as LatticeSpreadsheetFile;
+    // B6 still holds the result of B3 as it was.
+    stale.workbook.sheets.sheet_default.cellData[2][1].v = 100;
+    const { sheet, onChange } = await open(JSON.stringify(stale));
+
+    await waitFor(() => expect(sheet().getRange("B6").getValue()).toBe(107), { timeout: 5_000 });
+    // The Excel export takes this snapshot.
+    expect(sheet().getSheet().getCellRaw(5, 1)?.v).toBe(107);
     await close();
     expect(onChange).not.toHaveBeenCalled();
   });

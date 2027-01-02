@@ -14,10 +14,16 @@ import {
   parseSpreadsheetReadArgs,
   readSpreadsheet,
 } from "../editor/spreadsheet/spreadsheet-operations";
-import { SPREADSHEET_AGENT_ORIGIN, seedSpreadsheetDoc } from "../editor/spreadsheet/spreadsheet-yjs";
+import { withFormulaResults } from "../editor/spreadsheet/spreadsheet-results";
+import {
+  SPREADSHEET_AGENT_ORIGIN,
+  reconcileSpreadsheetDoc,
+  seedSpreadsheetDoc,
+  spreadsheetDocContent,
+  spreadsheetSnapshotFromDoc,
+} from "../editor/spreadsheet/spreadsheet-yjs";
 import { toolError } from "./agent-protocol";
-
-export { spreadsheetDocContent } from "../editor/spreadsheet/spreadsheet-yjs";
+import type { AgentSpreadsheetDocument } from "./agent-spreadsheet-tools";
 
 export type SpreadsheetBatchResult = { appliedOperations: number; affectedCells: number; workbookRevision: number };
 
@@ -32,10 +38,29 @@ export function openSpreadsheetDoc(content: string): Y.Doc {
   return doc;
 }
 
-export function readSpreadsheetRange(doc: Y.Doc, args: Record<string, unknown>): Record<string, unknown> {
+/** A closed spreadsheet as the tools edit it: a save carries the results its edits lead to. */
+export async function closedSpreadsheetDocument(
+  path: string,
+  file: { read: () => Promise<string>; write: (content: string) => Promise<void> },
+): Promise<AgentSpreadsheetDocument> {
+  const doc = openSpreadsheetDoc(await file.read());
+  return {
+    doc,
+    canWrite: true,
+    path,
+    commit: async () => {
+      reconcileSpreadsheetDoc(doc, await withFormulaResults(spreadsheetSnapshotFromDoc(doc)), SPREADSHEET_AGENT_ORIGIN);
+      await file.write(spreadsheetDocContent(doc));
+    },
+    dispose: () => doc.destroy(),
+  };
+}
+
+export async function readSpreadsheetRange(doc: Y.Doc, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const readArgs = parseSpreadsheetReadArgs(args);
   if (!readArgs.range) throw new Error("range is required.");
-  return readSpreadsheet(doc, readArgs);
+  const workbook = spreadsheetSnapshotFromDoc(doc);
+  return readSpreadsheet(doc, readArgs, readArgs.include?.includes("values") === false ? workbook : await withFormulaResults(workbook));
 }
 
 /** Applies a batch once per request ID: a replayed ID returns the recorded result. */

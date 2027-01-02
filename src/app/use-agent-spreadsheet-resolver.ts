@@ -14,18 +14,13 @@ export function useAgentSpreadsheetResolver(
   useEffect(() => registerAgentSpreadsheetDocumentResolver(async (path) => {
     const projectRoot = projectRootRef.current;
     if (!projectRoot) return null;
-    const content = await invoke<string>("read_project_file", { path, projectRoot });
-    const { openSpreadsheetDoc, spreadsheetDocContent } = await loadAgentSpreadsheetModel();
-    const doc = openSpreadsheetDoc(content);
-    return {
-      doc,
-      canWrite: true,
-      path,
-      commit: async () => {
-        await invoke<void>("write_project_file", { path, content: spreadsheetDocContent(doc), projectRoot });
+    const { closedSpreadsheetDocument } = await loadAgentSpreadsheetModel();
+    return closedSpreadsheetDocument(path, {
+      read: () => invoke<string>("read_project_file", { path, projectRoot }),
+      write: async (content) => {
+        await invoke<void>("write_project_file", { path, content, projectRoot });
         recordSavedPaths([path]);
       },
-      dispose: () => doc.destroy(),
-    };
+    });
   }), [projectRootRef, recordSavedPaths]);
 }

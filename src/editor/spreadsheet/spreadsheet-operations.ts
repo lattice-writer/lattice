@@ -325,8 +325,7 @@ function usedRange(sheet: SpreadsheetWorksheetData): SpreadsheetRangeData {
   return { startRow: 0, startColumn: 0, endRow, endColumn };
 }
 
-export function readSpreadsheet(doc: Y.Doc, request: SpreadsheetReadRequest): Record<string, unknown> {
-  const workbook = spreadsheetSnapshotFromDoc(doc);
+export function readSpreadsheet(doc: Y.Doc, request: SpreadsheetReadRequest, workbook = spreadsheetSnapshotFromDoc(doc)): Record<string, unknown> {
   const requested = request.range ? parseA1Range(request.range) : null;
   const sheet = rangeSheet(workbook, request.sheet, requested);
   const range = requested ?? usedRange(sheet);
