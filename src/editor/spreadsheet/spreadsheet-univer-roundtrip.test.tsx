@@ -224,7 +224,8 @@ describe("SpreadsheetEditor over Univer", () => {
     ["typed over another formula", "B6", ({ sheet }) => sheet().getRange("B6").setValue("=B3+1"), "=B3+1"],
     ["pasted", "J21", ({ api, sheet }) => {
       sheet().getRange("J21").activate();
-      return api.pasteIntoSheet(undefined, "=B3+1");
+      // Univer registers its paste command some seconds after it has rendered.
+      return waitFor(() => api.pasteIntoSheet(undefined, "=B3+1"), { timeout: 5_000 });
     }, "=B3+1"],
   ])("saves a formula %s, with its result", async (_label, notation, edit, formula) => {
     const editor = await open(FIXTURE);
@@ -243,7 +244,7 @@ describe("SpreadsheetEditor over Univer", () => {
     const reopened = await open(editor.onChange.mock.lastCall![0]);
     expect(reopened.sheet().getRange(notation).getFormula()).toBe(formula);
     expect(reopened.sheet().getRange(notation).getValue()).toBe(result);
-  });
+  }, 20_000);
 
   it("saves the formulas a fill down writes, with their results", async () => {
     const { sheet, onChange, written } = await open(FIXTURE);
