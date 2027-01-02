@@ -14,7 +14,7 @@ mod text;
 use super::bundle::PaperMetadata;
 use super::ids::validate_paper_key;
 use super::library::paper_cache_directories;
-use super::markdown::{heading_slug, parse_title};
+use super::markdown::{heading_slug, parse_title, with_title};
 use super::web_update::{attempts, is_untouched, record_attempt};
 use crate::commands::ARXIV2MD;
 use crate::project;
@@ -169,6 +169,19 @@ thread_local! {
 /// version recorded the front matter's escapes.
 fn records(recorded: &str, title: &str) -> bool {
     recorded == title || recorded == title.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// A just converted paper and the title to record for it: arXiv's listed
+/// title, or else the converter's, whose formulas it can write twice.
+pub(super) fn titled(markdown: String, listed: Option<String>, base: &str) -> (String, String) {
+    match listed {
+        Some(title) => (with_title(&markdown, &title), title),
+        None => {
+            let markdown = text::apply(&markdown, &text::repairs(&markdown, heading_slug));
+            let title = parse_title(&markdown).unwrap_or_else(|| format!("arXiv {base}"));
+            (markdown, title)
+        }
+    }
 }
 
 /// Prepares and commits a repair at once; whether the paper changed.

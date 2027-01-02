@@ -4,10 +4,10 @@
 
 use super::bundle_assets::{reset_asset_manifest, validate_paper_bundle};
 use super::convert::{convert_paper, download_pdf_bytes, download_pdf_text, serves_pdf};
+use super::formula_repair::titled;
 use super::ids::{arxiv_base_id, parse_arxiv_id, validate_arxiv_id};
 use super::markdown::{
-    localize_arxiv_fragment_links, markdown_has_body, normalize_imported_markdown, parse_title,
-    prefixed_line, with_title,
+    localize_arxiv_fragment_links, markdown_has_body, normalize_imported_markdown, prefixed_line,
 };
 use super::pdf_text::{pdf_text, TextGap};
 use super::web_bundle::{capture, Had, Web, EARLIER_WEB_CONVERTERS, WEB_CONVERTER};
@@ -221,13 +221,8 @@ pub(super) fn fetch_arxiv_bundle(
             &normalize_imported_markdown(&conversion.markdown),
             &base,
         );
-        let (markdown, title) = match listed_title.join().ok().flatten() {
-            Some(title) => (with_title(&markdown, &title), title),
-            None => {
-                let title = parse_title(&markdown).unwrap_or_else(|| format!("arXiv {base}"));
-                (markdown, title)
-            }
-        };
+        let listed = listed_title.join().ok().flatten();
+        let (markdown, title) = titled(markdown, listed, &base);
         fs::write(&output_path, &markdown).map_err(err)?;
         let metadata = PaperMetadata {
             citation_key: cached.as_ref().map(|m| m.citation_key.clone()).unwrap_or_default(),
