@@ -244,7 +244,7 @@ describe("SpreadsheetEditor over Univer", () => {
     const reopened = await open(editor.onChange.mock.lastCall![0]);
     expect(reopened.sheet().getRange(notation).getFormula()).toBe(formula);
     expect(reopened.sheet().getRange(notation).getValue()).toBe(result);
-  }, 20_000);
+  });
 
   it("saves the formulas a fill down writes, with their results", async () => {
     const { sheet, onChange, written } = await open(FIXTURE);
