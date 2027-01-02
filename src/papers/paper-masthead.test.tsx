@@ -8,7 +8,7 @@ import { titleParts, titleSymbols } from "./title-symbols";
 afterEach(cleanup);
 
 /** The title the lists show for a `.bib` value, as `parse_bibliography` reads it. */
-const listed = (source: string) => titleSymbols(source).replace(/[{}]/g, "").replace(/\\([&$])/g, "$1").replace(/\s+/g, " ").trim();
+const listed = (source: string) => titleSymbols(source).replace(/[{}]/g, "").replace(/\\([&$%])/g, "$1").replace(/\s+/g, " ").trim();
 
 describe("a paper's heading", () => {
   it("draws the formulas, reads and copies them as the list's symbols", async () => {

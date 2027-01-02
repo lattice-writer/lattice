@@ -356,6 +356,14 @@ export function titleSymbols(title: string): string {
   }
 }
 
+// As `parse_bibliography` (bibliography.rs) reads them, braces already gone. The
+// backslash comes last, so what the others put back is not read again.
+const LISTED = [
+  ["\\$", "$"], ["\\_", "_"], ["\\#", "#"], ["\\%", "%"], ["\\textasciitilde", "~"],
+  ["\\textbraceleft", "{"], ["\\textbraceright", "}"], ["\\textbackslash", "\\"],
+] as const;
+const readCommands = (text: string) => LISTED.reduce((out, [written, meant]) => out.replaceAll(written, () => meant), text);
+
 /** A run of a paper's heading: text, or a formula's LaTeX with the symbols that spell it. */
 export type TitlePart = { text: string; tex?: string };
 
@@ -367,15 +375,16 @@ export function titleParts(title: string, source: string): TitlePart[] | null {
   const formulas: string[] = [];
   const marked = pass(source.replaceAll("\0", ""), (tex) => `\0${formulas.push(tex) - 1}\0`);
   const parts = marked
+    .replaceAll("\\textasciicircum{}", "^")
     .replace(/[{}]/g, "")
-    .replace(/\\([&$])/g, "$1")
+    .replaceAll("\\&", "&")
     .replace(/\s+/g, " ")
     .trim()
     .split("\0")
     .map((run, index): TitlePart => {
-      if (index % 2 === 0) return { text: run };
+      if (index % 2 === 0) return { text: readCommands(run) };
       const tex = formulas[Number(run)]!;
-      return { tex, text: render(tex).replace(/[{}]/g, "") };
+      return { tex, text: readCommands(render(tex).replace(/[{}]/g, "")) };
     })
     .filter((part) => part.text || part.tex);
   return parts.map((part) => part.text).join("") === title ? parts : null;
