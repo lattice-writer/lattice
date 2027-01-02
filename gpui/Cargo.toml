@@ -157,7 +157,7 @@ lattice-ui = { path = "crates/lattice-ui" }
 lattice-webview = { path = "crates/lattice-webview" }
 trellis = { path = "crates/trellis" }
 log = "0.4"
-pdfium-render = { version = "0.9.5", default-features = false, features = ["pdfium_8125", "thread_safe"] }
+pdfium-render = { version = "0.9.8", default-features = false, features = ["pdfium_8179", "thread_safe"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -68,7 +68,7 @@ Text and vector graphics, drawn over or beside the images, take the filter as be
 The sampling is per tile, so a tile that shows only the pale part of a photograph can turn dark where its neighbours stay in colour; the Tauri app's classic viewer is unchanged.
 
 Each viewer hands the engine its whole list of draws, best first, whenever its view moves, and that list replaces the viewer's earlier one: stale draws are dropped and the draw under way is asked to stop.
-PDFium cannot be interrupted mid-render through pdfium-render 0.9.5, so a draw stops only between pages and tiles.
+PDFium cannot be interrupted mid-render through pdfium-render 0.9.8, so a draw stops only between pages and tiles.
 Viewers on screen draw before the welcome page's first pages, citation card previews, quote pages and other requests (`Lane::Screen` before `Lane::Background`).
 
 All viewers share one byte-counted cache, `CACHE_LIMIT_BYTES` (64 MB).

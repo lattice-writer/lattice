@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 # Download the PDFium build the prototype is pinned to (bblanchon/pdfium-binaries
-# chromium/8125, matching pdfium-render's `pdfium_8125` feature) into
-# vendor/pdfium/<platform>/, verifying its SHA-256. The platform is this Mac's,
+# chromium/8179, matching pdfium-render's `pdfium_8179` feature) into
+# vendor/pdfium/<platform>/, verifying its SHA-256. A folder holding another
+# build is replaced. The platform is this Mac's,
 # or the one named (mac-arm64, mac-x64): scripts/gpui-bundle.mjs --arch x86_64
 # asks for the Intel build on any Mac.
 set -euo pipefail
 
-release="chromium%2F8125"
+build=8179
+release="chromium%2F$build"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "${1:-$(uname -s)-$(uname -m)}" in
-  Darwin-arm64 | mac-arm64) platform=mac-arm64; library=libpdfium.dylib; sha=4939bd935ac83ddc09a3a4f038bc43a19cea1660316a3667f26cb07a070e139d ;;
-  Darwin-x86_64 | mac-x64) platform=mac-x64; library=libpdfium.dylib; sha=8a5193535b80c7215d8932f6647ae5097465b6dba2811602c21e120c2af112b0 ;;
-  Linux-x86_64) platform=linux-x64; library=libpdfium.so; sha=e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659 ;;
-  Linux-aarch64) platform=linux-arm64; library=libpdfium.so; sha=8b8818f2ec57d1b213d952ca6d7f0ffeca9d0110487d0e20ad83ba918bc92efa ;;
+  Darwin-arm64 | mac-arm64) platform=mac-arm64; library=libpdfium.dylib; sha=44b7c6f55dd33454d0909728bd0adf6c86a8e141b36f07a6b6f50e228e1dfb46 ;;
+  Darwin-x86_64 | mac-x64) platform=mac-x64; library=libpdfium.dylib; sha=b29bbfe37efcad5b443fa3556c0485ec96fc1992d5b19d84df49d48fbed1d0d2 ;;
+  Linux-x86_64) platform=linux-x64; library=libpdfium.so; sha=b4766a6bf2856efbcc6c3cc7d6ae9022bdc6bb36ddc1acdd92d1f1873f773f4b ;;
+  Linux-aarch64) platform=linux-arm64; library=libpdfium.so; sha=18bb6d568257b28d14f6c3b8bfb48caf73d4615b319ca4d43b424c2a03431d9f ;;
   *) echo "fetch-pdfium: no pinned PDFium build for ${1:-$(uname -s)-$(uname -m)}; add one to this script" >&2; exit 1 ;;
 esac
 
 target="$root/vendor/pdfium/$platform"
-if [ -f "$target/lib/$library" ]; then
+if [ -f "$target/lib/$library" ] && grep -q "^BUILD=$build$" "$target/VERSION" 2>/dev/null; then
   echo "PDFium already present in $target"
   exit 0
 fi
@@ -27,6 +29,7 @@ archive="$(mktemp -t pdfium.XXXXXX)"
 trap 'rm -f "$archive"' EXIT
 curl -fsSL -o "$archive" "https://github.com/bblanchon/pdfium-binaries/releases/download/$release/pdfium-$platform.tgz"
 echo "$sha  $archive" | shasum -a 256 -c - >/dev/null
+rm -rf "$target"
 mkdir -p "$target"
 tar -xzf "$archive" -C "$target"
 echo "PDFium installed in $target"
