@@ -111,6 +111,22 @@ fn file() -> Option<PathBuf> {
     Some(tests::file())
 }
 
+fn lock_file(file: &Path) -> PathBuf {
+    file.with_extension("lock")
+}
+
+fn handover_mark(file: &Path, app: &str) -> PathBuf {
+    file.with_file_name(format!("shell-escape-handover-{app}"))
+}
+
+/// Whether answers have been read or kept in `folder`: their lock or `app`'s
+/// handover mark is there.
+#[cfg(target_os = "linux")]
+pub(crate) fn kept_in(folder: &Path, app: &str) -> bool {
+    let file = folder.join(ANSWERS);
+    lock_file(&file).exists() || handover_mark(&file, app).exists()
+}
+
 /// One read-modify-write of the file at a time, across every app and process
 /// that shares it. The lock is on a file of its own: saving replaces the data
 /// file, and a lock on that would go with it.
@@ -123,7 +139,7 @@ fn locked(file: &Path) -> Result<File, String> {
         .create(true)
         .truncate(false)
         .write(true)
-        .open(file.with_extension("lock"))
+        .open(lock_file(file))
         .map_err(failed)?;
     lock.lock().map_err(failed)?;
     Ok(lock)
@@ -243,7 +259,7 @@ impl Handover {
 pub fn begin_handover(app: &str, roots: Vec<PathBuf>) -> Result<Option<Handover>, String> {
     let Some(file) = file() else { return Ok(None) };
     let lock = locked(&file)?;
-    let mark = file.with_file_name(format!("shell-escape-handover-{app}"));
+    let mark = handover_mark(&file, app);
     match File::options().write(true).create_new(true).open(&mark) {
         Ok(_) => Ok(Some(Handover { file, _lock: lock, roots })),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(None),
