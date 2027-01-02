@@ -10,6 +10,13 @@
 
 // Tests set up their files and text directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
+// A release build on Windows is a GUI program, as the Tauri app's is
+// (`src-tauri/src/main.rs`): a console program gets a console window of its
+// own whenever it is started from the Start menu or Explorer.
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 
 mod agent;
 mod agent_panels;
@@ -107,6 +114,8 @@ use futures::StreamExt as _;
 const QUIET_LAUNCH: &str = "--quiet-launch";
 
 fn main() {
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    attach_parent_console();
     // The Agent's sidecar runs this binary as its helpers, as it runs the
     // Tauri app's (`src-tauri/src/lib.rs`): Lattice's own `ps` inside the
     // bibliography sandbox (only macOS has one, so only there), and the
@@ -269,6 +278,24 @@ fn main() {
             cx.activate(true);
         }
     });
+}
+
+/// A GUI program started from a terminal gets no console, so stderr (the log
+/// lines `LATTICE_GPUI_LOG` asks for, which CI's Windows job reads through
+/// `Start-Process -NoNewWindow`) would go nowhere: it borrows the terminal's
+/// console instead. Only when stderr has no handle: an inherited pipe or file
+/// (the Agent's helper calls, `2> log`) is left as it is.
+#[cfg(all(target_os = "windows", not(debug_assertions)))]
+fn attach_parent_console() {
+    use windows_sys::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_ERROR_HANDLE,
+    };
+    // SAFETY: plain Win32 calls with no pointers passed in.
+    unsafe {
+        if GetStdHandle(STD_ERROR_HANDLE).is_null() {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
 }
 
 /// Warnings and errors to stderr, and to the app's log
