@@ -1,0 +1,131 @@
+diff --git a/src/board/mod.rs b/src/board/mod.rs
+index 257b904..9c61696 100644
+--- a/src/board/mod.rs
++++ b/src/board/mod.rs
+@@ -30,7 +30,6 @@ pub mod display;
+ pub mod drag;
+ pub mod duplicate;
+ pub mod elbow;
+-pub mod element_link;
+ pub mod embeddable;
+ pub mod encode;
+ pub mod eraser;
+diff --git a/src/board/size_helpers.rs b/src/board/size_helpers.rs
+index 2efe0a8..8c15047 100644
+--- a/src/board/size_helpers.rs
++++ b/src/board/size_helpers.rs
+@@ -56,7 +56,7 @@ pub struct ViewTransform {
+ }
+ 
+ impl ViewTransform {
+-    fn to_scene(&self, cx: f64, cy: f64) -> Point {
++    fn to_scene(self, cx: f64, cy: f64) -> Point {
+         [
+             (cx - self.offset_left) / self.zoom - self.scroll_x,
+             (cy - self.offset_top) / self.zoom - self.scroll_y,
+diff --git a/src/board_model.rs b/src/board_model.rs
+index 3dc6e93..d38f37d 100644
+--- a/src/board_model.rs
++++ b/src/board_model.rs
+@@ -44,8 +44,9 @@ impl Default for ExportedAppState {
+ 
+ /// A new block's height in the page, px.
+ pub const DEFAULT_HEIGHT: f32 = 360.;
+-/// What `.excalidraw` files we write say made them (`source`).
+-pub const FILE_SOURCE: &str = "https://quiet.md";
++/// What the `.excalidraw` files Lattice writes say made them (`source`), as
++/// the Tauri app's Excalidraw writes them.
++pub const FILE_SOURCE: &str = "https://excalidraw.com";
+ 
+ /// One scene: `elements`, `files` and `app` (canvas color, grid, locked
+ /// groups), in a document or a `.excalidraw` file. `height` is the block's
+diff --git a/src/board_model/consts.rs b/src/board_model/consts.rs
+index e9e74c4..021d0f0 100644
+--- a/src/board_model/consts.rs
++++ b/src/board_model/consts.rs
+@@ -123,8 +123,10 @@ pub const ROUGHNESS_CARTOONIST: f64 = 2.;
+ 
+ /// `STROKE_WIDTH` thin / medium / bold / extraBold.
+ pub const STROKE_WIDTH: [f64; 4] = [1., 2., 4., 8.];
+-/// `FREEDRAW_STROKE_WIDTH`.
+-pub const FREEDRAW_STROKE_WIDTH: [f64; 4] = [0.5, 1., 2., 4.];
++/// `FREEDRAW_STROKE_WIDTH`, at the shapes' widths as Excalidraw 0.18 (the
++/// Tauri board's) draws the pen: upstream @ 3a317b5 halves them, which puts
++/// a new stroke at width 1, a hairline that breaks up when zoomed out.
++pub const FREEDRAW_STROKE_WIDTH: [f64; 4] = STROKE_WIDTH;
+ 
+ /// `DEFAULT_ELEMENT_PROPS`.
+ pub const DEFAULT_STROKE_COLOR: &str = COLOR_CHARCOAL_BLACK;
+diff --git a/tests/board_fonts.rs b/tests/board_fonts.rs
+index 8d55c7f..c55db28 100644
+--- a/tests/board_fonts.rs
++++ b/tests/board_fonts.rs
+@@ -22,17 +22,12 @@ mod board {
+     use lattice_board_core::board::new_element::{ElementOpts, TextOpts, new_text_element};
+     use lattice_board_core::board::text_measure::*;
+     use lattice_board_core::board::types::TextAlign;
+-    use std::sync::LazyLock;
+ 
++    // Lattice bundles the fonts with the view crate, and not Xiaolai.
+     static EXCALIFONT: &[u8] =
+-        include_bytes!("../../../assets/fonts/excalidraw/Excalifont-Regular.ttf");
+-    static NUNITO: &[u8] = include_bytes!("../../../assets/fonts/excalidraw/Nunito-Medium.ttf");
+-    static XIAOLAI: LazyLock<Vec<u8>> = LazyLock::new(|| {
+-        miniz_oxide::inflate::decompress_to_vec_zlib(include_bytes!(
+-            "../../../assets/fonts/excalidraw/Xiaolai-Regular.ttf.zlib"
+-        ))
+-        .unwrap()
+-    });
++        include_bytes!("../../lattice-board/assets/fonts/excalidraw/Excalifont-Regular.ttf");
++    static NUNITO: &[u8] =
++        include_bytes!("../../lattice-board/assets/fonts/excalidraw/Nunito-Medium.ttf");
+ 
+     fn close(a: f64, b: f64) {
+         assert!((a - b).abs() < 1e-9, "{a} != {b}");
+@@ -65,11 +60,7 @@ mod board {
+     /// for a 1000-unit font, and is followed).
+     #[test]
+     fn metadata_matches_the_fonts() {
+-        for (font, family) in [
+-            (EXCALIFONT, ff::EXCALIFONT),
+-            (NUNITO, ff::NUNITO),
+-            (XIAOLAI.as_slice(), XIAOLAI_FALLBACK),
+-        ] {
++        for (font, family) in [(EXCALIFONT, ff::EXCALIFONT), (NUNITO, ff::NUNITO)] {
+             let m = font_metrics(family);
+             let (head, hhea) = (table(font, b"head"), table(font, b"hhea"));
+             assert_eq!(u16_at(head, 18) as f64, m.units_per_em);
+@@ -161,7 +152,7 @@ mod board {
+     fn subsets_keep_the_asked_glyphs() {
+         for (font, chars, keep) in [
+             (EXCALIFONT, "Hello, wörld!", true),
+-            (XIAOLAI.as_slice(), "你好，世界한국어", false),
++            (NUNITO, "Hello, wörld!", false),
+         ] {
+             let chars: Vec<char> = chars.chars().collect();
+             let sub = subset(font, &chars, keep).unwrap();
+@@ -227,13 +218,12 @@ mod board {
+         match family {
+             ff::EXCALIFONT => Some(EXCALIFONT),
+             ff::NUNITO => Some(NUNITO),
+-            XIAOLAI_FALLBACK => Some(XIAOLAI.as_slice()),
+             _ => None,
+         }
+     }
+ 
+-    /// `generateFontFaceDeclarations`: Xiaolai first (Excalifont's text holds
+-    /// CJK), then the families in scene order; local families left out.
++    /// `generateFontFaceDeclarations`: the families in scene order; local
++    /// families, and Xiaolai, which Lattice doesn't bundle, left out.
+     #[test]
+     fn svg_export_inlines_fonts() {
+         set_font_source(source);
+@@ -268,7 +258,7 @@ mod board {
+             .match_indices("font-family: ")
+             .map(|(i, _)| style[i + 13..].split(';').next().unwrap())
+             .collect();
+-        assert_eq!(names, ["Xiaolai", "Excalifont", "Nunito"]);
++        assert_eq!(names, ["Excalifont", "Nunito"]);
+         assert!(style.contains("src: url(data:font/ttf;base64,"));
+         assert!(svg.contains(r#"font-family="Excalifont, Xiaolai, sans-serif, Segoe UI Emoji""#));
+         // the style goes into <defs>; an SVG without text has an empty one

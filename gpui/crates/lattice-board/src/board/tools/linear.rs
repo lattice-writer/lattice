@@ -365,7 +365,9 @@ pub fn hover(me: &mut BoardView, p: [f64; 2], mods: Mods, cx: &mut Context<Board
         return;
     };
     let pts = el.points().unwrap_or(&[]).to_vec();
-    let last = *pts.last().unwrap();
+    let Some(&last) = pts.last() else {
+        return;
+    };
     let local = [p[0] - el.x, p[1] - el.y];
     if Some(last) == le.last_committed_point {
         if point_distance(local, last) >= LINE_CONFIRM_THRESHOLD {

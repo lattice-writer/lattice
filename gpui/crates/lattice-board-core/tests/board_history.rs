@@ -895,6 +895,37 @@ mod board {
     const VIOLET: &str = "#eebefa";
     const TRANSPARENT: &str = "transparent";
 
+    #[test]
+    fn imported_board_with_matching_image_and_file_ids_undoes_to_the_original_picture() {
+        use lattice_board_core::board::{clipboard::merge_scene_files, restore::restore_files};
+        let mut ed = Ed::new();
+        let files = |path: &str| {
+            restore_files(Some(
+                &json!({"pic":{"id":"pic", "mimeType":"image/png", "path":path}}),
+            ))
+        };
+        let mut store = files(".assets/original.png");
+        let mut images = vec![new_image_element(
+            opts("img", "a0"),
+            Some(ImageStatus::Saved),
+            Some("pic".into()),
+            None,
+            None,
+        )];
+        ed.remote(images.clone());
+        merge_scene_files(&mut store, &mut images, &files(".assets/import.png"));
+        ed.update(Some(images), |_| {}, Some(CaptureUpdateAction::Immediately));
+        let path = |e: &Ed| {
+            let id = e.get("img").image().unwrap().file_id.as_deref().unwrap();
+            store[id].path.clone().unwrap()
+        };
+        assert_eq!(path(&ed), ".assets/import.png");
+        ed.undo();
+        assert_eq!(path(&ed), ".assets/original.png");
+        ed.redo();
+        assert_eq!(path(&ed), ".assets/import.png");
+    }
+
     /// Scene, app state, store and history, committing the way `App` does.
     struct Ed {
         scene: Scene,
@@ -2212,6 +2243,43 @@ mod board {
     }
 
     #[test]
+    fn pinch_zooms_about_the_fingers_within_the_button_range() {
+        let c = Canvas {
+            offset_left: 40.,
+            offset_top: 30.,
+            width: 1000.,
+            height: 800.,
+        };
+        let v = Viewport {
+            scroll_x: -123.5,
+            scroll_y: 77.25,
+            zoom: 1.3,
+        };
+        let at = [333., 211.];
+        let before = viewport_coords_to_scene_coords(at, v, c);
+        for m in [0.1, -0.1, 0.02, -0.5] {
+            let next = zoom_by_pinch(at[0], at[1], m, v, c);
+            assert!(close(next.zoom, get_normalized_zoom(1.3 * (1. + m))));
+            let after = viewport_coords_to_scene_coords(at, next, c);
+            assert!(
+                close(before[0], after[0]) && close(before[1], after[1]),
+                "{before:?} {after:?}"
+            );
+        }
+        // the same limits as the zoom buttons; a bogus delta changes nothing
+        assert_eq!(
+            zoom_by_pinch(at[0], at[1], 5., Viewport { zoom: 29., ..v }, c).zoom,
+            30.
+        );
+        assert_eq!(
+            zoom_by_pinch(at[0], at[1], -0.9, Viewport { zoom: 0.11, ..v }, c).zoom,
+            0.1
+        );
+        assert_eq!(zoom_by_pinch(at[0], at[1], -3., v, c).zoom, 0.1);
+        assert_eq!(zoom_by_pinch(at[0], at[1], f64::NAN, v, c), v);
+    }
+
+    #[test]
     fn coordinates_round_trip() {
         let c = Canvas {
             offset_left: 12.,
@@ -2379,7 +2447,7 @@ mod board {
         );
         assert_eq!(a.current_item_end_arrowhead, Some(Arrowhead::Arrow));
         assert_eq!(a.current_item_stroke_width(false), 2.);
-        assert_eq!(a.current_item_stroke_width(true), 2.);
+        assert_eq!(a.current_item_stroke_width(true), 1.);
         let exported: Vec<&str> = APP_STATE_STORAGE_CONF
             .iter()
             .filter(|(_, c)| c.export)

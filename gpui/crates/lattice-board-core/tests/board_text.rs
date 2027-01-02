@@ -34,10 +34,6 @@
 //!   measurement-count spy and render-environment test (no spies; one
 //!   measurer per call here).
 
-// The ported tests keep Excalidraw's helper signatures, so each stays
-// traceable to its upstream counterpart.
-#![allow(clippy::too_many_arguments)]
-
 mod board {
     use lattice_board_core::board::binding::NO_BINDING_HOOKS;
     use lattice_board_core::board::consts::*;
@@ -1296,6 +1292,96 @@ mod board {
             caret_viewport_bounds(M, &b, "Hello World", 8, true, |p| p),
             [20., 25., 20., 50.]
         );
+    }
+
+    /// The editor lays its lines out as GPUI does, centered in the line box
+    /// by an ascent and descent: with `line_box_metrics` its baselines are
+    /// the board's (`display::text_run`) for every family and size.
+    #[test]
+    fn editor_baselines_are_the_boards() {
+        use lattice_board_core::board::display::{Paint, text_run};
+        for family in font_family::ALL.into_iter().chain([XIAOLAI_FALLBACK]) {
+            for size in [16., 20., 28., 36., 13.7] {
+                let lh = get_line_height(family);
+                let run = text_run(
+                    "one\ntwo\nthree",
+                    100.,
+                    family,
+                    size,
+                    lh,
+                    TextAlign::Center,
+                    Paint::CanvasBackground,
+                );
+                let (a, d) = line_box_metrics(family, size);
+                for l in &run.lines {
+                    assert!(
+                        (l.top + (run.line_height - a - d) / 2. + a - l.baseline).abs() < 1e-9,
+                        "{family} {size}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The editor's rows are the board's lines: `editor_lines` over the
+    /// value gives the lines the board draws (the element's wrapped text),
+    /// and the editor's alignment point is where the board aligns them.
+    #[test]
+    fn editor_lines_are_the_boards() {
+        use lattice_board_core::board::display::{Paint, text_run};
+        let texts = [
+            "Hello World!",
+            "A longer sentence that wraps inside the box 中文也换行",
+            "第一行 line one\nsecond 第二行",
+            "  spaced   out   words  ",
+            "中文没有空格也会在字之间换行，标点不在行首。",
+        ];
+        for ty in [
+            ElementType::Rectangle,
+            ElementType::Ellipse,
+            ElementType::Diamond,
+        ] {
+            for align in [TextAlign::Left, TextAlign::Center, TextAlign::Right] {
+                for text in texts {
+                    setup();
+                    let c = shape(ty, 10., 20., 120., 75.);
+                    let cid = c.id.clone();
+                    let mut scene = Scene::new(vec![c]);
+                    let mut s = start_label(&mut scene, &cid);
+                    let tid = s.element_id.clone();
+                    scene.mutate_element(&tid, true, |e| {
+                        if let Some(t) = e.text_mut() {
+                            t.text_align = align;
+                        }
+                    });
+                    let l = s
+                        .on_change(&mut scene, M, text, 760., &view(800., 1.))
+                        .style
+                        .layout
+                        .unwrap();
+                    let (t, d) = (get(&scene, &tid).clone(), txt(&scene, &tid).clone());
+                    let rows: Vec<String> = editor_lines(M, &l.text, text, l.wraps)
+                        .into_iter()
+                        .map(|r| r.text)
+                        .collect();
+                    assert_eq!(rows.join("\n"), d.text, "{ty:?} {align:?} {text:?}");
+                    let run = text_run(
+                        &d.text,
+                        t.width,
+                        d.font_family,
+                        d.font_size,
+                        d.line_height,
+                        d.text_align,
+                        Paint::CanvasBackground,
+                    );
+                    assert_eq!(
+                        l.placement.anchor,
+                        [t.x + run.lines[0].x, t.y],
+                        "{ty:?} {align:?} {text:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -2656,5 +2742,69 @@ mod board {
             (n.width, n.x),
             (STICKY_NOTE_MIN_SIZE, 100. - STICKY_NOTE_MIN_SIZE)
         );
+    }
+
+    #[test]
+    fn rtl_text_aligns_right_in_display_svg_and_caret() {
+        use lattice_board_core::board::color::Rgba;
+        use lattice_board_core::board::display::{Paint, text_run};
+        use lattice_board_core::board::export_svg::{SvgExportOpts, export_to_svg};
+        use lattice_board_core::board::text_edit::{TextBox, caret_index_at};
+        use std::collections::BTreeMap;
+
+        let run = text_run(
+            "مرحبا",
+            200.,
+            5,
+            20.,
+            1.25,
+            TextAlign::Left,
+            Paint::Color(Rgba::rgb(0, 0, 0)),
+        );
+        assert!(run.rtl);
+        assert_eq!(run.lines[0].x, 200.);
+        let ltr = text_run(
+            "hello",
+            200.,
+            5,
+            20.,
+            1.25,
+            TextAlign::Left,
+            Paint::Color(Rgba::rgb(0, 0, 0)),
+        );
+        assert!(!ltr.rtl);
+        assert_eq!(ltr.lines[0].x, 0.);
+
+        // SVG export puts text-anchor="end" at x = width (not x = 0).
+        let mut el = new_text_element(
+            TextOpts {
+                text: "مرحبا".into(),
+                text_align: Some(TextAlign::Left),
+                ..Default::default()
+            },
+            ElementOpts::at(10., 20.),
+            M,
+        );
+        el.width = 200.;
+        let svg = export_to_svg(&[el], &BTreeMap::new(), M, &SvgExportOpts::default());
+        assert!(svg.contains(r#"x="200""#), "{svg}");
+        assert!(svg.contains(r#"text-anchor="end""#), "{svg}");
+        assert!(svg.contains(r#"direction="rtl""#), "{svg}");
+
+        // Clicking near the right edge of a left-aligned RTL box lands at byte 0.
+        let tb = TextBox {
+            x: 0.,
+            y: 0.,
+            width: 200.,
+            height: 25.,
+            angle: 0.,
+            align: TextAlign::Left,
+            font: Font {
+                size: 20.,
+                family: 5,
+            },
+            line_height_px: 25.,
+        };
+        assert_eq!(caret_index_at(M, &tb, "مرحبا", [199., 10.], false), 0);
     }
 }

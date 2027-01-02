@@ -1205,11 +1205,9 @@ fn duplicate_action_duplicating_within_group() {
     r2.group_ids = vec!["group1".into()];
     let mut els = vec![r1, r2];
     sync_invalid_indices(&mut els);
-    let a = AppState {
-        selected_element_ids: BTreeSet::from(["r2".to_string()]),
-        editing_group_id: Some("group1".into()),
-        ..Default::default()
-    };
+    let mut a = AppState::default();
+    a.selected_element_ids = BTreeSet::from(["r2".to_string()]);
+    a.editing_group_id = Some("group1".into());
     let r = dup(&els, &a);
     let (next, app) = (r.elements.unwrap(), r.app_state.unwrap());
     assert_eq!(ids(&next), ["r1", "r2", "r2'"]);
@@ -1231,10 +1229,8 @@ fn dup_z_order(selected: &str, expected: &[&str]) {
         rect("r3", 20., 20., 100., 100.),
     ];
     sync_invalid_indices(&mut els);
-    let a = AppState {
-        selected_element_ids: BTreeSet::from([selected.to_string()]),
-        ..Default::default()
-    };
+    let mut a = AppState::default();
+    a.selected_element_ids = BTreeSet::from([selected.to_string()]);
     let r = dup(&els, &a);
     let (next, app) = (r.elements.unwrap(), r.app_state.unwrap());
     assert_eq!(ids(&next), expected);
@@ -1282,15 +1278,13 @@ fn scene(
         })
         .collect();
     sync_invalid_indices(&mut els);
-    let a = AppState {
-        selected_element_ids: selected.iter().map(|s| s.to_string()).collect(),
-        selected_group_ids: selected_groups
-            .iter()
-            .map(|g| (g.to_string(), true))
-            .collect(),
-        editing_group_id: editing.map(String::from),
-        ..Default::default()
-    };
+    let mut a = AppState::default();
+    a.selected_element_ids = selected.iter().map(|s| s.to_string()).collect();
+    a.selected_group_ids = selected_groups
+        .iter()
+        .map(|g| (g.to_string(), true))
+        .collect();
+    a.editing_group_id = editing.map(String::from);
     (els, a)
 }
 fn create_and_select_two_rectangles() -> (Vec<Element>, AppState) {

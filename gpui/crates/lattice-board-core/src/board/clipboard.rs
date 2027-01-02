@@ -14,8 +14,8 @@
 //!
 //! The system clipboard and drag-and-drop plumbing are the app's: it hands
 //! over the plain text, the HTML and the files, and writes what
-//! `copy_to_clipboard` returns. Not ported: spreadsheets (charts), Mermaid,
-//! embeddable URLs (no embeds on our board), fetching pasted image URLs, the
+//! `copy_to_clipboard` returns; it opens the charts dialog for a spreadsheet
+//! (`charts`) and converts Mermaid (`mermaid`). Not ported: embeddable URLs (no embeds on our board), fetching pasted image URLs, the
 //! stats panel and scroll-into-view tweaks of text paste, the host's
 //! `onPaste` / `onDuplicate`.
 
@@ -25,7 +25,9 @@ use super::bounds::get_common_bounds;
 use super::consts::*;
 use super::duplicate::{DuplicateMode, duplicate_elements};
 use super::fractional_index::sync_moved_indices;
-use super::frame::{add_elements_to_frame, filter_elements_eligible_as_frame_children};
+use super::frame::{
+    add_elements_to_frame, elements_are_in_frame_bounds, filter_elements_eligible_as_frame_children,
+};
 use super::image::{is_supported_image_file_type, mime};
 use super::json::{element_to_json, file_to_json};
 use super::math::Point;
@@ -244,7 +246,8 @@ pub fn parse_clipboard(
         }
         None => text.unwrap_or("").trim().to_string(),
     };
-    if let Ok(v) = serde_json::from_str::<Value>(&value) {
+    if let Ok(v) = serde_json::from_str::<Value>(value.trim_start().trim_start_matches('\u{feff}'))
+    {
         let ty = v.get("type").and_then(Value::as_str);
         let contains = matches!(
             ty,
@@ -276,6 +279,11 @@ pub enum PasteContent {
     MixedContent(Vec<MixedItem>),
     /// The pasted image files (by index into what the app passed).
     ImageFiles(Vec<usize>),
+    /// Spreadsheet data, for the charts dialog (`raw`: the pasted text).
+    Spreadsheet {
+        data: super::charts::Spreadsheet,
+        raw: String,
+    },
     /// SVG code pasted as text, inserted as an SVG image.
     SvgText(String),
     /// Excalidraw elements, raw (`skeletons`: to convert with
@@ -285,6 +293,8 @@ pub enum PasteContent {
         files: Option<Value>,
         skeletons: bool,
     },
+    /// Maybe a Mermaid definition: converted, or pasted as `Text` if it fails.
+    Mermaid(String),
     Text(String),
     Nothing,
 }
@@ -301,6 +311,15 @@ pub fn route_paste(
         && let Some(m) = &data.mixed_content
     {
         return PasteContent::MixedContent(m.clone());
+    }
+    if !is_plain_paste
+        && let Some(t) = data.text.as_ref().filter(|t| !t.is_empty())
+        && let Ok(s) = super::charts::try_parse_spreadsheet(t)
+    {
+        return PasteContent::Spreadsheet {
+            data: s,
+            raw: t.clone(),
+        };
     }
     let images: Vec<usize> = image_files
         .iter()
@@ -321,13 +340,26 @@ pub fn route_paste(
         }
     }
     if let Some(e) = &data.elements {
+        // A scene without a files field has the same isolated file ids as
+        // one with files: {}. Library inserts and API skeletons can reuse ids.
+        let files = data
+            .files
+            .clone()
+            .or_else(|| (!data.programmatic_api).then(|| Value::Object(Default::default())));
         return PasteContent::Elements {
             elements: e.clone(),
-            files: data.files.clone(),
+            files,
             skeletons: data.programmatic_api,
         };
     }
     match &data.text {
+        Some(t)
+            if !t.is_empty()
+                && !is_plain_paste
+                && super::mermaid::is_maybe_mermaid_definition(t) =>
+        {
+            PasteContent::Mermaid(t.clone())
+        }
         Some(t) if !t.is_empty() => PasteContent::Text(t.clone()),
         _ => PasteContent::Nothing,
     }
@@ -361,6 +393,9 @@ pub struct PasteOpts<'a> {
     pub preserve_frame_children_order: bool,
     /// The top-layer frame under the point (`getTopLayerFrameAtSceneCoords`).
     pub top_layer_frame: Option<&'a str>,
+    /// Into the frame whole or not at all (a chart, a Mermaid diagram): only
+    /// when all of it fits inside, not each element that overlaps (upstream).
+    pub whole: bool,
     pub measure: &'a dyn Measure,
     pub hooks: &'a dyn BindingHooks,
 }
@@ -417,7 +452,10 @@ pub fn add_elements_from_paste_or_library(
         None,
         o.hooks,
     );
-    let duplicated = dup.duplicated_elements;
+    let mut duplicated = dup.duplicated_elements;
+    if let Some(files) = files {
+        merge_scene_files(files_store, &mut duplicated, files);
+    }
     let ids: Vec<String> = duplicated.iter().map(|e| e.id.clone()).collect();
     let set: FxHashSet<String> = ids.iter().cloned().collect();
     let mut next: Vec<Element> = scene.elements_including_deleted().to_vec();
@@ -426,14 +464,29 @@ pub fn add_elements_from_paste_or_library(
     if let Some(frame_id) = o.top_layer_frame
         && let Some(frame) = scene.get_element(frame_id).cloned()
     {
+        // `whole`: a chart pasted across the frame's edge stayed half outside,
+        // its tallest bar, title and axis clipped away by the frame
         let eligible: Vec<String> = {
             let m = array_to_map(&next);
-            filter_elements_eligible_as_frame_children(&duplicated, &frame, &m)
+            let pasted: Vec<&Element> = duplicated
                 .iter()
-                .map(|e| e.id.clone())
-                .collect()
+                .filter(|e| {
+                    !e.is_frame_like() && !e.frame_id.as_deref().is_some_and(|f| set.contains(f))
+                })
+                .collect();
+            if o.whole && (pasted.is_empty() || !elements_are_in_frame_bounds(&pasted, &frame, &m))
+            {
+                vec![]
+            } else {
+                filter_elements_eligible_as_frame_children(&duplicated, &frame, &m)
+                    .iter()
+                    .map(|e| e.id.clone())
+                    .collect()
+            }
         };
-        add_elements_to_frame(&mut next, &eligible, frame_id);
+        if !eligible.is_empty() {
+            add_elements_to_frame(&mut next, &eligible, frame_id);
+        }
     }
     scene.replace_all_elements(next);
     for id in &ids {
@@ -447,9 +500,6 @@ pub fn add_elements_from_paste_or_library(
         let c = t.container_id().map(str::to_owned);
         redraw_text_bounding_box(scene, &t, c.as_deref(), o.measure);
     }
-    if let Some(files) = files {
-        add_missing_files(files_store, files);
-    }
     let all = scene.elements_including_deleted();
     let dups: Vec<&Element> = ids
         .iter()
@@ -461,6 +511,48 @@ pub fn add_elements_from_paste_or_library(
         duplicated: ids,
         selection,
     })
+}
+
+/// File ids are local to a scene. Preserve the old file for existing elements
+/// and undo, and give every incoming use of a conflicting id the same new one.
+pub fn merge_scene_files(
+    store: &mut BTreeMap<String, FileData>,
+    elements: &mut [Element],
+    files: &BTreeMap<String, FileData>,
+) {
+    let mut renamed = BTreeMap::new();
+    for e in elements {
+        let Some(id) = e.image().and_then(|i| i.file_id.as_deref()) else {
+            continue;
+        };
+        let Some(old) = store.get(id) else { continue };
+        if old.path.is_none() && old.data_url.is_none() {
+            continue;
+        }
+        let incoming = files.get(id);
+        // Empty or undecodable data URLs fall back to the path. A missing
+        // file in a loaded scene must not silently borrow this board's image.
+        // Equal bytes can carry different plugin fields. Preserve each
+        // scene's metadata on export without splitting identical records.
+        if incoming.is_some_and(|f| {
+            old.data_url == f.data_url && old.path == f.path && old.extra == f.extra
+        }) {
+            continue;
+        }
+        let key = renamed.entry(id.to_owned()).or_insert_with(|| {
+            let mut key = super::random::random_id();
+            while store.contains_key(&key) || files.contains_key(&key) {
+                key = super::random::random_id();
+            }
+            if let Some(mut file) = incoming.cloned() {
+                file.id.clone_from(&key);
+                store.insert(key.clone(), file);
+            }
+            key
+        });
+        mutate_element(e, |e| e.image_mut().unwrap().file_id = Some(key.clone()));
+    }
+    add_missing_files(store, files);
 }
 
 /// `addMissingFiles`: files not known yet (or known without data) are added.

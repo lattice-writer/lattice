@@ -277,6 +277,8 @@ pub fn get_visible_gaps(
     let mut bounds: Vec<Bounds> = reference_groups(elements, selected, ctx, map)
         .iter()
         .map(|g| get_common_bounds(g.iter().copied(), map).map(round6))
+        // a NaN / inf or inverted box (an element gone wrong) has no gaps; it panicked below
+        .filter(|b| b.iter().all(|v| v.is_finite()) && b[0] <= b[2] && b[1] <= b[3])
         .collect();
     let mut out = VisibleGaps::default();
     bounds.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -288,14 +290,17 @@ pub fn get_visible_gaps(
             if c > VISIBLE_GAPS_LIMIT_PER_AXIS {
                 break 'h;
             }
-            if s[2] < e[0] && ranges_overlap([s[1], s[3]], [e[1], e[3]]) {
+            if s[2] < e[0]
+                && ranges_overlap([s[1], s[3]], [e[1], e[3]])
+                && let Some(overlap) = range_intersection([s[1], s[3]], [e[1], e[3]])
+            {
                 out.horizontal_gaps.push(Gap {
                     start_bounds: s,
                     end_bounds: e,
                     start_side: [[s[2], s[1]], [s[2], s[3]]],
                     end_side: [[e[0], e[1]], [e[0], e[3]]],
                     length: e[0] - s[2],
-                    overlap: range_intersection([s[1], s[3]], [e[1], e[3]]).unwrap(),
+                    overlap,
                 });
             }
         }
@@ -309,14 +314,17 @@ pub fn get_visible_gaps(
             if c > VISIBLE_GAPS_LIMIT_PER_AXIS {
                 break 'v;
             }
-            if s[3] < e[1] && ranges_overlap([s[0], s[2]], [e[0], e[2]]) {
+            if s[3] < e[1]
+                && ranges_overlap([s[0], s[2]], [e[0], e[2]])
+                && let Some(overlap) = range_intersection([s[0], s[2]], [e[0], e[2]])
+            {
                 out.vertical_gaps.push(Gap {
                     start_bounds: s,
                     end_bounds: e,
                     start_side: [[s[0], s[3]], [s[2], s[3]]],
                     end_side: [[e[0], e[1]], [e[2], e[1]]],
                     length: e[1] - s[3],
-                    overlap: range_intersection([s[0], s[2]], [e[0], e[2]]).unwrap(),
+                    overlap,
                 });
             }
         }
@@ -602,6 +610,10 @@ fn create_point_snap_lines(xs: &[Snap], ys: &[Snap]) -> Vec<SnapLine> {
         let mut map: Vec<(f64, Vec<Point>)> = vec![];
         for s in snaps {
             let Snap::Point(p) = s else { continue };
+            // NaN never equals itself: its line was looked up in vain and unwrapped (a panic)
+            if !p.points.iter().flatten().all(|v| v.is_finite()) {
+                continue;
+            }
             let key = round6(p.points[0][k]);
             let key = if key == 0. { 0. } else { key };
             let pts = p.points.map(|q| [round6(q[0]), round6(q[1])]);
@@ -615,18 +627,17 @@ fn create_point_snap_lines(xs: &[Snap], ys: &[Snap]) -> Vec<SnapLine> {
         }
         js_object_order(keys)
             .into_iter()
-            .map(|key| {
+            .filter_map(|key| {
                 let mut pts: Vec<Point> = map
                     .iter()
-                    .find(|(k2, _)| *k2 == key)
-                    .unwrap()
+                    .find(|(k2, _)| *k2 == key)?
                     .1
                     .iter()
                     .map(|p| if k == 0 { [key, p[1]] } else { [p[0], key] })
                     .collect();
                 let o = 1 - k;
                 pts.sort_by(|a, b| a[o].total_cmp(&b[o]));
-                SnapLine::Points(dedupe_points(pts))
+                Some(SnapLine::Points(dedupe_points(pts)))
             })
             .collect::<Vec<_>>()
     };

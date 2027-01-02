@@ -545,6 +545,7 @@ pub(crate) fn picture(
         elements: els,
         files,
         app: me.app.for_export(),
+        ..Default::default()
     };
     let href = |f: &super::types::FileData| -> Option<String> { f.data_url.clone() };
     let scene = super::json::serialize_as_json(
@@ -626,6 +627,7 @@ pub fn insert_scene(
         retain_seed,
         preserve_frame_children_order: false,
         top_layer_frame: frame.as_deref(),
+        whole: false,
         measure: &*m,
         hooks: &hooks,
     };
@@ -740,7 +742,10 @@ pub fn paste(me: &mut BoardView, plain: bool, window: &mut Window, cx: &mut Cont
                 .collect();
             super::tools::image::insert_images(me, imgs, at, window, cx);
         }
-        PasteContent::Text(t) => paste_text(me, &t, plain, at, cx),
+        // the board draws no Mermaid and no charts: both paste as their text
+        PasteContent::Text(t)
+        | PasteContent::Mermaid(t)
+        | PasteContent::Spreadsheet { raw: t, .. } => paste_text(me, &t, plain, at, cx),
         PasteContent::MixedContent(items) => {
             let t: Vec<String> = items
                 .into_iter()

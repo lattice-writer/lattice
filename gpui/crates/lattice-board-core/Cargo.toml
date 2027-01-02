@@ -13,9 +13,17 @@ base64 = "0.22"
 html5ever = "0.27"
 markup5ever_rcdom = "0.3"
 miniz_oxide = "0.8"
+quick-xml = "0.37"
 regex = "1"
 rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha1_smol = "1"
 unicode-normalization = "0.1"
+web-time = { version = "1", features = ["serde"] }
 
+
+# quiet.md's `mermaid` feature draws Mermaid with its vendored pele-rs, which
+# Lattice does not build: the feature is not declared, so it stays off.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mermaid"))'] }

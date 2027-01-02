@@ -10,13 +10,10 @@
 
 use crate::board::json::serialize_as_json;
 use crate::board::mutate::bump_version;
-use crate::board::restore::{ExportedAppState, RestoreOpts, load_file};
-use crate::board::types::{Element, FileData};
-use std::collections::BTreeMap;
+use crate::board::restore::{RestoreOpts, load_file};
+use crate::board::types::Element;
 
-/// What the `.excalidraw` files Lattice writes say made them (`source`), as
-/// the Tauri app's Excalidraw writes them.
-pub const FILE_SOURCE: &str = "https://excalidraw.com";
+pub use crate::board_model::{Board, DEFAULT_HEIGHT, FILE_SOURCE};
 
 /// `updated` is left out too: an element written without one is stamped on
 /// every read.
@@ -40,27 +37,14 @@ fn follow_rewritten_text(base: &Element, file: &mut Element) {
     }
 }
 
-/// One scene: its non-deleted elements in z-order, its files, and what a
-/// file keeps of the app state (canvas color, grid).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Board {
-    pub elements: Vec<Element>,
-    pub files: BTreeMap<String, FileData>,
-    pub app: ExportedAppState,
-}
-
 impl Board {
     /// A `.excalidraw` file's text; an empty file is an empty board.
     pub fn from_file(json: &str) -> Result<Board, String> {
-        if json.trim().is_empty() {
+        if json.trim_start_matches('\u{feff}').trim().is_empty() {
             return Ok(Board::default());
         }
         let d = load_file(json, &RestoreOpts::load())?;
-        Ok(Board {
-            elements: d.elements.into_iter().filter(|e| !e.is_deleted).collect(),
-            files: d.files,
-            app: d.app_state,
-        })
+        Ok(Board::new(d.elements, d.files, d.app_state, DEFAULT_HEIGHT))
     }
 
     /// The official JSON, as a file holds it.
@@ -133,15 +117,5 @@ impl Board {
         }
         crate::board::fractional_index::order_by_fractional_index(&mut out);
         out
-    }
-
-    /// Changes whenever an element does (`getSceneVersion` plus the count).
-    pub fn version(&self) -> u64 {
-        self.elements
-            .iter()
-            .fold(self.elements.len() as u64, |n, e| {
-                n.wrapping_mul(31)
-                    .wrapping_add(e.version as u64 ^ e.version_nonce as u64)
-            })
     }
 }

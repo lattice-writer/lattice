@@ -166,8 +166,7 @@ pub fn color(c: BRgba, opacity: f64) -> Hsla {
     )
 }
 
-/// What a display item's paint draws as (`display::theme_color`: a sticky
-/// note's shadow and edge stay as they are).
+/// A paint as drawn (sticky shadows and edges keep theirs).
 pub fn paint_color(p: Paint, d: &ElementDisplay, canvas: Hsla) -> Hsla {
     match p {
         Paint::Color(c) => hsla(dl::theme_color(c, d.ty, crate::theme::dark()), d.opacity),
@@ -176,6 +175,7 @@ pub fn paint_color(p: Paint, d: &ElementDisplay, canvas: Hsla) -> Hsla {
             h.a *= d.opacity as f32;
             h
         }
+        Paint::Neutral(n) => color(n.light(), d.opacity),
     }
 }
 
@@ -349,7 +349,11 @@ impl Painter {
                 })
         });
         if !fresh {
-            let display = element_display(e, scene, m, opts).map(Rc::new);
+            let display = e
+                .drawable()
+                .then(|| element_display(e, scene, m, opts))
+                .flatten()
+                .map(Rc::new);
             let mut b = get_element_bounds(e, scene, false);
             let pad = e.stroke_width * 2. + 4.;
             b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
@@ -898,6 +902,16 @@ fn build_paths(d: &ElementDisplay, b: f32, clip: Option<&[geom::Pt]>) -> Vec<Bui
     out
 }
 
+/// How much of a line's width lies left of its anchor: right-to-left text
+/// aligned left by default ends there.
+fn lead(t: &dl::TextRun) -> f32 {
+    match t.align {
+        TextAlign::Left if !t.rtl => 0.,
+        TextAlign::Center => 0.5,
+        _ => 1.,
+    }
+}
+
 /// Unrotated text: each line shaped at the zoomed size, its baseline on
 /// upstream's (`fillText` at `textBaseline = "alphabetic"`).
 fn paint_text(
@@ -923,11 +937,7 @@ fn paint_text(
             None,
         );
         let at = view.to_screen(d.to_scene([l.x, l.baseline]));
-        let x = match t.align {
-            TextAlign::Left => at.x,
-            TextAlign::Center => at.x - line.width / 2.,
-            TextAlign::Right => at.x - line.width,
-        };
+        let x = at.x - line.width * lead(t);
         // with no leading, GPUI puts the baseline `ascent` below the origin
         let _ = line.paint(
             point(x, at.y - line.ascent),
@@ -1006,11 +1016,7 @@ fn text_sprite(t: &dl::TextRun, m: &GpuiMeasure) -> Option<(SharedString, [f64; 
     let (mut x1, mut x2) = (f64::INFINITY, f64::NEG_INFINITY);
     for l in &t.lines {
         let w = m.line_width(&l.text, font);
-        let left = match t.align {
-            TextAlign::Left => l.x,
-            TextAlign::Center => l.x - w / 2.,
-            TextAlign::Right => l.x - w,
-        };
+        let left = l.x - w * lead(t) as f64;
         (x1, x2) = (x1.min(left), x2.max(left + w));
     }
     let (y1, y2) = (t.lines.first()?.top, t.lines.last()?.top + t.line_height);
@@ -1029,11 +1035,7 @@ fn text_sprite(t: &dl::TextRun, m: &GpuiMeasure) -> Option<(SharedString, [f64; 
             continue;
         }
         let w = m.line_width(&l.text, font);
-        let left = match t.align {
-            TextAlign::Left => l.x,
-            TextAlign::Center => l.x - w / 2.,
-            TextAlign::Right => l.x - w,
-        };
+        let left = l.x - w * lead(t) as f64;
         let d = glyph_path(&m.0, &l.text, t.font_family, t.font_size, left, l.baseline);
         svg.push_str(&format!(r##"<path d="{d}" fill="#000"/>"##));
     }

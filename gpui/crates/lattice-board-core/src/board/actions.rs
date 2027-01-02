@@ -64,6 +64,7 @@ pub fn update_active_tool(
 
 mod align;
 mod canvas;
+mod convert;
 mod delete;
 mod duplicate;
 mod flip;
@@ -74,9 +75,11 @@ mod properties;
 mod select;
 mod styles;
 mod text;
+mod wrap;
 mod zindex;
 pub use align::*;
 pub use canvas::*;
+pub use convert::*;
 pub use delete::*;
 pub use duplicate::*;
 pub use flip::*;
@@ -87,4 +90,5 @@ pub use properties::*;
 pub use select::*;
 pub use styles::*;
 pub use text::*;
+pub use wrap::*;
 pub use zindex::*;

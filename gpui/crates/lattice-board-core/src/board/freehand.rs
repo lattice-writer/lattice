@@ -118,11 +118,16 @@ pub fn get_stroke(points: &[InputPoint], o: &StrokeOptions) -> Vec<Point> {
 
 /// `getStrokePoints`: the streamlined centerline.
 pub fn get_stroke_points(points: &[InputPoint], o: &StrokeOptions) -> Vec<StrokePoint> {
-    if points.is_empty() {
+    // a point at NaN or inf would spread to the whole outline
+    let mut pts: Vec<InputPoint> = points
+        .iter()
+        .filter(|p| p.point.iter().all(|v| v.is_finite()))
+        .copied()
+        .collect();
+    if pts.is_empty() {
         return vec![];
     }
     let t = 0.15 + (1. - o.streamline) * 0.85;
-    let mut pts = points.to_vec();
     if pts.len() == 2 {
         // `lrp` is two-dimensional: the new points have no pressure
         let last = pts[1];
@@ -140,7 +145,12 @@ pub fn get_stroke_points(points: &[InputPoint], o: &StrokeOptions) -> Vec<Stroke
             pressure: pts[0].pressure,
         });
     }
-    let pressure = |p: &InputPoint, d: f64| p.pressure.filter(|&v| v >= 0.).unwrap_or(d);
+    // a pressure past 1, inf or NaN (a device's, a file's) would blow the radius up or make it NaN
+    let pressure = |p: &InputPoint, d: f64| {
+        p.pressure
+            .filter(|&v| v >= 0. && v.is_finite())
+            .map_or(d, |v| v.min(1.))
+    };
     let mut out = vec![StrokePoint {
         point: pts[0].point,
         pressure: pressure(&pts[0], 0.25),
@@ -185,7 +195,7 @@ pub fn get_stroke_points(points: &[InputPoint], o: &StrokeOptions) -> Vec<Stroke
 /// `getStrokeOutlinePoints`, without tapers.
 pub fn get_stroke_outline_points(points: &[StrokePoint], o: &StrokeOptions) -> Vec<Point> {
     let size = o.size;
-    if points.is_empty() || size <= 0. {
+    if points.is_empty() || !(size > 0. && size.is_finite()) {
         return vec![];
     }
     let n = points.len();

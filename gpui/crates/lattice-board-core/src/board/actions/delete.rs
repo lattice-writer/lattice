@@ -21,8 +21,8 @@ use crate::board::groups::{get_elements_in_group, select_groups_for_selected_ele
 use crate::board::history::CaptureUpdateAction;
 use crate::board::mutate::new_element_with;
 use crate::board::selection::{SelectedOpts, get_selected_elements, is_some_element_selected};
-use crate::board::types::Element;
 use crate::board::utils::ElementsMap;
+use crate::board_model::types::Element;
 use rustc_hash::FxHashSet;
 use std::collections::BTreeSet;
 

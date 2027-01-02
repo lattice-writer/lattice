@@ -1268,6 +1268,7 @@ mod board {
         scene: Scene,
         files: BTreeMap<String, FileData>,
         app: AppState,
+        whole: bool,
     }
     impl Paste {
         fn new(elements: Vec<Element>) -> Self {
@@ -1275,6 +1276,7 @@ mod board {
                 scene: Scene::new(elements),
                 files: BTreeMap::new(),
                 app: AppState::default(),
+                whole: false,
             }
         }
         /// A paste event with this text at `at` (the frame under the cursor
@@ -1288,14 +1290,18 @@ mod board {
         ) -> Option<PasteResult> {
             let data = parse_clipboard(Some(text), None, plain);
             match route_paste(&data, &[], plain) {
-                PasteContent::Elements { elements, .. } => {
+                PasteContent::Elements {
+                    elements, files, ..
+                } => {
                     let els = restore_pasted_elements(&elements);
+                    let files = files.as_ref().map(|v| restore_files(Some(v)));
                     let o = PasteOpts {
                         scene_point: at,
                         grid_size: None,
                         retain_seed: plain,
                         preserve_frame_children_order: true,
                         top_layer_frame: frame,
+                        whole: self.whole,
                         measure: M,
                         hooks: &NO_BINDING_HOOKS,
                     };
@@ -1303,7 +1309,7 @@ mod board {
                         &mut self.scene,
                         &mut self.files,
                         &els,
-                        None,
+                        files.as_ref(),
                         &self.app,
                         &o,
                     )
@@ -1325,6 +1331,130 @@ mod board {
     }
     fn clip(elements: &[&Element]) -> String {
         serialize_as_clipboard_json(elements, None)
+    }
+
+    #[test]
+    fn pasted_images_with_a_reused_file_id_keep_both_pictures_after_reopen() {
+        use lattice_board_core::board_model::Board;
+        setup();
+        let mut p = Paste::new(vec![image(0., 0., 40., 20.)]);
+        let files = |url: &str| {
+            restore_files(Some(
+                &json!({"file": {"mimeType":"image/png", "id":"file", "dataURL":url}}),
+            ))
+        };
+        let old = get_data_url(b"first", mime::PNG);
+        let new = get_data_url(b"second", mime::PNG);
+        p.files = files(&old);
+        let mut a = image(0., 0., 20., 20.);
+        a.id = "left".into();
+        let mut b = image(25., 0., 20., 20.);
+        b.id = "right".into();
+        let text = serialize_as_clipboard_json(&[&a, &b], Some(&files(&new)));
+        let result = p.paste(&text, false, [200., 100.], None).unwrap();
+        assert_eq!(result.duplicated.len(), 2);
+        let board = Board {
+            elements: p.els().to_vec(),
+            files: p.files.clone(),
+            ..Default::default()
+        };
+        let saved = Board::from_file(&board.file_json()).unwrap();
+        assert_eq!(saved.files.len(), 2);
+        assert_eq!(saved.files["file"].data_url.as_ref(), Some(&old));
+        for id in result.duplicated {
+            let e = saved.elements.iter().find(|e| e.id == id).unwrap();
+            let key = e.image().unwrap().file_id.as_deref().unwrap();
+            assert_ne!(key, "file");
+            assert_eq!(saved.files[key].id, key);
+            assert_eq!(saved.files[key].data_url.as_ref(), Some(&new));
+        }
+        let same = serialize_as_clipboard_json(&[&a], Some(&files(&old)));
+        p.paste(&same, false, [300., 100.], None).unwrap();
+        assert_eq!(p.files.len(), 2);
+    }
+
+    #[test]
+    fn pasted_images_without_files_never_borrow_the_destination_picture() {
+        use lattice_board_core::board_model::Board;
+        setup();
+        let mut p = Paste::new(vec![image(0., 0., 40., 20.)]);
+        let old = get_data_url(b"original", mime::PNG);
+        p.files = restore_files(Some(
+            &json!({"file":{"id":"file","mimeType":"image/png","dataURL":old}}),
+        ));
+        let mut a = image(0., 0., 20., 20.);
+        a.id = "left".into();
+        let mut b = image(25., 0., 20., 20.);
+        b.id = "right".into();
+        let result = p
+            .paste(&clip(&[&a, &b]), false, [200., 100.], None)
+            .unwrap();
+        let board = Board {
+            elements: p.els().to_vec(),
+            files: p.files.clone(),
+            ..Default::default()
+        };
+        let saved = Board::from_file(&board.file_json()).unwrap();
+        assert_eq!(saved.files["file"].data_url.as_ref(), Some(&old));
+        let keys: Vec<_> = result
+            .duplicated
+            .iter()
+            .map(|id| {
+                saved
+                    .elements
+                    .iter()
+                    .find(|e| &e.id == id)
+                    .unwrap()
+                    .image()
+                    .unwrap()
+                    .file_id
+                    .as_deref()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0], keys[1]);
+        assert!(!saved.files.contains_key(keys[0]));
+    }
+
+    #[test]
+    fn pasted_group_keeps_distinct_file_metadata_for_identical_pixels() {
+        use lattice_board_core::board_model::Board;
+        setup();
+        let mut p = Paste::new(vec![image(0., 0., 40., 20.)]);
+        let files = |label: &str| {
+            restore_files(Some(&json!({"file":{"id":"file","mimeType":"image/png",
+            "dataURL":get_data_url(b"same", mime::PNG),"plugin":{"label":label}}})))
+        };
+        p.files = files("old");
+        let mut a = image(0., 0., 20., 20.);
+        a.id = "left".into();
+        a.group_ids = vec!["pair".into()];
+        let mut b = a.clone();
+        b.id = "right".into();
+        b.x = 25.;
+        let text = serialize_as_clipboard_json(&[&a, &b], Some(&files("new")));
+        let result = p.paste(&text, false, [200., 100.], None).unwrap();
+        let board = Board {
+            elements: p.els().to_vec(),
+            files: p.files.clone(),
+            ..Default::default()
+        };
+        let saved = Board::from_file(&board.file_json()).unwrap();
+        assert_eq!(saved.files.len(), 2);
+        assert_eq!(saved.files["file"].extra["plugin"]["label"], "old");
+        let pair: Vec<_> = result
+            .duplicated
+            .iter()
+            .map(|id| saved.elements.iter().find(|e| &e.id == id).unwrap())
+            .collect();
+        assert_eq!(pair.len(), 2);
+        assert_eq!(pair[0].group_ids.len(), 1);
+        assert_eq!(pair[0].group_ids, pair[1].group_ids);
+        for e in pair {
+            let key = e.image().unwrap().file_id.as_deref().unwrap();
+            assert_eq!(saved.files[key].extra["plugin"]["label"], "new");
+        }
     }
 
     #[test]
@@ -1521,6 +1651,42 @@ mod board {
     }
 
     #[test]
+    fn whole_paste_goes_into_a_frame_only_if_it_fits() {
+        // a chart pasted across a frame's edge: upstream took the elements
+        // overlapping the frame, which clipped its tallest bar, title and axis
+        setup();
+        let f = frame("frame", 0., 0., 100., 100.);
+        let (r1, r2) = (
+            rect("r1", 0., 0., 50., 50.),
+            rect("r2", 100., 100., 50., 50.),
+        );
+        let mut p = Paste {
+            whole: true,
+            ..Paste::new(vec![f.clone()])
+        };
+        p.paste(&clip(&[&r1, &r2]), false, [90., 90.], Some("frame"));
+        assert_eq!(p.els().len(), 3);
+        assert!(
+            p.els().iter().all(|e| e.frame_id.is_none()),
+            "half outside: none of it in the frame"
+        );
+        let (r1, r2) = (rect("r1", 0., 0., 20., 20.), rect("r2", 30., 30., 20., 20.));
+        let mut p = Paste {
+            whole: true,
+            ..Paste::new(vec![f])
+        };
+        p.paste(&clip(&[&r1, &r2]), false, [50., 50.], Some("frame"));
+        assert_eq!(
+            p.els()
+                .iter()
+                .filter(|e| e.frame_id.as_deref() == Some("frame"))
+                .count(),
+            2,
+            "inside: all of it"
+        );
+    }
+
+    #[test]
     fn paste_keeps_other_frames_and_children() {
         setup();
         let f = frame("frame", 0., 0., 100., 100.);
@@ -1618,6 +1784,25 @@ mod board {
         assert_eq!(
             route_paste(&parse_clipboard(Some(""), None, false), &[], false),
             PasteContent::Nothing
+        );
+        // spreadsheets before images, Mermaid after elements; neither on a plain paste
+        let d = parse_clipboard(Some("a\tb\n1\t2\n3\t4"), None, false);
+        assert!(matches!(
+            route_paste(&d, &[mime::PNG], false),
+            PasteContent::Spreadsheet { .. }
+        ));
+        assert_eq!(
+            route_paste(&d, &[], true),
+            PasteContent::Text("a\tb\n1\t2\n3\t4".into())
+        );
+        let d = parse_clipboard(Some("flowchart LR\nA-->B"), None, false);
+        assert_eq!(
+            route_paste(&d, &[], false),
+            PasteContent::Mermaid("flowchart LR\nA-->B".into())
+        );
+        assert_eq!(
+            route_paste(&d, &[], true),
+            PasteContent::Text("flowchart LR\nA-->B".into())
         );
         // copying: the selection with bound text and frame children
         let mut c = rect("c", 0., 0., 10., 10.);

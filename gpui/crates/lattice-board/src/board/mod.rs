@@ -635,6 +635,7 @@ impl BoardView {
             elements,
             files,
             app: self.app.for_export(),
+            ..Default::default()
         })
     }
 

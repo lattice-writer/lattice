@@ -1,0 +1,37 @@
+{
+  "repository": "https://github.com/s1dashu/quiet-md",
+  "branch": "main",
+  "copied": "a72c0cda8d21c8970e9383607f016234449dcfd7",
+  "core": "71b2a505f772d584a7bedc6f1014cbeef4b7bc03",
+  "reviewed": "71b2a505f772d584a7bedc6f1014cbeef4b7bc03",
+  "watched": [
+    "crates/core/src/board",
+    "crates/core/src/board_model",
+    "crates/core/src/board_model.rs",
+    "crates/core/src/order_key.rs",
+    "crates/core/src/whiteboard.rs",
+    "src/board"
+  ],
+  "paths": {
+    "core": {
+      "crates/core/src/board": "gpui/crates/lattice-board-core/src/board",
+      "crates/core/src/board_model": "gpui/crates/lattice-board-core/src/board_model",
+      "crates/core/src/board_model.rs": "gpui/crates/lattice-board-core/src/board_model.rs",
+      "crates/core/src/order_key.rs": "gpui/crates/lattice-board-core/src/order_key.rs",
+      "crates/core/tests/board_*": "gpui/crates/lattice-board-core/tests",
+      "crates/core/tests/fixtures/board": "gpui/crates/lattice-board-core/tests/fixtures/board",
+      "crates/core/tests/fixtures/fixture_library.excalidrawlib": "gpui/crates/lattice-board-core/tests/fixtures/fixture_library.excalidrawlib"
+    },
+    "view": {
+      "src/board": "gpui/crates/lattice-board/src/board",
+      "src/input.rs": "gpui/crates/lattice-board/src/text_field.rs"
+    }
+  },
+  "excluded": {
+    "crates/core/src/board/element_link.rs": "quiet.md's own links to its documents",
+    "crates/core/src/whiteboard.rs": "quiet.md's board file layer; Lattice has its own",
+    "crates/core/tests/board_interop.rs": "tests quiet.md's board file layer",
+    "crates/core/tests/board_links.rs": "tests element_link.rs and quiet.md links",
+    "crates/core/tests/board_mermaid.rs": "needs the Mermaid library Lattice does not build"
+  }
+}

@@ -240,13 +240,25 @@ fn build(o: &Obj, m: &dyn Measure) -> Option<Element> {
                     Some(v) => normalize_arrowhead(v.as_str()),
                     None => d,
                 };
+                // (`fixedSegments` spread in, as upstream spreads the skeleton)
+                let fixed = o.get("fixedSegments").and_then(Value::as_array).map(|a| {
+                    a.iter()
+                        .filter_map(|f| {
+                            Some(FixedSegment {
+                                start: point(f.get("start")?)?,
+                                end: point(f.get("end")?)?,
+                                index: f.get("index")?.as_u64()? as usize,
+                            })
+                        })
+                        .collect()
+                });
                 let mut e = new_arrow_element(
                     base,
                     pts,
                     head("startArrowhead", None),
                     head("endArrowhead", Some(Arrowhead::Arrow)),
                     o.get("elbowed").and_then(Value::as_bool).unwrap_or(false),
-                    None,
+                    fixed,
                 );
                 (e.width, e.height) = get_size_from_points(e.points().unwrap());
                 e

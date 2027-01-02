@@ -16,6 +16,8 @@ Each is upstream's source at an exact pin plus the diffs in this directory, noth
 What is copied: each crate's sources, manifest, build script, README and license (a copy of the repository's, which upstream links), without examples, benches and docs, and for the crates.io crates without their packaging files (`Cargo.lock`, `Cargo.toml.orig`); `gpui-base` keeps the tests and benches its manifest names, and `lb-wry` the examples its manifest names.
 The vendored copies cannot run their own tests where they sit (the gpui crate's tests read examples and fonts that are not copied), so the tests the diffs add run in a gpui-fast checkout at the pin with the diffs applied: the `gpui-patches` workflow does that on every change to this directory, and the command is under "Moving a pin" below. The whole gpui test suite passed against these diffs when they were written (852 tests).
 
+The native whiteboard's core is upstream code too, kept the same way: `lattice-board-core.diff` is Lattice's changes to the files copied from quiet.md, and `script/check-board-upstream` rebuilds them (`docs/board-fork-ledger.md`).
+
 ## The diffs
 
 - **`gpui-fast-vendoring.diff`**: what it takes to build the three gpui-fast crates out of their repository.

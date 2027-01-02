@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Rebuilds the board core Lattice takes from quiet.md, and fails unless the
+# result is what is committed (docs/board-fork-ledger.md). The commit, the
+# paths and the files left out are in scripts/board-upstream.json: upstream's
+# files are moved to Lattice's paths, given the copyright header and
+# formatted, then patches/lattice-board-core.diff is applied. Lattice's own
+# files beside them (lib.rs, time.rs, whiteboard.rs and the tests not named
+# board_*) are not compared.
+#
+#   script/check-board-upstream          compare the rebuilt copy with the crate
+#   script/check-board-upstream --write  replace the crate's copied files, after
+#                                        editing the diff or moving `core`
+#   script/check-board-upstream --new    list upstream's commits to the board
+#                                        after `reviewed`, oldest first
+#
+# Needs git, jq, rustfmt at the toolchain's release, and the network.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+repo="$(dirname "$root")"
+config="$repo/scripts/board-upstream.json"
+patch="$root/patches/lattice-board-core.diff"
+crate=gpui/crates/lattice-board-core
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+get() { jq -r "$1" "$config"; }
+repository="$(get .repository)"
+
+case "${1:-}" in
+  --new)
+    git clone -q --filter=blob:none --no-checkout --single-branch \
+      --branch "$(get .branch)" "$repository" "$work/src"
+    paths=()
+    while IFS= read -r p; do paths+=("$p"); done < <(get '.watched[]')
+    # A merge is listed only when it changed the board itself.
+    git -C "$work/src" log --reverse --diff-merges=cc --name-only --format='commit %h %ad %s' --date=short \
+      "$(get .reviewed)..HEAD" -- "${paths[@]}" |
+      awk '/^commit /{head=substr($0,8); next} NF && head!=""{print head; head=""}'
+    exit 0
+    ;;
+  "" | --write) ;;
+  *)
+    echo "usage: script/check-board-upstream [--write | --new]" >&2
+    exit 2
+    ;;
+esac
+
+rev="$(get .core)"
+git init -q "$work/src"
+git -C "$work/src" fetch -q --depth 1 "$repository" "$rev"
+git -C "$work/src" -c advice.detachedHead=false -c core.autocrlf=false checkout -q FETCH_HEAD
+test "$(git -C "$work/src" rev-parse HEAD)" = "$rev"
+
+# Upstream's files at Lattice's paths, relative to the crate.
+out="$work/out"
+mkdir -p "$out"
+while IFS=$'\t' read -r from to; do
+  to="$out/${to#"$crate"/}"
+  # A `*` source is every file and folder it names, into the folder `to`.
+  if [[ $from == *\** ]]; then
+    mkdir -p "$to"
+    # shellcheck disable=SC2086
+    cp -R "$work/src/"$from "$to/"
+  else
+    mkdir -p "$(dirname "$to")"
+    cp -R "$work/src/$from" "$to"
+  fi
+done < <(get '.paths.core | to_entries[] | [.key, .value] | @tsv')
+while IFS= read -r from; do
+  to="$(get ".paths.core | to_entries[] | . as \$p | select(\"$from\" | startswith(\$p.key | rtrimstr(\"board_*\"))) | \$p.value + (\"$from\" | ltrimstr(\$p.key | rtrimstr(\"board_*\") | rtrimstr(\"/\")))" | head -1)"
+  if [ -n "$to" ]; then rm -rf "${out:?}/${to#"$crate"/}"; fi
+done < <(get '.excluded | keys[]')
+
+header='// Copied from quiet.md (https://github.com/s1dashu/quiet-md), a Rust port of
+// Excalidraw (https://github.com/excalidraw/excalidraw @ 3a317b5), for
+// Lattice'\''s native whiteboard. quiet.md: MIT License, Copyright (c) 2026
+// s1dashu. Excalidraw: MIT License, Copyright (c) 2020 Excalidraw. See
+// THIRD_PARTY_NOTICES.md.'
+: > "$work/rustfmt.toml"
+cd "$root" # rustfmt at the release rust-toolchain.toml pins
+while IFS= read -r file; do
+  { printf '%s\n\n' "$header"; sed 's/fdl_core::/lattice_board_core::/g' "$file"; } |
+    rustfmt --config-path "$work/rustfmt.toml" --edition 2024 --emit stdout > "$work/formatted"
+  cp "$work/formatted" "$file"
+done < <(find "$out" -name '*.rs' | sort)
+
+git -C "$out" init -q
+git -C "$out" apply --whitespace=nowarn "$patch"
+rm -rf "$out/.git"
+
+# The copied files, as the crate holds them.
+copied() {
+  (cd "$1" && {
+    find src/board src/board_model src/board_model.rs src/order_key.rs \
+      tests/board_* tests/fixtures/board tests/fixtures/fixture_library.excalidrawlib -type f
+  } | sort)
+}
+
+if [ "${1:-}" = "--write" ]; then
+  (cd "$repo/$crate" && rm -rf src/board src/board_model src/board_model.rs src/order_key.rs \
+    tests/board_* tests/fixtures/board tests/fixtures/fixture_library.excalidrawlib)
+  cp -R "$out/." "$repo/$crate/"
+  echo "$crate rebuilt from quiet.md $rev"
+  exit 0
+fi
+
+status=0
+diff <(copied "$out") <(copied "$repo/$crate") || status=1
+while IFS= read -r file; do
+  if [ -f "$repo/$crate/$file" ]; then diff -u "$out/$file" "$repo/$crate/$file" || status=1; fi
+done < <(copied "$out")
+if [ "$status" -ne 0 ]; then
+  echo "$crate is not quiet.md $rev plus patches/lattice-board-core.diff; see docs/board-fork-ledger.md" >&2
+  exit 1
+fi
+echo "$crate is quiet.md $rev plus patches/lattice-board-core.diff"

@@ -313,6 +313,7 @@ jobs:
 
   # gpui/patches holds upstream crates with Lattice's diffs; this rebuilds
   # them from upstream at their pins and fails unless they match.
+  # It also rebuilds the board core from quiet.md (scripts/board-upstream.json).
   patches:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
@@ -321,6 +322,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: script/check-patches
+      # The pinned rustfmt, which check-board-upstream formats the copy with.
+      - run: rustup toolchain install
+      - run: script/check-board-upstream
 
   # The e2e scenario has grown to about 550 steps: some 6 minutes on a
   # developer's Mac, and about 25 on the hosted runners (run 43979342348 was

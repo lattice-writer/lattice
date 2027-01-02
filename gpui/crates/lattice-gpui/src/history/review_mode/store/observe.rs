@@ -63,7 +63,7 @@ pub fn same_content(path: &str, base: &str, text: &str) -> bool {
     if base == text {
         return true;
     }
-    if !path.ends_with(".excalidraw") {
+    if !path.to_ascii_lowercase().ends_with(".excalidraw") {
         return false;
     }
     let drawing = |raw: &str| {

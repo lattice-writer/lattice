@@ -67,3 +67,13 @@ gpui/patches/gpui-component/** linguist-vendored
 gpui/patches/gpui-base/** linguist-vendored
 gpui/patches/lb-wry/** linguist-vendored
 third_party/upstream-licenses/** linguist-vendored
+
+# The native whiteboard's core is quiet.md's files plus
+# gpui/patches/lattice-board-core.diff; gpui/script/check-board-upstream keeps
+# them so.
+gpui/crates/lattice-board-core/src/board/** linguist-vendored
+gpui/crates/lattice-board-core/src/board_model/** linguist-vendored
+gpui/crates/lattice-board-core/src/board_model.rs linguist-vendored
+gpui/crates/lattice-board-core/src/order_key.rs linguist-vendored
+gpui/crates/lattice-board-core/tests/board_* linguist-vendored
+gpui/crates/lattice-board-core/tests/board_*/** linguist-vendored

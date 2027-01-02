@@ -36,7 +36,7 @@ use super::text_measure::{
     Font, Measure, get_approx_min_line_height, get_approx_min_line_width, get_line_height_in_px,
     get_line_width, normalize_text,
 };
-use super::text_wrapping::{get_wrapped_text_lines, js_space};
+use super::text_wrapping::{WrappedTextLine, get_wrapped_text_lines, js_space};
 use super::types::{BoundElement, BoundType, Element, TextAlign, VerticalAlign};
 use super::utils::ElementsMap;
 use super::viewport::{Canvas, Viewport, scene_coords_to_viewport_coords};
@@ -502,12 +502,13 @@ enum Pass {
 // caret
 // ---------------------------------------------------------------------------
 
-fn line_start_x(m: &dyn Measure, b: &TextBox, line: &str) -> (f64, f64) {
+fn line_start_x(m: &dyn Measure, b: &TextBox, line: &str, rtl: bool) -> (f64, f64) {
     let w = get_line_width(m, line, b.font);
     (
         match b.align {
             TextAlign::Center => (b.width - w) / 2.,
             TextAlign::Right => b.width - w,
+            TextAlign::Left if rtl => b.width - w,
             TextAlign::Left => 0.,
         },
         w,
@@ -525,6 +526,23 @@ fn line_is_rtl(text: &str, offset: usize) -> bool {
     super::display::is_rtl(&text[start..end])
 }
 
+/// The editor's lines: `value` wrapped where the board wraps the text (at
+/// the text's width when it wraps). The caret math works in them and the
+/// editor breaks its rows where they start.
+pub fn editor_lines(
+    m: &dyn Measure,
+    b: &TextBox,
+    value: &str,
+    wraps: bool,
+) -> Vec<WrappedTextLine> {
+    get_wrapped_text_lines(
+        m,
+        value,
+        b.font,
+        if wraps { b.width } else { f64::INFINITY },
+    )
+}
+
 /// `getCaretIndexFromInitialSceneCoords`: the caret offset closest to a
 /// scene point (a click that started the edit).
 pub fn caret_index_at(
@@ -536,20 +554,15 @@ pub fn caret_index_at(
 ) -> usize {
     let [ux, uy] = point_rotate_rads(point, [b.x + b.width / 2., b.y + b.height / 2.], -b.angle);
     let (lx, ly) = (ux - b.x, uy - b.y);
-    let lines = get_wrapped_text_lines(
-        m,
-        value,
-        b.font,
-        if wraps { b.width } else { f64::INFINITY },
-    );
+    let lines = editor_lines(m, b, value, wraps);
     let i = ((ly / b.line_height_px).floor().min(lines.len() as f64 - 1.)).max(0.) as usize;
     let line = &lines[i];
     if line.text.is_empty() {
         return line.start;
     }
-    let (sx, w) = line_start_x(m, b, &line.text);
-    let target = lx - sx;
     let rtl = line_is_rtl(value, line.start);
+    let (sx, w) = line_start_x(m, b, &line.text, rtl);
+    let target = lx - sx;
     let mut best = (0, f64::INFINITY);
     for off in line
         .text
@@ -576,25 +589,16 @@ pub fn caret_viewport_bounds(
     wraps: bool,
     to_view: impl Fn(Point) -> Point,
 ) -> [f64; 4] {
-    let lines = get_wrapped_text_lines(
-        m,
-        value,
-        b.font,
-        if wraps { b.width } else { f64::INFINITY },
-    );
+    let lines = editor_lines(m, b, value, wraps);
     // at a soft break, the caret shows at the start of the next line
     let i = lines.iter().rposition(|l| l.start <= caret).unwrap_or(0);
     let line = &lines[i];
-    let (sx, w) = line_start_x(m, b, &line.text);
+    let rtl = line_is_rtl(value, line.start);
+    let (sx, w) = line_start_x(m, b, &line.text, rtl);
     let src = value.get(line.start..line.end).unwrap_or(&line.text);
     let off = caret.min(line.end) - line.start;
     let before = get_line_width(m, src.get(..off).unwrap_or(src), b.font);
-    let x = sx
-        + if line_is_rtl(value, line.start) {
-            w - before
-        } else {
-            before
-        };
+    let x = sx + if rtl { w - before } else { before };
     let center = [b.x + b.width / 2., b.y + b.height / 2.];
     let [x1, y1] = to_view(point_rotate_rads(
         [b.x + x, b.y + i as f64 * b.line_height_px],

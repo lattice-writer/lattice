@@ -21,8 +21,8 @@ use crate::board::new_element::{ElementOpts, new_frame_element};
 use crate::board::selection::{
     SelectedOpts, get_selected_elements, get_selection_state_for_elements,
 };
-use crate::board::types::Element;
 use crate::board::utils::{ElementsMap, array_to_map};
+use crate::board_model::types::Element;
 use std::collections::BTreeSet;
 
 fn selected<'a>(elements: &'a [Element], a: &AppState) -> Vec<&'a Element> {
@@ -198,6 +198,15 @@ pub fn wrap_in_frame(elements: &[Element], a: &AppState, selected_ids: &[String]
 pub fn can_wrap_selection_in_frame(elements: &[Element], a: &AppState) -> bool {
     let s = selected(elements, a);
     !s.is_empty() && !s.iter().any(|e| e.is_frame_like())
+}
+
+/// `actionWrapSelectionInFrame`'s label: "Remove frame" when the action
+/// would unwrap (`getFrameToUnwrap` hits), else "Wrap selection in frame".
+pub fn wrap_selection_removes_frame(elements: &[Element], a: &AppState) -> bool {
+    let s = selected(elements, a);
+    let live: Vec<Element> = elements.iter().filter(|e| !e.is_deleted).cloned().collect();
+    let map = array_to_map(&live);
+    get_frame_to_unwrap(&s, &map, elements).is_some()
 }
 
 /// `actionWrapSelectionInFrame`: wraps the selection in a frame, or, when it

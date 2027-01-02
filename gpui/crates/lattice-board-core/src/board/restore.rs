@@ -1129,26 +1129,7 @@ pub fn bump_element_versions(
 // appState and files
 // ---------------------------------------------------------------------------
 
-/// The app state that travels with a file (`cleanAppStateForExport`, minus
-/// `lockedMultiSelections`, which needs selection state we don't keep).
-#[derive(Clone, Debug, PartialEq)]
-pub struct ExportedAppState {
-    pub view_background_color: String,
-    pub grid_size: f64,
-    pub grid_step: f64,
-    pub grid_mode_enabled: bool,
-}
-
-impl Default for ExportedAppState {
-    fn default() -> Self {
-        ExportedAppState {
-            view_background_color: COLOR_WHITE.into(),
-            grid_size: DEFAULT_GRID_SIZE,
-            grid_step: DEFAULT_GRID_STEP as f64,
-            grid_mode_enabled: false,
-        }
-    }
-}
+pub use crate::board_model::ExportedAppState;
 
 /// `getNormalizedGridSize` / `getNormalizedGridStep`.
 pub fn get_normalized_grid(v: f64) -> f64 {
@@ -1178,6 +1159,17 @@ pub fn restore_app_state(
         grid_step: get_normalized_grid(
             finite(field("gridStep")).unwrap_or(DEFAULT_GRID_STEP as f64),
         ),
+        // `{ [groupId]: true }`; the local state's when the file has none
+        locked_multi_selections: match field("lockedMultiSelections").and_then(Value::as_object) {
+            Some(o) => o
+                .iter()
+                .filter(|(_, v)| v.as_bool() == Some(true))
+                .map(|(k, _)| k.clone())
+                .collect(),
+            None => local
+                .map(|l| l.locked_multi_selections.clone())
+                .unwrap_or_default(),
+        },
     }
 }
 
@@ -1243,7 +1235,8 @@ pub fn is_valid_excalidraw_data(v: &Value) -> bool {
 /// Loads a `.excalidraw` file (`loadFromBlob` for scene data, without a
 /// local scene).
 pub fn load_file(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
-    let v: Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
+    let v: Value =
+        serde_json::from_str(s.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
     if !is_valid_excalidraw_data(&v) {
         return Err("not Excalidraw scene data".into());
     }
@@ -1254,15 +1247,17 @@ pub fn load_file(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
     })
 }
 
-/// Loads the scene form documents embed: `{"elements":[…],"files":{…}}`.
+/// Loads the scene form documents embed: `{"elements":[…],"files":{…}}`,
+/// and `"appState":{…}` after them when the canvas isn't as a new one's.
 pub fn load_scene(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
-    let v: Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
+    let v: Value =
+        serde_json::from_str(s.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
     if !v.is_object() {
         return Err("scene is not an object".into());
     }
     Ok(SceneData {
         elements: restore_elements(v.get("elements"), None, opts),
-        app_state: ExportedAppState::default(),
+        app_state: restore_app_state(v.get("appState"), None),
         files: restore_files(v.get("files")),
     })
 }
@@ -1323,7 +1318,7 @@ pub fn load_from_blob(
     };
     let mime = super::image::normalize_file_mime_type(name, declared, bytes);
     let contents = parse_file_contents(bytes, &mime)?;
-    let data: Value = match serde_json::from_str(&contents) {
+    let data: Value = match serde_json::from_str(contents.trim_start_matches('\u{feff}')) {
         Ok(v) => v,
         Err(_) if super::image::is_supported_image_file_type(&mime) => {
             return Err(LoadError::ImageWithoutScene);

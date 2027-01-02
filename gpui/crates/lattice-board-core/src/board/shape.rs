@@ -355,6 +355,9 @@ pub fn linear_shape_ops(e: &Element) -> Vec<Op> {
 
 /// `_generateElementShape` (light theme, iframe-likes as exported).
 pub fn generate_element_shape(e: &Element) -> ElementShape {
+    if !e.drawable() {
+        return ElementShape::None;
+    }
     match e.ty() {
         ElementType::Rectangle | ElementType::Iframe | ElementType::Embeddable => {
             let m = iframe_like_for_rough_options(e);
@@ -654,6 +657,9 @@ fn heading_for_point_is_horizontal(p: Point, o: Point) -> bool {
 
 /// `generateLinearCollisionShape`: rotated ops, relative to `x`, `y`.
 pub fn generate_linear_collision_shape(e: &Element, map: &dyn ElementsMap) -> Vec<Op> {
+    if !e.drawable() {
+        return vec![];
+    }
     let center = element_center_point(e, map, 0., 0.);
     let rot = |p: Point| {
         let q = point_rotate_rads([e.x + p[0], e.y + p[1]], center, e.angle);
@@ -755,7 +761,9 @@ fn ease_out_sine(t: f64) -> f64 {
 /// approximate them with perfect-freehand without thinning at the same
 /// radius.
 pub fn get_freedraw_outline_points(e: &Element) -> Vec<Point> {
-    let Some(f) = e.freedraw() else { return vec![] };
+    let Some(f) = e.freedraw().filter(|_| e.drawable()) else {
+        return vec![];
+    };
     if f.stroke_options.variability == StrokeVariability::Constant {
         let input: Vec<InputPoint> = f
             .points

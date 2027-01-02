@@ -12,7 +12,6 @@
 use super::ActionResult;
 use crate::board::app_state::AppState;
 use crate::board::binding::{BindingHooks, UpdateBoundOpts, update_bound_elements};
-use crate::board::consts::{DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE};
 use crate::board::elbow::update_elbow_arrow_route;
 use crate::board::history::CaptureUpdateAction;
 use crate::board::mutate::new_element_with;
@@ -24,8 +23,11 @@ use crate::board::sticky::{
 };
 use crate::board::text::redraw_text_bounding_box;
 use crate::board::text_measure::{Measure, get_line_height};
-use crate::board::types::{Element, TextAlign, can_apply_roundness_type, default_roundness_for};
 use crate::board::utils::array_to_map;
+use crate::board_model::consts::{DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE};
+use crate::board_model::types::{
+    Element, TextAlign, can_apply_roundness_type, default_roundness_for,
+};
 use rustc_hash::FxHashSet;
 
 /// `actionCopyStyles`: the first selected element (and its label). Empty

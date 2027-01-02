@@ -31,6 +31,7 @@ enum J {
     Bool(bool),
     Num(f64),
     Int(i64),
+    Uint(u64),
     Str(String),
     Arr(Vec<J>),
     Obj(Vec<(&'static str, J)>),
@@ -107,10 +108,13 @@ fn value(v: &Value) -> J {
     match v {
         Value::Null => J::Null,
         Value::Bool(b) => J::Bool(*b),
-        Value::Number(n) => match n.as_i64() {
-            Some(i) => J::Int(i),
-            None => n.as_f64().map_or(J::Null, J::Num),
-        },
+        // External IDs in customData can use all 64 bits. Going through f64 rounds them.
+        Value::Number(n) => n
+            .as_i64()
+            .map(J::Int)
+            .or_else(|| n.as_u64().map(J::Uint))
+            .or_else(|| n.as_f64().map(J::Num))
+            .unwrap_or(J::Null),
         Value::String(t) => J::Str(t.clone()),
         Value::Array(a) => J::Arr(a.iter().map(value).collect()),
         Value::Object(o) => J::Dyn(o.iter().map(|(k, v)| (k.clone(), value(v))).collect()),
@@ -329,12 +333,22 @@ fn file(f: &FileData) -> J {
     with_extra(J::Obj(o), &f.extra)
 }
 
+/// `cleanAppStateForExport`, in the order upstream's `appState` holds the keys.
 fn app_state(a: &ExportedAppState) -> J {
     J::Obj(vec![
         ("gridSize", num(a.grid_size)),
         ("gridStep", num(a.grid_step)),
         ("gridModeEnabled", J::Bool(a.grid_mode_enabled)),
         ("viewBackgroundColor", s(&a.view_background_color)),
+        (
+            "lockedMultiSelections",
+            J::Dyn(
+                a.locked_multi_selections
+                    .iter()
+                    .map(|g| (g.clone(), J::Bool(true)))
+                    .collect(),
+            ),
+        ),
     ])
 }
 
@@ -378,6 +392,9 @@ fn write(out: &mut String, j: &J, indent: Option<usize>, depth: usize) {
             "null".into()
         }),
         J::Int(i) => {
+            let _ = write!(out, "{i}");
+        }
+        J::Uint(i) => {
             let _ = write!(out, "{i}");
         }
         J::Str(v) => write_str(out, v),
@@ -483,9 +500,47 @@ pub fn serialize_as_json(
     out
 }
 
+/// `serializeLibraryAsJSON`: a `.excalidrawlib` (v2), `JSON.stringify(data,
+/// null, 2)`; each item as `{id, status, elements, created, name}` (the name
+/// when it has one), its unmodeled keys after.
+pub fn serialize_library_as_json(items: &[super::library::LibraryItem], source: &str) -> String {
+    use super::library::{EXPORT_DATA_TYPE_LIBRARY, LIBRARY_FILE_VERSION};
+    let item = |i: &super::library::LibraryItem| {
+        let mut o: Vec<(String, J)> = vec![
+            ("id".into(), s(&i.id)),
+            ("status".into(), s(i.status.as_str())),
+            (
+                "elements".into(),
+                J::Arr(i.elements.iter().map(element).collect()),
+            ),
+            ("created".into(), J::Int(i.created)),
+        ];
+        if let Some(n) = &i.name {
+            o.push(("name".into(), s(n)));
+        }
+        o.extend(i.extra.iter().map(|(k, v)| (k.clone(), value(v))));
+        J::Dyn(o)
+    };
+    let data = J::Obj(vec![
+        ("type", s(EXPORT_DATA_TYPE_LIBRARY)),
+        ("version", J::Int(LIBRARY_FILE_VERSION as i64)),
+        ("source", s(source)),
+        ("libraryItems", J::Arr(items.iter().map(item).collect())),
+    ]);
+    let mut out = String::new();
+    write(&mut out, &data, Some(2), 0);
+    out
+}
+
 /// The scene form inside documents: `{"elements":[…],"files":{…}}`, one
-/// element per line and one file per line.
-pub fn serialize_scene(elements: &[Element], files: &BTreeMap<String, FileData>) -> String {
+/// element per line and one file per line; then, on a line of its own,
+/// `"appState":{…}` when the canvas isn't as a new board's (its color, the
+/// grid, locked groups), so a document's board keeps what a file keeps.
+pub fn serialize_scene(
+    elements: &[Element],
+    files: &BTreeMap<String, FileData>,
+    app: &ExportedAppState,
+) -> String {
     let mut out = String::from("{\"elements\":[");
     for (i, e) in elements.iter().enumerate() {
         out.push_str(if i > 0 { ",\n" } else { "\n" });
@@ -505,6 +560,11 @@ pub fn serialize_scene(elements: &[Element], files: &BTreeMap<String, FileData>)
     if !used.is_empty() {
         out.push('\n');
     }
-    out.push_str("}}");
+    out.push('}');
+    if *app != ExportedAppState::default() {
+        out.push_str(",\n\"appState\":");
+        write(&mut out, &app_state(app), None, 0);
+    }
+    out.push('}');
     out
 }

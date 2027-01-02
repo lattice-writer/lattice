@@ -7,8 +7,12 @@
 // THIRD_PARTY_NOTICES.md.
 
 //! The whiteboard's engine, free of any UI: quiet.md's port of Excalidraw's
-//! model, geometry, editing algorithms and history (`board`). The GPUI view
-//! is `lattice-board`.
+//! model, geometry, editing algorithms and history (`board`) over its data
+//! (`board_model`). The GPUI view is `lattice-board`.
+//!
+//! `board`, `board_model` and `order_key` are quiet.md's files, kept at its
+//! latest by `gpui/script/check-board-upstream` (docs/board-fork-ledger.md);
+//! change them through `gpui/patches/lattice-board-core.diff`.
 
 // The ported functions keep Excalidraw's signatures and shapes, so each
 // stays traceable to its upstream counterpart.
@@ -19,5 +23,7 @@
 )]
 
 pub mod board;
+pub mod board_model;
+pub mod order_key;
 mod time;
 pub mod whiteboard;

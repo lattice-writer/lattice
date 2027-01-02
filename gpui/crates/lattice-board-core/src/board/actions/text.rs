@@ -8,7 +8,8 @@
 //! and the element part of `actionLink.tsx` / `components/hyperlink/Hyperlink.tsx`
 //! @ 3a317b5. Opening the link editor (`showHyperlinkPopup`), embeds and
 //! element links (`actionElementLink.ts`: copying a link to an element, the
-//! link selector dialog) are the app's.
+//! link selector dialog) are the app's (`src/board/links.rs`), with
+//! `hyperlink` and `element_link` here.
 
 use super::ActionResult;
 use crate::board::app_state::AppState;
@@ -19,8 +20,8 @@ use crate::board::new_element::get_text_anchor_ratios;
 use crate::board::selection::{SelectedOpts, get_selected_elements};
 use crate::board::text::font_of;
 use crate::board::text_measure::{Measure, measure_text};
-use crate::board::types::Element;
 use crate::board::utils::normalize_link;
+use crate::board_model::types::Element;
 
 /// `actionTextAutoResize`: the text (`target`, else the first selected) goes
 /// back to auto width, unwrapped, keeping the point its alignment pins;

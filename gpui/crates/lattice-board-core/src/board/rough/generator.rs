@@ -16,7 +16,7 @@ use super::renderer::{
     svg_path,
 };
 use super::{Drawable, FillStyle, Op, OpSet, OpSetType, Options, Random, ShapeKind};
-use crate::board::math::Point;
+use crate::board_model::math::Point;
 
 fn d(shape: ShapeKind, sets: Vec<OpSet>, o: &Options) -> Drawable {
     Drawable {
