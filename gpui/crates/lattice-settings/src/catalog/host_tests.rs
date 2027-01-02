@@ -313,7 +313,7 @@ fn an_earlier_change_taken_back_first_is_held_by_the_later_one() {
         [(FONT, json!(16)), (FONT, json!(18))],
         [
             ("terminal.cursor", json!("bar")),
-            ("terminal.ligatures", json!(true)),
+            ("terminal.ligatures", step_value("terminal.ligatures", 1)),
         ],
     ] {
         let mut host = TestHost::defaults(&path);
