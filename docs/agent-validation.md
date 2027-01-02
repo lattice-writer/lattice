@@ -588,17 +588,18 @@ Give every name in one dispatch: a newer run of the same workflow, branch and pl
 Branch gates run the smoke flow and the modules their diff picks, and only
 the tests within two imports of their change, so the whole scenario and the
 whole Vitest suite (last, headless, outside the lock; a failed test file is a
-failure of the night) run on main once a night instead:
+failure of the night) run on main once a night instead, followed by
+`lattice-core`'s LaTeX tests, the `#[ignore]`d ones too, under the Mac's TeX:
 `.github/workflows/nightly-e2e.yml`, at 18:37 UTC (02:37 in Taipei), on the
 Mac mini through runner-up's `lattice-mac` pool
 ([`release-process.md`](release-process.md)). It runs the e2e as six chunks
 of modules (`gpui-main-baseline.mjs --chunks`; the first with the smoke flow, the rest with `--smoke open`, which only opens and builds the project), each
 under the in-app lock and letting it go in between, so a queued gate or lab
 run waits for one chunk (a few minutes), not the whole scenario. The chunks
-share 220 minutes, lock waits included (the step's 590 less the gate, the
+share 220 minutes, lock waits included (the step's 620 less the gate, the
 build, the rerun's 30-minute lock wait and run, the idle guard's lock wait
 and runs, about an hour, the typing guard's lock wait and run, 35 minutes,
-and the whole Vitest suite's 90 minutes), and each waits for the lock only as
+the whole Vitest suite's 90 minutes and the LaTeX tests' 30), and each waits for the lock only as
 long as that leaves 25 minutes for its run; a chunk that gave up on the lock,
 ran out of that time or wrote no result fails the night (a chunk's files from
 an earlier run of the same commit are removed first). `scripts/gpui-nightly.mjs

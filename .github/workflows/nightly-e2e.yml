@@ -2,7 +2,8 @@ name: Nightly e2e
 
 # The full gate on main once a night: the gate, the GPUI release build and the
 # whole e2e scenario (scripts/gpui-nightly.mjs, through
-# scripts/gpui-main-baseline.mjs), then the whole Vitest suite. A branch's
+# scripts/gpui-main-baseline.mjs), then the whole Vitest suite and lattice-core's
+# LaTeX tests under the Mac's TeX. A branch's
 # gate runs the smoke flow and the e2e modules its diff picks
 # (scripts/ci-local-select.mjs) and the tests within two imports of its change
 # (scripts/lib/import-graph.mjs), so this is where the rest runs; a failure
@@ -89,7 +90,7 @@ jobs:
     # stands for a scenario that ran. A job's name cannot carry it (a `needs`
     # expression in `name` makes the workflow invalid).
     runs-on: ${{ vars.LATTICE_MACOS_RUNNER || 'lattice-mac' }}
-    timeout-minutes: 615
+    timeout-minutes: 645
     steps:
       - uses: actions/checkout@v7
         with:
@@ -112,9 +113,9 @@ jobs:
       # in-app lock (scripts/gpui-main-baseline.mjs --chunks); one that gives
       # up is an error in the record, which the report counts. Its own
       # timeout leaves the job time for the report.
-      - name: Gate, release build, the whole e2e and the whole Vitest suite on main
+      - name: Gate, release build, the whole e2e, Vitest suite and LaTeX tests on main
         id: pass
-        timeout-minutes: 590
+        timeout-minutes: 620
         run: node scripts/gpui-nightly.mjs run
       # The due gate counts the night's passes by this step's name
       # (scripts/nightly-due.mjs PASS_STEP): the job's own conclusion is the

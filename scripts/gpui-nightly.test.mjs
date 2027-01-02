@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { failuresOf, guardFailures, issueBody, listedFailures, nightlyFor, planIssue, vitestFailures } from "./gpui-nightly.mjs";
+import { failuresOf, guardFailures, issueBody, latexFailures, listedFailures, nightlyFor, planIssue, vitestFailures } from "./gpui-nightly.mjs";
 
 const green = { gate: { status: "ok", failing: [] }, build: { status: "ok" }, e2e: { status: "ok", result: "e2e@x.json" } };
 const clean = { error: null, fresh: [], quarantined: [], flaky: [], fixed: [] };
@@ -80,6 +80,12 @@ describe("gpui-nightly: the whole Vitest suite", () => {
     expect(vitestFailures({ success: false, testResults: [file("src/app-utils.test.ts", "failed"), file("src/i18n.test.ts", "passed")] }, 1)).toEqual(["vitest: src/app-utils.test.ts"]);
     expect(vitestFailures(null, "SIGTERM")).toEqual(["vitest: no result (exit SIGTERM)"]);
     expect(vitestFailures({ success: false, testResults: [] }, 1)).toEqual(["vitest: failed (exit 1) without a failing file"]);
+  });
+
+  it("names the LaTeX tests that failed, and a run that failed without one", () => {
+    expect(latexFailures("test latex::a::passes ... ok\n", 0)).toEqual([]);
+    expect(latexFailures("test latex::a::passes ... ok\ntest latex::build::fails ... FAILED\n", 101)).toEqual(["latex test: latex::build::fails"]);
+    expect(latexFailures("", "SIGTERM")).toEqual(["latex tests: failed (exit SIGTERM) without a failing test"]);
   });
 });
 

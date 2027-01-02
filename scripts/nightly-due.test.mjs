@@ -132,7 +132,7 @@ describe("nightly-due: the workflow", () => {
   // Without this wiring no run counts as a pass and a red night runs all three crons.
   it("names the step the gate counts, and runs it only for a pass the nightly script finished", () => {
     expect(workflow()).toContain(`- name: ${PASS_STEP}\n        if: \${{ !cancelled() && steps.pass.outputs.complete == 'true' }}\n`);
-    expect(workflow()).toMatch(/id: pass\n\s+timeout-minutes: 590\n\s+run: node scripts\/gpui-nightly\.mjs run\n/);
+    expect(workflow()).toMatch(/id: pass\n\s+timeout-minutes: 620\n\s+run: node scripts\/gpui-nightly\.mjs run\n/);
   });
 
   it("gates the e2e job on the decision the script wrote", () => {

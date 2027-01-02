@@ -27,7 +27,8 @@
  *           headless (runVitest): a branch's gate runs only the tests within
  *           two imports of its change (scripts/lib/import-graph.mjs), so the
  *           suites that mount the whole app run here too. Run it outside the
- *           lock.
+ *           lock. Then lattice-core's LaTeX tests, the `#[ignore]`d ones too
+ *           (runLatex): this Mac has TeX, which CI's runners lack.
  *   rerun   (internal) MODULES OUT: the rerun of those modules, under the lock.
  *   report  reads that record and keeps one GitHub issue, labelled
  *           `nightly-e2e`, in step (planIssue): it opens one for the first
@@ -211,7 +212,7 @@ export function vitestFailures(result, status) {
 
 // The whole suite, one file at a time (vitest.config.ts's maxWorkers: 1;
 // about 13 minutes on the Mac mini); gpui-main-baseline.mjs's CHUNKS_BUDGET_MS
-// leaves it these 90 minutes of the workflow step's 590.
+// leaves it these 90 minutes of the workflow step's 620.
 const VITEST_TIMEOUT_MS = 90 * 60_000;
 
 /** The whole Vitest suite, headless and outside the in-app lock, as CI's shards run it together. */
@@ -230,6 +231,28 @@ function runVitest() {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** What lattice-core's LaTeX tests found, one line each: the tests that failed, or why it has none to show. */
+export function latexFailures(output, status) {
+  const failed = [...output.matchAll(/^test (\S+) \.\.\. FAILED$/gm)].map((match) => `latex test: ${match[1]}`);
+  if (!failed.length && status !== 0) failed.push(`latex tests: failed (exit ${status}) without a failing test`);
+  return failed;
+}
+
+// gpui-main-baseline.mjs's CHUNKS_BUDGET_MS leaves these minutes of the
+// workflow step too: a cold build of lattice-core's tests and the run.
+const LATEX_TIMEOUT_MS = 30 * 60_000;
+
+/**
+ * lattice-core's LaTeX tests, the `#[ignore]`d ones too, against this Mac's
+ * TeX. Otherwise they all run only by hand before a release
+ * (windows-installer.yml's `latex-tests`).
+ */
+function runLatex() {
+  const run = spawnSync("cargo", ["test", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "-p", "lattice-core", "--lib", "latex::", "--", "--include-ignored", "--test-threads=2"], { cwd: repo, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: LATEX_TIMEOUT_MS, env: { ...process.env, PATH: `${process.env.PATH}:/Library/TeX/texbin` } });
+  process.stdout.write(run.stdout ?? "");
+  return latexFailures(run.stdout ?? "", run.status ?? run.signal);
 }
 
 /** The nightly record `report` reads for this run, or a failure that says why there is none. */
@@ -301,6 +324,12 @@ function runNightly() {
   nightly.failures = [...judged, "vitest: did not finish"];
   write();
   nightly.failures = [...judged, ...runVitest()];
+  write();
+  // And for the Rust build and tests after it.
+  const tested = nightly.failures;
+  nightly.failures = [...tested, "latex tests: did not finish"];
+  write();
+  nightly.failures = [...tested, ...runLatex()];
   write();
   // The due gate counts this pass against the night (scripts/nightly-due.mjs).
   // A scenario that did not finish (a chunk that gave up on the lock or ran
