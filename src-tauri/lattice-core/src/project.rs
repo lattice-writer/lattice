@@ -201,6 +201,8 @@ pub use search::{
     replace_in_project_except, search_files, todos_in_text,
 };
 pub use search::{ReplacePreview, ReplaceResult, TodoHit};
+#[cfg(target_os = "linux")]
+pub(crate) use shell_escape::kept_in as shell_escape_kept_in;
 #[cfg(test)]
 pub(crate) use shell_escape::tests::allow_shell_escape;
 pub use shell_escape::{

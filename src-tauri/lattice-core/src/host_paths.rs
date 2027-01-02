@@ -29,15 +29,18 @@ fn windows_home(
 
 /// This build's folder in the one the XDG variable `variable` names, or in
 /// `default` of the home folder, where Tauri's `app_data_dir` and
-/// `app_cache_dir` are too. `earlier` is where versions up to 0.42 made it:
+/// `app_cache_dir` are too. `earlier` is where versions up to 0.43.0 made it:
 /// a folder already there is still used, for it holds what the writer allowed
-/// (shell escape, the agent's folders) and the tools installed in it.
+/// (shell escape, the agent's folders) and the tools installed in it. Not once
+/// shell escape's answers have been kept in the XDG data folder: an earlier
+/// version run after that makes the folder anew, without what was refused
+/// here. That the data folder is there says nothing, as Tauri makes it too.
 #[cfg(target_os = "linux")]
 pub(crate) fn linux_app_folder(variable: &str, default: &str, earlier: &str) -> Option<PathBuf> {
     linux_app_folder_in(
-        std::env::var_os(variable).map(PathBuf::from),
+        |variable| std::env::var_os(variable).map(PathBuf::from),
         home_dir(),
-        default,
+        (variable, default),
         earlier,
         crate::app_identity::identifier(),
     )
@@ -45,16 +48,21 @@ pub(crate) fn linux_app_folder(variable: &str, default: &str, earlier: &str) -> 
 
 #[cfg(target_os = "linux")]
 fn linux_app_folder_in(
-    named: Option<PathBuf>, home: Option<PathBuf>, default: &str, earlier: &str, identifier: &str,
+    named: impl Fn(&str) -> Option<PathBuf>, home: Option<PathBuf>,
+    (variable, default): (&str, &str), earlier: &str, identifier: &str,
 ) -> Option<PathBuf> {
-    let earlier = home.as_ref().map(|home| home.join(earlier).join(identifier));
-    earlier.filter(|folder| folder.is_dir()).or_else(|| {
+    let xdg = |variable: &str, default: &str| {
         // The XDG specification has a relative path ignored.
-        named
+        named(variable)
             .filter(|folder| folder.is_absolute())
-            .or_else(|| home.map(|home| home.join(default)))
+            .or_else(|| home.as_ref().map(|home| home.join(default)))
             .map(|folder| folder.join(identifier))
-    })
+    };
+    // The data folder answers for the cache too: the two stay on one side.
+    let used = xdg("XDG_DATA_HOME", ".local/share")
+        .is_some_and(|data| crate::project::shell_escape_kept_in(&data, identifier));
+    let earlier = home.as_ref().map(|home| home.join(earlier).join(identifier));
+    earlier.filter(|folder| !used && folder.is_dir()).or_else(|| xdg(variable, default))
 }
 
 /// Redact both path separators and Windows' extended-length spelling, also
@@ -142,8 +150,9 @@ mod tests {
     fn linux_folders_follow_xdg_unless_an_earlier_version_made_one() {
         let home = crate::test_support::TempDir::new("linux-folders");
         let folder = |named: Option<&str>, home: Option<PathBuf>| {
-            let named = named.map(PathBuf::from);
-            linux_app_folder_in(named, home, ".local/share", "Library/Application Support", "app")
+            let named = |_: &str| named.map(PathBuf::from);
+            let data = ("XDG_DATA_HOME", ".local/share");
+            linux_app_folder_in(named, home, data, "Library/Application Support", "app")
         };
         let at_home = || Some(home.join(""));
         assert_eq!(folder(None, at_home()), Some(home.join(".local/share/app")));
@@ -158,6 +167,53 @@ mod tests {
         std::fs::create_dir_all(&earlier).unwrap();
         assert_eq!(folder(None, at_home()), Some(earlier.clone()));
         assert_eq!(folder(Some("/data"), at_home()), Some(earlier));
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_used_linux_folder_stays_when_an_earlier_one_appears() {
+        // Every combination of the two marks, the two earlier folders and the
+        // two XDG variables.
+        for case in 0..64 {
+            let [lock, handover, old_data, old_cache, named_data, named_cache] =
+                std::array::from_fn(|bit| case & (1 << bit) != 0);
+            let home = crate::test_support::TempDir::new("linux-used-folder");
+            let data = home.join(if named_data { "data/app" } else { ".local/share/app" });
+            let cache = home.join(if named_cache { "cache/app" } else { ".cache/app" });
+            std::fs::create_dir_all(&data).unwrap();
+            for (there, mark) in
+                [(lock, "shell-escape.lock"), (handover, "shell-escape-handover-app")]
+            {
+                if there {
+                    std::fs::write(data.join(mark), "").unwrap();
+                }
+            }
+            let earlier_data = home.join("Library/Application Support/app");
+            let earlier_cache = home.join("Library/Caches/app");
+            for (there, folder) in [(old_data, &earlier_data), (old_cache, &earlier_cache)] {
+                if there {
+                    std::fs::create_dir_all(folder).unwrap();
+                }
+            }
+            let folder = |xdg: (&str, &str), earlier: &str| {
+                let named = |variable: &str| match variable {
+                    "XDG_DATA_HOME" if named_data => Some(home.join("data")),
+                    "XDG_CACHE_HOME" if named_cache => Some(home.join("cache")),
+                    _ => None,
+                };
+                linux_app_folder_in(named, Some(home.join("")), xdg, earlier, "app")
+            };
+            let used = lock || handover;
+            assert_eq!(
+                folder(("XDG_DATA_HOME", ".local/share"), "Library/Application Support"),
+                Some(if old_data && !used { earlier_data.clone() } else { data.clone() }),
+                "data, case {case}"
+            );
+            assert_eq!(
+                folder(("XDG_CACHE_HOME", ".cache"), "Library/Caches"),
+                Some(if old_cache && !used { earlier_cache.clone() } else { cache.clone() }),
+                "cache, case {case}"
+            );
+        }
     }
     #[test]
     fn logs_redact_windows_native_slash_extended_and_escaped_paths() {
