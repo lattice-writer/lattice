@@ -75,9 +75,14 @@ describe("a piece of a fitted formula", () => {
     expect(between("x^{2} + y", ["x"], ["x"]).rest).toBeNull();
   });
 
+  // A prime left behind would move, so the rest of the formula is then not whole.
+  it("takes the letter under a prime alone, or with it", () => {
+    expect(between("x' + y", ["x"], ["x"])).toMatchObject({ copy: "x", rest: null });
+    expect(between("x' + y", ["x"], ["′"])).toMatchObject({ copy: "x'", rest: "+ y" });
+  });
+
   // A script written as one mark cannot be told from its base, so the two go together.
-  it("takes a base with its prime, its unicode script or a command that writes one", () => {
-    expect(between("x' + y", ["x"], ["x"])).toMatchObject({ copy: "x'", rest: "+ y" });
+  it("takes a base with its unicode script or a command that writes one", () => {
     expect(between("ba²", ["a"], ["a"])).toMatchObject({ copy: "a²", rest: "b" });
     expect(between("BA\\T", ["A"], ["A"], { "\\T": "^\\top" })).toMatchObject({ copy: "A\\T", rest: "B" });
   });
@@ -91,6 +96,7 @@ const leaf: fc.Arbitrary<Draw> = fc.constantFrom<Draw>(
   (next) => `\\text{${next()}${next()}}`,
   (next) => `\\hat{${next()}}`,
   (next) => `${next()}'`,
+  (next) => `${next()}''`,
   // Scripts written as one mark, whose symbol is not one of the pool's.
   (next) => `${next()}⁺`,
   (next) => `${next()}\\D`,
@@ -108,6 +114,8 @@ const { row } = fc.letrec<{ row: Draw; node: Draw }>((tie) => ({
     fc.tuple(tie("row"), tie("row")).map(([a, b]): Draw => (next) => `${next()}_{${a(next)}}^{${b(next)}}`),
     fc.tuple(tie("row"), tie("row")).map(([a, b]): Draw => (next) => `{${a(next)}}^{${b(next)}}`),
     tie("row").map((a): Draw => (next) => `${next()} {}^{${a(next)}}`),
+    fc.tuple(tie("row"), fc.constantFrom("^", "_")).map(([a, op]): Draw => (next) => `${next()}'${op}{${a(next)}}`),
+    tie("row").map((a): Draw => (next) => `\\sqrt{${a(next)}}'`),
     fc.tuple(tie("row"), tie("row")).map(([a, b]): Draw => (next) => `\\begin{matrix} ${a(next)} & ${b(next)} \\end{matrix}`),
     tie("row").map((a): Draw => (next) => `\\left[ ${a(next)} \\right]`),
     tie("row").map((a): Draw => (next) => `{\\bf ${a(next)}}`),
@@ -164,10 +172,12 @@ function scripts(tex: string, display: boolean) {
       const under = text(base).replace(/[+†′]/g, "");
       // A mark counts where it is written directly: a script around it holds it too.
       const alone = [...written].every((char) => MARKS.includes(char));
-      for (const char of written) {
+      // Primes lead the superscript they share with a written one, and are still their base's.
+      const primes = kind === "sup" ? /^′*/.exec(written)![0].length : 0;
+      [...written].forEach((char, at) => {
         if (!MARKS.includes(char)) found.set(char, { kind, base: under });
-        else if (alone) found.set(char + under, { kind, base: under });
-      }
+        else if (alone || at < primes) found.set(char + under, { kind, base: under });
+      });
     });
   }
   return found;

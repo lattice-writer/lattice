@@ -46,7 +46,7 @@ export type Item = {
   base?: Item;
   scripts?: Script[];
   ctl?: Token[];
-  /** On a scripted item: a script nothing can mark apart from the base, so the two are selected together. */
+  /** On a scripted item: a script written as one mark, a prime aside, is selected together with its base. */
   fused?: boolean;
   /** On a base: the scripted item it carries the scripts of. */
   host?: Item;
@@ -198,7 +198,8 @@ function parse(tex: string, macros: Readonly<Record<string, string>>): Tree {
       else if (mark) {
         for (let index = 0; command && index < (arity.get(token.t) ?? 0); index += 1) rawGroup();
         scripted.scripts!.push({ s: token.s, e: lastEnd() });
-        scripted.fused = true;
+        // A prime is the exception: its letter may be taken without it.
+        if (token.t !== "'") scripted.fused = true;
       } else {
         const inner = argument(false);
         scripted.scripts!.push({ s: token.s, e: inner.e, row: inner, op: token.t });

@@ -26,7 +26,9 @@ beforeEach(() => {
     const before = document.createRange();
     before.setStart(drawing, 0);
     before.setEnd(this.startContainer, this.startOffset);
-    return [new DOMRect(before.toString().length * SYMBOL, 0, SYMBOL, SYMBOL)] as unknown as DOMRectList;
+    // A prime is drawn small and high.
+    const prime = this.toString() === "′";
+    return [new DOMRect(before.toString().length * SYMBOL, 0, SYMBOL, prime ? SYMBOL / 2 : SYMBOL)] as unknown as DOMRectList;
   });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); Reflect.deleteProperty(document, "elementFromPoint"); });
@@ -128,4 +130,19 @@ it("takes the whole fraction for a drag that starts on its bar", async () => {
   draw(".frac-line", new DOMRect(0, 5, 2 * SYMBOL, 1));
   drag(left("a", 3), left("a", 7));
   expect(copied()).toBe("$\\frac{a}{b}$");
+});
+
+it.each([["the letter alone", 0, SYMBOL - 1, "$L$"], ["the letter and its prime", 0, "prime", "$L'$"]] as const)("takes %s of a primed symbol", async (_name, from, to, want) => {
+  const { left, drag, copied } = await open("L'=x");
+  drag(left("L", from), to === "prime" ? left("′", SYMBOL - 1) : left("L", to));
+  expect(copied()).toBe(want);
+});
+
+it("takes the prime a drag runs on past its letter, below the prime", async () => {
+  const { left, mouse, copied } = await open("L'=x");
+  const y = SYMBOL - 1;
+  mouse("mouseDown", left("L"), y);
+  mouse("mouseMove", left("′", SYMBOL / 2 + 1), y);
+  mouse("mouseUp", left("′", SYMBOL / 2 + 1), y);
+  expect(copied()).toBe("$L'$");
 });

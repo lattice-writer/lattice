@@ -151,6 +151,28 @@ describe("a selected piece of a formula", () => {
     expect(tex()).toBe(TEX);
   });
 
+  it("keeps the prime when its letter alone is typed over, cut or deleted", async () => {
+    const { tex, select, press, clipboard, changes } = await open({ text: "设 $L'=x$ 为真。" });
+    select("L", "L");
+    // Without the letter the prime would move to what stands before it: nothing is removed, and the field shows the piece.
+    press("Backspace");
+    expect(tex()).toBe("L'=x");
+    await waitFor(() => expect([field()?.selectionStart, field()?.selectionEnd]).toEqual([0, 1]));
+    fireEvent.keyDown(field()!, { key: "Escape" });
+    select("L", "L");
+    expect(clipboard("cut")).toBe("$L$");
+    expect(tex()).toBe("L'=x");
+    await waitFor(() => expect(field()).not.toBeNull());
+    fireEvent.keyDown(field()!, { key: "Escape" });
+    select("L", "L");
+    clipboard("paste", "M");
+    await waitFor(() => expect(field()?.value).toBe("M'=x"));
+    fireEvent.keyDown(field()!, { key: "Enter" });
+    expect(tex()).toBe("M'=x");
+    // One change for the whole replacement, so one undo brings the formula back.
+    await waitFor(() => expect(changes).toEqual(["设 $M'=x$ 为真。"]));
+  });
+
   it("is replaced in the field by what is typed, and Escape keeps the formula as it was", async () => {
     const { tex, select, press, changes } = await open();
     select("1", "5");

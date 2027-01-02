@@ -101,8 +101,8 @@ export function readFormula(drawn: Element, formula: Formula): Reading | null {
     const item = id == null ? undefined : reference.tree.items[Number(id)];
     return {
       char: mark.char,
-      // A scripted item's own marks are its base's; its scripts hold items of their own.
-      end: item ? { item, onBase: item.kind === "scripted" } : null,
+      // A scripted item's own marks are its base's, its primes aside; its other scripts hold items of their own.
+      end: item ? { item, onBase: item.kind === "scripted" && mark.char !== "′" } : null,
       space: mark.space,
       stroke: strokeOf(mark.node, item),
       rects: () => {
