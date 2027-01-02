@@ -2,6 +2,7 @@ import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { toMessage } from "../app-utils";
+import { joinList } from "../i18n";
 import { logAction } from "../telemetry/app-notify";
 import { showError } from "./notify";
 import { recordedDocument, type ImportConflictRequest, type NameConflict, type ProjectImport } from "./project-import";
@@ -33,7 +34,7 @@ export function useProjectImports({
   ): Promise<string[]> => {
     if (!paths.length || assetImportingRef.current) return [];
     setAssetImporting(true);
-    const trace = logAction(t`Figures`, t`Import figures`, paths.join(", "));
+    const trace = logAction(t`Figures`, t`Import figures`, joinList(paths));
     const run = async () => {
       const imported = await invoke<string[]>("import_project_assets", {
         paths, targetDirectory, projectRoot, ...recordedDocument(recordFor),
@@ -99,7 +100,7 @@ export function useProjectImports({
    */
   const importEntries = useCallback(async (paths: string[], targetDirectory: string) => {
     if (!paths.length) return;
-    const trace = logAction(t`Project`, t`Import files`, paths.join(", "), "import-files");
+    const trace = logAction(t`Project`, t`Import files`, joinList(paths), "import-files");
     const request = (conflict?: NameConflict) => withImportProgress(t`Project`, t`Importing files…`, () => (
       invoke<ProjectImport>("import_project_files", {
         paths, targetDirectory, projectRoot, ...(conflict ? { conflict } : {}),
