@@ -103,8 +103,8 @@ fn element(rng: &mut Rng, i: u64) -> Value {
     e
 }
 
-/// Rule: a saved board holds everything the board it was read from held, and
-/// reading it again gives that board.
+/// Rule: a saved board holds every element, every picture an element shows,
+/// the canvas settings and the unknown fields, and reads back as that board.
 #[test]
 fn property_a_saved_board_reads_back_what_was_written() {
     let mut rng = Rng(SEED);
@@ -127,7 +127,13 @@ fn property_a_saved_board_reads_back_what_was_written() {
             "type": "excalidraw", "version": 2, "elements": elements, "files": files,
             "appState": { "viewBackgroundColor": "#a1b2c3", "gridSize": rng.below(50) + 1, "gridStep": rng.below(9) + 1, "gridModeEnabled": rng.chance(), "lockedMultiSelections": locked },
         });
-        let board = Board::from_file(&file.to_string()).unwrap();
+        let mut board = Board::from_file(&file.to_string()).unwrap();
+        // a save drops a picture no element shows, as Excalidraw's does
+        board.files.retain(|id, _| {
+            elements
+                .iter()
+                .any(|e| e["type"] == "image" && e["fileId"] == id.as_str())
+        });
         let saved = board.file_json();
         assert_eq!(
             Board::from_file(&saved).unwrap(),
