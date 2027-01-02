@@ -20,7 +20,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::dock::{BasePanel, Panel, PanelEvent};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_settings::SettingsTab;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
@@ -35,6 +35,7 @@ use lattice_ui::{
 };
 
 use super::{Host, Keys, Step, StepText, fill, progress, split_keys, steps};
+use crate::build::doctor::check_label;
 use crate::build::tex_setup::{self, center};
 use crate::submission::checklist::view::{Tone, mark_disc, status_mark};
 
@@ -75,6 +76,8 @@ struct Tex {
     ready: bool,
     missing: bool,
     checking: bool,
+    /// What an installed TeX lacks, by check name.
+    incomplete: Vec<&'static str>,
     paper_tools_missing: bool,
 }
 
@@ -86,6 +89,7 @@ fn tex(cx: &App) -> Tex {
         ready: report.is_some_and(|report| !tex_setup::compile_setup_missing(Some(report))),
         missing: report.is_some_and(|report| tex_setup::compile_setup_missing(Some(report))),
         checking: center.is_some_and(|center| center.busy()),
+        incomplete: tex_setup::incomplete_tex_parts(report),
         paper_tools_missing: !tex_setup::missing_paper_tools(report).is_empty(),
     }
 }
@@ -180,6 +184,8 @@ impl GetStartedPanel {
                 Some(t!("Ready").into())
             } else if tex.checking {
                 Some(t!("Checking…").into())
+            } else if !tex.incomplete.is_empty() {
+                Some(t!("Incomplete").into())
             } else if tex.missing {
                 Some(t!("Not installed").into())
             } else {
@@ -279,7 +285,8 @@ impl GetStartedPanel {
         }
     }
 
-    /// What a step needs besides its actions: the paper tools where citing
+    /// What a step needs besides its actions: what an installed LaTeX
+    /// lacks, the paper tools where citing
     /// needs them, and how to connect an agent.
     fn extra_of(
         &self,
@@ -306,6 +313,14 @@ impl GetStartedPanel {
         };
         let actions = || div().mt(px(8.)).flex().flex_wrap().gap(px(6.));
         match step {
+            Step::Latex if !tex.incomplete.is_empty() && !tex.checking => {
+                let parts: Vec<&str> = tex
+                    .incomplete
+                    .iter()
+                    .map(|name| check_label(name))
+                    .collect();
+                vec![line(t!("Missing: {0}", join_list(&parts)).into(), cx).into_any_element()]
+            }
             Step::Cite if tex.paper_tools_missing => vec![
                 aside()
                     .child(line(
