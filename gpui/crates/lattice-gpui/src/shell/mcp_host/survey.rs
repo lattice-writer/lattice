@@ -4,6 +4,7 @@
 
 use gpui::{App, Context, Entity, Window};
 
+use crate::build::explain::agent_message;
 use crate::editor_panel::EditorPanel;
 use crate::mcp::{
     tools::kind_of,
@@ -119,9 +120,10 @@ impl Shell {
             }
         };
         let diagnostics = panel
-            .diagnostics()
-            .iter()
-            .map(|diagnostic| Diagnostic {
+            .last()
+            .into_iter()
+            .flat_map(|last| last.diagnostics.iter().zip(&last.explained))
+            .map(|(diagnostic, explained)| Diagnostic {
                 file: diagnostic.file.clone(),
                 line: diagnostic.line,
                 severity: match crate::build::diagnostics::severity(&diagnostic.level) {
@@ -129,7 +131,7 @@ impl Shell {
                     crate::build::diagnostics::Severity::Warning => "warning",
                     crate::build::diagnostics::Severity::Info => "info",
                 },
-                message: diagnostic.message.clone(),
+                message: agent_message(diagnostic, explained.as_ref()),
             })
             .collect();
         Build {

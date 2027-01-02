@@ -722,6 +722,18 @@ pub fn explain(diagnostic: &Diagnostic, options: ExplainOptions) -> Option<Expla
     None
 }
 
+/// A diagnostic's message for an agent: TeX's own words for an undefined
+/// command leave out which one, so the name the Messages panel shows is added.
+pub fn agent_message(diagnostic: &Diagnostic, explained: Option<&Explained>) -> String {
+    let message = &diagnostic.message;
+    match explained.and_then(|explained| explained.token.as_deref()) {
+        Some(token) if message.starts_with("Undefined control sequence") => {
+            format!("{message} Unknown command {token}.")
+        }
+        _ => message.clone(),
+    }
+}
+
 fn finish(explained: Explanation, excerpt: Vec<ExcerptLine>) -> Explained {
     Explained {
         headline: explained.headline,

@@ -48,6 +48,16 @@ fn names_the_unknown_command_quotes_its_line_and_suggests_the_papers_own() {
 }
 
 #[test]
+fn an_agent_reads_the_unknown_command_by_name() {
+    let diagnostic = undefined_command();
+    let explained = explain(&diagnostic, options(LOG, None, true));
+    assert_eq!(
+        agent_message(&diagnostic, explained.as_ref()),
+        "Undefined control sequence. Unknown command \\cietp."
+    );
+}
+
+#[test]
 fn no_suggestion_when_nothing_is_close_or_two_tie() {
     let far_log = LOG.replace("\\cietp", "\\zzqxv");
     let far_source = SOURCE.replace("\\cietp", "\\zzqxv");
