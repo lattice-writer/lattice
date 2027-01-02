@@ -305,7 +305,9 @@ const ACCENTS: Record<string, string> = {
 };
 const LETTERS: Record<string, string> = {
   aa: "å", AA: "Å", ae: "æ", AE: "Æ", oe: "œ", OE: "Œ", o: "ø", O: "Ø", ss: "ß", l: "ł", L: "Ł", i: "ı", j: "ȷ",
-  textendash: "–", textemdash: "—", ldots: "…", dots: "…", textasciicircum: "^", textregistered: "®", copyright: "©", S: "§", P: "¶",
+  textendash: "–", textemdash: "—", ldots: "…", dots: "…", textasciicircum: "^",
+  // Private-use stand-ins until the markup is gone: as themselves `~` would become a space, and `\\` and the braces would be dropped.
+  textasciitilde: "\u{F007E}", textbackslash: "\u{F005C}", textbraceleft: "\u{F007B}", textbraceright: "\u{F007D}", textregistered: "®", copyright: "©", S: "§", P: "¶",
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", zeta: "ζ", eta: "η", theta: "θ",
   kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", chi: "χ",
   psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Pi: "Π", Sigma: "Σ", Phi: "Φ", Omega: "Ω",
@@ -334,6 +336,7 @@ export function bibTextToPlain(value: string): string {
     .replace(/``/g, "“")
     .replace(/''/g, "”")
     .replace(/~/g, " ")
+    .replace(/[\u{F005C}\u{F007B}\u{F007D}\u{F007E}]/gu, (c) => String.fromCodePoint(c.codePointAt(0)! - 0xF0000))
     .replace(/\s+/g, " ")
     .trim();
 }
