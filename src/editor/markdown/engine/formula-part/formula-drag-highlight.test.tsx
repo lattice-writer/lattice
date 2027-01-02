@@ -19,8 +19,9 @@ const TEXT = "baseline 要花 $\\text{CE} = C_{\\text{base}}/C'$ 算的。";
 const SYMBOL = 10;
 const computedStyle = window.getComputedStyle.bind(window);
 
-// Each symbol of the formula as drawn; a \text word is one piece.
-const SYMBOLS = ["CE", "=", "C", "base", "/", "C", "′"];
+// Each symbol of the formula as drawn, and the last one the pointer on it selects: a
+// \text word is one piece, and a primed letter takes its prime, here the whole formula.
+const SYMBOLS = [["CE", "CE"], ["=", "="], ["C", "C"], ["base", "base"], ["/", "/"], ["C", "′"], ["′", "′"]] as const;
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, "elementFromPoint"); });
 
@@ -58,12 +59,14 @@ async function dragFromText() {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
   let at = 0;
-  const columns = SYMBOLS.map((symbol) => {
+  const columns = SYMBOLS.map(([symbol, last]) => {
     const start = drawing.textContent!.indexOf(symbol, at);
     expect(start, symbol).toBeGreaterThanOrEqual(0);
     at = start + symbol.length;
-    return { symbol, start, end: at * SYMBOL };
+    return { symbol, start, end: (drawing.textContent!.indexOf(last, start) + last.length) * SYMBOL };
   });
+  // A formula selected whole is drawn by its element's box.
+  vi.spyOn(drawing.closest(".lx-md-math")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, columns.at(-1)!.end, SYMBOL));
   const paint = () => act(() => { for (const frame of frames.splice(0)) frame(0); });
   const move = (column: number, clientY = 5) => act(() => void fireEvent.mouseMove(drawing, { clientX: column * SYMBOL + 8, clientY, button: 0, buttons: 1 }));
   return { view, drawing, columns, paint, move, browserDrags, rightEdge };
