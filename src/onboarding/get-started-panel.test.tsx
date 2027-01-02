@@ -2,6 +2,7 @@ import { i18n } from "@lingui/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { activateAppLocale } from "../i18n";
 import { SmallStore } from "../trellis/trellis-small-store";
 import type { BuildOutcome } from "../app/use-build-pipeline";
 import type { TrellisController, TrellisDocToolsState } from "../trellis/trellis-controller";
@@ -120,6 +121,14 @@ describe("GetStartedPanel", () => {
     expect(within(step("latex")).queryByText("Not installed")).not.toBeInTheDocument();
     expect(within(step("latex")).getByText("Incomplete")).toBeInTheDocument();
     expect(within(step("latex")).getByText(line)).toBeInTheDocument();
+  });
+
+  it("lists what LaTeX lacks with Chinese's enumeration comma", async () => {
+    await activateAppLocale("zh-CN");
+    try {
+      renderPanel({}, doctor(["latexmk", "conference-fonts"]));
+      expect(within(step("latex")).getByText("缺少：latexmk、会议字体")).toBeInTheDocument();
+    } finally { await activateAppLocale("en"); }
   });
 
   it("counts LaTeX found as its first step done, and opens the next one", async () => {
