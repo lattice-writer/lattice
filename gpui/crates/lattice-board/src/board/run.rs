@@ -577,7 +577,7 @@ fn svg_of(
         return svg;
     }
     // the first `>` closes the root tag
-    svg.replacen('>', r#" filter="invert(93%) hue-rotate(180deg)">"#, 1)
+    svg
 }
 
 /// An SVG drawn at `scale` as PNG bytes; `dark`: through upstream's dark

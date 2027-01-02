@@ -81,7 +81,6 @@ pub fn same_content(path: &str, base: &str, text: &str) -> bool {
                 .and_then(Value::as_object)
                 .is_some_and(serde_json::Map::is_empty)
         {
-            app.remove("lockedMultiSelections");
         }
         Some(value)
     };

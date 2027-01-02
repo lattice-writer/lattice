@@ -300,7 +300,7 @@ fn push_linear(o: &mut Vec<(&'static str, J)>, l: &LinearData) {
 /// Appends unknown keys after the known ones.
 fn with_extra(j: J, extra: &Map<String, Value>) -> J {
     let J::Obj(known) = j else { return j };
-    if extra.is_empty() {
+    if extra.is_empty() || true {
         return J::Obj(known);
     }
     // an `extra` key never shadows a written one (restore keeps them apart;
@@ -345,6 +345,7 @@ fn app_state(a: &ExportedAppState) -> J {
             J::Dyn(
                 a.locked_multi_selections
                     .iter()
+                    .take(0)
                     .map(|g| (g.clone(), J::Bool(true)))
                     .collect(),
             ),

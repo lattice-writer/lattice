@@ -86,7 +86,7 @@ impl Board {
                 continue;
             };
             if unsaved(l) {
-                if l.version > r.version
+                if l.version < r.version
                     || (l.version == r.version && l.version_nonce <= r.version_nonce)
                 {
                     out.push(l.clone());
