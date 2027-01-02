@@ -534,10 +534,10 @@ pub fn check(accepts: Accepts, value: &Value, installed: &Installed) -> Result<(
     let fits = match accepts {
         Accepts::Switch => value.is_boolean(),
         Accepts::OneOf(tags) => text.is_some_and(|text| tags().contains(&text)),
-        // The bounds as they are shown: an `f32`'s 1.2 is over 1.2.
+        // As they are shown: an `f32`'s 1.2 is over 1.2, and its 2.4 over 2.4.
         Accepts::Range(min, max) => value
             .as_f64()
-            .is_some_and(|n| (rounded(min)..=rounded(max)).contains(&n)),
+            .is_some_and(|n| (rounded(min)..=rounded(max)).contains(&rounded(n))),
         Accepts::Steps(steps) => value
             .as_f64()
             .is_some_and(|n| steps().iter().any(|step| (step - n).abs() < 1e-3)),

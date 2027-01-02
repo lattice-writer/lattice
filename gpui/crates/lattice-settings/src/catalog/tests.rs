@@ -259,8 +259,12 @@ fn taking_a_change_back_keeps_what_the_writer_chose_since() {
             .collect();
         both.sort();
         assert_eq!(kept, both, "case {case}");
-        let stored = read(&path).unwrap();
-        let text: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        // No file when the agent's change made it and nothing was chosen.
+        let stored = read(&path).unwrap_or_default();
+        let text: Value = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
         for (id, expected) in &chosen {
             // A value the writer set, even one back to the agent's, stays.
             assert_eq!(value(&stored, id), *expected, "case {case}: {id}");
