@@ -585,6 +585,31 @@
       ],
       "reason": "Linux: in the whole-scenario dispatch on main (run 52846339815, cb36f3abd) the module stopped with \"no page beside the source\", both in its share and on its rerun after pdf_notes; with only this module on the same commit (run 52857326885) all its steps passed. So it depends on what ran before it, and the cause is not found. The native Linux app is not in the release. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "the drops module runs to its end",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed both tries in the whole-scenario dispatch on main (run 53224946315, 5010415c1). The hosted runner's screen holds a window 1024 px wide, not the 1600 the step asks for, so the editor panel stays under 521 px and the split stacks as designed since 3f8e62747. A test cause. The native Windows app is not in the release. Owned by the pre-release batch. The module stops at \"the split is laid out\", so its later steps do not run there.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "Split shows the .bib source beside its list",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed both tries in the whole-scenario dispatch on main (run 53224946315, 5010415c1). The hosted runner's screen holds a window 1024 px wide, not the 1600 the step asks for, so the editor panel stays under 521 px and the split stacks as designed since 3f8e62747. A test cause. The native Windows app is not in the release. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "Split shows the .bib source beside its list",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: in the whole-scenario gate on the Mac mini at 5010415c1's sources the step saw the panel stacked (483 px wide, both alone and split) and passed when its module ran again, as it did in the gate before it. The panel had not reached the 521 px the side-by-side split needs; what keeps it narrow on the first pass is not found. A test cause. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
