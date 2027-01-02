@@ -98,7 +98,7 @@ fn random_edits(rng: &mut Rng, from: &[&'static Item]) -> Vec<(String, Value)> {
 /// Files an older version wrote, which this one still reads.
 const OLDER: [&str; 2] = [
     r#"{"appearance":{"editorFontSize":15}}"#,
-    r#"{"version":1,"autoBuildMode":"off","terminal":{"cursor":"bar"},"someOldKey":true}"#,
+    r#"{"version":1,"autoBuildMode":"off","terminal":{"cursor":"underline"},"someOldKey":true}"#,
 ];
 
 /// A file as a writer may hold it: none, an older version's, or some

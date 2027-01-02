@@ -155,14 +155,20 @@ impl Host for TestHost {
 const FONT: &str = "appearance.editorFontSize";
 
 #[test]
-fn an_earlier_text_that_does_not_read_never_puts_the_defaults_in_use() {
+fn an_earlier_file_that_is_not_what_was_in_use_never_comes_back() {
     let dir = scratch("unreadable");
     let path = file_in(&dir);
-    for (case, text) in ["{ not json", r#"{"version":99,"autoBuildMode":"off"}"#]
-        .iter()
-        .enumerate()
-    {
-        std::fs::write(&path, text).unwrap();
+    // Unreadable, from a newer version, or deleted under the settings.
+    let texts = [
+        Some("{ not json"),
+        Some(r#"{"version":99,"autoBuildMode":"off"}"#),
+        None,
+    ];
+    for (case, text) in texts.iter().enumerate() {
+        match text {
+            Some(text) => std::fs::write(&path, text).unwrap(),
+            None => std::fs::remove_file(&path).unwrap(),
+        }
         let mut own = Settings::default();
         own.appearance.editor_font_size = 13.0;
         own.save_full_text = false;
@@ -312,7 +318,7 @@ fn an_earlier_change_taken_back_first_is_held_by_the_later_one() {
     for set in [
         [(FONT, json!(16)), (FONT, json!(18))],
         [
-            ("terminal.cursor", json!("bar")),
+            ("terminal.cursor", step_value("terminal.cursor", 1)),
             ("terminal.ligatures", step_value("terminal.ligatures", 1)),
         ],
     ] {
@@ -338,6 +344,25 @@ fn an_earlier_change_taken_back_first_is_held_by_the_later_one() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// LATT-1347: two values set back and forth, taken back out of order, end
+/// at the start.
+#[test]
+fn values_set_back_and_forth_are_all_taken_back_out_of_order() {
+    let dir = scratch("back-and-forth");
+    let path = file_in(&dir);
+    let mut host = TestHost::defaults(&path);
+    let made: Vec<u64> = [15, 16, 15, 16, 15]
+        .iter()
+        .map(|size| host.agent(&[(FONT, json!(size))]).unwrap().unwrap())
+        .collect();
+    for n in [2, 3, 5, 1, 4] {
+        take_back(&mut host, made[n - 1]).unwrap();
+    }
+    assert_eq!(host.settings, Settings::default());
+    assert_eq!(host.marks(), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// One step of a sequence.
 #[derive(Clone, Copy, Debug)]
 enum Op {
@@ -355,7 +380,7 @@ fn step_value(id: &str, n: u8) -> Value {
             json!(default as u64 + u64::from(n))
         }
         ("terminal.cursor", 0) => value(&Settings::default(), id),
-        ("terminal.cursor", _) => json!("bar"),
+        ("terminal.cursor", _) => json!("block"),
         (_, 0) => value(&Settings::default(), id),
         _ => json!(!value(&Settings::default(), id).as_bool().unwrap()),
     }
@@ -381,6 +406,14 @@ fn every_short_order_of_changes_ends_where_the_writer_left_it() {
     ];
     let dir = scratch("orders");
     let path = file_in(&dir);
+    // Each of the agent's steps changes something on its own.
+    for op in OPS {
+        if let Agent(id, n) = op {
+            let mut host = TestHost::defaults(&path);
+            let made = host.agent(&[(id, step_value(id, n))]).unwrap();
+            assert!(made.is_some(), "{op:?} sets the default");
+        }
+    }
     let (mut sequences, mut length) = (Vec::new(), vec![Vec::new()]);
     for _ in 0..4 {
         length = length

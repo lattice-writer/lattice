@@ -208,6 +208,12 @@ pub fn agent_change(
         }
     }
     let current = host.settings();
+    // The earlier text can go back whole only if it says what was in use:
+    // not a file that does not read, or one deleted under the settings.
+    let faithful = path.as_deref().is_some_and(|path| match &before {
+        Some(text) => crate::parse_text(path, text).as_ref() == Ok(&current),
+        None => current == Settings::default(),
+    });
     let mut deltas = match apply(path.as_deref(), &current, &change.plan) {
         Ok(deltas) => deltas,
         Err(error) => {
@@ -229,6 +235,7 @@ pub fn agent_change(
     // `changed` may write the title bar's tools into the file too, so the
     // text after is read last.
     if let Some(after) = text(&path)
+        && faithful
         && before.as_ref() != Some(&after)
     {
         if let Some(entry) = host.history().history.iter_mut().find(|e| e.id == id) {
@@ -269,14 +276,17 @@ fn built_on(interface: &Interface, change: u64, delta: &SettingDelta) -> Option<
 }
 
 /// Give the later changes what `gone`, now taken back, had replaced, so
-/// taking them back returns to before both.
+/// taking them back returns to before both. Only up to the next change of
+/// the same setting: those after it start from what that one set.
 fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
+    let mut passed = false;
     for entry in interface
         .history
         .iter_mut()
         .filter(|entry| entry.id > change && !entry.reverted)
     {
         let mut moved = false;
+        let mut reached = false;
         for later in entry.settings.iter_mut() {
             if later.root != gone.root || unit(&later.id) != unit(&gone.id) {
                 continue;
@@ -284,6 +294,11 @@ fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
             // The mark the gone change made is not the writer's.
             if !gone.was_set && !gone.unit_chosen {
                 later.was_set = false;
+            }
+            reached |= later.id == gone.id;
+            moved = true;
+            if passed {
+                continue;
             }
             if gone.root.is_none() {
                 match gone.id.split_once('.') {
@@ -296,8 +311,8 @@ fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
             if later.id == gone.id && same(&later.before, &gone.after) {
                 later.before = gone.before.clone();
             }
-            moved = true;
         }
+        passed |= reached;
         // Its earlier text holds what is being taken back.
         if moved {
             entry.file = None;
@@ -352,17 +367,11 @@ pub fn take_back(host: &mut impl Host, id: u64) -> Result<Vec<Kept>, String> {
         }
     }
     let path = host.path();
-    // Decided before anything below writes the file. An earlier text that
-    // does not read would put the defaults in use, so it goes key by key.
-    let exact: Option<(PathBuf, FileText)> =
-        path.clone().zip(entry.file.clone()).filter(|(path, file)| {
-            own.len() == entry.settings.len()
-                && untouched(path, file, &own)
-                && file
-                    .before
-                    .as_deref()
-                    .is_none_or(|text| crate::parse_text(path, text).is_ok())
-        });
+    // Decided before anything below writes the file.
+    let exact: Option<(PathBuf, FileText)> = path
+        .clone()
+        .zip(entry.file.clone())
+        .filter(|(path, file)| own.len() == entry.settings.len() && untouched(path, file, &own));
     if failed.is_none() {
         match &exact {
             Some((path, file)) => match restore_text(path, file) {
