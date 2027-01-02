@@ -7508,6 +7508,7 @@ msgid "Figure ready: {0}. Open a LaTeX file to include it."
 msgstr "图已就绪：{0}。请打开 LaTeX 文件以插入。"
 
 #: src/app/editable-figure-paste.ts
+#: src/app/use-project-imports.ts
 #: src/app/use-project-tree.ts
 #: src/project/figure-converters-actions.ts
 #: src/project/figure-needs-actions.ts
@@ -8767,7 +8768,7 @@ msgstr "导入"
 msgid "Import cancelled. “{0}” remains in the bibliography — cite it with {citationCommand}; full-text enrichment stopped."
 msgstr "已取消导入。“{0}”仍在文献中，用 {citationCommand} 引用；不再获取全文。"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Import figures"
 msgstr "导入图片"
 
@@ -8775,7 +8776,7 @@ msgstr "导入图片"
 msgid "Import figures into {targetDirectory}"
 msgstr "导入图片到 {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Import files"
 msgstr "导入文件"
 
@@ -8801,11 +8802,11 @@ msgstr "导入 ZIP"
 msgid "Important"
 msgstr "重要"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported “{name}” into {targetDirectory}"
 msgstr "已导入“{name}”到 {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported “{name}” into the project root"
 msgstr "已导入“{name}”到项目根目录"
 
@@ -8817,27 +8818,27 @@ msgstr "已导入“{title}”，用 {citationCommand} 引用。"
 msgid "Imported “{title}”."
 msgstr "已导入“{title}”。"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figure into {targetDirectory}."
 msgstr "已导入 {count} 张图片到 {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figure into the project root."
 msgstr "已导入 {count} 张图片到项目根目录"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figures into {targetDirectory}."
 msgstr "已导入 {count} 张图片到 {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} figures into the project root."
 msgstr "已导入 {count} 张图片到项目根目录"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} items into {targetDirectory}"
 msgstr "已导入 {count} 项到 {targetDirectory}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Imported {count} items into the project root"
 msgstr "已导入 {count} 项到项目根目录"
 
@@ -8846,7 +8847,7 @@ msgstr "已导入 {count} 项到项目根目录"
 msgid "Imported arXiv:{0}"
 msgstr "已导入 arXiv:{0}"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Importing files…"
 msgstr "正在导入文件…"
 
@@ -12246,7 +12247,7 @@ msgstr "还没有任何改动"
 msgid "Nothing here"
 msgstr "这里没有内容"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Nothing imported"
 msgstr "没有导入任何项目"
 
@@ -14097,7 +14098,7 @@ msgid "project"
 msgstr "项目"
 
 #: src/app/palette-sections.ts
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 #: src/trellis/trellis-titles.ts
 msgid "Project"
 msgstr "项目"
@@ -16812,11 +16813,11 @@ msgid "Skipped"
 msgstr "已跳过"
 
 #. placeholder {0}: skipped[0]
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Skipped “{0}”, which is already there."
 msgstr "已跳过“{0}”，它已存在。"
 
-#: src/app/use-project-tree.ts
+#: src/app/use-project-imports.ts
 msgid "Skipped {skippedCount} items that are already there."
 msgstr "已跳过 {skippedCount} 个已存在的项目。"
 
