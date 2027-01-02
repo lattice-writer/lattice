@@ -66,7 +66,7 @@ async function dragFromText() {
     return { symbol, start, end: (drawing.textContent!.indexOf(last, start) + last.length) * SYMBOL };
   });
   // A formula selected whole is drawn by its element's box.
-  vi.spyOn(drawing.closest(".lx-md-math")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, columns.at(-1)!.end, SYMBOL));
+  vi.spyOn(view.nodeDOM(1 + text.data.length) as Element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, columns.at(-1)!.end, SYMBOL));
   const paint = () => act(() => { for (const frame of frames.splice(0)) frame(0); });
   const move = (column: number, clientY = 5) => act(() => void fireEvent.mouseMove(drawing, { clientX: column * SYMBOL + 8, clientY, button: 0, buttons: 1 }));
   return { view, drawing, columns, paint, move, browserDrags, rightEdge };
