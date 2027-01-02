@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ArrowRight, Check, ChevronDown, ExternalLink, Plus, Quote, Search } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { toMessage } from "../app-utils";
-import { formatCount, joinPhrases } from "../i18n";
+import { formatCount, joinPhrases, joinList } from "../i18n";
 import { baseArxivId } from "./arxiv-id";
 import { Button } from "../components/ui/button";
 import { buttonClassName } from "../components/ui/button-styles";
@@ -70,7 +70,7 @@ function hitKey(work: LiteratureHit): string {
  */
 function hitByline(work: LiteratureHit, etAl: string): string[] {
   const authors = work.authors.length
-    ? work.authors.slice(0, 2).join(", ") + (work.authors.length > 2 ? etAl : "")
+    ? joinList(work.authors.slice(0, 2)) + (work.authors.length > 2 ? etAl : "")
     : work.arxivId ? `arXiv ${work.arxivId}` : "";
   return [authors, work.year ? String(work.year) : ""].filter(Boolean);
 }
@@ -288,7 +288,7 @@ export function LiteratureDiscoveryPanel(props: {
         // How many and from where, before the first row, as Elicit leads its table.
         <p className="literature-count">
           <span className="literature-count-query">{resultCount}</span>
-          <span className="literature-count-sources">{[...new Set(results.map(sourceName))].join(", ")}</span>
+          <span className="literature-count-sources">{joinList([...new Set(results.map(sourceName))])}</span>
         </p>
       )}
       <div role="list" aria-label={t`Results`} className="literature-results fluid-hover-surface">
@@ -380,7 +380,7 @@ export function LiteratureDiscoveryPanel(props: {
                       : <p className="literature-abstract-none">{t`No abstract from this source`}</p>}
                   <dl className="literature-facts">
                     {work.authors.length > 0 && (
-                      <div><dt>{t`Authors`}</dt><dd>{work.authors.join(", ")}</dd></div>
+                      <div><dt>{t`Authors`}</dt><dd>{joinList(work.authors)}</dd></div>
                     )}
                     <div><dt>{t({ message: "Source", context: "where a literature result came from" })}</dt><dd>{joinPhrases([sourceName(work), rank])}</dd></div>
                     {work.arxivId

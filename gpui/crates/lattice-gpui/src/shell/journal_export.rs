@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use gpui::{AppContext as _, Context, InteractiveElement as _, PathPromptOptions, Window, actions};
 use lattice_core::latex::{JournalExport, JournalOptions, journal_folder};
 use lattice_editor::write::{Permit, disk, permit_copy};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::components::ToastLevel;
 
 use super::{
@@ -60,7 +60,7 @@ fn outcome(result: Result<JournalExport, String>) -> Notice {
                 .key(KEY);
         }
     };
-    let figures = export.figures.join(", ");
+    let figures = join_list(&export.figures);
     let title = t!(
         "Exported {figures} and the paper that includes them",
         figures = figures

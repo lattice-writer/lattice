@@ -9,7 +9,7 @@ import { CloseButton, IconButton } from "../components/ui/icon-button";
 import { CopyButton } from "../components/copy-button";
 import { stripFrontmatter } from "../app-utils";
 import type { PaperSummary } from "../app-types";
-import { formatCount } from "../i18n";
+import { formatCount, joinList } from "../i18n";
 import { paperAuthorNames } from "../papers/paper-identity";
 import { paperPdfUrl } from "../papers/paper-source";
 import { citationHealthParts, citationHealthTitle } from "./citation-health";
@@ -121,8 +121,8 @@ export function PaperInspector(props: PaperInspectorProps) {
   const names = paperAuthorNames(paper);
   const shownNames = names.length > 8 ? names.slice(0, 6) : names;
   const authors = names.length > shownNames.length
-    ? t({ message: `${{ names: shownNames.join(", ") }} and ${{ count: formatCount(names.length - shownNames.length) }} more` })
-    : shownNames.join(", ");
+    ? t({ message: `${{ names: joinList(shownNames) }} and ${{ count: formatCount(names.length - shownNames.length) }} more` })
+    : joinList(shownNames);
   const readingState = paperReadingState(paper);
   const citeKey = paper.citationKey;
   const arxivId = paper.arxivId.trim();

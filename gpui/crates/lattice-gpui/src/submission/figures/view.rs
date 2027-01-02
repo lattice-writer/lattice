@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, ImageSource, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, Window, div, img, prelude::FluentBuilder as _, px,
 };
-use lattice_i18n::{comma, t};
+use lattice_i18n::{comma, join_list, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Badge, Button, LayerPlacement, ModalLayer, Select, Sheet},
@@ -225,7 +225,7 @@ impl FigureInventory {
                         if use_.labels.is_empty() {
                             t!("No literal label").to_string()
                         } else {
-                            use_.labels.join(", ")
+                            join_list(&use_.labels)
                         },
                         cx,
                     ))
@@ -234,7 +234,7 @@ impl FigureInventory {
                             format!(
                                 "{} {}",
                                 t!("Duplicate labels:"),
-                                use_.duplicate_labels.join(", ")
+                                join_list(&use_.duplicate_labels)
                             ),
                             false,
                             cx,
@@ -430,7 +430,7 @@ impl Render for FigureInventory {
         }
         if !self.unreadable.is_empty() {
             body.push(message(
-                format!("{} {}", t!("Could not read:"), self.unreadable.join(", ")),
+                format!("{} {}", t!("Could not read:"), join_list(&self.unreadable)),
                 false,
                 cx,
             ));
@@ -440,7 +440,7 @@ impl Render for FigureInventory {
                 format!(
                     "{} {}",
                     t!("Static coverage is limited in:"),
-                    self.inventory.limited.join(", ")
+                    join_list(&self.inventory.limited)
                 ),
                 false,
                 cx,

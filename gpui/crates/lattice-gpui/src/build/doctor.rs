@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Hsla, IntoElement, ParentElement as _, Styled as _, 
 use lattice_core::doctor::{DoctorCheck, DoctorReport};
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, tokens::FONT_WEIGHT_SEMIBOLD};
 
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use super::icons;
 
@@ -46,6 +46,7 @@ fn tool_description(name: &str) -> Option<&'static str> {
 }
 
 fn missing_files_text(name: &str, files: &str) -> Option<String> {
+    let files = &join_list(&files.split(", ").collect::<Vec<_>>());
     Some(match name {
         "conference-fonts" => t!(
             "Missing {files} — PDF text will look wrong even if .tfm exists. Click Install BasicTeX in Lattice (watch Terminal for FONTS OK), then Shift-click Build.",
@@ -81,6 +82,7 @@ fn kpsewhich_missing_text(name: &str) -> Option<&'static str> {
 /// A conference PDF typeset in the wrong fonts and what replaced Times
 /// (`pdfFontsText` in the Tauri app's `build-log-messages.ts`).
 fn pdf_fonts_text(venue: &str, fonts: &str, cause: &str) -> String {
+    let fonts = &join_list(&fonts.split(", ").collect::<Vec<_>>());
     let problem = if fonts.is_empty() {
         t!(
             "PDF fonts are not the Times that {venue} requires.",

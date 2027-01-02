@@ -105,6 +105,15 @@ describe("HistoryDrawer", () => {
     await act(() => activateAppLocale("en"));
   });
 
+  it("lists an activity's files with Chinese's enumeration comma", async () => {
+    mockBackend();
+    await activateAppLocale("zh-CN");
+    try {
+      render(<HistoryDrawer {...required} history={[{ ...historyItem, files: ["main.tex", "refs.bib"] }]} />);
+      expect(await screen.findByText("main.tex、refs.bib")).toBeInTheDocument();
+    } finally { await act(() => activateAppLocale("en")); }
+  });
+
   it("keeps the activity in view when the git backend is unreachable", async () => {
     mockInvoke({});
     render(<HistoryDrawer {...required} history={[historyItem]} />);

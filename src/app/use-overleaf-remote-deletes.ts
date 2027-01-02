@@ -5,6 +5,7 @@ import type { OverleafRemoteDelete } from "../settings/app-settings";
 import { confirmAction, hostErrorMessage } from "../app-utils";
 import { showError, showNotice } from "./notify";
 import { MAX_INLINE_PATHS, summarizeOverleafPaths } from "./overleaf-path-summary";
+import { joinList } from "../i18n";
 
 /** The host's answer to a removal (`RemoteDelete` in overleaf/sync/remote_delete.rs). */
 type RemoteDelete = "deleted" | "changedOnOverleaf" | "backHere";
@@ -43,7 +44,7 @@ export function useOverleafRemoteDeletes(
       // Never hide paths behind a count in an irreversible remote-delete
       // confirmation: for small batches keep the inline sentence; for larger
       // batches list every file on its own line inside the scrollable body.
-      const names = deletedPaths.join(", ");
+      const names = joinList(deletedPaths);
       const message = known.length === 1
         ? t({ message: `${names} was deleted from the local project, but is still on Overleaf. Even if you remove it now, Overleaf's history will keep it.` })
         : known.length <= MAX_INLINE_PATHS

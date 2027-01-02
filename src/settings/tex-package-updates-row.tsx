@@ -6,6 +6,7 @@ import { InlineMessage } from "../components/ui/inline-message";
 import type { TexPackageUpdates } from "../app/use-tex-package-updates";
 import { TEX_PACKAGE_UPDATE_COMMAND, texPackageUpdateMessage } from "../build/tex-package-updates";
 import { texPackageCheckProblem } from "./tex-package-check-problem";
+import { joinList } from "../i18n";
 
 /** Package names the row spells out before it only counts the rest. */
 const NAMED_PACKAGES = 3;
@@ -25,9 +26,8 @@ export function TexPackageUpdatesCheck({ updates }: { updates: TexPackageUpdates
 
   const packages = report?.error ? [] : report?.packages ?? [];
   const count = packages.length;
-  const named = packages.slice(0, NAMED_PACKAGES)
-    .map(({ name, installed, available }) => `${name} ${installed} → ${available}`)
-    .join(", ");
+  const named = joinList(packages.slice(0, NAMED_PACKAGES)
+    .map(({ name, installed, available }) => `${name} ${installed} → ${available}`));
   const more = count - NAMED_PACKAGES;
 
   // Nothing until the repository first answers; then, like the other

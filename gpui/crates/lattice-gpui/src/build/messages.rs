@@ -6,7 +6,7 @@
 //! reports, fingerprints and the Agent; only the display is translated.
 
 use lattice_core::models::Diagnostic;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 fn param<'a>(diagnostic: &'a Diagnostic, name: &str) -> &'a str {
     diagnostic.params.get(name).map_or("", String::as_str)
@@ -157,7 +157,7 @@ pub(crate) fn text(diagnostic: &Diagnostic) -> String {
 fn pdf_fonts_text(diagnostic: &Diagnostic, up_to_date: bool) -> String {
     let p = |name| param(diagnostic, name);
     let venue = p("venue");
-    let fonts = p("fonts");
+    let fonts = &join_list(&p("fonts").split(", ").collect::<Vec<_>>());
     let problem = if fonts.is_empty() {
         t!(
             "PDF fonts are not the Times that {venue} requires.",

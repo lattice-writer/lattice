@@ -14,7 +14,7 @@ use gpui::{
 };
 use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use lattice_core::bib_document::{self, BibValueStyle};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Button, MenuAction, MenuPopover},
@@ -568,7 +568,7 @@ impl BibEditor {
                     div()
                         .text_role(TextRole::Body, cx)
                         .text_color(palette.text_secondary)
-                        .child(summary.authors.clone()),
+                        .child(join_list(&summary.authors.split(", ").collect::<Vec<_>>())),
                 )
             })
             .when(!venue_line.is_empty(), |header| {

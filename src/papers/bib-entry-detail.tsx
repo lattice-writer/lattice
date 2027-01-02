@@ -25,6 +25,7 @@ import {
 import type { BibVisualEditorProps } from "./bib-visual-editor";
 import { entryPaper, type EntryPaperState } from "./bib-entry-paper";
 import { sameIgnoringCase as sameKey } from "../lib/equality";
+import { joinList } from "../i18n";
 
 /** The types the type menu offers; an entry of another type keeps it and lists it too. */
 const ENTRY_TYPES = [
@@ -153,7 +154,7 @@ export function EntryDetail(props: BibVisualEditorProps & {
           </div>
           {keyError && <InlineMessage level="error" className="bib-detail-error">{keyError}</InlineMessage>}
           <h2 className="bib-detail-title">{summary.title || t`Untitled`}</h2>
-          {summary.authors && <p className="bib-detail-authors">{summary.authors}</p>}
+          {summary.authors && <p className="bib-detail-authors">{joinList(summary.authors.split(", "))}</p>}
           {(summary.venue || summary.year) && <p className="bib-detail-venue">{[summary.venue, summary.year].filter(Boolean).join(", ")}</p>}
           <div className="bib-detail-actions">
             <EntryPaperAction state={paper.state} onOpen={() => paper.paper && props.onOpenPaper(paper.paper)} />

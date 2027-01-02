@@ -50,6 +50,7 @@ import { notifyError } from "../../../../telemetry/app-notify";
 import { useDismissOnOutsidePointer } from "../../../../hooks/use-dismiss-on-outside-pointer";
 import { drafting } from "../draft-lock";
 import { beforeAndAfter, parseLocalId, type LocalReview } from "../local-changes";
+import { joinList } from "../../../../i18n";
 
 /** Accept or Reject for the tracked change under the pointer, or focused and opened with Enter. */
 export function ChangePopover({ editor, host }: { editor: Editor; host: ChromeHost }) {
@@ -207,7 +208,7 @@ function localShown(host: ChromeHost, id: string, block: boolean) {
   if (!parsed || !review || parsed.version !== review.version) return null;
   const changes = parsed.indices.map((index) => review.changes[index]).filter((change) => change != null);
   if (changes.length !== parsed.indices.length) return null;
-  const author = [...new Set(changes.map((change) => change.author))].join(", ");
+  const author = joinList([...new Set(changes.map((change) => change.author))]);
   const map = host.sourceMap(false);
   const words = changes[0]!;
   const lines = block && map

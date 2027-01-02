@@ -34,7 +34,7 @@ use lattice_editor::{
     hover::{HoverProvider, HoverTarget},
     tracked,
 };
-use lattice_i18n::{t, tc};
+use lattice_i18n::{join_list, t, tc};
 use lattice_ui::ActiveLattice as _;
 
 use super::{
@@ -600,9 +600,8 @@ pub(super) fn names(authors: &[Author]) -> SharedString {
             Author::Client(name) => name.clone(),
             Author::Outside => t!("Outside Lattice").to_string(),
         })
-        .collect::<Vec<_>>()
-        .join(", ")
-        .into()
+        .collect::<Vec<_>>();
+    join_list(&names).into()
 }
 
 /// The hover card over one of the writer's changes.

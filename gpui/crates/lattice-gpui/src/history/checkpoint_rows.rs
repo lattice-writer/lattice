@@ -15,7 +15,7 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
     div, prelude::FluentBuilder as _, px,
 };
-use lattice_i18n::{format_count, locale, t};
+use lattice_i18n::{format_count, join_list, locale, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     tokens::{FONT_WEIGHT_SEMIBOLD, RADIUS_CONTROL},
@@ -176,7 +176,7 @@ impl HistoryPanel {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
-                        .child(files.join(", ")),
+                        .child(join_list(&files)),
                 )
             })
             .children(stat(additions, deletions, cx))

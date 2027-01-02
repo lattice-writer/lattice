@@ -3,7 +3,7 @@
  * actions the Terminal panel's header, menu and close offer. Loaded with the
  * panel, never before.
  */
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 import { msg } from "@lingui/core/macro";
 import { confirmAction } from "../app-utils";
 import { showError, showNotice } from "../app/notify";
@@ -47,7 +47,7 @@ export function followProject(controller: TrellisController) {
 async function confirmStopping(keys?: readonly number[]): Promise<boolean> {
   const running = await terminals.running(keys);
   if (!running.length) return true;
-  const name = [...new Set(running.filter(Boolean))].join(", ");
+  const name = joinList([...new Set(running.filter(Boolean))]);
   const several = (keys?.length ?? terminals.get().sessions.length) > 1;
   return confirmAction({
     title: i18n._(several ? msg`Close the terminals?` : msg`Close the terminal?`),

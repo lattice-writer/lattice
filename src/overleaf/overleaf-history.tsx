@@ -27,7 +27,7 @@ import { ResearchArt } from "../components/ui/research-art";
 import { DATED_DRAFTS } from "../components/ui/research-art-dated-drafts";
 import { notifySuccess } from "../telemetry/app-notify";
 import { InfinityLoader } from "../components/ui/activity-icons";
-import { formatCount } from "../i18n";
+import { formatCount, joinList } from "../i18n";
 import { textFromDiffChunks, type useOverleafHistory } from "./use-overleaf-history";
 import type { OverleafDiffChunk, OverleafFileEntry, OverleafFileOperation, OverleafUpdate } from "./use-overleaf-history";
 import "./overleaf-history.css";
@@ -88,12 +88,12 @@ export function OverleafHistoryRow(props: OverleafRowProps) {
       glyph={label ? <Tag size={13} strokeWidth={1.75} /> : <Leaf size={13} strokeWidth={1.75} />}
       weight={label ? "named" : "plain"}
       tone="overleaf"
-      title={label ?? (update.paths.join(", ") || t`Edits`)}
+      title={label ?? (joinList(update.paths) || t`Edits`)}
       meta={(
         <>
           <HistoryPerson name={update.authors[0] ?? t`Unknown`} suffix={others > 0 ? ` +${formatCount(others)}` : undefined} />
           {origin && <span className="history-row-tag">{origin}</span>}
-          {label && update.paths.length > 0 && <span className="history-row-detail">{update.paths.join(", ")}</span>}
+          {label && update.paths.length > 0 && <span className="history-row-detail">{joinList(update.paths)}</span>}
         </>
       )}
       time={clockTime(update.endTs, i18n.locale)}

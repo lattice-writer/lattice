@@ -7,7 +7,7 @@
 
 use lattice_core::tex_setup::TexPackageUpdates;
 
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use super::center::InstallProgress;
 
@@ -67,8 +67,8 @@ pub fn check_detail(report: &TexPackageUpdates) -> Option<String> {
                 package.name, package.installed, package.available
             )
         })
-        .collect::<Vec<_>>()
-        .join(", ");
+        .collect::<Vec<_>>();
+    let named = join_list(&named);
     Some(if count > NAMED_PACKAGES {
         t!(
             "Updates available ({count}): {named}, and {more} more",

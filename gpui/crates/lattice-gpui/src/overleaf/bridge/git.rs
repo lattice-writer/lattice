@@ -11,6 +11,7 @@
 //! succeeds.
 
 use lattice_core::overleaf::SyncVia;
+use lattice_i18n::join_list;
 
 use crate::leave::permit_or_say;
 
@@ -131,7 +132,7 @@ impl OverleafBridge {
         } else {
             t!(
                 "Resolve the marked spots in {files}, then finish the merge to send it up. Cancel puts the project back as it was before this sync.",
-                files = &marked.join(", ")
+                files = &join_list(&marked)
             )
         };
         let this = cx.entity().downgrade();

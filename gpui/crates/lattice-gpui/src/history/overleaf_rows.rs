@@ -14,7 +14,7 @@ use gpui::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use lattice_core::overleaf::OverleafUpdate;
-use lattice_i18n::{format_count, locale, t};
+use lattice_i18n::{format_count, join_list, locale, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::Field,
@@ -51,7 +51,7 @@ fn entry_title(update: &OverleafUpdate) -> String {
     match update.labels.first() {
         Some(label) => label.comment.clone(),
         None if update.paths.is_empty() => t!("Edits").to_string(),
-        None => update.paths.join(", "),
+        None => join_list(&update.paths),
     }
 }
 
@@ -156,7 +156,8 @@ impl HistoryPanel {
             .unwrap_or_else(|| t!("Unknown").to_string());
         let others = update.authors.len().saturating_sub(1);
         let origin = update.origin.as_deref().and_then(origin_name);
-        let detail = (label.is_some() && !update.paths.is_empty()).then(|| update.paths.join(", "));
+        let detail =
+            (label.is_some() && !update.paths.is_empty()).then(|| join_list(&update.paths));
         let meta = div()
             .flex()
             .items_center()

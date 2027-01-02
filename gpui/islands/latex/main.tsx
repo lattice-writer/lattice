@@ -121,8 +121,7 @@ import type { IgnoreGrammar } from "../../../src/editor/harper-spellcheck";
 import { LatexOutlineRail } from "../../../src/editor/latex/latex-outline-rail";
 import { EditorCommentCards } from "../../../src/canvas/editor-comment-cards";
 import {
-  CommentCardHosts, editorCommentsExtension, setEditorCommentDraftEffect, setEditorCommentsEffect, type EditorCommentDraft,
-} from "../../../src/editor/comments/editor-comments";
+  CommentCardHosts, editorCommentsExtension, setEditorCommentDraftEffect, setEditorCommentsEffect, type EditorCommentDraft, defaultPinLabel } from "../../../src/editor/comments/editor-comments";
 import type { EditorComment } from "../../../src/editor/comments/editor-comment-data";
 import {
   marginReviewExtension, overleafCursorsExtension, overleafTrackChangesExtension, setOverleafCursorsEffect,
@@ -172,11 +171,6 @@ let editorComments: EditorComment[] = [];
 let editorCommentDraft: EditorCommentDraft | null = null;
 /** Where a note's card is drawn over its hovered passage (`EditorCommentCards`). */
 const commentCards = new CommentCardHosts();
-/** A gutter pin's name, as the canvas names it (`document-canvas.tsx`). */
-const pinLabel = (numbers: number[]) => {
-  const list = numbers.join(", ");
-  return numbers.length === 1 ? tGlobal`Annotation ${list}` : tGlobal`Annotations ${list}`;
-};
 /** A card over a marked passage: a local annotation's, or an Overleaf thread's (as `use-editor-comments.ts` routes them). */
 const resolveAnnotation = (id: string) => {
   const thread = overleafThreadOf(id);
@@ -291,7 +285,7 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
     // (`tex:paper-drag` replays GPUI's drag as the page's own).
     paperDropExtension(path, () => paperLibrary),
     editorCommentsExtension(path, {
-      pinLabel,
+      pinLabel: defaultPinLabel,
       cards: commentCards,
       onOpenAnnotation: (comment) => host().post("tex:open-annotation", { id: comment.id }),
       getComments: () => editorComments,

@@ -14,7 +14,7 @@ import { InfinityLoader } from "../components/ui/activity-icons";
 import { PanelHeader } from "../components/ui/panel-header";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { ResizableDrawer } from "../components/ui/resizable-drawer";
-import { formatCount } from "../i18n";
+import { formatCount, joinList } from "../i18n";
 import type { GitLogEntry } from "../app-types";
 import { OverleafHistoryRow, OverleafHistoryState, type OverleafHistory } from "../overleaf/overleaf-history";
 import { useOverleafHistory, type OverleafUpdate } from "../overleaf/use-overleaf-history";
@@ -350,7 +350,7 @@ export function HistoryDrawer(props: {
         meta={(
           <>
             <span className="history-row-actor">{actorLabels[actor] ?? t`You`}</span>
-            {files.length > 0 && <span className="history-row-detail">{files.join(", ")}</span>}
+            {files.length > 0 && <span className="history-row-detail">{joinList(files)}</span>}
             <HistoryStat additions={additions} deletions={deletions} format={formatCount} />
           </>
         )}

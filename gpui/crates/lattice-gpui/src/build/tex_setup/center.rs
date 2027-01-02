@@ -29,7 +29,7 @@ use super::{
     package_updates::{PackageUpdates, UpdateRun},
     required_setup_missing,
 };
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 use crate::notices::{self, Notice};
 
@@ -692,7 +692,7 @@ fn verify_install(product: &str, report: Option<&DoctorReport>) -> Result<(), St
     missing.extend(missing_paper_tools(Some(report)));
     let mut issues = Vec::new();
     if !missing.is_empty() {
-        issues.push(t!("Missing tools: {0}", missing.join(", ")));
+        issues.push(t!("Missing tools: {0}", join_list(&missing)));
     }
     if conference_fonts_missing(Some(report)) {
         let fonts = report

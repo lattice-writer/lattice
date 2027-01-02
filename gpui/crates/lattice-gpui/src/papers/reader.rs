@@ -31,7 +31,7 @@ use gpui::{
 };
 use gpui_kit::component::dock::{BasePanel, Panel, PanelEvent};
 use lattice_core::papers::PaperSummary;
-use lattice_i18n::{join_phrases, t};
+use lattice_i18n::{join_list, join_phrases, t};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{Menu, MenuAction, Segmented},
@@ -197,8 +197,8 @@ impl PaperReader {
         PaperReading {
             title: self.paper.title.clone(),
             title_source: self.paper.title_source.clone(),
-            // `paperAuthorNames(...).join(", ")`: the whole list.
-            authors: Some(model::author_names(&self.paper).join(", "))
+            // `joinList(paperAuthorNames(...))`: the whole list.
+            authors: Some(join_list(&model::author_names(&self.paper)))
                 .filter(|names| !names.is_empty()),
             full_text: view == ReaderView::FullText,
             pdf: pdf_source(&self.paper).map(|_| PaperPdfIdentity {

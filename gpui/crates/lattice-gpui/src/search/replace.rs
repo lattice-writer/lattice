@@ -13,7 +13,7 @@
 
 use crate::leave::permit_for_or_say;
 use lattice_editor::write::disk;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use std::path::PathBuf;
 
 use gpui::{
@@ -433,8 +433,8 @@ impl Render for ProjectReplace {
                 .iter()
                 .filter_map(|file| file.file_name())
                 .map(|name| name.to_string_lossy())
-                .collect::<Vec<_>>()
-                .join(", ");
+                .collect::<Vec<_>>();
+            let names = join_list(&names);
             body.push(
                 div()
                     .text_role(TextRole::Caption, cx)

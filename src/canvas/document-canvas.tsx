@@ -4,6 +4,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useLingui } from "@lingui/react/macro";
+import { defaultPinLabel } from "../editor/comments/editor-comments";
 import { CodeMirrorHost as CodeMirror } from "../editor/codemirror-host";
 import { takeResumed } from "../editor/parked-editors";
 import { closeCompletion } from "@codemirror/autocomplete";
@@ -84,6 +85,7 @@ import { followPaperSourceLink } from "./paper-source-link-click";
 import { selectedTextWithin } from "../editor/markdown/engine/formula-part/selected-passage";
 import { reopenDiscardedNote } from "./reopen-discarded-note";
 import { DocumentSplit } from "./document-split";
+import { joinList } from "../i18n";
 
 /** A navigation or comment focus for the visual Markdown editor, answered by `kind`'s handler. */
 type VisualReveal = { id: string; kind: "navigation" | "comment"; target: VisualRevealTarget };
@@ -125,10 +127,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const session = useSourceSession(props, {
     latestRef,
     proofread,
-    pinLabel: (numbers) => {
-      const list = numbers.join(", ");
-      return numbers.length === 1 ? t`Annotation ${list}` : t`Annotations ${list}`;
-    },
+    pinLabel: defaultPinLabel,
     onEditorUpdate: (update, path) => {
       if (path) followSelectionToolbar(update, path);
       cursorRevealRef.current?.();
@@ -185,7 +184,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     activeFile,
   );
   const paperFullTextActive = Boolean(props.document.activePaper) && activeFile.replace(/\\/g, "/").toLocaleLowerCase().endsWith("/paper.md");
-  const paperAuthors = props.document.activePaper ? paperAuthorNames(props.document.activePaper).join(", ") : "";
+  const paperAuthors = props.document.activePaper ? joinList(paperAuthorNames(props.document.activePaper)) : "";
   const { paperVisualEligibilityReason, reportPaperVisualEligibility } = usePaperVisualEligibility(paperFullTextActive, activeFile, settledPreviewText);
   const { markdownVisualCursors, markdownVisualChanges, markdownVisualComments, markdownPreviewLineOffset } = usePreviewMarks({
     review: props.review, comments: commentsForActiveFile,

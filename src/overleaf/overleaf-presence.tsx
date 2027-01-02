@@ -16,6 +16,7 @@ import { hueColor, peerInitials } from "../components/ui/collab-colors";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/ui/hover-card";
 import { PersonAvatar } from "./overleaf-person-avatar";
 import "./overleaf-presence.css";
+import { joinList } from "../i18n";
 
 const MAX_AVATARS = 5;
 
@@ -71,7 +72,7 @@ export function OverleafPresenceAvatars(props: {
               );
             })}
             {overflow.length > 0 && (
-              <span className="overleaf-presence-avatar more" role="img" aria-label={overflow.map((peer) => peer.name || t`Anonymous`).join(", ")}>
+              <span className="overleaf-presence-avatar more" role="img" aria-label={joinList(overflow.map((peer) => peer.name || t`Anonymous`))}>
                 +{overflow.length}
               </span>
             )}

@@ -1,5 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 import type { PaperSummary } from "../app-types";
 import { paperPdfUrl } from "./paper-source";
 
@@ -79,7 +79,7 @@ export function paperAuthorNames(paper: Pick<PaperSummary, "authors">): string[]
 export function paperBylineAuthors(paper: Pick<PaperSummary, "authors">): string | null {
   const { people, others } = parseAuthors(paper.authors);
   if (!people.length) return null;
-  const names = people.slice(0, 3).map((author) => author.name).join(", ");
+  const names = joinList(people.slice(0, 3).map((author) => author.name));
   const more = people.length - 3;
   if (more > 0) return i18n._(msg`${names} +${more}`);
   return others ? i18n._(msg`${names} et al.`) : names;

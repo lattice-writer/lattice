@@ -22,7 +22,7 @@ use lattice_editor::{
     latex::protected::ProtectedKind,
     proofread::{self, Ask, Category, Review},
 };
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, Motion, TextRole, TextRoleStyle as _,
     components::{Button, Segmented},
@@ -382,8 +382,8 @@ impl ProofreadCard {
         let changed = kinds
             .iter()
             .map(|kind| held_name(*kind))
-            .collect::<Vec<_>>()
-            .join(", ");
+            .collect::<Vec<_>>();
+        let changed = join_list(&changed);
         let count = review.held.len();
         let text = if count == 1 {
             t!(

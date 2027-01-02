@@ -16,7 +16,7 @@ import { figureArgument, figureReplacement, isFigureAsset, scanFigureInventory, 
 import { referenceAssetPreviewDataUrl } from "./reference-preview";
 import type { FigureEdit as Edit } from "./figure-undo";
 import "./figure-inventory.css";
-import { comma } from "../i18n";
+import { comma, joinList } from "../i18n";
 
 /** Each successful file is undoable, including when a later compare-and-swap fails. */
 async function writeFigureEdits(root: string, edits: Edit[], current: () => boolean, applied: (edit: Edit) => void) {
@@ -165,8 +165,8 @@ export function FigureInventoryDialog(props: {
     {busy && <p role="status">{t`Applying figure changes…`}</p>}
     {error && <InlineMessage level="error">{error}</InlineMessage>}
     {loading ? <p role="status">{t`Reading figure usages…`}</p> : count > 0 && <p>{t`${count} literal graphics commands found`}</p>}
-    {!!unreadable.length && <InlineMessage level="warning">{t`Could not read:`} {unreadable.join(", ")}</InlineMessage>}
-    {!!inventory.limited.length && <InlineMessage level="warning">{t`Static coverage is limited in:`} {inventory.limited.join(", ")}</InlineMessage>}
+    {!!unreadable.length && <InlineMessage level="warning">{t`Could not read:`} {joinList(unreadable)}</InlineMessage>}
+    {!!inventory.limited.length && <InlineMessage level="warning">{t`Static coverage is limited in:`} {joinList(inventory.limited)}</InlineMessage>}
     {!loading && !count && <EmptyState className="figure-empty" title={t`No figures found`} />}
     {groups.map(([key, uses]) => <section className="figure-card" key={key}>
       <h3>{key}{uses[0].asset && isVectorFigure(uses[0].asset) && <VectorBadge />}</h3>
@@ -178,8 +178,8 @@ export function FigureInventoryDialog(props: {
         <Button variant="ghost" size="compact" disabled={busy} onClick={() => navigate(use.source, use.line)}>{use.source}:{use.line}</Button>
         {!use.asset && <InlineMessage level="warning">{use.dynamic ? t`Path unresolved — macro or ambiguous filename` : t`Missing image`}</InlineMessage>}
         <p>{use.caption || t`Empty or unresolved caption`}</p>
-        <p>{use.labels.join(", ") || t`No literal label`}</p>
-        {!!use.duplicateLabels.length && <InlineMessage level="warning">{t`Duplicate labels:`} {use.duplicateLabels.join(", ")}</InlineMessage>}
+        <p>{joinList(use.labels) || t`No literal label`}</p>
+        {!!use.duplicateLabels.length && <InlineMessage level="warning">{t`Duplicate labels:`} {joinList(use.duplicateLabels)}</InlineMessage>}
         <div className="figure-actions">{use.references.length ? use.references.map((ref, index) => <Button key={index} variant="ghost" size="compact" disabled={busy} onClick={() => navigate(ref.source, ref.line)}>{t`Reference:`} {ref.source}:{ref.line}</Button>) : <p>{t`No literal references found`}</p>}</div>
       </div>)}
       {selected === key && <>

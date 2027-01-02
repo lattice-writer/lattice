@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use lattice_core::overleaf::{ConflictSide, NameProblem, OverleafConflict, OverleafSyncResult};
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 
 /// Show every path inline for small batches; beyond this, summarize or list one
 /// per line (`overleaf-path-summary.ts`).
@@ -16,17 +16,9 @@ const SHOWN_WHEN_TRUNCATED: usize = 5;
 
 pub(crate) fn summarize_paths<S: AsRef<str>>(paths: &[S]) -> String {
     if paths.len() <= MAX_INLINE_PATHS {
-        return paths
-            .iter()
-            .map(AsRef::as_ref)
-            .collect::<Vec<_>>()
-            .join(", ");
+        return join_list(paths);
     }
-    let names = paths[..SHOWN_WHEN_TRUNCATED]
-        .iter()
-        .map(AsRef::as_ref)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let names = join_list(&paths[..SHOWN_WHEN_TRUNCATED]);
     let count = paths.len() - SHOWN_WHEN_TRUNCATED;
     t!(
         "{names} and {count} more files",
@@ -123,7 +115,7 @@ pub fn warnings(result: &OverleafSyncResult) -> Vec<Warning> {
     // A download that would have emptied or gutted files nobody changed on
     // Overleaf. Said once: the files simply stay, and the reason is that
     // Overleaf's own history does not confirm the change.
-    let files = result.refused_incoming.join(", ");
+    let files = join_list(&result.refused_incoming);
     if !files.is_empty() {
         said.push(t!("Kept your copy of {files}. Overleaf sent these files empty or much smaller, but its history does not confirm the change. To take Overleaf's version anyway, delete the file here and sync again.", files = &files));
     }
@@ -138,7 +130,7 @@ pub fn warnings(result: &OverleafSyncResult) -> Vec<Warning> {
     }
     // Without the live channel a document goes up whole, and someone's edit
     // reached the project while one did.
-    let files = result.uploaded_over_edits.join(", ");
+    let files = join_list(&result.uploaded_over_edits);
     if !files.is_empty() {
         said.push(t!("Someone edited the Overleaf project while {files} uploaded. An upload replaces the whole file, so it may have overwritten their latest typing there. Check the file's history on Overleaf to bring back anything missing.", files = &files));
     }

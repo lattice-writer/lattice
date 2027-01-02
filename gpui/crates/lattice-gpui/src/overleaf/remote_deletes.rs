@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, Context};
 use lattice_core::overleaf::RemoteDelete;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_settings::OverleafRemoteDelete;
 use lattice_ui::components::ToastLevel;
 
@@ -172,7 +172,7 @@ fn confirm_prompt(path_list: &[&str]) -> (String, String) {
             t!("{names} was deleted from the local project, but is still on Overleaf. Even if you remove it now, Overleaf's history will keep it.", names = names).to_string(),
         )
     } else if count <= super::outcome::MAX_INLINE_PATHS {
-        let names = path_list.join(", ");
+        let names = join_list(&path_list);
         (
             t!("Remove {0} files from the Overleaf project?", count).to_string(),
             t!("{names} were deleted from the local project, but are still on Overleaf. Even if you remove them now, Overleaf's history will keep them.", names = &names).to_string(),

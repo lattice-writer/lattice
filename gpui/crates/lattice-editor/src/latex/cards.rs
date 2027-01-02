@@ -38,7 +38,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use language::BufferSnapshot;
-use lattice_i18n::t;
+use lattice_i18n::{join_list, t};
 use lattice_ui::{
     ActiveLattice as _, Elevation, TextRole, TextRoleStyle as _, components::Button, fonts::Fonts,
 };
@@ -166,12 +166,8 @@ pub fn byline_authors(authors: &str) -> Option<String> {
     if people.is_empty() {
         return None;
     }
-    let names = people
-        .iter()
-        .take(3)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
+    let names = people.iter().take(3).cloned().collect::<Vec<_>>();
+    let names = join_list(&names);
     let more = people.len().saturating_sub(3);
     Some(if more > 0 {
         t!("{names} +{more}", names = names, more = more)

@@ -1,5 +1,5 @@
 import { msg } from "@lingui/core/macro";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 
 /**
  * A message the Rust host wrote itself, as a stable `code` with `params`,
@@ -118,7 +118,8 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
  * `pdf-embedded-fonts` check, which carries the same code.
  */
 export function pdfFontsText(params: Record<string, string>, upToDate = false): string {
-  const { venue = "", fonts = "" } = params;
+  const { venue = "" } = params;
+  const fonts = joinList((params.fonts ?? "").split(", "));
   const problem = fonts
     ? i18n._(msg`PDF fonts are not the Times that ${venue} requires (${fonts}).`)
     : i18n._(msg`PDF fonts are not the Times that ${venue} requires.`);

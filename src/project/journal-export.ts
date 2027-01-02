@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { hostErrorMessage } from "../app-utils";
-import { i18n } from "../i18n";
+import { i18n, joinList } from "../i18n";
 import { notifyError, notifyInfo, notifySuccess } from "../telemetry/app-notify";
 import { showInFileManager } from "../platform/file-manager-label";
 
@@ -40,7 +40,7 @@ export async function exportForJournal(projectRoot: string, save: () => Promise<
       options: { tiff: true, dpi: TIFF_DPI, article: true },
       parentFolder: parent,
     });
-    const figures = result.figures.join(", ");
+    const figures = joinList(result.figures);
     const notify = result.problems.length ? notifyInfo : notifySuccess;
     notify(title, i18n._(msg`Exported ${figures} and the paper that includes them`), {
       dedupeKey: "journal-export",

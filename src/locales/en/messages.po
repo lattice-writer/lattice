@@ -2609,7 +2609,6 @@ msgstr "Annotation"
 msgid "Annotation {0}"
 msgstr "Annotation {0}"
 
-#: src/canvas/document-canvas.tsx
 #: src/editor/comments/editor-comments.ts
 msgid "Annotation {list}"
 msgstr "Annotation {list}"
@@ -2634,7 +2633,6 @@ msgstr "Annotation deleted"
 msgid "Annotations"
 msgstr "Annotations"
 
-#: src/canvas/document-canvas.tsx
 #: src/editor/comments/editor-comments.ts
 msgid "Annotations {list}"
 msgstr "Annotations {list}"
@@ -18156,7 +18154,7 @@ msgstr "The compiled output is not a valid PDF."
 msgid "The computer slept, so the connection is joined again."
 msgstr "The computer slept, so the connection is joined again."
 
-#. placeholder {0}: result.disagreements.map(fieldText).join(", ")
+#. placeholder {0}: joinList(result.disagreements.map(fieldText))
 #: src/papers/bibliography-audit.tsx
 msgid "The conference's own citation export and Crossref disagree on: {0}. The conference export is kept."
 msgstr "The conference's own citation export and Crossref disagree on: {0}. The conference export is kept."
