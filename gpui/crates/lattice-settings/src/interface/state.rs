@@ -12,7 +12,10 @@ use super::{
     config::{InterfaceConfig, RegionColor, hex, parse_hex},
     registry::{self, ANCHORS},
 };
-use crate::{Choice as _, TitlebarTool};
+use crate::{
+    Choice as _, Settings, TitlebarTool,
+    catalog::{self, FileText, SettingDelta},
+};
 
 pub const CONFIG_FILE: &str = "interface.json";
 pub const HISTORY_FILE: &str = "interface-history.json";
@@ -87,6 +90,11 @@ pub struct Entry {
     pub before_text: Option<String>,
     pub after_text: String,
     pub reverted: bool,
+    /// The writer's words an agent's change answers.
+    pub words: Option<String>,
+    /// The settings changed with it, and `settings.json` around them.
+    pub settings: Vec<SettingDelta>,
+    pub file: Option<FileText>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -234,7 +242,77 @@ impl Interface {
             before_text,
             after_text,
             reverted: false,
+            words: None,
+            settings: Vec::new(),
+            file: None,
         }))
+    }
+
+    /// One agent change as one history entry: the interface `edits`, the
+    /// `settings` written with them and the settings file around both.
+    /// With nothing changed there is no entry.
+    pub fn record(
+        &mut self,
+        by: Actor,
+        now: u64,
+        edits: &[(String, Setting)],
+        words: Option<String>,
+        settings: Vec<SettingDelta>,
+        file: Option<FileText>,
+    ) -> Option<u64> {
+        let id = match self.apply(by.clone(), now, edits) {
+            Some(id) => id,
+            None if settings.is_empty() => return None,
+            None => {
+                let id = self.next();
+                let text = self.raw.clone();
+                self.push(Entry {
+                    id,
+                    at: now,
+                    by,
+                    deltas: Vec::new(),
+                    before_text: text.clone(),
+                    after_text: text.unwrap_or_default(),
+                    reverted: false,
+                    words: None,
+                    settings: Vec::new(),
+                    file: None,
+                })
+            }
+        };
+        let entry = self.history.iter_mut().find(|entry| entry.id == id)?;
+        entry.words = words;
+        entry.settings = settings;
+        entry.file = file;
+        Some(id)
+    }
+
+    /// The writer changed the settings: what an agent set among them is
+    /// theirs now, and no take-back overrides it. Returns whether any was.
+    pub fn writer_chose(&mut self, before: &Settings, after: &Settings) -> bool {
+        let deltas = self
+            .history
+            .iter_mut()
+            .filter(|entry| !entry.reverted)
+            .flat_map(|entry| entry.settings.iter_mut());
+        catalog::mark_chosen(deltas, before, after)
+    }
+
+    /// The writer set the setting `id` of the project at `root`.
+    pub fn writer_chose_project(&mut self, root: &str, id: &str) -> bool {
+        let mut any = false;
+        for delta in self
+            .history
+            .iter_mut()
+            .filter(|entry| !entry.reverted)
+            .flat_map(|entry| entry.settings.iter_mut())
+        {
+            if delta.id == id && delta.root.as_deref() == Some(root) && !delta.chosen_since {
+                delta.chosen_since = true;
+                any = true;
+            }
+        }
+        any
     }
 
     /// Take back the change `id`. The latest change, while the file is as
@@ -248,6 +326,12 @@ impl Interface {
             return false;
         }
         let entry = self.history[at].clone();
+        // A change of settings alone leaves the config file as it is; the
+        // app takes the settings back.
+        if entry.deltas.is_empty() {
+            self.history[at].reverted = true;
+            return true;
+        }
         let exact = self.raw.as_deref() == Some(entry.after_text.as_str());
         for delta in entry.deltas.iter().rev() {
             self.set(&delta.target, &delta.before);
@@ -280,8 +364,8 @@ impl Interface {
         self.revert(id).then_some(id)
     }
 
-    /// Every target that is not at its default.
-    fn non_default(&self) -> Vec<(String, Setting)> {
+    /// Every target that is not at its default, and what puts it back.
+    pub fn non_default(&self) -> Vec<(String, Setting)> {
         let mut edits: Vec<(String, Setting)> = Vec::new();
         for id in self.config.hidden.iter() {
             let by_default = registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
@@ -374,6 +458,9 @@ impl Interface {
             before_text,
             after_text: text.unwrap_or_default().to_string(),
             reverted: false,
+            words: None,
+            settings: Vec::new(),
+            file: None,
         }))
     }
 
@@ -406,6 +493,9 @@ impl Interface {
             before_text: text.clone(),
             after_text: text.unwrap_or_default(),
             reverted: false,
+            words: None,
+            settings: Vec::new(),
+            file: None,
         }))
     }
 }
@@ -435,6 +525,12 @@ struct StoredEntry {
     deltas: Vec<StoredDelta>,
     before_text: Option<String>,
     after_text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    words: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    settings: Vec<SettingDelta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    file: Option<FileText>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -505,6 +601,9 @@ impl Interface {
                         .collect(),
                     before_text: entry.before_text.clone(),
                     after_text: entry.after_text.clone(),
+                    words: entry.words.clone(),
+                    settings: entry.settings.clone(),
+                    file: entry.file.clone(),
                 })
                 .collect(),
         };
@@ -542,6 +641,9 @@ impl Interface {
                 before_text: entry.before_text,
                 after_text: entry.after_text,
                 reverted: entry.reverted,
+                words: entry.words,
+                settings: entry.settings,
+                file: entry.file,
             })
             .collect();
         self.next_id = self

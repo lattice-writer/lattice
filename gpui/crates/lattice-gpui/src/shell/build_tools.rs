@@ -275,6 +275,7 @@ impl Shell {
             keep_engine: keep.then_some(true),
             ..ManifestSettings::default()
         };
+        crate::interface::writer_chose_project(&root, "project.engine", cx);
         match project::update_manifest_settings(&root, settings) {
             Ok(_) => {
                 project.update(cx, |project, cx| project.reload_manifest(cx));

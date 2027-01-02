@@ -260,8 +260,8 @@ fn colors(
         .into_any_element()
 }
 
-/// The history: newest first, each change with who made it, when, and a
-/// revert; Reset all at the head.
+/// The history: newest first, each change with who made it, when, an
+/// agent's with the writer's words, and a revert; Reset all at the head.
 fn changes(
     dialog: &SettingsDialog,
     width: PageWidth,
@@ -286,17 +286,15 @@ fn changes(
     let mut rows: Vec<AnyElement> = Vec::new();
     for entry in model.history.iter().rev().take(40) {
         let id = entry.id;
-        let what = entry
-            .deltas
-            .iter()
-            .map(interface::describe_delta)
-            .collect::<Vec<_>>()
-            .join("; ");
-        let who = format!(
+        let what = interface::describe_change(entry).join("; ");
+        let mut who = format!(
             "{} · {}",
             interface::actor_label(&entry.by),
             interface::ago(entry.at, now)
         );
+        if let Some(words) = &entry.words {
+            who = format!("{who} · “{words}”");
+        }
         let reverted = entry.reverted;
         let this = this.clone();
         let revert = Button::new(

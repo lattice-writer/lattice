@@ -25,6 +25,7 @@
 mod actions;
 pub mod agent;
 pub mod capture;
+mod change;
 mod names;
 
 use std::{
@@ -42,7 +43,10 @@ use lattice_ui::{LatticeTheme, Pick, Region, RegionPicks};
 pub(crate) use actions::{
     DefaultInterface, ResetInterface, UndoInterfaceChange, default_interface_checked,
 };
-pub use names::{actor_label, ago, describe_delta, name_of};
+pub use change::{
+    AgentChange, agent_change, project_value, take_back, writer_chose, writer_chose_project,
+};
+pub use names::{actor_label, ago, describe_change, describe_delta, name_of};
 
 /// How often the file is checked for an edit made outside this app.
 const WATCH_INTERVAL: Duration = Duration::from_secs(1);
@@ -249,26 +253,20 @@ pub fn reset_all(by: Actor, cx: &mut App) -> Option<u64> {
 
 /// Take back one change in the history.
 pub fn revert(id: u64, cx: &mut App) -> bool {
-    if state(cx).is_none() {
-        return false;
-    }
-    sync_tools(cx);
-    let reverted = cx.global_mut::<InterfaceState>().model.revert(id);
-    if reverted {
-        changed(cx);
-    }
-    reverted
+    take_back(id, cx).is_some()
 }
 
 /// Take back the latest change not taken back.
 pub fn undo(cx: &mut App) -> Option<u64> {
     state(cx)?;
     sync_tools(cx);
-    let undone = cx.global_mut::<InterfaceState>().model.undo();
-    if undone.is_some() {
-        changed(cx);
-    }
-    undone
+    let latest = model(cx)
+        .history
+        .iter()
+        .rev()
+        .find(|entry| !entry.reverted)?
+        .id;
+    take_back(latest, cx).map(|_| latest)
 }
 
 /// Check the file every second, and take in an edit made outside the app.

@@ -68,6 +68,10 @@ msgstr "还没有更改。隐藏某个位置或给某个区域着色后，会在
 msgid "No interface change to undo"
 msgstr "没有可撤销的界面更改"
 
+#: lattice-gpui/src/interface/names.rs
+msgid "On"
+msgstr "开"
+
 #: lattice-gpui/src/interface.rs
 msgid "Other"
 msgstr "其他"
@@ -224,6 +228,10 @@ msgstr "{count} 分钟前"
 #: lattice-gpui/src/interface.rs
 msgid "{name}, an outside agent"
 msgstr "{name}（外部 AI 助手）"
+
+#: lattice-gpui/src/interface/names.rs
+msgid "{name}: {before} → {after}"
+msgstr "{name}：{before} → {after}"
 
 #: lattice-gpui/src/interface/names.rs
 msgid "{plugin}: {button} button"

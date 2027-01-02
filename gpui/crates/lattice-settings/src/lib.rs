@@ -12,6 +12,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod accent;
+pub mod catalog;
 mod editor_type;
 pub mod import;
 pub mod interface;
@@ -225,6 +226,16 @@ pub(crate) fn keep_the_tauri_apps_full_text_off(path: &Path, website_data: Optio
 /// edit with a typo, a newer layout) is set aside first, not overwritten.
 #[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
 pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
+    write_with(path, settings, |_| {})
+}
+
+/// [`write`], with a last say on the file's value before it is written.
+#[allow(clippy::disallowed_methods, reason = "app state, not a project file")]
+fn write_with(
+    path: &Path,
+    settings: &Settings,
+    adjust: impl FnOnce(&mut serde_json::Value),
+) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -241,6 +252,7 @@ pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
     if !settings.save_full_text {
         note_chosen(&mut value, "saveFullText");
     }
+    adjust(&mut value);
     let mut text = serde_json::to_string_pretty(&value)?;
     text.push('\n');
     std::fs::write(&partial, text)?;

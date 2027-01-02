@@ -45,6 +45,12 @@ pub(super) fn row(dialog: &SettingsDialog, row: Row, width: PageWidth, cx: &App)
 /// Change the project's build settings, through lattice-core's manifest.
 fn update_manifest(project: &Entity<Project>, settings: ManifestSettings, cx: &mut App) {
     let root = project.read(cx).root().to_path_buf();
+    if settings.engine.is_some() {
+        crate::interface::writer_chose_project(&root, "project.engine", cx);
+    }
+    if settings.stop_on_first_error.is_some() {
+        crate::interface::writer_chose_project(&root, "project.stopOnFirstError", cx);
+    }
     if let Err(error) = project::update_manifest_settings(&root, settings) {
         crate::notices::error(t!("Could not save the setting"), error, cx);
     }

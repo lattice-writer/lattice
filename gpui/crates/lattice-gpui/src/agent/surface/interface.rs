@@ -2,9 +2,8 @@
 //! the conversation's interface tools (`interface_map`, `interface_change`,
 //! `interface_undo`, `interface_reset`, relayed by the runtime and handed
 //! here by `agent-interface-tools.ts`) on the window's interface, as the
-//! Agent. It is the same call the MCP host performs for an outside agent
-//! (`mcp::tools::interface`), so a change reads the same map, is refused by
-//! the same rules and lands in the same history, under the name Agent. The
+//! Agent (`mcp::tools::interface`). A change lands in the same history as
+//! an outside agent's `app_change`, under the name Agent. The
 //! panel tools (`panel_create`, `panel_update`, `panel_remove`) come the same
 //! way and answer once the panel's page has loaded
 //! (`crate::agent_panels::run`).
@@ -28,7 +27,15 @@ impl SynaraSurface {
             .get("args")
             .cloned()
             .unwrap_or_else(|| serde_json::json!({}));
-        let outcome = match tools::call(&World::default(), tool, &arguments) {
+        let world = World::default();
+        let called = match tools::interface::TOOLS
+            .iter()
+            .find(|known| known.name == tool)
+        {
+            Some(known) => known.call(&world, &arguments),
+            None => tools::call(&world, tool, &arguments),
+        };
+        let outcome = match called {
             // A panel is written, installed and loaded before it answers:
             // the page's reply comes later, from a task.
             Ok(Answer::Host(call)) => match Native::of(&call) {

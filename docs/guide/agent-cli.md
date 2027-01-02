@@ -95,13 +95,18 @@ Talking with you in the annotations:
 
 These change only your annotation list, never a project file. They stay on your Mac, also in a project linked to Overleaf: nothing is posted there, and you reply to and answer them in the **Local notes** tab of the Overleaf panel. `ask` and `propose` need the project to be on screen, because the revision round that records them belongs to its window; `comment` and `reply` also work for a project in a background tab. A proposal on a `.bib` file is refused, and your answer to a program's question goes to that program, not to Lattice's own Agent.
 
-Changing Lattice's own window:
+Changing Lattice itself, and compiling:
 
-- `interface_map` — every place of the window that can be hidden, with its id, name and whether it is hidden or protected, the regions' light and dark colors, and the latest changes with who made them.
-- `interface_change` — hides places, shows them again and recolors regions, as one change that applies at once to every window. A protected place (Settings, the command palette, **Reset Interface**) or an id outside the map refuses the whole call. The answer says what changed and carries a picture of the window when it can be captured, so the program can check its work.
-- `interface_undo`, `interface_reset` — take back the latest change, or show everything and remove every color.
+- `app_map` — without an area, the areas, the latest changes and the last compile. With an area (`appearance`, `editor`, `terminal`, `builds`, `agent`, `integrations`, `app` or `interface`), each item's id, name, value, what it takes and who may change it.
+- `app_change` — sets settings, hides and shows places and recolors regions by those ids, takes a change back, starts or stops a compile of the project on screen, or opens an item's row in Settings for you. One refused item refuses the whole call. A compile goes through the same Build you press, and the answer carries its result and problems. The program is told to change a setting only when you ask, and may compile on its own.
 
-The same four tools are the Agent's own, so you can also ask the panel in plain words ("hide the Git and history buttons", "去掉工作区"). Each change is listed in **Settings › Appearance › Changes** under the name of the Agent or of the program that made it, with a **Take back**. These tools exist in the native Mac app only, as do the annotation notes below them: the classic app on Windows and Linux offers the other 14 tools (see [The three systems](#the-three-systems)).
+Some items are yours alone, and `app_change` only opens them: connected programs, shell escape, the Agent's permissions and working folder, panel and plugin grants, keys and accounts, model endpoints, environment variables, run commands, the terminal's shell, updates, how Overleaf syncs and deletes, and where links open.
+Keys and accounts kept in the keychain are not read.
+
+Each change is listed in **Settings › Appearance › Changes** with what it set, the program that made it and your request as it passed it on, and a **Take back**.
+Taking one back leaves alone any setting you have changed yourself since.
+The Agent's panel has its own four interface tools (`interface_map`, `interface_change`, `interface_undo`, `interface_reset`) for hiding places and coloring regions, so you can also ask it in plain words ("hide the Git and history buttons", "去掉工作区"); its changes are in the same list.
+These tools exist in the native Mac app only, as do the annotation notes above: the classic app on Windows and Linux offers the other 14 tools (see [The three systems](#the-three-systems)).
 
 Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and none closes or creates a project or quits Lattice. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
 

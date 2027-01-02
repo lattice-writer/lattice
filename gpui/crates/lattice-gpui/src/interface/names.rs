@@ -3,7 +3,11 @@
 //! how long ago.
 
 use lattice_i18n::t;
-use lattice_settings::interface::{Actor, Delta, Setting, hex};
+use lattice_settings::{
+    catalog::{self, SettingDelta},
+    interface::{Actor, Delta, Entry, Setting, hex},
+};
+use serde_json::Value;
 
 /// The localized name of an anchor (`lattice_settings::interface::ANCHORS`);
 /// an id this version does not know reads as itself.
@@ -79,6 +83,49 @@ pub fn describe_delta(delta: &Delta) -> String {
         )
         .to_string(),
     }
+}
+
+/// What Settings calls a setting's row; its id where it has none.
+fn setting_name(id: &str) -> String {
+    let row = catalog::item(id).and_then(|item| item.row);
+    crate::settings::search::entries(true, None)
+        .into_iter()
+        .find(|entry| row.is_some() && entry.id == row)
+        .map_or_else(
+            || id.to_string(),
+            |entry| format!("{} › {}", entry.place, entry.label),
+        )
+}
+
+fn shown_value(value: &Value) -> String {
+    match value {
+        Value::Bool(true) => t!("On").to_string(),
+        Value::Bool(false) => t!("Off").to_string(),
+        Value::String(text) if text.is_empty() => t!("default").to_string(),
+        Value::String(text) => text.clone(),
+        value => value.to_string(),
+    }
+}
+
+/// One setting a change set, in a sentence.
+fn describe_setting(delta: &SettingDelta) -> String {
+    t!(
+        "{name}: {before} → {after}",
+        name = setting_name(&delta.id),
+        before = shown_value(&delta.before),
+        after = shown_value(&delta.after)
+    )
+    .to_string()
+}
+
+/// Everything a change did, its places and colors and then its settings.
+pub fn describe_change(entry: &Entry) -> Vec<String> {
+    entry
+        .deltas
+        .iter()
+        .map(describe_delta)
+        .chain(entry.settings.iter().map(describe_setting))
+        .collect()
 }
 
 /// Who made a change.

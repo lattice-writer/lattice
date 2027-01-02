@@ -57,8 +57,13 @@ Each run is a real turn on the allowance of the provider the account running it 
 
 ## What an agent can do
 
-`interface_map`, `interface_change`, `interface_undo` and `interface_reset` change this config as the writer asks, at once and in every window.
-An outside agent (Claude Code, Codex) reaches them over the MCP host; Lattice's own Agent panel reaches the same four through the runtime's host tools (`docs/synara-runtime.md`, "Interface tools").
-Both go through `mcp/tools/interface.rs`, which refuses a whole call that names an id outside the map, a way back (`way.*`) to hide, a region to hide, or a color that is not `#rrggbb`; `interface/agent.rs` then applies it as one history entry under the agent's name (`Agent` for the panel, the name an outside program connected under).
-A change answers with what it did and, on macOS where the window can be captured, a PNG of the whole window; the writer sees each change in Settings › Appearance › Changes with a Take back.
+Lattice's own Agent panel calls `interface_map`, `interface_change`, `interface_undo` and `interface_reset` through the runtime's host tools (`docs/synara-runtime.md`, "Interface tools").
+They go through `mcp/tools/interface.rs`, which refuses a whole call that names an id outside the map, a way back (`way.*`) to hide, a region to hide, or a color that is not `#rrggbb`; `interface/agent.rs` then applies it as one history entry under the name `Agent`.
+A change answers with what it did and the writer sees it in Settings › Appearance › Changes with a Take back.
+
+An outside agent (Claude Code, Codex) has `app_map` and `app_change` on the MCP host instead (`mcp/tools/app.rs`, performed by `shell/mcp_host/app_control.rs`), which reach the settings, this map and the compile.
+What it may change is the catalog's to say (`lattice_settings::catalog`): every setting by id with what it takes and whether only the writer changes it, and a test fails when a setting of `settings.json` is neither listed nor excluded with why.
+Its change of settings and places is one history entry with the writer's words (`interface/change.rs`).
+Taking it back puts `settings.json` back byte for byte while nothing else has written it; otherwise each setting goes back only if the writer has not chosen it since, with its `userSet` mark.
+On macOS, where the window can be captured, the answer to a change carries a PNG of the whole window.
 The `customize-lattice` skill tells the panel's agent which tool to call; an outside agent is told in the MCP `initialize` instructions.

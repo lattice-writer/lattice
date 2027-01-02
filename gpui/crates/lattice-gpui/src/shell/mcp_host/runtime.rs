@@ -17,7 +17,7 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use super::{discussion as discussion_tools, open_project};
+use super::{app_control, discussion as discussion_tools, open_project};
 use crate::mcp::{
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
@@ -26,14 +26,14 @@ use crate::mcp::{
 mod clients;
 pub use clients::{Client, Source};
 
-use crate::{agent_panels, interface, shell::Shell};
+use crate::{agent_panels, shell::Shell};
 use crate::{
     app_log::{self, Level, NewEntry},
     mcp::{
         annotations as annotation_list,
         protocol::{self, Step},
         resources::{self, Subscriptions},
-        tools::{Action, Effect, Native, interface::InterfaceCall},
+        tools::{Action, Effect, Native},
         world::World,
     },
 };
@@ -670,26 +670,16 @@ fn answer(
                 })
                 .detach();
             }
-            Some(Native::Interface(call)) => {
-                let mutates = !matches!(call, InterfaceCall::Map);
-                let outcome = cx.update(|cx| interface::agent::run(call, &who, cx));
-                let handle = windows.values().last().map(|(_, handle)| *handle);
+            Some(Native::App(call)) => {
+                let windows = windows.clone();
                 cx.spawn(async move |cx| {
-                    let value = match (&outcome, mutates, handle) {
-                        (Ok(result), true, Some(handle)) => {
-                            // The picture is a check for the agent; a window that
-                            // cannot be captured says so beside the change.
-                            let mut result = result.clone();
-                            match interface::capture::window_png(handle, cx).await {
-                                Ok(png) => protocol::tool_result_with_image(&result, &png),
-                                Err(reason) => {
-                                    result["picture"] = json!(format!("not captured: {reason}"));
-                                    protocol::tool_result(&result)
-                                }
-                            }
-                        }
-                        (Ok(result), _, _) => protocol::tool_result(result),
-                        (Err(reason), _, _) => protocol::tool_error(reason),
+                    let outcome = app_control::run(call, who.clone(), windows, cx).await;
+                    let value = match outcome {
+                        Ok(reply) => match &reply.picture {
+                            Some(png) => protocol::tool_result_with_image(&reply.value, png),
+                            None => protocol::tool_result(&reply.value),
+                        },
+                        Err(reason) => protocol::tool_error(&reason),
                     };
                     log_call(cx, &who, &tool, None, &value);
                     let _ = reply.send(Some(protocol::response(id, value)));
@@ -707,7 +697,8 @@ fn answer(
                 })
                 .detach();
             }
-            None => {
+            // The Agent panel's interface tools are not listed to a program.
+            Some(Native::Interface(_)) | None => {
                 let value = protocol::tool_error("That tool is not available here.");
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
