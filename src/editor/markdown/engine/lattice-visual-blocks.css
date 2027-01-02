@@ -384,11 +384,9 @@
   position: relative;
   margin: 0 0 var(--lx-md-flow);
   border-radius: var(--lx-md-block-radius);
-  transition: background-color var(--motion-fast);
 }
 .lx-md-editor .lx-md-math-block .lx-md-formula-anchor { display: block; }
-.lx-md-editor .lx-md-math-display { padding: var(--space-4) var(--space-8); overflow-x: auto; text-align: center; cursor: pointer; }
-.lx-md-editor .lx-md-math-block:hover { background: var(--lx-md-block-surface); }
+.lx-md-editor .lx-md-math-display { padding: var(--space-4) var(--space-8); overflow-x: auto; text-align: center; cursor: text; }
 .lx-md-editor .lx-md-math-block .katex-display { margin: 0; }
 .lx-md-editor .lx-md-math-block > .lx-md-block-actions { position: absolute; top: var(--space-2); right: var(--space-2); }
 .lx-md-editor .lx-md-math-empty { color: var(--text-tertiary); font-size: 0.9em; }
