@@ -44,11 +44,12 @@ function fixture() {
   const home = path.join(scratch, "home");
   const bin = path.join(home, ".cargo", "bin");
   const record = path.join(scratch, "clippy-run.txt");
+  const probe = path.join(scratch, "probe-dir.txt");
   mkdirSync(bin, { recursive: true });
   writeFileSync(
     path.join(bin, "cargo"),
     `#!/bin/sh
-[ "$1 $2" = "xwin --version" ] && exit 0
+[ "$1 $2" = "xwin --version" ] && pwd -P > "${probe}" && exit 0
 printf 'CWD=%s\\nTMPDIR=%s\\nTARGET=%s\\nSOURCE=%s\\nARGS=%s\\n' "$(pwd -P)" "\${TMPDIR-<unset>}" "\${CARGO_TARGET_DIR-<unset>}" "$(cat lib.rs)" "$*" > "${record}"
 `,
   );
@@ -57,6 +58,7 @@ printf 'CWD=%s\\nTMPDIR=%s\\nTARGET=%s\\nSOURCE=%s\\nARGS=%s\\n' "$(pwd -P)" "\$
   const shared = path.join(scratch, "shared");
   const run = () =>
     spawnSync(process.execPath, [path.join(checkout, "scripts", "windows-clippy.mjs")], {
+      cwd: checkout,
       encoding: "utf8",
       env: {
         ...process.env,
@@ -69,7 +71,7 @@ printf 'CWD=%s\\nTMPDIR=%s\\nTARGET=%s\\nSOURCE=%s\\nARGS=%s\\n' "$(pwd -P)" "\$
       },
     });
   const recorded = () => Object.fromEntries(readFileSync(record, "utf8").trim().split("\n").map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
-  return { checkout, shared, run, recorded };
+  return { checkout, shared, run, recorded, probedIn: () => readFileSync(probe, "utf8").trim() };
 }
 
 describe.skipIf(process.platform === "win32")("windows-clippy.mjs", () => {
@@ -84,6 +86,12 @@ describe.skipIf(process.platform === "win32")("windows-clippy.mjs", () => {
     expect(seen.TARGET).toBe("<unset>");
     expect(existsSync(path.join(checkout, ".tmp"))).toBe(false);
     expect(existsSync(path.join(scratch, "stray-target"))).toBe(false);
+  });
+
+  it("asks for cargo-xwin outside the checkout, whose pinned toolchain rustup would download first", () => {
+    const { run, probedIn } = fixture();
+    expect(run().status).toBe(0);
+    expect(probedIn()).toBe(path.parse(scratch).root);
   });
 
   it("runs cargo with the system's temp folder, not the build root's", () => {
