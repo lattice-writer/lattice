@@ -157,7 +157,7 @@ function changedPosition(current: PmNode, doc: PmNode): (pos: number) => number 
  * Keep a resized block selected: mapping to the nearest text would put
  * the caret in an HTML block's source and open it.
  */
-export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = false) {
+export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = false, otherFile = false) {
   const current = editor.state.doc;
   const change = changedChildren(current, doc, (a, b) => a.eq(b));
   if (!change.removed && !change.added) return;
@@ -176,7 +176,8 @@ export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = fals
       transaction.setSelection(Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true) ?? new GapCursor($at));
     }
   }
-  if (selection instanceof TextSelection && !caretAtStart && !replay) {
+  // Another file's text has no place the old selection could keep.
+  if (selection instanceof TextSelection && !caretAtStart && !otherFile && !replay) {
     const move = changedPosition(current, transaction.doc);
     const $anchor = transaction.doc.resolve(move(selection.anchor));
     const $head = transaction.doc.resolve(move(selection.head));

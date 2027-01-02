@@ -237,7 +237,7 @@ function schedulePublication(host: Host) {
 }
 
 /** Show `text` and make it the accepted Markdown. `draft`, when given, is shown instead as an unpublished edit. */
-function loadDocument(host: Host, text: string, draft?: string) {
+function loadDocument(host: Host, text: string, draft?: string, otherFile = false) {
   const { editor } = host;
   if (!editor || editor.isDestroyed) return;
   clearTimers(host);
@@ -255,17 +255,17 @@ function loadDocument(host: Host, text: string, draft?: string) {
     // reads fine once normalized, but it must never be written back that way.
     const shown = openMarkdown(text.replace(/\r\n?/g, "\n"), editor.schema, options);
     if ("unavailable" in shown) editor.commands.clearContent(false);
-    else replaceDocument(editor, shown.doc, fresh);
+    else replaceDocument(editor, shown.doc, fresh, otherFile);
     host.setReason(host.messages?.unavailable ?? "");
     return;
   }
   host.baseline = opened.baseline;
   const restored = draft == null ? null : openMarkdown(draft, editor.schema, options);
   if (restored && !("unavailable" in restored)) {
-    replaceDocument(editor, restored.doc, fresh);
+    replaceDocument(editor, restored.doc, fresh, otherFile);
     schedulePublication(host);
   } else {
-    replaceDocument(editor, opened.doc, fresh);
+    replaceDocument(editor, opened.doc, fresh, otherFile);
   }
   host.baseline = adoptNodes(opened.baseline, editor.state.doc);
   host.setReason(null);
@@ -325,7 +325,7 @@ function scheduleLoad(host: Host, kind: "swap" | "canonical") {
     if (!editor || editor.isDestroyed) return;
     const text = host.props.text;
     if (kind === "swap") {
-      loadDocument(host, text);
+      loadDocument(host, text, undefined, true);
       host.setBusy(false);
       const canEdit = (host.props.editable ?? true) && host.baseline != null;
       if (editor.isEditable !== canEdit) editor.setEditable(canEdit, false);
