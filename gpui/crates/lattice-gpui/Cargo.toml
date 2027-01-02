@@ -168,9 +168,11 @@ encoding_rs = "0.8"
 
 # The version Zed's gpui_windows already uses, so it adds no crate.
 [target.'cfg(target_os = "windows")'.dependencies]
-# The MCP bridge binary's own calls (process liveness, the pipe's server).
+# The MCP bridge binary's own calls (process liveness, the pipe's server),
+# and the app borrowing a terminal's console (main.rs).
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_System_Console",
     "Win32_Storage_FileSystem",
     "Win32_System_Pipes",
     "Win32_System_Threading",
