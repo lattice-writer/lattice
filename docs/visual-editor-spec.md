@@ -1123,8 +1123,10 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1025 "constru
 
 **R-PUB-11: History belongs to the host.** Mod-z calls the host's undo and Mod-Shift-z its redo.
 The editor never undoes locally. Replacing the document from canonical text, such as an external
-update or a file load, is not an undoable step and emits no update.
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1086 "does not report an external text update and delegates history to the canonical document"`, `:920`.
+update or a file load, is not an undoable step and emits no update. A caret inside the replaced
+blocks keeps its place in their text, or goes where the changed text ends, so that after an undo the
+next typing lands at the undone edit and never in the block below it.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1086 "does not report an external text update and delegates history to the canonical document"`, `:920`, `undo-caret.property.test.tsx`.
 
 **R-PUB-12: External updates are applied silently.** When the host changes the canonical text
 (another pane, an agent, a file poll), the editor adopts it without publishing, without a lossy

@@ -5,7 +5,7 @@
  */
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Selection } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { CANONICAL } from "./canonical-meta";
 import { withPreviewSize } from "./code-languages";
@@ -134,6 +134,21 @@ function selectedPosition(selection: NodeSelection, parent: PmNode): number | nu
   return null;
 }
 
+/** Where a position goes in the new text: the replacement is whole blocks, and
+ * mapping through it puts a caret after them, so an undo of typing would leave
+ * the caret in the next block, even inside HTML source. Keep it in place before
+ * the text that differs, move it along after, and else put it where that ends. */
+function changedPosition(current: PmNode, doc: PmNode): (pos: number) => number {
+  const start = current.content.findDiffStart(doc.content);
+  const end = current.content.findDiffEnd(doc.content);
+  if (start === null || !end) return (pos) => pos;
+  // Text repeated around the change makes the two scans overlap.
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  const from = end.a + overlap;
+  const to = end.b + overlap;
+  return (pos) => (pos >= from ? pos + to - from : Math.min(pos, start, to));
+}
+
 /**
  * Replace the editor's document without an undo step, an update event, or a
  * publication. Only the blocks that differ are replaced, so formulas and
@@ -142,7 +157,7 @@ function selectedPosition(selection: NodeSelection, parent: PmNode): number | nu
  * Keep a resized block selected: mapping to the nearest text would put
  * the caret in an HTML block's source and open it.
  */
-export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = false) {
+export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = false, otherFile = false) {
   const current = editor.state.doc;
   const change = changedChildren(current, doc, (a, b) => a.eq(b));
   if (!change.removed && !change.added) return;
@@ -160,6 +175,13 @@ export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = fals
       const $at = transaction.doc.resolve(transaction.mapping.map(selection.from));
       transaction.setSelection(Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true) ?? new GapCursor($at));
     }
+  }
+  // Another file's text has no place the old selection could keep.
+  if (selection instanceof TextSelection && !caretAtStart && !otherFile && !replay) {
+    const move = changedPosition(current, transaction.doc);
+    const $anchor = transaction.doc.resolve(move(selection.anchor));
+    const $head = transaction.doc.resolve(move(selection.head));
+    transaction.setSelection(TextSelection.between($anchor, $head, -1));
   }
   // A first document opens with the caret at its start, as one read at creation does.
   if (caretAtStart) transaction.setSelection(Selection.atStart(transaction.doc));
