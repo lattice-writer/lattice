@@ -32,7 +32,7 @@ fn read_back(value: &str) -> String {
 /// One spelling for what a title may write several ways.
 fn same_spelling(title: &str) -> String {
     // `η` is `\eta`, with the space a letter after it needs.
-    let lettered = LETTERED.replace_all(title, r"\eta $1");
+    let lettered = LETTERED.replace_all(title, r"{\eta}$1");
     let text = lettered.replace('η', r"\eta").replace(r"\lbrace ", "{").replace(r"\rbrace ", "}");
     ESCAPE_ANY
         .replace_all(&text, |found: &regex::Captures<'_>| match &found[1] {

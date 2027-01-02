@@ -286,8 +286,16 @@ fn spelled(math: &str) -> String {
             // Braced, so that it can be a script's argument.
             out.push_str(&format!("{{\\ensuremath{{{letter}}}}}"));
         } else if let Some(name) = command_for(symbol) {
-            command(name, &mut out);
-            named = true;
+            // Braced, a Greek letter needs no space before a letter, which the
+            // lists would show.
+            if GREEK.iter().any(|(letter, _)| *letter == symbol)
+                && chars.peek().is_some_and(char::is_ascii_alphabetic)
+            {
+                out.push_str(&format!("{{\\{name}}}"));
+            } else {
+                command(name, &mut out);
+                named = true;
+            }
         } else if symbol == '°' {
             out.push_str(if out.ends_with('^') { "\\circ" } else { "^\\circ" });
             named = true;
@@ -788,7 +796,13 @@ pub(crate) fn comparable_title(value: &str) -> String {
     for part in parts(&value) {
         match part {
             Part::Text(text) => spelled_out.push_str(text),
-            Part::Math(math, _) => spelled_out.push_str(&format!("${}$", spelled(math))),
+            Part::Math(math, _) => {
+                // `{\pi}x` and `\pi x` are one spelling.
+                static BRACED: LazyLock<Regex> =
+                    LazyLock::new(|| Regex::new(r"\{(\\[A-Za-z]+)\}([A-Za-z])").unwrap());
+                let math = spelled(math);
+                spelled_out.push_str(&format!("${}$", BRACED.replace_all(&math, "$1 $2")));
+            }
         }
     }
     let mut out = String::new();
