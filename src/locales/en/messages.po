@@ -11085,12 +11085,12 @@ msgstr "Missing required tools"
 msgid "Missing style file `{file}`. It is part of the {venue} template and belongs next to main.tex — TeX Live cannot install it. Sync or copy it back from another copy of the project."
 msgstr "Missing style file `{file}`. It is part of the {venue} template and belongs next to main.tex — TeX Live cannot install it. Sync or copy it back from another copy of the project."
 
-#. placeholder {0}: missingTools.join(", ")
+#. placeholder {0}: joinList(missingTools)
 #: src/build/tex-setup-wizard.tsx
 msgid "Missing tools: {0}"
 msgstr "Missing tools: {0}"
 
-#. placeholder {0}: missingTexParts.join(", ")
+#. placeholder {0}: joinList(missingTexParts)
 #: src/onboarding/get-started-panel.tsx
 msgid "Missing: {0}"
 msgstr "Missing: {0}"
