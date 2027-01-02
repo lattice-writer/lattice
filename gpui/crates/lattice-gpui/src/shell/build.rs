@@ -586,7 +586,7 @@ impl Shell {
                     }
                     self.show_built_pdf(
                         result.root_document.clone(),
-                        request.requested,
+                        request.follow,
                         !shown,
                         window,
                         cx,
@@ -595,7 +595,7 @@ impl Shell {
                 if !result.success && !cancelled {
                     // A build the writer asked for goes to its first error,
                     // and its card, over the PDF, comes into view.
-                    if request.requested {
+                    if request.follow {
                         self.bring_build_card_forward(window, cx);
                         let target = self.build_panel.read(cx).jump_location(&result.diagnostics);
                         if let Some(target) = target {
@@ -604,9 +604,11 @@ impl Shell {
                     }
                     // Only a parsed tool diagnostic may open setup: a raw log
                     // says "not found" for every missing project file.
-                    if result.diagnostics.iter().any(|diagnostic| {
-                        tex_setup::is_missing_tex_build_error(&diagnostic.message)
-                    }) {
+                    if !request.leaves_writer_be()
+                        && result.diagnostics.iter().any(|diagnostic| {
+                            tex_setup::is_missing_tex_build_error(&diagnostic.message)
+                        })
+                    {
                         self.missing_tex(cx);
                     }
                 }
@@ -622,7 +624,7 @@ impl Shell {
                         .key(BUILD_FAILED_NOTICE),
                     cx,
                 );
-                if tex_setup::is_missing_tex_build_error(&error) {
+                if !request.leaves_writer_be() && tex_setup::is_missing_tex_build_error(&error) {
                     self.missing_tex(cx);
                 }
             }
