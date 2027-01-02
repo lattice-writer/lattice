@@ -1,12 +1,12 @@
 /**
- * The conversation's interface tools (`interface_map`, `interface_change`,
- * `interface_undo`, `interface_reset`): the runtime relays each call here
+ * The conversation's app and panel tools (`app_map`, `app_change`,
+ * `panel_create`, `panel_update`, `panel_remove`): the runtime relays each call here
  * as `synara:interface-tool-request` and Lattice answers with
  * `lattice:interface-tool-result`.
  *
  * Only the native Mac app keeps an interface config, so the page hands the
  * call to the window (`interface_tool`, `agent/surface/interface.rs`), which
- * checks it against the interface map and applies it as the Agent, and the
+ * checks it and performs it as the Agent, and the
  * answer is what that returns. A host with no interface config answers
  * `interface_unavailable`.
  */
@@ -19,10 +19,8 @@ const SYNARA_INTERFACE_TOOL_REQUEST = "synara:interface-tool-request";
 const LATTICE_INTERFACE_TOOL_RESULT = "lattice:interface-tool-result";
 
 const INTERFACE_TOOLS = [
-  "interface_map",
-  "interface_change",
-  "interface_undo",
-  "interface_reset",
+  "app_map",
+  "app_change",
   "panel_create",
   "panel_update",
   "panel_remove",

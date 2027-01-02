@@ -1,12 +1,10 @@
-//! The Agent's page on the interface config: `interface_tool` runs one of
-//! the conversation's interface tools (`interface_map`, `interface_change`,
-//! `interface_undo`, `interface_reset`, relayed by the runtime and handed
-//! here by `agent-interface-tools.ts`) on the window's interface, as the
-//! Agent (`mcp::tools::interface`). A change lands in the same history as
-//! an outside agent's `app_change`, under the name Agent. The
-//! panel tools (`panel_create`, `panel_update`, `panel_remove`) come the same
-//! way and answer once the panel's page has loaded
-//! (`crate::agent_panels::run`).
+//! The Agent's page on Lattice itself: `interface_tool` runs one of the
+//! conversation's app or panel tools (relayed by the runtime and handed here
+//! by `agent-interface-tools.ts`) as the Agent. `app_map` and `app_change`
+//! are the tools an outside agent has (`mcp::tools::app`), for the project
+//! this panel is in, so a change lands in the same history, under the name
+//! Agent. The panel tools (`panel_create`, `panel_update`, `panel_remove`)
+//! answer once the panel's page has loaded (`crate::agent_panels::run`).
 
 use gpui::Context;
 use serde_json::Value;
@@ -27,17 +25,20 @@ impl SynaraSurface {
             .get("args")
             .cloned()
             .unwrap_or_else(|| serde_json::json!({}));
-        let world = World::default();
-        let called = match tools::interface::TOOLS
-            .iter()
-            .find(|known| known.name == tool)
-        {
-            Some(known) => known.call(&world, &arguments),
-            None => tools::call(&world, tool, &arguments),
-        };
-        let outcome = match called {
-            // A panel is written, installed and loaded before it answers:
-            // the page's reply comes later, from a task.
+        // Both kinds answer later: a compile ends, or a panel's page loads.
+        if tools::app::TOOLS.iter().any(|known| known.name == tool) {
+            let tool = tool.to_string();
+            let root = self.root.clone();
+            cx.spawn(async move |this, cx| {
+                let outcome =
+                    crate::shell::mcp_host::panel_app(&tool, arguments, root, ACTOR, cx).await;
+                this.update(cx, |this, cx| this.respond(id, outcome, cx))
+                    .ok();
+            })
+            .detach();
+            return;
+        }
+        match tools::call(&World::default(), tool, &arguments) {
             Ok(Answer::Host(call)) => match Native::of(&call) {
                 Some(Native::Panel(call)) => {
                     let window = crate::shell::mcp_host::last_window(cx);
@@ -49,14 +50,11 @@ impl SynaraSurface {
                             .ok();
                     })
                     .detach();
-                    return;
                 }
-                Some(Native::Interface(call)) => crate::interface::agent::run(call, ACTOR, cx),
-                _ => Err(format!("{tool} is not an interface tool.")),
+                _ => self.respond(id, Err(format!("{tool} is not a tool of this panel.")), cx),
             },
-            Ok(_) => Err(format!("{tool} is not an interface tool.")),
-            Err(reason) => Err(reason),
-        };
-        self.respond(id, outcome, cx);
+            Ok(_) => self.respond(id, Err(format!("{tool} is not a tool of this panel.")), cx),
+            Err(reason) => self.respond(id, Err(reason), cx),
+        }
     }
 }

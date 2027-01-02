@@ -1,8 +1,8 @@
 //! The Agent panel with a real model (`script/agent-live`): with the
 //! interface in Simplified Chinese, the panel is asked in Chinese to hide
 //! the title bar's Git and history buttons and the workspace switcher at
-//! its top left. The model finds the places with `interface_map` and hides
-//! them with `interface_change`, which the runtime relays to the window
+//! its top left. The model finds the places with `app_map` and hides them
+//! with `app_change`, which the runtime relays to the window
 //! (`agent/surface/interface.rs`); View › Undo Interface Change then brings
 //! back what it hid.
 //!

@@ -215,33 +215,13 @@ impl Run {
         self.interface_by_agent(cx, steps).await
     }
 
-    /// LATT-152: what an agent's tool call does to the window. The call is
-    /// the one the Agent's panel makes: asked to hide
-    /// the Git and history buttons and remove the workspace switcher, it
-    /// does both as one change signed by the agent, refuses a way back, and
-    /// `interface_undo` brings both back.
+    /// LATT-152 and LATT-1344: what an agent's tool call does to the window,
+    /// through the calls the Agent's panel makes: asked to hide the Git and
+    /// history buttons and remove the workspace switcher, `app_change` does
+    /// both as one change signed by the agent, refuses shell escape, and
+    /// `undo` brings them back.
     async fn interface_by_agent(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        use crate::mcp::{
-            tools::{self, Answer, Native},
-            world::World,
-        };
-        let run = |tool: &str, args: serde_json::Value, cx: &mut AsyncApp| {
-            let answer = match tools::interface::TOOLS
-                .iter()
-                .find(|known| known.name == tool)
-            {
-                Some(known) => known.call(&World::default(), &args),
-                None => Err(format!("no interface tool {tool}")),
-            };
-            cx.update(|cx| match answer {
-                Ok(Answer::Host(call)) => match Native::of(&call) {
-                    Some(Native::Interface(call)) => interface::agent::run(call, "claude-code", cx),
-                    _ => Err("not an interface call".to_string()),
-                },
-                Ok(_) => Err("not an interface call".to_string()),
-                Err(error) => Err(error),
-            })
-        };
+        use crate::shell::mcp_host::panel_app;
         let width = |parts: &[(String, f32, f32)], name: &str| {
             parts
                 .iter()
@@ -262,13 +242,38 @@ impl Run {
         });
         self.settle_titlebar(cx).await?;
         let shown = self.titlebar_parts(cx);
-        let map = run("interface_map", json!({}), cx).map_err(anyhow::Error::msg)?;
-        let refused = run("interface_change", json!({ "hide": ["way.settings"] }), cx);
-        let changed = run(
-            "interface_change",
-            json!({ "hide": ["titlebar.git", "titlebar.history", "titlebar.workspaces"] }),
+        let map = panel_app(
+            "app_map",
+            json!({ "area": "interface" }),
+            None,
+            "claude-code",
             cx,
         )
+        .await
+        .map_err(anyhow::Error::msg)?;
+        let refused = panel_app(
+            "app_change",
+            json!({ "set": { "project.shellEscape": true }, "words": "allow shell escape" }),
+            None,
+            "claude-code",
+            cx,
+        )
+        .await;
+        let changed = panel_app(
+            "app_change",
+            json!({
+                "set": {
+                    "titlebar.git": "hidden",
+                    "titlebar.history": "hidden",
+                    "titlebar.workspaces": "hidden",
+                },
+                "words": "hide Git, history and workspaces",
+            }),
+            None,
+            "claude-code",
+            cx,
+        )
+        .await
         .map_err(anyhow::Error::msg)?;
         self.settle_titlebar(cx).await?;
         let hidden = self.titlebar_parts(cx);
@@ -279,22 +284,30 @@ impl Run {
                 .map(|entry| interface::actor_label(&entry.by))
         });
         steps.check(
-            "an agent's interface_change hides the Git and history buttons and the workspace switcher in one change signed by the agent, and refuses to hide Settings",
+            "an agent's app_change hides the Git and history buttons and the workspace switcher in one change signed by the agent, and refuses shell escape",
             width(&shown, "titlebar/workspace").is_some()
                 && width(&hidden, "titlebar/workspace").is_none()
                 && width(&hidden, "titlebar/tools") < width(&shown, "titlebar/tools")
-                && changed["changed"] == true
+                && changed["change"].is_u64()
                 && refused.is_err()
-                && map["places"].as_array().is_some_and(|places| places.len() > 10)
+                && map.as_str().is_some_and(|map| map.contains("titlebar.git — "))
                 && by.as_deref() == Some("claude-code, an outside agent"),
             json!({ "shown": shown, "hidden": hidden, "by": by, "answer": changed }),
         );
-        let undone = run("interface_undo", json!({}), cx).map_err(anyhow::Error::msg)?;
+        let undone = panel_app(
+            "app_change",
+            json!({ "undo": changed["change"], "words": "put them back" }),
+            None,
+            "claude-code",
+            cx,
+        )
+        .await
+        .map_err(anyhow::Error::msg)?;
         self.settle_titlebar(cx).await?;
         let back = self.titlebar_parts(cx);
         steps.check(
-            "interface_undo brings the buttons and the workspace switcher back",
-            undone["changed"] == true
+            "app_change's undo brings the buttons and the workspace switcher back",
+            undone["undone"] == changed["change"]
                 && width(&back, "titlebar/workspace").is_some()
                 && width(&back, "titlebar/tools") == width(&shown, "titlebar/tools"),
             json!({ "back": back, "answer": undone }),

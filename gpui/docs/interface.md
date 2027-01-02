@@ -58,11 +58,8 @@ Each run is a real turn on the allowance of the provider the account running it 
 
 ## What an agent can do
 
-Lattice's own Agent panel calls `interface_map`, `interface_change`, `interface_undo` and `interface_reset` through the runtime's host tools (`docs/synara-runtime.md`, "Interface tools").
-They go through `mcp/tools/interface.rs`, which refuses a whole call that names an id outside the map, a way back (`way.*`) to hide, a region to hide, or a color that is not `#rrggbb`; `interface/agent.rs` then applies it as one history entry under the name `Agent`.
-A change answers with what it did and the writer sees it in Settings › Appearance › Changes with a Take back.
-
-An outside agent (Claude Code, Codex) has `app_map` and `app_change` on the MCP host instead (`mcp/tools/app.rs`, performed by `shell/mcp_host/app_control.rs`), which reach the settings, this map and the compile.
+Lattice's own Agent panel and an outside agent (Claude Code, Codex) have the same two tools, `app_map` and `app_change` (`mcp/tools/app.rs`, performed by `shell/mcp_host/app_control.rs`), which reach the settings, this map and the compile.
+The panel's calls arrive through the runtime's host tools (`docs/synara-runtime.md`, "App tools"), act on the panel's project and are signed `Agent`.
 What it may change is the catalog's to say (`lattice_settings::catalog`): every setting by id with what it takes and whether only the writer changes it, and a test fails when a setting of `settings.json` is neither listed nor excluded with why.
 Its change of settings and places is one history entry with the writer's words; `lattice_settings::catalog`'s `agent.rs` orders the writes of making and taking back one, and `interface/change.rs` runs it on the app.
 Taking it back puts `settings.json` back byte for byte while nothing else has written it; otherwise each setting goes back only if the writer has not chosen it since, with its `userSet` mark.

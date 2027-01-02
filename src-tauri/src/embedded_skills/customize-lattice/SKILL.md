@@ -1,35 +1,32 @@
 ---
 name: customize-lattice
 display-name: Customize Lattice
-short-description: Change Lattice's interface as the writer asks.
-description: Hides, shows and recolors places of Lattice's window through the interface tools. Use when the writer asks to remove, hide or bring back a button, the workspace switcher, a status bar item or a panel header control, or to change a region's color, such as the Project tree. In Chinese, 隐藏, 去掉, 改颜色, 自定义界面.
+short-description: Change Lattice's look and settings as the writer asks.
+description: Changes Lattice's settings and window through app_map and app_change. Use when the writer asks to change the theme, a font or its size, an editor or compile setting, to remove, hide or bring back a button or the workspace switcher, or to recolor a region. In Chinese, 设置, 字号, 主题, 隐藏, 去掉, 改颜色, 自定义界面.
 ---
 
-# Customize Lattice's interface
+# Customize Lattice
 
-The interface tools change Lattice's own window for the writer, at once and for every window, and each change can be taken back.
-Do it with the tools, never by editing files: the writer sees the result immediately and finds every change listed in Settings > Appearance > Interface.
+`app_change` changes Lattice's own settings and window at once, and the writer can take each change back in Settings > Appearance > Interface.
+Do it with the tools, never by editing settings files.
 
-1. Call `interface_map`. It lists every place with its `id`, name, whether it is `hidden`, and whether it is `protected`; the regions with their light and dark colors; and the latest changes.
-2. Call `interface_change` with ids from the map: `hide`, `show` and `colors` in one call. A refused id refuses the whole call.
-3. Look at the picture it returns, when it returns one, and check that the window shows what the writer asked. If not, change again or call `interface_undo`.
-4. Tell the writer what changed and that Settings > Appearance > Interface takes it back.
+1. Call `app_map` with an `area` (`appearance`, `editor`, `builds`, `interface`, …) for the ids, values and who may change each.
+2. Call `app_change` with `set` and the writer's request as `words`. One refused item refuses the whole call.
+3. Check the picture it returns, when it returns one. If it is wrong, change again or `undo` the change's number.
 
-`interface_undo` takes back the latest change, whoever made it, including settings an outside agent changed. `interface_reset` shows everything and removes every color: use it only when the writer asks for the default interface.
-
-Settings, the command palette and Reset interface are protected and cannot be hidden, so the writer can always get back. Hiding a button only hides it: its command stays in the command palette and the menu bar.
+An item marked user is the writer's to change: pass its id as `open`. Hiding a button only hides it: its command stays in the command palette and the menu bar.
 
 ## Examples
 
-Hide the Git and history buttons: `interface_change {"hide": ["titlebar.git", "titlebar.history"]}`.
+Bigger editor text: `app_change {"set": {"appearance.editorFontSize": 16}, "words": "…"}`.
 
-Remove the workspace area at the top left: `interface_change {"hide": ["titlebar.workspaces"]}`.
+Hide the Git and history buttons: `app_change {"set": {"titlebar.git": "hidden", "titlebar.history": "hidden"}, "words": "…"}`.
 
-Color the Project tree warm in the light theme and dark brown in the dark theme: `interface_change {"colors": [{"region": "project_tree", "light": "#f5efe6", "dark": "#2b2623"}]}`. Give both sides, since the writer may use either theme; `"default"` gives a side back to the theme.
+Warm Project tree in both themes: `app_change {"set": {"region.project_tree.light": "#f5efe6", "region.project_tree.dark": "#2b2623"}, "words": "…"}`.
 
-Bring a button back: `interface_change {"show": ["titlebar.git"]}`.
+Take change 3 back: `app_change {"undo": 3, "words": "…"}`. The default window: `app_change {"set": {"interface": "default"}, "words": "…"}`, only when asked.
 
-Names differ from what the writer says: "workspace area" and "工作区" are `titlebar.workspaces`; "the symbols at the top right" are the `titlebar.*` buttons. When it is unclear which the writer means, hide nothing and ask.
+"Workspace area" and "工作区" are `titlebar.workspaces`; "the symbols at the top right" are the `titlebar.*` buttons. When it is unclear which the writer means, change nothing and ask.
 
 # Add a panel the writer asked for
 

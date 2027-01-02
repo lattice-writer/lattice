@@ -7,10 +7,10 @@
 //! a call reads, the 19 tools that read and write a project and its
 //! annotation list, the agent table and the stdio bridge. What stays here is
 //! what only this app's windows can do: opening a project
-//! ([`tools::project`]) and the interface and panel tools
-//! ([`tools::interface`], [`tools::panel`]), which the Agent's panel runs
-//! through the same registry (`agent/surface/interface.rs`), so the registry
-//! builds on every system and the host runs on all of them.
+//! ([`tools::project`]) and the app and panel tools ([`tools::app`],
+//! [`tools::panel`]), which the Agent's panel runs too
+//! (`agent/surface/interface.rs`), so the registry builds on every system and
+//! the host runs on all of them.
 
 pub use lattice_mcp::{
     agents, annotations, discussion, peer_name, protocol, resources, server, session, sheet, world,
