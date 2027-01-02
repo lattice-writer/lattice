@@ -402,7 +402,10 @@ pub(crate) fn app_cache_dir(name: &str, _without_home: &str) -> PathBuf {
     return super::app_support_dir()
         .map(|root| root.join("cache").join(name))
         .unwrap_or_else(|| std::env::temp_dir().join(name));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return crate::host_paths::linux_app_folder("XDG_CACHE_HOME", ".cache", "Library/Caches")
+        .map_or_else(|| PathBuf::from(_without_home), |root| root.join(name));
+    #[cfg(not(any(windows, target_os = "linux")))]
     match env::var_os("HOME") {
         Some(home) => PathBuf::from(home)
             .join("Library/Caches")

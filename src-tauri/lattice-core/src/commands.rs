@@ -149,12 +149,19 @@ pub fn managed_tools_dir() -> Option<PathBuf> {
         .map(|directory| directory.join("bin").join(format!("uv-{MANAGED_UV_VERSION}")))
 }
 
-/// This build's own folder under Application Support.
+/// This build's own folder under Application Support, or the system's
+/// equivalent.
 pub(crate) fn app_support_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     return env::var_os("LOCALAPPDATA")
         .map(|root| PathBuf::from(root).join(crate::app_identity::identifier()));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return crate::host_paths::linux_app_folder(
+        "XDG_DATA_HOME",
+        ".local/share",
+        "Library/Application Support",
+    );
+    #[cfg(not(any(windows, target_os = "linux")))]
     env::var_os("HOME").map(|home| {
         PathBuf::from(home)
             .join("Library/Application Support")
