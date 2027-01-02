@@ -35,6 +35,8 @@ export type PaperAddItem = {
   title?: string;
   /** Added, but the bibliography already held it. */
   alreadyImported?: boolean;
+  /** Which of title, author and year a page's or PDF's citation report says the entry lacks. */
+  missing?: string[];
   /** Why it failed, what was added without its full text, or where its annotations went. */
   note?: string;
 };
@@ -44,7 +46,7 @@ export type PaperAddItem = {
  * is English for the Agent, so the row never reads it.
  */
 export type PaperAddOutcome = {
-  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; annotationsNote?: string; textGap?: TextGap;
+  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; annotationsNote?: string; textGap?: TextGap; missing?: string[];
 } | undefined;
 
 /** What a batch is given for each paper. */
@@ -147,7 +149,7 @@ async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperA
       const note = [failure && hostErrorMessage(failure), result.annotationsNote, gap].filter(Boolean).join(" · ") || undefined;
       update(id, {
         state: "added", citationKey: result.citationKey, title: result.title || undefined,
-        alreadyImported: result.alreadyImported, note,
+        alreadyImported: result.alreadyImported, missing: result.missing, note,
       });
     }
   } catch (reason) {

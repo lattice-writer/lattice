@@ -721,6 +721,7 @@ msgid "{first} and {more} more; build again"
 msgstr "{first} and {more} more; build again"
 
 #: src/editor/latex/visual/visual-numbering.ts
+#: src/papers/add-papers-sheet.tsx
 #: src/papers/paper-identity.ts
 msgid "{first} and {second}"
 msgstr "{first} and {second}"
@@ -2941,6 +2942,10 @@ msgstr "Attach the file shown in its folder to the bug report."
 #: src/papers/literature-discovery-panel.tsx
 msgid "Attention Is All You Need, diffusion, …"
 msgstr "Attention Is All You Need, diffusion, …"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "author"
+msgstr "author"
 
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bib-visual-editor.tsx
@@ -11023,6 +11028,10 @@ msgstr "Missing {field} field for {type} entry."
 #: src/papers/audit-messages.ts
 msgid "Missing {field} or {alternative} field for {type} entry."
 msgstr "Missing {field} or {alternative} field for {type} entry."
+
+#: src/papers/add-papers-sheet.tsx
+msgid "Missing {fields}"
+msgstr "Missing {fields}"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Missing {files} — ICML Build will Emergency stop. In Terminal: sudo tlmgr install algorithms   (or click Install BasicTeX in Lattice)."
@@ -19888,6 +19897,10 @@ msgstr "Tint"
 msgid "Tip"
 msgstr "Tip"
 
+#: src/papers/add-papers-sheet.tsx
+msgid "title"
+msgstr "title"
+
 #: src/editor/markdown/engine/views/code-block-view.tsx
 #: src/editor/markdown/engine/views/component-views.tsx
 #: src/papers/add-papers-sheet.tsx
@@ -21280,6 +21293,10 @@ msgstr "XeLaTeX engine"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Xi"
 msgstr "Xi"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "year"
+msgstr "year"
 
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bibliography-audit.tsx
