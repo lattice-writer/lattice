@@ -15,12 +15,13 @@ import {
   type IDisposable,
 } from "@univerjs/core";
 import { FUniver } from "@univerjs/core/facade";
+import { ExportIcon } from "@univerjs/icons";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
 import zhCN from "@univerjs/preset-sheets-core/locales/zh-CN";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { IRenderManagerService, SHEET_VIEWPORT_KEY, type IScrollBarProps } from "@univerjs/engine-render";
-import { IMenuManagerService, MenuItemType, UniverUIPlugin, type IConfirmPartMethodOptions } from "@univerjs/ui";
+import { IconManager, IMenuManagerService, MenuItemType, UniverUIPlugin, type IConfirmPartMethodOptions } from "@univerjs/ui";
 import { BehaviorSubject } from "rxjs";
 import { confirmAction, isRecord } from "../../app-utils";
 import { clone, type SpreadsheetWorkbookData } from "./spreadsheet-types";
@@ -48,6 +49,16 @@ const HIDDEN_MENU_ITEMS = [
   ...["common", "financial", "logical", "text", "date", "lookup", "math", "statistical", "engineering", "information", "database"]
     .map((category) => `formula-ui.operation.insert-function.${category}`),
   "sheet.toolbar.text-to-number",
+  // Univer 1.x additions the single row and its overflow do not carry: the
+  // ribbon's Paste selector (the context menu and ⌘V paste), shrink to fit,
+  // feature search, calculation options and the view controls.
+  "sheet.menu.paste",
+  "sheet.command.set-shrink-to-fit",
+  "ui.operation.open-feature-search",
+  "sheets-formula-ui.operation.calculation-options",
+  "sheet.toolbar.sheet-frozen",
+  "sheet.menu.zoom-ratio",
+  "base-ui.operation.toggle-fullscreen",
 ];
 
 export const SPREADSHEET_MESSAGES = {
@@ -176,13 +187,12 @@ export function applyUniverTheme(univer: Univer, baseTheme: UniverTheme, appeara
   const themeService = univer.__getInjector().get(ThemeService);
   themeService.setTheme({
     ...baseTheme,
-    // The worksheet defaults reference these theme slots so Univer does not
-    // run its dark-mode color inversion over Lattice's already-dark colors.
-    // Text utilities that reference `white` are corrected in the scoped host CSS.
-    white: background,
-    black: dark ? background : foreground,
+    // `gray.0` is Univer's white and `gray.1000` its black. Dark text
+    // utilities that reference `gray.0` are corrected in the scoped host CSS.
     gray: {
       ...baseTheme.gray,
+      0: background,
+      1000: dark ? background : foreground,
       // Dark: gray.200 is shared by grid lines and the canvas beyond the sheet,
       // so a translucent border keeps both subtle. Freeze handles use gray.300
       // at rest and gray.500 on hover; the subtle border keeps their native
@@ -203,8 +213,8 @@ export function appearanceDefaultStyle(workbook: SpreadsheetWorkbookData, sheetI
   // neutral yields the same translucent light gridline token.
   const edge = () => ({ s: BorderStyleTypes.THIN, cl: { rgb: appearance.dark ? "rgba(0, 0, 0, 0.12)" : appearance.gridline } });
   return {
-    bg: { rgb: appearance.dark ? "white" : appearance.background },
-    cl: { rgb: appearance.dark ? "gray.50" : appearance.foreground },
+    bg: { rgb: canvasPaint(appearance.background, appearance.dark) },
+    cl: { rgb: canvasPaint(appearance.foreground, appearance.dark) },
     bd: { b: edge(), r: edge() },
     ...(isRecord(existing) ? clone(existing) : {}),
   };
@@ -249,7 +259,7 @@ function canvasPaint(color: string, dark: boolean): string {
 }
 
 function applyHeaderAppearance(renderManager: IRenderManagerService, unitId: string, appearance: SpreadsheetAppearance): boolean {
-  const render = renderManager.getRenderById(unitId);
+  const render = renderManager.getRenderUnitById(unitId);
   if (!render) return false;
   const chrome = appearance.dark ? CHROME_SURFACE_DARK : CHROME_SURFACE_LIGHT;
   const surface = canvasPaint(tintedSurface(appearance.background) ?? chrome, appearance.dark);
@@ -271,7 +281,7 @@ function applyHeaderAppearance(renderManager: IRenderManagerService, unitId: str
 }
 
 function applyScrollbarAppearance(renderManager: IRenderManagerService, unitId: string, appearance: SpreadsheetAppearance): boolean {
-  const scrollbar = renderManager.getRenderById(unitId)?.scene.getViewport(SHEET_VIEWPORT_KEY.VIEW_MAIN)?.getScrollBar();
+  const scrollbar = renderManager.getRenderUnitById(unitId)?.scene.getViewport(SHEET_VIEWPORT_KEY.VIEW_MAIN)?.getScrollBar();
   if (!scrollbar) return false;
   const config = scrollConfig(appearance);
   scrollbar.setProps(config);
@@ -284,7 +294,7 @@ function applyScrollbarAppearance(renderManager: IRenderManagerService, unitId: 
 }
 
 function applyFormulaBarAppearance(renderManager: IRenderManagerService, appearance: SpreadsheetAppearance): boolean {
-  const render = renderManager.getRenderById(DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY);
+  const render = renderManager.getRenderUnitById(DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY);
   if (!render) return false;
   const canvas = render.engine.getCanvas().getCanvasEle();
   // The render unit exists before FormulaBar registers its visible editor.
@@ -373,6 +383,8 @@ export function createSpreadsheetUniver(
     },
   });
   const univerAPI = FUniver.newAPI(univer);
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
+  injector.get(IconManager).register("ExportIcon", ExportIcon);
   const exportLabel = translate(SPREADSHEET_MESSAGES.exportMenu);
   univerAPI.createMenu({
     id: EXPORT_MENU_ID,

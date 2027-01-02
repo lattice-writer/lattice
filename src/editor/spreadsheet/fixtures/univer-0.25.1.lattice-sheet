@@ -1,0 +1,423 @@
+{
+  "format": "lattice-spreadsheet",
+  "version": 1,
+  "workbook": {
+    "appVersion": "0.25.1",
+    "id": "workbook_default",
+    "locale": "enUS",
+    "name": "Spreadsheet",
+    "resources": [
+      {
+        "data": "",
+        "name": "SHEET_RANGE_PROTECTION_PLUGIN"
+      },
+      {
+        "data": "{}",
+        "name": "SHEET_AuthzIoMockService_PLUGIN"
+      },
+      {
+        "data": "{}",
+        "name": "SHEET_WORKSHEET_PROTECTION_PLUGIN"
+      },
+      {
+        "data": "{}",
+        "name": "SHEET_WORKSHEET_PROTECTION_POINT_PLUGIN"
+      },
+      {
+        "data": "{\"098Bbq2boH\":{\"id\":\"098Bbq2boH\",\"name\":\"total\",\"formulaOrRefString\":\"Data!$B$6\",\"localSheetId\":\"AllDefaultWorkbook\"}}",
+        "name": "SHEET_DEFINED_NAME_PLUGIN"
+      },
+      {
+        "data": "{}",
+        "name": "SHEET_RANGE_THEME_MODEL_PLUGIN"
+      }
+    ],
+    "sheetOrder": [
+      "sheet_default",
+      "WGmY-9h4gBIsxkmTiNYH5",
+      "6nbqGGvih41c_qADILYH2"
+    ],
+    "sheets": {
+      "6nbqGGvih41c_qADILYH2": {
+        "cellData": {
+          "2": {
+            "2": {
+              "t": 1,
+              "v": "secret"
+            }
+          }
+        },
+        "columnCount": 20,
+        "columnData": {},
+        "columnHeader": {
+          "height": 20,
+          "hidden": 0
+        },
+        "defaultColumnWidth": 88,
+        "defaultRowHeight": 24,
+        "freeze": {
+          "startColumn": -1,
+          "startRow": -1,
+          "xSplit": 0,
+          "ySplit": 0
+        },
+        "hidden": 1,
+        "id": "6nbqGGvih41c_qADILYH2",
+        "mergeData": [],
+        "name": "Hidden",
+        "rightToLeft": 0,
+        "rowCount": 1000,
+        "rowData": {},
+        "rowHeader": {
+          "hidden": 0,
+          "width": 46
+        },
+        "scrollLeft": 0,
+        "scrollTop": 0,
+        "showGridlines": 1,
+        "tabColor": "",
+        "zoomRatio": 1
+      },
+      "sheet_default": {
+        "cellData": {
+          "0": {
+            "0": {
+              "s": "4IUY6S",
+              "t": 1,
+              "v": "Quarterly results 季度结果"
+            }
+          },
+          "1": {
+            "0": {
+              "s": "cG0zn1",
+              "t": 1,
+              "v": "Item"
+            },
+            "1": {
+              "s": "cG0zn1",
+              "t": 1,
+              "v": "Q1"
+            },
+            "2": {
+              "s": "cG0zn1",
+              "t": 1,
+              "v": "Q2"
+            },
+            "3": {
+              "s": "cG0zn1",
+              "t": 1,
+              "v": "Share"
+            },
+            "5": {
+              "f": "=B3*2",
+              "si": "shared1",
+              "t": 2,
+              "v": 24
+            }
+          },
+          "2": {
+            "0": {
+              "s": "AVlWfs",
+              "t": 1,
+              "v": "Apples"
+            },
+            "1": {
+              "s": "T8whNz",
+              "t": 2,
+              "v": 12
+            },
+            "2": {
+              "s": "T8whNz",
+              "t": 2,
+              "v": 30
+            },
+            "3": {
+              "s": "DTRvDX",
+              "t": 2,
+              "v": 0.125
+            },
+            "5": {
+              "si": "shared1",
+              "t": 2,
+              "v": 14
+            }
+          },
+          "3": {
+            "0": {
+              "s": "EBdwSr",
+              "t": 1,
+              "v": "Pears"
+            },
+            "1": {
+              "s": "T8whNz",
+              "t": 2,
+              "v": 7
+            },
+            "2": {
+              "s": "T8whNz",
+              "t": 2,
+              "v": 9.5
+            },
+            "3": {
+              "s": "DTRvDX",
+              "t": 2,
+              "v": 0.5
+            },
+            "5": {
+              "si": "shared1",
+              "t": 2,
+              "v": 2
+            }
+          },
+          "4": {
+            "0": {
+              "t": 2,
+              "v": 123
+            },
+            "1": {
+              "t": 3,
+              "v": 1
+            },
+            "2": {
+              "t": 3,
+              "v": 0
+            },
+            "3": {
+              "t": 2,
+              "v": -3
+            }
+          },
+          "5": {
+            "1": {
+              "f": "=SUM(B3:B4)",
+              "t": 2,
+              "v": 19
+            },
+            "2": {
+              "f": "=AVERAGE(C3:C4)",
+              "t": 2,
+              "v": 19.75
+            },
+            "3": {
+              "f": "=IF(B6>10,\"high\",\"low\")",
+              "t": 1,
+              "v": "high"
+            }
+          },
+          "7": {
+            "0": {
+              "p": {
+                "body": {
+                  "customBlocks": [],
+                  "customDecorations": [],
+                  "customRanges": [],
+                  "dataStream": "rich text\r\n",
+                  "paragraphs": [
+                    {
+                      "startIndex": 9
+                    }
+                  ],
+                  "sectionBreaks": [],
+                  "tables": [],
+                  "textRuns": []
+                },
+                "documentStyle": {},
+                "drawings": {},
+                "drawingsOrder": [],
+                "id": "d"
+              }
+            }
+          }
+        },
+        "columnCount": 26,
+        "columnData": {
+          "0": {
+            "w": 160
+          }
+        },
+        "columnHeader": {
+          "height": 24
+        },
+        "defaultColumnWidth": 88,
+        "defaultRowHeight": 24,
+        "freeze": {
+          "startColumn": 1,
+          "startRow": 2,
+          "xSplit": 1,
+          "ySplit": 2
+        },
+        "hidden": 0,
+        "id": "sheet_default",
+        "mergeData": [
+          {
+            "endColumn": 3,
+            "endRow": 0,
+            "startColumn": 0,
+            "startRow": 0
+          },
+          {
+            "endColumn": 1,
+            "endRow": 8,
+            "startColumn": 0,
+            "startRow": 7
+          }
+        ],
+        "name": "Data",
+        "rightToLeft": 0,
+        "rowCount": 100,
+        "rowData": {
+          "0": {
+            "h": 40,
+            "ia": 0
+          }
+        },
+        "rowHeader": {
+          "width": 46
+        },
+        "scrollLeft": 0,
+        "scrollTop": 0,
+        "showGridlines": 1,
+        "tabColor": "",
+        "zoomRatio": 1
+      },
+      "WGmY-9h4gBIsxkmTiNYH5": {
+        "cellData": {
+          "0": {
+            "0": {
+              "f": "=SUM(Data!B3:C4)",
+              "t": 2,
+              "v": 58.5
+            }
+          },
+          "1": {
+            "0": {
+              "f": "=total*2",
+              "t": 2,
+              "v": 38
+            }
+          }
+        },
+        "columnCount": 20,
+        "columnData": {},
+        "columnHeader": {
+          "height": 20,
+          "hidden": 0
+        },
+        "defaultColumnWidth": 88,
+        "defaultRowHeight": 24,
+        "freeze": {
+          "startColumn": -1,
+          "startRow": -1,
+          "xSplit": 0,
+          "ySplit": 0
+        },
+        "hidden": 0,
+        "id": "WGmY-9h4gBIsxkmTiNYH5",
+        "mergeData": [],
+        "name": "Totals 汇总",
+        "rightToLeft": 0,
+        "rowCount": 1000,
+        "rowData": {},
+        "rowHeader": {
+          "hidden": 0,
+          "width": 46
+        },
+        "scrollLeft": 0,
+        "scrollTop": 0,
+        "showGridlines": 1,
+        "tabColor": "#00aa55",
+        "zoomRatio": 1
+      }
+    },
+    "styles": {
+      "4IUY6S": {
+        "bg": {
+          "rgb": "#475569"
+        },
+        "bl": 1,
+        "cl": {
+          "rgb": "#FFFFFF"
+        },
+        "ff": "Georgia",
+        "fs": 16,
+        "ht": 2,
+        "vt": 2
+      },
+      "6YJJnb": {
+        "bl": 1,
+        "ff": "Georgia",
+        "fs": 16,
+        "ht": 2
+      },
+      "AVlWfs": {
+        "it": 1,
+        "ul": {
+          "s": 1
+        }
+      },
+      "cG0zn1": {
+        "bd": {
+          "b": {
+            "cl": {
+              "rgb": "#ff0000"
+            },
+            "s": 8
+          }
+        }
+      },
+      "dF6VDO": {
+        "bl": 1
+      },
+      "dhvxju": {
+        "it": 1
+      },
+      "DTRvDX": {
+        "n": {
+          "pattern": "0.0%"
+        }
+      },
+      "EBdwSr": {
+        "st": {
+          "s": 1
+        },
+        "tb": 3
+      },
+      "jQvpxF": {
+        "bl": 1,
+        "ff": "Georgia",
+        "fs": 16
+      },
+      "T8whNz": {
+        "n": {
+          "pattern": "#,##0.00"
+        }
+      },
+      "WdN9sE": {
+        "st": {
+          "s": 1
+        }
+      },
+      "x3tJT1": {
+        "bl": 1,
+        "fs": 16
+      },
+      "z76rmD": {
+        "bg": {
+          "rgb": "#475569"
+        },
+        "bl": 1,
+        "ff": "Georgia",
+        "fs": 16,
+        "ht": 2,
+        "vt": 2
+      },
+      "ZTWcxX": {
+        "bl": 1,
+        "ff": "Georgia",
+        "fs": 16,
+        "ht": 2,
+        "vt": 2
+      }
+    }
+  }
+}

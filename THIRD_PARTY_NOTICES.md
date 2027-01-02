@@ -404,7 +404,7 @@ installed packages cannot answer.
   - The client ships raw SVGs from `apps/web/public/central-icons-fill/` and `central-icons-reversed/` ("Central icons", rendered by `apps/web/src/lib/central-icons.tsx`). The Synara repository records **no license or provenance** for them. If they are the commercial Central Icon System, redistributing the raw SVGs may not be permitted. This needs an answer from the Synara upstream.
   - Every other package compiled into the client bundle (rather than installed in `node_modules`) is likewise unattributed until the generator, or Synara's own build, emits a notices file for it.
 - **The Claude Agent SDK's redistribution grant.** See the section above. Attribution is now complete — the terms are quoted in full — but whether Lattice may redistribute proprietary, all-rights-reserved JavaScript inside its application is a question only Anthropic can close.
-- **Packages that declare a license but ship no text, and found none upstream.** The generated "Unresolved attribution" sections list these, each with what `pnpm notices --fetch-upstream` found when it looked in the package's repository. Most packages that ship no text — nearly all of them crates whose published archive omits the `LICENSE` file at the root of their workspace — now have that file recovered from their repository, at the commit they were published from where one is recorded, and reproduced in the generated section: 115 in the npm and crates closures and 2 in the Open Slide runtime. The Synara sidecar section is carried over from a staging of an older pin, so it still lists five; four of those texts are already recovered in `third_party/upstream-licenses/` and leave the list when `pnpm prepare:synara` and `pnpm notices` next regenerate it. What remains has no license file in its repository at all: the SPDX identifier is known, but MIT, BSD and ISC require the *copyright notice* specifically, and nothing upstream states one. The packages that used to declare no license at all are resolved: `buffers@0.1.1` left the tree when ExcelJS's `unzipper` was moved to a release without it (a `pnpm.overrides` entry; ExcelJS's browser build, which is what Vite bundles, never contained it), `khroma@2.1.0` is no longer a dependency, and `@univerjs/telemetry@0.25.1` ships the Apache-2.0 license of the Univer repository, which the generator now records for it.
+- **Packages that declare a license but ship no text, and found none upstream.** The generated "Unresolved attribution" sections list these, each with what `pnpm notices --fetch-upstream` found when it looked in the package's repository. Most packages that ship no text — nearly all of them crates whose published archive omits the `LICENSE` file at the root of their workspace — now have that file recovered from their repository, at the commit they were published from where one is recorded, and reproduced in the generated section: 115 in the npm and crates closures and 2 in the Open Slide runtime. The Synara sidecar section is carried over from a staging of an older pin, so it still lists five; four of those texts are already recovered in `third_party/upstream-licenses/` and leave the list when `pnpm prepare:synara` and `pnpm notices` next regenerate it. What remains has no license file in its repository at all: the SPDX identifier is known, but MIT, BSD and ISC require the *copyright notice* specifically, and nothing upstream states one. The packages that used to declare no license at all are resolved: `buffers@0.1.1` left the tree when ExcelJS's `unzipper` was moved to a release without it (a `pnpm.overrides` entry; ExcelJS's browser build, which is what Vite bundles, never contained it), `khroma@2.1.0` is no longer a dependency, and `@univerjs/telemetry` declares Apache-2.0 since its 1.x releases.
 - **`harper-core`'s dictionary data** (`src-tauri/Cargo.toml`). The crate itself is now attributed (Apache-2.0, though it ships no license text — see above). Its bundled dictionary and corpus data (`dictionary.dict`, `annotations.json`, the irregular-verb and proper-noun tables) may carry separate terms from the code; that has not been checked, and the generator only reads a crate's own license files.
 - **Phosphor Icons** (`src/animated-icons/bakai/*`). These components are hand-rebuilt from Phosphor glyphs (each file's header names the source glyph and weight, e.g. `Faders`, FILL weight). Phosphor Icons is MIT; the required copyright notice is not reproduced anywhere in this repository. Not a dependency, so not covered by the generator.
 - **The `@pierre/trees` patch** (`patches/@pierre__trees@1.0.0-beta.6.patch`). The package's own terms are now attributed (Apache-2.0). The patch is a modification, and Apache-2.0 §4(b) requires modified files to carry prominent notices of the change; whether the patch satisfies that has not been checked.
@@ -660,7 +660,7 @@ tag identifies the release or the release commit had no license file; the
 - `@radix-ui/rect@1.1.0` — [`LICENSE`](https://github.com/radix-ui/primitives/blob/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE) at `704069ee4c40`
 - `@tailwindcss/oxide-wasm32-wasi@4.3.5` — [`LICENSE`](https://github.com/tailwindlabs/tailwindcss/blob/9b2c925c19aae46ff4f9cf54a2fa6d2dbac7fa19/LICENSE) at `9b2c925c19aa`
 - `@tybys/wasm-util@0.10.3` — [`LICENSE`](https://github.com/toyobayashi/wasm-util/blob/4fbf264c233dbe0084bb239a193cb3fa31947205/LICENSE) — *default branch*
-- `@univerjs/protocol@0.25.1` — [`LICENSE`](https://github.com/dream-num/univer/blob/c9c8607471013f110b7a401d79bfb248e59faa1c/LICENSE) at `c9c860747101`
+- `@univerjs/protocol@1.7.0` — [`LICENSE`](https://github.com/dream-num/univer/blob/7cddf573056ba1154d8e034196f8056554db6ca9/LICENSE) at `7cddf573056b`
 - `franc-min@6.2.0` — [`license`](https://github.com/wooorm/franc/blob/3f9f0b51a96c5df32a407dad865a3011ac0fa2d1/license) at `3f9f0b51a96c`
 - `isarray@1.0.0` — [`LICENSE`](https://github.com/juliangruber/isarray/blob/8c8dd70d48ad5d0897733ca6726302a54ca9e177/LICENSE) — *default branch*
 - `lru_map@0.4.1` — [`LICENSE.txt`](https://github.com/rsms/js-lru/blob/5373f60c42259bca06a99d2bb10d872ebe4ae72b/LICENSE.txt) — *default branch*
@@ -668,25 +668,18 @@ tag identifies the release or the release commit had no license file; the
 - `remark-math@6.0.0` — [`license`](https://github.com/remarkjs/remark-math/blob/d5d0660b150810a535bbb07eac6cc96a4510aa24/license) at `d5d0660b1508`
 - `saxes@5.0.1` — [`LICENSE`](https://github.com/lddubeau/saxes/blob/6ef6a275b20f19cb67808daf0d8f64e06aaf5b0e/LICENSE) at `6ef6a275b20f`
 
-## License fields recorded by hand — npm and crates (1)
-
-These packages ship a license file but declare no `license` field. The
-license named here is the one their upstream states:
-
-- `@univerjs/telemetry@0.25.1` — `Apache-2.0`: its package.json has no `license` field upstream either (dream-num/univer, `packages/telemetry` at tag v0.25.1), but it ships the Apache-2.0 LICENSE of that repository, which GitHub reports as Apache-2.0 and under which every other @univerjs package is declared.
-
 ## npm packages (web assets)
 
 The production dependency closure of the root `package.json` — the superset of what Vite can bundle into the shipped web assets. Dev dependencies (Vite, ESLint, Vitest, Tauri CLI) are excluded: they build the app, they are not distributed in it.
 
-**796 packages.**
+**807 packages.**
 
 | Declared license | Packages |
 | --- | --- |
-| `MIT` | 647 |
-| `ISC` | 60 |
-| `Apache-2.0` | 41 |
-| `BSD-3-Clause` | 23 |
+| `MIT` | 662 |
+| `ISC` | 59 |
+| `Apache-2.0` | 39 |
+| `BSD-3-Clause` | 22 |
 | `apache-2.0` | 5 |
 | `MIT OR Apache-2.0` | 4 |
 | `OFL-1.1` | 4 |
@@ -764,17 +757,17 @@ parent package listed beside it.
 
 </details>
 
-### License texts (83 distinct texts across 796 packages)
+### License texts (82 distinct texts across 807 packages)
 
-#### 1. MIT (+1 other declarations) — 315 package(s), from `license`
+#### 1. MIT (+2 other declarations) — 337 package(s), from `license`
 
 <details><summary>Packages sharing this text</summary>
 
-`@antfu/install-pkg@2.1.0`, `@babel/runtime@7.29.7`, `@base-ui/react@1.10.0`, `@base-ui/utils@0.6.0`, `@braintree/sanitize-url@6.0.2`, `@braintree/sanitize-url@7.1.2`, `@codemirror/autocomplete@6.20.4`, `@codemirror/commands@6.11.2`, `@codemirror/lang-angular@0.1.4`, `@codemirror/lang-cpp@6.0.3`, `@codemirror/lang-css@6.3.1`, `@codemirror/lang-go@6.0.1`, `@codemirror/lang-html@6.4.12`, `@codemirror/lang-java@6.0.2`, `@codemirror/lang-javascript@6.2.5`, `@codemirror/lang-jinja@6.0.1`, `@codemirror/lang-json@6.0.2`, `@codemirror/lang-less@6.0.2`, `@codemirror/lang-liquid@6.3.2`, `@codemirror/lang-markdown@6.5.3`, `@codemirror/lang-php@6.0.2`, `@codemirror/lang-python@6.2.1`, `@codemirror/lang-rust@6.0.2`, `@codemirror/lang-sass@6.0.2`, `@codemirror/lang-sql@6.10.0`, `@codemirror/lang-vue@0.1.3`, `@codemirror/lang-wast@6.0.2`, `@codemirror/lang-xml@6.1.0`, `@codemirror/lang-yaml@6.1.3`, `@codemirror/language-data@6.5.2`, `@codemirror/language@6.13.1`, `@codemirror/legacy-modes@6.5.5`, `@codemirror/lint@6.9.8`, `@codemirror/lsp-client@6.3.2`, `@codemirror/search@6.7.3`, `@codemirror/state@6.7.6`, `@codemirror/streamparser@6.0.0`, `@codemirror/view@6.43.8`, `@emnapi/core@1.11.3`, `@emnapi/runtime@1.11.3`, `@emnapi/wasi-threads@1.2.3`, `@excalidraw/excalidraw@0.18.1`, `@excalidraw/laser-pointer@1.3.1`, `@excalidraw/mermaid-to-excalidraw@2.2.2`, `@excalidraw/random-username@1.1.0`, `@flatten-js/interval-tree@1.1.3`, `@iconify/types@2.0.0`, `@iconify/utils@3.1.7`, `@jest/schemas@29.6.3`, `@jest/types@29.6.3`, `@js-sdsl/ordered-map@4.4.2`, `@lezer/common@1.5.2`, `@lezer/cpp@1.1.6`, `@lezer/css@1.3.5`, `@lezer/generator@1.8.0`, `@lezer/go@1.0.1`, `@lezer/highlight@1.2.5`, `@lezer/html@1.3.13`, `@lezer/java@1.1.3`, `@lezer/javascript@1.5.4`, `@lezer/json@1.0.3`, `@lezer/lr@1.4.10`, `@lezer/markdown@1.7.2`, `@lezer/php@1.0.5`, `@lezer/python@1.1.19`, `@lezer/rust@1.0.2`, `@lezer/sass@1.1.0`, `@lezer/xml@1.0.6`, `@lezer/yaml@1.0.4`, `@marijn/find-cluster-break@1.0.3`, `@oxc-project/types@0.164.0`, `@pdfslick/core@4.0.4`, `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.0.0`, `@radix-ui/primitive@1.1.1`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-accessible-icon@1.1.13`, `@radix-ui/react-accordion@1.2.18`, `@radix-ui/react-alert-dialog@1.1.21`, `@radix-ui/react-arrow@1.1.13`, `@radix-ui/react-arrow@1.1.2`, `@radix-ui/react-aspect-ratio@1.1.13`, `@radix-ui/react-avatar@1.2.4`, `@radix-ui/react-checkbox@1.3.9`, `@radix-ui/react-collapsible@1.1.18`, `@radix-ui/react-collection@1.0.1`, `@radix-ui/react-collection@1.1.13`, `@radix-ui/react-compose-refs@1.0.0`, `@radix-ui/react-compose-refs@1.1.1`, `@radix-ui/react-compose-refs@1.1.4`, `@radix-ui/react-context-menu@2.3.5`, `@radix-ui/react-context@1.0.0`, `@radix-ui/react-context@1.1.1`, `@radix-ui/react-context@1.2.1`, `@radix-ui/react-dialog@1.1.21`, `@radix-ui/react-direction@1.0.0`, `@radix-ui/react-direction@1.1.3`, `@radix-ui/react-dismissable-layer@1.1.17`, `@radix-ui/react-dismissable-layer@1.1.5`, `@radix-ui/react-dropdown-menu@2.1.22`, `@radix-ui/react-focus-guards@1.1.1`, `@radix-ui/react-focus-guards@1.1.5`, `@radix-ui/react-focus-scope@1.1.14`, `@radix-ui/react-focus-scope@1.1.2`, `@radix-ui/react-form@0.1.14`, `@radix-ui/react-hover-card@1.1.21`, `@radix-ui/react-id@1.0.0`, `@radix-ui/react-id@1.1.0`, `@radix-ui/react-id@1.1.3`, `@radix-ui/react-label@2.1.13`, `@radix-ui/react-menu@2.1.22`, `@radix-ui/react-menubar@1.1.22`, `@radix-ui/react-navigation-menu@1.2.20`, `@radix-ui/react-one-time-password-field@0.1.14`, `@radix-ui/react-password-toggle-field@0.1.9`, `@radix-ui/react-popover@1.1.21`, `@radix-ui/react-popover@1.1.6`, `@radix-ui/react-popper@1.2.2`, `@radix-ui/react-popper@1.3.5`, `@radix-ui/react-portal@1.1.15`, `@radix-ui/react-portal@1.1.4`, `@radix-ui/react-presence@1.0.0`, `@radix-ui/react-presence@1.1.2`, `@radix-ui/react-presence@1.1.9`, `@radix-ui/react-primitive@1.0.1`, `@radix-ui/react-primitive@2.0.2`, `@radix-ui/react-primitive@2.1.8`, `@radix-ui/react-progress@1.1.14`, `@radix-ui/react-radio-group@1.4.5`, `@radix-ui/react-roving-focus@1.0.2`, `@radix-ui/react-roving-focus@1.1.17`, `@radix-ui/react-scroll-area@1.2.16`, `@radix-ui/react-select@2.3.5`, `@radix-ui/react-separator@1.1.13`, `@radix-ui/react-slider@1.4.5`, `@radix-ui/react-slot@1.0.1`, `@radix-ui/react-slot@1.1.2`, `@radix-ui/react-slot@1.3.1`, `@radix-ui/react-switch@1.3.5`, `@radix-ui/react-tabs@1.0.2`, `@radix-ui/react-tabs@1.1.19`, `@radix-ui/react-toast@1.2.21`, `@radix-ui/react-toggle-group@1.1.17`, `@radix-ui/react-toggle@1.1.16`, `@radix-ui/react-toolbar@1.1.17`, `@radix-ui/react-tooltip@1.2.14`, `@radix-ui/react-use-callback-ref@1.0.0`, `@radix-ui/react-use-callback-ref@1.1.0`, `@radix-ui/react-use-callback-ref@1.1.3`, `@radix-ui/react-use-controllable-state@1.0.0`, `@radix-ui/react-use-controllable-state@1.1.0`, `@radix-ui/react-use-controllable-state@1.2.5`, `@radix-ui/react-use-effect-event@0.0.4`, `@radix-ui/react-use-escape-keydown@1.1.0`, `@radix-ui/react-use-escape-keydown@1.1.4`, `@radix-ui/react-use-is-hydrated@0.1.2`, `@radix-ui/react-use-layout-effect@1.0.0`, `@radix-ui/react-use-layout-effect@1.1.0`, `@radix-ui/react-use-layout-effect@1.1.3`, `@radix-ui/react-use-previous@1.1.3`, `@radix-ui/react-use-rect@1.1.0`, `@radix-ui/react-use-rect@1.1.3`, `@radix-ui/react-use-size@1.1.0`, `@radix-ui/react-use-size@1.1.3`, `@radix-ui/react-visually-hidden@1.2.9`, `@radix-ui/rect@1.1.0`, `@radix-ui/rect@1.1.3`, `@replit/codemirror-emacs@6.1.0`, `@replit/codemirror-vim-core@0.1.0`, `@replit/codemirror-vim@6.4.0`, `@rolldown/pluginutils@1.0.1`, `@shikijs/core@4.7.0`, `@shikijs/engine-javascript@4.7.0`, `@shikijs/engine-oniguruma@4.7.0`, `@shikijs/langs@4.7.0`, `@shikijs/primitive@4.7.0`, `@shikijs/themes@4.7.0`, `@shikijs/transformers@4.7.0`, `@shikijs/types@4.7.0`, `@tailwindcss/node@4.3.5`, `@tailwindcss/oxide-wasm32-wasi@4.3.5`, `@tailwindcss/oxide@4.3.5`, `@tailwindcss/vite@4.3.5`, `@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@tiptap/core@3.35.3`, `@tiptap/extension-blockquote@3.35.3`, `@tiptap/extension-bold@3.35.3`, `@tiptap/extension-bubble-menu@3.35.3`, `@tiptap/extension-bullet-list@3.35.3`, `@tiptap/extension-code-block@3.35.3`, `@tiptap/extension-code@3.35.3`, `@tiptap/extension-document@3.35.3`, `@tiptap/extension-dropcursor@3.35.3`, `@tiptap/extension-floating-menu@3.35.3`, `@tiptap/extension-gapcursor@3.35.3`, `@tiptap/extension-hard-break@3.35.3`, `@tiptap/extension-heading@3.35.3`, `@tiptap/extension-highlight@3.35.3`, `@tiptap/extension-horizontal-rule@3.35.3`, `@tiptap/extension-image@3.35.3`, `@tiptap/extension-italic@3.35.3`, `@tiptap/extension-link@3.35.3`, `@tiptap/extension-list-item@3.35.3`, `@tiptap/extension-list-keymap@3.35.3`, `@tiptap/extension-list@3.35.3`, `@tiptap/extension-ordered-list@3.35.3`, `@tiptap/extension-paragraph@3.35.3`, `@tiptap/extension-strike@3.35.3`, `@tiptap/extension-table@3.35.3`, `@tiptap/extension-text@3.35.3`, `@tiptap/extension-underline@3.35.3`, `@tiptap/extensions@3.35.3`, `@tiptap/pm@3.35.3`, `@tiptap/react@3.35.3`, `@tiptap/starter-kit@3.35.3`, `@tiptap/suggestion@3.35.3`, `@tybys/wasm-util@0.10.3`, `@univerjs/icons@1.4.0`, `@upsetjs/venn.js@2.0.0`, `ansi-regex@5.0.1`, `ansi-styles@4.3.0`, `ansi-styles@5.2.0`, `aria-hidden@1.2.6`, `binary-extensions@2.3.0`, `brace-expansion@1.1.21`, `brace-expansion@2.1.7`, `camelcase@6.3.0`, `canvas-roundrect-polyfill@0.0.1`, `chalk@4.1.2`, `cjk-regex@3.4.0`, `clsx@1.1.1`, `clsx@2.1.1`, `cose-base@1.0.3`, `cose-base@2.2.0`, `cuelume@0.2.10`, `dayjs@1.11.21`, `detect-node-es@1.1.0`, `es-toolkit@1.53.2`, `escalade@3.2.0`, `escape-string-regexp@5.0.0`, `fast-equals@5.4.1`, `frimousse@0.3.0`, `get-east-asian-width@1.7.0`, `get-nonce@1.0.1`, `hachure-fill@0.5.2`, `has-flag@4.0.0`, `immutable@4.3.9`, `is-binary-path@2.1.0`, `is-fullwidth-code-point@3.0.0`, `is-plain-obj@4.1.0`, `isarray@1.0.0`, `jest-get-type@29.6.3`, `jest-validate@29.7.0`, `jiti@2.7.0`, `jotai@2.11.0`, `layout-base@1.0.2`, `layout-base@2.0.1`, `leven@3.1.0`, `lilconfig@3.1.3`, `oniguruma-parser@0.12.2`, `oniguruma-to-es@4.3.6`, `open-color@1.9.1`, `package-manager-detector@1.9.0`, `path-data-parser@0.1.0`, `path-key@3.1.1`, `perfect-freehand@1.2.0`, `points-on-curve@0.2.0`, `points-on-curve@1.0.1`, `points-on-path@0.2.1`, `pretty-format@29.7.0`, `prop-types@15.8.1`, `radix-ui@1.6.5`, `rbush@4.0.1`, `react-dom@19.2.7`, `react-is@16.13.1`, `react-is@18.3.1`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-style-singleton@2.2.3`, `react@19.2.7`, `readdirp@3.6.0`, `regex-recursion@6.0.2`, `regex-utilities@2.3.0`, `regex@6.1.0`, `regexp-util@2.0.3`, `roughjs@4.6.4`, `roughjs@4.6.6`, `safer-buffer@2.1.2`, `scheduler@0.27.0`, `shebang-command@2.0.0`, `shebang-regex@3.0.0`, `shiki@4.7.0`, `sonner@2.0.8`, `string-width@4.2.3`, `strip-ansi@6.0.1`, `stylis@4.4.0`, `supports-color@7.2.0`, `tailwind-merge@2.6.0`, `tailwind-merge@3.7.3`, `tailwindcss@4.3.5`, `textglide@0.2.0`, `tinyexec@1.3.1`, `tinyglobby@0.2.17`, `ts-dedent@2.3.0`, `tunnel-rat@0.1.2`, `undici-types@8.3.0`, `unicode-regex@4.2.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.6.0`, `use-sync-external-store@1.7.0`, `wrap-ansi@7.0.0`, `yargs@17.7.3`, `zustand@4.5.7`, `zustand@5.1.1`
+`@antfu/install-pkg@2.1.0`, `@babel/runtime@7.29.7`, `@base-ui/react@1.10.0`, `@base-ui/utils@0.6.0`, `@braintree/sanitize-url@6.0.2`, `@braintree/sanitize-url@7.1.2`, `@codemirror/autocomplete@6.20.4`, `@codemirror/commands@6.11.2`, `@codemirror/lang-angular@0.1.4`, `@codemirror/lang-cpp@6.0.3`, `@codemirror/lang-css@6.3.1`, `@codemirror/lang-go@6.0.1`, `@codemirror/lang-html@6.4.12`, `@codemirror/lang-java@6.0.2`, `@codemirror/lang-javascript@6.2.5`, `@codemirror/lang-jinja@6.0.1`, `@codemirror/lang-json@6.0.2`, `@codemirror/lang-less@6.0.2`, `@codemirror/lang-liquid@6.3.2`, `@codemirror/lang-markdown@6.5.3`, `@codemirror/lang-php@6.0.2`, `@codemirror/lang-python@6.2.1`, `@codemirror/lang-rust@6.0.2`, `@codemirror/lang-sass@6.0.2`, `@codemirror/lang-sql@6.10.0`, `@codemirror/lang-vue@0.1.3`, `@codemirror/lang-wast@6.0.2`, `@codemirror/lang-xml@6.1.0`, `@codemirror/lang-yaml@6.1.3`, `@codemirror/language-data@6.5.2`, `@codemirror/language@6.13.1`, `@codemirror/legacy-modes@6.5.5`, `@codemirror/lint@6.9.8`, `@codemirror/lsp-client@6.3.2`, `@codemirror/search@6.7.3`, `@codemirror/state@6.7.6`, `@codemirror/streamparser@6.0.0`, `@codemirror/view@6.43.8`, `@emnapi/core@1.11.3`, `@emnapi/runtime@1.11.3`, `@emnapi/wasi-threads@1.2.3`, `@excalidraw/excalidraw@0.18.1`, `@excalidraw/laser-pointer@1.3.1`, `@excalidraw/mermaid-to-excalidraw@2.2.2`, `@excalidraw/random-username@1.1.0`, `@iconify/types@2.0.0`, `@iconify/utils@3.1.7`, `@jest/schemas@29.6.3`, `@jest/types@29.6.3`, `@js-sdsl/ordered-map@4.4.2`, `@lezer/common@1.5.2`, `@lezer/cpp@1.1.6`, `@lezer/css@1.3.5`, `@lezer/generator@1.8.0`, `@lezer/go@1.0.1`, `@lezer/highlight@1.2.5`, `@lezer/html@1.3.13`, `@lezer/java@1.1.3`, `@lezer/javascript@1.5.4`, `@lezer/json@1.0.3`, `@lezer/lr@1.4.10`, `@lezer/markdown@1.7.2`, `@lezer/php@1.0.5`, `@lezer/python@1.1.19`, `@lezer/rust@1.0.2`, `@lezer/sass@1.1.0`, `@lezer/xml@1.0.6`, `@lezer/yaml@1.0.4`, `@marijn/find-cluster-break@1.0.3`, `@oxc-project/types@0.164.0`, `@pdfslick/core@4.0.4`, `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.0.0`, `@radix-ui/primitive@1.1.1`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-accessible-icon@1.1.13`, `@radix-ui/react-accordion@1.2.18`, `@radix-ui/react-alert-dialog@1.1.21`, `@radix-ui/react-arrow@1.1.13`, `@radix-ui/react-arrow@1.1.2`, `@radix-ui/react-arrow@1.1.23`, `@radix-ui/react-aspect-ratio@1.1.13`, `@radix-ui/react-avatar@1.2.4`, `@radix-ui/react-checkbox@1.3.9`, `@radix-ui/react-collapsible@1.1.18`, `@radix-ui/react-collection@1.0.1`, `@radix-ui/react-collection@1.1.13`, `@radix-ui/react-collection@1.2.6`, `@radix-ui/react-compose-refs@1.0.0`, `@radix-ui/react-compose-refs@1.1.1`, `@radix-ui/react-compose-refs@1.1.4`, `@radix-ui/react-compose-refs@1.1.7`, `@radix-ui/react-context-menu@2.3.5`, `@radix-ui/react-context@1.0.0`, `@radix-ui/react-context@1.1.1`, `@radix-ui/react-context@1.2.1`, `@radix-ui/react-context@1.3.2`, `@radix-ui/react-dialog@1.1.21`, `@radix-ui/react-dialog@1.3.8`, `@radix-ui/react-direction@1.0.0`, `@radix-ui/react-direction@1.1.3`, `@radix-ui/react-direction@1.2.2`, `@radix-ui/react-dismissable-layer@1.1.17`, `@radix-ui/react-dismissable-layer@1.1.5`, `@radix-ui/react-dismissable-layer@1.3.1`, `@radix-ui/react-dropdown-menu@2.1.22`, `@radix-ui/react-dropdown-menu@2.3.3`, `@radix-ui/react-focus-guards@1.1.1`, `@radix-ui/react-focus-guards@1.1.5`, `@radix-ui/react-focus-guards@1.2.4`, `@radix-ui/react-focus-scope@1.1.14`, `@radix-ui/react-focus-scope@1.1.2`, `@radix-ui/react-focus-scope@1.4.1`, `@radix-ui/react-form@0.1.14`, `@radix-ui/react-hover-card@1.1.21`, `@radix-ui/react-hover-card@1.3.3`, `@radix-ui/react-id@1.0.0`, `@radix-ui/react-id@1.1.0`, `@radix-ui/react-id@1.1.3`, `@radix-ui/react-id@1.1.9`, `@radix-ui/react-label@2.1.13`, `@radix-ui/react-menu@2.1.22`, `@radix-ui/react-menu@2.3.3`, `@radix-ui/react-menubar@1.1.22`, `@radix-ui/react-navigation-menu@1.2.20`, `@radix-ui/react-one-time-password-field@0.1.14`, `@radix-ui/react-password-toggle-field@0.1.9`, `@radix-ui/react-popover@1.1.21`, `@radix-ui/react-popover@1.1.6`, `@radix-ui/react-popover@1.5.1`, `@radix-ui/react-popper@1.2.2`, `@radix-ui/react-popper@1.3.5`, `@radix-ui/react-popper@1.5.3`, `@radix-ui/react-portal@1.1.15`, `@radix-ui/react-portal@1.1.4`, `@radix-ui/react-portal@1.3.3`, `@radix-ui/react-presence@1.0.0`, `@radix-ui/react-presence@1.1.17`, `@radix-ui/react-presence@1.1.2`, `@radix-ui/react-presence@1.1.9`, `@radix-ui/react-primitive@1.0.1`, `@radix-ui/react-primitive@2.0.2`, `@radix-ui/react-primitive@2.1.8`, `@radix-ui/react-primitive@2.2.6`, `@radix-ui/react-progress@1.1.14`, `@radix-ui/react-radio-group@1.4.5`, `@radix-ui/react-roving-focus@1.0.2`, `@radix-ui/react-roving-focus@1.1.17`, `@radix-ui/react-roving-focus@1.3.1`, `@radix-ui/react-scroll-area@1.2.16`, `@radix-ui/react-select@2.3.5`, `@radix-ui/react-separator@1.1.13`, `@radix-ui/react-separator@1.2.6`, `@radix-ui/react-slider@1.4.5`, `@radix-ui/react-slot@1.0.1`, `@radix-ui/react-slot@1.1.2`, `@radix-ui/react-slot@1.3.1`, `@radix-ui/react-slot@1.5.6`, `@radix-ui/react-switch@1.3.5`, `@radix-ui/react-tabs@1.0.2`, `@radix-ui/react-tabs@1.1.19`, `@radix-ui/react-toast@1.2.21`, `@radix-ui/react-toggle-group@1.1.17`, `@radix-ui/react-toggle@1.1.16`, `@radix-ui/react-toolbar@1.1.17`, `@radix-ui/react-tooltip@1.2.14`, `@radix-ui/react-use-callback-ref@1.0.0`, `@radix-ui/react-use-callback-ref@1.1.0`, `@radix-ui/react-use-callback-ref@1.1.3`, `@radix-ui/react-use-callback-ref@1.1.9`, `@radix-ui/react-use-controllable-state@1.0.0`, `@radix-ui/react-use-controllable-state@1.1.0`, `@radix-ui/react-use-controllable-state@1.2.5`, `@radix-ui/react-use-controllable-state@1.3.6`, `@radix-ui/react-use-effect-event@0.0.4`, `@radix-ui/react-use-effect-event@0.0.9`, `@radix-ui/react-use-escape-keydown@1.1.0`, `@radix-ui/react-use-escape-keydown@1.1.4`, `@radix-ui/react-use-is-hydrated@0.1.2`, `@radix-ui/react-use-is-hydrated@0.1.5`, `@radix-ui/react-use-layout-effect@1.0.0`, `@radix-ui/react-use-layout-effect@1.1.0`, `@radix-ui/react-use-layout-effect@1.1.3`, `@radix-ui/react-use-layout-effect@1.1.8`, `@radix-ui/react-use-previous@1.1.3`, `@radix-ui/react-use-rect@1.1.0`, `@radix-ui/react-use-rect@1.1.3`, `@radix-ui/react-use-size@1.1.0`, `@radix-ui/react-use-size@1.1.10`, `@radix-ui/react-use-size@1.1.3`, `@radix-ui/react-visually-hidden@1.2.19`, `@radix-ui/react-visually-hidden@1.2.9`, `@radix-ui/rect@1.1.0`, `@radix-ui/rect@1.1.3`, `@radix-ui/utils@0.0.8`, `@replit/codemirror-emacs@6.1.0`, `@replit/codemirror-vim-core@0.1.0`, `@replit/codemirror-vim@6.4.0`, `@rolldown/pluginutils@1.0.1`, `@shikijs/core@4.7.0`, `@shikijs/engine-javascript@4.7.0`, `@shikijs/engine-oniguruma@4.7.0`, `@shikijs/langs@4.7.0`, `@shikijs/primitive@4.7.0`, `@shikijs/themes@4.7.0`, `@shikijs/transformers@4.7.0`, `@shikijs/types@4.7.0`, `@tailwindcss/node@4.3.5`, `@tailwindcss/oxide-wasm32-wasi@4.3.5`, `@tailwindcss/oxide@4.3.5`, `@tailwindcss/vite@4.3.5`, `@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@tiptap/core@3.35.3`, `@tiptap/extension-blockquote@3.35.3`, `@tiptap/extension-bold@3.35.3`, `@tiptap/extension-bubble-menu@3.35.3`, `@tiptap/extension-bullet-list@3.35.3`, `@tiptap/extension-code-block@3.35.3`, `@tiptap/extension-code@3.35.3`, `@tiptap/extension-document@3.35.3`, `@tiptap/extension-dropcursor@3.35.3`, `@tiptap/extension-floating-menu@3.35.3`, `@tiptap/extension-gapcursor@3.35.3`, `@tiptap/extension-hard-break@3.35.3`, `@tiptap/extension-heading@3.35.3`, `@tiptap/extension-highlight@3.35.3`, `@tiptap/extension-horizontal-rule@3.35.3`, `@tiptap/extension-image@3.35.3`, `@tiptap/extension-italic@3.35.3`, `@tiptap/extension-link@3.35.3`, `@tiptap/extension-list-item@3.35.3`, `@tiptap/extension-list-keymap@3.35.3`, `@tiptap/extension-list@3.35.3`, `@tiptap/extension-ordered-list@3.35.3`, `@tiptap/extension-paragraph@3.35.3`, `@tiptap/extension-strike@3.35.3`, `@tiptap/extension-table@3.35.3`, `@tiptap/extension-text@3.35.3`, `@tiptap/extension-underline@3.35.3`, `@tiptap/extensions@3.35.3`, `@tiptap/pm@3.35.3`, `@tiptap/react@3.35.3`, `@tiptap/starter-kit@3.35.3`, `@tiptap/suggestion@3.35.3`, `@tybys/wasm-util@0.10.3`, `@univerjs/design@1.7.0` (`Apache-2.0`), `@univerjs/icons-svg@1.53.0`, `@univerjs/icons@1.53.0`, `@upsetjs/venn.js@2.0.0`, `ansi-regex@5.0.1`, `ansi-styles@4.3.0`, `ansi-styles@5.2.0`, `aria-hidden@1.2.6`, `binary-extensions@2.3.0`, `brace-expansion@1.1.21`, `brace-expansion@2.1.7`, `camelcase@6.3.0`, `canvas-roundrect-polyfill@0.0.1`, `chalk@4.1.2`, `clsx@1.1.1`, `clsx@2.1.1`, `cose-base@1.0.3`, `cose-base@2.2.0`, `cuelume@0.2.10`, `dayjs@1.11.21`, `detect-node-es@1.1.0`, `es-toolkit@1.53.2`, `escalade@3.2.0`, `escape-string-regexp@5.0.0`, `fast-equals@5.4.1`, `frimousse@0.3.0`, `get-east-asian-width@1.7.0`, `get-nonce@1.0.1`, `hachure-fill@0.5.2`, `has-flag@4.0.0`, `immutable@4.3.9`, `is-binary-path@2.1.0`, `is-fullwidth-code-point@3.0.0`, `is-plain-obj@4.1.0`, `isarray@1.0.0`, `jest-get-type@29.6.3`, `jest-validate@29.7.0`, `jiti@2.7.0`, `jotai@2.11.0`, `layout-base@1.0.2`, `layout-base@2.0.1`, `leven@3.1.0`, `lilconfig@3.1.3`, `oniguruma-parser@0.12.2`, `oniguruma-to-es@4.3.6`, `open-color@1.9.1`, `package-manager-detector@1.9.0`, `path-data-parser@0.1.0`, `path-key@3.1.1`, `perfect-freehand@1.2.0`, `points-on-curve@0.2.0`, `points-on-curve@1.0.1`, `points-on-path@0.2.1`, `pretty-format@29.7.0`, `radix-ui@1.6.5`, `react-dom@19.2.7`, `react-is@18.3.1`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-style-singleton@2.2.3`, `react@19.2.7`, `readdirp@3.6.0`, `regex-recursion@6.0.2`, `regex-utilities@2.3.0`, `regex@6.1.0`, `roughjs@4.6.4`, `roughjs@4.6.6`, `safer-buffer@2.1.2`, `scheduler@0.27.0`, `shebang-command@2.0.0`, `shebang-regex@3.0.0`, `shiki@4.7.0`, `string-width@4.2.3`, `strip-ansi@6.0.1`, `stylis@4.4.0`, `supports-color@7.2.0`, `tailwind-merge@3.7.3`, `tailwindcss@4.3.5`, `textglide@0.2.0`, `tinyexec@1.3.1`, `tinyglobby@0.2.17`, `ts-dedent@2.3.0`, `tunnel-rat@0.1.2`, `undici-types@8.3.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.6.0`, `use-sync-external-store@1.7.0`, `wrap-ansi@7.0.0`, `yargs@17.7.3`, `zustand@4.5.7`, `zustand@5.1.1`
 
 </details>
 
-Copyright notices (88):
+Copyright notices (85):
 
 ```text
 Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -790,16 +783,15 @@ Copyright (C) 2025 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 Copyright (c) 2012-2019 Thorsten Lorenz, Paul Miller (https://paulmillr.com)
 Copyright (c) 2013 Ben Frederickson
 Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
-Copyright (c) 2013-present, Facebook, Inc.
 Copyright (c) 2014-present Sebastian McKenzie and other contributors
 Copyright (c) 2014-present, Lee Byron and other contributors.
+Copyright (c) 2016 Superhuman
 Copyright (c) 2016 heeyeun
 Copyright (c) 2016-present Sultan Tarimo
 Copyright (c) 2017 - Present Tauri Apps Contributors
 Copyright (c) 2017 Anton Korzunov
 Copyright (c) 2017 Braintree
 Copyright (c) 2017 Ilya Kantor
-Copyright (c) 2017 alexbol99
 Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
 Copyright (c) 2018 Tamino Martinius
 Copyright (c) 2018-present, iamkun
@@ -827,12 +819,12 @@ Copyright (c) 2021 dwelle
 Copyright (c) 2021-PRESENT Vjacheslav Trushkin
 Copyright (c) 2021-present Toyobayashi
 Copyright (c) 2022 Anton Kastritskiy
+Copyright (c) 2022 Paco Coursey
 Copyright (c) 2022 Poimandres
 Copyright (c) 2022 WorkOS
 Copyright (c) 2022-present Toyobayashi
 Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
 Copyright (c) 2023 Boshen
-Copyright (c) 2023 Emil Kowalski
 Copyright (c) 2023 Excalidraw
 Copyright (c) 2023 Preet Shihn
 Copyright (c) 2023-present, DreamNum Co., Ltd.
@@ -841,7 +833,6 @@ Copyright (c) 2024 Madeline Gurriarán
 Copyright (c) 2024 Steven Levithan
 Copyright (c) 2024 Tinylibs
 Copyright (c) 2024 Viva Republica, Inc.
-Copyright (c) 2024 Volodymyr Agafonkin
 Copyright (c) 2024-2026 Steven Levithan
 Copyright (c) 2024-present VoidZero Inc. & Contributors
 Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>
@@ -854,7 +845,6 @@ Copyright (c) 2026 Daniel Belyi
 Copyright (c) 2026 Ondřej Pulc
 Copyright (c) 2026-present, rolldown/plugins repository contributors
 Copyright (c) Facebook, Inc. and its affiliates.
-Copyright (c) Ika <ikatyang@gmail.com> (https://github.com/ikatyang)
 Copyright (c) Kevin Mårtensson <kevinmartensson@gmail.com> (github.com/kevva)
 Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
 Copyright (c) Matteo Collina and Undici contributors
@@ -941,15 +931,15 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 3. MIT (+1 other declarations) — 62 package(s), from `license`
+#### 3. MIT (+1 other declarations) — 58 package(s), from `license`
 
 <details><summary>Packages sharing this text</summary>
 
-`@excalidraw/markdown-to-text@0.1.2`, `@lingui/babel-plugin-lingui-macro@6.13.0`, `@lingui/conf@6.13.0`, `@lingui/core@6.13.0`, `@lingui/message-utils@6.13.0`, `@lingui/react@6.13.0`, `@mermaid-js/parser@0.6.3`, `@mermaid-js/parser@1.2.1`, `@shikijs/vscode-textmate@10.1.0`, `async-lock@1.4.1`, `base64-js@1.5.1`, `bluebird@3.7.2`, `braces@3.0.3`, `buffer@5.7.1`, `color-name@1.1.4`, `cross-env@7.0.3`, `cross-spawn@7.1.2`, `dequal@2.0.3`, `dom-helpers@5.2.1`, `end-of-stream@1.4.5`, `exceljs@4.4.0`, `extend@3.0.2`, `fill-range@7.1.1`, `framer-motion@15.1.0`, `fs-constants@1.0.0`, `glur@1.1.2`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `isomorphic.js@0.2.5`, `jotai-scope@0.7.2`, `js-tokens@4.0.0`, `katex@0.18.10`, `katex@0.19.6`, `khroma@2.1.0` (`(no license field)`), `lib0@0.2.117`, `loose-envify@1.4.0`, `mermaid@11.17.2`, `motion-dom@15.1.0`, `motion-utils@15.0.4`, `motion@15.1.0`, `ms@2.1.3`, `normalize-path@3.0.0`, `object-assign@4.1.1`, `path-is-absolute@1.0.1`, `picomatch@2.3.2`, `picomatch@4.0.7`, `png-chunk-text@1.0.0`, `png-chunks-encode@1.0.0`, `png-chunks-extract@1.0.0`, `preact-render-to-string@6.6.5`, `preact@11.0.0-beta.0`, `require-directory@2.1.1`, `reselect@5.4.0`, `safe-buffer@5.1.2`, `safe-buffer@5.2.1`, `tar-stream@2.2.0`, `tmp@0.2.7`, `to-regex-range@5.0.1`, `uuid@14.0.3`, `uuid@8.3.2`, `vscode-uri@3.0.8`
+`@excalidraw/markdown-to-text@0.1.2`, `@lingui/babel-plugin-lingui-macro@6.13.0`, `@lingui/conf@6.13.0`, `@lingui/core@6.13.0`, `@lingui/message-utils@6.13.0`, `@lingui/react@6.13.0`, `@mermaid-js/parser@0.6.3`, `@mermaid-js/parser@1.2.1`, `@shikijs/vscode-textmate@10.1.0`, `base64-js@1.5.1`, `bluebird@3.7.2`, `braces@3.0.3`, `buffer@5.7.1`, `color-name@1.1.4`, `cross-env@7.0.3`, `cross-spawn@7.1.2`, `dequal@2.0.3`, `end-of-stream@1.4.5`, `exceljs@4.4.0`, `extend@3.0.2`, `fill-range@7.1.1`, `framer-motion@15.1.0`, `fs-constants@1.0.0`, `glur@1.1.2`, `is-extglob@2.1.1`, `is-glob@4.0.3`, `is-number@7.0.0`, `isomorphic.js@0.2.5`, `jotai-scope@0.7.2`, `katex@0.18.10`, `katex@0.19.6`, `khroma@2.1.0` (`(no license field)`), `lib0@0.2.117`, `mermaid@11.17.2`, `motion-dom@15.1.0`, `motion-utils@15.0.4`, `motion@15.1.0`, `ms@2.1.3`, `normalize-path@3.0.0`, `object-assign@4.1.1`, `path-is-absolute@1.0.1`, `picomatch@2.3.2`, `picomatch@4.0.7`, `png-chunk-text@1.0.0`, `png-chunks-encode@1.0.0`, `png-chunks-extract@1.0.0`, `preact-render-to-string@6.6.5`, `preact@11.0.0-beta.0`, `require-directory@2.1.1`, `reselect@5.4.0`, `safe-buffer@5.1.2`, `safe-buffer@5.2.1`, `tar-stream@2.2.0`, `tmp@0.2.7`, `to-regex-range@5.0.1`, `uuid@14.0.3`, `uuid@8.3.2`, `vscode-uri@3.0.8`
 
 </details>
 
-Copyright notices (45):
+Copyright notices (41):
 
 ```text
 Copyright (c) 2010-2020 Robert Kieffer and other contributors
@@ -962,21 +952,17 @@ Copyright (c) 2014 Jameson Little
 Copyright (c) 2014 KARASZI István
 Copyright (c) 2014 Mathias Buus
 Copyright (c) 2014 Stefan Thomas
-Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell
 Copyright (c) 2014-2016, Jon Schlinkert
 Copyright (c) 2014-2017, Jon Schlinkert.
 Copyright (c) 2014-2018, Jon Schlinkert.
 Copyright (c) 2014-2019 Guyon Roche
 Copyright (c) 2014-present, Jon Schlinkert.
-Copyright (c) 2015 Andres Suarez <zertosh@gmail.com>
 Copyright (c) 2015 Dmitry Ivanov
 Copyright (c) 2015 Hugh Kennedy
 Copyright (c) 2015 Jason Miller
-Copyright (c) 2015 Jason Quense
 Copyright (c) 2015-2018 Reselect Contributors
 Copyright (c) 2015-present Jason Miller
 Copyright (c) 2015-present, Jon Schlinkert.
-Copyright (c) 2016 Rogier Schouten <github@workingcode.ninja>
 Copyright (c) 2017 Kent C. Dodds
 Copyright (c) 2017-2022 Tomáš Ehrlich, (c) 2022-2023 Crowdin.
 Copyright (c) 2017-present, Jon Schlinkert.
@@ -1023,15 +1009,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### 4. MIT — 58 package(s), from `LICENSE`
+#### 4. MIT — 57 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`@jridgewell/gen-mapping@0.3.13`, `@jridgewell/remapping@2.3.5`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.5.5`, `@jridgewell/sourcemap-codec@1.6.0`, `@jridgewell/trace-mapping@0.3.31`, `@messageformat/date-skeleton@1.1.0`, `@messageformat/parser@5.1.1`, `@panzoom/panzoom@4.6.2`, `@wendellhu/redi@1.1.1`, `@xterm/addon-fit@0.11.0`, `@xterm/addon-search@0.16.0`, `@xterm/addon-unicode11@0.9.0`, `@xterm/addon-web-links@0.12.0`, `@xterm/addon-webgl@0.19.0`, `@xterm/xterm@6.0.0`, `archiver-utils@2.1.0`, `archiver-utils@3.0.4`, `archiver@5.3.2`, `async@3.2.6`, `chevrotain-allstar@0.3.1`, `color-convert@2.0.1`, `compress-commons@4.1.2`, `core-util-is@1.0.3`, `crc32-stream@4.0.3`, `crelt@1.0.7`, `csstype@3.2.3`, `emoji-regex@8.0.0`, `es6-promise-pool@2.5.0`, `fdir@6.5.0`, `fuzzy@0.1.3`, `iconv-lite@0.6.3`, `immediate@3.0.6`, `langium@3.3.1`, `lazystream@1.0.1`, `linkifyjs@4.3.3`, `magic-string@1.5.2`, `node-int64@0.4.0`, `numfmt@3.2.6`, `orderedmap@2.1.1`, `prosemirror-changeset@2.4.4`, `prosemirror-commands@1.7.2`, `prosemirror-dropcursor@1.8.4`, `prosemirror-gapcursor@1.4.1`, `prosemirror-history@1.5.1`, `prosemirror-inputrules@1.5.1`, `prosemirror-keymap@1.2.3`, `prosemirror-model@1.25.12`, `prosemirror-schema-list@1.5.1`, `prosemirror-state@1.4.4`, `prosemirror-tables@1.8.5`, `prosemirror-transform@1.12.2`, `prosemirror-view@1.42.6`, `rope-sequence@1.3.4`, `setimmediate@1.0.5`, `style-mod@4.1.3`, `w3c-keyname@2.2.8`, `zip-stream@4.1.1`
+`@jridgewell/gen-mapping@0.3.13`, `@jridgewell/remapping@2.3.5`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.5.5`, `@jridgewell/sourcemap-codec@1.6.0`, `@jridgewell/trace-mapping@0.3.31`, `@messageformat/date-skeleton@1.1.0`, `@messageformat/parser@5.1.1`, `@panzoom/panzoom@4.6.2`, `@wendellhu/redi@1.1.3`, `@xterm/addon-fit@0.11.0`, `@xterm/addon-search@0.16.0`, `@xterm/addon-unicode11@0.9.0`, `@xterm/addon-web-links@0.12.0`, `@xterm/addon-webgl@0.19.0`, `@xterm/xterm@6.0.0`, `archiver-utils@2.1.0`, `archiver-utils@3.0.4`, `archiver@5.3.2`, `async@3.2.6`, `chevrotain-allstar@0.3.1`, `color-convert@2.0.1`, `compress-commons@4.1.2`, `core-util-is@1.0.3`, `crc32-stream@4.0.3`, `crelt@1.0.7`, `csstype@3.2.3`, `emoji-regex@8.0.0`, `es6-promise-pool@2.5.0`, `fdir@6.5.0`, `fuzzy@0.1.3`, `iconv-lite@0.6.3`, `immediate@3.0.6`, `langium@3.3.1`, `lazystream@1.0.1`, `linkifyjs@4.3.3`, `magic-string@1.5.2`, `node-int64@0.4.0`, `orderedmap@2.1.1`, `prosemirror-changeset@2.4.4`, `prosemirror-commands@1.7.2`, `prosemirror-dropcursor@1.8.4`, `prosemirror-gapcursor@1.4.1`, `prosemirror-history@1.5.1`, `prosemirror-inputrules@1.5.1`, `prosemirror-keymap@1.2.3`, `prosemirror-model@1.25.12`, `prosemirror-schema-list@1.5.1`, `prosemirror-state@1.4.4`, `prosemirror-tables@1.8.5`, `prosemirror-transform@1.12.2`, `prosemirror-view@1.42.6`, `rope-sequence@1.3.4`, `setimmediate@1.0.5`, `style-mod@4.1.3`, `w3c-keyname@2.2.8`, `zip-stream@4.1.1`
 
 </details>
 
-Copyright notices (39):
+Copyright notices (38):
 
 ```text
 Copyright (C) 2015-2016 by Marijn Haverbeke <marijnh@gmail.com> and others
@@ -1060,7 +1046,6 @@ Copyright (c) 2017-2018 Fredrik Nicol
 Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
 Copyright (c) 2018, The xterm.js authors (https://github.com/xtermjs/xterm.js)
 Copyright (c) 2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
-Copyright (c) 2020, Borgar Þorsteinsson <borgar@borgar.net>
 Copyright (c) 2024 Nick Frasser
 Copyright 2016-2019 Timmy Willison
 Copyright 2018 Rich Harris
@@ -1178,11 +1163,11 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-#### 7. Apache-2.0 (+1 other declarations) — 22 package(s), from `LICENSE_APACHE-2.0`
+#### 7. Apache-2.0 (+1 other declarations) — 21 package(s), from `LICENSE_APACHE-2.0`
 
 <details><summary>Packages sharing this text</summary>
 
-`@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@univerjs/core@0.25.1`, `@univerjs/design@0.25.1`, `@univerjs/docs-ui@0.25.1`, `@univerjs/docs@0.25.1`, `@univerjs/drawing@0.25.1`, `@univerjs/engine-formula@0.25.1`, `@univerjs/engine-render@0.25.1`, `@univerjs/network@0.25.1`, `@univerjs/preset-sheets-core@0.25.1`, `@univerjs/protocol@0.25.1`, `@univerjs/rpc@0.25.1`, `@univerjs/sheets-formula-ui@0.25.1`, `@univerjs/sheets-formula@0.25.1`, `@univerjs/sheets-numfmt-ui@0.25.1`, `@univerjs/sheets-numfmt@0.25.1`, `@univerjs/sheets-ui@0.25.1`, `@univerjs/sheets@0.25.1`, `@univerjs/telemetry@0.25.1`, `@univerjs/themes@0.25.1`, `@univerjs/ui@0.25.1`, `pdfjs-dist@6.5.438`
+`@tauri-apps/api@2.11.1` (`Apache-2.0 OR MIT`), `@univerjs/core@1.7.0`, `@univerjs/docs-ui@1.7.0`, `@univerjs/docs@1.7.0`, `@univerjs/drawing@1.7.0`, `@univerjs/engine-formula@1.7.0`, `@univerjs/engine-render@1.7.0`, `@univerjs/network@1.7.0`, `@univerjs/preset-sheets-core@1.7.0`, `@univerjs/protocol@1.7.0`, `@univerjs/rpc@1.7.0`, `@univerjs/sheets-formula-ui@1.7.0`, `@univerjs/sheets-formula@1.7.0`, `@univerjs/sheets-numfmt-ui@1.7.0`, `@univerjs/sheets-numfmt@1.7.0`, `@univerjs/sheets-ui@1.7.0`, `@univerjs/sheets@1.7.0`, `@univerjs/telemetry@1.7.0`, `@univerjs/themes@1.7.0`, `@univerjs/ui@1.7.0`, `pdfjs-dist@6.5.438`
 
 </details>
 
@@ -1440,20 +1425,19 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-#### 9. Apache-2.0 (+1 other declarations) — 13 package(s), from `LICENSE`
+#### 9. Apache-2.0 (+1 other declarations) — 12 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`@chevrotain/cst-dts-gen@11.0.3`, `@chevrotain/gast@11.0.3`, `@chevrotain/regexp-to-ast@11.0.3`, `@chevrotain/types@11.0.3`, `@chevrotain/types@11.1.2`, `@chevrotain/utils@11.0.3`, `browser-fs-access@0.29.1`, `chevrotain@11.0.3`, `dompurify@3.5.3` (`(MPL-2.0 OR Apache-2.0)`), `fast-diff@1.3.0`, `long@5.3.2`, `readdir-glob@1.1.3`, `rxjs@7.8.2`
+`@chevrotain/cst-dts-gen@11.0.3`, `@chevrotain/gast@11.0.3`, `@chevrotain/regexp-to-ast@11.0.3`, `@chevrotain/types@11.0.3`, `@chevrotain/types@11.1.2`, `@chevrotain/utils@11.0.3`, `browser-fs-access@0.29.1`, `chevrotain@11.0.3`, `dompurify@3.5.3` (`(MPL-2.0 OR Apache-2.0)`), `long@5.3.2`, `readdir-glob@1.1.3`, `rxjs@7.8.2`
 
 </details>
 
-Copyright notices (7):
+Copyright notices (6):
 
 ```text
 (c) You must retain, in the Source form of any Derivative Works
 Copyright (c) 2015-2018 Google, Inc., Netflix, Inc., Microsoft Corp. and contributors
-Copyright 2014-2023 Jason Chen
 Copyright 2020 Yann Armelin
 Copyright [yyyy] [name of copyright owner]
 copyright license to reproduce, prepare Derivative Works of,
@@ -1792,20 +1776,60 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 13. Apache-2.0 — 6 package(s), from `LICENSE`
+#### 13. MIT — 6 package(s), from `third_party/upstream-licenses/npm/lru_map@0.4.1/LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
-`@grpc/grpc-js@1.14.7`, `@grpc/proto-loader@0.8.1`, `crc-32@1.2.2`, `detect-libc@2.1.2`, `localforage@1.10.0`, `pwacompat@2.0.17`
+`@fast-csv/format@4.3.5`, `@fast-csv/parse@4.3.6`, `buffer-crc32@0.2.13`, `fast-csv@4.3.6`, `lru_map@0.4.1`, `tapable@2.3.3`
 
 </details>
 
-Copyright notices (6):
+Copyright notices (4):
+
+```text
+Copyright (c) 2010-2020 Rasmus Andersson <https://rsms.me/>
+Copyright (c) 2011-2019 C2FO
+Copyright (c) 2013 Brian J. Brennan
+Copyright JS Foundation and other contributors
+```
+
+```text
+The MIT License
+
+Copyright (c) 2010-2020 Rasmus Andersson <https://rsms.me/>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+#### 14. Apache-2.0 — 5 package(s), from `LICENSE`
+
+<details><summary>Packages sharing this text</summary>
+
+`@grpc/grpc-js@1.14.7`, `@grpc/proto-loader@0.8.1`, `crc-32@1.2.2`, `detect-libc@2.1.2`, `pwacompat@2.0.17`
+
+</details>
+
+Copyright notices (5):
 
 ```text
 (c) You must retain, in the Source form of any Derivative Works
 Copyright (C) 2014-present   SheetJS LLC
-Copyright 2014 Mozilla
 Copyright {yyyy} {name of copyright owner}
 copyright license to reproduce, prepare Derivative Works of,
 copyright notice that is included in or attached to the work
@@ -2013,47 +2037,6 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-```
-
-#### 14. MIT — 6 package(s), from `third_party/upstream-licenses/npm/lru_map@0.4.1/LICENSE.txt`
-
-<details><summary>Packages sharing this text</summary>
-
-`@fast-csv/format@4.3.5`, `@fast-csv/parse@4.3.6`, `buffer-crc32@0.2.13`, `fast-csv@4.3.6`, `lru_map@0.4.1`, `tapable@2.3.3`
-
-</details>
-
-Copyright notices (4):
-
-```text
-Copyright (c) 2010-2020 Rasmus Andersson <https://rsms.me/>
-Copyright (c) 2011-2019 C2FO
-Copyright (c) 2013 Brian J. Brennan
-Copyright JS Foundation and other contributors
-```
-
-```text
-The MIT License
-
-Copyright (c) 2010-2020 Rasmus Andersson <https://rsms.me/>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 ```
 
 #### 15. apache-2.0 — 5 package(s), from `LICENSE.md`
@@ -2670,67 +2653,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 24. ISC — 3 package(s), from `LICENSE`
-
-<details><summary>Packages sharing this text</summary>
-
-`delaunator@5.1.0`, `kdbush@4.1.0`, `quickselect@3.0.0`
-
-</details>
-
-Copyright notices (3):
-
-```text
-Copyright (c) 2024, Vladimir Agafonkin
-Copyright (c) 2026, Mapbox
-Copyright (c) 2026, Vladimir Agafonkin
-```
-
-```text
-ISC License
-
-Copyright (c) 2024, Vladimir Agafonkin
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-```
-
-#### 25. MIT — 3 package(s), from `license.md`
-
-<details><summary>Packages sharing this text</summary>
-
-`lie@3.1.1`, `lie@3.3.0`, `process-nextick-args@2.0.1`
-
-</details>
-
-Copyright notices (3):
-
-```text
-Copyright (c) 2014 Calvin Metcalf
-Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
-Copyright (c) 2015 Calvin Metcalf
-```
-
-```text
-#Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-**THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
-```
-
-#### 26. MIT — 2 package(s), from `LICENSE`
+#### 24. MIT — 2 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2769,7 +2692,40 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### 27. MIT — 2 package(s), from `LICENSE.md`
+#### 25. ISC — 2 package(s), from `LICENSE`
+
+<details><summary>Packages sharing this text</summary>
+
+`delaunator@5.1.0`, `kdbush@4.1.0`
+
+</details>
+
+Copyright notices (2):
+
+```text
+Copyright (c) 2026, Mapbox
+Copyright (c) 2026, Vladimir Agafonkin
+```
+
+```text
+ISC License
+
+Copyright (c) 2026, Vladimir Agafonkin
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+```
+
+#### 26. MIT — 2 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2832,7 +2788,7 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 ```
 
-#### 28. MIT — 2 package(s), from `LICENSE`
+#### 27. MIT — 2 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2867,7 +2823,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 29. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE-NONCOMMERCIAL.md`
+#### 28. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE-NONCOMMERCIAL.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2946,7 +2902,7 @@ You may fork this project and create derivative works for non-commercial purpose
 - Offer paid support, paid add-ons, or integration services for your fork without a commercial license
 ```
 
-#### 30. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE-COMMERCIAL.md`
+#### 29. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE-COMMERCIAL.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -3036,7 +2992,7 @@ You assume full responsibility for its use in production environments.
 By sponsoring and using this software, you agree to these terms.
 ```
 
-#### 31. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE.md`
+#### 30. SEE LICENSE IN LICENSE.md — 2 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -3078,7 +3034,7 @@ You must obtain an **Enterprise License** by contacting:
 `dan@danfessler.com`
 ```
 
-#### 32. ISC — 2 package(s), from `LICENSE`
+#### 31. ISC — 2 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -3110,6 +3066,31 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+#### 32. MIT — 2 package(s), from `license.md`
+
+<details><summary>Packages sharing this text</summary>
+
+`lie@3.3.0`, `process-nextick-args@2.0.1`
+
+</details>
+
+Copyright notices (2):
+
+```text
+Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
+Copyright (c) 2015 Calvin Metcalf
+```
+
+```text
+#Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+**THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
 ```
 
 #### 33. MIT — 2 package(s), from `LICENSE`
@@ -10733,54 +10714,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 79. BSD-3-Clause — 1 package(s), from `LICENSE`
-
-<details><summary>Packages sharing this text</summary>
-
-`react-transition-group@4.4.5`
-
-</details>
-
-Copyright notices (1):
-
-```text
-Copyright (c) 2018, React Community
-```
-
-```text
-BSD 3-Clause License
-
-Copyright (c) 2018, React Community
-Forked from React (https://github.com/facebook/react) Copyright 2013-present, Facebook, Inc.
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the copyright holder nor the names of its
-  contributors may be used to endorse or promote products derived from
-  this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
-#### 80. MIT — 1 package(s), from `LICENCE.md`
+#### 79. MIT — 1 package(s), from `LICENCE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -10819,7 +10753,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 81. BSD-3-Clause — 1 package(s), from `LICENSE`
+#### 80. BSD-3-Clause — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -10847,7 +10781,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 82. MIT — 1 package(s), from `LICENSE.txt`
+#### 81. MIT — 1 package(s), from `LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -10886,7 +10820,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 83. ISC — 1 package(s), from `LICENSE`
+#### 82. ISC — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 

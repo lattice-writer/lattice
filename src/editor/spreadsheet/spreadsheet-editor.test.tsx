@@ -21,7 +21,8 @@ const tauriMock = vi.hoisted(() => ({ invoke: vi.fn(), save: vi.fn() }));
 /** Each mounted editor's workbook document, by path, as the Agent tools see it. */
 const sheetDocs = vi.hoisted(() => new Map<string, Y.Doc>());
 
-vi.mock("@univerjs/core", () => ({
+vi.mock("@univerjs/core", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@univerjs/core")>(),
   BorderStyleTypes: { THIN: 1 },
   CommandType: { COMMAND: 0, OPERATION: 1, MUTATION: 2 },
   DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY: "UNIVER_FORMULA_BAR",
@@ -40,8 +41,9 @@ vi.mock("@univerjs/core", () => ({
           getCurrentTheme: () => univerMock.theme.current,
           setTheme: univerMock.theme.setTheme,
           setDarkMode: univerMock.theme.setDarkMode,
-          getRenderById: () => null,
+          getRenderUnitById: () => null,
           created$: { subscribe: () => ({ unsubscribe: vi.fn() }) },
+          register: vi.fn(),
           mergeMenu: (schema: Record<string, unknown>) => { univerMock.menuSchemas.push(schema); },
         }),
       };
@@ -56,6 +58,7 @@ vi.mock("@univerjs/engine-render", () => ({
   SHEET_VIEWPORT_KEY: { VIEW_MAIN: "viewMain" },
 }));
 vi.mock("@univerjs/ui", () => ({
+  IconManager: Symbol("IconManager"),
   IMenuManagerService: Symbol("IMenuManagerService"),
   MenuItemType: { BUTTON: 0, SELECTOR: 1 },
   UniverUIPlugin: univerMock.uiPlugin,
@@ -380,7 +383,7 @@ describe("SpreadsheetEditor", () => {
     });
     expect(displayedSheet.defaultStyle).not.toHaveProperty("ff");
     expect(displayedSheet.defaultStyle).not.toHaveProperty("fs");
-    expect(univerMock.theme.setTheme).toHaveBeenCalledWith(expect.objectContaining({ white: "#123456", black: "#fedcba" }));
+    expect(univerMock.theme.setTheme).toHaveBeenCalledWith(expect.objectContaining({ gray: expect.objectContaining({ 0: "#123456", 1000: "#fedcba" }) }));
     expect(univerMock.theme.setDarkMode).toHaveBeenCalledWith(false);
     expect(univerMock.presetConfigs[0]).toMatchObject({
       ribbonType: "simple",
@@ -412,12 +415,11 @@ describe("SpreadsheetEditor", () => {
     });
     await waitFor(() => expect(univerMock.theme.setDarkMode).toHaveBeenLastCalledWith(true));
     expect(univerMock.theme.setTheme).toHaveBeenLastCalledWith(expect.objectContaining({
-      white: "#1b1b1d",
-      black: "#1b1b1d",
-      gray: expect.objectContaining({ 200: "#456789", 300: "#345678" }),
+      gray: expect.objectContaining({ 0: "#1b1b1d", 200: "#456789", 300: "#345678", 1000: "#1b1b1d" }),
     }));
+    // Stored inverted: Univer's dark canvas inverts them back to #1b1b1d and #e9e9e7.
     const darkEdge = { s: 1, cl: { rgb: "rgba(0, 0, 0, 0.12)" } };
-    expect(displayedSheet.defaultStyle).toMatchObject({ bg: { rgb: "white" }, cl: { rgb: "gray.50" }, bd: { b: darkEdge, r: darkEdge } });
+    expect(displayedSheet.defaultStyle).toMatchObject({ bg: { rgb: "rgba(227, 227, 229, 1)" }, cl: { rgb: "rgba(23, 23, 21, 1)" }, bd: { b: darkEdge, r: darkEdge } });
 
     displayedSheet.name = "Changed";
     await dispatchMutation(workbook);
@@ -457,7 +459,7 @@ describe("SpreadsheetEditor", () => {
       ]),
       scene: { makeDirty: vi.fn(), getViewport: () => undefined },
     };
-    const renderManager = { getRenderById: (id: string) => (id === "sheet" ? render : undefined) };
+    const renderManager = { getRenderUnitById: (id: string) => (id === "sheet" ? render : undefined) };
 
     applyRenderAppearance(renderManager as unknown as Parameters<typeof applyRenderAppearance>[0], "sheet", {
       background, foreground: "#242426", surface: "#fafafa", border: "#dddddd", gridline: "#cccccc", muted: "#5f5f64", dark: false,

@@ -69,24 +69,26 @@ function makeWorkbook(data: SpreadsheetWorkbookData) {
 export function makeApi(records: UniverRecords) {
   let active: MockWorkbook | null = null;
   const api = {
-    Event: Object.fromEntries(["SelectionChanged", "CellPointerMove", "SheetEditStarted", "SheetEditEnded", "ActiveSheetChanged"].map((name) => [name, name])),
+    Event: Object.fromEntries(["BeforeCommandExecute", "CommandExecuted", "SelectionChanged", "CellPointerMove", "SheetEditStarted", "SheetEditEnded", "ActiveSheetChanged"].map((name) => [name, name])),
     commandListener: undefined as ((command: MockCommand, options?: Record<string, unknown>) => void) | undefined,
     beforeListener: undefined as ((command: MockCommand) => void) | undefined,
-    onBeforeCommandExecute: (listener: (command: MockCommand) => void) => {
-      api.beforeListener = listener;
-      return { dispose: () => { if (api.beforeListener === listener) api.beforeListener = undefined; } };
-    },
     createWorkbook: (data: SpreadsheetWorkbookData) => {
       active = makeWorkbook(data);
       records.workbooks.push(active);
       return active;
     },
     disposeUnit: vi.fn(() => { active = null; }),
-    onCommandExecuted: (listener: (command: MockCommand, options?: Record<string, unknown>) => void) => {
-      api.commandListener = listener;
-      return { dispose: () => { if (api.commandListener === listener) api.commandListener = undefined; } };
+    // A command event carries its options beside the command's own fields.
+    addEvent: (name: string, listener: (event: MockCommand & { options?: Record<string, unknown> }) => void) => {
+      if (name === "BeforeCommandExecute") {
+        api.beforeListener = listener;
+        return { dispose: () => { if (api.beforeListener === listener) api.beforeListener = undefined; } };
+      }
+      if (name !== "CommandExecuted") return { dispose: vi.fn() };
+      const forward = (command: MockCommand, options?: Record<string, unknown>) => listener({ ...command, options });
+      api.commandListener = forward;
+      return { dispose: () => { if (api.commandListener === forward) api.commandListener = undefined; } };
     },
-    addEvent: () => ({ dispose: vi.fn() }),
     syncExecuteCommand: vi.fn((command: string, params: { subUnitId: string; cellValue: CellValues }) => {
       if (!active) return false;
       api.beforeListener?.({ id: command, type: 2, params });

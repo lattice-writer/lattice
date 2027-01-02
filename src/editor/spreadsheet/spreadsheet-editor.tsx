@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import * as Y from "yjs";
-import { CommandType, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY, type IExecutionOptions, type IWorkbookData } from "@univerjs/core";
+import { CommandType, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY, normalizeWorkbookCalculationSettings, type IExecutionOptions, type IWorkbookData } from "@univerjs/core";
 import type { FWorkbook } from "@univerjs/preset-sheets-core";
 import { isRecord, confirmReplacement } from "../../app-utils";
 import { logAction } from "../../telemetry/app-notify";
@@ -76,7 +76,36 @@ function withSheetViews(snapshot: SpreadsheetWorkbookData, views: Record<string,
   return output;
 }
 
-/** Univer's save() with the stored `defaultStyle` restored in place of the display-only appearance style. */
+/** The empty records Univer 1.x writes into every workbook, by plugin. */
+const EMPTY_RESOURCES = new Map([
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer plugin name and stored JSON
+  ["SHEET_EXTERNAL_DATA_PLUGIN", '{"links":[]}'],
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer plugin name and stored JSON
+  ["UNIVER_EXTERNAL_REFERENCE_PLUGIN", '{"references":{}}'],
+]);
+
+/**
+ * Drop what Univer 1.x writes into a workbook that says nothing, where the file
+ * has no such thing: default calculation settings, empty plugin records, and a
+ * new start line for an axis that freezes none.
+ */
+function withoutUniverDefaults(snapshot: SpreadsheetWorkbookData, canonical: SpreadsheetWorkbookData): void {
+  if (!canonical.calculationSettings && snapshot.calculationSettings
+    && jsonEqual(snapshot.calculationSettings, normalizeWorkbookCalculationSettings(undefined))) delete snapshot.calculationSettings;
+  if (Array.isArray(snapshot.resources)) {
+    const stored = new Set((Array.isArray(canonical.resources) ? canonical.resources : []).map((resource) => resource.name));
+    snapshot.resources = snapshot.resources.filter((resource) => stored.has(resource.name) || EMPTY_RESOURCES.get(resource.name) !== resource.data);
+  }
+  for (const sheetId of snapshot.sheetOrder) {
+    const source = canonical.sheets[sheetId]?.freeze;
+    const target = snapshot.sheets[sheetId]?.freeze;
+    if (!source || !target) continue;
+    if (source.xSplit === 0 && target.xSplit === 0) target.startColumn = source.startColumn;
+    if (source.ySplit === 0 && target.ySplit === 0) target.startRow = source.startRow;
+  }
+}
+
+/** Univer's save() as the file holds it: its stored `defaultStyle` in place of the display-only appearance style, without Univer's defaults. */
 function commandSnapshot(workbook: FWorkbook, canonical: SpreadsheetWorkbookData): SpreadsheetWorkbookData {
   const snapshot = workbook.save() as unknown as SpreadsheetWorkbookData;
   for (const sheetId of snapshot.sheetOrder) {
@@ -86,6 +115,7 @@ function commandSnapshot(workbook: FWorkbook, canonical: SpreadsheetWorkbookData
     if (Object.hasOwn(source, "defaultStyle")) target.defaultStyle = clone(source.defaultStyle);
     else delete target.defaultStyle;
   }
+  withoutUniverDefaults(snapshot, canonical);
   return snapshot;
 }
 
@@ -335,7 +365,7 @@ function SpreadsheetEditorSurface({
     // Every value Univer writes into a cell (typing, paste, the Agent's and
     // the file's changes patched in below) passes through this mutation, so a
     // reserved character never reaches a cell or the file.
-    const plainTextGuard = univerAPI.onBeforeCommandExecute((command) => {
+    const plainTextGuard = univerAPI.addEvent(univerAPI.Event.BeforeCommandExecute, (command) => {
       if (command.id === SET_RANGE_VALUES_MUTATION && isRecord(command.params)) stripReservedControls(command.params.cellValue);
     });
     if (initialViewStateRef.current) restoreWorkbookViewState(workbook, initialViewStateRef.current);
@@ -426,7 +456,8 @@ function SpreadsheetEditorSurface({
     };
     doc.on("afterTransaction", onTransaction);
 
-    const commandListener = univerAPI.onCommandExecuted((command, options) => {
+    const commandListener = univerAPI.addEvent(univerAPI.Event.CommandExecuted, (command) => {
+      const { options } = command;
       scheduleViewState();
       const commandUnitId = (command.params as { unitId?: unknown } | undefined)?.unitId;
       if (command.type !== CommandType.MUTATION || (commandUnitId !== undefined && commandUnitId !== workbook.getId())) return;
