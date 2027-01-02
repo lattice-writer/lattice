@@ -271,7 +271,8 @@ function click(view: EditorView, pos: number, at: Point, detail: number) {
   const node = view.state.doc.nodeAt(pos)!;
   if (detail >= 2 && at.inside && at.inside !== "whole") {
     const { item, onBase } = at.inside.end;
-    const source = onBase && item.base && !item.fused ? item.base : item;
+    // A base opens alone only beside scripts with rows of their own: a mark (a prime too) opens with it.
+    const source = onBase && item.base && item.scripts!.every((script) => script.row) ? item.base : item;
     openField(view, pos, String(node.attrs.tex), source.s, source.e);
     return;
   }

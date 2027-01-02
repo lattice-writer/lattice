@@ -1785,6 +1785,7 @@ delimiters with spaces beside them, as in `2 * 3 and 4 * 5` or `a == b and c == 
 
 **R-INL-2: Inline math `[KEEP]`.**
 - `$…$` and `\(…\)` render as KaTeX atoms. A selected atom is visibly selected.
+  The pointer over an inline formula is the text cursor, and hovering it draws no band.
 - Properties open only when the atom *itself* is selected, not a block that contains it. The
   click that selected the atom must not immediately close the popover.
 - The formula field previews live while typing but changes nothing until Enter (R-FMT-12).
@@ -1795,7 +1796,8 @@ delimiters with spaces beside them, as in `2 * 3 and 4 * 5` or `a == b and c == 
 - A drag selects part of a formula, from inside it or from the text around it, in the editor and in a paper's full text.
   The selection holds whole TeX structures: a drag inside a script, a numerator or a root selects inside it, and a drag that crosses out of one selects it all.
   A script's base without its script can be selected and copied.
-  A prime, a character such as `²`, and a project command that writes a script are the exception: each is selected together with its base.
+  So can the letter under a prime: `L` of `L'`.
+  A character such as `²` and a project command that writes a script are the exception: each is selected together with its base.
   A formula whose symbols cannot be matched to its TeX is selected whole.
 - A drag takes what it covered, whether the hand aimed at the edges of the symbols or at the middles of its two end symbols, a pixel or two off; over most of one symbol it takes that symbol.
   It may start in the thin strip above or below the formula on its own line, where a click still moves the caret, or on a fraction's bar or a radical's sign, which takes the fraction or root.

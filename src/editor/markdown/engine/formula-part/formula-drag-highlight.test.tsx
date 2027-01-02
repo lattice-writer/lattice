@@ -20,8 +20,8 @@ const SYMBOL = 10;
 const computedStyle = window.getComputedStyle.bind(window);
 
 // Each symbol of the formula as drawn, and the last one the pointer on it selects: a
-// \text word is one piece, and a primed letter takes its prime, here the whole formula.
-const SYMBOLS = [["CE", "CE"], ["=", "="], ["C", "C"], ["base", "base"], ["/", "/"], ["C", "′"], ["′", "′"]] as const;
+// \text word is one piece, and a primed letter is taken without its prime.
+const SYMBOLS = [["CE", "CE"], ["=", "="], ["C", "C"], ["base", "base"], ["/", "/"], ["C", "C"], ["′", "′"]] as const;
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, "elementFromPoint"); });
 

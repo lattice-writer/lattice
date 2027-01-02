@@ -75,9 +75,14 @@ describe("a piece of a fitted formula", () => {
     expect(between("x^{2} + y", ["x"], ["x"]).rest).toBeNull();
   });
 
+  // A prime left behind would move, so the rest of the formula is then not whole.
+  it("takes the letter under a prime alone, or with it", () => {
+    expect(between("x' + y", ["x"], ["x"])).toMatchObject({ copy: "x", rest: null });
+    expect(between("x' + y", ["x"], ["′"])).toMatchObject({ copy: "x'", rest: "+ y" });
+  });
+
   // A script written as one mark cannot be told from its base, so the two go together.
-  it("takes a base with its prime, its unicode script or a command that writes one", () => {
-    expect(between("x' + y", ["x"], ["x"])).toMatchObject({ copy: "x'", rest: "+ y" });
+  it("takes a base with its unicode script or a command that writes one", () => {
     expect(between("ba²", ["a"], ["a"])).toMatchObject({ copy: "a²", rest: "b" });
     expect(between("BA\\T", ["A"], ["A"], { "\\T": "^\\top" })).toMatchObject({ copy: "A\\T", rest: "B" });
   });

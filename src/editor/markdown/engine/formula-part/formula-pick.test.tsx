@@ -129,3 +129,9 @@ it("takes the whole fraction for a drag that starts on its bar", async () => {
   drag(left("a", 3), left("a", 7));
   expect(copied()).toBe("$\\frac{a}{b}$");
 });
+
+it.each([["the letter alone", 0, SYMBOL - 1, "$L$"], ["the letter and its prime", 0, "prime", "$L'$"]] as const)("takes %s of a primed symbol", async (_name, from, to, want) => {
+  const { left, drag, copied } = await open("L'=x");
+  drag(left("L", from), to === "prime" ? left("′", SYMBOL - 1) : left("L", to));
+  expect(copied()).toBe(want);
+});
