@@ -223,10 +223,7 @@ pub fn bib_text_to_plain(value: &str) -> String {
     });
     // \emph{x}, \textbf{x}, \url{x}: keep the argument.
     let text = MARKUP.replace_all(&text, "");
-    let text: String = text
-        .chars()
-        .filter(|ch| !matches!(ch, '{' | '}'))
-        .collect();
+    let text: String = text.chars().filter(|ch| !matches!(ch, '{' | '}')).collect();
     let text = text
         .replace("---", "—")
         .replace("--", "–")
