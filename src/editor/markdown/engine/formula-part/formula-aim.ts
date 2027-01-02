@@ -18,7 +18,7 @@ function boxes(reading: Reading): Box[] {
   for (const { char, end, rects } of reading.ink) {
     if (!char || !end) continue;
     // A prime alone on its letter reaches down to the letter's foot: a hand drags on past the letter, not up.
-    const letter = char === "′" && end.item.scripts?.every((script) => !script.row) ? all.findLast((box) => box.end.item === end.item && box.end.onBase) : undefined;
+    const letter = char === "′" && end.item.scripts?.every((script) => !script.row) ? all.filter((box) => box.end.item === end.item && box.end.onBase).at(-1) : undefined;
     for (const { left, right, top, bottom } of rects()) all.push({ end, left, right, top, bottom: Math.max(bottom, letter?.bottom ?? bottom), middle: (left + right) / 2 });
   }
   return all;

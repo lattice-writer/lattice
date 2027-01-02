@@ -139,7 +139,10 @@ it.each([["the letter alone", 0, SYMBOL - 1, "$L$"], ["the letter and its prime"
 });
 
 it("takes the prime a drag runs on past its letter, below the prime", async () => {
-  const { left, drag, copied } = await open("L'=x");
-  drag(left("L"), left("′", SYMBOL - 1), SYMBOL - 1);
+  const { left, mouse, copied } = await open("L'=x");
+  const y = SYMBOL - 1;
+  mouse("mouseDown", left("L"), y);
+  mouse("mouseMove", left("′", SYMBOL / 2 + 1), y);
+  mouse("mouseUp", left("′", SYMBOL / 2 + 1), y);
   expect(copied()).toBe("$L'$");
 });
