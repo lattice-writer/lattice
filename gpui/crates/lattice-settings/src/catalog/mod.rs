@@ -488,6 +488,16 @@ fn rounded(number: f64) -> f64 {
     (number * 10_000.).round() / 10_000.
 }
 
+/// A value as a sentence writes it: a number as Settings shows it, 1.6 and
+/// 14 rather than 1.600000023841858 and 14.0.
+pub fn written(value: &Value) -> String {
+    match value.as_f64() {
+        // `f64`'s own form drops the `.0` a JSON number keeps.
+        Some(number) => rounded(number).to_string(),
+        None => value.to_string(),
+    }
+}
+
 /// Equal, numbers to within what an `f32` read back from JSON may differ.
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {

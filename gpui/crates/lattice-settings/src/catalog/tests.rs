@@ -338,3 +338,21 @@ fn every_setting_is_in_the_catalog_or_excluded_with_why() {
         }
     }
 }
+
+#[test]
+fn a_changed_number_is_written_as_settings_shows_it() {
+    let current = Settings::default();
+    let edits = [
+        ("appearance.sourceLineHeight".to_owned(), json!(1.8)),
+        ("appearance.editorFontSize".to_owned(), json!(17)),
+    ];
+    let planned = plan(&current, &edits, &installed()).unwrap();
+    // The deltas a change records hold the `f32`s as they are.
+    let sentences: Vec<(String, String)> = apply(None, &current, &planned)
+        .unwrap()
+        .iter()
+        .map(|delta| (written(&delta.before), written(&delta.after)))
+        .collect();
+    let expected = [("1.6", "1.8"), ("14", "17")].map(|(a, b)| (a.to_owned(), b.to_owned()));
+    assert_eq!(sentences, expected);
+}

@@ -110,7 +110,7 @@ fn locked_value(settings: &Settings, id: &str) -> String {
         Value::Null if IN_KEYCHAIN.contains(&id) => "kept in the keychain, not read".to_string(),
         // Per project or beside another file.
         Value::Null => "not in settings.json; `open` shows it".to_string(),
-        value @ (Value::Bool(_) | Value::Number(_)) => value.to_string(),
+        value @ (Value::Bool(_) | Value::Number(_)) => catalog::written(&value),
         value @ Value::String(_) if SHOWN_CHOICES.contains(&id) => value.to_string(),
         Value::String(text) if text.is_empty() => "not set".to_string(),
         Value::Array(items) if items.is_empty() => "not set".to_string(),
@@ -123,9 +123,8 @@ fn item_line(item: &Item, root: Option<&Path>, installed: &Installed, cx: &App) 
     let settings = crate::settings::saved(cx);
     let name = row_name(item.row).unwrap_or_else(|| item.id.to_string());
     let project = |id: &str| match root {
-        Some(root) => {
-            interface::project_value(root, id).map_or_else(|error| error, |value| value.to_string())
-        }
+        Some(root) => interface::project_value(root, id)
+            .map_or_else(|error| error, |value| catalog::written(&value)),
         None => "no project open".to_string(),
     };
     let (value, takes, who) = match item.access {
@@ -133,7 +132,7 @@ fn item_line(item: &Item, root: Option<&Path>, installed: &Installed, cx: &App) 
             if item.in_project() {
                 project(item.id)
             } else {
-                catalog::value(&settings, item.id).to_string()
+                catalog::written(&catalog::value(&settings, item.id))
             },
             format!(" [{}]", catalog::describe(accepts, installed)),
             "agent",
@@ -201,12 +200,14 @@ fn did(entry: &Entry) -> Vec<String> {
         .deltas
         .iter()
         .map(interface::describe_delta)
-        .chain(
-            entry
-                .settings
-                .iter()
-                .map(|delta| format!("{}: {} → {}", delta.id, delta.before, delta.after)),
-        )
+        .chain(entry.settings.iter().map(|delta| {
+            format!(
+                "{}: {} → {}",
+                delta.id,
+                catalog::written(&delta.before),
+                catalog::written(&delta.after)
+            )
+        }))
         .collect()
 }
 
