@@ -73,6 +73,8 @@ async function open(source: string) {
   return { api, sheet, onChange, written, rewrite: (text: string) => view.rerender(element(text)) };
 }
 
+type Editor = Awaited<ReturnType<typeof open>>;
+
 const workbookOf = (source: string) => (JSON.parse(source) as LatticeSpreadsheetFile).workbook;
 
 /** `workbook` without the cell the test typed into, and the style it added to `source`. */
@@ -213,6 +215,66 @@ describe("SpreadsheetEditor over Univer", () => {
     await waitFor(() => {
       for (const name of ["Format painter", "Clear formatting"]) expect(document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)?.disabled).toBe(false);
     }, { timeout: 2_000 });
+  });
+
+  // Each is the only edit: nothing after it may be what carries the formula to the file.
+  it.each<[string, string, (editor: Editor) => unknown, string]>([
+    ["typed into an empty cell", "J21", ({ sheet }) => sheet().getRange("J21").setValue("=B3+1"), "=B3+1"],
+    ["typed as a function of a range", "J21", ({ sheet }) => sheet().getRange("J21").setValue("=SUM(B3:B5)"), "=SUM(B3:B5)"],
+    ["typed over another formula", "B6", ({ sheet }) => sheet().getRange("B6").setValue("=B3+1"), "=B3+1"],
+    ["pasted", "J21", ({ api, sheet }) => {
+      sheet().getRange("J21").activate();
+      return api.getActiveWorkbook()!.pasteIntoSheet(undefined, "=B3+1");
+    }, "=B3+1"],
+  ])("saves a formula %s, with its result", async (_label, notation, edit, formula) => {
+    const editor = await open(FIXTURE);
+    await act(async () => { await edit(editor); });
+    const range = () => editor.sheet().getRange(notation);
+    await waitFor(() => expect(range().getValue()).toEqual(expect.any(Number)), { timeout: 5_000 });
+    const result = range().getValue();
+    const row = range().getRow();
+    const column = range().getColumn();
+    // Closed at once: the file has what the cell was showing.
+    await close();
+
+    expect(editor.onChange).toHaveBeenCalled();
+    expect(editor.written().sheets.sheet_default.cellData[row][column]).toMatchObject({ f: formula, v: result });
+
+    const reopened = await open(editor.onChange.mock.lastCall![0]);
+    expect(reopened.sheet().getRange(notation).getFormula()).toBe(formula);
+    expect(reopened.sheet().getRange(notation).getValue()).toBe(result);
+  });
+
+  it("saves the formulas a fill down writes, with their results", async () => {
+    const { sheet, onChange, written } = await open(FIXTURE);
+    act(() => { sheet().getRange("J21").setValue("=B3+1"); });
+    await waitFor(() => expect(written().sheets.sheet_default.cellData[20]?.[9]?.f).toBe("=B3+1"), { timeout: 5_000 });
+
+    await act(async () => { await sheet().getRange("J21").autoFill(sheet().getRange("J21:J23")); });
+    await waitFor(() => expect(sheet().getRange("J23").getValue()).toEqual(expect.any(Number)), { timeout: 5_000 });
+    const results = ["J22", "J23"].map((notation) => sheet().getRange(notation).getValue());
+    await close();
+
+    const cells = written().sheets.sheet_default.cellData;
+    expect(onChange).toHaveBeenCalled();
+    expect([cells[21]?.[9]?.v, cells[22]?.[9]?.v]).toEqual(results);
+    const reopened = await open(onChange.mock.lastCall![0]);
+    expect(reopened.sheet().getRange("J22").getFormula()).toBe("=B4+1");
+    expect(reopened.sheet().getRange("J23").getFormula()).toBe("=B5+1");
+  });
+
+  it("writes nothing when a file is opened and its formulas worked out", async () => {
+    const { sheet, onChange } = await open(TUTORIAL);
+    const results = () => sheet().getSheet().getCellMatrix();
+    const formulas: Array<[number, number]> = [];
+    for (const [row, cells] of Object.entries(workbookOf(TUTORIAL).sheets.results.cellData)) {
+      for (const [column, value] of Object.entries(cells)) if (value.f) formulas.push([Number(row), Number(column)]);
+    }
+    await waitFor(() => {
+      for (const [row, column] of formulas) expect(results().getValue(row, column)?.v).toEqual(expect.any(Number));
+    }, { timeout: 5_000 });
+    await close();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("draws an outside rewrite and works its formulas out again", async () => {
