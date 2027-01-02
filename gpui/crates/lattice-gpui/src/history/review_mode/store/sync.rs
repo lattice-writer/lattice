@@ -108,7 +108,10 @@ impl ReviewModes {
         let Some(base) = self.base_for(root, path) else {
             return;
         };
-        let (before, after) = (editor_text(before), editor_text(after));
+        let (before, after) = (
+            editor_text(before).into_owned(),
+            editor_text(after).into_owned(),
+        );
         if before == after {
             return;
         }
@@ -136,7 +139,7 @@ impl ReviewModes {
     /// A file a co-author made comes in as its own original.
     fn arrived(&mut self, root: &Path, path: &str, text: &str, cx: &mut Context<Self>) {
         if self.base_for(root, path).is_none() {
-            self.set_base(root, path, editor_text(text), cx);
+            self.set_base(root, path, editor_text(text).into_owned(), cx);
             self.reconcile(root, Some(vec![path.to_string()]), cx);
         }
     }
@@ -183,7 +186,7 @@ fn unnamed_renames(result: &OverleafSyncResult) -> Vec<(String, String)> {
                 };
                 Some(renames::File {
                     path: path.clone(),
-                    text: editor_text(text),
+                    text: editor_text(text).into_owned(),
                     identity: None,
                 })
             })

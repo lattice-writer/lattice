@@ -19,26 +19,30 @@ const SWITCH_WAIT: Duration = Duration::from_secs(5);
 /// of: a queue a switch left behind must never land in the next project's
 /// same-named file, where it would become a wrong merge base.
 #[derive(Default)]
-pub(in crate::overleaf::bridge) struct Checkpoints(Vec<(PathBuf, String, String)>);
+pub(in crate::overleaf::bridge) struct Checkpoints(Vec<(PathBuf, u64, String, String)>);
 
 impl Checkpoints {
-    pub(super) fn push(&mut self, root: PathBuf, path: String, text: String) {
-        self.0.push((root, path, text));
+    pub(super) fn push(&mut self, root: PathBuf, epoch: u64, path: String, text: String) {
+        self.0.push((root, epoch, path, text));
     }
 
-    /// Take every queued copy: `root`'s are handed back, any other
-    /// project's are dropped, as a switch the wait gave up on drops them.
-    pub(super) fn take_for(&mut self, root: Option<&Path>) -> Vec<(String, String)> {
+    /// Take every queued copy: only `(root, epoch)`'s are handed back; any
+    /// other project's or earlier relink epoch's are dropped.
+    pub(super) fn take_for(&mut self, root: Option<&Path>, epoch: u64) -> Vec<(String, String)> {
         self.0
             .drain(..)
-            .filter_map(|(of, path, text)| {
-                if Some(of.as_path()) == root {
+            .filter_map(|(of, of_epoch, path, text)| {
+                if Some(of.as_path()) == root && of_epoch == epoch {
                     return Some((path, text));
                 }
                 log::warn!("not recording {path} as agreed: its project is no longer shown");
                 None
             })
             .collect()
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.0.clear();
     }
 
     fn is_empty(&self) -> bool {
@@ -101,18 +105,25 @@ mod tests {
     fn a_queued_agreed_copy_never_lands_in_the_next_project() {
         let (old, next) = (PathBuf::from("/project/a"), PathBuf::from("/project/b"));
         let mut queue = Checkpoints::default();
-        queue.push(old.clone(), "main.tex".into(), "A's text".into());
-        assert!(queue.take_for(Some(&next)).is_empty());
+        queue.push(old.clone(), 1, "main.tex".into(), "A's text".into());
+        assert!(queue.take_for(Some(&next), 1).is_empty());
         assert!(queue.is_empty());
 
-        queue.push(old.clone(), "main.tex".into(), "A's text".into());
-        queue.push(next.clone(), "main.tex".into(), "B's text".into());
+        queue.push(old.clone(), 1, "main.tex".into(), "A's text".into());
+        queue.push(old.clone(), 2, "main.tex".into(), "relinked text".into());
         assert_eq!(
-            queue.take_for(Some(&next)),
+            queue.take_for(Some(&old), 2),
+            [("main.tex".to_string(), "relinked text".to_string())]
+        );
+
+        queue.push(old.clone(), 1, "main.tex".into(), "A's text".into());
+        queue.push(next.clone(), 1, "main.tex".into(), "B's text".into());
+        assert_eq!(
+            queue.take_for(Some(&next), 1),
             [("main.tex".to_string(), "B's text".to_string())]
         );
-        queue.push(old, "main.tex".into(), "A's text".into());
-        assert!(queue.take_for(None).is_empty());
+        queue.push(old, 1, "main.tex".into(), "A's text".into());
+        assert!(queue.take_for(None, 0).is_empty());
     }
 
     #[test]
@@ -124,7 +135,7 @@ mod tests {
         documents.checkpoint_saves = 0;
         documents
             .checkpoints
-            .push("/project/a".into(), "main.tex".into(), "text".into());
+            .push("/project/a".into(), 1, "main.tex".into(), "text".into());
         assert!(documents.switch_owed());
     }
 }

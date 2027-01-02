@@ -16,9 +16,10 @@ impl OverleafBridge {
         else {
             return;
         };
+        let epoch = self.project_epoch;
         let (path, text) = (doc.path.clone(), doc.ot.server_text().to_string());
         if panel.read(cx).saved_text() == text {
-            return self.record_checkpoint(root, path, text);
+            return self.record_checkpoint(root, epoch, path, text);
         }
         if panel.read(cx).overleaf_text(cx) != text {
             return;
@@ -34,8 +35,8 @@ impl OverleafBridge {
                     && editor
                         .upgrade()
                         .is_some_and(|panel| panel.read(cx).saved_text() == text);
-                if saved && this.root.as_ref() == Some(&root) {
-                    this.record_checkpoint(root, path, text);
+                if saved && this.root.as_ref() == Some(&root) && this.project_epoch == epoch {
+                    this.record_checkpoint(root, epoch, path, text);
                 }
             })
             .ok();
@@ -43,8 +44,8 @@ impl OverleafBridge {
         .detach();
     }
 
-    fn record_checkpoint(&mut self, root: PathBuf, path: String, text: String) {
-        self.documents.checkpoints.push(root, path, text);
+    fn record_checkpoint(&mut self, root: PathBuf, epoch: u64, path: String, text: String) {
+        self.documents.checkpoints.push(root, epoch, path, text);
         if !self.syncing {
             self.write_checkpoints();
         }
@@ -53,10 +54,14 @@ impl OverleafBridge {
     /// Record the agreed copies waiting for the sync to be over.
     pub(super) fn write_checkpoints(&mut self) {
         let Some(root) = self.root.clone() else {
-            self.documents.checkpoints.take_for(None);
+            self.documents.checkpoints.take_for(None, 0);
             return;
         };
-        for (path, text) in self.documents.checkpoints.take_for(Some(&root)) {
+        for (path, text) in self
+            .documents
+            .checkpoints
+            .take_for(Some(&root), self.project_epoch)
+        {
             if let Err(error) =
                 lattice_core::overleaf::checkpoint_realtime_text(&root, &path, &text)
             {

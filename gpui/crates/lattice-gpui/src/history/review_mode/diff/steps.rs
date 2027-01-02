@@ -4,6 +4,8 @@
 //! words out of the original or take the Agent's into it.
 
 use std::collections::VecDeque;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
 
 use lattice_core::project::Touch;
 
@@ -15,8 +17,8 @@ const KEPT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct State {
-    pub text: String,
-    pub base: String,
+    pub text: Arc<str>,
+    pub base: Arc<str>,
     pub run: Option<TypingRun>,
     /// Who wrote where in `text`.
     pub touches: Vec<Touch>,
@@ -24,7 +26,7 @@ pub struct State {
 
 /// One edit of the writer's.
 pub struct Stepped {
-    pub base: String,
+    pub base: Arc<str>,
     /// Something of it stayed inside a waiting change.
     pub inside: bool,
     pub run: Option<TypingRun>,
@@ -32,9 +34,21 @@ pub struct Stepped {
     pub touches: Option<Vec<Touch>>,
 }
 
+fn fast_hash(text: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
+}
+
+#[derive(Debug)]
+struct KeptState {
+    hash: u64,
+    state: State,
+}
+
 /// One file's states, oldest first.
 #[derive(Debug, Default)]
-pub struct Steps(VecDeque<State>);
+pub struct Steps(VecDeque<KeptState>);
 
 impl Steps {
     /// The writer's edit took `from` to `text`; `made` as for
@@ -44,27 +58,40 @@ impl Steps {
         // Accept, a Reject or another writer, ends what came before: none of
         // those originals may come back.
         match self.0.back() {
-            Some(newest) if newest.text == from.text && newest.base == from.base => {
+            Some(newest)
+                if newest.state.text.as_ref() == from.text.as_ref()
+                    && newest.state.base.as_ref() == from.base.as_ref() =>
+            {
                 self.0.pop_back();
             }
             _ => self.0.clear(),
         }
-        self.0.push_back(from.clone());
-        let back = self.0.iter().rposition(|state| state.text == text);
+        let from_hash = fast_hash(&from.text);
+        let text_hash = fast_hash(text);
+        self.0.push_back(KeptState {
+            hash: from_hash,
+            state: from.clone(),
+        });
+        let back = self.0.iter().rposition(|kept| {
+            kept.hash == text_hash
+                && kept.state.text.len() == text.len()
+                && kept.state.text.as_ref() == text
+        });
         let (to, stepped) = match back.and_then(|at| self.0.remove(at)) {
-            Some(state) => {
+            Some(kept) => {
                 let stepped = Stepped {
-                    base: state.base.clone(),
+                    base: kept.state.base.clone(),
                     inside: false,
-                    run: state.run.clone(),
-                    touches: Some(state.touches.clone()),
+                    run: kept.state.run.clone(),
+                    touches: Some(kept.state.touches.clone()),
                 };
-                (state, stepped)
+                (kept, stepped)
             }
             None => {
                 let (base, inside, run) = base_beside(&from.base, &from.text, text, made, from.run);
+                let base: Arc<str> = Arc::from(base);
                 let state = State {
-                    text: text.to_string(),
+                    text: Arc::from(text),
                     base: base.clone(),
                     run: run.clone(),
                     // Known once the writer's next edit leaves this state.
@@ -76,7 +103,13 @@ impl Steps {
                     run,
                     touches: None,
                 };
-                (state, stepped)
+                (
+                    KeptState {
+                        hash: text_hash,
+                        state,
+                    },
+                    stepped,
+                )
             }
         };
         self.0.push_back(to);
@@ -85,8 +118,8 @@ impl Steps {
             .0
             .iter()
             .rev()
-            .take_while(|state| {
-                bytes += state.text.len() + state.base.len();
+            .take_while(|kept| {
+                bytes += kept.state.text.len() + kept.state.base.len();
                 bytes <= KEPT_BYTES
             })
             .count();

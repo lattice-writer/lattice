@@ -305,6 +305,7 @@ async fn join(
 ) -> Result<(Arc<RealtimeClient>, Vec<EntityEntry>), (String, bool)> {
     let (host, cookie, project_id, user_id) =
         overleaf::realtime_config(&config_dir(), &root).map_err(|error| (error, false))?;
+    let expected_project_id = project_id.clone();
     let connecting = lattice_core::runtime::spawn(RealtimeClient::connect(
         RealtimeConfig {
             user_id,
@@ -340,6 +341,11 @@ async fn join(
         tree.project_name.as_deref(),
     )
     .map_err(|error| (error, false))?;
+    let _ = overleaf::record_track_changes_capability_for_project(
+        &root,
+        &expected_project_id,
+        tree.track_changes_capability,
+    );
     overleaf::record_root_document(&root, tree.root_document.as_deref())
         .map_err(|error| (error, false))?;
     let entities = tree.entities.clone();

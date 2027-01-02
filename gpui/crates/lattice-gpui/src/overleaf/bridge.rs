@@ -46,8 +46,9 @@ use lattice_ui::components::ToastLevel;
 
 pub use super::channel::ChannelStatus;
 use super::{
+    account,
     channel::{self, ChannelNews},
-    outcome, remote_deletes, sync,
+    config_dir, outcome, remote_deletes, session_changed, session_generation, settled, sync,
 };
 use crate::notices::{self, Notice, NoticeAction};
 
@@ -67,7 +68,7 @@ mod presence;
 mod rejoin;
 mod review;
 #[allow(unused_imports)]
-pub use review::DocReview;
+pub use review::{DocReview, OverleafTrackChangesAvailability, PromoteLocalHunksRequest};
 
 /// How often live mode asks Overleaf whether anything changed.
 const LIVE_POLL: Duration = Duration::from_secs(3);
@@ -137,10 +138,34 @@ pub struct SyncOptions {
     pub finish_merge: bool,
 }
 
+pub(super) type PendingToggleWrite = (PathBuf, u64, bool, Option<u64>);
+pub(super) type PendingUnpromotedWrite = (
+    PathBuf,
+    u64,
+    BTreeSet<String>,
+    BTreeSet<String>,
+    Option<u64>,
+);
+
 pub struct OverleafBridge {
+    /// The open project root currently owned by this bridge, if any.
     root: Option<PathBuf>,
+    /// Incremented whenever the open project root or linked `project_id` changes
+    /// so A→B→A switches and relinks invalidate stale confirmation dialogs.
+    project_epoch: u64,
     /// The project's link, read for `root`.
     link: Option<LinkFor>,
+    /// Monotonic sequence and in-flight overrides for per-project Track Changes
+    /// settings so a concurrent `reload_link` cannot revert an in-flight toggle.
+    /// Tuple: `(root, seq, value, completed_at_link_gen)`.
+    pref_write_seq: u64,
+    pending_sync_write: Option<PendingToggleWrite>,
+    pending_auto_move_write: Option<PendingToggleWrite>,
+    pending_unpromoted_write: Option<PendingUnpromotedWrite>,
+    unpromoted_write_backoff_until: Option<Instant>,
+    last_unpromoted_error: Option<String>,
+    /// FIFO serializer for `.research/overleaf.json` preference writes per root.
+    pref_write_tail: HashMap<PathBuf, futures::future::Shared<Task<()>>>,
     /// The account's session as last read.
     status: Option<OverleafStatus>,
     /// Bumped by every read of the link, so a late answer is dropped.
@@ -185,6 +210,9 @@ pub struct OverleafBridge {
     ignore: lattice_core::overleaf::OverleafIgnore,
     /// The files the build reads that the rules leave out, as last warned.
     warned_build_files: Vec<String>,
+    /// A sync is waiting on Track changes load/start so `sync_reporting` can
+    /// start it once scanning finishes instead of failing immediately.
+    pending_manual_sync: bool,
     sync_task: Option<Task<()>>,
     /// The running sync's entry in the log.
     sync_trace: Option<crate::app_log::trace::Trace>,
@@ -232,12 +260,36 @@ impl OverleafBridge {
             if mode != this.mode {
                 this.mode = mode;
                 this.apply(cx);
+                this.maybe_resume_held(cx);
                 this.reconsider_live(cx);
+                if mode == OverleafSyncMode::Live {
+                    this.maybe_refresh_stale_capability(cx);
+                }
+                cx.notify();
             }
         });
+        let owner = cx.entity_id();
+        cx.on_release(move |this, cx| {
+            if let Some(root) = this.root.as_deref()
+                && let Some(store) = crate::history::review_mode::store::try_store(cx)
+            {
+                store.update(cx, |st, cx| {
+                    st.set_overleaf_review_tracking(owner, root, false, false, cx);
+                });
+            }
+        })
+        .detach();
         Self {
             root: None,
+            project_epoch: 0,
             link: None,
+            pref_write_seq: 0,
+            pending_sync_write: None,
+            pending_auto_move_write: None,
+            pending_unpromoted_write: None,
+            unpromoted_write_backoff_until: None,
+            last_unpromoted_error: None,
+            pref_write_tail: HashMap::new(),
             status: None,
             link_generation: 0,
             session_seen: super::session_generation(cx),
@@ -261,6 +313,7 @@ impl OverleafBridge {
             declined_deletes: HashSet::new(),
             ignore: Default::default(),
             warned_build_files: Vec::new(),
+            pending_manual_sync: false,
             sync_task: None,
             sync_trace: None,
             sync_waiters: Vec::new(),
@@ -366,7 +419,25 @@ impl OverleafBridge {
         if self.root == root {
             return;
         }
-        self.root = root;
+        let owner = cx.entity_id();
+        let prev_root = std::mem::replace(&mut self.root, root);
+        if let Some(prev) = prev_root
+            && self.root.as_deref() != Some(prev.as_path())
+            && let Some(store) = crate::history::review_mode::store::try_store(cx)
+        {
+            store.update(cx, |st, cx| {
+                st.set_overleaf_review_tracking(owner, &prev, false, false, cx);
+            });
+        }
+        self.project_epoch += 1;
+        self.pending_sync_write = None;
+        self.pending_auto_move_write = None;
+        self.pending_unpromoted_write = None;
+        self.unpromoted_write_backoff_until = None;
+        self.last_unpromoted_error = None;
+        self.documents.clear_promoting();
+        self.documents.clear_unpromoted();
+        self.documents.clear_accepted_unpromoted();
         self.resuming = None;
         self.link = None;
         self.remote_changes = false;
@@ -384,6 +455,7 @@ impl OverleafBridge {
         self.cancel_sync(cx);
         self.sync_waiters.clear();
         self.queued_waiters.clear();
+        self.pending_manual_sync = false;
         self.syncing = false;
         self.toasted_failure = None;
         self.rejoined = false;
@@ -426,81 +498,6 @@ impl OverleafBridge {
         self.link = Some(LinkFor { link, active: true });
         self.channel = ChannelStatus::Live;
         cx.notify();
-    }
-
-    /// Read the project's link and the session again (after a sync, a
-    /// change in Settings, a sign-in or out), then run what it calls for.
-    pub fn reload_link(&mut self, cx: &mut Context<Self>) {
-        if self.staged {
-            return;
-        }
-        self.link_generation += 1;
-        let generation = self.link_generation;
-        let session = super::session_generation(cx);
-        if session != self.session_seen && self.channel == ChannelStatus::Error {
-            self.channel_task = None;
-        }
-        self.session_seen = session;
-        let Some(root) = self.root.clone() else {
-            self.link = None;
-            self.stop(cx);
-            return;
-        };
-        let read = cx.background_spawn(async move {
-            let status = super::account::status().ok();
-            let link = sync::link(&root).ok().flatten();
-            (status, link)
-        });
-        self.link_task = Some(cx.spawn(async move |this, cx| {
-            let (status, link) = read.await;
-            this.update(cx, |this, cx| {
-                if this.link_generation != generation {
-                    return;
-                }
-                let session_host = status.as_ref().map(|s| s.host.clone()).unwrap_or_default();
-                this.link = link.map(|mut link| {
-                    if link.host.trim().is_empty() {
-                        link.host = session_host.clone();
-                    }
-                    // Git sync needs no web session: its token is the
-                    // credential.
-                    let active = !link.paused
-                        && (link.sync_via == lattice_core::overleaf::SyncVia::Git
-                            || (status.as_ref().is_some_and(|status| status.connected)
-                                && link_matches_session(&session_host, &link.host)));
-                    LinkFor { link, active }
-                });
-                this.status = status;
-                let mode = this.wanted_mode(cx);
-                let mode_changed = mode != this.mode;
-                this.mode = mode;
-                this.apply(cx);
-                if mode_changed {
-                    this.reconsider_live(cx);
-                }
-                if let Some(resumed) = this.resuming.take()
-                    && this.is_current(&resumed)
-                    && this.link().is_some()
-                {
-                    cx.emit(OverleafBridgeEvent::Resumed);
-                }
-                cx.emit(OverleafBridgeEvent::RulesChanged);
-                this.check_build_files(cx);
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
-    /// The session changed somewhere (another window signed in or out, a
-    /// request found it expired): read the link again.
-    pub fn check_session(&mut self, cx: &mut Context<Self>) {
-        if self.staged {
-            return;
-        }
-        if super::session_generation(cx) != self.session_seen {
-            self.reload_link(cx);
-        }
     }
 
     /// Start what the link and the mode call for, and stop the rest.
@@ -572,13 +569,13 @@ impl OverleafBridge {
                 }
                 self.note_entities(entities);
                 self.client = Some(client);
-                self.presence_joined(cx);
-                self.review_joined_project(cx);
-                self.chat_joined(cx);
                 self.channel = ChannelStatus::Live;
                 self.channel_detail = None;
                 self.toasted_failure = None;
                 self.rejoined = false;
+                self.presence_joined(cx);
+                self.review_joined_project(cx);
+                self.chat_joined(cx);
                 // The channel is up: documents held over the drop carry on,
                 // and the shown document can go live.
                 self.resume_held(cx);
@@ -649,136 +646,6 @@ impl OverleafBridge {
         self.entity_list = Some(entities);
     }
 
-    /// Sync now, or join the sync already running, and hear how it went:
-    /// `Err` says why it failed or could not start.
-    pub fn sync_reporting(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> oneshot::Receiver<Result<(), String>> {
-        let (sender, receiver) = oneshot::channel();
-        if self.staged {
-            sender.send(Ok(())).ok();
-            return receiver;
-        }
-        if self.syncing {
-            self.queued_waiters.push(sender);
-            return receiver;
-        }
-        self.sync(SyncOptions::default(), cx);
-        self.attach_waiter(sender);
-        receiver
-    }
-
-    fn attach_waiter(&mut self, sender: oneshot::Sender<Result<(), String>>) {
-        if self.syncing {
-            self.sync_waiters.push(sender);
-        } else {
-            sender
-                .send(Err(t!("{action} failed", action = t!("Sync")).to_string()))
-                .ok();
-        }
-    }
-
-    /// The sync the queued waiters asked for, once the one before it ended.
-    fn run_queued(&mut self, cx: &mut Context<Self>) {
-        let queued = std::mem::take(&mut self.queued_waiters);
-        if queued.is_empty() {
-            return;
-        }
-        self.sync(SyncOptions::default(), cx);
-        for sender in queued {
-            self.attach_waiter(sender);
-        }
-    }
-
-    /// Sync now (the toolbar's button, the palette, Review's Apply), or as
-    /// live mode's own. The window saves its editors first.
-    pub fn sync(&mut self, options: SyncOptions, cx: &mut Context<Self>) {
-        if self.staged {
-            return;
-        }
-        let (Some(root), Some(_)) = (self.root.clone(), self.link()) else {
-            return;
-        };
-        if self.syncing {
-            return;
-        }
-        // Every automatic start (a dropped channel, a rejoin, a flush), not
-        // only the poll's, waits out a 429's cool-down: the edit stays owed
-        // and the poll sends it once the cool-down is over.
-        if options.automatic
-            && self
-                .rate_limited_until
-                .is_some_and(|until| until > Instant::now())
-        {
-            self.transport_retry = true;
-            self.hold_whole_files_for_retry(options.include_whole_files);
-            return;
-        }
-        if options.automatic {
-            self.last_auto_sync = Some(Instant::now());
-        }
-        self.syncing = true;
-        self.local_pending = false;
-        cx.notify();
-        let trace = crate::app_log::trace::Trace::start(
-            "Overleaf",
-            options.action(),
-            Some(if options.automatic {
-                t!("automatic").to_string()
-            } else {
-                t!("requested").to_string()
-            }),
-            "Sync",
-            cx,
-        );
-        self.sync_trace = Some(trace);
-        let entities = self.entity_list.clone();
-        let run_root = root.clone();
-        // The live document is the channel's to carry, and a whole-file
-        // document being edited waits until the writer leaves it.
-        let run_live = self.sync_live_paths(&options, cx);
-        self.whole_files.sync_started(&run_live);
-        let observed = options.observed_remote_version;
-        let finish = options.finish_merge;
-        let run = cx.background_spawn(async move {
-            if finish {
-                sync::finish_merge(&run_root)
-            } else {
-                sync::sync(&run_root, &run_live, observed, entities)
-            }
-        });
-        self.sync_task = Some(cx.spawn(async move |this, cx| {
-            let (result, expired) = run.await;
-            this.update(cx, |this, cx| {
-                this.syncing = false;
-                this.after_sync_documents(result.is_ok(), cx);
-                let outcome = result.as_ref().map(|_| ()).map_err(Clone::clone);
-                for waiter in this.sync_waiters.drain(..) {
-                    waiter.send(outcome.clone()).ok();
-                }
-                if expired {
-                    super::session_changed(cx);
-                }
-                if let Some(mut trace) = this.sync_trace.take() {
-                    finished::trace_outcome(&mut trace, &result, &options, cx);
-                }
-                this.whole_files.synced(result.is_ok());
-                match result {
-                    Ok(result) => {
-                        this.version_read = Some(Instant::now());
-                        crate::history::review_mode::store::after_sync(&root, &result, cx);
-                        this.synced(root, result, options, cx)
-                    }
-                    Err(error) => this.failed(error, options, cx),
-                }
-                this.run_queued(cx);
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
     pub(super) fn entity(&self, path: &str) -> Option<&(String, String)> {
         self.entities.get(path)
     }
@@ -798,3 +665,7 @@ impl OverleafBridge {
         self.root.as_deref() == Some(root)
     }
 }
+
+mod link_reload;
+
+mod sync_run;

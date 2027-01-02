@@ -117,7 +117,7 @@ impl Shell {
                 this.on_collab_event(event, window, cx)
             }),
             cx.subscribe_in(&bridge, window, Self::on_overleaf_event),
-            cx.observe(&bridge, |this, bridge, cx| {
+            cx.observe_in(&bridge, window, |this, bridge, window, cx| {
                 // Papers holds its empty state while the first sync may
                 // still bring the bibliography.
                 let syncing = bridge.read(cx).syncing();
@@ -126,6 +126,7 @@ impl Shell {
                 this.show_overleaf_save(cx);
                 this.push_agent_overleaf(cx);
                 this.show_overleaf_review(cx);
+                this.sync_marked_pdf(window, cx);
                 this.show_editable(cx);
                 this.note_repair_block(cx);
                 this.follow_overleaf_for_pdf_notes(cx);

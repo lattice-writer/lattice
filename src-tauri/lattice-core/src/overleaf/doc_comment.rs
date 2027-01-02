@@ -75,7 +75,7 @@ fn anchor(
     // transforms the anchor past, as it does for any two people at once.
     let position = i64::try_from(position).map_err(|error| error.to_string())?;
     rt::block_on(client.send_comment(doc_id, joined.version, position, quote, thread_id))?;
-    await_applied(events, doc_id)?;
+    let _ = await_applied(events, doc_id)?;
     // On current Overleaf leaving is a no-op, and the connection closes next.
     let _ = rt::block_on(client.leave_doc(doc_id));
     Ok(CommentPlacement::Placed)

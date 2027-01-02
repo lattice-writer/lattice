@@ -116,6 +116,95 @@ impl OverleafBridge {
         let Some(panel) = doc.editor.upgrade() else {
             return self.give_up(doc, "its editor closed", cx);
         };
+        if self.is_agent_held(&doc.path, cx)
+            || self.is_unpromoted(&doc.path)
+            || self.live_track_changes_blocked()
+        {
+            let held_or_unpromoted =
+                self.is_agent_held(&doc.path, cx) || self.is_unpromoted(&doc.path);
+            if !doc.ot.settled() && self.documents.uncertain.contains(&doc.doc_id) {
+                let saw_ours = joined.caught_up.iter().any(|update| {
+                    update.source.as_deref().is_some_and(|source| {
+                        (!own.is_empty() && source == own)
+                            || doc.ot.submitted_via().iter().any(|id| id == source)
+                    })
+                });
+                if saw_ours {
+                    self.proven(&doc.doc_id, &doc.path);
+                    self.review_doc_left(doc_id);
+                    self.release_doc(doc_id);
+                    if !held_or_unpromoted && !self.live_track_changes_blocked() {
+                        self.documents.detail.take_if(|(p, _)| p == &doc.path);
+                        self.documents.suspended.insert(doc.path.clone());
+                        self.sync(
+                            SyncOptions {
+                                automatic: true,
+                                ..Default::default()
+                            },
+                            cx,
+                        );
+                    } else if !held_or_unpromoted {
+                        let reason =
+                            self.track_changes_availability()
+                                .reason()
+                                .unwrap_or_else(|| {
+                                    t!("Overleaf Review sync is currently unavailable.").into()
+                                });
+                        self.documents.detail = Some((doc.path.clone(), reason));
+                    }
+                    cx.notify();
+                    return;
+                }
+                let _ = self.keep_unproven(doc, String::new(), cx);
+                if !held_or_unpromoted
+                    && self.live_track_changes_blocked()
+                    && matches!(
+                        self.track_changes_availability(),
+                        OverleafTrackChangesAvailability::Checking
+                    )
+                {
+                    self.maybe_refresh_stale_capability(cx);
+                    self.schedule_capability_retry(cx);
+                }
+                return;
+            }
+            if !doc.ot.settled() && self.live_track_changes_blocked() && !held_or_unpromoted {
+                let saw_ours = joined.caught_up.iter().any(|update| {
+                    update.source.as_deref().is_some_and(|source| {
+                        (!own.is_empty() && source == own)
+                            || doc.ot.submitted_via().iter().any(|id| id == source)
+                    })
+                });
+                let reason = self
+                    .track_changes_availability()
+                    .reason()
+                    .unwrap_or_else(|| t!("Overleaf Review sync is currently unavailable.").into());
+                if saw_ours {
+                    self.proven(&doc.doc_id, &doc.path);
+                    self.documents.detail = Some((doc.path.clone(), reason));
+                    self.review_doc_left(doc_id);
+                    self.release_doc(doc_id);
+                    cx.notify();
+                    return;
+                }
+                self.documents.detail = Some((doc.path.clone(), reason));
+                self.release_doc(doc_id);
+                self.documents.held.push(doc);
+                if matches!(
+                    self.track_changes_availability(),
+                    OverleafTrackChangesAvailability::Checking
+                ) {
+                    self.maybe_refresh_stale_capability(cx);
+                    self.schedule_capability_retry(cx);
+                }
+                cx.notify();
+                return;
+            }
+            self.review_doc_left(doc_id);
+            self.release_doc(doc_id);
+            cx.notify();
+            return;
+        }
         // Typing meanwhile joins the work queued behind the operation in
         // flight, so the replay is transformed against all of it.
         let buffer = panel.read(cx).overleaf_text(cx);
@@ -140,7 +229,8 @@ impl OverleafBridge {
                 version: update.version,
                 ops: update.ops.clone(),
                 mine: update.source.as_deref().is_some_and(|source| {
-                    source == own || doc.ot.submitted_via().iter().any(|id| id == source)
+                    (!own.is_empty() && source == own)
+                        || doc.ot.submitted_via().iter().any(|id| id == source)
                 }),
             })
             .collect();
@@ -182,6 +272,7 @@ impl OverleafBridge {
         if saw_ours || doc.ot.settled() || send.is_some() {
             self.proven(doc_id, &doc.path);
         }
+        self.documents.detail.take_if(|(p, _)| p == &doc.path);
         // A switch under way takes nothing up live, a resumed document included.
         let shown = self.documents.shown.as_ref() == Some(&doc.editor) && !self.documents.switching;
         if shown && self.documents.live.is_none() {
@@ -220,6 +311,7 @@ impl OverleafBridge {
     /// `doc` cannot be carried on: regular sync merges it.
     fn give_up(&mut self, doc: LiveDoc, why: &str, cx: &mut Context<Self>) {
         self.proven(&doc.doc_id, &doc.path);
+        self.documents.detail.take_if(|(p, _)| p == &doc.path);
         log::warn!(
             "{} goes back to regular sync after the reconnect: {why}",
             doc.path

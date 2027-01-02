@@ -282,4 +282,178 @@ fn a_project_renamed_on_overleaf_opens_its_existing_folder() {
     assert_eq!(load_state(&cloned).unwrap().project_name, "Paper (final)");
 }
 
+#[test]
+fn unpromoted_track_changes_paths_persist_clear_and_guard_project_id() {
+    let root = linked_root(&[], &[("main.tex", b"hello\n")]);
+    set_sync_track_changes_with_unpromoted(
+        &root,
+        true,
+        Some(vec!["b.tex".to_string(), "a.tex".to_string(), "b.tex".to_string()]),
+    )
+    .unwrap();
+    let link = project_link(&root).unwrap().unwrap();
+    assert!(link.sync_track_changes);
+    assert_eq!(link.unpromoted_track_changes_paths, vec!["a.tex", "b.tex"]);
+
+    // Relink guard: mismatched expected_project_id is a no-op.
+    set_unpromoted_track_changes_paths(&root, "wrong-proj", vec![]).unwrap();
+    assert_eq!(
+        project_link(&root).unwrap().unwrap().unpromoted_track_changes_paths,
+        vec!["a.tex", "b.tex"]
+    );
+
+    // Matching project_id updates the persisted set (sorted/deduped).
+    set_unpromoted_track_changes_paths(&root, "proj-1", vec!["c.tex".to_string()]).unwrap();
+    assert_eq!(project_link(&root).unwrap().unwrap().unpromoted_track_changes_paths, vec!["c.tex"]);
+
+    // Turning sync off clears unpromoted paths atomically.
+    set_sync_track_changes_for_project(&root, "proj-1", false).unwrap();
+    let off = project_link(&root).unwrap().unwrap();
+    assert!(!off.sync_track_changes);
+    assert!(off.unpromoted_track_changes_paths.is_empty());
+}
+
+#[test]
+fn adopt_project_checked_distinguishes_fresh_noop_and_fails_closed_on_corrupt_state() {
+    let config = signed_in("https://overleaf.example");
+    let root = TempDir::new("adopt-checked");
+    root.write("main.tex", "hello\n");
+
+    let (path, fresh) =
+        adopt_project_checked(&config, "proj-1", "Paper", &root, Some("owner")).unwrap();
+    assert_eq!(path, root.as_ref());
+    assert!(fresh);
+
+    let (path_again, fresh_again) =
+        adopt_project_checked(&config, "proj-1", "Paper", &root, Some("owner")).unwrap();
+    assert_eq!(path_again, root.as_ref());
+    assert!(!fresh_again);
+
+    let diff = adopt_project_checked(&config, "proj-2", "Other", &root, Some("owner")).unwrap_err();
+    assert!(diff.contains("different Overleaf project"));
+
+    // Corrupt `.research/overleaf.json` must fail closed instead of being overwritten.
+    fs::write(state_path(&root), b"{not-json").unwrap();
+    assert!(adopt_project_checked(&config, "proj-1", "Paper", &root, Some("owner")).is_err());
+    assert_eq!(fs::read_to_string(state_path(&root)).unwrap(), "{not-json");
+}
+
+#[test]
+fn clone_fresh_project_returns_already_linked_without_reopening() {
+    let server = Mock::project(&[("main.tex", b"hello\n")]).serve();
+    let (config, parent) = (signed_in(&server.base), TempDir::new("clone-fresh-parent"));
+    let cloned =
+        clone_project(&config, "proj-1", "Paper", &parent, Some("owner"), &|_, _| {}).unwrap();
+    let before = load_state(&cloned).unwrap();
+    assert_eq!(before.permission.as_deref(), Some("owner"));
+
+    let outcome = clone_fresh_project(
+        &config,
+        "proj-1",
+        "Paper (Renamed)",
+        &parent,
+        Some("readOnly"),
+        &|_, _| {},
+    )
+    .unwrap();
+    match outcome {
+        CloneFreshOutcome::AlreadyLinked(path) => assert_eq!(path, cloned),
+        CloneFreshOutcome::Cloned(_) => panic!("expected AlreadyLinked"),
+    }
+    let after = load_state(&cloned).unwrap();
+    assert_eq!(after.permission.as_deref(), Some("owner"));
+    assert_eq!(after.project_name, "Paper");
+}
+
+#[test]
+fn publish_project_does_not_write_base_copies_when_already_linked() {
+    let server = Mock::project(&[("main.tex", b"local body")]).serve();
+    let (config, root) = (signed_in(&server.base), TempDir::new("publish-existing"));
+    root.write("main.tex", "local body");
+    adopt_project(&config, "existing-proj", "Existing", &root, Some("owner")).unwrap();
+
+    assert!(publish_project(&config, &root, "New Paper").is_err());
+    assert!(!root.as_ref().join(".research/overleaf-base/main.tex").exists());
+}
+
+#[test]
+fn overleaf_clone_project_skips_app_folders() {
+    let server = Mock::project(&[
+        ("main.tex", b"\\documentclass{article}\n"),
+        (".git/config", b"[filter \"evil\"]\n  clean = touch /tmp/pwned\n"),
+        (".git/HEAD", b"ref: refs/heads/main\n"),
+        (".research/project.json", b"{\"trusted\":true}"),
+        (".omp/state.json", b"{}"),
+    ])
+    .serve();
+    let (config, parent) = (signed_in(&server.base), TempDir::new("clone-skips-app"));
+    let cloned =
+        clone_project(&config, "proj-1", "Safe", &parent, Some("owner"), &|_, _| {}).unwrap();
+    assert!(cloned.join("main.tex").is_file());
+    assert!(!cloned.join(".git").exists());
+    assert!(!cloned.join(".research/project.json").exists());
+    assert!(!cloned.join(".omp").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn dangling_symlink_state_fails_closed_before_writes_and_base_copy_refuses_symlinks() {
+    let server = Mock::project(&[("main.tex", b"local body")]).serve();
+    let (config, root) = (signed_in(&server.base), TempDir::new("dangling-state"));
+    root.write("main.tex", "local body");
+    let research = root.as_ref().join(".research");
+    fs::create_dir_all(&research).unwrap();
+    std::os::unix::fs::symlink(root.as_ref().join("missing-target"), state_path(&root)).unwrap();
+
+    assert!(adopt_project_checked(&config, "proj-1", "Paper", &root, Some("owner")).is_err());
+    assert!(publish_project(&config, &root, "Paper").is_err());
+    assert!(!root.as_ref().join(".research/overleaf-base/main.tex").exists());
+    assert!(server.recorded().is_empty());
+
+    let sym_root = TempDir::new("base-symlink");
+    let outside = TempDir::new("base-outside");
+    let sym_research = sym_root.as_ref().join(".research");
+    fs::create_dir_all(&sym_research).unwrap();
+    std::os::unix::fs::symlink(outside.as_ref(), sym_research.join("overleaf-base")).unwrap();
+    assert!(write_base_copy(&sym_root, "main.tex", b"hello\n").is_err());
+    assert!(!outside.as_ref().join("main.tex").exists());
+}
+
+#[test]
+fn case_insensitive_app_folders_are_excluded_and_nested_base_dirs_pruned() {
+    use super::super::files::{is_excluded, read_local_files, remove_base_copy};
+    for path in [".GIT/config", ".Research/secret.json", ".OMP/mcp.json", "sub/.OMP/mcp.json"] {
+        assert!(is_excluded(path), "{path} should be excluded");
+    }
+    let root = TempDir::new("case-app-folders");
+    root.write("main.tex", "\\documentclass{article}\n");
+    root.write(".GIT/config", "secret");
+    root.write(".Research/secret.json", "{}");
+    root.write(".OMP/mcp.json", "{}");
+    root.write("sub/.OMP/mcp.json", "{}");
+    let local = read_local_files(root.as_ref()).unwrap();
+    assert_eq!(local.files.keys().cloned().collect::<Vec<_>>(), vec!["main.tex".to_string()]);
+
+    write_base_copy(&root, "a/b/c.tex", b"hello\n").unwrap();
+    assert!(root.as_ref().join(".research/overleaf-base/a/b/c.tex").is_file());
+    remove_base_copy(&root, "a/b/c.tex");
+    assert!(!root.as_ref().join(".research/overleaf-base/a").exists());
+    assert!(root.as_ref().join(".research/overleaf-base").is_dir());
+}
+
+#[cfg(unix)]
+#[test]
+fn binary_write_base_copy_never_deletes_through_directory_symlink() {
+    let root = TempDir::new("binary-base-symlink");
+    let outside = TempDir::new("binary-base-outside");
+    outside.write("fig.png", b"precious");
+    let base = root.as_ref().join(".research/overleaf-base");
+    fs::create_dir_all(&base).unwrap();
+    std::os::unix::fs::symlink(outside.as_ref(), base.join("sub")).unwrap();
+
+    write_base_copy(&root, "sub/fig.png", b"\x89PNG\0binary").unwrap();
+    assert!(outside.as_ref().join("fig.png").is_file());
+    assert_eq!(fs::read(outside.as_ref().join("fig.png")).unwrap(), b"precious");
+}
+
 mod project_title;

@@ -51,7 +51,7 @@ impl ReviewModes {
         let seen = self
             .authorship(root, path)
             .map(|authorship| authorship.seen.clone());
-        seen.or_else(|| self.on(root)?.bases.get(path).cloned())
+        seen.or_else(|| self.on(root)?.bases.get(path).map(|b| b.to_string()))
     }
 
     pub fn next_sequence(&mut self) -> u64 {

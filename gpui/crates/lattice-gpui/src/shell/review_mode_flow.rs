@@ -53,6 +53,9 @@ impl Shell {
         let marked = cx.new(|_| MarkedPdf::default());
         let subscriptions = vec![
             cx.observe_in(&modes, window, |this, _, window, cx| {
+                this.overleaf.update(cx, |bridge, cx| {
+                    bridge.reconsider_live_for_agent_changes(cx);
+                });
                 this.sync_marked_pdf(window, cx)
             }),
             cx.observe_in(&marked, window, |this, _, window, cx| {
@@ -165,8 +168,10 @@ impl Shell {
     }
 
     /// Ask for the marked PDF while review mode wants it in this project's
-    /// docked PDF panel, or stop asking.
+    /// docked PDF panel, or stop asking. When Overleaf Review sync is active,
+    /// reconstructs the older text for live Overleaf files from open suggestions.
     pub(super) fn sync_marked_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut overrides: Vec<(String, String)> = Vec::new();
         let wanted = self
             .root(cx)
             .filter(|_| !self.pdf.read(cx).in_window())
@@ -176,13 +181,39 @@ impl Shell {
                 // None either while an engine change holds the paper's PDF back.
                 let shown =
                     store.marked(&root) && !lattice_core::latex::main_pdf_awaits_rebuild(&root);
-                shown.then(|| {
-                    let revision = store.revision(&root);
-                    (root, revision, self.parts.get::<ReviewFlow>().builds)
-                })
+                if !shown {
+                    return None;
+                }
+                let bridge = self.overleaf.read(cx);
+                if bridge.sync_track_changes_active() {
+                    for editor in self.open_editors() {
+                        let path = editor.read(cx).relative().to_string();
+                        if let (Some(live_text), Some(review)) =
+                            (bridge.live_text(&path), bridge.live_review(&path))
+                            && !review.changes.is_empty()
+                        {
+                            let older = lattice_core::overleaf::overleaf_older_text_from_changes(
+                                live_text,
+                                &review.changes,
+                            );
+                            overrides.push((path, older));
+                        }
+                    }
+                    overrides.sort_by(|a, b| a.0.cmp(&b.0));
+                }
+                use std::hash::{Hash as _, Hasher as _};
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                overrides.hash(&mut hasher);
+                let revision = store.revision(&root);
+                Some((
+                    root,
+                    revision,
+                    self.parts.get::<ReviewFlow>().builds,
+                    hasher.finish(),
+                ))
             });
         let marked = self.parts.get::<ReviewFlow>().marked.clone();
-        marked.update(cx, |marked, cx| marked.want(wanted, cx));
+        marked.update(cx, |marked, cx| marked.want(wanted, overrides, cx));
         self.show_marked_pdf(window, cx);
     }
 

@@ -64,6 +64,8 @@ pub(super) struct Live {
     pub(super) review: super::overleaf_review_mock::ReviewMock,
     /// The project's track-changes setting, for everyone.
     pub(super) track_changes: bool,
+    /// Simulate a free-plan project where `features.trackChanges` is false.
+    pub(super) track_changes_unsupported: bool,
     /// Each open socket: its public id and its outgoing frames.
     sockets: Vec<(String, mpsc::Sender<String>)>,
     next_socket: u32,
@@ -244,6 +246,7 @@ fn answer_frame(text: &str, public_id: &str, store: &Arc<impl Store>) -> Vec<Str
         "joinProject" => {
             let project = store.with(|files, live| {
                 let mut project = tree(files);
+                project["features"] = json!({ "trackChanges": !live.track_changes_unsupported });
                 project["trackChangesState"] = json!(live.track_changes);
                 project
             });

@@ -492,6 +492,20 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             t!("Keep it on Overleaf")
         ))
         .description(t!("Overleaf history keeps a copy")),
+        Entry::row(
+            Overleaf,
+            overleaf,
+            "overleaf-sync-track-changes",
+            t!("Sync tracked changes with Overleaf"),
+        )
+        .terms(t!("Review Track Changes suggestions")),
+        Entry::row(
+            Overleaf,
+            overleaf,
+            "overleaf-auto-move-agent-edits",
+            t!("Move all Agent edits to Overleaf"),
+        )
+        .terms(t!("Agent Review Track Changes")),
         Entry::row(Overleaf, overleaf, "overleaf-git-token", t!("Git token"))
             .terms(format!(
                 "{} {} olp keychain",

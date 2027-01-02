@@ -17,69 +17,8 @@ pub(in crate::overleaf) fn is_whole_file(path: &str) -> bool {
 }
 
 /// Whole-file documents' uploads, held while they are edited.
-#[derive(Default)]
-pub(in crate::overleaf) struct WholeFiles {
-    /// Shown in the window's editor now.
-    editing: BTreeSet<String>,
-    /// Shown, with an edit the page has not committed yet (a deck's
-    /// pending inspector change): held even from a flush.
-    drafts: BTreeSet<String>,
-    /// Saved since they last went up.
-    deferred: BTreeSet<String>,
-    /// Held ones the running sync carries up, as they read when it began.
-    carrying: BTreeSet<String>,
-    /// Left: flushed once their writes settle.
-    boundary: BTreeSet<String>,
-    /// Every held one goes with the next flush (⌘S, the window's blur).
-    flush_all: bool,
-    boundary_task: Option<Task<()>>,
-    /// The probe before a push.
-    probe_task: Option<Task<()>>,
-    /// The held files that probe is out for, unless saved again meanwhile.
-    probing: BTreeSet<String>,
-    idle_task: Option<Task<()>>,
-}
-
-impl WholeFiles {
-    pub(super) fn stop_timers(&mut self) {
-        self.boundary_task = None;
-        self.probe_task = None;
-        self.probing.clear();
-        self.idle_task = None;
-        self.boundary.clear();
-        self.flush_all = false;
-    }
-
-    /// A sync starts without `live`: the held files it carries.
-    pub(super) fn sync_started(&mut self, live: &BTreeSet<String>) {
-        self.carrying = self.deferred.difference(live).cloned().collect();
-    }
-
-    /// The sync ended: when it went through, what it carried is up, unless
-    /// saved again meanwhile.
-    pub(super) fn synced(&mut self, succeeded: bool) {
-        let carried = std::mem::take(&mut self.carrying);
-        if succeeded {
-            self.deferred.retain(|path| !carried.contains(path));
-        }
-    }
-
-    /// The probe answered: when it found nothing to send, what it was out
-    /// for is up, unless saved again meanwhile.
-    fn probe_ended(&mut self, unchanged: bool) {
-        let probed = std::mem::take(&mut self.probing);
-        if unchanged {
-            self.deferred.retain(|path| !probed.contains(path));
-        }
-    }
-
-    /// `path` was saved: it waits to go up.
-    fn saved(&mut self, path: &str) {
-        self.carrying.remove(path);
-        self.probing.remove(path);
-        self.deferred.insert(path.to_string());
-    }
-}
+mod whole_files;
+pub(in crate::overleaf) use whole_files::WholeFiles;
 
 impl OverleafBridge {
     /// Files changed on disk under the project (the watcher's report): in
@@ -187,10 +126,11 @@ impl OverleafBridge {
         self.whole_files.boundary.extend(paths);
     }
 
-    fn arm_boundary_flush(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn arm_boundary_flush(&mut self, cx: &mut Context<Self>) {
         self.whole_files.boundary_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(WHOLE_FILE_SETTLE).await;
             this.update(cx, |this, cx| {
+                this.whole_files.boundary_task = None;
                 let mut paths = std::mem::take(&mut this.whole_files.boundary);
                 if std::mem::take(&mut this.whole_files.flush_all) {
                     paths.extend(this.whole_files.deferred.iter().cloned());
@@ -242,6 +182,13 @@ impl OverleafBridge {
             // Once the running sync is over, the flush is the next one.
             self.whole_files.boundary.extend(ready);
             self.arm_boundary_flush(cx);
+            return;
+        }
+        if self.agent_hold_not_ready(cx) {
+            self.whole_files.boundary.extend(ready);
+            if !self.agent_hold_tracking_failed(cx) {
+                self.arm_boundary_flush(cx);
+            }
             return;
         }
         self.push_whole_files(ready, cx);
@@ -314,8 +261,28 @@ impl OverleafBridge {
     /// carries and, in a sync of live mode's own, whole-file documents
     /// still being edited, unless this one carries them; a deck's
     /// uncommitted edit stays out of every sync.
-    pub(super) fn sync_live_paths(&self, options: &SyncOptions, _cx: &App) -> BTreeSet<String> {
+    pub(super) fn sync_live_paths(&self, options: &SyncOptions, cx: &App) -> BTreeSet<String> {
         let mut live = self.live_paths();
+        live.extend(self.promoting_paths().cloned());
+        live.extend(self.unpromoted_paths());
+        // When Overleaf Review sync is opted in and auto-move for Agent edits is
+        // off, hold files with pending Agent edits locally even across temporary
+        // channel disconnects so they are never uploaded plain via REST sync.
+        if self.sync_track_changes_enabled()
+            && !self.auto_move_agent_edits_enabled(cx)
+            && let (Some(root), Some(store)) = (
+                self.root.as_deref(),
+                crate::history::review_mode::store::try_store(cx),
+            )
+        {
+            let st = store.read(cx);
+            live.extend(st.agent_pending_paths(root));
+            live.extend(
+                st.locally_accepted_agent_paths(root)
+                    .into_iter()
+                    .filter(|p| root.join(p).is_file()),
+            );
+        }
         for path in &self.whole_files.editing {
             let carried = !options.automatic || options.include_whole_files.contains(path);
             if !carried || self.whole_files.drafts.contains(path) {
@@ -334,19 +301,36 @@ impl OverleafBridge {
         self.push_waiting = true;
         self.push_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PUSH_DEBOUNCE).await;
+            enum PushWait {
+                Ready,
+                Sleep(Duration),
+                Abort,
+            }
             loop {
                 let wait = this
-                    .update(cx, |this, _| {
+                    .update(cx, |this, cx| {
                         if this.syncing {
-                            return Some(Duration::from_secs(1));
+                            return PushWait::Sleep(Duration::from_secs(1));
                         }
-                        Some(this.gap_left())
+                        if this.agent_hold_not_ready(cx) {
+                            if this.agent_hold_tracking_failed(cx) {
+                                this.push_waiting = false;
+                                return PushWait::Abort;
+                            }
+                            return PushWait::Sleep(Duration::from_millis(250));
+                        }
+                        let left = this.gap_left();
+                        if left.is_zero() {
+                            PushWait::Ready
+                        } else {
+                            PushWait::Sleep(left)
+                        }
                     })
-                    .ok()
-                    .flatten();
+                    .unwrap_or(PushWait::Abort);
                 match wait {
-                    Some(wait) if !wait.is_zero() => cx.background_executor().timer(wait).await,
-                    _ => break,
+                    PushWait::Sleep(delay) => cx.background_executor().timer(delay).await,
+                    PushWait::Ready => break,
+                    PushWait::Abort => return,
                 }
             }
             let probe_root = root.clone();
@@ -461,7 +445,16 @@ impl OverleafBridge {
                             },
                             cx,
                         );
-                        (this.syncing || resting, live)
+                        let not_ready = this.agent_hold_not_ready(cx);
+                        if not_ready
+                            && this.agent_hold_tracking_failed(cx)
+                            && let Some(store) = crate::history::review_mode::store::try_store(cx)
+                        {
+                            store.update(cx, |st, cx| {
+                                st.retry_tracking_if_failed(&root, false, cx);
+                            });
+                        }
+                        (this.syncing || resting || not_ready, live)
                     })
                     .unwrap_or((true, BTreeSet::new()));
                 if !busy {

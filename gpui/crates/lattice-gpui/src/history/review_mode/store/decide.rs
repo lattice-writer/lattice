@@ -59,13 +59,22 @@ impl ReviewModes {
             else {
                 continue;
             };
+            let was_agent = self.agent_pending_paths(root).contains(path.as_str());
+            let changed = self
+                .base_arc(root, path)
+                .is_none_or(|base| !super::same_content(path, &base, &text));
+            if changed {
+                self.note_local_accept(root, path, was_agent);
+            }
             self.stamp(root, path);
             self.bump(root, path);
             let Some(review) = self.projects.get_mut(root).filter(|review| review.active) else {
                 return;
             };
             review.authors.remove(path);
-            review.bases.insert(path.clone(), text.clone());
+            review
+                .bases
+                .insert(path.clone(), std::sync::Arc::from(text.as_str()));
             self.save_soon(root, path, true, cx);
             self.refresh(root, path, Some(&text), cx);
         }
@@ -172,7 +181,7 @@ impl ReviewModes {
                         .iter()
                         .any(|(at, version)| at == path && *version == this.version(&root, path));
                     let after = decision.after.as_deref().map(editor_text);
-                    if unchanged || this.holds(&root, path) == after {
+                    if unchanged || this.holds(&root, path).as_deref() == after.as_deref() {
                         this.wrote(&root, decision, cx);
                     } else {
                         this.reconcile(&root, Some(vec![path.clone()]), cx);
@@ -226,5 +235,101 @@ impl ReviewModes {
             }
             None => self.forget(root, path, cx),
         }
+    }
+
+    /// Paths in `root` that currently have waiting changes touched by `Author::Agent`.
+    pub fn agent_pending_paths(&self, root: &Path) -> std::collections::BTreeSet<String> {
+        let Some(review) = self.on(root) else {
+            return std::collections::BTreeSet::new();
+        };
+        review
+            .changes
+            .keys()
+            .filter(|path| {
+                review.authors.get(*path).is_some_and(|authorship| {
+                    authorship
+                        .everyone()
+                        .contains(&lattice_core::project::Author::Agent)
+                })
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Return `true` when `path` has a waiting hunk at byte range `from..to`
+    /// authored by `Author::Agent`.
+    pub fn is_agent_hunk(&self, root: &Path, path: &str, from: usize, to: usize) -> bool {
+        self.authors(root, path, from, to)
+            .contains(&lattice_core::project::Author::Agent)
+    }
+
+    /// Snapshot local waiting hunks in `path` as `LocalHunkInput`s, alongside `(base, text)`.
+    pub fn local_hunk_inputs(
+        &self,
+        root: &Path,
+        path: &str,
+        current: &str,
+    ) -> Option<(String, Vec<lattice_core::overleaf::LocalHunkInput>)> {
+        let base = self.base_arc(root, path)?;
+        let hunks = super::diff::hunks(&base, current);
+        let inputs = hunks
+            .into_iter()
+            .map(|hunk| lattice_core::overleaf::LocalHunkInput {
+                base_from: hunk.base_from,
+                base_to: hunk.base_to,
+                from: hunk.from,
+                to: hunk.to,
+                removed: hunk.removed(&base).to_string(),
+                added: hunk.added(current).to_string(),
+            })
+            .collect();
+        Some((base.to_string(), inputs))
+    }
+
+    /// Advance `path`'s local base for the exact promoted hunks (never using
+    /// subset indices against the full file's hunk list).
+    pub fn accept_promoted_hunks(
+        &mut self,
+        root: &Path,
+        path: &str,
+        promoted: &[lattice_core::overleaf::LocalHunkInput],
+        replacements: &[(usize, String)],
+        cx: &mut Context<Self>,
+    ) {
+        if promoted.is_empty() {
+            return;
+        }
+        let Some(base) = self.base_arc(root, path) else {
+            return;
+        };
+        let rep_map: std::collections::HashMap<usize, &str> =
+            replacements.iter().map(|(i, s)| (*i, s.as_str())).collect();
+        let mut edits: Vec<(usize, usize, usize, &str)> = promoted
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, hunk)| {
+                if hunk.base_from > hunk.base_to
+                    || hunk.base_to > base.len()
+                    || !base.is_char_boundary(hunk.base_from)
+                    || !base.is_char_boundary(hunk.base_to)
+                {
+                    return None;
+                }
+                if &base[hunk.base_from..hunk.base_to] != hunk.removed.as_str() {
+                    return None;
+                }
+                let replacement = rep_map.get(&idx).copied().unwrap_or(hunk.added.as_str());
+                Some((hunk.base_from, hunk.base_to, idx, replacement))
+            })
+            .collect();
+        if edits.is_empty() {
+            return;
+        }
+        edits.sort_by_key(|(from, to, idx, _)| std::cmp::Reverse((*from, *to, *idx)));
+        let mut next_base = base.to_string();
+        for (from, to, _, replacement) in edits {
+            next_base.replace_range(from..to, replacement);
+        }
+        self.set_base(root, path, next_base, cx);
     }
 }

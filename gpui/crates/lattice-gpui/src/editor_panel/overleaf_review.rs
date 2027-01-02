@@ -11,9 +11,10 @@
 
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
+use gpui::Focusable as _;
 use gpui::{
     App, Context, Entity, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _,
-    WeakEntity, prelude::FluentBuilder as _, px,
+    WeakEntity, Window, prelude::FluentBuilder as _, px,
 };
 use language::BufferSnapshot;
 use lattice_core::overleaf_rt::TrackedChange;
@@ -85,11 +86,49 @@ impl ChangeMark {
     }
 }
 
-/// What the writer asked of a suggestion on its card.
+/// Snapshot of Overleaf Review sync state pushed into each `EditorPanel` so
+/// the Review Bar and hover cards stay in sync without holding a bridge ref.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OverleafReviewSummary {
+    pub linked: bool,
+    pub enabled: bool,
+    /// True when this file is actively live-synced with Overleaf Review.
+    pub active: bool,
+    /// True when Overleaf Review sync is active at the project level (even if
+    /// this specific tab is held locally due to Agent edits or non-live file).
+    pub project_sync_active: bool,
+    pub available: bool,
+    pub checking: bool,
+    pub can_open_settings: bool,
+    pub reason: Option<SharedString>,
+    pub last_checked: Option<SharedString>,
+    pub auto_move_agent_edits: bool,
+    pub unpromoted_file: bool,
+    pub unpromoted_paths: Vec<String>,
+    pub remote_changes_count: usize,
+    pub can_accept_remote: bool,
+    pub remote_busy: bool,
+    pub remote_error: Option<SharedString>,
+}
+
+/// What the writer asked of a suggestion on its card or in the Review Bar.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReviewAction {
     Accept(String),
     Reject(String),
+    AcceptAll,
+    RejectAll,
+    StepRemote(bool),
+    SetOverleafSync(bool),
+    RefreshOverleafCapability,
+    OpenOverleafSettings,
+    MoveHunkToOverleaf {
+        hunk_index: usize,
+    },
+    MoveFileToOverleaf {
+        path: String,
+    },
+    MoveAllAgentEdits,
     /// Resolve a thread (a margin card).
     Resolve(String),
     DeleteThread(String),
@@ -125,6 +164,8 @@ struct Drawn {
     comments: Vec<Range<usize>>,
     /// Each suggestion's range (empty for a deletion) and removed text.
     changes: Vec<(Range<usize>, String)>,
+    /// Suggestion ID corresponding to each entry in `changes`.
+    change_ids: Vec<String>,
 }
 
 #[derive(Default)]
@@ -140,6 +181,10 @@ pub(super) struct ReviewLayer {
     /// A Markdown file's suggestions as its visual editor takes them, kept
     /// for a visual editor made later.
     markdown: Option<serde_json::Value>,
+    /// Latest Overleaf Review sync state for this editor's file.
+    pub(super) summary: Option<OverleafReviewSummary>,
+    /// Whether the Overleaf Review popover panel under the Review Bar is open.
+    pub(super) overleaf_menu_open: bool,
 }
 
 /// The byte offset of each of `units` (UTF-16 positions) in `text`, in one
@@ -210,6 +255,7 @@ impl EditorPanel {
                     continue;
                 }
                 drawn.changes.push((from..from, mark.change.text.clone()));
+                drawn.change_ids.push(mark.change.id.clone());
                 let next = text[from..].chars().next().map_or(0, char::len_utf8);
                 margin.push(super::margin_review::MarginItem {
                     key: format!("change:{}", mark.change.id),
@@ -223,6 +269,7 @@ impl EditorPanel {
                     continue;
                 }
                 drawn.changes.push((from..to, String::new()));
+                drawn.change_ids.push(mark.change.id.clone());
                 margin.push(super::margin_review::MarginItem {
                     key: format!("change:{}", mark.change.id),
                     offset: from,
@@ -249,14 +296,73 @@ impl EditorPanel {
         self.overleaf_review.shown = Some((version, comments, changes));
     }
 
+    /// Update the editor's Overleaf Review sync summary (triggers Review Bar /
+    /// local mark deduplication updates only when changed).
+    pub fn set_overleaf_review_summary(
+        &mut self,
+        summary: OverleafReviewSummary,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overleaf_review.summary.as_ref() == Some(&summary) {
+            return;
+        }
+        let was_active = self
+            .overleaf_review
+            .summary
+            .as_ref()
+            .is_some_and(|s| s.active);
+        let was_auto = self
+            .overleaf_review
+            .summary
+            .as_ref()
+            .is_some_and(|s| s.auto_move_agent_edits);
+        let is_active = summary.active;
+        let is_auto = summary.auto_move_agent_edits;
+        self.overleaf_review.summary = Some(summary);
+        if was_active != is_active || was_auto != is_auto {
+            self.rebuild_review_cards(cx);
+            self.draw_review(cx);
+            self.show_review_in_page(cx);
+        }
+        cx.notify();
+    }
+
     /// The suggestion at the caret, counting either end.
-    fn overleaf_current(&self, cx: &App) -> Option<usize> {
+    pub(super) fn overleaf_current(&self, cx: &App) -> Option<usize> {
         let head = self.selection_offsets(cx).1;
         self.overleaf_review
             .drawn
             .changes
             .iter()
             .position(|(range, _)| range.start <= head && head <= range.end)
+    }
+
+    /// The Overleaf suggestion ID at the caret, if any.
+    pub(super) fn overleaf_current_id(&self, cx: &App) -> Option<String> {
+        let idx = self.overleaf_current(cx)?;
+        self.overleaf_review.drawn.change_ids.get(idx).cloned()
+    }
+
+    /// Move the caret to the exact UTF-16 offset `utf16` and scroll it into view.
+    pub(crate) fn goto_utf16_offset(
+        &mut self,
+        utf16: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use editor::{SelectionEffects, scroll::Autoscroll};
+        let text = self.buffer.read(cx).text();
+        let byte = bytes_at(&text, &[utf16])[0];
+        let at = self.buffer.read(cx).offset_to_point(byte);
+        self.editor.update(cx, |editor, cx| {
+            editor.change_selections(
+                SelectionEffects::scroll(Autoscroll::center()),
+                window,
+                cx,
+                |selections| selections.select_ranges([at..at]),
+            );
+        });
+        window.focus(&self.editor.focus_handle(cx), cx);
     }
 
     fn draw_overleaf_review(&mut self, cx: &mut Context<Self>) {

@@ -17,6 +17,17 @@ use lattice_core::overleaf_rt::tracked;
 
 use super::*;
 
+/// Parameters for [`OverleafBridge::promote_local_hunks`].
+pub struct PromoteLocalHunksRequest {
+    pub expected_token: (std::path::PathBuf, u64, String),
+    pub path: String,
+    pub base: String,
+    pub current: String,
+    pub hunks: Vec<lattice_core::overleaf::LocalHunkInput>,
+    pub resolution: Option<lattice_core::overleaf::ConflictResolution>,
+    pub require_sync_enabled: bool,
+}
+
 impl OverleafBridge {
     /// Run `work` (a REST call) for `busy` (a thread or change id, "all"),
     /// then read the threads again; `after` runs on success.
@@ -43,7 +54,18 @@ impl OverleafBridge {
             let error = t!("The commented file is no longer open live with Overleaf. Try again.");
             return failed(error.into(), cx);
         };
+        if self.review.busy.is_some() {
+            let error: SharedString =
+                t!("Overleaf is still busy with the last change. Try again in a moment.").into();
+            self.review.error = Some(error.clone());
+            cx.notify();
+            failed(error, cx);
+            return;
+        }
+        self.review.busy_token += 1;
+        let busy_token = self.review.busy_token;
         self.review.busy = Some(busy);
+        self.review.pending_decision_busy_doc = None;
         self.review.error = None;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -51,7 +73,9 @@ impl OverleafBridge {
                 .background_spawn(async move { work(&super::super::super::config_dir(), &root) })
                 .await;
             this.update(cx, |this, cx| {
-                this.review.busy = None;
+                if this.review.busy_token == busy_token {
+                    this.review.busy = None;
+                }
                 match done {
                     Ok(()) => after(this, cx),
                     Err(error) => {
@@ -246,7 +270,8 @@ impl OverleafBridge {
     }
 
     /// Accept the live document's suggestions `ids` (Overleaf's endpoint;
-    /// the text does not change).
+    /// the text does not change). Provisional ids trigger an immediate range
+    /// refresh and execute automatically once Overleaf returns server ids.
     pub fn accept_changes(&mut self, path: &str, ids: Vec<String>, cx: &mut Context<Self>) {
         let Some((doc_id, review)) = self
             .doc_of_path(path)
@@ -254,11 +279,38 @@ impl OverleafBridge {
         else {
             return;
         };
-        let provisional = review
+        let snapshots: Vec<_> = review
             .changes
             .iter()
-            .any(|change| ids.contains(&change.id) && tracked::is_provisional(change));
-        if provisional || self.settled_version(&doc_id).is_none() {
+            .filter(|change| ids.contains(&change.id))
+            .cloned()
+            .collect();
+        let has_provisional = snapshots.iter().any(tracked::is_provisional);
+        if has_provisional || self.settled_version(&doc_id).is_none() {
+            if !snapshots.is_empty() {
+                if self.review.busy.is_some() {
+                    let error =
+                        t!("Overleaf is still busy with the last change. Try again in a moment.");
+                    self.refuse(error.to_string(), cx);
+                    return;
+                }
+                self.review.pending_decisions.push(PendingDecision {
+                    path: path.to_string(),
+                    doc_id: doc_id.clone(),
+                    snapshots,
+                    accept: true,
+                });
+                self.review.busy_token += 1;
+                self.review.busy = Some(if ids.len() > 1 {
+                    "all".to_string()
+                } else {
+                    ids.concat()
+                });
+                self.review.pending_decision_busy_doc = Some(doc_id.clone());
+                self.refresh_suggestions_now(doc_id, cx);
+                cx.notify();
+                return;
+            }
             let error =
                 t!("An edit is still on its way to Overleaf. Try accepting again in a moment.");
             return self.refuse(error.to_string(), cx);
@@ -285,14 +337,18 @@ impl OverleafBridge {
         );
     }
 
-    /// Whether `path` is being drafted, which a reject waits for.
+    /// Whether `path` is being drafted, which a reject or promote waits for.
     pub(crate) fn is_drafted(&self, path: &str, cx: &gpui::App) -> bool {
-        self.root
-            .as_ref()
-            .is_some_and(|root| lattice_editor::draft::locked_files(cx).contains(&root.join(path)))
+        self.root.as_ref().is_some_and(|root| {
+            let target = root.join(path);
+            lattice_editor::draft::locked_files(cx)
+                .iter()
+                .any(|locked| same_file(locked, &target))
+        })
     }
 
-    /// Reject the live document's suggestions `ids`.
+    /// Reject the live document's suggestions `ids`. Provisional ids trigger
+    /// an immediate range refresh and execute automatically once resolved.
     pub fn reject_changes(&mut self, path: &str, ids: Vec<String>, cx: &mut Context<Self>) {
         // A reject takes text out of the file, which a timed draft holds
         // still.
@@ -315,13 +371,183 @@ impl OverleafBridge {
             .cloned()
             .collect();
         if changes.iter().any(tracked::is_provisional) {
-            let error = t!("An edit is still on its way to Overleaf. Try again in a moment.");
-            return self.refuse(error.to_string(), cx);
+            if self.review.busy.is_some() {
+                let error =
+                    t!("Overleaf is still busy with the last change. Try again in a moment.");
+                self.refuse(error.to_string(), cx);
+                return;
+            }
+            self.review.busy_token += 1;
+            self.review.busy = Some(if ids.len() == 1 {
+                ids[0].clone()
+            } else {
+                "all".to_string()
+            });
+            self.review.pending_decision_busy_doc = Some(doc_id.clone());
+            self.review.pending_decisions.push(PendingDecision {
+                path: path.to_string(),
+                doc_id: doc_id.clone(),
+                snapshots: changes,
+                accept: false,
+            });
+            self.refresh_suggestions_now(doc_id, cx);
+            cx.notify();
+            return;
         }
         self.review.error = None;
         if let Err(error) = self.send_reject(&doc_id, changes, cx) {
             self.refuse(error, cx);
         }
+    }
+
+    /// Promote local tracked-change hunks of `path` to Overleaf suggestions
+    /// (`meta.tc`). When `resolution` is `None` and conflicts exist (e.g., an
+    /// overlapping co-author suggestion or diverged text), invokes `on_result`
+    /// with `PromoteOutcome::Conflicts` without mutating Overleaf.
+    pub fn promote_local_hunks(
+        &mut self,
+        request: PromoteLocalHunksRequest,
+        on_result: impl FnOnce(
+            Result<lattice_core::overleaf::PromoteOutcome, String>,
+            &mut gpui::App,
+        ) -> bool
+        + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let PromoteLocalHunksRequest {
+            expected_token,
+            path,
+            base,
+            current,
+            hunks,
+            resolution,
+            require_sync_enabled,
+        } = request;
+        if !self.matches_project_token(&expected_token) {
+            let msg = t!("The open project changed.").to_string();
+            cx.defer(move |cx| {
+                let _ = on_result(Err(msg), cx);
+            });
+            return;
+        }
+        if require_sync_enabled && !self.sync_track_changes_enabled() {
+            if resolution.is_some() {
+                self.end_promote(&path);
+                self.reconsider_live(cx);
+                cx.notify();
+            }
+            let msg = t!("Overleaf Review sync is turned off.").to_string();
+            cx.defer(move |cx| {
+                let _ = on_result(Err(msg), cx);
+            });
+            return;
+        }
+        let availability = self.track_changes_availability();
+        if !availability.is_available() {
+            if resolution.is_some() {
+                self.end_promote(&path);
+                self.reconsider_live(cx);
+                cx.notify();
+            }
+            let msg = availability
+                .reason()
+                .unwrap_or_else(|| t!("Overleaf Review sync is currently unavailable.").into())
+                .to_string();
+            cx.defer(move |cx| {
+                let _ = on_result(Err(msg), cx);
+            });
+            return;
+        }
+        if self.is_drafted(&path, cx) {
+            if resolution.is_some() {
+                self.end_promote(&path);
+                self.reconsider_live(cx);
+                cx.notify();
+            }
+            let msg = t!("This file is currently locked by a timed draft. Wait for it to finish before moving edits to Overleaf.").to_string();
+            cx.defer(move |cx| {
+                let _ = on_result(Err(msg), cx);
+            });
+            return;
+        }
+        if !self.can_start_promote_for(&path, resolution.is_some()) {
+            if resolution.is_some() {
+                self.end_promote(&path);
+                self.reconsider_live(cx);
+                cx.notify();
+            }
+            let msg =
+                t!("An edit is still on its way to Overleaf. Try again in a moment.").to_string();
+            cx.defer(move |cx| {
+                let _ = on_result(Err(msg), cx);
+            });
+            return;
+        }
+        self.begin_promote(&path, cx);
+        let promote_path = path.clone();
+        let promote_root = expected_token.0.clone();
+        let work_root = promote_root.clone();
+        let promote_current = current.clone();
+        let work = cx.background_spawn(async move {
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                lattice_core::overleaf::promote_file_hunks(
+                    &super::super::super::config_dir(),
+                    &work_root,
+                    &promote_path,
+                    &base,
+                    &promote_current,
+                    &hunks,
+                    resolution,
+                )
+            })) {
+                Ok(result) => result,
+                Err(_) => Err("Moving edits to Overleaf failed unexpectedly.".to_string()),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let outcome = work.await;
+            let promoted = matches!(
+                outcome,
+                Ok(lattice_core::overleaf::PromoteOutcome::Promoted { .. })
+            );
+            let is_conflicts = matches!(
+                outcome,
+                Ok(lattice_core::overleaf::PromoteOutcome::Conflicts { .. })
+            );
+            let keep_promoting = resolution.is_none() && is_conflicts;
+            let still_current = this
+                .update(cx, |this, _| {
+                    if !this.matches_project_token(&expected_token) {
+                        return false;
+                    }
+                    if !keep_promoting {
+                        this.end_promote(&path);
+                    }
+                    true
+                })
+                .unwrap_or(false);
+            if !still_current {
+                return;
+            }
+            let finalized = cx.update(|cx| on_result(outcome, cx));
+            this.update(cx, |this, cx| {
+                if !this.matches_project_token(&expected_token) {
+                    return;
+                }
+                if promoted && finalized {
+                    this.prune_cleared_unpromoted(cx);
+                    if !this.is_agent_held(&path, cx) && !this.is_unpromoted(&path) {
+                        this.documents.clear_suspended(&path);
+                    }
+                }
+                if !keep_promoting {
+                    this.reconsider_live(cx);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 }
 

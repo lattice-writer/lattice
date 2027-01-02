@@ -67,6 +67,12 @@ impl Run {
                     paused: false,
                     sync_via: Default::default(),
                     permission: None,
+                    sync_track_changes: false,
+                    auto_move_agent_edits: false,
+                    track_changes_capability: None,
+                    track_changes_checked_at: None,
+                    unpromoted_track_changes_paths: Vec::new(),
+                    accepted_unpromoted_paths: Vec::new(),
                 };
                 self.with_window(cx, |shell, window, cx| {
                     let bridge = shell.read(cx).overleaf.clone();

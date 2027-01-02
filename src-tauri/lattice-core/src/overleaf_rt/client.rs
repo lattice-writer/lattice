@@ -518,9 +518,11 @@ impl RealtimeClient {
             asker.resolve(JOIN_SLOT, asked);
         });
         let ack = await_slot(&shared, join_slot).await?;
-        let (tree, permission, track_changes) = parse_project(ack_body(&ack, "joinProject")?)?;
+        let (tree, permission, track_changes, capability) =
+            parse_project(ack_body(&ack, "joinProject")?)?;
         let track_changes = track_changes_for(track_changes.as_ref(), config.user_id.as_deref());
-        let project = ProjectTree::of(&tree, config.user_id.clone(), permission, track_changes);
+        let project =
+            ProjectTree::of(&tree, config.user_id.clone(), permission, track_changes, capability);
         *lock(&shared.tree) = tree;
         shared.emit(RealtimeEvent::ProjectJoined {
             root_folder_id: project.root_folder_id.clone(),

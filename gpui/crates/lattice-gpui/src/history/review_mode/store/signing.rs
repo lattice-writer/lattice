@@ -16,7 +16,10 @@ use crate::history::review_mode::diff;
 /// are carried over by where they are, never by what they say: what it changed
 /// inside someone else's difference is left to nobody.
 pub(super) fn steps(seen: &str, text: &str, writes: &[Signed]) -> Vec<(String, Option<Author>)> {
-    let held = |side: &Option<String>| side.as_deref().map_or_else(String::new, editor_text);
+    let held = |side: &Option<String>| {
+        side.as_deref()
+            .map_or_else(String::new, |s| editor_text(s).into_owned())
+    };
     let mut cursor = seen.to_string();
     let mut steps = Vec::new();
     for write in writes {

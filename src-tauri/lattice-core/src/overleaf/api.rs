@@ -713,3 +713,5 @@ mod download_tests {
         assert_eq!(attempts.load(Ordering::SeqCst), 2);
     }
 }
+
+mod raw;

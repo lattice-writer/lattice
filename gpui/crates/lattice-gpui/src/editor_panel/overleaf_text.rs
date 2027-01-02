@@ -101,13 +101,18 @@ impl EditorPanel {
     /// Overleaf stores for an emoji, or Overleaf's copy taken whole), out of
     /// the undo history and not as typing. `coauthor` when the change is
     /// someone else's, which review mode takes into the base.
-    pub fn take_overleaf_text(&mut self, text: &str, coauthor: bool, cx: &mut Context<Self>) {
+    pub fn take_overleaf_text(
+        &mut self,
+        text: &str,
+        coauthor: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let before = self.buffer.read(cx).text();
         if before == text {
-            return;
+            return true;
         }
         let Some(pass) = write::pass(Writer::Collaborator, &self.buffer, cx) else {
-            return;
+            return false;
         };
         self.overleaf_applying = true;
         self.buffer.update(cx, |buffer, cx| {
@@ -124,6 +129,7 @@ impl EditorPanel {
         if coauthor {
             self.review_coauthor_edited(&before, cx);
         }
+        true
     }
 
     /// Where the file stands with Overleaf (none: not linked).

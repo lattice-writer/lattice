@@ -1,6 +1,8 @@
 //! Intent: with the setting that marks the Agent's changes on, undoing the
 //! writer's own edit gives back the original it had before.
 
+use std::sync::Arc;
+
 use lattice_core::project::{Author, Touch};
 
 use super::*;
@@ -17,8 +19,8 @@ impl Writer {
         Writer {
             steps: Steps::default(),
             now: State {
-                text: seen.to_string(),
-                base: base.to_string(),
+                text: Arc::from(seen),
+                base: Arc::from(base),
                 run: None,
                 touches,
             },
@@ -32,7 +34,7 @@ impl Writer {
             .then(|| vec![step_to(&self.now.text, text.to_string()).1]);
         let stepped = self.steps.edit(self.now.clone(), text, made);
         self.now = State {
-            text: text.to_string(),
+            text: Arc::from(text),
             base: stepped.base,
             run: stepped.run,
             touches: stepped.touches.unwrap_or_default(),

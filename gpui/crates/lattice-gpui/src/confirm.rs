@@ -46,6 +46,9 @@ pub struct Confirm {
     cancel_label: Option<SharedString>,
     destructive: bool,
     on_confirm: Answer,
+    /// Extra ghost actions rendered between Cancel and alternative/confirm
+    /// (for multi-choice conflict resolution).
+    extra_actions: Vec<(SharedString, Answer)>,
     /// A second answer between Cancel and the first, as the Tauri app's
     /// `chooseAction` offers one ("Keep citations" beside "Remove citations
     /// too").
@@ -71,6 +74,7 @@ impl Confirm {
             cancel_label: None,
             destructive: false,
             on_confirm: Rc::new(|_, _| {}),
+            extra_actions: Vec::new(),
             alternative: None,
             on_cancel: None,
             on_replaced: None,
@@ -111,6 +115,16 @@ impl Confirm {
 
     pub fn on_confirm(mut self, answer: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_confirm = Rc::new(answer);
+        self
+    }
+
+    /// Offer an additional action between Cancel and the primary answer.
+    pub fn extra_action(
+        mut self,
+        label: impl Into<SharedString>,
+        answer: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.extra_actions.push((label.into(), Rc::new(answer)));
         self
     }
 
@@ -436,6 +450,29 @@ impl Render for ConfirmHost {
                 move |this, _, cx| this.close_asked(serial, cx),
             )),
         );
+        for (idx, (label, answer)) in question.extra_actions.iter().cloned().enumerate() {
+            let button = Button::new(
+                (
+                    "confirm-extra",
+                    self.serial.saturating_mul(16).saturating_add(idx),
+                ),
+                label,
+            )
+            .ghost()
+            .on_click(ModalLayer::closing(
+                ("confirm", self.serial),
+                cx,
+                move |this, window, cx| {
+                    if this.serial != serial || this.pending.is_none() {
+                        return;
+                    }
+                    this.pending = None;
+                    cx.notify();
+                    answer(window, cx);
+                },
+            ));
+            card = card.action(button);
+        }
         if let Some((label, answer)) = question.alternative.clone() {
             let button = Button::new(("confirm-alternative", self.serial), label).on_click(
                 ModalLayer::closing(("confirm", self.serial), cx, move |this, window, cx| {

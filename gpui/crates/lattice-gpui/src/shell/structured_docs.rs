@@ -21,16 +21,21 @@ impl Shell {
             let read_only = if repairing {
                 ReadOnly::All
             } else {
-                self.overleaf.read(cx).read_only(&root)
+                self.overleaf.read(cx).read_only(&root, cx)
             };
             write::set_read_only(root, read_only, cx);
         }
         for editor in self.open_editors() {
             let panel = editor.read(cx);
             // A file from outside the project is only ever read.
+            let bridge = self.overleaf.read(cx);
             let editable = panel.origin().is_none()
                 && !repairing
-                && self.overleaf.read(cx).may_edit(panel.relative());
+                && bridge.may_edit(panel.relative(), cx)
+                && (!bridge.collaborates()
+                    || bridge.can_review()
+                    || bridge.doc_of_path(panel.relative()).is_none()
+                    || !crate::history::conflicts::has_conflict_markers(&panel.overleaf_text(cx)));
             // A drafted file stays locked; the gate learns whether it may
             // still be written.
             let drafting = panel.drafting(cx);

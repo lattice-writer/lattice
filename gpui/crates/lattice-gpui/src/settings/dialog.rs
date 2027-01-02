@@ -268,12 +268,14 @@ impl SettingsDialog {
         if let Some(live) = &live_preview {
             subscriptions.push(cx.observe(live, |_, _, cx| cx.notify()));
         }
+        super::overleaf_pane::observe_bridge(&shell, &mut subscriptions, cx);
         subscriptions.push(cx.on_release(|this: &mut Self, cx| {
             this.providers
                 .update(cx, |surface, cx| surface.set_shown(false, cx));
         }));
 
         let tab = super::pages::drawn(tab.unwrap_or(settings.settings_tab));
+        super::overleaf_pane::refresh_if_overleaf(tab, &shell, cx);
         let logs = cx.new(|cx| super::logs_pane::LogsPane::new(window, cx));
         Self {
             tab,
@@ -411,6 +413,7 @@ impl SettingsDialog {
         if tab != self.tab {
             self.tab = tab;
             self.sync_providers(cx);
+            super::overleaf_pane::refresh_if_overleaf(tab, &self.shell, cx);
             // Every page shares the viewport, which starts at its top.
             self.scroll.set_offset(point(px(0.), px(0.)));
             self.rows.borrow_mut().clear();

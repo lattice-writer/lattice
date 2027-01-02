@@ -26,8 +26,8 @@
 //! once.
 
 use crate::overleaf::files::{
-    disk_path, is_build_output_of, is_transient_pdf_render_path, BuildPdf, OverleafIgnore,
-    APP_FOLDERS, BASE_DIR,
+    disk_path, is_app_folder_name, is_build_output_of, is_transient_pdf_render_path, BuildPdf,
+    OverleafIgnore, BASE_DIR,
 };
 use crate::{latex, wide_event};
 use serde::{Deserialize, Serialize};
@@ -81,7 +81,7 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 /// Whether the sync never looks inside the folder at `rel`, `name`: Lattice's
 /// own state and version folders, and the agent's PDF renders.
 fn never_synced_folder(rel: &str, name: &str) -> bool {
-    APP_FOLDERS.contains(&name) || is_transient_pdf_render_path(rel)
+    is_app_folder_name(name) || is_transient_pdf_render_path(rel)
 }
 
 /// What a folder holds, everything under it included, Finder's `.DS_Store`

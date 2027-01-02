@@ -102,6 +102,15 @@ impl OverleafBridge {
             self.release_doc(&doc_id);
             return;
         };
+        if self.is_agent_held(&path, cx)
+            || self.is_unpromoted(&path)
+            || self.live_track_changes_blocked()
+        {
+            self.review_doc_left(&doc_id);
+            self.release_doc(&doc_id);
+            cx.notify();
+            return;
+        }
         let buffer = panel.read(cx).overleaf_text(cx);
         let mut ot = OtDocument::new(joined.text.clone(), joined.version);
         self.review_doc_joined(&doc_id, joined.comments.clone(), joined.changes.clone());

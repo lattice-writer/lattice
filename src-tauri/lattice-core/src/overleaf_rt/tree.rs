@@ -6,7 +6,7 @@
 //! path. So the only way to keep a path→document map current without
 //! re-reading the project is to hold the tree itself and resolve paths from it.
 
-use super::events::{DocEntry, EntityEntry, Permission, RealtimeEvent};
+use super::events::{DocEntry, EntityEntry, Permission, RealtimeEvent, TrackChangesCapability};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -73,6 +73,8 @@ pub struct ProjectTree {
     /// Whether edits should be recorded as suggestions rather than applied
     /// outright, for this account.
     pub track_changes: bool,
+    /// Whether this project's owner plan / server supports Track Changes.
+    pub track_changes_capability: TrackChangesCapability,
     /// Each binary file's content hash by its id, where Overleaf gave one
     /// (see `TreeNode::hash`): what lets a sync tell an unchanged figure
     /// without downloading it, and check one it does download.
@@ -83,6 +85,7 @@ pub struct ProjectTree {
 impl ProjectTree {
     pub(super) fn of(
         tree: &Tree, user_id: Option<String>, permission: Permission, track_changes: bool,
+        track_changes_capability: TrackChangesCapability,
     ) -> Self {
         ProjectTree {
             root_folder_id: tree.root.clone(),
@@ -93,6 +96,7 @@ impl ProjectTree {
             user_id,
             permission,
             track_changes,
+            track_changes_capability,
             file_hashes: tree.file_hashes(),
         }
     }
@@ -250,8 +254,10 @@ impl Tree {
 /// `joinProject` answers with `[error, project, permissions, protocolVersion]`;
 /// `project.rootFolder` is an array holding the single root folder. Also returns
 /// the raw `trackChangesState`, which only the caller (who knows whose account
-/// this is) can interpret.
-pub(super) fn parse_project(body: &[Value]) -> Result<(Tree, Permission, Option<Value>), String> {
+/// this is) can interpret, and whether the project supports Track Changes.
+pub(super) fn parse_project(
+    body: &[Value],
+) -> Result<(Tree, Permission, Option<Value>, TrackChangesCapability), String> {
     let first = body
         .first()
         .ok_or_else(|| "Overleaf's joinProject answer carried no project.".to_string())?;
@@ -279,10 +285,22 @@ pub(super) fn parse_project(body: &[Value]) -> Result<(Tree, Permission, Option<
         return Err("Overleaf's root folder has no id.".to_string());
     }
     let track_changes = project.get("trackChangesState").cloned();
+    let features = project.get("features").filter(|v| v.is_object());
+    let features_flag = features.and_then(|f| f.get("trackChanges")).and_then(Value::as_bool);
+    let track_changes_state_truthy = match track_changes.as_ref() {
+        Some(Value::Bool(true)) => true,
+        Some(Value::Object(map)) => map.values().any(|v| v.as_bool() == Some(true)),
+        _ => false,
+    };
+    let capability = TrackChangesCapability::from_project(
+        features_flag,
+        track_changes_state_truthy,
+        features.is_some(),
+    );
     let mut tree = Tree::from_root(root);
     tree.set_root_doc(project.get("rootDoc_id").and_then(Value::as_str));
     tree.project_name = project.get("name").and_then(Value::as_str).map(str::to_string);
-    Ok((tree, permission, track_changes))
+    Ok((tree, permission, track_changes, capability))
 }
 
 #[cfg(test)]
@@ -324,5 +342,50 @@ mod tests {
         for root_doc in [json!("file-1"), json!("doc-unknown"), Value::Null] {
             assert_eq!(joined(root_doc.clone()).root_document(), None, "{root_doc}");
         }
+    }
+
+    #[test]
+    fn track_changes_capability_is_parsed_from_features_and_state() {
+        let mut p = project_tree();
+        p["features"] = json!({ "trackChanges": true });
+        assert_eq!(
+            parse_project(&[p.clone(), json!("owner")]).unwrap().3,
+            TrackChangesCapability::Supported
+        );
+
+        p["features"] = json!({ "trackChanges": false });
+        p["trackChangesState"] = json!(true);
+        assert_eq!(
+            parse_project(&[p.clone(), json!("owner")]).unwrap().3,
+            TrackChangesCapability::Unsupported
+        );
+
+        let mut p = project_tree();
+        p["trackChangesState"] = json!(false);
+        assert_eq!(parse_project(&[p, json!("owner")]).unwrap().3, TrackChangesCapability::Unknown);
+
+        let mut p_on = project_tree();
+        p_on["trackChangesState"] = json!(true);
+        assert_eq!(
+            parse_project(&[p_on, json!("owner")]).unwrap().3,
+            TrackChangesCapability::Supported
+        );
+
+        let mut p = project_tree();
+        p["features"] = json!({});
+        assert_eq!(parse_project(&[p, json!("owner")]).unwrap().3, TrackChangesCapability::Unknown);
+
+        let mut p_null = project_tree();
+        p_null["trackChangesState"] = Value::Null;
+        p_null["features"] = Value::Null;
+        assert_eq!(
+            parse_project(&[p_null, json!("owner")]).unwrap().3,
+            TrackChangesCapability::Unknown
+        );
+
+        assert_eq!(
+            parse_project(&[project_tree(), json!("owner")]).unwrap().3,
+            TrackChangesCapability::Unknown
+        );
     }
 }

@@ -17,6 +17,7 @@ impl OverleafBridge {
     pub fn set_window_active(&mut self, active: bool, cx: &mut Context<Self>) {
         if active {
             self.window_came_forward();
+            self.maybe_refresh_stale_capability(cx);
         } else {
             // Going to the browser is when co-authors look: what waits in a
             // whole-file editor goes up.

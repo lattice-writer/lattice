@@ -25,9 +25,11 @@ use super::{
 };
 use crate::latex::default_root_document;
 use crate::{commands, project};
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
-use std::path::Path;
-use walkdir::WalkDir;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// What latexdiff is asked for: every change and deleted text, on every page.
 /// [`MARKUP`], not `colour`, says how they look.
@@ -94,8 +96,19 @@ pub struct ReviewChanges {
 pub fn review_changes_pdf(
     root: &Path, exports: &ChangesExports, export: u64,
 ) -> Result<ReviewChanges, String> {
+    review_changes_pdf_with_overrides(root, &[], exports, export)
+}
+
+/// Like [`review_changes_pdf`], but overlays `older_overrides` (project-relative
+/// path and pre-suggestion text, e.g. reconstructed from Overleaf Review
+/// suggestions) onto the `older/` snapshot. When `older_overrides` is non-empty,
+/// this also works when `.research/review/base/` does not exist.
+pub fn review_changes_pdf_with_overrides(
+    root: &Path, older_overrides: &[(String, String)], exports: &ChangesExports, export: u64,
+) -> Result<ReviewChanges, String> {
     let manifest = project::read_manifest(root)?;
-    let document = default_root_document(&manifest)?.path.replace('\\', "/");
+    let raw_document = default_root_document(&manifest)?.path.replace('\\', "/");
+    let document = validate_relative_path(&raw_document, "document path")?;
     // Nor a marked one, until the paper is built with the engine chosen now.
     if project::pdf_awaits_rebuild(root, &document) {
         return Err(crate::latex::AWAITS_REBUILD.to_string());
@@ -105,24 +118,107 @@ pub fn review_changes_pdf(
         return Err("Only a LaTeX document can show its changes marked.".to_string());
     }
     let bases = project::review_base_directory(root);
-    if !bases.is_dir() {
+    ensure_no_symlinks_under(root, Path::new(project::REVIEW_DIRECTORY).join("base").as_path())?;
+    if !bases.is_dir() && older_overrides.is_empty() {
         return Err("Review mode is off in this project.".to_string());
     }
+    let normalized_overrides = validate_overrides(older_overrides)?;
     let build = root.join(project::REVIEW_DIRECTORY).join("build");
+    ensure_no_symlinks_under(root, Path::new(project::REVIEW_DIRECTORY).join("build").as_path())?;
+    static REVIEW_BUILD_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    let lock_key = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let build_lock = {
+        let mut map = REVIEW_BUILD_LOCKS
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        map.entry(lock_key).or_insert_with(|| Arc::new(Mutex::new(()))).clone()
+    };
+    let _build_guard = build_lock.lock().unwrap_or_else(|poison| poison.into_inner());
+    if !exports.is_current(export) {
+        return Err("Stopped.".to_string());
+    }
     let (older, newer) = (build.join("older"), build.join("newer"));
+    ensure_no_symlinks_under(&build, Path::new("older"))?;
+    ensure_no_symlinks_under(&build, Path::new("newer"))?;
+    let doc_dir = Path::new(&document).parent().unwrap_or(Path::new(""));
     let outputs = changes_name(document.rsplit('/').next().unwrap_or(&document), "");
-    let _ = fs::remove_dir_all(&older);
-    mirror(&bases, &older, None)?;
-    for path in project::review_excluded(root)? {
-        let destination = older.join(&path);
+    let finished_dir_name = format!(".{}-finished", outputs.trim_end_matches('.'));
+    let finished_dir_rel = doc_dir.join(&finished_dir_name);
+    let digest_file = build.join(".marked-digest");
+    let cached_pdf_name = changes_name(&document, "pdf");
+    let cached_tex_name = changes_name(&document, "tex");
+    let finished_marker_name = changes_name(&document, super::marked::FINISHED);
+    let cached_pdf = newer.join(&cached_pdf_name);
+    let finished_marker = newer.join(&finished_marker_name);
+    ensure_no_symlinks_under(&build, Path::new(".marked-digest"))?;
+    ensure_no_symlinks_under(&newer, Path::new(&cached_pdf_name))?;
+    ensure_no_symlinks_under(&newer, Path::new(&cached_tex_name))?;
+    ensure_no_symlinks_under(&newer, Path::new(&finished_marker_name))?;
+    ensure_no_symlinks_under(&newer, &finished_dir_rel)?;
+    // Incrementally update `older/` instead of wiping and recopying unchanged bases.
+    let mut kept_older = BTreeSet::new();
+    if bases.is_dir() {
+        mirror(&bases, &older, None, Some(&mut kept_older))?;
+        for path in project::review_excluded(root)? {
+            let rel_path = Path::new(&path);
+            let src = ensure_no_symlinks_relative(root, rel_path)?;
+            let destination = ensure_no_symlinks_relative(&older, rel_path)?;
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            }
+            if fs::symlink_metadata(&src).is_ok_and(|meta| meta.file_type().is_file()) {
+                kept_older.insert(rel_path.to_path_buf());
+                copy_if_changed(&src, &destination)?;
+            }
+        }
+    } else {
+        mirror(root, &older, Some((doc_dir, &outputs)), Some(&mut kept_older))?;
+    }
+    for (rel, text) in &normalized_overrides {
+        let destination = join_safe_under(&older, rel, true)?;
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
-        let _ = fs::copy(root.join(&path), destination);
+        kept_older.insert(PathBuf::from(rel));
+        write_override(&destination, text)?;
     }
-    mirror(root, &newer, Some(&outputs))?;
+    prune_removed(&older, &kept_older, None)?;
+    let mut kept_newer = BTreeSet::new();
+    mirror(root, &newer, Some((doc_dir, &outputs)), Some(&mut kept_newer))?;
+    prune_removed(&newer, &kept_newer, Some((doc_dir, &outputs)))?;
     if !older.join(&document).is_file() {
         return Err(format!("{document} was made after review mode was turned on, so there is nothing to mark its changes against."));
+    }
+    // Fast path: when every reviewable file matches its base and the paper's
+    // own PDF exists and is strictly newer than all inputs, reuse it; when
+    // inputs match the last finished clean marked build, reuse `main-changes.pdf`.
+    let digest = inputs_digest(
+        &older,
+        &newer,
+        &document,
+        &manifest,
+        &normalized_overrides,
+        doc_dir,
+        &outputs,
+    );
+    if let Some(digest) = &digest {
+        if digest.same_content {
+            let paper_pdf = root.join(&document).with_extension("pdf");
+            if paper_pdf_is_fresh(&paper_pdf, root, &outputs) {
+                if let Ok(pdf) = fs::read(&paper_pdf) {
+                    return Ok(ReviewChanges { pdf, gap: None });
+                }
+            }
+        }
+        if finished_marker.is_file()
+            && fs::read_to_string(&digest_file).ok().as_deref() == Some(digest.hash.as_str())
+            && cached_pdf.is_file()
+        {
+            if let Ok(pdf) = fs::read(&cached_pdf) {
+                return Ok(ReviewChanges { pdf, gap: None });
+            }
+        }
     }
     for folder in [&newer, &older] {
         if let Some(chain) = input_loop::input_loop(folder, &document) {
@@ -131,6 +227,16 @@ pub fn review_changes_pdf(
     }
     if !commands::available("latexdiff") {
         return Err(super::LATEXDIFF_MISSING.to_string());
+    }
+    // Clear the cached digest before building so a failed run that overwrites
+    // `main-changes.pdf` can never leave a stale digest pointing at broken output.
+    // Hold the export lock so a superseded run cannot delete a newer run's digest.
+    let removed = exports.run_if_current(export, || fs::remove_file(&digest_file));
+    match removed {
+        None => return Err("Stopped.".to_string()),
+        Some(Ok(())) => {}
+        Some(Err(error)) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Some(Err(error)) => return Err(format!("Could not reset review build cache: {error}")),
     }
     let latexdiff = commands::resolve("latexdiff");
     let run = Runner { exports, export, capture: &build };
@@ -142,193 +248,35 @@ pub fn review_changes_pdf(
         (built.unmarked > 0).then_some(MarkGap::SomeChanges)
     };
     let pdf = fs::read(&built.pdf).map_err(|error| error.to_string())?;
+    if let Some(digest) = &digest {
+        if gap.is_none() && finished_marker.is_file() && exports.is_current(export) {
+            ensure_no_symlinks_under(&build, Path::new(".marked-digest"))?;
+            let tmp_name = format!(".marked-digest.{export}.tmp");
+            let tmp = build.join(&tmp_name);
+            ensure_no_symlinks_under(&build, Path::new(&tmp_name))?;
+            let _ = fs::remove_file(&tmp);
+            let wrote = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)
+                .and_then(|mut file| file.write_all(digest.hash.as_bytes()));
+            if wrote.is_ok() {
+                match exports.run_if_current(export, || fs::rename(&tmp, &digest_file)) {
+                    Some(Ok(())) => {}
+                    Some(Err(_)) | None => {
+                        let _ = fs::remove_file(&tmp);
+                    }
+                }
+            } else {
+                let _ = fs::remove_file(&tmp);
+            }
+        }
+    }
     Ok(ReviewChanges { pdf, gap })
 }
 
-/// Put `source`'s files under `target`: the paper's LaTeX copied (only when it
-/// changed, so latexmk sees what did), anything else linked when `link` names
-/// the build's outputs (`main-changes.`), which are neither linked nor copied.
-/// Lattice's own folder, git's and other hidden folders are left out.
-fn mirror(source: &Path, target: &Path, link: Option<&str>) -> Result<(), String> {
-    let entries = WalkDir::new(source).max_depth(8).into_iter().filter_entry(|entry| {
-        entry.depth() == 0
-            || !(entry.file_type().is_dir() && entry.file_name().to_string_lossy().starts_with('.'))
-    });
-    for entry in entries.filter_map(Result::ok) {
-        if !entry.file_type().is_file() {
-            continue;
-        }
-        let relative = entry.path().strip_prefix(source).map_err(|error| error.to_string())?;
-        let destination = target.join(relative);
-        if link.is_some_and(|outputs| entry.file_name().to_string_lossy().starts_with(outputs)) {
-            if fs::symlink_metadata(&destination).is_ok_and(|meta| meta.file_type().is_symlink()) {
-                let _ = fs::remove_file(&destination);
-            }
-            continue;
-        }
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        // Copy resources on Windows so review builds need no symlink privilege.
-        if project::is_reviewable_path(&relative.to_string_lossy())
-            || link.is_none()
-            || cfg!(windows)
-        {
-            let text = fs::read(entry.path()).map_err(|error| error.to_string())?;
-            if fs::read(&destination).ok().as_deref() != Some(text.as_slice()) {
-                let _ = fs::remove_file(&destination);
-                fs::write(&destination, text).map_err(|error| error.to_string())?;
-            }
-        } else if fs::symlink_metadata(&destination).is_err() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(entry.path(), &destination)
-                .map_err(|error| format!("Could not link {}: {error}", relative.display()))?;
-        }
-    }
-    Ok(())
-}
+mod cache;
+use cache::*;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_support::TempDir;
-
-    #[test]
-    fn the_newer_version_copies_the_latex_and_links_the_rest() {
-        let root = TempDir::new("review-mirror");
-        root.write("main.tex", "Hello.\n");
-        root.write("figures/plot.pdf", "%PDF");
-        root.write(".research/annotations.json", "{}");
-        let target = TempDir::new("review-mirror-target");
-        mirror(&root, &target, Some("main-changes.")).unwrap();
-        assert!(!fs::symlink_metadata(target.join("main.tex")).unwrap().file_type().is_symlink());
-        assert_eq!(
-            fs::symlink_metadata(target.join("figures/plot.pdf")).unwrap().file_type().is_symlink(),
-            cfg!(unix)
-        );
-        assert_eq!(fs::read(target.join("figures/plot.pdf")).unwrap(), b"%PDF");
-        assert!(!target.join(".research").exists());
-
-        // An edit since reaches the copy on the next build.
-        root.write("main.tex", "Hello again.\n");
-        mirror(&root, &target, Some("main-changes.")).unwrap();
-        assert_eq!(fs::read_to_string(target.join("main.tex")).unwrap(), "Hello again.\n");
-    }
-
-    #[test]
-    fn the_build_never_writes_through_to_an_exported_pdf_in_the_project() {
-        let root = TempDir::new("review-outputs");
-        root.write("main.tex", "Hello.\n");
-        // What "Export PDF with changes…" saved beside the paper.
-        root.write("main-changes.pdf", "%PDF exported");
-        root.write("main-changes.log", "exported log");
-        let target = TempDir::new("review-outputs-target");
-        // A link an earlier build left behind is taken away too.
-        crate::test_support::symlink(
-            root.join("main-changes.log"),
-            target.join("main-changes.log"),
-        )
-        .unwrap();
-        mirror(&root, &target, Some("main-changes.")).unwrap();
-        assert!(fs::symlink_metadata(target.join("main-changes.pdf")).is_err());
-        assert!(fs::symlink_metadata(target.join("main-changes.log")).is_err());
-
-        // latexmk writes its outputs by name in the build folder.
-        fs::write(target.join("main-changes.pdf"), "%PDF review build").unwrap();
-        fs::write(target.join("main-changes.log"), "review log").unwrap();
-        assert_eq!(fs::read_to_string(root.join("main-changes.pdf")).unwrap(), "%PDF exported");
-        assert_eq!(fs::read_to_string(root.join("main-changes.log")).unwrap(), "exported log");
-    }
-
-    #[test]
-    fn without_review_mode_there_is_nothing_to_mark_against() {
-        let root = TempDir::new("review-off");
-        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
-        root.write("main.tex", "\\documentclass{article}\n\\begin{document}x\\end{document}\n");
-        let exports = ChangesExports::default();
-        let error = review_changes_pdf(&root, &exports, exports.begin()).unwrap_err();
-        assert_eq!(error, "Review mode is off in this project.");
-    }
-
-    /// The whole path: review mode on, an edit, and the marked PDF built
-    /// under `.research/review/` with the paper's own files untouched.
-    #[test]
-    #[ignore = "requires latexdiff and a working pdfLaTeX installation"]
-    fn marks_the_changes_since_review_mode_was_turned_on() {
-        let root = TempDir::new("review-pdf");
-        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
-        let paper = |body: &str| {
-            format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
-        };
-        root.write("main.tex", paper("Attention lets a decoder look at encoder states."));
-        project::start_review(&root).unwrap();
-        root.write("main.tex", paper("Attention lets a decoder retrieve encoder states."));
-        let exports = ChangesExports::default();
-        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap().pdf;
-        assert!(pdf.starts_with(b"%PDF-"));
-        let marked =
-            fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex")).unwrap();
-        assert!(
-            marked.contains(r"\DIFadd{retrieve") && marked.contains(r"\DIFdel{look at"),
-            "{marked}"
-        );
-        assert!(!root.join("main-changes.pdf").exists() && !root.join("main.pdf").exists());
-    }
-
-    /// The captain's paper: the base has no `.bbl` (review mode keeps only
-    /// `.tex` and `.bib`), the project has the one its last build wrote, and
-    /// latexdiff flattened that in as added text, marking natbib's
-    /// `\csname urlstyle\endcsname`: "Missing \endcsname inserted", with
-    /// plainer markup too. Both sides now flatten the same bibliography.
-    #[test]
-    #[ignore = "requires latexdiff and a working pdfLaTeX installation"]
-    fn a_bibliography_the_base_lacks_is_not_marked() {
-        let root = TempDir::new("review-bbl");
-        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
-        let paper = |body: &str| {
-            format!("\\documentclass{{article}}\n\\usepackage[numbers]{{natbib}}\n\\begin{{document}}\n{body}~\\citep{{he2016}}.\n\\bibliographystyle{{plainnat}}\n\\bibliography{{refs}}\n\\end{{document}}\n")
-        };
-        root.write("main.tex", paper("Residual networks train deep models"));
-        root.write("refs.bib", "@article{he2016,title={Deep residual learning},author={He, Kaiming},journal={CVPR},year={2016}}\n");
-        project::start_review(&root).unwrap();
-        root.write("main.tex", paper("Residual networks train very deep models"));
-        // What BibTeX wrote for the paper's own build, natbib's header first.
-        root.write("main.bbl", "\\begin{thebibliography}{1}\n\\providecommand{\\natexlab}[1]{#1}\n\\providecommand{\\url}[1]{\\texttt{#1}}\n\\expandafter\\ifx\\csname urlstyle\\endcsname\\relax\n  \\providecommand{\\doi}[1]{doi: #1}\\else\n  \\providecommand{\\doi}{doi: \\begingroup \\urlstyle{rm}\\Url}\\fi\n\n\\bibitem[He(2016)]{he2016}\nKaiming He.\n\\newblock Deep residual learning.\n\\newblock \\emph{CVPR}, 2016.\n\n\\end{thebibliography}\n");
-        let exports = ChangesExports::default();
-        let pdf = review_changes_pdf(&root, &exports, exports.begin()).unwrap().pdf;
-        assert!(pdf.starts_with(b"%PDF-"));
-        let marked =
-            fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex")).unwrap();
-        assert!(marked.contains(r"\DIFadd{very }"), "{marked}");
-        // The bibliography is BibTeX's, so none of it is marked.
-        let bibliography = &marked[marked.find("\\begin{thebibliography}").unwrap()..];
-        assert!(!bibliography.contains("\\DIF"), "{bibliography}");
-    }
-
-    /// A removed package leaves its commands in the last build's `.aux`, which
-    /// stops TeX. That once fell through to the plainer markup, unannounced,
-    /// with the changed maths unmarked.
-    #[test]
-    #[ignore = "requires latexdiff and a working pdfLaTeX installation"]
-    fn a_stale_aux_does_not_cost_the_maths_its_marks() {
-        let root = TempDir::new("review-stale-aux");
-        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
-        let paper = |preamble: &str, body: &str| {
-            format!("\\documentclass{{article}}\n{preamble}\n\\begin{{document}}\n{body}\n\\end{{document}}\n")
-        };
-        // What such a package does: its own command, written into the .aux.
-        let package = "\\makeatletter\\def\\note{}\\AtBeginDocument{\\immediate\\write\\@auxout{\\string\\note}}\\makeatother";
-        root.write("main.tex", paper(package, "Old.\n\\[ a + b \\]"));
-        project::start_review(&root).unwrap();
-        let exports = ChangesExports::default();
-        for preamble in [package, ""] {
-            root.write("main.tex", paper(preamble, "New.\n\\[ a + c \\]"));
-            let review = review_changes_pdf(&root, &exports, exports.begin()).unwrap();
-            assert_eq!(review.gap, None);
-            let marked =
-                fs::read_to_string(root.join(".research/review/build/newer/main-changes.tex"))
-                    .unwrap();
-            assert!(marked.contains(r"\DIFadd{a + c }"), "{marked}");
-        }
-    }
-}
+mod tests;

@@ -240,7 +240,7 @@ fn editor(
             dialog,
             Row::new("mark-agent-changes", t!("Mark the Agent’s changes"))
                 .description(
-                    t!("What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked."),
+                    t!("What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked. Overleaf Review sync options are in Settings › Overleaf."),
                     cx,
                 )
                 .control(mark_agent)

@@ -39,6 +39,22 @@ pub struct Touch {
     pub by: Vec<Author>,
 }
 
+/// One prior authorship snapshot stored as compact inverse edits rather than a
+/// full copy of `seen`, keeping normal typing O(edit) in time and memory.
+#[derive(Clone, Debug)]
+struct EarlierEntry {
+    /// Inverse edits (in forward order) that turn the text after this step
+    /// back into the text before it.
+    inverse: Vec<(Range<usize>, String)>,
+    touches: Vec<Touch>,
+}
+
+impl EarlierEntry {
+    fn byte_len(&self) -> usize {
+        self.inverse.iter().map(|(_, text)| text.len()).sum()
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Authorship {
     /// The text the spans are measured in.
@@ -49,7 +65,7 @@ pub struct Authorship {
     #[serde(default)]
     pub deleted: Option<Author>,
     #[serde(skip)]
-    earlier: Vec<(String, Vec<Touch>)>,
+    earlier: Vec<EarlierEntry>,
 }
 
 impl Authorship {
@@ -67,7 +83,50 @@ impl Authorship {
         if edits.is_empty() {
             return;
         }
-        let before = (self.seen.clone(), self.touches.clone());
+        let before_touches = self.touches.clone();
+        let mut shift: isize = 0;
+        let mut inverse = Vec::with_capacity(edits.len());
+        let mut valid_edits = true;
+        let mut prev_end = 0usize;
+        for (range, insert) in edits {
+            if range.start < prev_end
+                || range.start > range.end
+                || range.end > self.seen.len()
+                || !self.seen.is_char_boundary(range.start)
+                || !self.seen.is_char_boundary(range.end)
+            {
+                valid_edits = false;
+                break;
+            }
+            prev_end = range.end;
+            let Some(start) = range.start.checked_add_signed(shift) else {
+                valid_edits = false;
+                break;
+            };
+            let Some(end) = start.checked_add(insert.len()) else {
+                valid_edits = false;
+                break;
+            };
+            let Some(ins_len) = isize::try_from(insert.len()).ok() else {
+                valid_edits = false;
+                break;
+            };
+            let Some(del_len) = isize::try_from(range.len()).ok() else {
+                valid_edits = false;
+                break;
+            };
+            let Some(next_shift) = shift.checked_add(ins_len).and_then(|v| v.checked_sub(del_len))
+            else {
+                valid_edits = false;
+                break;
+            };
+            inverse.push((start..end, self.seen[range.clone()].to_string()));
+            shift = next_shift;
+        }
+        if !valid_edits {
+            self.earlier.clear();
+            return;
+        }
         // Last first, so the earlier ranges still hold.
         for (range, insert) in edits.iter().rev() {
             self.seen.replace_range(range.clone(), insert);
@@ -76,19 +135,58 @@ impl Authorship {
         self.join();
         // An earlier text typed again, or written back by anyone else, is a
         // new change: only an undo puts the old names back.
-        let undone = self.earlier.iter().rev().find(|(seen, _)| *seen == self.seen);
-        if let (true, Some((_, touches))) = (undoes, undone) {
-            self.touches = touches.clone();
+        if undoes && !self.earlier.is_empty() {
+            let mut candidate = self.seen.clone();
+            let mut safe = true;
+            for (range, removed) in inverse.iter().rev() {
+                if range.start <= range.end
+                    && range.end <= candidate.len()
+                    && candidate.is_char_boundary(range.start)
+                    && candidate.is_char_boundary(range.end)
+                {
+                    candidate.replace_range(range.clone(), removed);
+                } else {
+                    safe = false;
+                    break;
+                }
+            }
+            if safe {
+                for entry in self.earlier.iter().rev() {
+                    let mut entry_safe = true;
+                    for (range, removed) in entry.inverse.iter().rev() {
+                        if range.start <= range.end
+                            && range.end <= candidate.len()
+                            && candidate.is_char_boundary(range.start)
+                            && candidate.is_char_boundary(range.end)
+                        {
+                            candidate.replace_range(range.clone(), removed);
+                        } else {
+                            entry_safe = false;
+                            break;
+                        }
+                    }
+                    if !entry_safe {
+                        self.earlier.clear();
+                        break;
+                    }
+                    if candidate == self.seen {
+                        self.touches = entry.touches.clone();
+                        break;
+                    }
+                }
+            } else {
+                self.earlier.clear();
+            }
         }
-        self.earlier.push(before);
+        self.earlier.push(EarlierEntry { inverse, touches: before_touches });
         let mut bytes = 0;
         let keep = self
             .earlier
             .iter()
             .rev()
             .take(EARLIER_STATES)
-            .take_while(|(seen, _)| {
-                bytes += seen.len();
+            .take_while(|entry| {
+                bytes += entry.byte_len();
                 bytes <= EARLIER_BYTES
             })
             .count();

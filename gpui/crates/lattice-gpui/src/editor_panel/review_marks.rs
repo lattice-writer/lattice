@@ -22,11 +22,12 @@
 
 use language::Buffer;
 use lattice_editor::write;
-use std::{cell::RefCell, ops::Range, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
 
 use editor::{SelectionEffects, ToOffset as _, scroll::Autoscroll};
 use gpui::{
-    App, Context, Focusable as _, IntoElement, ParentElement as _, SharedString, WeakEntity, Window,
+    App, Context, Focusable as _, IntoElement, ParentElement as _, SharedString, Styled as _,
+    WeakEntity, Window, div, px,
 };
 use language::BufferSnapshot;
 use lattice_core::project::{self as core_project, Author, Untracked};
@@ -53,17 +54,17 @@ const LAYER: &str = "review-mode";
 
 /// The hunks' hover cards: each one's range in the buffer as it was when they
 /// were drawn (a deletion covers the character after its point), its index,
-/// the version of the file it was drawn from, the words it took out and put
-/// in, and who did it.
-type Cards = Rc<RefCell<Vec<(Range<usize>, usize, u64, (String, String), SharedString)>>>;
+/// the version of the file it was drawn from, and who did it. The changed
+/// words themselves are sliced lazily only when a card opens.
+type Cards = Rc<RefCell<Vec<(Range<usize>, usize, u64, SharedString)>>>;
 
 #[derive(Default)]
 pub(super) struct ReviewMarks {
     /// None while review mode is off for this file.
-    base: Option<String>,
+    base: Option<Arc<str>>,
     /// The text the hunks were worked out against.
     text: String,
-    hunks: Vec<Hunk>,
+    hunks: Arc<Vec<Hunk>>,
     /// The change the caret was on when they were last drawn.
     current: Option<usize>,
     /// The review mode the base belongs to.
@@ -129,7 +130,7 @@ impl EditorPanel {
         let (base, session, version) = {
             let store = store.read(cx);
             (
-                store.base_for(&root, &self.relative),
+                store.base_arc(&root, &self.relative),
                 store.session(&root),
                 store.version(&root, &self.relative),
             )
@@ -148,12 +149,23 @@ impl EditorPanel {
                 // Edits made before this editor saw tracking.
                 self.review_seen(&self.review_text(cx), Source::Disk, cx);
             }
-        } else if base == self.review_marks.base
-            && version == self.review_marks.version
-            && self.review_names(cx) == self.review_marks.names
-        {
-            cx.notify();
-            return;
+        } else {
+            let same_base = match (&base, &self.review_marks.base) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref(),
+                (None, None) => true,
+                _ => false,
+            };
+            if same_base && version == self.review_marks.version {
+                let authors = self.review_names(cx);
+                if authors != self.review_marks.names {
+                    self.review_marks.names = authors;
+                    self.rebuild_review_cards(cx);
+                    self.draw_review(cx);
+                    self.show_review_in_page(cx);
+                }
+                cx.notify();
+                return;
+            }
         }
         self.review_marks.base = base;
         self.recompute_review(cx);
@@ -269,7 +281,7 @@ impl EditorPanel {
         let after = self.buffer.read(cx).text();
         self.review_seen(&after, Source::Coauthor, cx);
         let (advanced, touched) = diff::base_after(&base, before, &after);
-        if advanced != base {
+        if advanced != base.as_ref() {
             // A co-author's edit is no undo step of the writer's.
             self.review_marks.undo.clear();
             self.review_marks.redo.clear();
@@ -289,52 +301,39 @@ impl EditorPanel {
     }
 
     fn store_review_base(&mut self, base: String, cx: &mut Context<Self>) {
-        self.review_marks.base = Some(base.clone());
+        self.review_marks.base = Some(Arc::from(base.as_str()));
         let root = self.project_root(cx);
         let path = self.relative.clone();
         store::store(cx).update(cx, |store, cx| store.set_base(&root, &path, base, cx));
     }
 
-    /// Work the changes out from the base and the text, and draw them.
+    /// Work the changes out from the base and the text, reusing the store's
+    /// cached hunks when they match the current version and length.
     fn recompute_review(&mut self, cx: &mut Context<Self>) {
         let text = self.buffer.read(cx).text();
+        let root = self.project_root(cx);
+        let (version, cached) = store::try_store(cx).map_or((0, None), |store| {
+            let store = store.read(cx);
+            let version = store.version(&root, &self.relative);
+            let cached = self
+                .review_marks
+                .base
+                .as_deref()
+                .and_then(|base| store.cached_hunks(&root, &self.relative, base, &text));
+            (version, cached)
+        });
         let hunks = match &self.review_marks.base {
-            Some(base) if self.structured.is_none() => diff::hunks(base, &text),
-            _ => Vec::new(),
+            Some(base) if self.structured.is_none() => {
+                cached.unwrap_or_else(|| Arc::new(diff::hunks(base, &text)))
+            }
+            _ => Arc::default(),
         };
         self.review_marks.hunks = hunks;
-        let version = store::try_store(cx).map_or(0, |store| {
-            store
-                .read(cx)
-                .version(&self.project_root(cx), &self.relative)
-        });
         self.review_marks.version = version;
         let authors = self.review_names(cx);
-        let hunks = std::mem::take(&mut self.review_marks.hunks);
-        let mut cards = Vec::new();
-        if let Some(base) = &self.review_marks.base {
-            for (index, hunk) in hunks.iter().enumerate() {
-                // A deletion's card sits over the character its text stands
-                // before; an insertion's (or a replacement's) over its text.
-                let end = if hunk.to > hunk.from {
-                    hunk.to
-                } else {
-                    hunk.from + text[hunk.from..].chars().next().map_or(1, char::len_utf8)
-                };
-                let change = (
-                    hunk.removed(base).to_string(),
-                    hunk.added(&text).to_string(),
-                );
-                cards.push((
-                    hunk.from..end,
-                    index,
-                    version,
-                    change,
-                    authors.get(index).cloned().unwrap_or_default(),
-                ));
-            }
-        }
-        *self.review_marks.cards.borrow_mut() = cards;
+        self.review_marks.text = text;
+        self.review_marks.names = authors;
+        self.rebuild_review_cards(cx);
         if !self.review_marks.provider && self.review_marks.base.is_some() {
             self.review_marks.provider = true;
             let provider = ReviewCards {
@@ -345,30 +344,97 @@ impl EditorPanel {
                 lattice.add_hover_provider(Rc::new(provider))
             });
         }
-        self.review_marks.text = text;
-        self.review_marks.hunks = hunks;
-        self.review_marks.names = authors;
         self.draw_review(cx);
         self.show_review_in_page(cx);
         cx.notify();
     }
 
-    /// Draw the changes, the one at the caret stronger.
-    fn draw_review(&mut self, cx: &mut Context<Self>) {
+    /// Rebuild `review_marks.cards` using the exact same Overleaf suppression
+    /// rules as `draw_review` so hover cards never collide with Overleaf's.
+    pub(super) fn rebuild_review_cards(&mut self, cx: &App) {
+        let summary = self.overleaf_review.summary.as_ref();
+        let overleaf_active = summary.is_some_and(|s| s.active);
+        let auto_move = summary.is_some_and(|s| s.auto_move_agent_edits);
+        let root = self.project_root(cx);
+        let store = overleaf_active.then(|| store::try_store(cx)).flatten();
+        let mut cards = Vec::new();
+        if self.review_marks.base.is_some() && !(overleaf_active && auto_move) {
+            let text = &self.review_marks.text;
+            let version = self.review_marks.version;
+            for (index, hunk) in self.review_marks.hunks.iter().enumerate() {
+                if overleaf_active {
+                    let is_agent = store.as_ref().is_some_and(|store| {
+                        store
+                            .read(cx)
+                            .is_agent_hunk(&root, &self.relative, hunk.from, hunk.to)
+                    });
+                    if !is_agent {
+                        continue;
+                    }
+                }
+                let end = if hunk.to > hunk.from {
+                    hunk.to
+                } else {
+                    hunk.from + text[hunk.from..].chars().next().map_or(1, char::len_utf8)
+                };
+                cards.push((
+                    hunk.from..end,
+                    index,
+                    version,
+                    self.review_marks
+                        .names
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_default(),
+                ));
+            }
+        }
+        *self.review_marks.cards.borrow_mut() = cards;
+    }
+
+    /// Draw the changes, the one at the caret stronger. When Overleaf Review
+    /// sync is active on this file, suppress local marks for non-Agent hunks
+    /// (or all local marks if Agent edits auto-move) so Overleaf's marks stay
+    /// the single source of truth with zero double-painting.
+    pub(super) fn draw_review(&mut self, cx: &mut Context<Self>) {
         let current = diff::hunk_at(&self.review_marks.hunks, self.review_caret(cx), false);
         self.review_marks.current = current;
+        let summary = self.overleaf_review.summary.as_ref();
+        let overleaf_active = summary.is_some_and(|s| s.active);
+        let auto_move = summary.is_some_and(|s| s.auto_move_agent_edits);
+        let root = self.project_root(cx);
         let marks = &self.review_marks;
-        let changes = marks.base.iter().flat_map(|base| {
+        let store = overleaf_active.then(|| store::try_store(cx)).flatten();
+        let changes: Vec<tracked::Change<'_>> = if overleaf_active && auto_move {
+            Vec::new()
+        } else {
             marks
-                .hunks
+                .base
                 .iter()
-                .enumerate()
-                .map(move |(index, hunk)| tracked::Change {
-                    range: hunk.from..hunk.to,
-                    removed: hunk.removed(base),
-                    current: current == Some(index),
+                .flat_map(|base| {
+                    marks.hunks.iter().enumerate().filter_map(|(index, hunk)| {
+                        if overleaf_active {
+                            let is_agent = store.as_ref().is_some_and(|store| {
+                                store.read(cx).is_agent_hunk(
+                                    &root,
+                                    &self.relative,
+                                    hunk.from,
+                                    hunk.to,
+                                )
+                            });
+                            if !is_agent {
+                                return None;
+                            }
+                        }
+                        Some(tracked::Change {
+                            range: hunk.from..hunk.to,
+                            removed: hunk.removed(base),
+                            current: current == Some(index),
+                        })
+                    })
                 })
-        });
+                .collect()
+        };
         let (bands, inline) = tracked::changes(changes, cx.palette());
         self.lattice.update(cx, |lattice, cx| {
             lattice.set_bands(LAYER, bands, cx);
@@ -423,7 +489,7 @@ impl EditorPanel {
     }
 
     /// The newest selection's tail and head, as byte offsets.
-    pub(super) fn selection_offsets(&self, cx: &App) -> (usize, usize) {
+    pub(crate) fn selection_offsets(&self, cx: &App) -> (usize, usize) {
         let editor = self.editor.read(cx);
         let snapshot = editor.buffer().read(cx).snapshot(cx);
         let selection = editor.selections.newest_anchor();
@@ -531,7 +597,14 @@ impl EditorPanel {
         };
         let text = self.review_marks.text.clone();
         if accept {
-            self.accept_review_base(diff::accepted_base_of(&base, &text, hunks), cx);
+            let root = self.project_root(cx);
+            let was_agent = store::try_store(cx).is_some_and(|st| {
+                let st = st.read(cx);
+                hunks
+                    .iter()
+                    .any(|hunk| st.is_agent_hunk(&root, &self.relative, hunk.from, hunk.to))
+            });
+            self.accept_review_base(diff::accepted_base_of(&base, &text, hunks), was_agent, cx);
         } else {
             let Some(pass) = self.pass(cx) else {
                 return false;
@@ -614,7 +687,7 @@ impl HoverProvider for ReviewCards {
     fn target(&self, _: &BufferSnapshot, offset: usize, _: &App) -> Option<HoverTarget> {
         let cards = self.cards.borrow();
         // One card per hunk: a replacement's two halves are accepted together.
-        let (range, index, version, change, author) = cards
+        let (range, index, version, author) = cards
             .iter()
             .find(|(range, ..)| range.start <= offset && offset < range.end)?
             .clone();
@@ -624,7 +697,7 @@ impl HoverProvider for ReviewCards {
             id: "review-change",
             card: Rc::new(move |_, _, cx| {
                 let shown = (index, version);
-                review_card(shown, &change, author.clone(), &panel, cx).into_any_element()
+                review_card(shown, author.clone(), &panel, cx).into_any_element()
             }),
         })
     }
@@ -633,11 +706,22 @@ impl HoverProvider for ReviewCards {
 /// The writer's change, with Accept and Reject for it alone.
 fn review_card(
     (index, version): (usize, u64),
-    (removed, added): &(String, String),
     author: SharedString,
     panel: &WeakEntity<EditorPanel>,
     cx: &App,
 ) -> impl IntoElement {
+    let (removed, added) = panel
+        .upgrade()
+        .and_then(|panel| {
+            let marks = &panel.read(cx).review_marks;
+            let base = marks.base.as_deref()?;
+            let hunk = marks.hunks.get(index)?;
+            Some((
+                hunk.removed(base).to_string(),
+                hunk.added(&marks.text).to_string(),
+            ))
+        })
+        .unwrap_or_default();
     let decide = |accept: bool| {
         let panel = panel.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
@@ -656,20 +740,57 @@ fn review_card(
         dot: cx.palette().accent,
         author,
         age: None,
-        removed: removed.clone(),
-        added: added.clone(),
+        removed,
+        added,
     };
     let drafting = panel
         .upgrade()
         .is_some_and(|panel| panel.read(cx).draft_running());
-    change_card::card("review-change-card", cx).child(change_card::entry(
+    let can_move_to_overleaf = panel.upgrade().is_some_and(|panel| {
+        panel
+            .read(cx)
+            .overleaf_review
+            .summary
+            .as_ref()
+            .is_some_and(|s| {
+                s.enabled && s.available && (!s.auto_move_agent_edits || s.unpromoted_file)
+            })
+    });
+    let mut card = change_card::card("review-change-card", cx).child(change_card::entry(
         change,
         (
             accept.on_click(decide(true)),
             reject.disabled(drafting).on_click(decide(false)),
         ),
         cx,
-    ))
+    ));
+    if can_move_to_overleaf {
+        let panel = panel.clone();
+        card = card.child(
+            div().pt(px(4.)).flex().justify_end().child(
+                lattice_ui::components::Button::new(
+                    "review-change-move-overleaf",
+                    t!("Move to Overleaf"),
+                )
+                .ghost()
+                .compact()
+                .disabled(drafting)
+                .icon(lattice_ui::Icon::CLOUD)
+                .on_click(move |_, _, cx| {
+                    panel
+                        .update(cx, |panel, cx| {
+                            if panel.review_marks.version == version {
+                                cx.emit(EditorPanelEvent::OverleafReview(
+                                    super::ReviewAction::MoveHunkToOverleaf { hunk_index: index },
+                                ));
+                            }
+                        })
+                        .ok();
+                }),
+            ),
+        );
+    }
+    card
 }
 
 /// What made the buffer's last change: its page, an undo, or typing.

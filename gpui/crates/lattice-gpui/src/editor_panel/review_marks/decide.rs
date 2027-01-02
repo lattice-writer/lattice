@@ -36,6 +36,8 @@ pub(super) struct Accepted {
     authors: Option<Authorship>,
     at: Anchor,
     seq: u64,
+    counted_overleaf_accept: bool,
+    was_agent: bool,
 }
 
 impl EditorPanel {
@@ -291,7 +293,12 @@ impl EditorPanel {
     /// Accept every change: the base becomes the text. One undo step.
     pub(in crate::editor_panel) fn review_accept_all(&mut self, cx: &mut Context<Self>) {
         let text = self.review_text(cx);
-        self.accept_review_base(text, cx);
+        let root = self.project_root(cx);
+        let was_agent = store::store(cx)
+            .read(cx)
+            .agent_pending_paths(&root)
+            .contains(&self.relative);
+        self.accept_review_base(text, was_agent, cx);
     }
 
     /// Reject every change in the source: the text goes back to the base, one
@@ -305,14 +312,22 @@ impl EditorPanel {
     }
 
     /// The writer's accept: the base becomes `base`, one undo step.
-    pub(super) fn accept_review_base(&mut self, base: String, cx: &mut Context<Self>) {
+    pub(super) fn accept_review_base(
+        &mut self,
+        base: String,
+        was_agent: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(before) = self.review_marks.base.clone() else {
             return;
         };
-        if before == base {
+        if before.as_ref() == base.as_str() {
             return;
         }
         let root = self.project_root(cx);
+        let counted_overleaf_accept = store::store(cx).update(cx, |store, _| {
+            store.note_local_accept(&root, &self.relative, was_agent)
+        });
         let authors = store::store(cx)
             .read(cx)
             .authorship(&root, &self.relative)
@@ -320,11 +335,13 @@ impl EditorPanel {
         let at = self.review_anchor(cx);
         let seq = store::store(cx).update(cx, |store, _| store.next_sequence());
         self.review_marks.undo.push(Accepted {
-            before,
+            before: before.to_string(),
             after: base.clone(),
             authors,
             at,
             seq,
+            counted_overleaf_accept,
+            was_agent,
         });
         self.review_marks.redo.clear();
         self.store_review_base(base, cx);
@@ -360,6 +377,9 @@ impl EditorPanel {
         self.review_marks.redo.push(accept.clone());
         let root = self.project_root(cx);
         store::store(cx).update(cx, |store, cx| {
+            if accept.counted_overleaf_accept {
+                store.undo_local_accept(&root, &self.relative, accept.was_agent);
+            }
             store.set_authorship(&root, &self.relative, accept.authors, cx)
         });
         self.store_review_base(accept.before, cx);
@@ -426,7 +446,7 @@ impl EditorPanel {
 
     /// ⇧⌘Z: make the accept taken back again, while the text is as it was.
     pub(in crate::editor_panel) fn review_redo(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(accept) = self.review_marks.redo.last().cloned() else {
+        let Some(mut accept) = self.review_marks.redo.last().cloned() else {
             return false;
         };
         if !self.review_stands_at(&accept.at, cx)
@@ -434,6 +454,10 @@ impl EditorPanel {
         {
             return false;
         }
+        let root = self.project_root(cx);
+        accept.counted_overleaf_accept = store::store(cx).update(cx, |store, _| {
+            store.note_local_accept(&root, &self.relative, accept.was_agent)
+        });
         self.review_marks.redo.pop();
         self.review_marks.undo.push(accept.clone());
         self.store_review_base(accept.after, cx);

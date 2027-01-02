@@ -36,25 +36,50 @@ const tokens = (text: string): string[] => text.match(TOKEN) ?? [];
 /** Every place `base` and `current` differ, in document order. */
 export function reviewHunks(base: string, current: string): ReviewHunk[] {
   if (base === current) return [];
-  const a = splitLines(base);
-  const b = splitLines(current);
-  // Most of a long paper is untouched: trim it before matching what is left.
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
-  let tail = 0;
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
-  const aMiddle = a.slice(head, a.length - tail);
-  const bMiddle = b.slice(head, b.length - tail);
+  // Trim common whole lines before splitting lines or building offset tables.
+  const maxPrefix = Math.min(base.length, current.length);
+  let commonPrefix = 0;
+  while (commonPrefix < maxPrefix && base.charCodeAt(commonPrefix) === current.charCodeAt(commonPrefix)) {
+    commonPrefix += 1;
+  }
+  const lastNewline = commonPrefix > 0 ? base.lastIndexOf("\n", commonPrefix - 1) : -1;
+  const prefix = lastNewline >= 0 ? lastNewline + 1 : 0;
+  const maxSuffix = Math.min(base.length - prefix, current.length - prefix);
+  let commonSuffix = 0;
+  while (
+    commonSuffix < maxSuffix
+    && base.charCodeAt(base.length - 1 - commonSuffix) === current.charCodeAt(current.length - 1 - commonSuffix)
+  ) {
+    commonSuffix += 1;
+  }
+  let baseEnd = base.length - commonSuffix;
+  let curEnd = current.length - commonSuffix;
+  if (
+    (baseEnd > prefix && base.charCodeAt(baseEnd - 1) !== 10)
+    || (curEnd > prefix && current.charCodeAt(curEnd - 1) !== 10)
+  ) {
+    const nextNewline = base.indexOf("\n", baseEnd);
+    if (nextNewline >= 0) {
+      const advance = nextNewline - baseEnd + 1;
+      baseEnd += advance;
+      curEnd += advance;
+    } else {
+      baseEnd = base.length;
+      curEnd = current.length;
+    }
+  }
+  const aMiddle = splitLines(base.slice(prefix, baseEnd));
+  const bMiddle = splitLines(current.slice(prefix, curEnd));
   const runs = changedRuns(aMiddle, bMiddle, LINE_LIMIT)
     ?? [{ aFrom: 0, aTo: aMiddle.length, bFrom: 0, bTo: bMiddle.length }];
-  const aStarts = lineStarts(a);
-  const bStarts = lineStarts(b);
+  const aStarts = lineStarts(aMiddle);
+  const bStarts = lineStarts(bMiddle);
   const hunks: ReviewHunk[] = [];
   for (const run of runs) {
-    const baseFrom = aStarts[head + run.aFrom]!;
-    const from = bStarts[head + run.bFrom]!;
+    const baseFrom = prefix + aStarts[run.aFrom]!;
+    const from = prefix + bStarts[run.bFrom]!;
     hunks.push(...wordHunks(
-      base.slice(baseFrom, aStarts[head + run.aTo]!), current.slice(from, bStarts[head + run.bTo]!), baseFrom, from,
+      base.slice(baseFrom, prefix + aStarts[run.aTo]!), current.slice(from, prefix + bStarts[run.bTo]!), baseFrom, from,
     ));
   }
   return hunks;

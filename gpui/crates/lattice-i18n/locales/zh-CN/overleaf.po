@@ -1,3 +1,7 @@
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "1 Overleaf suggestion"
+msgstr "1 条 Overleaf 建议"
+
 #: lattice-gpui/src/overleaf/bridge/git.rs
 msgid "A merge with Overleaf is waiting on you"
 msgstr "与 Overleaf 的合并正在等你处理"
@@ -6,6 +10,26 @@ msgstr "与 Overleaf 的合并正在等你处理"
 msgid "A sync with Overleaf is running. Send once it finishes."
 msgstr "正在与 Overleaf 同步，同步完成后再发送。"
 
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Accept all {0} Overleaf suggestions?"
+msgstr "接受全部 {0} 条 Overleaf 建议？"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Accept or reject local changes in {0} first."
+msgstr "请先在本地接受或拒绝 {0} 中的更改。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Accept or reject these local Agent changes first before turning on automatic Agent syncing: {0}"
+msgstr "请先在本地接受或拒绝以下 Agent 修改，再开启自动同步 Agent 修改：{0}"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Accepting on Overleaf is permanent and cannot be undone with ⌘Z."
+msgstr "在 Overleaf 上接受修改是永久操作，无法通过 ⌘Z 撤销。"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "Agent Review Track Changes"
+msgstr "Agent 审阅修订"
+
 #: lattice-gpui/src/overleaf/bridge/git.rs
 msgid "Cancel merge"
 msgstr "取消合并"
@@ -13,6 +37,14 @@ msgstr "取消合并"
 #: lattice-gpui/src/shell/overleaf_flow.rs
 msgid "Cancel the merge with Overleaf?"
 msgstr "取消与 Overleaf 的合并？"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Checked {0}"
+msgstr "检查于 {0}"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Checking Overleaf Track Changes support…"
+msgstr "正在检查 Overleaf 修订支持…"
 
 #: lattice-gpui/src/editor_panel/annotations.rs
 msgid "Comment discarded"
@@ -33,6 +65,10 @@ msgstr "可见行上的评论与修订建议。滚动以查看其他内容。"
 #: lattice-gpui/src/shell/overleaf_collab.rs
 msgid "Comments go to Overleaf once this file is open live with it."
 msgstr "此文件与 Overleaf 实时同步后，评论才会发送到 Overleaf。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Could not move edits to Overleaf"
+msgstr "无法将修改移至 Overleaf"
 
 #: lattice-gpui/src/overleaf/bridge/ignore.rs
 msgid "Could not remove {0} from Overleaf"
@@ -62,6 +98,10 @@ msgstr "所有标记处都已解决。完成合并即可上传，或取消合并
 msgid "Every message in the thread will be removed from Overleaf. This cannot be undone."
 msgstr "此讨论中的所有消息都将从 Overleaf 移除。此操作无法撤销。"
 
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Every pending suggestion in this file will be undone on Overleaf."
+msgstr "此文件中的所有待处理建议都将在 Overleaf 上撤销。"
+
 #: lattice-gpui/src/history/overleaf.rs
 msgid "Files added since will be deleted, and everything else will be rewound to match. The only way back from here is another restore."
 msgstr "此后新增的文件将被删除，其余内容都会回退到当时的状态。之后只能通过再次恢复来撤回。"
@@ -90,13 +130,25 @@ msgstr "它所在的文字已从文档中删除。"
 msgid "Keep Overleaf"
 msgstr "保留 Overleaf 的"
 
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Keep auto-move off"
+msgstr "保持关闭自动移至"
+
 #: lattice-gpui/src/shell/overleaf_flow.rs
 msgid "Keep merging"
 msgstr "继续合并"
 
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Keep mine as suggestion"
+msgstr "保留我的修改为建议"
+
 #: lattice-gpui/src/editor_panel/conflict_choices.rs
 msgid "Keep this Mac"
 msgstr "保留本机的"
+
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "Last checked {0}"
+msgstr "上次检查：{0}"
 
 #: lattice-gpui/src/editor_panel/conflict_choices.rs
 msgid "Last sync"
@@ -106,6 +158,10 @@ msgstr "上次同步"
 msgid "Lattice needs its live connection to Overleaf to remove {names}. Try again once it's connected."
 msgstr "移除 {names} 需要与 Overleaf 的实时连接，连接后请再试一次。"
 
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Link this project to Overleaf to sync tracked changes."
+msgstr "将此项目关联到 Overleaf 以同步修订。"
+
 #: lattice-gpui/src/overleaf/collab.rs
 msgid "Local notes"
 msgstr "本地批注"
@@ -113,6 +169,38 @@ msgstr "本地批注"
 #: lattice-gpui/src/overleaf/bridge/git.rs
 msgid "Merge with Overleaf cancelled"
 msgstr "已取消与 Overleaf 的合并"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Move all Agent edits to Overleaf"
+msgstr "将所有 Agent 修改移至 Overleaf"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Move and turn on"
+msgstr "移至并开启"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Move pending Agent edits to Overleaf first?"
+msgstr "先将待处理的 Agent 修改移至 Overleaf 吗？"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Move them to Overleaf as your suggestions now, or keep them as-is and only track new edits going forward?"
+msgstr "现在将它们作为你的建议移至 Overleaf，还是保持原样仅跟踪后续的新编辑？"
+
+#: lattice-gpui/src/editor_panel/review_files.rs
+msgid "Move to Overleaf"
+msgstr "移至 Overleaf"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Moved edits to Overleaf, but the open editor could not be updated."
+msgstr "已将修改移至 Overleaf，但无法更新当前打开的编辑器。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Moved {0} edit(s) to Overleaf as suggestions"
+msgstr "已将 {0} 处修改作为建议移至 Overleaf"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "No suggestions on Overleaf"
+msgstr "Overleaf 上没有建议"
 
 #: lattice-gpui/src/overleaf/outcome.rs
 msgid "Not brought down, as .overleafignore asks: {files}."
@@ -126,9 +214,33 @@ msgstr "未连接到 Overleaf。重新连接后即可发送评论。"
 msgid "Not sent to Overleaf, because they are not committed: {files}. Commit them, then sync again."
 msgstr "因为尚未提交，这些文件没有发送到 Overleaf：{files}。请先提交，再同步一次。"
 
+#: lattice-gpui/src/overleaf/bridge/review/actions.rs
+msgid "Open a linked Overleaf project first."
+msgstr "请先打开已关联的 Overleaf 项目。"
+
 #: lattice-gpui/src/overleaf/bridge/git.rs
 msgid "Open the linked Overleaf project before changing how it syncs."
 msgstr "请先打开已关联的 Overleaf 项目，再更改它的同步方式。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Overleaf Review"
+msgstr "Overleaf 审阅"
+
+#: lattice-gpui/src/overleaf/bridge/review/actions.rs
+msgid "Overleaf Review sync is currently unavailable."
+msgstr "Overleaf 审阅同步当前不可用。"
+
+#: lattice-gpui/src/overleaf/bridge/review/actions.rs
+msgid "Overleaf Review sync is turned off."
+msgstr "Overleaf 审阅同步已关闭。"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Overleaf Review sync isn’t available with Git bridge sync. Switch to Overleaf sync in Settings › Overleaf."
+msgstr "Git 桥接同步不支持 Overleaf 审阅同步。请在“设置 › Overleaf”中切换为 Overleaf 同步。"
+
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "Overleaf Review sync unavailable"
+msgstr "Overleaf 审阅同步不可用"
 
 #: lattice-gpui/src/overleaf/bridge/finished.rs
 msgid "Overleaf asked to wait, retrying in {seconds} s"
@@ -138,6 +250,26 @@ msgstr "Overleaf 要求稍候，{seconds} 秒后重试"
 msgid "Overleaf is still busy with the last change. Try again in a moment."
 msgstr "Overleaf 仍在处理上一项更改，请稍后再试。"
 
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Overleaf live channel is offline ({reason}). Reconnect or click Refresh."
+msgstr "Overleaf 实时通道已离线（{reason}）。请重新连接或点击刷新。"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Overleaf off"
+msgstr "Overleaf 已关闭"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Overleaf paused"
+msgstr "Overleaf 已暂停"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Overleaf settings"
+msgstr "Overleaf 设置"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Overleaf syncing is paused. Resume syncing to use Overleaf Review."
+msgstr "Overleaf 同步已暂停。恢复同步后即可使用 Overleaf 审阅。"
+
 #: lattice-gpui/src/shell/commands/projects.rs
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "Pause Overleaf sync"
@@ -146,6 +278,10 @@ msgstr "暂停 Overleaf 同步"
 #: lattice-gpui/src/shell/overleaf_flow/control.rs
 msgid "Pause sync"
 msgstr "暂停同步"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Reject all {0} Overleaf suggestions?"
+msgstr "拒绝全部 {0} 条 Overleaf 建议？"
 
 #: lattice-gpui/src/overleaf/bridge/ignore.rs
 msgid "Remove from Overleaf"
@@ -162,6 +298,10 @@ msgstr "要移除此 Overleaf 版本的“{comment}”标签吗？"
 #: lattice-gpui/src/overleaf/bridge/ignore.rs
 msgid "Removed {names} from Overleaf. The copy here stays."
 msgstr "已从 Overleaf 移除 {names}，本地副本保留。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Resolve Overleaf Review conflict"
+msgstr "解决 Overleaf 审阅冲突"
 
 #: lattice-gpui/src/overleaf/bridge/git.rs
 msgid "Resolve the marked spots in {files}, then finish the merge to send it up. Cancel puts the project back as it was before this sync."
@@ -184,9 +324,25 @@ msgstr "恢复 Overleaf 同步"
 msgid "Resume sync"
 msgstr "恢复同步"
 
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "Review & Track Changes"
+msgstr "审阅与修订"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "Review Track Changes suggestions"
+msgstr "审阅修订建议"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Reviewer role: your edits sync as suggestions, but only editors/owners can accept changes."
+msgstr "审阅者角色：你的编辑会同步为建议，但只有编辑者或所有者可以接受修改。"
+
 #: lattice-gpui/src/editor_status/save_state.rs
 msgid "Saved, sync paused"
 msgstr "已保存，同步已暂停"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Saving Overleaf Review setting; try again in a moment."
+msgstr "正在保存 Overleaf 审阅设置，请稍后重试。"
 
 #: lattice-gpui/src/annotations/card.rs
 msgid "Share to Overleaf"
@@ -196,33 +352,161 @@ msgstr "分享到 Overleaf"
 msgid "Show last sync"
 msgstr "显示上次同步"
 
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Sign in to Overleaf in Settings › Overleaf to check Track Changes."
+msgstr "请在“设置 › Overleaf”中登录 Overleaf 以检查修订支持。"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Sign in to {host} in Settings › Overleaf to check Track Changes."
+msgstr "请在“设置 › Overleaf”中登录 {host} 以检查修订支持。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Some Agent edits are still waiting locally. Move them to Overleaf before turning on automatic Agent syncing, or keep them local until you move them."
+msgstr "仍有部分 Agent 修改在本地等待处理。请先将它们移至 Overleaf 再开启自动同步 Agent 修改，或先保留在本地。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Some edits could not be moved, so Overleaf Review sync stays off."
+msgstr "部分修改无法移动，Overleaf 审阅同步保持关闭。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Some selected suggestions changed or could not be matched on Overleaf. Refresh and try again."
+msgstr "部分选中的建议在 Overleaf 上已变化或无法匹配，请刷新后重试。"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Stop syncing to Overleaf"
+msgstr "停止同步到 Overleaf"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Switch Overleaf sync mode to Live sync so tracked changes sync in real time."
+msgstr "请将 Overleaf 同步模式切换为“实时同步”，以便实时同步修订。"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Sync to Overleaf Review"
+msgstr "同步到 Overleaf 审阅"
+
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "Sync tracked changes with Overleaf"
+msgstr "与 Overleaf 同步修订"
+
 #: lattice-gpui/src/editor_panel/annotations/overleaf_draft.rs
 msgid "Sync with Overleaf is paused. Resume it in Settings › Overleaf to comment."
 msgstr "与 Overleaf 的同步已暂停。请在“设置 › Overleaf”中恢复同步后再评论。"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "Sync your tracked changes with Overleaf Review"
+msgstr "将你的修订与 Overleaf 审阅同步"
+
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "Tags only your edits as Overleaf suggestions; co-author suggestions keep working."
+msgstr "仅将你的编辑标记为 Overleaf 建议；协作者的建议仍可正常使用。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "The file changed while moving edits. Review the updated text and try again."
+msgstr "移动更改期间文件已修改。请查看更新后的文本后再试。"
 
 #: lattice-gpui/src/overleaf/bridge/documents/reviewing.rs
 msgid "The file is no longer open live with Overleaf. Try again."
 msgstr "此文件已不再与 Overleaf 实时同步。请重试。"
 
+#: lattice-gpui/src/overleaf/bridge/review/actions.rs
+msgid "The open project changed."
+msgstr "当前打开的项目已更改。"
+
 #: lattice-gpui/src/shell/overleaf_flow.rs
 msgid "The project goes back to how it was before this sync, and the spots you resolved are discarded. Overleaf keeps its changes; the next sync brings them in again."
 msgstr "项目会回到这次同步之前的样子，你已解决的标记处会被丢弃。Overleaf 上的更改仍然保留，下次同步时会再次合并进来。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "These added or deleted files cannot be moved as inline suggestions. Keep them as-is and only track new edits going forward, or cancel to review them locally first: {0}"
+msgstr "以下新增或删除的文件无法作为行内建议移至 Overleaf。你可以保留它们并仅跟踪后续新编辑，或取消以便先在本地审阅：{0}"
 
 #: lattice-gpui/src/editor_panel/conflict_choices.rs
 msgid "This Mac"
 msgstr "本机"
 
+#: lattice-gpui/src/overleaf/bridge/review/actions.rs
+msgid "This file is currently locked by a timed draft. Wait for it to finish before moving edits to Overleaf."
+msgstr "此文件当前正被定时草稿锁定，请等待完成后再将修改移至 Overleaf。"
+
 #: lattice-gpui/src/overleaf/bridge/documents/reviewing.rs
 msgid "This suggestion no longer matches the text. Try again in a moment."
 msgstr "此修订建议已与正文不符。请稍后重试。"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Track Changes isn’t available on this Overleaf project (requires a paid or institutional Overleaf plan for the project owner). Local Track Changes still works."
+msgstr "此 Overleaf 项目不支持修订功能（需要项目所有者拥有付费或机构版 Overleaf 方案）。本地修订仍可正常使用。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Track new edits only"
+msgstr "仅跟踪新编辑"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "Updated local text to match Overleaf"
+msgstr "已更新本地文本以匹配 Overleaf"
+
+#: lattice-gpui/src/overleaf/bridge.rs
+msgid "Waiting for Track changes to finish scanning local edits."
+msgstr "正在等待修订功能完成本地编辑扫描。"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "What the Agent and connected programs change waits for review even while Track changes is off. What you type is not marked. Overleaf Review sync options are in Settings › Overleaf."
+msgstr "即使关闭了“修订”，Agent 和已连接程序的修改仍会等待审阅；你的输入不会被标记。Overleaf 审阅同步选项位于“设置 › Overleaf”。"
+
+#: lattice-gpui/src/settings/overleaf_pane.rs
+msgid "When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account."
+msgstr "关闭时，Agent 的修改会保留在本地，且每处修改都会提供“移至 Overleaf”按钮。移至 Overleaf 后，这些修改会显示在你的账号下。"
 
 #: lattice-gpui/src/editor_panel/annotations.rs
 msgid "Write a comment…"
 msgstr "写下评论…"
 
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "You have 1 local tracked change in this file"
+msgstr "此文件中有 1 处本地修订"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "You have local added or deleted files waiting for review"
+msgstr "你有本地新增或删除的文件等待审阅"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "You have {0} local tracked changes in this file"
+msgstr "此文件中有 {0} 处本地修订"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "You have {0} local tracked changes in {1} files"
+msgstr "{1} 个文件中有 {0} 处本地修订"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Your Overleaf account has read-only access to this project."
+msgstr "你的 Overleaf 账号对此项目仅有只读权限。"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "Your Overleaf session expired. Reconnect in Settings › Overleaf to check Track Changes."
+msgstr "你的 Overleaf 会话已过期。请在“设置 › Overleaf”中重新连接以检查修订支持。"
+
 #: lattice-gpui/src/overleaf/channel.rs
 msgid "connection closed"
 msgstr "连接已断开"
+
+#: lattice-gpui/src/overleaf/bridge/review/capability.rs
+msgid "disconnected"
+msgstr "已断开"
+
+#: lattice-gpui/src/editor_panel/review_bar.rs
+msgid "{0} Overleaf suggestions"
+msgstr "{0} 条 Overleaf 建议"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "{0} edit(s) differ from Overleaf’s current text (or are already synced as plain text). Choose how to resolve."
+msgstr "{0} 处修改与 Overleaf 当前文本不同（或已作为普通文本同步）。请选择处理方式。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "{0} edit(s) overlap an open Overleaf suggestion (including co-author suggestions). Choose how to resolve."
+msgstr "{0} 处修改与尚未处理的 Overleaf 建议（包括协作者的建议）重叠。请选择处理方式。"
+
+#: lattice-gpui/src/shell/overleaf_review.rs
+msgid "{0} edit(s) overlap an open Overleaf suggestion and {1} diverged from Overleaf’s text. Choose how to resolve."
+msgstr "{0} 处修改与尚未处理的 Overleaf 建议重叠，且 {1} 处与 Overleaf 文本不一致。请选择处理方式。"
 
 #: lattice-gpui/src/editor_panel/margin_review.rs
 msgid "{count} comments"

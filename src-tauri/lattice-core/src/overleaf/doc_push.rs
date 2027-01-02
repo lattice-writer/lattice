@@ -176,7 +176,7 @@ pub(super) fn doc_hash(text: &str) -> String {
 /// a carriage return has no place in a document's lines. An upload has always
 /// carried both as the upload endpoint makes of them, so such an edit still
 /// goes that way, unless an upload could turn the document into a file.
-fn lands_as_sent(ops: &[OtOp]) -> bool {
+pub(super) fn lands_as_sent(ops: &[OtOp]) -> bool {
     (ops.iter().filter_map(|op| op.i.as_deref()))
         .all(|text| !text.contains('\r') && text.chars().all(|c| c.len_utf16() == 1))
 }
@@ -197,6 +197,74 @@ pub(super) struct LiveDocs {
     events: Receiver<RealtimeEvent>,
     /// What it takes: each path, with its document's id.
     docs: BTreeMap<String, String>,
+    /// Every document path known on Overleaf (used to distinguish binary UTF-8
+    /// `fileRef`s from real text documents when `sync_track_changes` is on).
+    remote_docs: BTreeSet<String>,
+    /// Per-project opt-in to tag this account's own edits with `meta.tc`.
+    force_track_changes: bool,
+    /// Last persisted capability from `.research/overleaf-sync.json`.
+    cached_capability: Option<String>,
+}
+
+/// Outcome of trying to open the live channel for a sync.
+pub(super) enum LiveOpen {
+    Connected(Box<LiveDocs>),
+    NoCandidates,
+    Unreachable,
+}
+
+/// Outcome of waiting for Overleaf to apply an OT update.
+pub(super) enum AwaitAppliedError {
+    /// Overleaf explicitly refused the update (`OtError`).
+    Rejected(String),
+    /// Transport/timeout/disconnect failure where the server may still apply it.
+    Ambiguous(String),
+}
+
+fn effective_capability(
+    project_cap: crate::overleaf_rt::TrackChangesCapability, remote_track_changes: bool,
+    cached: Option<&str>,
+) -> crate::overleaf_rt::TrackChangesCapability {
+    use crate::overleaf_rt::TrackChangesCapability;
+    if project_cap != TrackChangesCapability::Unknown {
+        project_cap
+    } else if remote_track_changes {
+        TrackChangesCapability::Supported
+    } else {
+        TrackChangesCapability::parse(cached)
+    }
+}
+
+fn resolve_live_tracked(
+    remote_track_changes: bool, force_track_changes: bool, can_suggest: bool,
+    effective_cap: crate::overleaf_rt::TrackChangesCapability,
+) -> Result<bool, String> {
+    use crate::overleaf_rt::TrackChangesCapability;
+    if force_track_changes && effective_cap == TrackChangesCapability::Unsupported {
+        return Err(
+            "Overleaf Review sync is enabled, but this Overleaf project does not support Track Changes. Turn off Overleaf Review sync before syncing."
+                .to_string(),
+        );
+    }
+    if force_track_changes && !can_suggest {
+        return Err(
+            "Overleaf Review sync is enabled, but this account cannot suggest changes on Overleaf."
+                .to_string(),
+        );
+    }
+    if remote_track_changes {
+        return Ok(true);
+    }
+    if !force_track_changes {
+        return Ok(false);
+    }
+    if effective_cap != TrackChangesCapability::Supported {
+        return Err(
+            "Overleaf Review sync is enabled, but Track Changes support could not be confirmed on Overleaf. Refresh or turn off Overleaf Review sync before syncing."
+                .to_string(),
+        );
+    }
+    Ok(true)
 }
 
 impl LiveDocs {
@@ -206,10 +274,21 @@ impl LiveDocs {
     /// `None` when the channel cannot be reached, or nothing would go over it:
     /// a new file, a binary one, and a path that is a binary file on Overleaf
     /// are uploaded, and so is everything when the channel is unreachable.
+    #[cfg(test)]
     pub fn open(
         remote: &Remote, files: &BTreeMap<String, Vec<u8>>, held: &BTreeMap<String, Vec<u8>>,
     ) -> Option<LiveDocs> {
-        // A document only ever holds text.
+        match Self::open_for_sync(remote, files, held) {
+            LiveOpen::Connected(live) if !live.docs.is_empty() => Some(*live),
+            _ => None,
+        }
+    }
+
+    /// Open the live channel for a sync, preserving whether the channel was
+    /// unreachable versus connected with no eligible live documents.
+    pub fn open_for_sync(
+        remote: &Remote, files: &BTreeMap<String, Vec<u8>>, held: &BTreeMap<String, Vec<u8>>,
+    ) -> LiveOpen {
         let candidates: BTreeSet<&String> = (files.iter())
             .filter(|(path, bytes)| {
                 let Ok(text) = std::str::from_utf8(bytes) else { return false };
@@ -226,24 +305,62 @@ impl LiveDocs {
             })
             .map(|(path, _)| path)
             .collect();
-        if candidates.is_empty() {
-            return None;
+        let needs_channel = !candidates.is_empty()
+            || (remote.state.sync_track_changes
+                && files.iter().any(|(path, bytes)| {
+                    std::str::from_utf8(bytes).is_ok()
+                        || held.get(path).is_some_and(|b| std::str::from_utf8(b).is_ok())
+                }));
+        if !needs_channel {
+            return LiveOpen::NoCandidates;
         }
         let Ok((client, events)) = connect_channel(remote) else {
             wide_event::record("doc_push_unreachable", true);
-            return None;
+            return LiveOpen::Unreachable;
         };
+        let remote_docs: BTreeSet<String> =
+            client.project().docs.iter().map(|doc| doc.path.clone()).collect();
         let docs: BTreeMap<String, String> = (client.project().docs.iter())
             .filter(|doc| candidates.contains(&doc.path))
             .map(|doc| (doc.path.clone(), doc.id.clone()))
             .collect();
-        let live = LiveDocs { client, events, docs };
-        (!live.docs.is_empty()).then_some(live)
+        let force_track_changes = remote.state.sync_track_changes;
+        let cached_capability = remote.state.track_changes_capability.clone();
+        LiveOpen::Connected(Box::new(LiveDocs {
+            client,
+            events,
+            docs,
+            remote_docs,
+            force_track_changes,
+            cached_capability,
+        }))
     }
 
     /// Whether `path` goes over this channel rather than up as an upload.
     pub fn takes(&self, path: &str) -> bool {
         self.docs.contains_key(path)
+    }
+
+    /// Whether Overleaf currently holds `path` as a text `doc` entity.
+    pub fn is_remote_doc(&self, path: &str) -> bool {
+        self.remote_docs.contains(path)
+    }
+
+    /// Validate that edits pushed over this channel respect `sync_track_changes`
+    /// and Overleaf's capability/permission before any REST upload starts.
+    pub fn validate_tracked(&self) -> Result<bool, String> {
+        let project = self.client.project();
+        let effective_cap = effective_capability(
+            project.track_changes_capability,
+            project.track_changes,
+            self.cached_capability.as_deref(),
+        );
+        resolve_live_tracked(
+            project.track_changes,
+            self.force_track_changes,
+            project.permission.can_suggest(),
+            effective_cap,
+        )
     }
 
     /// Send each document this channel takes its edit from `files`.
@@ -256,7 +373,7 @@ impl LiveDocs {
     pub fn push(
         &self, files: &BTreeMap<String, Vec<u8>>, held: &BTreeMap<String, Vec<u8>>,
     ) -> Result<LivePush, String> {
-        let tracked = self.client.project().track_changes;
+        let tracked = self.validate_tracked()?;
         let mut pushed = LivePush::default();
         for (path, id) in &self.docs {
             let failed = |error: String| format!("Failed to send \"{path}\" to Overleaf: {error}");
@@ -273,7 +390,7 @@ impl LiveDocs {
                     let submission = Submission { hash: hash.as_deref(), ..Submission::default() };
                     let sent = self.client.send_ops(id, joined.version, ops, tracked, submission);
                     rt::block_on(sent).map_err(failed)?;
-                    await_applied(&self.events, id).map_err(failed)?;
+                    let _ = await_applied(&self.events, id).map_err(failed)?;
                 }
                 pushed.sent.insert(path.clone());
             } else {
@@ -308,22 +425,46 @@ pub(super) fn connect_channel(
 }
 
 /// Wait for Overleaf to say the update just sent to document `id` applied,
-/// reading the channel's `events`. Also how a comment anchored in the
-/// background (`doc_comment`) knows it landed.
-pub(super) fn await_applied(events: &Receiver<RealtimeEvent>, id: &str) -> Result<(), String> {
+/// reading the channel's `events`. Returns `(ack_version, saw_concurrent_update)`.
+/// Also how a comment anchored in the background (`doc_comment`) knows it landed.
+pub(super) fn await_applied(
+    events: &Receiver<RealtimeEvent>, id: &str,
+) -> Result<(i64, bool), String> {
+    await_applied_outcome(events, id).map_err(|err| match err {
+        AwaitAppliedError::Rejected(msg) | AwaitAppliedError::Ambiguous(msg) => msg,
+    })
+}
+
+/// Like [`await_applied`], but distinguishes an explicit server `OtError`
+/// rejection from timeouts or disconnects where the op may still commit.
+pub(super) fn await_applied_outcome(
+    events: &Receiver<RealtimeEvent>, id: &str,
+) -> Result<(i64, bool), AwaitAppliedError> {
     let deadline = Instant::now() + APPLY_TIMEOUT;
+    let mut saw_concurrent_update = false;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         match events.recv_timeout(left) {
-            Ok(RealtimeEvent::DocAck { doc_id, .. }) if doc_id == id => return Ok(()),
+            Ok(RealtimeEvent::DocAck { doc_id, version }) if doc_id == id => {
+                return Ok((version, saw_concurrent_update))
+            }
+            Ok(RealtimeEvent::DocUpdate { doc_id, .. }) if doc_id == id => {
+                saw_concurrent_update = true;
+            }
             // Its shape is undocumented, so one naming no document is
             // taken to be about the only edit in flight.
             Ok(RealtimeEvent::OtError { doc_id, message }) if doc_id == id || doc_id.is_empty() => {
-                return Err(message)
+                return Err(AwaitAppliedError::Rejected(message))
             }
-            Ok(RealtimeEvent::Disconnected { reason }) => return Err(reason),
+            Ok(RealtimeEvent::Disconnected { reason }) => {
+                return Err(AwaitAppliedError::Ambiguous(reason))
+            }
             Ok(_) => {}
-            Err(_) => return Err("Overleaf did not say whether the edit applied.".into()),
+            Err(_) => {
+                return Err(AwaitAppliedError::Ambiguous(
+                    "Overleaf did not say whether the edit applied.".into(),
+                ))
+            }
         }
     }
 }

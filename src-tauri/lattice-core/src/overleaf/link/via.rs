@@ -37,15 +37,20 @@ pub fn sync_via(root: &Path) -> SyncVia {
 /// Switch how this project's files travel, keeping the link and everything
 /// the REST sync recorded either way.
 pub fn set_sync_via(root: &Path, via: SyncVia) -> Result<(), String> {
-    let mut state = load_state(root)?;
-    if state.sync_via == via {
-        return Ok(());
-    }
-    state.sync_via = via;
-    save_state(root, &state)?;
-    if via == SyncVia::Rest {
-        // What a git sync fetched no longer describes this project's history.
-        crate::git::bridge::forget(root);
-    }
-    Ok(())
+    super::with_state_lock(root, || {
+        let mut state = load_state(root)?;
+        if via == SyncVia::Git && state.sync_track_changes {
+            return Err("Turn off Overleaf Review sync before switching to git sync.".to_string());
+        }
+        if state.sync_via == via {
+            return Ok(());
+        }
+        state.sync_via = via;
+        save_state(root, &state)?;
+        if via == SyncVia::Rest {
+            // What a git sync fetched no longer describes this project's history.
+            crate::git::bridge::forget(root);
+        }
+        Ok(())
+    })
 }

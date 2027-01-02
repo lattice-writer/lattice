@@ -14,6 +14,8 @@ use crate::structured::StructuredDocument;
 #[derive(Default)]
 pub(in crate::editor_panel) struct Shown {
     changes: Value,
+    /// Original indices into `review_marks.hunks` for each entry in `changes`.
+    indices: Vec<usize>,
     hash: u32,
     version: u64,
 }
@@ -49,18 +51,50 @@ fn page_changes(base: &str, text: &str, hunks: &[Hunk], authors: &[impl AsRef<st
 }
 
 impl EditorPanel {
-    /// Give the visual editor the changes as now worked out.
-    pub(super) fn show_review_in_page(&mut self, cx: &mut Context<Self>) {
+    /// Give the visual editor the changes as now worked out (suppressing
+    /// non-Agent local marks when Overleaf Review sync is active).
+    pub(in crate::editor_panel) fn show_review_in_page(&mut self, cx: &mut Context<Self>) {
+        let summary = self.overleaf_review.summary.as_ref();
+        let overleaf_active = summary.is_some_and(|s| s.active);
+        let auto_move = summary.is_some_and(|s| s.auto_move_agent_edits);
+        let root = self.project_root(cx);
+        let store = overleaf_active
+            .then(|| crate::history::review_mode::store::try_store(cx))
+            .flatten();
         let marks = &self.review_marks;
-        let changes = match &marks.base {
-            Some(base) => page_changes(base, &marks.text, &marks.hunks, &marks.names),
-            None => json!([]),
+        let (changes, indices) = match &marks.base {
+            Some(base) if !overleaf_active => (
+                page_changes(base, &marks.text, &marks.hunks, &marks.names),
+                (0..marks.hunks.len()).collect(),
+            ),
+            Some(base) if !auto_move => {
+                let mut filtered_hunks = Vec::new();
+                let mut filtered_names = Vec::new();
+                let mut filtered_indices = Vec::new();
+                for (index, hunk) in marks.hunks.iter().enumerate() {
+                    let is_agent = store.as_ref().is_some_and(|st| {
+                        st.read(cx)
+                            .is_agent_hunk(&root, &self.relative, hunk.from, hunk.to)
+                    });
+                    if is_agent {
+                        filtered_hunks.push(*hunk);
+                        filtered_names.push(marks.names.get(index).cloned().unwrap_or_default());
+                        filtered_indices.push(index);
+                    }
+                }
+                (
+                    page_changes(base, &marks.text, &filtered_hunks, &filtered_names),
+                    filtered_indices,
+                )
+            }
+            _ => (json!([]), Vec::new()),
         };
         let hash = text_hash(&marks.text);
         let page = &mut self.review_marks.page;
-        if page.changes != changes || page.hash != hash {
+        if page.changes != changes || page.hash != hash || page.indices != indices {
             page.version += 1;
             page.changes = changes;
+            page.indices = indices;
             page.hash = hash;
         }
         if let Some(document) = self.markdown_document().cloned() {
@@ -101,7 +135,10 @@ impl EditorPanel {
         }
         let hunks: Option<Vec<Hunk>> = indices
             .iter()
-            .map(|index| self.review_marks.hunks.get(*index).copied())
+            .map(|index| {
+                let orig = self.review_marks.page.indices.get(*index).copied()?;
+                self.review_marks.hunks.get(orig).copied()
+            })
             .collect();
         let Some(hunks) =
             hunks.filter(|hunks| hunks.windows(2).all(|pair| pair[0].to <= pair[1].from))

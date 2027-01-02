@@ -6,7 +6,7 @@
 use crate::overleaf::account::load_session;
 use crate::overleaf::api::{csrf_token, expect_success, http_client, json_str, send_as, sync_host};
 use crate::overleaf::files::{read_base_copy, remove_base_copy, write_base_copy};
-use crate::overleaf::link::{load_state, save_state, PAUSED};
+use crate::overleaf::link::{load_state, PAUSED};
 use crate::overleaf::review::HistoryFrom;
 use crate::overleaf_rt::{EntityEntry, Permission};
 use crate::util::err;
@@ -94,7 +94,10 @@ pub fn sync_relocations(
                 ));
             }
             state.pending_relocations.remove(0);
-            save_state(root, &state)?;
+            let next_pending = state.pending_relocations.clone();
+            super::super::link::update_state_for_project(root, &project_id, |latest| {
+                latest.pending_relocations = next_pending;
+            })?;
             continue;
         };
         if entity.path != change.from && entity.path != change.to {
@@ -112,7 +115,10 @@ pub fn sync_relocations(
         // Persist identity BEFORE the network call. If its response is lost,
         // the next live tree can prove the same entity is already at `to`.
         state.pending_relocations[0].entity_id = Some(entity.id.clone());
-        save_state(root, &state)?;
+        let next_pending = state.pending_relocations.clone();
+        super::super::link::update_state_for_project(root, &project_id, |latest| {
+            latest.pending_relocations = next_pending;
+        })?;
         if entity.path != change.to {
             let (from_parent, from_name) =
                 change.from.rsplit_once('/').unwrap_or(("", &change.from));
@@ -173,7 +179,15 @@ pub fn sync_relocations(
         }
         state.pending_relocations.remove(0);
         state.remote_version = None;
-        save_state(root, &state)?;
+        let next_files = state.files.clone();
+        let next_own_writes = state.own_writes.clone();
+        let next_pending = state.pending_relocations.clone();
+        super::super::link::update_state_for_project(root, &project_id, |latest| {
+            latest.files = next_files;
+            latest.own_writes = next_own_writes;
+            latest.pending_relocations = next_pending;
+            latest.remote_version = None;
+        })?;
         for (old, _, _) in remapped {
             remove_base_copy(root, &old);
         }

@@ -34,9 +34,9 @@ pub const DELAY: Duration = Duration::from_millis(600);
 /// instead.
 const STOPPED: &str = "The export with changes marked was cancelled.";
 
-/// What the marked PDF is wanted for: the project, the bases' revision and
-/// the builds of the paper seen, so either moving builds it again.
-pub type Wanted = (PathBuf, u64, usize);
+/// What the marked PDF is wanted for: the project, the bases' revision,
+/// the builds of the paper seen, and a hash of any Overleaf `older` overrides.
+pub type Wanted = (PathBuf, u64, usize, u64);
 
 #[derive(Default)]
 pub struct MarkedPdf {
@@ -70,13 +70,19 @@ impl MarkedPdf {
         self.error.clone()
     }
 
-    /// Want the marked PDF for `wanted`, or (`None`) not at all: it is built
-    /// again a moment later when what it is wanted for moved.
+    /// Want the marked PDF for `wanted` with optional `older_overrides`
+    /// (reconstructed from Overleaf Review suggestions), or (`None`) not at
+    /// all: it is built again a moment later when what it is wanted for moved.
     #[allow(
         clippy::disallowed_methods,
         reason = "the marked PDF, an output of its own"
     )]
-    pub fn want(&mut self, wanted: Option<Wanted>, cx: &mut Context<Self>) {
+    pub fn want(
+        &mut self,
+        wanted: Option<Wanted>,
+        older_overrides: Vec<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
         if wanted == self.wanted {
             return;
         }
@@ -113,7 +119,12 @@ impl MarkedPdf {
             let built = cx
                 .background_executor()
                 .spawn(async move {
-                    lattice_core::latex::review_changes_pdf(&build_root, &exports, export)
+                    lattice_core::latex::review_changes_pdf_with_overrides(
+                        &build_root,
+                        &older_overrides,
+                        &exports,
+                        export,
+                    )
                 })
                 .await;
             this.update(cx, |this, cx| {

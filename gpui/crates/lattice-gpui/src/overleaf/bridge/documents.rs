@@ -46,10 +46,12 @@ use crate::{editor_panel::EditorPanel, history::conflicts::has_conflict_markers}
 
 mod checkpoints;
 mod joining;
+mod leave;
 mod resume;
 mod reviewing;
 mod switching;
 mod uncertain;
+mod unpromoted;
 
 /// Typing goes out this long after the first unsent keystroke.
 const SEND_AFTER: Duration = Duration::from_millis(250);
@@ -112,6 +114,16 @@ pub(super) struct DocumentsState {
     /// has reconciled them. A buffer with conflict markers is not joined
     /// either, until they are resolved.
     suspended: BTreeSet<String>,
+    /// Paths currently being promoted to Overleaf suggestions via a separate
+    /// client; never cleared by `after_sync_documents`.
+    promoting: BTreeSet<String>,
+    /// Paths the writer chose to keep local ("Track new edits only") when
+    /// enabling Overleaf Review sync; held out of live OT & REST sync until
+    /// their local hunks are cleared or promoted.
+    unpromoted: BTreeSet<String>,
+    /// Subset of `unpromoted` whose local changes were accepted in Lattice
+    /// without being promoted to Overleaf.
+    accepted_unpromoted: BTreeSet<String>,
     /// Documents with work unanswered when the channel dropped, kept for
     /// the reconnect to carry on with.
     held: Vec<LiveDoc>,
@@ -122,6 +134,88 @@ pub(super) struct DocumentsState {
     uncertain: BTreeSet<String>,
     /// Why the shown document is paused, for the toolbar's tooltip.
     detail: Option<(String, SharedString)>,
+}
+
+impl DocumentsState {
+    pub(super) fn clear_suspended(&mut self, path: &str) {
+        self.suspended.remove(path);
+    }
+
+    pub(super) fn clear_promoting(&mut self) {
+        self.promoting.clear();
+    }
+
+    pub(super) fn clear_unpromoted(&mut self) {
+        self.unpromoted.clear();
+    }
+
+    pub(super) fn set_unpromoted(&mut self, paths: BTreeSet<String>) {
+        self.unpromoted = paths;
+    }
+
+    pub(super) fn clear_accepted_unpromoted(&mut self) {
+        self.accepted_unpromoted.clear();
+    }
+
+    pub(super) fn set_accepted_unpromoted(&mut self, paths: BTreeSet<String>) {
+        self.accepted_unpromoted = paths;
+    }
+
+    pub(super) fn is_suspended(&self, path: &str) -> bool {
+        self.suspended.contains(path)
+    }
+
+    pub(super) fn is_held(&self, path: &str) -> bool {
+        self.held.iter().any(|doc| doc.path == path)
+    }
+
+    pub(super) fn has_held(&self) -> bool {
+        !self.held.is_empty()
+    }
+
+    pub(super) fn is_resuming(&self) -> bool {
+        self.resuming.is_some()
+    }
+
+    pub(super) fn is_promoting(&self, path: &str) -> bool {
+        self.promoting.contains(path)
+    }
+
+    pub(super) fn clear_non_uncertain_detail(&mut self) {
+        let held = &self.held;
+        let uncertain = &self.uncertain;
+        self.detail.take_if(|(path, _)| {
+            !held
+                .iter()
+                .any(|doc| &doc.path == path && uncertain.contains(&doc.doc_id))
+        });
+    }
+
+    pub(super) fn shown_has_conflict_markers(&self, path: &str, cx: &App) -> bool {
+        let Some(editor) = self.shown.as_ref().and_then(WeakEntity::upgrade) else {
+            return false;
+        };
+        let panel = editor.read(cx);
+        panel.relative() == path && has_conflict_markers(&panel.overleaf_text(cx))
+    }
+
+    /// Drop every live, joining, held, and queued document/checkpoint state
+    /// before leaving a channel during a direct relink to another project.
+    pub(super) fn discard_for_relink(&mut self) {
+        self.live = None;
+        self.joining = None;
+        self.leaving.clear();
+        self.held.clear();
+        self.resuming = None;
+        self.early.clear();
+        self.uncertain.clear();
+        self.detail = None;
+        self.checkpoints.clear();
+        self.suspended.clear();
+        self.promoting.clear();
+        self.unpromoted.clear();
+        self.accepted_unpromoted.clear();
+    }
 }
 
 impl OverleafBridge {
@@ -321,7 +415,20 @@ impl OverleafBridge {
         let editor = weak.upgrade()?;
         let path = editor.read(cx).relative().to_string();
         let held = self.documents.held.iter().any(|doc| doc.path == path);
-        if held || self.documents.suspended.contains(&path) {
+        if held
+            || self.documents.suspended.contains(&path)
+            || self.documents.promoting.contains(&path)
+        {
+            return None;
+        }
+        // Fail closed when Overleaf Review sync is opted in but capability is
+        // still unconfirmed or unsupported, so live OT never uploads plain text.
+        if self.live_track_changes_blocked() {
+            return None;
+        }
+        // Hold files with pending Agent edits or kept unpromoted local edits
+        // out of live editing even across reconnects.
+        if self.is_agent_held(&path, cx) || self.is_unpromoted(&path) {
             return None;
         }
         // Left out of sync by the writer's `.overleafignore`: its edits
@@ -360,6 +467,22 @@ impl OverleafBridge {
             return;
         };
         doc.send = None;
+        let path = doc.path.clone();
+        // Never flush Agent edits, unpromoted local edits, or plain edits
+        // while Overleaf Review sync is opted in but unavailable.
+        if self.is_agent_held(&path, cx)
+            || self.is_unpromoted(&path)
+            || self.live_track_changes_blocked()
+        {
+            if let Some(doc) = self.documents.live.take() {
+                self.leave(doc, cx);
+            }
+            cx.notify();
+            return;
+        }
+        let Some(doc) = self.documents.live.as_mut() else {
+            return;
+        };
         let Some(panel) = doc.editor.upgrade() else {
             return;
         };
@@ -405,6 +528,47 @@ impl OverleafBridge {
         let Some(client) = self.client.clone() else {
             return;
         };
+        if let Some(path) = self.doc_mut(doc_id).map(|doc| doc.path.clone())
+            && (self.is_unpromoted(&path) || self.is_agent_held(&path, cx))
+        {
+            if let Some(doc) = self.documents.live.take_if(|doc| doc.doc_id == doc_id) {
+                let _ = doc;
+            }
+            if let Some(at) = self
+                .documents
+                .leaving
+                .iter()
+                .position(|doc| doc.doc_id == doc_id)
+            {
+                self.documents.leaving.remove(at);
+            }
+            self.release_doc(doc_id);
+            cx.notify();
+            return;
+        }
+        if self.live_track_changes_blocked() {
+            if let Some(path) = self.doc_mut(doc_id).map(|doc| doc.path.clone()) {
+                let reason = self
+                    .track_changes_availability()
+                    .reason()
+                    .unwrap_or_else(|| t!("Overleaf Review sync is currently unavailable.").into());
+                self.documents.detail = Some((path, reason));
+            }
+            if let Some(doc) = self.documents.live.take_if(|doc| doc.doc_id == doc_id) {
+                let _ = doc;
+            }
+            if let Some(at) = self
+                .documents
+                .leaving
+                .iter()
+                .position(|doc| doc.doc_id == doc_id)
+            {
+                self.documents.leaving.remove(at);
+            }
+            self.release_doc(doc_id);
+            cx.notify();
+            return;
+        }
         // Overleaf's setting, followed: typing goes out as suggestions.
         let tracked = self.tracking();
         let permission = client.project().permission;
@@ -575,163 +739,6 @@ impl OverleafBridge {
             .iter_mut()
             .chain(self.documents.leaving.iter_mut())
             .find(|doc| doc.doc_id == doc_id)
-    }
-
-    /// Leave `doc`: at once when everything reached Overleaf, else once it is
-    /// answered, waiting at most [`DRAIN`].
-    fn leave(&mut self, mut doc: LiveDoc, cx: &mut Context<Self>) {
-        // Typing still waiting to go out is handed over first.
-        let typed = doc.send.take().and_then(|_| {
-            let buffer = doc.editor.upgrade()?.read(cx).overleaf_text(cx);
-            if has_conflict_markers(&buffer) {
-                return None;
-            }
-            doc.ot.local(&buffer).send
-        });
-        if doc.ot.settled() {
-            self.release_doc(&doc.doc_id);
-            self.checkpoint(&doc, cx);
-            return;
-        }
-        let doc_id = doc.doc_id.clone();
-        let waiting = doc_id.clone();
-        doc.draining = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(DRAIN).await;
-            this.update(cx, |this, cx| this.finish_leaving(&waiting, cx))
-                .ok();
-        }));
-        self.documents.leaving.push(doc);
-        if let Some(send) = typed {
-            self.send_ops(&doc_id, send, Vec::new(), cx);
-        }
-    }
-
-    /// A left document's wait is over: record its agreed copy when
-    /// everything reached Overleaf, and let it go.
-    fn finish_leaving(&mut self, doc_id: &str, cx: &mut Context<Self>) {
-        let Some(at) = self
-            .documents
-            .leaving
-            .iter()
-            .position(|doc| doc.doc_id == doc_id)
-        else {
-            return;
-        };
-        let doc = self.documents.leaving.remove(at);
-        self.release_doc(&doc.doc_id);
-        if doc.ot.settled() {
-            self.checkpoint(&doc, cx);
-        }
-        self.reconsider_live(cx);
-        cx.notify();
-    }
-
-    /// Leave `doc_id` on Overleaf, unless another copy of it (live,
-    /// draining, held or being joined) still uses its room.
-    fn release_doc(&mut self, doc_id: &str) {
-        if self.doc_in_use(doc_id) {
-            return;
-        }
-        self.review_doc_left(doc_id);
-        if let Some(client) = self.client.clone() {
-            joining::leave_room(client, doc_id);
-        }
-    }
-
-    /// A sync ended: the agreed copies it held back are written, and, when
-    /// it `succeeded`, the shown document may be joined (a merge it made
-    /// settled it). After a failed one, what it handed back stays out of
-    /// live editing until a sync gets through.
-    pub(super) fn after_sync_documents(&mut self, succeeded: bool, cx: &mut Context<Self>) {
-        self.write_checkpoints();
-        if succeeded {
-            self.documents.suspended.clear();
-            // What the toolbar said of a file handed to sync is settled now;
-            // a file still held unproven stays explained.
-            let held = &self.documents.held;
-            let uncertain = &self.documents.uncertain;
-            self.documents.detail.take_if(|(path, _)| {
-                !held
-                    .iter()
-                    .any(|doc| &doc.path == path && uncertain.contains(&doc.doc_id))
-            });
-        }
-        self.reconsider_live(cx);
-    }
-
-    /// Stop editing `doc_id` live, without recording an agreed copy:
-    /// regular sync reconciles it. `notice`, if any, says why.
-    fn drop_live(&mut self, doc_id: &str, notice: Option<String>, cx: &mut Context<Self>) {
-        if let Some(doc) = self.documents.live.take_if(|doc| doc.doc_id == doc_id) {
-            self.documents.suspended.insert(doc.path);
-        }
-        if let Some(at) = self
-            .documents
-            .leaving
-            .iter()
-            .position(|doc| doc.doc_id == doc_id)
-        {
-            let doc = self.documents.leaving.remove(at);
-            self.documents.suspended.insert(doc.path);
-        }
-        self.release_doc(doc_id);
-        if let Some(notice) = notice {
-            notices::show(
-                Notice::new(ToastLevel::Warning, notice).key("overleaf-live-doc"),
-                cx,
-            );
-        }
-        self.sync(
-            SyncOptions {
-                automatic: true,
-                ..Default::default()
-            },
-            cx,
-        );
-        cx.notify();
-    }
-
-    /// The channel dropped: documents everything reached are let go with
-    /// their agreed copies. The rest are held for the reconnect when `hold`
-    /// (the channel is coming back); otherwise they, and any still held, go
-    /// back to regular sync, which is asked to run when there are any, and
-    /// true is returned.
-    pub(super) fn documents_dropped(&mut self, hold: bool, cx: &mut Context<Self>) -> bool {
-        // A join still out is left once Overleaf answers it, if it can be.
-        self.documents.joining = None;
-        self.documents.resuming = None;
-        self.documents.early.clear();
-        let docs: Vec<LiveDoc> = self
-            .documents
-            .live
-            .take()
-            .into_iter()
-            .chain(self.documents.leaving.drain(..))
-            .collect();
-        let mut handed = false;
-        for mut doc in docs {
-            if doc.ot.settled() {
-                self.checkpoint(&doc, cx);
-            } else if hold {
-                // Typing still coalescing stays in the buffer, where the
-                // resume picks it up.
-                doc.send = None;
-                doc.draining = None;
-                self.documents.held.push(doc);
-            } else {
-                handed = true;
-            }
-        }
-        if !hold && !self.documents.held.is_empty() {
-            self.documents.held.clear();
-            handed = true;
-        }
-        if !hold {
-            self.documents.uncertain.clear();
-            self.documents.detail = None;
-        }
-        cx.notify();
-        handed
     }
 }
 

@@ -39,7 +39,7 @@ use marked::{build_marked, forget_finished, Unbuilt};
 #[cfg(test)]
 use markup::PREAMBLE_END;
 use markup::{markup_definitions, with_markup};
-pub use review::{review_changes_pdf, MarkGap, ReviewChanges};
+pub use review::{review_changes_pdf, review_changes_pdf_with_overrides, MarkGap, ReviewChanges};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};

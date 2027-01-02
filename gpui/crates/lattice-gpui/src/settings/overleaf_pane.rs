@@ -11,11 +11,11 @@
 
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
-    SharedString, Styled as _, Subscription, Task, Window, div, px,
+    SharedString, Styled as _, Subscription, Task, WeakEntity, Window, div, px,
 };
 use lattice_core::overleaf::{OverleafLink, OverleafStatus, SyncVia};
 use lattice_i18n::t;
-use lattice_settings::{OverleafRemoteDelete, OverleafSyncMode};
+use lattice_settings::{OverleafRemoteDelete, OverleafSyncMode, SettingsTab};
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
     components::Button,
@@ -34,6 +34,7 @@ use crate::{
         bridge::link_matches_session,
         picker::relative_time,
     },
+    shell::Shell,
 };
 
 /// The page's view of the account and the open project's link.
@@ -319,8 +320,9 @@ pub fn render(
         git.render_group(&connection, shell.clone(), width, &marks, window, cx)
     });
     let groups = vec![
-        connection_group(&connection, shell, window, cx),
+        connection_group(&connection, shell.clone(), window, cx),
         behaviour_group(dialog, width, cx),
+        review_group(dialog, shell, width, cx),
         git_group,
     ];
     controls::page("Overleaf", width, groups, cx)
@@ -469,7 +471,9 @@ fn connection_group(
         let via_git = link.sync_via == SyncVia::Git;
         let may_sync = via_git
             || known.as_ref().is_some_and(|status| {
-                status.connected && link_matches_session(&status.host, &link.host)
+                status.connected
+                    && !status.expired
+                    && link_matches_session(&status.host, &link.host)
             });
         let detail: String = if via_git {
             match &link.last_sync {
@@ -671,4 +675,138 @@ fn behaviour_group(
         vec![row(dialog, sync_mode, cx), row(dialog, remote, cx)],
         cx,
     )
+}
+
+fn review_group(
+    dialog: &mut SettingsDialog,
+    shell: gpui::WeakEntity<crate::shell::Shell>,
+    width: PageWidth,
+    cx: &mut Context<SettingsDialog>,
+) -> AnyElement {
+    let Some(shell_entity) = shell.upgrade() else {
+        return controls::group(Some(t!("Review & Track Changes").into()), Vec::new(), cx);
+    };
+    let bridge_entity = shell_entity.read(cx).overleaf.clone();
+    let (availability, enabled, checking, last_checked, auto_move) = {
+        let bridge = bridge_entity.read(cx);
+        (
+            bridge.track_changes_availability(),
+            bridge.sync_track_changes_enabled(),
+            bridge.checking_capability(),
+            bridge.last_capability_check().map(str::to_string),
+            bridge.auto_move_agent_edits_enabled(cx),
+        )
+    };
+    let available = availability.is_available();
+    let reason = availability.reason().unwrap_or_else(|| {
+        t!("Tags only your edits as Overleaf suggestions; co-author suggestions keep working.")
+            .into()
+    });
+    let checked_note = last_checked
+        .as_deref()
+        .map(|at| t!("Last checked {0}", relative_time(at)));
+    let sync_description = match checked_note {
+        Some(checked) => format!("{reason} {checked}"),
+        None => reason.to_string(),
+    };
+    let toggle_shell = shell.clone();
+    let sync_switch = controls::switch(
+        "overleaf-sync-track-changes",
+        enabled,
+        !available && !enabled,
+        move |on, _, cx| {
+            if let Some(shell_entity) = toggle_shell.upgrade() {
+                shell_entity.update(cx, |shell, cx| shell.toggle_overleaf_review_sync(on, cx));
+            }
+        },
+    );
+    let refresh_bridge = bridge_entity.clone();
+    let refresh_btn = Button::new(
+        "overleaf-refresh-track-changes",
+        if checking {
+            t!("Checking…")
+        } else {
+            t!("Refresh")
+        },
+    )
+    .compact()
+    .icon(Icon::ROTATE_CW)
+    .disabled(checking)
+    .on_click(move |_, _, cx| {
+        refresh_bridge.update(cx, |bridge, cx| bridge.refresh_track_changes_capability(cx));
+    });
+    let sync_control = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(refresh_btn)
+        .child(sync_switch);
+
+    let linked = !matches!(
+        availability,
+        crate::overleaf::bridge::OverleafTrackChangesAvailability::NotLinked
+    );
+    let agent_shell = shell.clone();
+    let agent_switch = controls::switch(
+        "overleaf-auto-move-agent-edits",
+        auto_move,
+        !linked || (!auto_move && (!available || !enabled)),
+        move |on, _, cx| {
+            if let Some(shell_entity) = agent_shell.upgrade() {
+                shell_entity.update(cx, |shell, cx| {
+                    shell.toggle_overleaf_auto_move_agent_edits(on, cx)
+                });
+            }
+        },
+    );
+    let row = |dialog: &SettingsDialog, row: Row, cx: &App| {
+        let id = row.id;
+        div()
+            .relative()
+            .child(dialog.measure(id))
+            .child(row.revealed(dialog.revealed(id)).render(width, cx))
+            .into_any_element()
+    };
+    let sync_row = Row::new(
+        "overleaf-sync-track-changes",
+        t!("Sync tracked changes with Overleaf"),
+    )
+    .description(sync_description, cx)
+    .control(sync_control);
+    let agent_row = Row::new(
+        "overleaf-auto-move-agent-edits",
+        t!("Move all Agent edits to Overleaf"),
+    )
+    .description(
+        t!("When off, Agent edits stay local and each edit has a Move to Overleaf button. On Overleaf, moved Agent edits appear under your account."),
+        cx,
+    )
+    .control(agent_switch);
+    controls::group(
+        Some(t!("Review & Track Changes").into()),
+        vec![row(dialog, sync_row, cx), row(dialog, agent_row, cx)],
+        cx,
+    )
+}
+
+pub(super) fn observe_bridge(
+    shell: &WeakEntity<Shell>,
+    subscriptions: &mut Vec<Subscription>,
+    cx: &mut Context<super::SettingsDialog>,
+) {
+    if let Some(shell_entity) = shell.upgrade() {
+        let bridge = shell_entity.read(cx).overleaf.clone();
+        subscriptions.push(cx.observe(&bridge, |_, _, cx| cx.notify()));
+    }
+}
+
+pub(super) fn refresh_if_overleaf(tab: SettingsTab, shell: &WeakEntity<Shell>, cx: &mut App) {
+    if tab == SettingsTab::Overleaf
+        && let Some(shell_entity) = shell.upgrade()
+    {
+        let bridge = shell_entity.read(cx).overleaf.clone();
+        cx.defer(move |cx| {
+            bridge.update(cx, |bridge, cx| bridge.maybe_refresh_stale_capability(cx));
+        });
+    }
 }

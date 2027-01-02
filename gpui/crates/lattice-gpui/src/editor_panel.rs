@@ -125,7 +125,9 @@ pub use margin_review::{
 };
 use outline_rail::OutlineRail;
 pub use overleaf_carets::OverleafCaret;
-pub use overleaf_review::{ChangeMark, CommentMark, MarginMessage, ReviewAction};
+pub use overleaf_review::{
+    ChangeMark, CommentMark, MarginMessage, OverleafReviewSummary, ReviewAction,
+};
 pub(crate) use save::normalize_breaks;
 pub use views::DocumentView;
 use views::DocumentViews;
@@ -383,7 +385,9 @@ impl EditorPanel {
                     this.structured_source_changed(cx);
                     this.annotations_edited(cx);
                     this.citations_edited(cx);
-                    this.review_edited(cx);
+                    if !this.overleaf_applying {
+                        this.review_edited(cx);
+                    }
                     this.highlights_edited(cx);
                     this.colour_swatches_edited(cx);
                     this.paint_conflicts(cx);

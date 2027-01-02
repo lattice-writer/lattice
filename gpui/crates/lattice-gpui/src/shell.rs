@@ -488,6 +488,8 @@ impl Shell {
             this.flush_layout(cx);
             this.drop_conflict_notice(cx);
             this.drop_shell_escape_question(cx);
+            this.overleaf
+                .update(cx, |bridge, cx| bridge.set_project(None, cx));
         })
         .detach();
         cx.on_app_quit(|this, cx| {

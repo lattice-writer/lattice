@@ -543,6 +543,10 @@ pub struct Settings {
     pub overleaf_sync_mode: OverleafSyncMode,
     /// Settings › Overleaf › When you delete a file here.
     pub overleaf_remote_delete: OverleafRemoteDelete,
+    /// Settings › Overleaf › Move all Agent edits to Overleaf (when Overleaf
+    /// Review sync is on). Off by default: Agent edits wait locally with a
+    /// per-edit Move to Overleaf action.
+    pub auto_move_agent_edits_to_overleaf: bool,
     /// The LuaLaTeX live preview choice by project folder
     /// (`lattice.live-preview.v1`); never trimmed, so one turned off stays off.
     pub live_preview: std::collections::BTreeMap<String, bool>,
@@ -670,6 +674,8 @@ impl Settings {
             bib_view: choice(field("bibView"), Default::default()),
             overleaf_sync_mode: choice(field("overleafSyncMode"), Default::default()),
             overleaf_remote_delete: choice(field("overleafRemoteDelete"), Default::default()),
+            auto_move_agent_edits_to_overleaf: field("autoMoveAgentEditsToOverleaf")
+                == Some(&Value::Bool(true)),
             live_preview: live_preview_choices(field("livePreview")),
             live_preview_removed: field("livePreviewRemoved") == Some(&Value::Bool(true)),
             build_output_docked: field("buildOutputDocked").and_then(Value::as_bool),

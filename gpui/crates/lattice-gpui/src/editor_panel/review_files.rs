@@ -5,6 +5,7 @@ use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, div, px,
 };
+use lattice_editor::write::same_file;
 use lattice_i18n::{t, tc};
 use lattice_ui::{ActiveLattice as _, Icon, components::Button};
 
@@ -28,6 +29,10 @@ impl EditorPanel {
             .iter()
             .map(|(path, _)| (path.clone(), version(path)))
             .collect();
+        let overleaf_summary = self.overleaf_review.summary.as_ref();
+        let can_move_any = overleaf_summary.is_some_and(|s| s.enabled && s.available);
+        let auto_move = overleaf_summary.is_some_and(|s| s.auto_move_agent_edits);
+        let locked_files = lattice_editor::draft::locked_files(cx);
         let rows = files
             .into_iter()
             .enumerate()
@@ -43,6 +48,17 @@ impl EditorPanel {
                 let authors = store::try_store(cx)
                     .map_or_else(Vec::new, |store| store.read(cx).file_authors(&root, &path));
                 let open = path.clone();
+                let move_path = path.clone();
+                let target_file = root.join(&path);
+                let drafted = locked_files
+                    .iter()
+                    .any(|locked| same_file(locked, &target_file));
+                let unpromoted_here =
+                    overleaf_summary.is_some_and(|s| s.unpromoted_paths.contains(&path));
+                let show_move = can_move_any
+                    && (!auto_move || unpromoted_here)
+                    && blocked.is_none()
+                    && change == Change::Edited;
                 let accepted = all[index].clone();
                 let rejected = accepted.clone();
                 div()
@@ -68,6 +84,20 @@ impl EditorPanel {
                     )
                     .child(div().flex_none().child(names(&authors)))
                     .child(div().flex_none().child(kind))
+                    .children(show_move.then(|| {
+                        Button::new(("review-file-move-overleaf", index), t!("Move to Overleaf"))
+                            .ghost()
+                            .compact()
+                            .disabled(drafted)
+                            .icon(Icon::CLOUD)
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(EditorPanelEvent::OverleafReview(
+                                    super::ReviewAction::MoveFileToOverleaf {
+                                        path: move_path.clone(),
+                                    },
+                                ))
+                            }))
+                    }))
                     .child(
                         Button::new(("review-file-accept", index), t!("Accept"))
                             .ghost()
