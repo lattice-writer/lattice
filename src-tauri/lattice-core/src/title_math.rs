@@ -8,7 +8,7 @@
 
 use crate::web_metadata::bib_text;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -504,19 +504,20 @@ const SHIELDING: [&str; 5] = ["url", "href", "nolinkurl", "path", "ensuremath"];
 const FORMULA_ONLY: &str =
     "frac sqrt hat bar vec leq geq mathbb mathcal mathrm mathbf mathit mathsf";
 
+/// Those commands and the ones naming a symbol, but for the few text takes.
+static MATH_ONLY: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    ('\u{80}'..='\u{2bff}')
+        .filter(|symbol| !matches!(symbol, '\u{2026}' | '\u{2713}'))
+        .filter_map(command_for)
+        .chain(FORMULA_ONLY.split_whitespace())
+        .collect()
+});
+
 /// A title's text with each character LaTeX would take as markup written as
 /// that character, and whether something is left that may be a formula missing
 /// its dollars (`x_{i}`, `\alpha`, a lone `$`), which is not guessed at. What
 /// stands between two dollars TeX would pair (`$ x $`) is math, left as it is.
 fn specials_in_text(text: &str) -> (String, bool) {
-    let math_only = |name: &str| {
-        FORMULA_ONLY.split_whitespace().any(|command| command == name)
-            || GREEK.iter().any(|(_, greek)| *greek == name)
-            || ('\u{2000}'..='\u{2bff}')
-                .filter(|symbol| !matches!(symbol, '\u{2026}' | '\u{2713}'))
-                .any(|symbol| command_for(symbol) == Some(name))
-            || matches!(name, "times" | "cdot" | "pm")
-    };
     let (mut out, mut unsure, mut math) = (String::new(), false, false);
     let mut rest = text;
     while let Some(next) = rest.chars().next() {
@@ -548,7 +549,7 @@ fn specials_in_text(text: &str) -> (String, bool) {
                 } else if matches!(name, "verb" | "begin") {
                     taken = rest.len();
                 } else {
-                    unsure |= !math && math_only(name);
+                    unsure |= !math && MATH_ONLY.contains(name);
                 }
                 out.push_str(&rest[..taken]);
             }
