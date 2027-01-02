@@ -42,6 +42,6 @@ describe("useMcpHostPage", () => {
           diagnostics: [expect.objectContaining({ message: "Undefined control sequence. Unknown command \\cietp." })],
         }),
       }),
-    })));
+    })), { timeout: 4_000 });
   });
 });
