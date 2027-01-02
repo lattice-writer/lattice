@@ -98,7 +98,7 @@ These change only your annotation list, never a project file. They stay on your 
 Changing Lattice itself, and compiling:
 
 - `app_map` — without an area, the areas, the latest changes and the last compile. With an area (`appearance`, `editor`, `terminal`, `builds`, `agent`, `integrations`, `app` or `interface`), each item's id, name, value, what it takes and who may change it.
-- `app_change` — sets settings, hides and shows places and recolors regions by those ids, takes a change back, starts or stops a compile of the project on screen, or opens an item's row in Settings for you. One refused item refuses the whole call. A compile goes through the same Build you press, and the answer carries its result and problems. The program is told to change a setting only when you ask, and may compile on its own.
+- `app_change` — sets settings, hides and shows places and recolors regions by those ids, takes a change back, starts or stops a compile of the project on screen, or opens an item's row in Settings for you. One refused item refuses the whole call. A compile runs as Build does, and the answer carries its result and problems. In the native Mac app it leaves your tab, caret and keyboard where they are, even when it fails. The program is told to change a setting only when you ask, and may compile on its own.
 
 Some items are yours alone, and `app_change` only opens them: connected programs, shell escape, the Agent's permissions and working folder, panel and plugin grants, keys and accounts, model endpoints, environment variables, run commands, the terminal's shell, updates, how Overleaf syncs and deletes, and where links open.
 Keys and accounts kept in the keychain are not read.

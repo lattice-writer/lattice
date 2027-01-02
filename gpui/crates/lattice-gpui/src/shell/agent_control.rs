@@ -7,7 +7,7 @@ use futures::channel::oneshot;
 use gpui::{App, Context, Window};
 use lattice_settings::SettingsTab;
 
-use super::{Build, Shell, StopBuild};
+use super::{Shell, StopBuild, build::BuildRequest};
 
 /// Every window showing the project at `root` reads its manifest again.
 pub(crate) fn reload_manifests(root: &Path, cx: &mut App) {
@@ -34,13 +34,14 @@ impl Shell {
         })
     }
 
-    /// Build, as the writer's own Build, and resolve once it is over.
+    /// Build, as Build does but leaving the writer's view and keyboard where
+    /// they are, and resolve once it is over.
     pub(super) fn start_agent_build(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> oneshot::Receiver<()> {
-        self.build(&Build, window, cx);
+        self.run_build(BuildRequest::agent(), window, cx);
         self.builds_settled(cx)
     }
 

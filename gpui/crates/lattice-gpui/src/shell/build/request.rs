@@ -11,9 +11,14 @@ pub(in crate::shell) struct BuildRequest {
     /// Lattice started it (a save, an outside edit), nobody asked: a failing
     /// document nothing changed in is not typeset again (`latex::build`).
     pub(in crate::shell) unattended: bool,
-    /// The writer asked (Build, the chip): its failure comes back even when
-    /// dismissed, and the editor goes to its first error.
+    /// Someone asked for it (the writer, or an outside agent): its failure
+    /// comes back even when dismissed, and its end is heard.
     pub(in crate::shell) requested: bool,
+    /// The writer asked in the window, so the window goes with it: the PDF
+    /// comes forward, and a failure takes the editor to its first error. An
+    /// agent's ask does neither, or it would pull the keyboard into another
+    /// file while the writer types.
+    pub(in crate::shell) follow: bool,
     /// An automatic build the live preview's pause in typing let through:
     /// no spinner on the Build button (`live_preview::quiet_builds`).
     pub(in crate::shell) quiet: bool,
@@ -51,7 +56,16 @@ impl BuildRequest {
     pub(in crate::shell) fn requested() -> Self {
         Self {
             requested: true,
+            follow: true,
             ..Self::default()
+        }
+    }
+
+    /// An outside agent's compile (`app_change {build}`).
+    pub(in crate::shell) fn agent() -> Self {
+        Self {
+            follow: false,
+            ..Self::requested()
         }
     }
 
@@ -69,8 +83,7 @@ impl BuildRequest {
         Self {
             force: true,
             clean: true,
-            requested: true,
-            ..Self::default()
+            ..Self::requested()
         }
     }
 
@@ -84,6 +97,12 @@ impl BuildRequest {
         }
     }
 
+    /// An agent asked and the writer did not, so nothing that takes their
+    /// keyboard (TeX setup) may open over what they are doing.
+    pub(in crate::shell) fn leaves_writer_be(self) -> bool {
+        self.requested && !self.follow
+    }
+
     /// The build queued behind a running one stands for both asks.
     pub(in crate::shell) fn merge(self, other: Self) -> Self {
         Self {
@@ -93,6 +112,7 @@ impl BuildRequest {
             clean: self.clean || other.clean,
             unattended: self.unattended && other.unattended,
             requested: self.requested || other.requested,
+            follow: self.follow || other.follow,
             quiet: self.quiet && other.quiet,
             once: self.once && other.once,
             queued: true,
@@ -112,6 +132,11 @@ mod tests {
         assert!(automatic.unattended && !automatic.requested);
         let clean = BuildRequest::automatic().merge(BuildRequest::clean_rebuild());
         assert!(clean.clean && clean.force && clean.requested && !clean.unattended);
+        // The writer's Build queued with an agent's still takes the window.
+        let agents = BuildRequest::automatic().merge(BuildRequest::agent());
+        assert!(agents.leaves_writer_be());
+        assert!(!BuildRequest::automatic().leaves_writer_be());
+        assert!(agents.merge(BuildRequest::requested()).follow);
     }
 
     #[test]

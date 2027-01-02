@@ -160,13 +160,13 @@ impl Shell {
             && self.keyboard_in_view(front, window, cx)
     }
 
-    /// A build left `document`'s PDF: it is the live one now. `requested`
-    /// when the writer asked for the build, which brings the live tab to the
-    /// front; `load` unless the viewer holds that PDF already.
+    /// A build left `document`'s PDF: it is the live one now. `follow` when
+    /// the writer asked for the build in this window, which brings the live
+    /// tab to the front; `load` unless the viewer holds that PDF already.
     pub(super) fn show_built_pdf(
         &mut self,
         document: String,
-        requested: bool,
+        follow: bool,
         load: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -210,10 +210,10 @@ impl Shell {
         match left {
             // A build not asked for leaves the reader on the document they
             // were reading, unless the arriving one's own tab was in front.
-            Some(left) if !requested && live_in_front && !own_in_front => {
+            Some(left) if !follow && live_in_front && !own_in_front => {
                 self.engine_do(cx, |engine| engine.select(&left));
             }
-            _ if own_in_front || (requested && !self.keyboard_before_pdf(window, cx)) => {
+            _ if own_in_front || (follow && !self.keyboard_before_pdf(window, cx)) => {
                 self.engine_do(cx, |engine| engine.select("pdf"));
             }
             _ => {}
