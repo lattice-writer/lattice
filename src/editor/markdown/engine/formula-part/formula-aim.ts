@@ -83,6 +83,17 @@ export function endsBetween(reading: Reading, a: Spot, b: Spot): [End, End] | nu
   return back ? [best[1], best[0]] : best;
 }
 
+/** How far into a symbol a drag from outside the formula runs before it has it, as a share of its width. */
+const INTO = 0.2;
+
+/** The end of a drag whose other end is outside the formula: `first` where the selection runs on rightwards from it. */
+export function endInto(reading: Reading, spot: Spot, first: boolean): End | null {
+  const all = boxes(reading);
+  const at = nearest(all, spot);
+  const reached = at && nearest(all.filter((box) => level(box, at) && (first ? box.right - INTO * (box.right - box.left) >= spot.x : box.left + INTO * (box.right - box.left) <= spot.x)), spot);
+  return (reached ?? at)?.end ?? null;
+}
+
 /** How far from a fraction's bar a press is still on it, and from a radical's symbols a press on its sign is, in px. */
 const BAR_PX = 1.5;
 const SIGN_PX = 2;

@@ -13,7 +13,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { drafting } from "../draft-lock";
 import { passageText } from "../paper-copy";
-import { crossed, endsBetween, nearestEnd, strokeAt, type Spot } from "./formula-aim";
+import { crossed, endInto, endsBetween, nearestEnd, strokeAt, type Spot } from "./formula-aim";
 import { formulaText, isHeld, pieceText, readFormula, remainder, type Reading } from "./formula-glyphs";
 import { isFormula, PartSelection, selectionBetween, type Part, type Point, type ReadFormula } from "./part-selection";
 import { drawnFormula, pageMacros } from "./drawn-formula";
@@ -105,7 +105,15 @@ function between(doc: EditorState["doc"], anchor: Held, head: Held): Selection {
     const ends = anchor.stroke ? [anchor.stroke, b.end] : endsBetween(a.reading, anchor, head);
     if (ends) return selectionBetween(doc, { pos: anchor.pos, inside: { ...a, end: ends[0]! } }, { pos: head.pos, inside: { ...b, end: ends[1]! } });
   }
-  return selectionBetween(doc, anchor.stroke && a && a !== "whole" ? { pos: anchor.pos, inside: { ...a, end: anchor.stroke } } : anchor, head);
+  // One end in a formula and the other outside it. A formula and the text right before it share a position; the text comes first.
+  const forward = anchor.pos < head.pos || (anchor.pos === head.pos && !a);
+  const entered = (point: Held, first: boolean): Point => {
+    const inside = point.inside;
+    if (!inside || inside === "whole") return point;
+    const end = point.stroke ?? endInto(inside.reading, point, first);
+    return end ? { pos: point.pos, inside: { ...inside, end } } : point;
+  };
+  return selectionBetween(doc, entered(anchor, forward), entered(head, !forward));
 }
 
 /** A drag under way; `selection` is what it means while it is over, or started on, a formula. */
