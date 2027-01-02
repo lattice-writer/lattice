@@ -394,13 +394,12 @@ fn only_the_doubled_formula_is_replaced() {
         "````\n```\nA A\n````",
         "~~~~\n~~~\nA A\n~~~~",
         "    A A",
-        "``$` and $x A A y$ then `$``",
     ] {
         let kept = format!("## Abstract\n\n{protected}\n{body}");
         assert_eq!(repaired(&kept), kept, "{protected}");
     }
     // A formula written only as code says nothing of the words above it.
-    for code in ["Run `$Bye$` now.", "    $Bye$", "> ```\n> $Bye$\n> ```", ">     $Bye$"] {
+    for code in ["Run `$Bye$` now.", "    $Bye$", "> ```\n> $Bye$\n> ```"] {
         let kept = format!("## Bye Bye\n\n{code}\n");
         assert_eq!(repaired(&kept), kept, "{code}");
     }
@@ -414,11 +413,6 @@ fn only_the_doubled_formula_is_replaced() {
         repaired("## The k k case\n\n``[a](#the-k-k-case)`` and [a](#the-k-k-case), $k$\n"),
         "## The $k$ case\n\n``[a](#the-k-k-case)`` and [a](#the-k-case), $k$\n"
     );
-    // A link written as an example stays as written; a nested entry follows.
-    assert_eq!(
-        repaired("## The k k case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-k-case)\n\n$k$\n"),
-        "## The $k$ case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-case)\n\n$k$\n"
-    );
     // A label's capital stays a label once the label itself was repaired.
     let once = repaired("## Model Model A A bound\n\n$Model$ and $A$\n");
     assert_eq!(once, "## $Model$ A A bound\n\n$Model$ and $A$\n");
@@ -430,6 +424,27 @@ fn only_the_doubled_formula_is_replaced() {
     let new = text::apply(old, &edits);
     assert!(new.contains("[ref](#test-k-k)\"\n"), "{new}");
     assert!(new.contains("## Test $k$\n"), "{new}");
+}
+
+#[test]
+fn a_dollar_written_as_code_opens_no_maths() {
+    let kept = "## Abstract\n\n`$` and $x A A y$ then `$`\n\n## Notes\n\nHere $A$ .\n";
+    assert_eq!(repaired(kept), kept);
+}
+
+#[test]
+fn code_indented_in_a_quote_vouches_for_nothing() {
+    let kept = "## Bye Bye\n\n>     $Bye$\n";
+    assert_eq!(repaired(kept), kept);
+}
+
+#[test]
+fn a_link_written_as_an_indented_example_stays() {
+    // A nested list entry, indented as deep, still follows its heading.
+    assert_eq!(
+        repaired("## The k k case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-k-case)\n\n$k$\n"),
+        "## The $k$ case\n\n    [a](#the-k-k-case)\n    - [a](#the-k-case)\n\n$k$\n"
+    );
 }
 
 /// A fixed xorshift generator, so every run reads the same documents.

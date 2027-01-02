@@ -1,7 +1,7 @@
-import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, openTreeFile, pause, ROOT } from "./app-test-utils";
+import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, openTreeFile, chooseLayoutPreset, findElement, waitForSelectedTab, pause, ROOT } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
 import { documentCanvas } from "./app-test-canvas";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 /** Formulas written twice in an imported Paper, repaired on entry. */
@@ -55,6 +55,29 @@ describe("paper formulas", () => {
     written.resolve();
     await left;
     await waitFor(() => expect(repairs()).toEqual(["other", ID]));
+  });
+
+  it("reads the copy beside the notes again when the repair overtook it", async () => {
+    const beside = deferred<string>();
+    const scan = deferred<string[]>();
+    let reads = 0;
+    renderPaper({
+      papers_awaiting_formula_repair: () => scan.promise,
+      repair_paper_formulas_unasked: true,
+      // The second read is the read-only copy's, on its way as the repair lands.
+      read_paper: () => [() => "# Doubled body", () => beside.promise][reads++]?.() ?? "# Repaired body",
+    });
+    await openPaper("Formula paper");
+    await screen.findByRole("heading", { name: "Doubled body" });
+    await chooseLayoutPreset("Reading");
+    scan.resolve([ID]);
+    fireEvent.pointerDown(await findElement(".trellis-snapshot"), { button: 0 });
+    await waitForSelectedTab("main.tex");
+    await waitFor(() => expect(reads).toBe(2));
+    await expectInvoked("repair_paper_formulas_unasked", { arxivId: ID, projectRoot: ROOT });
+    await act(async () => beside.resolve("# Doubled body"));
+    const copy = await findElement(".trellis-snapshot");
+    await waitFor(() => expect(copy).toHaveTextContent("Repaired body"));
   });
 
   it("opens a Paper under repair only once it is written", async () => {
