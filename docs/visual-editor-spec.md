@@ -1795,6 +1795,9 @@ delimiters with spaces beside them, as in `2 * 3 and 4 * 5` or `a == b and c == 
   A script's base without its script can be selected and copied.
   A prime, a character such as `²`, and a project command that writes a script are the exception: each is selected together with its base.
   A formula whose symbols cannot be matched to its TeX is selected whole.
+- A drag takes what it covered, whether the hand aimed at the edges of the symbols or at the middles of its two end symbols, a pixel or two off; over most of one symbol it takes that symbol.
+  It may start in the thin strip above or below the formula on its own line, where a click still moves the caret, or on a fraction's bar or a radical's sign, which takes the fraction or root.
+  A press that moves 2 px past a symbol's middle is a drag, the button's release is where it ends, and Shift extends the selection to the pointer.
 - A copy gives the selected TeX with its dollars, keeping the fonts around it.
   ⇧⌘C gives the symbols as plain text.
   The selection quoted for a comment, a note or "View in source" is exactly the selected TeX; the comment's mark covers the whole formula (a numbered note on a display formula is the frame of R-SRC-7).
