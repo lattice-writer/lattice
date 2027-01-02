@@ -66,5 +66,6 @@ An outside agent (Claude Code, Codex) has `app_map` and `app_change` on the MCP 
 What it may change is the catalog's to say (`lattice_settings::catalog`): every setting by id with what it takes and whether only the writer changes it, and a test fails when a setting of `settings.json` is neither listed nor excluded with why.
 Its change of settings and places is one history entry with the writer's words; `lattice_settings::catalog`'s `agent.rs` orders the writes of making and taking back one, and `interface/change.rs` runs it on the app.
 Taking it back puts `settings.json` back byte for byte while nothing else has written it; otherwise each setting goes back only if the writer has not chosen it since, with its `userSet` mark.
+A `userSet` mark the change made stays while a later agent change of that setting (for the terminal, of any of its settings) is not taken back.
 On macOS, where the window can be captured, the answer to a change carries a PNG of the whole window.
 The `customize-lattice` skill tells the panel's agent which tool to call; an outside agent is told in the MCP `initialize` instructions.

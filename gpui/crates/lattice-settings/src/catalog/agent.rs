@@ -275,11 +275,24 @@ fn built_on(interface: &Interface, change: u64, delta: &SettingDelta) -> Option<
         .map(|entry| entry.id)
 }
 
+/// Whether a change made after `change` and not taken back shares the
+/// `userSet` mark of `delta`, even one whose values net to what `delta` found.
+fn marked_later(interface: &Interface, change: u64, delta: &SettingDelta) -> bool {
+    interface
+        .history
+        .iter()
+        .filter(|entry| entry.id > change && !entry.reverted)
+        .flat_map(|entry| &entry.settings)
+        .any(|later| later.root.is_none() && unit(&later.id) == unit(&delta.id))
+}
+
 /// Give the later changes what `gone`, now taken back, had replaced, so
 /// taking them back returns to before both. Only up to the next change of
-/// the same setting: those after it start from what that one set.
+/// the same setting: those after it start from what that one set. The mark
+/// passes to the next change of its unit alone: that one holds it for the rest.
 fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
     let mut passed = false;
+    let mut mark_passed = false;
     for entry in interface
         .history
         .iter_mut()
@@ -292,7 +305,7 @@ fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
                 continue;
             }
             // The mark the gone change made is not the writer's.
-            if !gone.was_set && !gone.unit_chosen {
+            if !mark_passed && !gone.was_set && !gone.unit_chosen {
                 later.was_set = false;
             }
             reached |= later.id == gone.id;
@@ -313,6 +326,7 @@ fn hand_over(interface: &mut Interface, change: u64, gone: &SettingDelta) {
             }
         }
         passed |= reached;
+        mark_passed |= moved;
         // Its earlier text holds what is being taken back.
         if moved {
             entry.file = None;
@@ -333,13 +347,25 @@ pub fn take_back(host: &mut impl Host, id: u64) -> Result<Vec<Kept>, String> {
         .ok_or_else(|| format!("There is no change {id} to undo."))?;
     let mut kept = Vec::new();
     let mut own = Vec::new();
+    // Whether a later change still needs a mark this one made.
+    let mut held = false;
     for delta in &entry.settings {
         match built_on(host.history(), id, delta) {
             Some(later) => kept.push(Kept {
                 id: delta.id.clone(),
                 later: Some(later),
             }),
-            None => own.push(delta.clone()),
+            None => {
+                let mut delta = delta.clone();
+                if delta.root.is_none()
+                    && !delta.was_set
+                    && marked_later(host.history(), id, &delta)
+                {
+                    delta.was_set = true;
+                    held = true;
+                }
+                own.push(delta);
+            }
         }
     }
     let writers = |id: &str| Kept {
@@ -371,7 +397,10 @@ pub fn take_back(host: &mut impl Host, id: u64) -> Result<Vec<Kept>, String> {
     let exact: Option<(PathBuf, FileText)> = path
         .clone()
         .zip(entry.file.clone())
-        .filter(|(path, file)| own.len() == entry.settings.len() && untouched(path, file, &own));
+        // Its earlier bytes lack a mark that is held.
+        .filter(|(path, file)| {
+            !held && own.len() == entry.settings.len() && untouched(path, file, &own)
+        });
     if failed.is_none() {
         match &exact {
             Some((path, file)) => match restore_text(path, file) {

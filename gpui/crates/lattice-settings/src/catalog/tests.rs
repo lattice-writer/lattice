@@ -321,11 +321,8 @@ fn every_setting_is_in_the_catalog_or_excluded_with_why() {
         assert!(paths.iter().any(|path| path == item.id), "{}", item.id);
         check(accepts, &value(&Settings::default(), item.id), &installed())
             .unwrap_or_else(|why| panic!("{}: {why}", item.id));
-        // Both ends of a range, as `describe` shows them, are taken. One
-        // open tab is none: a strip always holds the one in front.
-        if let Accepts::Range(..) = accepts
-            && item.id != "appearance.maxOpenTabs"
-        {
+        // Both ends of a range, as `describe` shows them, are taken.
+        if let Accepts::Range(..) = accepts {
             for end in describe(accepts, &installed()).split("..") {
                 let end: f64 = end.parse().unwrap();
                 plan(
