@@ -68,7 +68,7 @@ log = "0.4"
 # formatter is needed.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
-rusqlite = { version = "0.40.1", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 flate2 = "1"
 # Reads a drawing's XML the way the drawing program's own parser will
 # (project/figure_converters/svg_links.rs). The version tauri's own

@@ -12,6 +12,6 @@ dirs.workspace = true
 log.workspace = true
 # lattice-core's SQLite (bundled, the one libsqlite3-sys in the graph), to read
 # WebKit's LocalStorage database.
-rusqlite = { version = "0.40.1", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
