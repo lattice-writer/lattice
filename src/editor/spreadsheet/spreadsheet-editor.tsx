@@ -404,6 +404,9 @@ function SpreadsheetEditorSurface({
       scheduleRenderAppearance();
       restoreWorkbookViewState(workbook, viewState);
       renderedSnapshot = next;
+      // A new workbook keeps the results the file holds, and an outside
+      // program may not have worked them out again.
+      univerAPI.getFormula().executeCalculation();
     });
 
     const applyRemoteSnapshot = () => {

@@ -6,6 +6,8 @@ import {
   DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY,
   IConfirmService,
   invertColorByMatrix,
+  LifecycleService,
+  LifecycleStages,
   LocaleType,
   LogLevel,
   type Plugin,
@@ -383,6 +385,11 @@ export function createSpreadsheetUniver(
     },
   });
   const univerAPI = FUniver.newAPI(univer);
+  // Format painter and Clear formatting stay disabled until Univer's Steady
+  // stage, which it enters 3 s after rendering: enter it once rendered. The
+  // wait rejects when Univer is disposed first.
+  const lifecycle = injector.get(LifecycleService);
+  lifecycle.onStage(LifecycleStages.Rendered).then(() => { lifecycle.stage = LifecycleStages.Steady; }, () => {});
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
   injector.get(IconManager).register("ExportIcon", ExportIcon);
   const exportLabel = translate(SPREADSHEET_MESSAGES.exportMenu);
