@@ -2,6 +2,8 @@
 //! visual editor's and the terminal's): the default, the faces Lattice names,
 //! then the families this computer has installed.
 
+use std::collections::HashMap;
+
 use gpui::SharedString;
 use lattice_i18n::t;
 
@@ -22,6 +24,82 @@ pub(super) fn installed_families(all: Vec<String>) -> Vec<String> {
     families.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
     families.dedup();
     families
+}
+
+/// Each family's Chinese names ("苹方-简" for PingFang SC), for those that
+/// have any.
+pub(super) type FontNames = HashMap<String, ChineseNames>;
+
+#[derive(Default)]
+pub(super) struct ChineseNames {
+    /// The Simplified Chinese name, which the system font panel shows on a
+    /// Chinese system.
+    pub simplified: Option<String>,
+    /// Every Chinese name, Traditional ones too, for the search.
+    pub all: Vec<String>,
+}
+
+/// Read from each font's `name` table: Core Text's own localized name follows
+/// the system's language only, and a search takes a Chinese name on any.
+#[cfg(target_os = "macos")]
+pub(super) fn font_names(families: &[String]) -> FontNames {
+    const NAME_TABLE: u32 = u32::from_be_bytes(*b"name");
+    families
+        .iter()
+        .filter_map(|family| {
+            let font = core_text::font::new_from_name(family, 12.).ok()?;
+            // Core Text answers a name it does not know with another font.
+            if !font.family_name().eq_ignore_ascii_case(family) {
+                return None;
+            }
+            let names = chinese_names(font.get_font_table(NAME_TABLE)?.bytes());
+            (!names.all.is_empty()).then(|| (family.clone(), names))
+        })
+        .collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn font_names(_: &[String]) -> FontNames {
+    FontNames::new()
+}
+
+#[cfg(target_os = "macos")]
+fn chinese_names(table: &[u8]) -> ChineseNames {
+    use ttf_parser::{PlatformId, name_id};
+
+    let mut names = ChineseNames::default();
+    let Some(table) = ttf_parser::name::Table::parse(table) else {
+        return names;
+    };
+    // The typographic family first: the plain one may carry a weight.
+    for id in [name_id::TYPOGRAPHIC_FAMILY, name_id::FAMILY] {
+        for name in table.names.into_iter().filter(|name| name.name_id == id) {
+            // Windows' language ids, then the Macintosh script and language
+            // pairs that Apple's STSong and its like name themselves with.
+            let (text, simplified) = match (name.platform_id, name.encoding_id, name.language_id) {
+                (PlatformId::Windows, _, 0x0804 | 0x1004) => (name.to_string(), true),
+                (PlatformId::Windows, _, 0x0404 | 0x0c04 | 0x1404) => (name.to_string(), false),
+                (PlatformId::Macintosh, 25, 33) => (decode(encoding_rs::GBK, name.name), true),
+                (PlatformId::Macintosh, 2, 19) => (decode(encoding_rs::BIG5, name.name), false),
+                _ => continue,
+            };
+            let Some(text) = text else { continue };
+            if simplified {
+                names.simplified.get_or_insert_with(|| text.clone());
+            }
+            if !names.all.contains(&text) {
+                names.all.push(text);
+            }
+        }
+    }
+    names
+}
+
+#[cfg(target_os = "macos")]
+fn decode(encoding: &'static encoding_rs::Encoding, bytes: &[u8]) -> Option<String> {
+    encoding
+        .decode_without_bom_handling_and_without_replacement(bytes)
+        .map(|text| text.into_owned())
 }
 
 /// What one font select lists.

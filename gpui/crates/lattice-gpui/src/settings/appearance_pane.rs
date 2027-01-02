@@ -308,7 +308,7 @@ fn fonts(
         &installed,
         &value,
     );
-    let face = controls::font_select(id, choices, move |family, cx| {
+    let face = controls::font_select(id, choices, &dialog.fields.font_names, move |family, cx| {
         super::update_appearance(cx, |a| {
             if source {
                 a.source_font = family;
