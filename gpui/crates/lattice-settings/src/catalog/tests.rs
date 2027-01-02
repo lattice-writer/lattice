@@ -77,7 +77,8 @@ fn settable() -> Vec<&'static Item> {
 }
 
 fn random_edits(rng: &mut Rng, from: &[&'static Item]) -> Vec<(String, Value)> {
-    (0..1 + rng.below(4))
+    // By id, as a call's `set` object holds them.
+    let edits: std::collections::BTreeMap<String, Value> = (0..1 + rng.below(4))
         .map(|_| {
             let item = rng.pick(from);
             let Access::Agent(accepts) = item.access else {
@@ -90,7 +91,8 @@ fn random_edits(rng: &mut Rng, from: &[&'static Item]) -> Vec<(String, Value)> {
             };
             (item.id.to_owned(), value)
         })
-        .collect()
+        .collect();
+    edits.into_iter().collect()
 }
 
 /// Files an older version wrote, which this one still reads.
