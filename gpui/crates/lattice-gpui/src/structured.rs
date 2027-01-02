@@ -321,10 +321,6 @@ impl StructuredDocument {
         self.board.as_ref().map(|board| &board.view)
     }
 
-    pub fn kind(&self) -> StructuredKind {
-        self.kind
-    }
-
     pub fn commands(&self) -> &[PageCommand] {
         &self.commands
     }

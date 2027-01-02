@@ -2,7 +2,7 @@
 //! them (`spreadsheet-commands.ts`): the sheet's page owns the list and runs
 //! what is chosen, as its toolbar and menus would (`structured.rs`).
 
-use gpui::{App, Context, Entity, InteractiveElement as _};
+use gpui::{App, Context, Entity, InteractiveElement as _, WeakEntity};
 
 use super::{
     Shell,
@@ -22,7 +22,11 @@ impl Shell {
     /// The spreadsheet that is the document in front, if one is.
     pub(crate) fn front_sheet(&self, cx: &App) -> Option<Entity<StructuredDocument>> {
         let path = self.root(cx)?.join(self.active_document(cx)?);
-        let editor = self.open_editor(&path, cx)?;
+        let editor = self
+            .editors
+            .iter()
+            .filter_map(WeakEntity::upgrade)
+            .find(|editor| editor.read(cx).path() == path)?;
         let document = editor.read(cx).structured()?;
         (document.read(cx).kind() == StructuredKind::Sheet).then(|| document.clone())
     }
