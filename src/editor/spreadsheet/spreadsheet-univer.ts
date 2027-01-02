@@ -366,7 +366,8 @@ export function createSpreadsheetUniver(
   injector.get(IMenuManagerService).mergeMenu({
     "ribbon.start.others": {
       [CALCULATION_MENU_ID]: {
-        order: Number.MAX_SAFE_INTEGER - 1,
+        // After Export, so a narrow row gives this one up first.
+        order: Number.MAX_SAFE_INTEGER,
         menuItemFactory: () => ({
           id: CALCULATION_MENU_ID,
           commandId: "sheets-formula-ui.operation.calculation-options",
@@ -409,7 +410,7 @@ export function createSpreadsheetUniver(
     // eslint-disable-next-line lingui/no-unlocalized-strings -- Univer icon name
     icon: "ExportIcon",
     action: onExportExcel,
-    order: Number.MAX_SAFE_INTEGER,
+    order: Number.MAX_SAFE_INTEGER - 1,
   }).appendTo("ribbon.start.others");
   return { univer, univerAPI, baseTheme, renderManager: injector.get(IRenderManagerService) };
 }
