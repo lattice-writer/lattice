@@ -23,6 +23,7 @@ pub(super) enum Surface {
     Source,
     Markdown,
     Paper,
+    Sheet,
 }
 
 impl Surface {
@@ -37,6 +38,8 @@ impl Surface {
             Some(Surface::Source)
         } else if lower.ends_with(".md") || lower.ends_with(".markdown") {
             Some(Surface::Markdown)
+        } else if lower.ends_with(".lattice-sheet") {
+            Some(Surface::Sheet)
         } else {
             None
         }
@@ -50,6 +53,12 @@ impl Surface {
             Surface::Source => &["build", "sync-pdf", "cite", "ref"],
             Surface::Markdown => &["find", "quick-open", "discover"],
             Surface::Paper => &["find", "discover", "quick-open"],
+            Surface::Sheet => &[
+                "sheet-bold",
+                "sheet-sum",
+                "sheet-insert-row-above",
+                "sheet-freeze-first-row",
+            ],
         }
     }
 }
@@ -205,6 +214,10 @@ mod tests {
             Some(Surface::Markdown)
         );
         assert_eq!(Surface::of("figure.png", false), None);
+        assert_eq!(
+            Surface::of("data.lattice-sheet", false),
+            Some(Surface::Sheet)
+        );
         assert_eq!(Surface::of("paper:1706.03762", true), Some(Surface::Paper));
     }
 

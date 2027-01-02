@@ -73,6 +73,10 @@ impl Shell {
     /// What the command table needs to know about this window.
     pub(crate) fn command_context(&self, cx: &App) -> CommandContext {
         CommandContext {
+            sheet_commands: self
+                .front_sheet(cx)
+                .map(|sheet| sheet.read(cx).commands().to_vec())
+                .unwrap_or_default(),
             in_project: self.project.is_some(),
             maximized: self.workspace.read(cx).engine().framed().is_some(),
             focus_mode: self.layout.focus.is_some(),

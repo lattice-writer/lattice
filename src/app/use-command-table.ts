@@ -29,6 +29,7 @@ import { isProjectAssetFilePath } from "../app-utils";
 import { annotationRounds, revisable } from "./annotation-rounds";
 import type { PaletteChoice } from "./command-palette";
 import { paletteSurface } from "./command-palette-leading";
+import { SPREADSHEET_COMMANDS, runSpreadsheetCommand, spreadsheetCommandId } from "../editor/spreadsheet/spreadsheet-commands";
 import { PANEL_TOGGLE_KEYS, SINGLETON_PANELS } from "./panel-toggles";
 import { projectPanelCommands } from "./project-panel-commands";
 import { journalExportCommand } from "./journal-export-command";
@@ -306,6 +307,11 @@ export function useCommandTable({
     { id: "paste-image", when: inProject, label: t`Paste clipboard image as figure`, group: "edit", run: () => void tree.pasteClipboardImage() },
     { id: "format", when: latexSource, label: t`Format document`, keywords: "latexindent", group: "edit", run: formatFocusedDocument },
     ...projectPanelCommands({ inProject, i18n, trellis, requestNewEntry }),
+    // The sheet in front's own commands, which its editor runs.
+    ...(commandSurface === "sheet" ? SPREADSHEET_COMMANDS : []).map(({ id, label, keywords }): AppCommand => ({
+      id: spreadsheetCommandId(id), when: inProject, label: i18n._(label), keywords, group: "spreadsheet",
+      run: () => runSpreadsheetCommand(activeFile, id),
+    })),
     { id: "history", when: inProject, label: t`Open project history`, group: "project", run: () => tools.open("history") },
     { id: "export-zip", when: inProject, label: t`Export project ZIP`, keywords: t`Overleaf source pack`, group: "project", run: () => void exportProjectZip() },
     { id: "export-arxiv", when: inProject, label: t`Export for arXiv…`, group: "project", run: () => setArxivExportOpen(true) },

@@ -12,12 +12,14 @@
  *   doc:active  { active }                                    shown or hidden
  *   doc:flush                                                 write pending edits now, then say so
  *   doc:locale  { locale }
+ *   doc:command { run }                                      run a command the page listed
  * Page to host:
  *   doc:change      { source, call? } the editor's serialized text; `call` names
  *                                     the tool call that wrote it (`agent-tools.ts`)
  *   doc:view-state  { viewState }     per-reader view state, never in the file
  *   doc:drawn                         the first frame is up: reveal the page
  *   doc:flushed                       after a doc:flush, once its doc:change (if any) is sent
+ *   doc:commands    { commands }      the page's own palette commands, per language
  *   doc:persist     (request)         save now (`onPersist`); answers whether it did
  */
 import { Fragment, useEffect, useReducer, type ReactNode } from "react";

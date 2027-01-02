@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import * as Y from "yjs";
 import { CommandType, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY, normalizeWorkbookCalculationSettings, type IExecutionOptions, type IWorkbookData } from "@univerjs/core";
+import { ILayoutService } from "@univerjs/ui";
 import type { FWorkbook } from "@univerjs/preset-sheets-core";
 import { isRecord, confirmReplacement } from "../../app-utils";
 import { logAction } from "../../telemetry/app-notify";
@@ -24,6 +25,7 @@ import {
   spreadsheetAppearance,
   withSpreadsheetAppearance,
 } from "./spreadsheet-univer";
+import { SPREADSHEET_COMMANDS, registerSpreadsheetCommandRunner } from "./spreadsheet-commands";
 import { secondaryClickAsRightButton } from "./spreadsheet-secondary-click";
 import { stripReservedControls, withPlainCellText } from "./spreadsheet-plain-text";
 import {
@@ -283,6 +285,7 @@ function SpreadsheetEditorSurface({
   const exportingRef = useRef(false);
   const exportExcelRef = useRef<() => void>(() => {});
   const flushRef = useRef<() => void>(() => {});
+  const runCommandRef = useRef<(id: string) => void>(() => {});
   const localSourceRef = useRef(source);
   const [functionsPanelOpen, setFunctionsPanelOpen] = useState(false);
   const getSidebarScrollViewport = useCallback(() => containerRef.current?.querySelector<HTMLElement>('[data-u-comp="sidebar"] > section') ?? null, []);
@@ -502,12 +505,27 @@ function SpreadsheetEditorSurface({
       });
     });
 
+    // A command from ⌘K acts on the selection as its toolbar or menu entry
+    // does, with the keyboard back in the sheet.
+    runCommandRef.current = (id) => {
+      const command = SPREADSHEET_COMMANDS.find((item) => item.id === id);
+      if (!command) return;
+      univer.__getInjector().get(ILayoutService).focus();
+      if (command.univer) void univerAPI.executeCommand(command.univer, command.params);
+      else if (id === "export-excel") exportExcelRef.current();
+      else {
+        const range = workbook.getActiveSheet().getActiveRange();
+        range?.setWrap(!range.getWrap());
+      }
+    };
+
     const viewEvents = [univerAPI.Event.SelectionChanged, univerAPI.Event.ActiveSheetChanged]
       .map((event) => univerAPI.addEvent(event, scheduleViewState));
     return () => {
       if (viewStateFrame !== null) cancelAnimationFrame(viewStateFrame);
       callbacks.current.onViewState?.(workbookViewState(workbook));
       disposed = true;
+      runCommandRef.current = () => {};
       stopSecondaryClick();
       plainTextGuard.dispose();
       for (const event of viewEvents) event.dispose();
@@ -525,6 +543,8 @@ function SpreadsheetEditorSurface({
       setTimeout(() => univer.dispose(), 0);
     };
   }, [doc, i18n, interfaceLocale, path]);
+
+  useLayoutEffect(() => registerSpreadsheetCommandRunner(path, (id) => runCommandRef.current(id)), [path]);
 
   useLayoutEffect(() => registerAgentSpreadsheetDocument(path, {
     doc,

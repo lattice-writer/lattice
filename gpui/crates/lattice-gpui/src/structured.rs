@@ -137,6 +137,17 @@ impl StructuredKind {
     }
 }
 
+/// A command of the page's own for the palette (`doc:commands`).
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct PageCommand {
+    /// The command table's id.
+    pub id: String,
+    /// The page's name for it, sent back to run it.
+    pub run: String,
+    pub label: String,
+    pub keywords: String,
+}
+
 /// What the document tells its panel.
 pub enum StructuredEvent {
     /// The page's editor has new text for the file, and the tool caller who
@@ -201,6 +212,8 @@ pub struct StructuredDocument {
     /// Hidden, and waiting for the page's `doc:flushed` (`hold.rs`).
     flush_wait: Option<gpui::Task<()>>,
     deck_context: Option<Value>,
+    /// A sheet's palette commands, in the interface language.
+    commands: Vec<PageCommand>,
     /// The writer may edit the deck (`editorEditable`).
     editable: bool,
     /// The visual Markdown editor's selection, and the carets last sent.
@@ -285,6 +298,7 @@ impl StructuredDocument {
             agent_calls: Default::default(),
             flush_wait: None,
             deck_context: None,
+            commands: Vec::new(),
             editable: true,
             visual_selection: None,
             visual: <_>::default(),
@@ -305,6 +319,22 @@ impl StructuredDocument {
     /// The native whiteboard, for a `.excalidraw` board.
     pub fn board(&self) -> Option<&Entity<lattice_board::board::BoardView>> {
         self.board.as_ref().map(|board| &board.view)
+    }
+
+    pub fn kind(&self) -> StructuredKind {
+        self.kind
+    }
+
+    pub fn commands(&self) -> &[PageCommand] {
+        &self.commands
+    }
+
+    /// Run one of [`Self::commands`], with the keyboard back in the page.
+    pub fn run_command(&mut self, run: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(island) = &self.island {
+            island.update(cx, |island, cx| island.focus_page(window, cx));
+        }
+        self.post("doc:command", json!({ "run": run }), cx);
     }
 
     /// The focus the panel hands out: the page's, or the panel's own ground
@@ -475,6 +505,13 @@ impl StructuredDocument {
             "doc:view-state" => {
                 if let Some(state) = payload.get("viewState") {
                     save_view_state(&self.root.join(&self.relative), state.clone(), cx);
+                }
+            }
+            "doc:commands" => {
+                let sent = payload.get("commands").cloned().unwrap_or_default();
+                match serde_json::from_value(sent) {
+                    Ok(commands) => self.commands = commands,
+                    Err(error) => log::warn!("{}: {kind}: {error}", self.kind.island()),
                 }
             }
             "doc:flushed" => {

@@ -163,6 +163,8 @@ pub const MOD_LABEL: &str = "Ctrl+";
 /// and how they read.
 #[derive(Clone, Debug, Default)]
 pub struct CommandContext {
+    /// The commands of the sheet in front, as its page sent them.
+    pub sheet_commands: Vec<crate::structured::PageCommand>,
     pub in_project: bool,
     pub maximized: bool,
     pub focus_mode: bool,
@@ -242,7 +244,7 @@ pub struct Command {
     pub action: Box<dyn Action>,
     /// Whether the palette lists it (⌘W and the like are keys only).
     pub palette: bool,
-    pub keywords: &'static str,
+    pub keywords: SharedString,
     /// What the palette shows at the row's end (a version, a folder, a
     /// count), as the Tauri table's `detail`.
     pub detail: Option<SharedString>,
@@ -267,7 +269,7 @@ impl Command {
             section,
             action: Box::new(action),
             palette: true,
-            keywords: "",
+            keywords: "".into(),
             detail: None,
             recent: true,
             keys_of: None,
@@ -302,8 +304,8 @@ impl Command {
         self
     }
 
-    pub(crate) fn keywords(mut self, keywords: &'static str) -> Self {
-        self.keywords = keywords;
+    pub(crate) fn keywords(mut self, keywords: impl Into<SharedString>) -> Self {
+        self.keywords = keywords.into();
         self
     }
 }
@@ -535,7 +537,7 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                     section: Section::Layout,
                     action,
                     palette: false,
-                    keywords: "",
+                    keywords: "".into(),
                     detail: None,
                     recent: true,
                     keys_of: None,
@@ -621,7 +623,7 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                 section: Section::Layout,
                 action,
                 palette: true,
-                keywords: "panel",
+                keywords: "panel".into(),
                 detail: None,
                 recent: true,
                 keys_of: None,
@@ -637,7 +639,7 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                     panel: panel.clone(),
                 }),
                 palette: true,
-                keywords: "panel plugin",
+                keywords: "panel plugin".into(),
                 detail: None,
                 recent: true,
                 keys_of: None,
