@@ -516,6 +516,8 @@ impl SettingsDialog {
         let hover = hover.follow(Some(active), cx);
         self.results_adopted = hover.lit(cx);
         div()
+            .id("settings-results")
+            .track_scroll(&self.result_rows)
             .relative()
             .flex()
             .flex_col()

@@ -42,4 +42,23 @@ describe("SettingsSearch", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onOpen).toHaveBeenCalledWith(entries[1]);
   });
+
+  it("scrolls to the result the arrows choose, which a resting pointer leaves chosen", () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
+    try {
+      const { onOpen, input } = renderSearch("界面");
+      const first = screen.getAllByRole("option")[0];
+      fireEvent.mouseMove(first, { screenX: 10, screenY: 10 });
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(scrolled).toEqual(["settings-search-result-1"]);
+      // The browser reports the row scrolled under the pointer, at the same place.
+      fireEvent.mouseOver(first, { screenX: 10, screenY: 10 });
+      fireEvent.mouseMove(first, { screenX: 10, screenY: 10 });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(onOpen).toHaveBeenCalledWith(entries[1]);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
 });
