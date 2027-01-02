@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/dream-num/univer",
-  "commit": "c9c8607471013f110b7a401d79bfb248e59faa1c",
+  "commit": "7cddf573056ba1154d8e034196f8056554db6ca9",
   "pinned": true,
-  "via": "the release tag `v0.25.1`",
+  "via": "the release tag `v1.7.0`",
   "files": [
     "LICENSE"
   ]

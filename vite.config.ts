@@ -136,47 +136,54 @@ function shikiTrimPlugin(): {
  * maps 77 hyphenation dictionaries to dynamic imports, ~4.6 MB of chunks, but
  * only asks for a closed set of them: its language detector maps what franc
  * recognises onto 33 dictionaries (LANG_MAP_TO_HYPHEN_LANG), and the
- * hyphenator itself loads en-gb and bundles en-us. The other 45 (~2.7 MB:
- * Norwegian, the 1996 and Swiss German spellings, …) can never be loaded,
- * so their loaders are dropped and their chunks are not emitted.
+ * hyphenator bundles en-us. The others (~2.7 MB: Norwegian, the 1996 and
+ * Swiss German spellings, …) can never be loaded, so their loaders are dropped
+ * and their chunks are not emitted.
  *
  * The build fails instead when an upgrade changes how dictionaries are asked
  * for (a new loadPattern caller, a detector that no longer goes through the
  * map), so a dictionary a new path needs is never silently missing.
  */
 function univerHyphenTrimPlugin(): Plugin {
-  const engine = /\/@univerjs\/engine-render\/lib\/es\/index\.js$/;
+  // The loaders live in a hashed shared chunk beside the package's index.js.
+  const engine = /\/@univerjs\/engine-render\/lib\/es\/[^/]+\.js$/;
+  let trimmed = false;
+  const explain = (why: string) =>
+    `univer-hyphen-trim: ${why}. Check which hyphenation dictionaries @univerjs/engine-render can load now, and update univerHyphenTrimPlugin in vite.config.ts.`;
   return {
     name: "univer-hyphen-trim",
     apply: "build",
+    buildStart() {
+      trimmed = false;
+    },
+    buildEnd(error) {
+      if (!error && !trimmed) this.error(explain("no module of the engine declares PATTERN_LOADERS"));
+    },
     transform(code, id) {
       if (!engine.test(id)) return null;
-      const fail = (why: string): never => this.error(
-        `univer-hyphen-trim: ${why}. Check which hyphenation dictionaries @univerjs/engine-render can load now, and update univerHyphenTrimPlugin in vite.config.ts.`,
-      );
+      if (!/PATTERN_LOADERS|LANG_MAP_TO_HYPHEN_LANG|\.loadPattern\(/.test(code)) return null;
+      const fail = (why: string): never => this.error(explain(why));
       const loaders = /^const PATTERN_LOADERS = \{\n([\s\S]*?)\n\};$/m.exec(code) ?? fail("PATTERN_LOADERS is gone");
       const detector = /^const LANG_MAP_TO_HYPHEN_LANG = \{\n([\s\S]*?)\n\};$/m.exec(code) ?? fail("LANG_MAP_TO_HYPHEN_LANG is gone");
-      // Every way a dictionary is asked for, as of 0.25.1: the loader map is
-      // read in one place, the detector's map in one, and loadPattern is
-      // called with a literal or with the detector's answer, nothing else.
+      // Every way a dictionary is asked for, as of 1.7.0: the loader map is
+      // read in one place, the detector's map in one, and loadPattern is only
+      // called with the detector's answer.
       const count = (pattern: RegExp) => code.match(pattern)?.length ?? 0;
       if (count(/PATTERN_LOADERS/g) !== 2) fail("PATTERN_LOADERS is read in a new place");
       if (count(/LANG_MAP_TO_HYPHEN_LANG/g) !== 2) fail("LANG_MAP_TO_HYPHEN_LANG is read in a new place");
-      if (!/LANG_MAP_TO_HYPHEN_LANG\[franc\(text\)\]/.test(code)) fail("the language detector no longer maps franc's answer");
+      if (!/const francLang = franc\(text\);\s*lang = LANG_MAP_TO_HYPHEN_LANG\[francLang\]/.test(code)) fail("the language detector no longer maps franc's answer");
+      if (!/ctx\.languageDetector\.detect\(content\) : "unknown";/.test(code)) fail("the hyphenation language no longer comes from the detector");
       const calls = [...code.matchAll(/\.loadPattern\(([^)]*)\)/g)].map((match) => match[1]);
-      const literal = calls.flatMap((argument) => /^"([\w-]+)"$/.exec(argument)?.[1] ?? []);
-      if (calls.length !== literal.length + 1 || !/const lang = languageDetector\.detect\(content\);[^]{0,400}hyphen\.loadPattern\(lang\)/.test(code)) {
+      if (calls.some((argument) => argument !== "lang") || calls.length !== count(/const lang = getHyphenationLanguage\(/g)) {
         fail(`loadPattern is called in a new way (${calls.join(", ")})`);
       }
-      const keep = new Set([
-        ...[...detector[1].matchAll(/:\s*"([\w-]+)"/g)].map((match) => match[1]),
-        ...literal,
-      ]);
+      const keep = new Set([...detector[1].matchAll(/:\s*"([\w-]+)"/g)].map((match) => match[1]));
       const entries = loaders[1].split("\n");
       const kept = entries.filter((entry) => {
         const key = /^\t\["([\w-]+)"\]: \(\) => /.exec(entry)?.[1] ?? fail(`unexpected loader entry ${entry.trim()}`);
         return keep.has(key);
       });
+      trimmed = true;
       if (kept.length === entries.length) return null;
       return {
         code: code.replace(loaders[0], `const PATTERN_LOADERS = {\n${kept.join("\n")}\n};`),

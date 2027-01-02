@@ -58,16 +58,7 @@ const VENDORED_NOTICES = [];
  * license its upstream repository states, which is what lets the generator
  * classify it; the text itself is still the file the package ships.
  */
-const UNDECLARED_LICENSES = new Map([
-  [
-    "@univerjs/telemetry@0.25.1",
-    {
-      license: "Apache-2.0",
-      reason:
-        "its package.json has no `license` field upstream either (dream-num/univer, `packages/telemetry` at tag v0.25.1), but it ships the Apache-2.0 LICENSE of that repository, which GitHub reports as Apache-2.0 and under which every other @univerjs package is declared",
-    },
-  ],
-]);
+const UNDECLARED_LICENSES = new Map([]);
 
 /**
  * True when a package's "license file" is a signpost rather than a license —

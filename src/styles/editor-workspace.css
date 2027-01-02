@@ -1480,6 +1480,8 @@ button.paper-identity-source:focus-visible { outline: var(--focus-ring-width) so
 /* WebKit selects what a secondary click lands on. On Univer's canvases that
    tinted the whole sheet, which read as every cell being selected. */
 .spreadsheet-univer-host canvas { -webkit-user-select: none; user-select: none; }
+/* The footer zoom slider stays neutral; Univer 1.x fills it with its primary color. */
+.spreadsheet-univer-host [role="track"] > .univer-bg-primary-500 { background: var(--border-strong); }
 /* Univer owns the spreadsheet sidebars, so they cannot use Lattice's React
    CloseButton or ScrollArea directly. Match those primitives at this host seam
    for every sheet sidebar rather than special-casing the shortcut panel. */
@@ -1846,16 +1848,16 @@ body [data-slot="dropdown-menu-content"].univer-text-sm [data-slot="dropdown-men
 body > [role="tooltip"].univer-bg-gray-700 {
   --univer-gray-700: var(--surface-panel-raised);
   --univer-gray-100: var(--surface-panel-raised);
-  --univer-white: var(--text-primary);
+  --univer-gray-0: var(--text-primary);
   --univer-gray-900: var(--text-primary);
   font-family: var(--ui-font);
 }
 /* Lattice's toolbar tips are plain floating rectangles. Univer portals a
    second rotated square after the label to make a speech-bubble arrow. */
 body > [role="tooltip"].univer-bg-gray-700 > div + div { display: none; }
-:root[data-theme="dark"] .spreadsheet-univer-host .univer-text-white,
-:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-text-white"],
-:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-fill-white"] { --univer-white: var(--text-primary); }
+:root[data-theme="dark"] .spreadsheet-univer-host .univer-text-gray-0,
+:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-text-gray-0"],
+:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-fill-gray-0"] { --univer-gray-0: var(--text-primary); }
 :root[data-theme="dark"] .spreadsheet-univer-host .univer-text-gray-200,
 :root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-text-gray-200"] { --univer-gray-200: var(--text-primary); }
 
