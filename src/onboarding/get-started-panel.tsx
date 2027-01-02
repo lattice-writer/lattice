@@ -32,7 +32,10 @@ import { CheckStatus } from "../project/check-status";
 import { useSharedSetting } from "../settings/shared-setting";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { hostPlatform } from "../platform/host-platform";
-import { isCompileSetupMissing, missingPaperToolNames } from "../build/tex-setup";
+import { doctorCheckLabel } from "../build/tex-doctor-messages";
+import {
+  isCompileSetupMissing, isConferenceFontsMissing, isTexInstalled, missingPaperToolNames, missingTexToolNames,
+} from "../build/tex-setup";
 import type { TexSetup } from "../app/use-tex-setup";
 import type { SettingsTab } from "../app-types";
 import {
@@ -182,6 +185,13 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
     void runDoctor();
   }, [checking, report, runDoctor]);
 
+  // LaTeX is there, but not all Lattice builds with: TinyTeX, for one, can lack synctex.
+  const texIncomplete = !texReady && isTexInstalled(report);
+  const missingTexParts = [
+    ...missingTexToolNames(report),
+    ...(isConferenceFontsMissing(report) ? [doctorCheckLabel("conference-fonts")] : []),
+  ];
+
   const steps = getStartedSteps();
   const stepIds = steps.map((step) => step.id);
   const done = new Set<GetStartedStepId>(progress.done.filter((step) => stepIds.includes(step)));
@@ -224,7 +234,8 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
       if (import.meta.env.LATTICE_WEB_DEMO) return t`Not needed here`;
       if (texReady) return t`Ready`;
       if (checking) return t`Checking…`;
-      return report ? t`Not installed` : null;
+      if (!report) return null;
+      return texIncomplete ? t`Incomplete` : t`Not installed`;
     }
     if (done.has(id)) return t`Done`;
     if (skipped.has(id)) return t`Skipped`;
@@ -265,6 +276,9 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
   };
 
   const extraOf = (step: GetStartedStep): ReactNode => {
+    if (step.id === "latex" && texIncomplete && !checking) {
+      return <p>{t`Missing: ${missingTexParts.join(", ")}`}</p>;
+    }
     if (step.id === "cite" && paperToolsMissing) {
       return (
         <div className="get-started-aside">

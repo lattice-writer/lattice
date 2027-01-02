@@ -111,6 +111,17 @@ describe("GetStartedPanel", () => {
     expect(texSetup.openWizard).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [["synctex"], "Missing: synctex"],
+    [["latexmk", "conference-fonts"], "Missing: latexmk, Conference fonts"],
+  ])("names what an installed LaTeX lacks (%s)", (missing, line) => {
+    renderPanel({}, doctor(missing));
+    expect(step("latex")).toHaveAttribute("data-state", "current");
+    expect(within(step("latex")).queryByText("Not installed")).not.toBeInTheDocument();
+    expect(within(step("latex")).getByText("Incomplete")).toBeInTheDocument();
+    expect(within(step("latex")).getByText(line)).toBeInTheDocument();
+  });
+
   it("counts LaTeX found as its first step done, and opens the next one", async () => {
     renderPanel();
     expect(step("latex")).toHaveAttribute("data-state", "done");
