@@ -721,10 +721,14 @@ msgid "{first} and {more} more; build again"
 msgstr "{first} 等 {more} 个文件；请重新编译"
 
 #: src/editor/latex/visual/visual-numbering.ts
-#: src/papers/add-papers-sheet.tsx
 #: src/papers/paper-identity.ts
 msgid "{first} and {second}"
 msgstr "{first} 和 {second}"
+
+#: src/papers/add-papers-sheet.tsx
+msgctxt "entry fields"
+msgid "{first} and {second}"
+msgstr "{first}和{second}"
 
 #: src/editor/latex/visual/visual-numbering.ts
 #: src/papers/paper-identity.ts

@@ -381,6 +381,7 @@ pub fn run() {
             ipc::search::count_project_words,
             ipc::bibliography::list_citations,
             ipc::bibliography::read_bib_entry,
+            ipc::bibliography::bib_entry_missing,
             ipc::bibliography::save_bib_entry,
             ipc::bibliography::read_linked_bibliography,
             ipc::bibliography::read_bibliography_source,

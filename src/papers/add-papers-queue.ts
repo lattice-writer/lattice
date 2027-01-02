@@ -35,7 +35,7 @@ export type PaperAddItem = {
   title?: string;
   /** Added, but the bibliography already held it. */
   alreadyImported?: boolean;
-  /** Which of title, author and year a page's or PDF's citation report says the entry lacks. */
+  /** Which of title, author and year the entry lacks: a page's or PDF's citation report, or a Zotero item's entry. */
   missing?: string[];
   /** Why it failed, what was added without its full text, or where its annotations went. */
   note?: string;
@@ -52,7 +52,7 @@ export type PaperAddOutcome = {
 /** What a batch is given for each paper. */
 export type PaperAddRequest = Pick<PaperAddItem, "id" | "input" | "label" | "pdf" | "annotations" | "existing" | "localPdf">;
 
-type ImportOne = (item: Omit<PaperAddRequest, "id">) => Promise<PaperAddOutcome>;
+type ImportOne = (item: PaperAddRequest) => Promise<PaperAddOutcome>;
 
 let queue: readonly PaperAddItem[] = [];
 /** The ids still to start, in order, and how many imports are under way. */
@@ -140,7 +140,7 @@ function pump() {
 async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperAddItem) {
   const { id, input, label, pdf, annotations, existing, localPdf } = item;
   try {
-    const result = await importOne({ input, label, pdf, annotations, existing, localPdf });
+    const result = await importOne({ id, input, label, pdf, annotations, existing, localPdf });
     if (!result || (result.cancelled && !result.citationKey)) update(id, { state: "cancelled" });
     else {
       // The converter's stderr ends with its one meaningful "Error: …" line.

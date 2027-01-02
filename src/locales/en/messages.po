@@ -721,8 +721,12 @@ msgid "{first} and {more} more; build again"
 msgstr "{first} and {more} more; build again"
 
 #: src/editor/latex/visual/visual-numbering.ts
-#: src/papers/add-papers-sheet.tsx
 #: src/papers/paper-identity.ts
+msgid "{first} and {second}"
+msgstr "{first} and {second}"
+
+#: src/papers/add-papers-sheet.tsx
+msgctxt "entry fields"
 msgid "{first} and {second}"
 msgstr "{first} and {second}"
 

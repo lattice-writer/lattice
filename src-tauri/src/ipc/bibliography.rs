@@ -26,6 +26,22 @@ pub async fn read_bib_entry(
     run_blocking("Bibliography read", move || project::read_bib_entry(&root, &key)).await
 }
 
+/// Which of title, author and year the entry `key` lacks, read as the native app
+/// reads it for a Zotero row, whose import carries no citation report.
+#[tauri::command]
+pub async fn bib_entry_missing(
+    state: State<'_, AppState>, window: Window, key: String,
+) -> Result<Vec<String>, String> {
+    let root = current_root(&state, &window)?;
+    run_blocking("Bibliography read", move || {
+        Ok(citation_audit::primary_entry(&root, &key)?
+            .and_then(|(_, entry)| papers::CitationReport::of_entry(&entry, &entry, None))
+            .map(|report| report.missing)
+            .unwrap_or_default())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn save_bib_entry(
     state: State<'_, AppState>, window: Window, key: String, bibtex: String,
