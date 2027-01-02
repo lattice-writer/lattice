@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as t,r}from"./katex.min-Bb0jGr1o.js";function e(n,t){try{return r.renderToString(n,{output:`html`,throwOnError:!0,strict:`ignore`,trust:!1,macros:{...t}})}catch{return null}}function i(){return(i=n((()=>{t()})))()}i();export{e as drawTitleFormula};

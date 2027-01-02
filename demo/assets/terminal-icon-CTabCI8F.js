@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{at as t,hc as e,ot as r}from"./ui-BffAT7c_.js";var i,a;function o(){return(o=n((()=>{r(),i=e(),a=i.jsx(t,{size:14})})))()}export{o as n,a as t};

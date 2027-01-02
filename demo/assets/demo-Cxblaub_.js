@@ -1,0 +1,1 @@
+import{t as e}from"./app-05dvd1C6.js";await e();

@@ -1,0 +1,1 @@
+import"./ui-BffAT7c_.js";import{n as e,t}from"./bib-entry-dialog-D9CxoqZo.js";e();export{t as BibEntryDialog};

@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as t,r}from"./shared-setting-B11ADIPg.js";function e(){try{return localStorage.getItem(i)!==`false`}catch{return!0}}var i,a;function o(){return(o=n((()=>{t(),i=`lattice.papers.save-full-text.v1`,a=r(i,e)})))()}export{a as n,o as t};
