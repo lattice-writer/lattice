@@ -1,8 +1,7 @@
-import { useEffect, useReducer, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import type { ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowUpRight, Columns2, ExternalLink, File, FileDown, FileText, FolderOpen, Globe, Pencil, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Columns2, ExternalLink, File, FileDown, FileText, FolderOpen, Globe, Pencil } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../components/ui/context-menu";
 import { Badge } from "../components/ui/badge";
 import { DestructiveButton } from "../components/ui/destructive-button";
@@ -45,20 +44,6 @@ function paperGlyph(paper: PaperSummary, fetchState: PaperFetchState | undefined
   return state === "fullText" ? <FileText size={14} /> : state === "downloadable" ? <FileDown size={14} /> : <File size={14} />;
 }
 
-/** Offered while the Paper's full text still holds formulas written twice. */
-function FixFormulasItem({ arxivId, onSelect }: { arxivId: string; onSelect: () => void }) {
-  const { t } = useLingui();
-  const [fixable, setFixable] = useReducer((_: boolean, next: boolean) => next, false);
-  useEffect(() => {
-    let disposed = false;
-    invoke<boolean>("can_fix_paper_formulas", { arxivId })
-      .then((value) => { if (!disposed) setFixable(value === true); }, () => {});
-    return () => { disposed = true; };
-  }, [arxivId]);
-  if (!fixable) return null;
-  return <ContextMenuItem onSelect={onSelect}><RefreshCw size={14} />{t`Fix formulas`}</ContextMenuItem>;
-}
-
 /** Whether a click on `paper` opens or fetches something. */
 const canActivate = (paper: PaperSummary) => readablePaper(paper) || Boolean(paper.arxivId || paper.url);
 
@@ -88,7 +73,6 @@ export type PaperRowProps = {
   onOpenLink: (link: string) => void;
   onEditBibEntry: (paper: PaperSummary) => void;
   onDelete: (paper: PaperSummary) => void;
-  onFixFormulas: (paper: PaperSummary) => void;
   onReveal: (path: string) => void;
   /** Opens the paper at a line its text matched. */
   onOpenHit: (paper: PaperSummary, hit: PaperLineHit) => void;
@@ -291,10 +275,6 @@ export function PaperRow(props: PaperRowProps) {
               <ContextMenuItem onSelect={() => props.onReveal(revealPath)}>
                 <FolderOpen size={14} />{t(showInFileManager())}
               </ContextMenuItem>
-            )}
-            {/* Last: it arrives after the menu opens and must move no other item. */}
-            {paper.hasFullText && (
-              <FixFormulasItem arxivId={paper.arxivId} onSelect={() => props.onFixFormulas(paper)} />
             )}
           </ContextMenuContent>
         </ContextMenu>

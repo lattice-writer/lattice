@@ -1,10 +1,10 @@
-import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, papersList, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, pause, ROOT } from "./app-test-utils";
+import { type Commands, refreshableProject, projectSnapshot, deferred, openPaper, expectInvoked, invokeCalls, visualEditorOf, chooseProjectMenuItem, pause, ROOT } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
 import { documentCanvas } from "./app-test-canvas";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-/** Formulas written twice in an imported Paper: repaired on entry, or from its menu. */
+/** Formulas written twice in an imported Paper, repaired on entry. */
 const { renderApp } = appHarness({ documentCanvas });
 
 const ID = "2407.06438";
@@ -31,10 +31,6 @@ async function typeIntoPaper() {
   await screen.findByRole("heading", { name: "Doubled body" });
   const editor = visualEditorOf(await screen.findByRole("textbox", { name: "Markdown document editor" }));
   act(() => editor.commands.insertContentAt(editor.state.doc.content.size, " typed"));
-}
-
-async function openRowMenu() {
-  fireEvent.contextMenu(await (await papersList()).findByTitle("Formula paper"));
 }
 
 const repairs = () => invokeCalls("repair_paper_formulas_unasked").map(([, args]) => (args as { arxivId: string }).arxivId);
@@ -90,43 +86,23 @@ describe("paper formulas", () => {
     expect(repairs()).toEqual([]);
   });
 
-  it("saves edits before fixing from the menu, and moves the notes held here", async () => {
-    const order: string[] = [];
-    const paper = renderPaper({
-      can_fix_paper_formulas: true,
-      list_annotations: { annotations: [note(ID)], rounds: [] },
-      write_project_file: () => { order.push("write"); },
-      fix_paper_formulas: () => {
-        order.push("fix");
-        paper.rewrite();
-        return [{ id: "n", from: 2, to: 10, quote: "Repaired", prefix: "# ", suffix: " body" }];
-      },
+  it("reads again what was read before the repair rewrote the Paper", async () => {
+    const scan = deferred<string[]>();
+    const first = deferred<string>();
+    let reads = 0;
+    renderPaper({
+      papers_awaiting_formula_repair: () => scan.promise,
+      repair_paper_formulas_unasked: true,
+      // Opened for the first time: this read is on its way when the repair lands.
+      read_paper: () => (++reads === 1 ? first.promise : "# Repaired body"),
     });
-    await typeIntoPaper();
-    await openRowMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Fix formulas" }));
+    await openPaper("Formula paper");
+    await waitFor(() => expect(reads).toBe(1));
+    scan.resolve([ID]);
+    await expectInvoked("repair_paper_formulas_unasked", { arxivId: ID, projectRoot: ROOT });
+    await act(async () => first.resolve("# Doubled body"));
     expect(await screen.findByRole("heading", { name: "Repaired body" })).toBeInTheDocument();
-    expect(order.slice(0, 2)).toEqual(["write", "fix"]);
-    await expectInvoked("fix_paper_formulas", { arxivId: ID, projectRoot: ROOT });
-    await expectInvoked("save_annotations", expect.objectContaining({
-      annotations: [expect.objectContaining({ id: "n", quote: "Repaired", to: 10 })],
-    }));
-  });
-
-  it("drops the fix from the menu once the Paper has nothing to fix", async () => {
-    const answers = [deferred<boolean>(), deferred<boolean>()];
-    let asked = 0;
-    renderPaper({ can_fix_paper_formulas: () => answers[asked++]!.promise });
-    await openRowMenu();
-    await act(async () => answers[0]!.resolve(true));
-    expect(await screen.findByRole("menuitem", { name: "Fix formulas" })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await openRowMenu();
-    await waitFor(() => expect(asked).toBe(2));
-    await act(async () => answers[1]!.resolve(false));
-    expect(screen.getByRole("menu")).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Fix formulas" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Doubled body" })).toBeNull();
   });
 
   it("drops a re-read that an edit and its save overtook", async () => {
@@ -151,28 +127,5 @@ describe("paper formulas", () => {
     await pause(1000);
     expect(screen.queryByRole("heading", { name: "Stale body" })).toBeNull();
     expect(editor.state.doc.textContent).toContain("typed");
-  });
-
-  it("waits for a note still being saved before fixing", async () => {
-    const saved = deferred<void>();
-    renderPaper({
-      can_fix_paper_formulas: true,
-      list_annotations: { annotations: [note(ID)], rounds: [] },
-      save_annotations: () => saved.promise,
-      fix_paper_formulas: [],
-    });
-    await papersList();
-    // A reply to the note is saved, and the file has not taken it yet.
-    fireEvent.click(document.querySelector<HTMLButtonElement>(".status-comments")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
-    fireEvent.change(screen.getByPlaceholderText("Reply to A"), { target: { value: "One more thing" } });
-    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
-    await expectInvoked("save_annotations", expect.objectContaining({ projectRoot: ROOT }));
-    await openRowMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Fix formulas" }));
-    await pause(200);
-    expect(invokeCalls("fix_paper_formulas")).toEqual([]);
-    await act(async () => saved.resolve());
-    await expectInvoked("fix_paper_formulas", { arxivId: ID, projectRoot: ROOT });
   });
 });

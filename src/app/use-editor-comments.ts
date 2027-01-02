@@ -119,8 +119,6 @@ export function useEditorComments({
    * not be saved over what is on disk.
    */
   const loadedRef = useRef<{ error: string | null } | null>(null);
-  /** The last save sent: whether the file took it. It holds every change made so far. */
-  const savingRef = useRef<Promise<boolean>>(Promise.resolve(true));
   // Citation reasons share the store but not the review: they take no pin,
   // draw no mark, and the agent never revises from them (citation-reasons.ts).
   const comments = useMemo(() => state.annotations.filter((item) => !item.citation), [state.annotations]);
@@ -164,25 +162,11 @@ export function useEditorComments({
     setState(next);
     annotationSaves.sent += 1;
     const save = annotationSaves.sent;
-    savingRef.current = Promise.resolve(
-      invoke<void>("save_annotations", { projectRoot, annotations: next.annotations, rounds: next.rounds, save }),
-    ).then(() => true, (reason: unknown) => {
-      showError(toMessage(reason));
-      return false;
-    });
+    void invoke<void>("save_annotations", { projectRoot, annotations: next.annotations, rounds: next.rounds, save })
+      .catch((reason: unknown) => showError(toMessage(reason)));
     return true;
   }, [projectRootRef, t]);
 
-
-  /** Wait until the file holds every change made here; false where it could not. */
-  const settleAnnotations = useCallback(async () => {
-    let last: Promise<boolean>;
-    do {
-      last = savingRef.current;
-      if (!(await last)) return false;
-    } while (last !== savingRef.current);
-    return true;
-  }, []);
 
   /**
    * Delete a comment and its replies at once, with an Undo toast rather than a
@@ -433,7 +417,6 @@ export function useEditorComments({
   const reset = useCallback(() => {
     loadGenerationRef.current += 1;
     loadedRef.current = null;
-    savingRef.current = Promise.resolve(true);
     stateRef.current = EMPTY;
     setState(EMPTY);
     setPanelOpen(false);
@@ -493,7 +476,7 @@ export function useEditorComments({
   }, [agentOptionsRef, openSources, overleafComments.anchors, overleafComments.threads, overleafDocPaths, overleafLink, project, projectRootRef]);
 
   return {
-    comments, citationReasons, saveCitationReason, reanchorNotes, loadedRef, settleAnnotations, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
+    comments, citationReasons, saveCitationReason, reanchorNotes, renameCitationKey, setOpenOrphans, rounds: state.rounds, stateRef, commit, all, unresolved, update, create, destination,
     // A thread on a file the live channel does not hold, which the backend
     // joins on its own; the PDF composer, loaded with the PDF, addresses it.
     docIdOf, createInDocument: overleafComments.createInDocument, toggleResolved, resolve, reply, reset, load, openComment,

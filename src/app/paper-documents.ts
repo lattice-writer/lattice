@@ -12,6 +12,15 @@ export function paperDocumentPath(arxivId: string, view: PaperView): string {
   return `.research/papers/${arxivId}/${view === "blog" ? "blog.md" : "paper.md"}`;
 }
 
+/** The last repair of each Paper's full text, settled once the file is written. */
+const rewrites = new Map<string, Promise<void>>();
+
+/** Reads of `arxivId` wait out `repair`, which rewrites its full text. */
+export function rewritingPaper<T>(arxivId: string, repair: Promise<T>): Promise<T> {
+  rewrites.set(arxivId, Promise.resolve(repair).then(() => {}, () => {}));
+  return repair;
+}
+
 /**
  * A Paper's full text and overview, read from the local library. They are
  * independent: an arxiv2md conversion can fail while alphaXiv still supplied
@@ -20,6 +29,8 @@ export function paperDocumentPath(arxivId: string, view: PaperView): string {
  * alphaXiv in the foreground made a cached Paper switch wait on the network.
  */
 export async function readPaperDocuments(arxivId: string) {
+  const before = rewrites.get(arxivId);
+  if (before) await before;
   const [fullText, blog] = await Promise.allSettled([
     invoke<string>("read_paper", { arxivId }),
     invoke<string | null>("read_paper_blog_local", { arxivId }),
@@ -28,6 +39,8 @@ export async function readPaperDocuments(arxivId: string) {
     markdown: fullText.status === "fulfilled" ? fullText.value : "",
     blog: blog.status === "fulfilled" ? blog.value : null,
     failure: fullText.status === "rejected" ? fullText.reason as unknown : null,
+    // A repair began since the read did, so this may be the text from before it.
+    overtaken: () => rewrites.get(arxivId) !== before,
   };
 }
 

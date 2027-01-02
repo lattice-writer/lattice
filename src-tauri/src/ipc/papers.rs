@@ -4,7 +4,7 @@ use super::{current_root, in_project, pinned_root, run_blocking};
 use crate::app_state::{AppState, Lease};
 use crate::citation_health::CitationHealth;
 use crate::literature::LiteraturePage;
-use crate::papers::{FormulaAnchor, ImportResult, PaperSummary, PaperTextMatch};
+use crate::papers::{ImportResult, PaperSummary, PaperTextMatch};
 use crate::zotero::{self, ZoteroAnnotation, ZoteroLibrary};
 use crate::{literature, paper_pdf_proxy, papers};
 use serde::Serialize;
@@ -325,28 +325,6 @@ pub async fn repair_paper_formulas_unasked(
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "the file could be written")?;
     run_blocking("Formula repair", move || papers::repair_formulas_unasked(&root, &arxiv_id)).await
-}
-
-/// Whether the Paper's menu offers to fix its formulas.
-#[tauri::command]
-pub async fn can_fix_paper_formulas(
-    state: State<'_, AppState>, window: Window, arxiv_id: String,
-) -> Result<bool, String> {
-    in_project(&state, &window, "Formula check", move |root| {
-        Ok(papers::can_fix_formulas(root, &arxiv_id))
-    })
-    .await
-}
-
-/// The repair the writer asked for: the old text is kept beside the new, the
-/// stored annotations move with it, and the returned anchors say where to.
-#[tauri::command]
-pub async fn fix_paper_formulas(
-    state: State<'_, AppState>, window: Window, arxiv_id: String, project_root: String,
-) -> Result<Vec<FormulaAnchor>, String> {
-    let _lease = state.lease(&project_root, Lease::Shared).await;
-    let root = pinned_root(&state, &window, &project_root, "the file could be written")?;
-    run_blocking("Formula repair", move || papers::fix_formulas(&root, &arxiv_id)).await
 }
 
 /// The downloaded references of the project's other `.bib` files, for their

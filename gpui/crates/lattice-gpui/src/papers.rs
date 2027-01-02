@@ -62,7 +62,6 @@ mod downloads;
 pub mod drag;
 mod event;
 mod field;
-mod formulas;
 mod inspector;
 pub(crate) use inspector::uses::{anchor_reasons, role_label};
 mod keys;
@@ -234,9 +233,6 @@ pub struct PapersPanel {
     /// The text pass for the box is waiting out its pause: Enter runs it now.
     text_waiting: bool,
     text_task: Option<Task<()>>,
-    /// Papers whose full text holds formulas an earlier converter wrote twice.
-    fixable_formulas: formulas::Fixable,
-    _formulas: Option<Task<()>>,
     /// Papers whose hits show beyond the first three.
     pub(crate) expanded_hits: HashSet<String>,
     pub(crate) sort: Sort,
@@ -336,8 +332,6 @@ impl PapersPanel {
             text_generation: 0,
             text_waiting: false,
             text_task: None,
-            fixable_formulas: Default::default(),
-            _formulas: None,
             expanded_hits: HashSet::new(),
             sort: Sort::default(),
             filter: Filter::default(),
@@ -392,7 +386,6 @@ impl PapersPanel {
         self.root = Some(root);
         self.papers.clear();
         self.bibliography_papers.clear();
-        self.fixable_formulas.clear();
         self.list_revision += 1;
         self.load = Load::Loading;
         self.facts = Facts::default();
@@ -547,7 +540,6 @@ impl PapersPanel {
                             papers.iter().cloned().chain(downloads).collect();
                         this.papers = papers;
                         this.list_revision += 1;
-                        this.find_fixable_formulas(generation, cx);
                         this.load = Load::Ready;
                         cx.emit(PapersEvent::Listed);
                     }

@@ -1,9 +1,12 @@
-//! What the formula repair may change, from the task's own rules: an edited or
-//! annotated paper is never rewritten unasked, text holding no doubled formula
+//! What the formula repair may change, from its own rules: an edited or
+//! annotated paper is never rewritten, text holding no doubled formula
 //! stays byte for byte, and repairing twice is repairing once.
 
 use super::*;
 use crate::papers::test_support::TestProject;
+use crate::project::EditorComment;
+use std::collections::BTreeMap;
+use std::time::Duration;
 
 const ID: &str = "2612.00001";
 const OLD_CONVERTER: &str = "arxiv2markdown @ git+https://github.com/leo1oel/arxiv2md.git@a4bd5f876483cfce17daae5039f1b54f34092766";
@@ -68,6 +71,25 @@ fn read(project: &TestProject, file: &str) -> String {
     fs::read_to_string(project.root.join(format!(".research/papers/{ID}/{file}"))).unwrap()
 }
 
+/// Every file of the project but Lattice's cache, by path.
+fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                if !path.ends_with(".research/cache") {
+                    dirs.push(path);
+                }
+            } else {
+                found.insert(path.strip_prefix(root).unwrap().into(), fs::read(&path).unwrap());
+            }
+        }
+    }
+    found
+}
+
 fn note(id: &str, text: &str, quote: &str) -> EditorComment {
     let at = text.find(quote).unwrap();
     let from = text[..at].encode_utf16().count() as u32;
@@ -91,13 +113,24 @@ fn an_untouched_paper_is_repaired_once_with_its_links_and_hash() {
     let mut named = metadata(OLD, OLD_CONVERTER);
     named.citation_key = "doe2026".into();
     project.write_bundle(OLD, &named);
+    annotate(&project, &[]);
+    let before = files(&project.root);
     assert_eq!(papers_awaiting_formula_repair(&project.root), [ID]);
     assert_eq!(repair_formulas_unasked(&project.root, ID), Ok(true));
 
     // The abstract's second line says "costs $5", whose lone dollar leaves the
     // whole line as it was.
     assert_eq!(read(&project, "paper.md"), FIXED);
-    assert_eq!(read(&project, "paper.legacy.md"), OLD);
+    // The two files and no others: no copy is kept, no annotation is written.
+    let after = files(&project.root);
+    let changed: Vec<_> = after
+        .iter()
+        .filter(|(path, bytes)| before.get(*path) != Some(*bytes))
+        .map(|(path, _)| path.to_string_lossy().replace('\\', "/"))
+        .collect();
+    let bundle = format!(".research/papers/{ID}");
+    assert_eq!(changed, [format!("{bundle}/metadata.json"), format!("{bundle}/paper.md")]);
+    assert_eq!(after.len(), before.len());
     let stored = PaperMetadata::read(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
     assert_eq!(stored.paper_sha256, sha256_hex(FIXED));
     assert_eq!(stored.title, r"Why does $\pi_{0}$ forget? ✓");
@@ -141,17 +174,18 @@ fn a_title_an_earlier_version_recorded_with_its_escapes_is_updated() {
 }
 
 /// A save under way when the repair reaches its last look: the repair waits for
-/// it, then sees what it wrote.
+/// it, then sees what it wrote, an edit or a new annotation.
 #[test]
 fn a_save_under_way_holds_the_repair_off_and_is_kept() {
     let newer = format!("{OLD}\nTyped meanwhile.\n");
     for annotated in [false, true] {
         let project = project(OLD, OLD_CONVERTER);
         let repair = prepare_formula_repair(&project.root, ID).unwrap().unwrap();
-        let saving = crate::project::hold_saves();
+        let saves = crate::project::saves_lock(&project.root);
+        let saving = saves.lock().unwrap();
         let root = project.root.clone();
         let commit = std::thread::spawn(move || commit_formula_repair(&root, &repair));
-        std::thread::sleep(std::time::Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(200));
         let expected = if annotated {
             annotate(&project, &[note("n", OLD, "Nothing")]);
             OLD
@@ -160,53 +194,63 @@ fn a_save_under_way_holds_the_repair_off_and_is_kept() {
             &newer
         };
         drop(saving);
-        assert_eq!(commit.join().unwrap(), Ok(None), "{annotated}");
+        assert_eq!(commit.join().unwrap(), Ok(false), "{annotated}");
         assert_eq!(read(&project, "paper.md"), expected, "{annotated}");
-        assert!(!project.root.join(format!(".research/papers/{ID}/paper.legacy.md")).exists());
+    }
+}
+
+/// An editor's save, a written file and the annotations wait while their own
+/// project's saves are held, and another project's do not.
+#[test]
+fn only_the_same_projects_saves_wait() {
+    let held = project(OLD, OLD_CONVERTER);
+    let other = project(OLD, OLD_CONVERTER);
+    let save = |root: PathBuf| {
+        let (edit, write) = (root.clone(), root.clone());
+        [
+            std::thread::spawn(move || {
+                crate::project::apply_editor_transaction(
+                    &edit,
+                    "main.tex".into(),
+                    "new".into(),
+                    None,
+                    None,
+                )
+                .map(|_| ())
+            }),
+            std::thread::spawn(move || crate::project::write_text(&write, "notes.tex", "written")),
+            std::thread::spawn(move || {
+                crate::project::write_annotations(&root, Vec::new(), Vec::new(), 1)
+            }),
+        ]
+    };
+    held.write("main.tex", "old");
+    other.write("main.tex", "old");
+    let saves = crate::project::saves_lock(&held.root);
+    let saving = saves.lock().unwrap();
+    let waiting = save(held.root.clone());
+    for free in save(other.root.clone()) {
+        assert_eq!(free.join().unwrap(), Ok(()));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(waiting.iter().all(|save| !save.is_finished()));
+    drop(saving);
+    for save in waiting {
+        assert_eq!(save.join().unwrap(), Ok(()));
     }
 }
 
 #[test]
-fn an_editor_save_and_a_write_wait_for_the_saves_held() {
-    let project = project(OLD, OLD_CONVERTER);
-    project.write("main.tex", "old");
-    let saving = crate::project::hold_saves();
-    let (edit, write) = (project.root.clone(), project.root.clone());
-    let edit = std::thread::spawn(move || {
-        crate::project::apply_editor_transaction(&edit, "main.tex".into(), "new".into(), None, None)
-            .map(|_| ())
-    });
-    let write =
-        std::thread::spawn(move || crate::project::write_text(&write, "notes.tex", "written"));
-    std::thread::sleep(std::time::Duration::from_millis(200));
-    assert!(!edit.is_finished() && !write.is_finished());
-    drop(saving);
-    assert_eq!((edit.join().unwrap(), write.join().unwrap()), (Ok(()), Ok(())));
-}
-
-#[test]
-fn a_write_that_fails_leaves_the_text_the_notes_and_no_copy() {
+fn a_write_that_fails_leaves_the_text_and_its_record() {
     for failing in ["paper.md", "metadata.json"] {
         let project = project(OLD, OLD_CONVERTER);
-        let comments = [note("inside", OLD, "π 0.5")];
-        annotate(&project, &comments);
-        let record = read(&project, "metadata.json");
-        let copy = project.root.join(format!(".research/papers/{ID}/paper.legacy.md"));
+        let before = files(&project.root);
         FAILING.with(|cell| cell.set(Some(failing)));
-        assert!(fix_formulas(&project.root, ID).is_err(), "{failing}");
-        assert_eq!(read(&project, "paper.md"), OLD, "{failing}");
-        assert_eq!(read(&project, "metadata.json"), record, "{failing}");
-        let stored = crate::project::read_annotations(&project.root).unwrap().annotations;
-        assert_eq!(anchor(&stored[0]), anchor(&comments[0]), "{failing}");
-        assert!(!copy.exists(), "{failing}");
-
-        // Unasked, the failure was the one try.
-        project.write(".research/annotations.json", r#"{"annotations": [], "rounds": []}"#);
         assert!(repair_formulas_unasked(&project.root, ID).is_err(), "{failing}");
-        assert!(papers_awaiting_formula_repair(&project.root).is_empty(), "{failing}");
-        assert!(!copy.exists(), "{failing}");
         FAILING.with(|cell| cell.set(None));
-        assert!(can_fix_formulas(&project.root, ID), "{failing}");
+        assert_eq!(files(&project.root), before, "{failing}");
+        // The failure was the one try.
+        assert!(papers_awaiting_formula_repair(&project.root).is_empty(), "{failing}");
     }
 }
 
@@ -248,71 +292,25 @@ fn only_an_untouched_earlier_conversion_is_rewritten_unasked() {
 }
 
 #[test]
-fn asking_repairs_an_edited_paper_and_moves_its_annotations() {
-    let project = project(OLD, OLD_CONVERTER);
-    let edited = OLD.replace("Nothing else here.", "Nothing else here 😀, said I.");
-    project.write(&format!(".research/papers/{ID}/paper.md"), &edited);
-    let comments = [
-        note("after", &edited, "said I"),
-        note("inside", &edited, "π 0.5"),
-        note("before", &edited, "url"),
-    ];
-    annotate(&project, &comments);
-    assert!(can_fix_formulas(&project.root, ID));
-
-    let moved = fix_formulas(&project.root, ID).unwrap();
-
-    // The stored notes are already where the caller is told they went.
-    for next in &moved {
-        let stored = crate::project::read_annotations(&project.root).unwrap().annotations;
-        let note = stored.iter().find(|note| note.id == next.id).unwrap();
-        assert_eq!(anchor(note), *next);
-    }
-    let new = read(&project, "paper.md");
-    assert_eq!(read(&project, "paper.legacy.md"), edited);
-    assert!(!can_fix_formulas(&project.root, ID));
-    let quoted = |id: &str| {
-        let moved = moved.iter().find(|moved| moved.id == id).unwrap();
-        let units: Vec<u16> = new.encode_utf16().collect();
-        let at = String::from_utf16(&units[moved.from as usize..moved.to as usize]).unwrap();
-        assert_eq!(at, moved.quote);
-        assert!(new.contains(&format!("{}{}{}", moved.prefix, moved.quote, moved.suffix)));
-        moved.quote.clone()
-    };
-    assert_eq!(quoted("after"), "said I");
-    // The first "π 0.5" is in the Contents entry, now one formula.
-    assert_eq!(quoted("inside"), r"$\pi_{0.5}$");
-}
-
-#[test]
 fn a_paper_changed_since_it_was_read_is_not_written() {
     let path = format!(".research/papers/{ID}/paper.md");
-    let record = format!(".research/papers/{ID}/metadata.json");
-    for asked in [false, true] {
-        for change in ["text", "record", "note"] {
-            // A note does not stop a repair the writer asked for: it moves.
-            if asked && change == "note" {
-                continue;
+    for change in ["text", "record", "note"] {
+        let project = project(OLD, OLD_CONVERTER);
+        let repair = prepare_formula_repair(&project.root, ID).unwrap().unwrap();
+        match change {
+            "text" => {
+                project.write(&path, &format!("{OLD}\nTyped meanwhile.\n"));
             }
-            let project = project(OLD, OLD_CONVERTER);
-            let prepare = if asked { prepare_formula_fix } else { prepare_formula_repair };
-            let repair = prepare(&project.root, ID).unwrap().unwrap();
-            match change {
-                "text" => {
-                    project.write(&path, &format!("{OLD}\nTyped meanwhile.\n"));
-                }
-                "record" => {
-                    let mut named = metadata(OLD, OLD_CONVERTER);
-                    named.citation_key = "meanwhile".into();
-                    named.write(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
-                }
-                _ => annotate(&project, &[note("n", OLD, "url")]),
+            "record" => {
+                let mut named = metadata(OLD, OLD_CONVERTER);
+                named.citation_key = "meanwhile".into();
+                named.write(&project.root.join(format!(".research/papers/{ID}"))).unwrap();
             }
-            let kept = (read(&project, "paper.md"), fs::read(project.root.join(&record)).unwrap());
-            assert_eq!(commit_formula_repair(&project.root, &repair), Ok(None), "{asked} {change}");
-            assert_eq!(read(&project, "paper.md"), kept.0, "{asked} {change}");
-            assert_eq!(fs::read(project.root.join(&record)).unwrap(), kept.1, "{asked} {change}");
+            _ => annotate(&project, &[note("n", OLD, "url")]),
         }
+        let kept = files(&project.root);
+        assert_eq!(commit_formula_repair(&project.root, &repair), Ok(false), "{change}");
+        assert_eq!(files(&project.root), kept, "{change}");
     }
 }
 
@@ -384,6 +382,12 @@ fn only_the_doubled_formula_is_replaced() {
         let kept = format!("## Abstract\n\n{protected}\n{body}");
         assert_eq!(repaired(&kept), kept, "{protected}");
     }
+    // A formula written only as code says nothing of the words above it.
+    for code in ["Run `$Bye$` now.", "    $Bye$", "> ```\n> $Bye$\n> ```"] {
+        let kept = format!("## Bye Bye\n\n{code}\n");
+        assert_eq!(repaired(&kept), kept, "{code}");
+    }
+    assert_eq!(repaired("## Bye Bye\n\nHere $Bye$ .\n"), "## $Bye$\n\nHere $Bye$ .\n");
     // A `$$` the converter left unpaired does not hide the headings after it.
     assert_eq!(
         repaired("$$\nx.$$\\end{array}\n$$\n\n## Order α \\alpha\n"),

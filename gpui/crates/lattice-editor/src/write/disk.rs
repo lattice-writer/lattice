@@ -382,7 +382,7 @@ pub fn commit_formula_repair(
     permit: &Permit,
     root: &Path,
     repair: &papers::FormulaRepair,
-) -> Result<Option<Vec<papers::FormulaAnchor>>, String> {
+) -> Result<bool, String> {
     let _signed = permit.check(&[])?;
     papers::commit_formula_repair(root, repair)
 }

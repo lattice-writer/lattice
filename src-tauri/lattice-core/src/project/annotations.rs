@@ -15,13 +15,12 @@ use super::history::{new_transaction, persist_transaction, HistoryContext};
 use super::manifest::write_pretty_json;
 use super::paths::validate_transaction_path;
 use crate::models::FileChange;
-use crate::project_fs::ProjectDir;
 use crate::util::err;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 const ANNOTATIONS_PATH: &str = ".research/annotations.json";
 const LEGACY_COMMENTS_PATH: &str = ".research/editor-comments.json";
@@ -209,15 +208,6 @@ pub fn read_annotations(root: &Path) -> Result<Annotations, String> {
 /// makes changes and run on the blocking pool, so two can finish out of order.
 static WRITTEN_SAVES: LazyLock<Mutex<HashMap<PathBuf, u64>>> = LazyLock::new(Default::default);
 
-/// Held across a write of the writer's files, so a write that first checks
-/// what is on disk is not overtaken by a save: the editors' saves, the
-/// annotations' and the formula repair's all take it.
-pub(crate) type SavesHeld = MutexGuard<'static, HashMap<PathBuf, u64>>;
-
-pub(crate) fn hold_saves() -> SavesHeld {
-    WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 /// Forget the newest saves of projects no window has open.
 pub(crate) fn retain_open_annotation_saves(open: &HashSet<PathBuf>) {
     WRITTEN_SAVES
@@ -232,7 +222,9 @@ pub(crate) fn retain_open_annotation_saves(open: &HashSet<PathBuf>) {
 pub fn write_annotations(
     root: &Path, annotations: Vec<EditorComment>, rounds: Vec<AnnotationRound>, save: u64,
 ) -> Result<(), String> {
-    let mut written = hold_saves();
+    let saves = super::saves::saves_lock(root);
+    let _saving = saves.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut written = WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner);
     if written.get(root).is_some_and(|newest| *newest >= save) {
         return Ok(());
     }
@@ -244,26 +236,6 @@ pub fn write_annotations(
     write_pretty_json(&root.join(ANNOTATIONS_PATH), &file)?;
     written.insert(root.to_path_buf(), save);
     Ok(())
-}
-
-/// Rewrites the annotations on disk where `change` answers that it altered
-/// them, with no save landing between the read and the write: the caller
-/// holds them off. A save sent later still wins: it holds the writer's newer
-/// state.
-pub(crate) fn rewrite_annotations(
-    _held: &SavesHeld, root: &Path, change: impl FnOnce(&mut [EditorComment]) -> bool,
-) -> Result<(), String> {
-    let mut stored = read_annotations(root)?;
-    if !change(&mut stored.annotations) {
-        return Ok(());
-    }
-    let file = AnnotationsFile {
-        schema_version: ANNOTATIONS_SCHEMA_VERSION,
-        annotations: &stored.annotations,
-        rounds: &stored.rounds,
-    };
-    let raw = serde_json::to_string_pretty(&file).map_err(err)?;
-    ProjectDir::open(root)?.atomic_write(ANNOTATIONS_PATH, format!("{raw}\n").as_bytes())
 }
 
 /// Number every annotation without one after the highest in use, oldest

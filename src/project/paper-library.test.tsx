@@ -41,7 +41,6 @@ function baseProps(): PaperLibraryProps {
     onCancelFetch: vi.fn(),
     paperFetchStates: {},
     onDeletePaper: vi.fn(),
-    onFixFormulas: vi.fn(),
     onEditBibEntry: vi.fn(),
     importInput: "",
     setImportInput: vi.fn(),

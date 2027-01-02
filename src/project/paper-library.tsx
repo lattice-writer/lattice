@@ -67,7 +67,6 @@ export type PaperLibraryProps = {
   onCancelFetch: () => void;
   paperFetchStates: Record<string, PaperFetchState>;
   onDeletePaper: (paper: PaperSummary) => void;
-  onFixFormulas: (paper: PaperSummary) => void;
   onEditBibEntry: (paper: PaperSummary) => void;
   /** Opens a citation of a paper at its line in the manuscript. */
   onOpenCitationUse?: (usage: SymbolOccurrence) => void;
@@ -503,7 +502,6 @@ function PaperShelf(props: PaperLibraryProps & {
       onOpenLink={openLink}
       onEditBibEntry={props.onEditBibEntry}
       onDelete={props.onDeletePaper}
-      onFixFormulas={props.onFixFormulas}
       onReveal={props.onReveal}
       onOpenHit={openHit}
     />

@@ -7773,10 +7773,6 @@ msgstr "一键修复"
 msgid "Fix case"
 msgstr "修正大小写"
 
-#: src/project/paper-row.tsx
-msgid "Fix formulas"
-msgstr "修好公式"
-
 #: src/papers/bibliography-tidy.tsx
 msgid "Fix title"
 msgstr "改好标题"

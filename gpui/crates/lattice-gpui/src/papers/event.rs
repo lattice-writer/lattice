@@ -40,9 +40,6 @@ pub enum PapersEvent {
     /// Fetch a stored web page again: the window saves what its editors
     /// hold first, then hands it back to `refetch_saved`.
     Refetch(Box<PaperSummary>),
-    /// Write each doubled formula of a stored paper once: the window saves
-    /// what its editors hold first and moves the paper's annotations.
-    FixFormulas(Box<PaperSummary>),
     /// Cite the key at the caret: Add reference's "Insert cite at cursor
     /// after saving", once its import has landed.
     Cite(String),

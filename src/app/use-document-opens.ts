@@ -280,9 +280,11 @@ export function useDocumentOpens(store: DocumentStore, save: () => Promise<boole
         || (isPaperDocument(activeFile) && textRef.current !== savedRef.current);
       // A dirty buffer holding one of this Paper's files must reach disk before
       // the read; otherwise the save and the read are independent.
-      const results = targetAliasesDirtyBuffer
+      let results = targetAliasesDirtyBuffer
         ? (await save()) && isLatestLoad() ? await readPaper() : null
         : await Promise.all([save(), readPaper()]).then(([saved, loaded]) => (saved ? loaded : null));
+      // Read again what a repair rewrote meanwhile: a save would put the old text back.
+      while (results?.overtaken()) results = await readPaper();
       if (!results) return null;
       const { markdown: fullText, blog, failure } = results;
       if (!isLatestLoad()) return null;

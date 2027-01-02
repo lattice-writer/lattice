@@ -412,7 +412,8 @@ fn zones(markdown: &str) -> (Vec<Zone>, Vec<(usize, &str)>) {
             }
             continue;
         }
-        let trimmed = line.trim_start();
+        // A quote's markers aside, so a block fenced inside one reads as code.
+        let trimmed = line.trim_start_matches([' ', '\t', '>']);
         let run = |mark: u8| trimmed.bytes().take_while(|byte| *byte == mark).count();
         if let Some((mark, length)) = fence {
             if run(mark) >= length && trimmed[run(mark)..].trim().is_empty() {
@@ -511,11 +512,16 @@ fn fragments(line: &str) -> impl Iterator<Item = Range<usize>> + '_ {
 pub(super) fn repairs(markdown: &str, slug: impl Fn(&str) -> String) -> Vec<Edit> {
     let commands = Commands::new();
     let (zones, others) = zones(markdown);
-    // Only lines the repair never rewrites, so a second pass sees the same.
+    // Only lines the repair never rewrites, so a second pass sees the same. A
+    // formula written as code is not one.
     let maths: HashSet<String> = others
         .iter()
+        .filter(|(_, line)| !indented(line))
         .flat_map(|(_, line)| {
-            dollars(line)
+            let code = code_spans(line, &mut None);
+            let mut marks = dollars(line);
+            marks.retain(|at| !code.iter().any(|span| span.contains(at)));
+            marks
                 .as_chunks::<2>()
                 .0
                 .iter()

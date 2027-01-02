@@ -7753,10 +7753,6 @@ msgstr "Fix all"
 msgid "Fix case"
 msgstr "Fix case"
 
-#: src/project/paper-row.tsx
-msgid "Fix formulas"
-msgstr "Fix formulas"
-
 #: src/papers/bibliography-tidy.tsx
 msgid "Fix title"
 msgstr "Fix title"

@@ -409,8 +409,6 @@ pub fn run() {
             ipc::papers::list_papers,
             ipc::papers::papers_awaiting_formula_repair,
             ipc::papers::repair_paper_formulas_unasked,
-            ipc::papers::can_fix_paper_formulas,
-            ipc::papers::fix_paper_formulas,
             ipc::papers::list_bibliography_downloads,
             ipc::papers::refresh_citation_health,
             ipc::papers::search_paper_library,

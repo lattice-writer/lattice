@@ -69,11 +69,11 @@ export function usePanelPortals({
   synara: SynaraHost;
   tools: Pick<ToolDrawers, "open">;
   checkReferences: () => void;
-  /** The project's annotations: Papers shows its citation reasons, and a formula repair moves its notes. */
-  comments: ReturnType<typeof useEditorComments>;
+  /** The project's annotations: Papers shows its citation reasons, and a formula repair leaves annotated ones. */
+  comments: Pick<ReturnType<typeof useEditorComments>, "citationReasons" | "stateRef">;
 }) {
   const { citationReasons } = comments;
-  const fixFormulas = useFormulaRepair(project?.root, documents, comments);
+  useFormulaRepair(project?.root, documents, comments.stateRef);
   const { file: activeFile, paper: activePaper, asset: activeAsset, openPaper } = documents;
   const { papers, paperLoad, citations, unusedSymbols } = library;
   const { open: projectSearchOpen, setOpen: setProjectSearchOpen, openFind: openProjectFind } = projectSearch;
@@ -142,7 +142,6 @@ export function usePanelPortals({
     onFetchFullText: (paper: PaperSummary) => void paperActions.fetchAndOpenPaper(paper),
     onCancelFetch: paperActions.cancelPaperFetches,
     onDeletePaper: paperActions.deletePaper,
-    onFixFormulas: (paper: PaperSummary) => void fixFormulas(paper),
     onEditBibEntry: (paper: PaperSummary) => void referenceImport.editBibEntry(paper),
     onOpenCitationUse: (usage: SymbolOccurrence) => void openSymbolOccurrence(usage),
     setImportInput: referenceImport.setInput,

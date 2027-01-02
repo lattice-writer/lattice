@@ -77,12 +77,6 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     || (fileRef.current === paperDocumentPath(arxivId, "fulltext") && flushAndCheckDirty("file"))
   ), [fileRef, flushAndCheckDirty, renderedRef]);
 
-  /** Save what is unsaved; false when the Paper `arxivId` still holds edits. */
-  const settlePaper = useCallback(
-    async (arxivId: string) => flush() && (await save()) && !holdsPaperEdits(arxivId),
-    [flush, holdsPaperEdits, save],
-  );
-
   /** Re-read the open Paper's files after something else rewrote them, unless they hold unsaved edits. */
   const reloadPaper = useCallback(async (arxivId: string) => {
     // A read that a save, another open or another project overtook is stale.
@@ -93,8 +87,8 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
       && saveActivityRef.current.generation === saves && !saveActivityRef.current.pending
       && renderedRef.current.paper?.arxivId === arxivId && !flushAndCheckDirty("paper");
     if (!stillClean()) return;
-    const { markdown, blog, failure } = await readPaperDocuments(arxivId);
-    if (!failure && stillClean()) setPaperBuffers(markdown, blog);
+    const { markdown, blog, failure, overtaken } = await readPaperDocuments(arxivId);
+    if (!failure && !overtaken() && stillClean()) setPaperBuffers(markdown, blog);
   }, [captureProjectScope, flushAndCheckDirty, intentRef, renderedRef, saveActivityRef, setPaperBuffers]);
 
   const close = useCallback(async (key: string) => {
@@ -343,7 +337,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     viewModeFor,
     viewStates,
     // Intents.
-    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, reloadPaper, holdsPaperEdits, settlePaper,
+    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, reloadPaper, holdsPaperEdits,
     recentPaths,
     // Buffers.
     /** The last write to disk, for the status bar's save slot. */

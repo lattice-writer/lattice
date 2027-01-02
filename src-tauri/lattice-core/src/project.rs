@@ -74,6 +74,7 @@ mod paths;
 mod pdf_copy;
 mod references;
 mod review_mode;
+mod saves;
 mod search;
 mod shell_escape;
 mod symbols;
@@ -94,12 +95,12 @@ pub use agent_folder::{
 pub use agent_read_folders::{
     grant_read_folder, read_folders, read_target, revoke_read_folder, ReadTarget, MAX_READ_FOLDERS,
 };
+pub(crate) use annotations::retain_open_annotation_saves;
 pub use annotations::{
     discard_annotation_round, read_annotation_round, read_annotations, save_annotation_round,
     write_annotations, AnnotationRevision, AnnotationRound, Annotations, CitationReason,
     EditorComment, EditorCommentReply, PdfAnchor, PdfRect,
 };
-pub(crate) use annotations::{hold_saves, retain_open_annotation_saves, rewrite_annotations};
 pub use archive::{export_project_zip, import_project_zip};
 pub(crate) use archive::{safe_zip_entry_name, zip_entry_display_name, zip_time};
 pub use assets::{prepare_latex_figure, read_asset, read_asset_range};
@@ -191,6 +192,7 @@ pub use review_mode::{
     is_reviewable_path, load_review, review_base_directory, review_excluded, reviewable_texts,
     save_review_base, start_review, stop_review, ReviewBases, REVIEW_DIRECTORY,
 };
+pub(crate) use saves::saves_lock;
 pub(crate) use search::{
     file_search_result, matches_search, search_terms, searchable_text_lines, searchable_text_path,
 };

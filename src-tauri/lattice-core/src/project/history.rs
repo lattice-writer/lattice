@@ -212,7 +212,8 @@ pub fn apply_editor_transaction(
     validate_transaction_path(&path)?;
     // The save merges into what is on disk and records the result as Lattice's.
     crate::bib_turn_guard::settle(root, Some(&path))?;
-    let _saving = super::annotations::hold_saves();
+    let saves = super::saves::saves_lock(root);
+    let _saving = saves.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let current = current_text(&root.join(&path))?;
     if current.is_none() && base_content.is_some() {
         return Err(format!("Cannot save {path} because it was deleted outside the editor."));
