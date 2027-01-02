@@ -55,6 +55,14 @@ describe("hostErrorText", () => {
     expect(hostErrorText("Keep the owner to at most 80 characters.")).toBe("负责人最多 80 个字符");
   });
 
+  // One failed add is the host's sentences put together: none may stay English beside the Chinese.
+  it("words a paper that could not be found, and why, in Chinese", async () => {
+    await activateAppLocale("zh-CN");
+    const said = hostErrorText("No publication matching \"A Study of Things\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL.\nLattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.");
+    expect(said).toMatch(/^没有找到/);
+    expect(said).not.toMatch(/No publication|Give the work|could not read/);
+  });
+
   it("reads an argument Rust leaves empty", async () => {
     await activateAppLocale("zh-CN");
     expect(hostErrorText("The built-in agent stopped during startup with status exit status: 1."))

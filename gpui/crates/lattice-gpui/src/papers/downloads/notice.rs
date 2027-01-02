@@ -34,12 +34,10 @@ pub(super) fn compare_action(
 }
 
 /// Why an import refused a record, and what the entry it met says differently.
+/// Each on its own line: the notice stack words the host's English a line at
+/// a time, and one it has no words for never runs into the sentence after it.
 pub(super) fn refused_notice(error: &str, differs: &[&str]) -> String {
-    format!(
-        "{} {}",
-        crate::host_errors::text(error),
-        its_differs_words(differs)
-    )
+    format!("{error}\n{}", its_differs_words(differs))
 }
 
 /// What an import says when it lands (`ImportNotices`): Discover
@@ -128,7 +126,8 @@ fn added_notice(imported: &core_papers::ImportResult, command: Option<String>) -
     let note = imported
         .fetch_error
         .as_deref()
-        .and_then(super::super::batch::failure_line);
+        .and_then(super::super::batch::failure_line)
+        .map(|line| crate::host_errors::text(&line));
     let said = match (imported.arxiv_id.is_empty(), note, &command) {
         (false, Some(note), Some(_)) => t!(
             "Added “{title}” to the bibliography — cite it with {citationCommand}. The full text could not be downloaded: {fetchNote}"
@@ -214,6 +213,14 @@ mod tests {
             Some(
                 "Import cancelled. “Attention” remains in the bibliography — cite it with \\cite{vaswani2017}; full-text enrichment stopped."
             )
+        );
+    }
+
+    #[test]
+    fn a_refused_record_keeps_the_hosts_error_off_the_differs_sentence() {
+        assert_eq!(
+            refused_notice("bibcite broke", &["year"]),
+            "bibcite broke\nIts year differs from the page."
         );
     }
 

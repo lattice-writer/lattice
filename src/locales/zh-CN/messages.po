@@ -80,6 +80,10 @@ msgstr "“{path}”和磁盘上的 {file} 大小写不一致，Overleaf 和 arX
 msgid "“{problem}” isn't in the {languageName} dictionary"
 msgstr "“{problem}”不在{languageName}词典中"
 
+#: src/platform/host-errors-papers.ts
+msgid "\"{query}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {advice}"
+msgstr "“{query}”只有一个词，无法确定是哪一篇：不同的作品常有同样的单词标题，缩写或数据集名称也不是标题。{advice}"
+
 #: src/app/use-reference-import.ts
 msgid "“{title}” is already in Papers — cite it with {citationCommand}."
 msgstr "“{title}”已在论文库，用 {citationCommand} 引用"
@@ -1178,6 +1182,12 @@ msgstr "{program}：{reason}"
 msgid "{projectName} — {documentTitle}"
 msgstr "{projectName} — {documentTitle}"
 
+#: src/platform/host-errors-papers.ts
+msgid "{reason}\n"
+"Browser-rendered extraction failed: {error}"
+msgstr "{reason}\n"
+"用浏览器渲染后提取也失败了：{error}"
+
 #: src/overleaf/overleaf-download-progress.ts
 msgid "{received} of {total}"
 msgstr "已接收 {received}，共 {total}"
@@ -1269,6 +1279,12 @@ msgstr "{todoCount} 个标记"
 #: src/platform/host-errors-project.ts
 msgid "{tool} could not convert the figure. {tail}"
 msgstr "{tool} 无法转换此图。{tail}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} failed.\n"
+"{output}{errors}"
+msgstr "{tool} 运行失败。请稍后重试；下面是它输出的原始信息。\n"
+"{output}{errors}"
 
 #: src/platform/host-errors-project.ts
 msgid "{tool} took too long to convert the figure."
@@ -3073,9 +3089,21 @@ msgstr "贝塔"
 msgid "Beth"
 msgstr "贝特"
 
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return a citation key."
+msgstr "bibcite 没有返回引用名。请重试，或改用 DOI、arXiv 链接。"
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return a citation."
+msgstr "bibcite 没有返回引用条目。请重试，或改用 DOI、arXiv 链接。"
+
 #: src/papers/audit-messages.ts
 msgid "bibcite returned invalid upgrade JSON."
 msgstr "bibcite 返回的升级 JSON 无效。"
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite timed out after {elapsed}"
+msgstr "bibcite 超时（{elapsed}）。请检查网络后重试。"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Biber bibliography processor"
@@ -5611,6 +5639,10 @@ msgstr "无法启动 {program}：{error}"
 msgid "Could not start {tool}: {error}"
 msgstr "无法启动 {tool}：{error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "could not start bibcite: {error}"
+msgstr "无法启动 bibcite：{error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not start SyncTeX: {error}"
 msgstr "无法启动 SyncTeX：{error}"
@@ -7985,6 +8017,10 @@ msgstr "核实日期请填写到某一天"
 msgid "Give the deadline as a date and a time."
 msgstr "请填写截止日期和时间"
 
+#: src/platform/host-errors-papers.ts
+msgid "Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL."
+msgstr "请给出完整标题（附上作者和年份更好）、DOI，或 arXiv 编号或链接；没有论文的数据集、模型或代码发布，请给它的网页或 GitHub 链接。"
+
 #: src/trellis/trellis-build-sequence.tsx
 msgid "glossary"
 msgstr "术语表"
@@ -9745,6 +9781,10 @@ msgstr "无法把这张图转换成 LaTeX 能用的格式。{detail}"
 msgid "Lattice could not read {0}."
 msgstr "Lattice 无法读取 {0}。"
 
+#: src/platform/host-errors-papers.ts
+msgid "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again."
+msgstr "Lattice 读不到系统钥匙串里保存的密钥。请确认钥匙串已解锁，然后重试。"
+
 #: src/app/project-index-load.ts
 msgid "Lattice could not read the project’s labels and citations: {error}"
 msgstr "Lattice 无法读取项目的标签和引用：{error}"
@@ -9753,6 +9793,10 @@ msgstr "Lattice 无法读取项目的标签和引用：{error}"
 #: src/agent/bib-turn-guard.ts
 msgid "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
 msgstr "AI 助手这一轮开始前，Lattice 没能保存本项目 .bib 文件的副本，所以这一轮不会审核 AI 助手对它们的修改。这一轮结束后请检查你的 .bib 文件；下一轮开始时 Lattice 会再试一次。原因：{0}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again."
+msgstr "Lattice 无法把密钥存进系统钥匙串。请确认钥匙串已解锁，然后重试。"
 
 #: src/platform/host-errors-setup.ts
 msgid "Lattice could not use the system keychain."
@@ -11585,6 +11629,12 @@ msgstr "账号里还没有项目"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "No projects match your search"
 msgstr "没有匹配的项目"
+
+#: src/platform/host-errors-papers.ts
+msgid "No publication matching \"{query}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {advice}\n"
+"{log}"
+msgstr "没有找到与“{query}”匹配的文献（已在 OpenAlex、DBLP 和 Crossref 按标题查找，并在 Crossref 按参考文献查找）。{advice}\n"
+"{log}"
 
 #: src/papers/audit-messages.ts
 msgid "No published version found"

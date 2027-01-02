@@ -141,7 +141,7 @@ async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperA
       // The converter's stderr ends with its one meaningful "Error: …" line.
       const failure = result.fetchError?.trim().split("\n").filter((line) => line.trim()).pop()?.replace(/^Error:\s*/, "");
       const gap = result.textGap && textGapSentence(result.textGap);
-      const note = [failure, result.note, gap].filter(Boolean).join(" · ") || undefined;
+      const note = [failure && hostErrorMessage(failure), result.note, gap].filter(Boolean).join(" · ") || undefined;
       update(id, {
         state: "added", citationKey: result.citationKey, title: result.title || undefined,
         alreadyImported: result.alreadyImported, note,

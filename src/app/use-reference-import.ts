@@ -198,8 +198,8 @@ export function useReferenceImport({
       // success, not an error. The converter's stderr ends with its one
       // meaningful "Error: …" line; the Papers row keeps a Download button for
       // retrying, which surfaces the full message.
-      const fetchNote = result.fetchError
-        ?.trim().split("\n").filter((line) => line.trim()).pop()?.replace(/^Error:\s*/, "");
+      const fetchNote = hostErrorMessage(result.fetchError
+        ?.trim().split("\n").filter((line) => line.trim()).pop()?.replace(/^Error:\s*/, "") ?? "");
       // "cite it with \cite{…}" over the old "as \cite{…}": the key's whole
       // point is being pasted into the manuscript, so the notice hands over
       // the exact command instead of assuming the reader parses BibTeX-ese.

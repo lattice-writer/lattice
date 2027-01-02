@@ -166,7 +166,11 @@ fn bring_from_zotero<'a>(
                 .replace("{added}", &added.to_string())
                 .replace("{path}", &path),
         ),
-        Err(problem) => Some(words.failed.replace("{problem}", &problem)),
+        Err(problem) => Some(
+            words
+                .failed
+                .replace("{problem}", &crate::host_errors::text(&problem)),
+        ),
     };
     outcome
 }
@@ -493,7 +497,11 @@ impl PapersPanel {
                 // What failed first, then where the annotations went,
                 // then what the text lacks: none hides another.
                 let notes: Vec<String> = [
-                    imported.fetch_error.as_deref().and_then(failure_line),
+                    imported
+                        .fetch_error
+                        .as_deref()
+                        .and_then(failure_line)
+                        .map(|line| crate::host_errors::text(&line)),
                     zotero_note,
                     imported
                         .text_gap

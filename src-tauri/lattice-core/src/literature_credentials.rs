@@ -177,9 +177,9 @@ fn pass_vault(command: &mut std::process::Command, vault: Result<CredentialVault
 fn read_vault(entry: &keyring::Entry) -> Result<CredentialVault, String> {
     match entry.get_password() {
         Ok(encoded) => serde_json::from_str(&encoded)
-            .map_err(|_| "could not read credentials from the system keychain".to_string()),
+            .map_err(|_| "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.".to_string()),
         Err(keyring::Error::NoEntry) => Ok(CredentialVault::default()),
-        Err(_) => Err("could not read credentials from the system keychain".to_string()),
+        Err(_) => Err("Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.".to_string()),
     }
 }
 
@@ -196,10 +196,10 @@ fn update_cached_vault(
         if let Some(vault) = cache.as_ref() { vault.clone() } else { read_vault(entry)? };
     update(&mut next);
     let encoded = serde_json::to_string(&next)
-        .map_err(|_| "could not save credentials in the system keychain".to_string())?;
+        .map_err(|_| "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.".to_string())?;
     entry
         .set_password(&encoded)
-        .map_err(|_| "could not save credentials in the system keychain".to_string())?;
+        .map_err(|_| "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.".to_string())?;
     *cache = Some(next);
     Ok(())
 }

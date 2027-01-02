@@ -80,6 +80,10 @@ msgstr "“{path}” differs in case from {file} on disk. Overleaf and arXiv can
 msgid "“{problem}” isn't in the {languageName} dictionary"
 msgstr "“{problem}” isn't in the {languageName} dictionary"
 
+#: src/platform/host-errors-papers.ts
+msgid "\"{query}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {advice}"
+msgstr "\"{query}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {advice}"
+
 #: src/app/use-reference-import.ts
 msgid "“{title}” is already in Papers — cite it with {citationCommand}."
 msgstr "“{title}” is already in Papers — cite it with {citationCommand}."
@@ -1178,6 +1182,12 @@ msgstr "{program}: {reason}"
 msgid "{projectName} — {documentTitle}"
 msgstr "{projectName} — {documentTitle}"
 
+#: src/platform/host-errors-papers.ts
+msgid "{reason}\n"
+"Browser-rendered extraction failed: {error}"
+msgstr "{reason}\n"
+"Browser-rendered extraction failed: {error}"
+
 #: src/overleaf/overleaf-download-progress.ts
 msgid "{received} of {total}"
 msgstr "{received} of {total}"
@@ -1269,6 +1279,12 @@ msgstr "{todoCount} markers"
 #: src/platform/host-errors-project.ts
 msgid "{tool} could not convert the figure. {tail}"
 msgstr "{tool} could not convert the figure. {tail}"
+
+#: src/platform/host-errors-papers.ts
+msgid "{tool} failed.\n"
+"{output}{errors}"
+msgstr "{tool} failed.\n"
+"{output}{errors}"
 
 #: src/platform/host-errors-project.ts
 msgid "{tool} took too long to convert the figure."
@@ -3073,9 +3089,21 @@ msgstr "Beta"
 msgid "Beth"
 msgstr "Beth"
 
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return a citation key."
+msgstr "bibcite did not return a citation key."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite did not return a citation."
+msgstr "bibcite did not return a citation."
+
 #: src/papers/audit-messages.ts
 msgid "bibcite returned invalid upgrade JSON."
 msgstr "bibcite returned invalid upgrade JSON."
+
+#: src/platform/host-errors-papers.ts
+msgid "bibcite timed out after {elapsed}"
+msgstr "bibcite timed out after {elapsed}"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Biber bibliography processor"
@@ -5611,6 +5639,10 @@ msgstr "Could not start {program}: {error}"
 msgid "Could not start {tool}: {error}"
 msgstr "Could not start {tool}: {error}"
 
+#: src/platform/host-errors-papers.ts
+msgid "could not start bibcite: {error}"
+msgstr "could not start bibcite: {error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not start SyncTeX: {error}"
 msgstr "Could not start SyncTeX: {error}"
@@ -7985,6 +8017,10 @@ msgstr "Give the checked date as a day."
 msgid "Give the deadline as a date and a time."
 msgstr "Give the deadline as a date and a time."
 
+#: src/platform/host-errors-papers.ts
+msgid "Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL."
+msgstr "Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL."
+
 #: src/trellis/trellis-build-sequence.tsx
 msgid "glossary"
 msgstr "glossary"
@@ -9745,6 +9781,10 @@ msgstr "Lattice could not convert this figure for LaTeX. {detail}"
 msgid "Lattice could not read {0}."
 msgstr "Lattice could not read {0}."
 
+#: src/platform/host-errors-papers.ts
+msgid "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again."
+msgstr "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again."
+
 #: src/app/project-index-load.ts
 msgid "Lattice could not read the project’s labels and citations: {error}"
 msgstr "Lattice could not read the project’s labels and citations: {error}"
@@ -9753,6 +9793,10 @@ msgstr "Lattice could not read the project’s labels and citations: {error}"
 #: src/agent/bib-turn-guard.ts
 msgid "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
 msgstr "Lattice could not save a copy of this project's .bib files before the Agent's turn, so it will not review the Agent's changes to them this time. Check your .bib files once the turn ends; Lattice tries again at the next turn. Reason: {0}"
+
+#: src/platform/host-errors-papers.ts
+msgid "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again."
+msgstr "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again."
 
 #: src/platform/host-errors-setup.ts
 msgid "Lattice could not use the system keychain."
@@ -11585,6 +11629,12 @@ msgstr "No projects in this account yet"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "No projects match your search"
 msgstr "No projects match your search"
+
+#: src/platform/host-errors-papers.ts
+msgid "No publication matching \"{query}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {advice}\n"
+"{log}"
+msgstr "No publication matching \"{query}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {advice}\n"
+"{log}"
 
 #: src/papers/audit-messages.ts
 msgid "No published version found"

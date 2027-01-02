@@ -223,7 +223,10 @@ impl AddPapers {
                             )
                             .when(!byline.is_empty(), |main| {
                                 // Why a lookup or an import failed, in full.
-                                let why = note.clone().or_else(|| row.error.clone());
+                                let why = note
+                                    .clone()
+                                    .or_else(|| row.error.clone())
+                                    .map(|why| crate::host_errors::text(&why));
                                 main.child(
                                     div()
                                         .id(format!("why:{}", row.reference.id)

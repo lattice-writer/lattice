@@ -128,6 +128,19 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["citation_health.rs", "Crossref lookup is still under way", () => t`Crossref lookup is still under way`],
   ["citation_health.rs", "Crossref lookup stopped", () => t`Crossref lookup stopped`],
 
+  // What else an add can fail with (literature_credentials.rs, papers/reference_search.rs, commands/python_tools.rs)
+  ["literature_credentials.rs", "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.", () => t`Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.`],
+  ["literature_credentials.rs", "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.", () => t`Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.`],
+  ["papers/reference_search.rs", "Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL.", () => t`Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL.`],
+  ["papers/reference_search.rs", "No publication matching \"{}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {SUPPLY_INSTEAD}\n{log}", ([query, advice, log]) => t`No publication matching "${query}" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). ${advice}\n${log}`],
+  ["papers/reference_search.rs", "\"{}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {SUPPLY_INSTEAD}", ([query, advice]) => t`"${query}" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. ${advice}`],
+  ["papers.rs", "{name} failed.\n{}{}", ([tool, output, errors]) => t`${tool} failed.\n${output}${errors}`],
+  ["commands/python_tools.rs", "could not start bibcite: {error}", ([error]) => t`could not start bibcite: ${error}`],
+  ["commands/python_tools.rs", "bibcite timed out after {elapsed}", ([elapsed]) => t`bibcite timed out after ${elapsed}`],
+  ["papers/import.rs", "bibcite did not return a citation.", () => t`bibcite did not return a citation.`],
+  ["papers/import.rs", "bibcite did not return a citation key.", () => t`bibcite did not return a citation key.`],
+  ["papers/web_citation.rs", "{reason}\nBrowser-rendered extraction failed: {error}", ([reason, error]) => t`${reason}\nBrowser-rendered extraction failed: ${error}`],
+
   // Applying a reference check (citation_audit/apply.rs)
   ["citation_audit/apply.rs", "The bibliography entry changed after the preview. Scan it again.", () => t`The bibliography entry changed after the preview. Scan it again.`],
   ["citation_audit/apply.rs", "The proposed replacement must be exactly one entry with the same citation key.", () => t`The proposed replacement must be exactly one entry with the same citation key.`],

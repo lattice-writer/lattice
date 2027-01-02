@@ -2496,6 +2496,61 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Crossref lookup stopped", &[]),
     },
     Entry {
+        file: "literature_credentials.rs",
+        literal: "Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.",
+        text: Text::Message("Lattice could not read its saved keys from the system keychain. Make sure the keychain is unlocked, then try again.", &[]),
+    },
+    Entry {
+        file: "literature_credentials.rs",
+        literal: "Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.",
+        text: Text::Message("Lattice could not save your keys in the system keychain. Make sure the keychain is unlocked, then try again.", &[]),
+    },
+    Entry {
+        file: "papers/reference_search.rs",
+        literal: "Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL.",
+        text: Text::Message("Give the work's full title (its authors and year help), its DOI, or its arXiv id or URL; for a dataset, model or code release without a paper, give its web page or GitHub URL.", &[]),
+    },
+    Entry {
+        file: "papers/reference_search.rs",
+        literal: "No publication matching \"{}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {SUPPLY_INSTEAD}\n{log}",
+        text: Text::Message("No publication matching \"{query}\" was found (searched by title in OpenAlex, DBLP and Crossref, and as a reference in Crossref). {advice}\n{log}", &[("query", Arg::Param(0)), ("advice", Arg::Param(1)), ("log", Arg::Param(2))]),
+    },
+    Entry {
+        file: "papers/reference_search.rs",
+        literal: "\"{}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {SUPPLY_INSTEAD}",
+        text: Text::Message("\"{query}\" is a single word, which cannot identify one work: unrelated works share one-word titles, and an acronym or a dataset's name is not a title. {advice}", &[("query", Arg::Param(0)), ("advice", Arg::Param(1))]),
+    },
+    Entry {
+        file: "papers.rs",
+        literal: "{name} failed.\n{}{}",
+        text: Text::Message("{tool} failed.\n{output}{errors}", &[("tool", Arg::Param(0)), ("output", Arg::Param(1)), ("errors", Arg::Param(2))]),
+    },
+    Entry {
+        file: "commands/python_tools.rs",
+        literal: "could not start bibcite: {error}",
+        text: Text::Message("could not start bibcite: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "commands/python_tools.rs",
+        literal: "bibcite timed out after {elapsed}",
+        text: Text::Message("bibcite timed out after {elapsed}", &[("elapsed", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/import.rs",
+        literal: "bibcite did not return a citation.",
+        text: Text::Message("bibcite did not return a citation.", &[]),
+    },
+    Entry {
+        file: "papers/import.rs",
+        literal: "bibcite did not return a citation key.",
+        text: Text::Message("bibcite did not return a citation key.", &[]),
+    },
+    Entry {
+        file: "papers/web_citation.rs",
+        literal: "{reason}\nBrowser-rendered extraction failed: {error}",
+        text: Text::Message("{reason}\nBrowser-rendered extraction failed: {error}", &[("reason", Arg::Param(0)), ("error", Arg::Param(1))]),
+    },
+    Entry {
         file: "citation_audit/apply.rs",
         literal: "The bibliography entry changed after the preview. Scan it again.",
         text: Text::Message("The bibliography entry changed after the preview. Scan it again.", &[]),
