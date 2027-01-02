@@ -103,7 +103,7 @@ fn shown_value(value: &Value) -> String {
         Value::Bool(false) => t!("Off").to_string(),
         Value::String(text) if text.is_empty() => t!("default").to_string(),
         Value::String(text) => text.clone(),
-        value => value.to_string(),
+        value => catalog::written(value),
     }
 }
 
