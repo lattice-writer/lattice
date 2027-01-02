@@ -71,6 +71,15 @@ describe("adding a Zotero item", () => {
 });
 
 describe("a paper's row once it is added", () => {
+  it("names what a Zotero item's entry lacks, though its import reports nothing", async () => {
+    invoke.mockImplementation(async (command: string) => (command === "bib_entry_missing" ? ["author"] : ADDED));
+    const { result } = mount();
+    act(() => result.current.addPapers([{ id: "zotero:Lee2024Sparse", input: ENTRY, label: "Sparse attention" }]));
+    await waitFor(() => expect(getAddQueue()[0]?.state).toBe("added"));
+    expect(invoke).toHaveBeenCalledWith("bib_entry_missing", { key: "Lee2024Sparse" });
+    expect(getAddQueue()[0].missing).toEqual(["author"]);
+  });
+
   it("leaves out what the import wrote for the Agent", async () => {
     const note = "'Lee2024Sparse' was already in the bibliography, so cite returned its key and left the entry unchanged.";
     invoke.mockImplementation(async () => ({ ...ADDED, alreadyImported: true, note }));

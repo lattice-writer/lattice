@@ -396,6 +396,11 @@ export function useReferenceImport({
       if (!imported?.citationKey || imported.cancelled || projectRootRef.current !== root) return imported;
       const citationKey = imported.citationKey;
       let result: PaperAddOutcome = imported;
+      // A Zotero item's BibTeX brings no citation report, so its entry is read.
+      if (item.id.startsWith("zotero:")) {
+        const missing = await invoke<string[]>("bib_entry_missing", { key: citationKey }).catch(() => undefined);
+        result = { ...result, missing };
+      }
       const paperFor = async () => (await invoke<PaperSummary[]>("list_papers"))
         .find((paper) => paper.citationKey?.toLowerCase() === citationKey.toLowerCase());
       // A Zotero item's PDF is its text when the import brought none (no

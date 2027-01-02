@@ -12,7 +12,7 @@ use lattice_core::{
     papers::{CitationReport, Conflict, LocalPdfProbe, with_values},
 };
 use lattice_editor::write::{disk, same_file};
-use lattice_i18n::t;
+use lattice_i18n::{t, tc};
 use serde_json::Value;
 
 use super::AddPapers;
@@ -223,7 +223,8 @@ fn listed(fields: &[&str]) -> String {
         .collect();
     match names.split_last() {
         Some((last, [])) => last.to_string(),
-        Some((last, rest)) => t!(
+        Some((last, rest)) => tc!(
+            "entry fields",
             "{first} and {second}",
             first = rest.join(t!(", ")),
             second = last

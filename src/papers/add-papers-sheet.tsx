@@ -322,7 +322,7 @@ export function AddPapersSheet(props: {
     const listedNames = missing.map((name) => names[name] ?? name);
     const second = listedNames.pop()!;
     const first = joinList(listedNames);
-    const fields = first ? t`${first} and ${second}` : second;
+    const fields = first ? t({ context: "entry fields", message: `${first} and ${second}` }) : second;
     return (
       <div className="add-papers-missing">
         <CircleAlert size={12} aria-hidden="true" />
