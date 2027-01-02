@@ -660,6 +660,9 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
 /* The action row sits at the bottom of the fixed height: after a short form
    its auto margin takes up the room, and a long one scrolls under it. */
 .sheet-dialog > .table-generator-actions { position: sticky; z-index: 1; bottom: calc(-1 * var(--drawer-content-inset)); flex: none; margin: auto calc(-1 * var(--drawer-content-inset)) calc(-1 * var(--drawer-content-inset)); padding: var(--space-6) var(--drawer-content-inset) var(--drawer-content-inset); border-top: 1px solid var(--border-subtle); background: var(--surface-panel-raised); }
+/* The track also ends above that pinned row: its border, top padding, one
+   control and the bottom inset. */
+.sheet-dialog:has(> .table-generator-actions)::-webkit-scrollbar-track { margin-bottom: calc(1px + var(--space-6) + var(--control-height-default) + var(--drawer-content-inset)); }
 /* Surfaces with their own scrolling results scroll the list instead of the dialog. */
 .modal.sheet-dialog:is(.project-find, .bibliography-audit) { overflow: hidden; }
 .modal.sheet-dialog.bibliography-audit { gap: 0; }
