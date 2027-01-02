@@ -6,7 +6,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use futures::future::{Either, select};
-use gpui::{AnyWindowHandle, App, AsyncApp, Entity};
+use gpui::{AnyWindowHandle, App, AppContext as _, AsyncApp, Entity};
 use lattice_settings::{
     Settings, SettingsTab,
     catalog::{self, Access, Installed, Item},
