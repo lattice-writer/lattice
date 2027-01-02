@@ -33,6 +33,8 @@ fn nothing_when_the_text_is_the_base() {
     assert!(hunks("Same text.\n", "Same text.\n").is_empty());
 }
 
+mod trim;
+
 #[test]
 fn a_corrected_word_not_its_whole_line() {
     let base = "\\section{Intro}\nAttention lets a decoder look at encoder states.\nMore.\n";

@@ -218,3 +218,27 @@ fn text_no_one_was_seen_writing_is_from_outside_lattice() {
     let authorship = Authorship::new("Cats sleep.\n");
     assert_eq!(authorship.authors(0..4), [Author::Outside]);
 }
+
+#[test]
+fn invalid_or_overlapping_edits_leave_seen_and_touches_untouched() {
+    let mut authorship = Authorship::new("Hello world.\n");
+    authorship.record(&[(0..5, "Hi".into())], Some(&Author::Agent), false);
+    let expected_seen = authorship.seen.clone();
+    let expected_touches = authorship.touches.clone();
+
+    // First edit is valid, second overlaps it.
+    authorship.record(&[(0..2, "Hey".into()), (1..4, "!".into())], Some(&Author::You), false);
+    assert_eq!(authorship.seen, expected_seen);
+    assert_eq!(authorship.touches, expected_touches);
+    // Undo history was cleared so a subsequent undo cannot mis-attribute.
+    assert!(authorship.earlier.is_empty());
+
+    // Re-add valid undo state, then feed an out-of-bounds edit after a valid one.
+    authorship.record(&[(0..2, "Yo".into())], Some(&Author::You), false);
+    let seen_after = authorship.seen.clone();
+    let touches_after = authorship.touches.clone();
+    authorship.record(&[(0..2, "Bad".into()), (5..999, "!".into())], Some(&Author::Agent), false);
+    assert_eq!(authorship.seen, seen_after);
+    assert_eq!(authorship.touches, touches_after);
+    assert!(authorship.earlier.is_empty());
+}

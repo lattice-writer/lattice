@@ -160,6 +160,11 @@ const UNTRANSLATED: Record<string, string> = {
   "paper_pdf_proxy.rs: The response is not a PDF": "the GPUI reader logs it and shows its own translated message",
   "plugins/manifest.rs: This plugin runs no process.": "a plugin with no process declares no commands, so a run stops at its unknown command first",
   "project/open_target.rs: The selected path is neither a file nor a folder.": "logged by startup and single-instance handoff; never returned to the frontend",
+  "latex/changes/review/cache.rs: Invalid {label} \"{raw}\": must be project-relative.": "internal review-build path invariant; only a caller bug hits this",
+  "latex/changes/review/cache.rs: Invalid {label} \"{raw}\": must stay inside the project.": "internal review-build path invariant; only a caller bug hits this",
+  "latex/changes/review/cache.rs: Invalid {label} \"{raw}\": hidden or empty paths are not allowed.": "internal review-build path invariant; only a caller bug hits this",
+  "latex/changes/review/cache.rs: Refusing unsafe relative path \"{}\".": "internal review-build path invariant; only a caller bug hits this",
+  "latex/changes/review/cache.rs: Refusing empty relative path \"{}\".": "internal review-build path invariant; only a caller bug hits this",
 };
 
 /** The attribute of test-only code, including fixtures a shell's tests share (`test-support`). */

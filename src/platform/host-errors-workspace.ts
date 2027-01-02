@@ -182,6 +182,10 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["latex/changes/review.rs", "Only a LaTeX document can show its changes marked.", () => t`Only a LaTeX document can show its changes marked.`],
   ["latex/changes/review.rs", "{document} was made after review mode was turned on, so there is nothing to mark its changes against.", ([document]) => t`${document} was made after review mode was turned on, so there is nothing to mark its changes against.`],
   ["latex/changes/review.rs", "{} read each other with \\input, so latexdiff would never finish. Remove the \\input that closes the loop.", ([chain]) => t`${chain} read each other with \\input, so latexdiff would never finish. Remove the \\input that closes the loop.`],
+  ["latex/changes/review.rs", "Could not reset review build cache: {error}", ([error]) => t`Could not reset review build cache: ${error}`],
+  ["latex/changes/review/cache.rs", "Refusing to follow symlink at \"{}\".", ([path]) => t`Refusing to follow symlink at "${path}".`],
+  ["latex/changes/review/cache.rs", "Refusing symlink directory \"{}\" in review build.", ([path]) => t`Refusing symlink directory "${path}" in review build.`],
+  ["latex/changes/review/cache.rs", "Could not remove symlink \"{}\" in review build: {err}", ([path, err]) => t`Could not remove symlink "${path}" in review build: ${err}`],
 
   // Live preview (ipc/live_preview.rs, live_preview/)
   ["ipc/live_preview.rs", "The live preview has stopped.", () => t`The live preview has stopped.`],

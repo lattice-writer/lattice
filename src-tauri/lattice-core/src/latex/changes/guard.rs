@@ -92,6 +92,22 @@ impl ChangesExports {
         state.latest
     }
 
+    pub(in crate::latex) fn is_current(&self, export: u64) -> bool {
+        self.lock().latest == export
+    }
+
+    /// Run `f` while holding the export lock if `export` is still current,
+    /// preventing stale exports from deleting or replacing newer cache files.
+    pub(in crate::latex) fn run_if_current<T>(
+        &self, export: u64, f: impl FnOnce() -> T,
+    ) -> Option<T> {
+        let guard = self.lock();
+        if guard.latest != export {
+            return None;
+        }
+        Some(f())
+    }
+
     fn lock(&self) -> MutexGuard<'_, Exports> {
         // Two plain scalars: a panic cannot have left them half-written.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -182,10 +198,6 @@ impl ChangesExports {
 
 #[cfg(all(test, unix))]
 impl ChangesExports {
-    fn is_current(&self, export: u64) -> bool {
-        self.lock().latest == export
-    }
-
     /// A stand-in latexdiff for this export set: a controlled child that writes its
     /// pid to `pid` when ready and runs until stopped. The thread answers whether it was cancelled.
     pub(crate) fn sleep_for_test(

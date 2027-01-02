@@ -9,6 +9,18 @@ const apply = (text: string, edits: { from: number; to: number; insert: string }
   ChangeSet.of(edits, text.length).apply(textOf(text)).toString();
 
 describe("review mode's changes", () => {
+  it("handles edits starting at index 0 after a leading newline", () => {
+    for (const [base, current] of [
+      ["\nfoo", "foo"],
+      ["\n", ""],
+      ["\nhello", "xhello"],
+    ] as const) {
+      const hunks = reviewHunks(base, current);
+      expect(hunks.length).toBeGreaterThan(0);
+      expect(apply(current, rejectAllEdits(base, hunks))).toBe(base);
+    }
+  });
+
   it("finds nothing when the text is the base", () => {
     expect(reviewHunks("Same text.\n", "Same text.\n")).toEqual([]);
   });

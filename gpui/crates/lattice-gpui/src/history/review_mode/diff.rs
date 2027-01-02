@@ -187,31 +187,53 @@ pub fn hunks(base: &str, current: &str) -> Vec<Hunk> {
     if base == current {
         return Vec::new();
     }
-    let a = split_lines(base);
-    let b = split_lines(current);
-    // Most of a long paper is untouched: trim it before matching what is left.
-    let mut head = 0;
-    while head < a.len() && head < b.len() && a[head] == b[head] {
-        head += 1;
+    let b_bytes = base.as_bytes();
+    let c_bytes = current.as_bytes();
+    // Most of a long paper is untouched: trim common whole lines on raw bytes
+    // before splitting lines or building offset tables.
+    let max_prefix = b_bytes.len().min(c_bytes.len());
+    let mut common_prefix = 0;
+    while common_prefix < max_prefix && b_bytes[common_prefix] == c_bytes[common_prefix] {
+        common_prefix += 1;
     }
-    let mut tail = 0;
-    while tail < a.len() - head
-        && tail < b.len() - head
-        && a[a.len() - 1 - tail] == b[b.len() - 1 - tail]
+    let prefix = b_bytes[..common_prefix]
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .map_or(0, |at| at + 1);
+    let max_suffix = (b_bytes.len() - prefix).min(c_bytes.len() - prefix);
+    let mut common_suffix = 0;
+    while common_suffix < max_suffix
+        && b_bytes[b_bytes.len() - 1 - common_suffix] == c_bytes[c_bytes.len() - 1 - common_suffix]
     {
-        tail += 1;
+        common_suffix += 1;
     }
-    let a_middle = &a[head..a.len() - tail];
-    let b_middle = &b[head..b.len() - tail];
+    let mut b_end = b_bytes.len() - common_suffix;
+    let mut c_end = c_bytes.len() - common_suffix;
+    if (b_end > prefix && b_bytes[b_end - 1] != b'\n')
+        || (c_end > prefix && c_bytes[c_end - 1] != b'\n')
+    {
+        match b_bytes[b_end..].iter().position(|&b| b == b'\n') {
+            Some(offset) => {
+                b_end += offset + 1;
+                c_end += offset + 1;
+            }
+            None => {
+                b_end = b_bytes.len();
+                c_end = c_bytes.len();
+            }
+        }
+    }
+    let a = split_lines(&base[prefix..b_end]);
+    let b = split_lines(&current[prefix..c_end]);
     let a_starts = starts(&a);
     let b_starts = starts(&b);
     let mut out = Vec::new();
-    for run in changed_runs(a_middle, b_middle, LINE_LIMIT) {
-        let base_from = a_starts[head + run.a_from];
-        let from = b_starts[head + run.b_from];
+    for run in changed_runs(&a, &b, LINE_LIMIT) {
+        let base_from = prefix + a_starts[run.a_from];
+        let from = prefix + b_starts[run.b_from];
         word_hunks(
-            &base[base_from..a_starts[head + run.a_to]],
-            &current[from..b_starts[head + run.b_to]],
+            &base[base_from..prefix + a_starts[run.a_to]],
+            &current[from..prefix + b_starts[run.b_to]],
             base_from,
             from,
             &mut out,
@@ -479,14 +501,12 @@ pub fn base_after(base: &str, before: &str, after: &str) -> (String, bool) {
 /// The hunk at `at` (touching either end counts), or with `after` the first
 /// after it.
 pub fn hunk_at(hunks: &[Hunk], at: usize, after: bool) -> Option<usize> {
-    hunks
-        .iter()
-        .position(|hunk| hunk.from <= at && at <= hunk.to)
-        .or_else(|| {
-            after
-                .then(|| hunks.iter().position(|hunk| hunk.from > at))
-                .flatten()
-        })
+    let idx = hunks.partition_point(|hunk| hunk.to < at);
+    let hunk = hunks.get(idx)?;
+    if hunk.from <= at {
+        return Some(idx);
+    }
+    after.then_some(idx)
 }
 
 /// The change after (`forward`) or before the selection `from..to`,

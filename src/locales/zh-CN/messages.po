@@ -5689,6 +5689,10 @@ msgstr "无法删除 {citationCommand}"
 msgid "Could not remove rtex: {error}"
 msgstr "无法删除 rtex：{error}"
 
+#: src/platform/host-errors-workspace.ts
+msgid "Could not remove symlink \"{path}\" in review build: {err}"
+msgstr "无法删除审阅构建中的符号链接“{path}”：{err}"
+
 #: src/platform/host-errors-themes.ts
 msgid "Could not remove the theme: {error}"
 msgstr "无法移除主题：{error}"
@@ -5722,6 +5726,10 @@ msgstr "无法替换已安装的 rtex：{error}"
 #: src/platform/host-errors-setup.ts
 msgid "Could not request permission to install {what}: {error}"
 msgstr "无法请求安装 {what} 所需的权限：{error}"
+
+#: src/platform/host-errors-workspace.ts
+msgid "Could not reset review build cache: {error}"
+msgstr "无法重置审阅构建缓存：{error}"
 
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Could not revise"
@@ -14669,6 +14677,14 @@ msgstr "刷新文件树"
 #: src/history/versions-timeline.tsx
 msgid "Refresh history"
 msgstr "刷新历史"
+
+#: src/platform/host-errors-workspace.ts
+msgid "Refusing symlink directory \"{path}\" in review build."
+msgstr "拒绝在审阅构建中使用符号链接目录“{path}”。"
+
+#: src/platform/host-errors-workspace.ts
+msgid "Refusing to follow symlink at \"{path}\"."
+msgstr "拒绝跟随位于“{path}”的符号链接。"
 
 #: src/platform/host-errors-setup.ts
 msgid "Refusing to install uv into an invalid managed tools folder: {path}"

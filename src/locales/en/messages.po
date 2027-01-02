@@ -5671,6 +5671,10 @@ msgstr "Could not remove {citationCommand}."
 msgid "Could not remove rtex: {error}"
 msgstr "Could not remove rtex: {error}"
 
+#: src/platform/host-errors-workspace.ts
+msgid "Could not remove symlink \"{path}\" in review build: {err}"
+msgstr "Could not remove symlink \"{path}\" in review build: {err}"
+
 #: src/platform/host-errors-themes.ts
 msgid "Could not remove the theme: {error}"
 msgstr "Could not remove the theme: {error}"
@@ -5704,6 +5708,10 @@ msgstr "Could not replace the installed rtex: {error}"
 #: src/platform/host-errors-setup.ts
 msgid "Could not request permission to install {what}: {error}"
 msgstr "Could not request permission to install {what}: {error}"
+
+#: src/platform/host-errors-workspace.ts
+msgid "Could not reset review build cache: {error}"
+msgstr "Could not reset review build cache: {error}"
 
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Could not revise"
@@ -14644,6 +14652,14 @@ msgstr "Refresh file tree"
 #: src/history/versions-timeline.tsx
 msgid "Refresh history"
 msgstr "Refresh history"
+
+#: src/platform/host-errors-workspace.ts
+msgid "Refusing symlink directory \"{path}\" in review build."
+msgstr "Refusing symlink directory \"{path}\" in review build."
+
+#: src/platform/host-errors-workspace.ts
+msgid "Refusing to follow symlink at \"{path}\"."
+msgstr "Refusing to follow symlink at \"{path}\"."
 
 #: src/platform/host-errors-setup.ts
 msgid "Refusing to install uv into an invalid managed tools folder: {path}"

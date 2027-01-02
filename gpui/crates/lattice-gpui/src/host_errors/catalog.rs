@@ -1291,6 +1291,26 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("{chain} read each other with \\input, so latexdiff would never finish. Remove the \\input that closes the loop.", &[("chain", Arg::Param(0))]),
     },
     Entry {
+        file: "latex/changes/review.rs",
+        literal: "Could not reset review build cache: {error}",
+        text: Text::Message("Could not reset review build cache: {error}", &[("error", Arg::Param(0))]),
+    },
+    Entry {
+        file: "latex/changes/review/cache.rs",
+        literal: "Refusing to follow symlink at \"{}\".",
+        text: Text::Message("Refusing to follow symlink at \"{path}\".", &[("path", Arg::Param(0))]),
+    },
+    Entry {
+        file: "latex/changes/review/cache.rs",
+        literal: "Refusing symlink directory \"{}\" in review build.",
+        text: Text::Message("Refusing symlink directory \"{path}\" in review build.", &[("path", Arg::Param(0))]),
+    },
+    Entry {
+        file: "latex/changes/review/cache.rs",
+        literal: "Could not remove symlink \"{}\" in review build: {err}",
+        text: Text::Message("Could not remove symlink \"{path}\" in review build: {err}", &[("path", Arg::Param(0)), ("err", Arg::Param(1))]),
+    },
+    Entry {
         file: "ipc/live_preview.rs",
         literal: "The live preview has stopped.",
         text: Text::Message("The live preview has stopped.", &[]),
