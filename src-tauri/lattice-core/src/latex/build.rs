@@ -506,7 +506,9 @@ fn run_latexmk_with(
         return Ok(cancelled_build(steps.started(), &log, &document));
     }
 
-    if let Some(format) = &format {
+    // Not when latexmk typeset nothing: the record is still the last pass's
+    // own, and an unasked build that finds nothing to do writes nothing.
+    if let Some(format) = format.as_ref().filter(|_| !skipped_recompile(&log)) {
         format.record_inputs(&aux_files::in_layout(root, &document, "fls", layout));
     }
 
