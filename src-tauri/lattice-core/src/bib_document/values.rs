@@ -102,6 +102,12 @@ fn accent_mark(accent: &str) -> Option<char> {
 fn letter(name: &str) -> Option<&'static str> {
     Some(match name {
         "textasciicircum" => "^",
+        // Private-use stand-ins until the markup is gone: as themselves `~`
+        // would become a space, and `\` and the braces would be dropped.
+        "textasciitilde" => "\u{F007E}",
+        "textbackslash" => "\u{F005C}",
+        "textbraceleft" => "\u{F007B}",
+        "textbraceright" => "\u{F007D}",
         "aa" => "å",
         "AA" => "Å",
         "ae" => "æ",
@@ -217,20 +223,20 @@ pub fn bib_text_to_plain(value: &str) -> String {
     });
     // \emph{x}, \textbf{x}, \url{x}: keep the argument.
     let text = MARKUP.replace_all(&text, "");
-    let text: String = text
-        .chars()
-        .filter(|ch| !matches!(ch, '{' | '}'))
-        .map(|ch| match ch as u32 {
-            code @ 0xF0000..=0xF00FF => char::from_u32(code - 0xF0000).unwrap_or(ch),
-            _ => ch,
-        })
-        .collect();
+    let text: String = text.chars().filter(|ch| !matches!(ch, '{' | '}')).collect();
     let text = text
         .replace("---", "—")
         .replace("--", "–")
         .replace("``", "“")
         .replace("''", "”")
         .replace('~', " ");
+    let text: String = text
+        .chars()
+        .map(|ch| match ch as u32 {
+            code @ 0xF0000..=0xF00FF => char::from_u32(code - 0xF0000).unwrap_or(ch),
+            _ => ch,
+        })
+        .collect();
     SPACES.replace_all(&text, " ").trim().to_string()
 }
 

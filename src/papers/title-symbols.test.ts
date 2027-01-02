@@ -133,3 +133,20 @@ it("keeps where each character of the search key was read from", () => {
   }
   expect(titleSearchChars("π₀").map(({ c, from }) => `${c}${from}`)).toEqual(["p0", "i0", "01"]);
 });
+
+it("reads every short title written as text back as typed", () => {
+  // What `bib_text` (web_metadata.rs) writes; `title_math/tests.rs` runs the same titles.
+  const commands: Record<string, string> = {
+    "~": "\\textasciitilde{}", "\\": "\\textbackslash{}", "{": "\\textbraceleft{}", "}": "\\textbraceright{}", "^": "\\textasciicircum{}",
+  };
+  const pieces = ["x", " y", "~", "\\", "{", "}", "_", "^", "&", "%", "#", "textbackslash"];
+  let titles = ["a"];
+  for (let length = 1; length <= 4; length += 1) {
+    titles = titles.flatMap((title) => pieces.map((piece) => title + piece));
+    for (const title of titles) {
+      const written = title.replace(/[~\\{}^&%#_]/g, (c) => commands[c] ?? `\\${c}`);
+      const read = bibTextToPlain(written);
+      if (read !== title) expect.fail(`${written} reads ${JSON.stringify(read)}`);
+    }
+  }
+}, 60_000);

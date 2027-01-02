@@ -121,8 +121,19 @@ pub(crate) fn parse_bibliography(bibliography: &str) -> Vec<CitationInfo> {
                 title_source = (symbols != *value).then(|| value.clone());
                 let mut shown =
                     clean_bibliography_value(&symbols.replace("\\textasciicircum{}", "^"));
-                for symbol in ["$", "_", "#", "%"] {
-                    shown = shown.replace(&format!("\\{symbol}"), symbol);
+                // The commands are read last, and the backslash last of all, so
+                // what they put back is not read again.
+                for (written, meant) in [
+                    ("\\$", "$"),
+                    ("\\_", "_"),
+                    ("\\#", "#"),
+                    ("\\%", "%"),
+                    ("\\textasciitilde", "~"),
+                    ("\\textbraceleft", "{"),
+                    ("\\textbraceright", "}"),
+                    ("\\textbackslash", "\\"),
+                ] {
+                    shown = shown.replace(written, meant);
                 }
                 shown
             });
