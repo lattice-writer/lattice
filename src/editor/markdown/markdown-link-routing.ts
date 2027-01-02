@@ -1,6 +1,7 @@
 /** Where a link clicked in the visual editor goes: an in-document anchor, a project file, or the web. */
 import { baseArxivId } from "../../papers/arxiv-id";
 import { scrollToTarget } from "./engine/block-window";
+import { FORMER_ANCHOR } from "./engine/heading-anchors";
 import { openExternalLink, WEB_LINK } from "./external-link";
 
 const toSlashes = (path: string) => path.replace(/\\/g, "/");
@@ -78,7 +79,8 @@ export function localPaperFragment(activePath: string, href: string): { id: stri
 function markdownAnchorTarget(editorElement: HTMLElement | undefined, id: string): HTMLElement | null {
   const elements = Array.from(editorElement?.querySelectorAll<HTMLElement>("[id]") ?? []);
   for (let candidate = id; candidate;) {
-    const target = elements.find((element) => element.id === candidate);
+    const target = elements.find((element) => element.id === candidate)
+      ?? elements.find((element) => element.getAttribute(FORMER_ANCHOR) === candidate);
     if (target) return target;
     // LaTeXML gives subfigures ids such as S7.F10.sf1 while arxiv2md keeps
     // only the parent figure anchor. The parent is the closest honest local

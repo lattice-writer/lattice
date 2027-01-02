@@ -407,6 +407,8 @@ pub fn run() {
             ipc::papers::paper_pdf_preview_url,
             ipc::papers::fetch_web_reference,
             ipc::papers::list_papers,
+            ipc::papers::papers_awaiting_formula_repair,
+            ipc::papers::repair_paper_formulas_unasked,
             ipc::papers::list_bibliography_downloads,
             ipc::papers::refresh_citation_health,
             ipc::papers::search_paper_library,

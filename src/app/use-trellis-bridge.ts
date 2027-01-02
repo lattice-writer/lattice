@@ -94,7 +94,11 @@ export function useTrellisBridge(app: TrellisBridgeApp) {
       readPaper: async (key) => {
         if (!isPaperTabKey(key)) return null;
         const arxivId = arxivIdFromTabKey(key);
-        const { markdown, blog } = await readPaperDocuments(arxivId);
+        const root = projectRef.current?.root;
+        let read = await readPaperDocuments(arxivId, root);
+        // Read again what a repair rewrote meanwhile, as openPaper does.
+        while (read.overtaken() && projectRef.current?.root === root) read = await readPaperDocuments(arxivId, root);
+        const { markdown, blog } = read;
         const view = (paperView === "blog" ? blog : markdown) ? paperView : paperView === "blog" ? "fulltext" : "blog";
         const path = paperDocumentPath(arxivId, view);
         // Shown as the reader shows it: a full text's converter frontmatter

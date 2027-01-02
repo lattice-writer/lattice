@@ -1,7 +1,7 @@
 //! Literature search and the project's paper library.
 
-use super::{current_root, in_project, run_blocking};
-use crate::app_state::AppState;
+use super::{current_root, in_project, pinned_root, run_blocking};
+use crate::app_state::{AppState, Lease};
 use crate::citation_health::CitationHealth;
 use crate::literature::LiteraturePage;
 use crate::papers::{ImportResult, PaperSummary, PaperTextMatch};
@@ -303,6 +303,28 @@ pub async fn list_papers(
         Ok(listed)
     })
     .await
+}
+
+/// The Papers whose full text an earlier converter wrote formulas twice into,
+/// not yet tried without being asked.
+#[tauri::command]
+pub async fn papers_awaiting_formula_repair(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<Vec<String>, String> {
+    let _lease = state.lease(&project_root, Lease::Shared).await;
+    let root = pinned_root(&state, &window, &project_root, "the file could be written")?;
+    run_blocking("Formula repair scan", move || Ok(papers::papers_awaiting_formula_repair(&root)))
+        .await
+}
+
+/// Put one untouched Paper's doubled formulas right; false when it is left alone.
+#[tauri::command]
+pub async fn repair_paper_formulas_unasked(
+    state: State<'_, AppState>, window: Window, arxiv_id: String, project_root: String,
+) -> Result<bool, String> {
+    let _lease = state.lease(&project_root, Lease::Shared).await;
+    let root = pinned_root(&state, &window, &project_root, "the file could be written")?;
+    run_blocking("Formula repair", move || papers::repair_formulas_unasked(&root, &arxiv_id)).await
 }
 
 /// The downloaded references of the project's other `.bib` files, for their

@@ -685,7 +685,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   const panelPortals = usePanelPortals({
     project, documents, trellis, agentPresent, theme, appLocale, tree, library, overleafSyncing, paperActions,
     referenceImport, openSymbolOccurrence, synara, tools, checkReferences, gitFiles: projectGit.gitFiles,
-    citationReasons: editorComments.citationReasons,
+    comments: editorComments,
     prewarm: { prewarmLikelyProjectFile, prewarmLikelyPaper },
     projectSearch: { open: projectSearchOpen, setOpen: setProjectSearchOpen, openFind: openProjectFind },
     newEntry: { request: newEntryRequest, requestNew: requestNewEntry },

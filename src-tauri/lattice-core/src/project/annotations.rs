@@ -222,6 +222,8 @@ pub(crate) fn retain_open_annotation_saves(open: &HashSet<PathBuf>) {
 pub fn write_annotations(
     root: &Path, annotations: Vec<EditorComment>, rounds: Vec<AnnotationRound>, save: u64,
 ) -> Result<(), String> {
+    let saves = super::saves::saves_lock(root);
+    let _saving = saves.lock().unwrap_or_else(PoisonError::into_inner);
     let mut written = WRITTEN_SAVES.lock().unwrap_or_else(PoisonError::into_inner);
     if written.get(root).is_some_and(|newest| *newest >= save) {
         return Ok(());

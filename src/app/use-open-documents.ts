@@ -14,6 +14,7 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import type { OtOp } from "../overleaf/ot";
 import { paperPdfReading } from "../papers/paper-pdf-reading";
 
+import { paperDocumentPath } from "./paper-documents";
 export { paperDocumentPath, readPaperDocuments, type PaperView } from "./paper-documents";
 export type { SaveStatus } from "./save-activity";
 export { documentKind, type OpenDocumentsDeps };
@@ -69,6 +70,16 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     persistViewStates();
     persistLayout();
   }, [captureViewportRef, persistLayout, persistViewStates]);
+
+  /**
+   * Whether the Paper's text is on screen or loaded, where an edit or a note can
+   * land at any moment. Waits out the saves under way, which may be writing it.
+   */
+  const holdsPaper = useCallback(async (arxivId: string) => {
+    await saveActivityRef.current.queue;
+    return renderedRef.current.paper?.arxivId === arxivId
+      || fileRef.current === paperDocumentPath(arxivId, "fulltext");
+  }, [fileRef, renderedRef, saveActivityRef]);
 
   const close = useCallback(async (key: string) => {
     const { file: activeFile, paper: openPaperNow, asset: openAsset, assetPaths: assets } = renderedRef.current;
@@ -316,7 +327,7 @@ export function useOpenDocuments(deps: OpenDocumentsDeps) {
     viewModeFor,
     viewStates,
     // Intents.
-    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper,
+    open, openFile, openAsset, openPaper, close, reopenClosed, go, chooseMode, choosePaperView, reveal, leavePaper, holdsPaper,
     recentPaths,
     // Buffers.
     /** The last write to disk, for the status bar's save slot. */

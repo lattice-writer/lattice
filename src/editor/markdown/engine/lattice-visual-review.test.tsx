@@ -421,4 +421,17 @@ describe("heading anchors on a keystroke (R-PERF-10)", () => {
     expect(plannedHeadings(editor.state)).not.toBe(before);
     expect(document.getElementById("two-more")).not.toBeNull();
   });
+
+  const anchored = () => Array.from(surface().querySelectorAll("h2"), (node) => [node.id, node.getAttribute("data-lx-former-id")]);
+
+  it("keeps a heading's formula in a Paper's anchor, where a Contents link points", () => {
+    renderEditor({ text: "## The $K$ case\n\n## The $K$ case", activePath: ".research/papers/2612.00001/paper.md", optimizeForReading: true });
+    // Links written before name the heading without its formula.
+    expect(anchored()).toEqual([["the-k-case", "the-case"], ["the-k-case-1", "the-case-1"]]);
+  });
+
+  it("keeps another document's fragments where they pointed, and answers to the formula's spelling too", () => {
+    renderEditor("## The $K$ case\n\n## The case");
+    expect(anchored()).toEqual([["the-case", "the-k-case"], ["the-case-1", null]]);
+  });
 });

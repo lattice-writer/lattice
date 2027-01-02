@@ -200,7 +200,7 @@ fn separate_adjacent_blocks(markdown: &str) -> String {
 /// strip combining marks, lowercase, collapse non-alphanumeric runs into
 /// single hyphens, trim edge hyphens. The two must stay in lockstep or
 /// Contents links stop landing on their headings.
-fn heading_slug(text: &str) -> String {
+pub(super) fn heading_slug(text: &str) -> String {
     use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
     let mut slug = String::new();
     let mut pending_hyphen = false;

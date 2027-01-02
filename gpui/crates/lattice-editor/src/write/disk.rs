@@ -378,6 +378,15 @@ pub fn fetch_web_reference(
     papers::fetch_web_reference(root, url, cancel)
 }
 
+pub fn commit_formula_repair(
+    permit: &Permit,
+    root: &Path,
+    repair: &papers::FormulaRepair,
+) -> Result<bool, String> {
+    let _signed = permit.check(&[])?;
+    papers::commit_formula_repair(root, repair)
+}
+
 pub fn refetch_web_paper(
     permit: &Permit,
     root: &Path,

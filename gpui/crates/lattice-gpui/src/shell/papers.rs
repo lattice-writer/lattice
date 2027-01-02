@@ -15,6 +15,7 @@ use trellis::runtime::engine::ViewPlacement;
 use super::Shell;
 
 mod add_reference;
+mod formulas;
 pub(super) mod prewarm;
 mod web_refresh;
 #[cfg(target_os = "macos")]

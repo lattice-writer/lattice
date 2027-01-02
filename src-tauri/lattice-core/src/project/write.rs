@@ -51,6 +51,8 @@ pub fn write_text(root: &Path, relative: &str, text: &str) -> Result<(), String>
     }
     let path = writable_path(root, relative)?;
     let after = crate::signed_writes::After::Bytes(text.as_bytes());
+    let saves = super::saves::saves_lock(root);
+    let _saving = saves.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     crate::signed_writes::noting(&path, after, || fs::write(&path, text)).map_err(err)
 }
 
