@@ -6,8 +6,8 @@
  * its rectangles are made clear (workspace-panels.css) and this layer under the
  * text draws the shape instead.
  */
-import { Facet, type EditorState, type Extension } from "@codemirror/state";
-import { layer, type EditorView, type LayerMarker } from "@codemirror/view";
+import { Facet, RangeSet, type EditorState, type Extension } from "@codemirror/state";
+import { EditorView, layer, type LayerMarker } from "@codemirror/view";
 import { neighbourBox, textLineBoxes } from "../lib/selection-shape/measure";
 import { selectionPath, type Rect, type SelectedBox } from "../lib/selection-shape/shape";
 
@@ -38,6 +38,30 @@ export function selectedLines(state: EditorState, from: number, to: number): Ran
   return lines;
 }
 
+/**
+ * The replacements CodeMirror leaves out of `visibleRanges`: those of 20
+ * characters or more in the state's own decorations (a formula, a table, a
+ * fold). Its 20 is repeated here because it exports no name for it. Long lines'
+ * gaps are left out too, but are no decoration of the state, so not listed.
+ */
+function skippedReplacements(view: EditorView): Range[] {
+  const skipped: Range[] = [];
+  const decorations = view.state.facet(EditorView.decorations).filter((set) => typeof set !== "function");
+  RangeSet.spans(decorations, view.viewport.from, view.viewport.to, {
+    span() {},
+    point(from, to) {
+      skipped.push({ from, to });
+    },
+  }, 20);
+  return skipped;
+}
+
+/** What a widget draws: a display formula's box is the page's width, its ink is not. */
+function drawnBoxes(widget: Element): Rect[] {
+  const parts = [...widget.querySelectorAll(".katex-display > .katex > .katex-html > :is(.katex-base, .katex-tag)")];
+  return (parts.length ? parts : [widget]).map((part) => boxOf(part.getBoundingClientRect()));
+}
+
 type Selected = { boxes: SelectedBox[]; unselected: Rect[] };
 
 /** The boxes `range` selects in the lines the view has drawn, in client pixels. */
@@ -46,6 +70,18 @@ function selectedContent(view: EditorView, range: Range, metrics: (element: Elem
   const unselected: Rect[] = [];
   const content = view.contentDOM;
   const lineOf = (node: Node): Element => (node instanceof Element ? node : node.parentElement!).closest(".cm-line") ?? content;
+  // A widget (a drawn formula, a chip) counts whole: what is inside it is not walked.
+  const widgetOf = (node: Node) => {
+    const element = node instanceof Element ? node : node.parentElement;
+    const widget = element?.closest('[contenteditable="false"]');
+    return widget && widget !== content && content.contains(widget) ? widget : null;
+  };
+  const boxWidget = (widget: Element) => {
+    const line = lineOf(widget);
+    const { em, pitch } = metrics(line);
+    const block = line === content ? widget : line;
+    for (const box of drawnBoxes(widget)) boxes.push({ ...box, block, em, pitch, whole: true });
+  };
   for (const visible of view.visibleRanges) {
     const from = Math.max(range.from, visible.from);
     const to = Math.min(range.to, visible.to);
@@ -70,13 +106,6 @@ function selectedContent(view: EditorView, range: Range, metrics: (element: Elem
         continue;
       }
       const container = part.commonAncestorContainer;
-      // A widget (a drawn formula, a chip) counts whole, by its own box: what
-      // is inside it is not walked.
-      const widgetOf = (node: Node) => {
-        const element = node instanceof Element ? node : node.parentElement;
-        const widget = element?.closest('[contenteditable="false"]');
-        return widget && widget !== content && content.contains(widget) ? widget : null;
-      };
       const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
         acceptNode: (node) => {
           const widget = widgetOf(node);
@@ -86,11 +115,7 @@ function selectedContent(view: EditorView, range: Range, metrics: (element: Elem
       for (let node: Node | null = container; node; node = walker.nextNode()) {
         const widget = widgetOf(node);
         if (widget) {
-          if (widget === node || node === container) {
-            const block = lineOf(widget);
-            const { em, pitch } = metrics(block);
-            boxes.push({ ...boxOf(widget.getBoundingClientRect()), block: block === content ? widget : block, em, pitch, whole: true });
-          }
+          if (widget === node || node === container) boxWidget(widget);
           continue;
         }
         if (node instanceof Element) continue;
@@ -108,6 +133,15 @@ function selectedContent(view: EditorView, range: Range, metrics: (element: Elem
         const glyph = element !== content ? neighbourBox(element, part, step) : null;
         if (glyph) unselected.push(glyph);
       }
+    }
+  }
+  // The loop above never reaches what CodeMirror skipped.
+  const skipped = skippedReplacements(view).filter((replaced) => replaced.from < range.to && replaced.to > range.from);
+  if (skipped.length) {
+    for (const widget of content.querySelectorAll('[contenteditable="false"]')) {
+      if (widgetOf(widget.parentElement!)) continue;
+      const at = view.posAtDOM(widget);
+      if (skipped.some((replaced) => replaced.from === at)) boxWidget(widget);
     }
   }
   return { boxes, unselected };
