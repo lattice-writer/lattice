@@ -125,7 +125,7 @@
     "micromark-extension-cjk-friendly": "2.0.4",
     "micromark-util-decode-numeric-character-reference": "^2.0.2",
     "micromark-util-types": "^2.0.3",
-    "motion": "^12.42.2",
+    "motion": "^15.1.0",
     "opentype.js": "2.0.2",
     "pdfjs-dist": "6.5.438",
     "pele": "^1.13.0",
