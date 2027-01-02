@@ -89,7 +89,8 @@ fn element(rng: &mut Rng, i: u64) -> Value {
             map.insert("originalText".into(), json!(text));
         }
         "freedraw" => {
-            let points: Vec<Value> = (0..rng.below(4) + 1)
+            // a stroke of one point is dropped as too small to see
+            let points: Vec<Value> = (0..rng.below(4) + 2)
                 .map(|n| json!([n as f64 * 3., n as f64 * -2.]))
                 .collect();
             map.insert("points".into(), json!(points));
