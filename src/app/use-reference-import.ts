@@ -14,7 +14,7 @@ import type { LocalPdfCard } from "../papers/pdf-card";
 import { openWithPdfPaths } from "../papers/pdf-paths";
 import { refreshCitedEntry } from "../papers/refresh-cited-entry";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
-import { textGapSentence, type TextGap } from "../papers/text-gap";
+import { joinSentences, textGapSentence, type TextGap } from "../papers/text-gap";
 import { defaultCitationFor } from "../editor/latex/citation-command";
 import { subscribeTauriEvent } from "./effect-helpers";
 import { showError, showNotice, showWarning } from "./notify";
@@ -234,7 +234,7 @@ export function useReferenceImport({
           : cited
             ? t`Added “${title}” to the bibliography — cite it with ${citationCommand}. No full text to open.`
             : t`Added “${title}” to the bibliography. No full text to open.`;
-      if (!quiet) showNotice(result.textGap ? `${said} ${textGapSentence(result.textGap)}` : said, undefined, refresh);
+      if (!quiet) showNotice(result.textGap ? joinSentences(said, textGapSentence(result.textGap)) : said, undefined, refresh);
       return result;
     } catch (reason) {
       if (isTitleQuery(trimmed) && superseded()) return;

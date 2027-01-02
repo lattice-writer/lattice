@@ -23,3 +23,8 @@ export function textGapSentence({ pages, pageCount, noText }: TextGap) {
   if (noText) return t`It has no full text: the PDF has no readable text, so only the PDF is kept.`;
   return incompleteSentence(pageRanges(pages), pageCount);
 }
+
+/** `next` after `said`: Chinese takes no space after its full stop. */
+export function joinSentences(said: string, next: string) {
+  return said.endsWith("。") ? `${said}${next}` : `${said} ${next}`;
+}

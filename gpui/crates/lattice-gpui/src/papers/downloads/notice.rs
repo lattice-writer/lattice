@@ -99,12 +99,18 @@ pub(super) fn import_notice(
     let said = if differs.is_empty() {
         said
     } else {
-        format!("{said} {}", its_differs_words(differs))
+        join_sentences(&said, &its_differs_words(differs))
     };
     Some(match imported.text_gap.as_ref().map(text_gap_sentence) {
-        Some(gap) => format!("{said} {gap}"),
+        Some(gap) => join_sentences(&said, &gap),
         None => said,
     })
+}
+
+/// `next` after `said`: Chinese takes no space after its full stop.
+fn join_sentences(said: &str, next: &str) -> String {
+    let space = if said.ends_with('。') { "" } else { " " };
+    format!("{said}{space}{next}")
 }
 
 /// What an added PDF's text lacks.
@@ -213,6 +219,17 @@ mod tests {
             Some(
                 "Import cancelled. “Attention” remains in the bibliography — cite it with \\cite{vaswani2017}; full-text enrichment stopped."
             )
+        );
+    }
+
+    #[test]
+    fn chinese_sentences_end_in_a_full_stop_and_join_without_a_space() {
+        let zh = |msgid| lattice_i18n::chinese(None, msgid).unwrap();
+        let held = zh("“{title}” is already in Papers — cite it with {citationCommand}.");
+        let differs = zh("Its {fields} differs from the page.");
+        assert_eq!(
+            join_sentences(held, differs),
+            "“{title}”已在论文库，用 {citationCommand} 引用。它的{fields}与网页不同。"
         );
     }
 

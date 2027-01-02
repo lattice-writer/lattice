@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSnapshot } from "../app-types";
+import { activateAppLocale } from "../i18n";
 import { clearAddQueue, getAddQueue } from "../papers/add-papers-queue";
 import { useReferenceImport } from "./use-reference-import";
 
@@ -67,6 +68,21 @@ describe("adding a Zotero item", () => {
     invoke.mockImplementation(async () => imported);
     await addFromZotero(pdf);
     expect(invoke).not.toHaveBeenCalledWith("attach_zotero_pdf", expect.anything());
+  });
+});
+
+describe("the notice about a paper already held, with pages its text lacks", () => {
+  afterEach(() => activateAppLocale("en"));
+
+  it.each([
+    ["en", "“Sparse attention” is already in Papers — cite it with \\cite{Lee2024Sparse}. Its full text is incomplete: pages 3–4 of 12 could not be fully read."],
+    ["zh-CN", "“Sparse attention”已在论文库，用 \\cite{Lee2024Sparse} 引用。全文不完整：12 页中的第 3–4 页没能完整读出。"],
+  ] as const)("reads as two whole sentences in %s", async (locale, said) => {
+    await activateAppLocale(locale);
+    invoke.mockImplementation(async () => ({ ...ADDED, alreadyImported: true, textGap: { pages: [3, 4], pageCount: 12, noText: false } }));
+    const { result } = mount();
+    await act(() => result.current.importReference(ENTRY));
+    expect(showNotice.mock.calls[0][0]).toBe(said);
   });
 });
 

@@ -90,11 +90,11 @@ msgstr "“{query}”只有一个词，无法确定是哪一篇：不同的作�
 
 #: src/app/use-reference-import.ts
 msgid "“{title}” is already in Papers — cite it with {citationCommand}."
-msgstr "“{title}”已在论文库，用 {citationCommand} 引用"
+msgstr "“{title}”已在论文库，用 {citationCommand} 引用。"
 
 #: src/app/use-reference-import.ts
 msgid "“{title}” is already in Papers."
-msgstr "“{title}”已在论文库"
+msgstr "“{title}”已在论文库。"
 
 #: src/editor/comments/annotation-form.tsx
 #: src/editor/comments/editor-comments-panel.tsx
@@ -2201,7 +2201,7 @@ msgstr "已添加"
 
 #: src/app/use-reference-import.ts
 msgid "Added “{title}” to the bibliography — cite it with {citationCommand}. No full text to open."
-msgstr "已添加“{title}”，用 {citationCommand} 引用。没有全文"
+msgstr "已添加“{title}”，用 {citationCommand} 引用。没有全文。"
 
 #: src/app/use-reference-import.ts
 msgid "Added “{title}” to the bibliography — cite it with {citationCommand}. The full text could not be downloaded: {fetchNote}"
@@ -2209,7 +2209,7 @@ msgstr "已添加“{title}”，用 {citationCommand} 引用。全文下载失�
 
 #: src/app/use-reference-import.ts
 msgid "Added “{title}” to the bibliography. No full text to open."
-msgstr "已添加“{title}”，没有全文"
+msgstr "已添加“{title}”，没有全文。"
 
 #: src/app/use-reference-import.ts
 msgid "Added “{title}” to the bibliography. The full text could not be downloaded: {fetchNote}"
@@ -3761,7 +3761,7 @@ msgstr "取消修复"
 #. placeholder {0}: result.title
 #: src/app/use-reference-import.ts
 msgid "Cancellation arrived after “{0}” was added — cite it with {citationCommand}; its full text had already finished importing."
-msgstr "取消前“{0}”已导入完成，用 {citationCommand} 引用"
+msgstr "取消前“{0}”已导入完成，用 {citationCommand} 引用。"
 
 #: src/build/compile-repair-messages.ts
 msgid "Cancellation requested; waiting for the provider to stop."
@@ -8767,7 +8767,7 @@ msgstr "导入"
 #. placeholder {0}: result.title
 #: src/app/use-reference-import.ts
 msgid "Import cancelled. “{0}” remains in the bibliography — cite it with {citationCommand}; full-text enrichment stopped."
-msgstr "已取消导入。“{0}”仍在文献中，用 {citationCommand} 引用；不再获取全文"
+msgstr "已取消导入。“{0}”仍在文献中，用 {citationCommand} 引用；不再获取全文。"
 
 #: src/app/use-project-tree.ts
 msgid "Import figures"
@@ -8813,11 +8813,11 @@ msgstr "已导入“{name}”到项目根目录"
 
 #: src/app/use-reference-import.ts
 msgid "Imported “{title}” — cite it with {citationCommand}."
-msgstr "已导入“{title}”，用 {citationCommand} 引用"
+msgstr "已导入“{title}”，用 {citationCommand} 引用。"
 
 #: src/app/use-reference-import.ts
 msgid "Imported “{title}”."
-msgstr "已导入“{title}”"
+msgstr "已导入“{title}”。"
 
 #: src/app/use-project-tree.ts
 msgid "Imported {count} figure into {targetDirectory}."
@@ -13454,11 +13454,11 @@ msgstr "论文内容"
 
 #: src/app/use-reference-import.ts
 msgid "Paper import cancelled before changing the bibliography; the downloaded full text remains available."
-msgstr "已取消导入，文献未改动；下好的全文仍可用"
+msgstr "已取消导入，文献未改动；下好的全文仍可用。"
 
 #: src/app/use-reference-import.ts
 msgid "Paper import cancelled before making changes."
-msgstr "已取消导入，没有改动"
+msgstr "已取消导入，没有改动。"
 
 #: src/platform/host-errors-papers.ts
 msgid "Paper import cancelled."
