@@ -223,7 +223,7 @@ fn build_value(shell: &Entity<Shell>, root: &Path, cx: &App) -> Value {
     if shell.read(cx).root(cx).as_deref() != Some(root) {
         return json!({
             "state": "unknown",
-            "note": "That project is in a background tab; call open_project to read its compile.",
+            "note": "That project is in a background tab, so its compile cannot be read. Bring it to the front with open_project, or ask the user to switch to its tab.",
         });
     }
     let build = shell.read(cx).mcp_build(cx);
@@ -354,7 +354,7 @@ fn front<'a>(
     let root = cx.update(|cx| view.0.read(cx).root(cx));
     if root.as_deref() != Some(site.root.as_path()) {
         return Err(
-            "That project is in a background tab; call open_project to bring it to the front."
+            "That project is in a background tab. Bring it to the front with open_project, or ask the user to switch to its tab."
                 .to_string(),
         );
     }
