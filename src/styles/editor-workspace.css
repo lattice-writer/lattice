@@ -1855,11 +1855,30 @@ body > [role="tooltip"].univer-bg-gray-700 {
 /* Lattice's toolbar tips are plain floating rectangles. Univer portals a
    second rotated square after the label to make a speech-bubble arrow. */
 body > [role="tooltip"].univer-bg-gray-700 > div + div { display: none; }
-:root[data-theme="dark"] .spreadsheet-univer-host .univer-text-gray-0,
-:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-text-gray-0"],
-:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-fill-gray-0"] { --univer-gray-0: var(--text-primary); }
-:root[data-theme="dark"] .spreadsheet-univer-host .univer-text-gray-200,
-:root[data-theme="dark"] .spreadsheet-univer-host [class*="dark:!univer-text-gray-200"] { --univer-gray-200: var(--text-primary); }
+/* In dark mode `gray.0` is the editor's ground (applyUniverTheme), so Univer's
+   light-on-dark text utilities need the ink back. Not scoped to the sheet host:
+   menus, dialogs and notices are portalled under body, and only Univer uses
+   these prefixed classes. */
+:root[data-theme="dark"] .univer-text-gray-0,
+:root[data-theme="dark"] [class*="dark:!univer-text-gray-0"],
+:root[data-theme="dark"] [class*="dark:!univer-fill-gray-0"],
+:root[data-theme="dark"] [class*="dark:[&_[data-title]]:!univer-text-gray-0"] { --univer-gray-0: var(--text-primary); }
+:root[data-theme="dark"] .univer-text-gray-200,
+:root[data-theme="dark"] [class*="dark:!univer-text-gray-200"],
+:root[data-theme="dark"] [class*="dark:[&_[data-description]]:!univer-text-gray-200"] { --univer-gray-200: var(--text-primary); }
+:root[data-theme="dark"] [class*="dark:hover:!univer-text-gray-0"]:hover { --univer-gray-0: var(--text-primary); }
+/* Univer's secondary text is `gray.300`, a border value in dark mode. Set as a
+   colour, not by remapping the slot, which borders and the freeze handles
+   inside these elements share. */
+:root[data-theme="dark"] [class*="dark:!univer-text-gray-300"],
+:root[data-theme="dark"] [class*="dark:[&>svg]:!univer-text-gray-300"] > svg { color: var(--text-secondary) !important; }
+:root[data-theme="dark"] [class*="dark:placeholder:univer-text-gray-300"]::placeholder { color: var(--text-secondary); }
+:root[data-theme="dark"] [role="dialog"] > button[data-slot="close"]:hover {
+  background: var(--control-hover-surface) !important;
+  color: var(--text-primary) !important;
+}
+/* Buttons, checkboxes and the close button ring in Univer's blue. */
+:root[data-theme="dark"] [class*="focus-visible:!univer-outline-primary-300"] { --univer-primary-300: var(--focus-ring); }
 
 /* Highlights painted in the source (latex-highlight-paint.ts). On paper the
    tint sits under black ink, so a light editor shows exactly that; a dark one
