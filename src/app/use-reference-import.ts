@@ -32,6 +32,7 @@ type ImportResult = {
   cancelled?: boolean;
   paperPath?: string;
   textGap?: TextGap;
+  missing?: string[];
 };
 
 /** How much an import says when it ends: everything, only what went wrong or differently, or nothing (its row says it). */

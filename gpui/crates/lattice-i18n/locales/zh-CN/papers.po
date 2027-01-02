@@ -68,10 +68,6 @@ msgstr "它的{fields}与网页不同。"
 msgid "Line {line}"
 msgstr "第 {line} 行"
 
-#: lattice-gpui/src/papers/add_sheet/facts.rs
-msgid "Missing {fields}"
-msgstr "缺{fields}"
-
 #: lattice-gpui/src/papers/row/actions.rs
 msgid "More actions"
 msgstr "更多操作"
@@ -119,18 +115,6 @@ msgstr "更新"
 #: lattice-gpui/src/papers/add_sheet/facts.rs
 msgid "Update {fields}"
 msgstr "更新{fields}"
-
-#: lattice-gpui/src/papers/add_sheet/facts.rs
-msgid "author"
-msgstr "作者"
-
-#: lattice-gpui/src/papers/add_sheet/facts.rs
-msgid "title"
-msgstr "标题"
-
-#: lattice-gpui/src/papers/add_sheet/facts.rs
-msgid "year"
-msgstr "年份"
 
 #: lattice-gpui/src/papers/add_sheet/facts.rs
 msgid "{0} already in Papers differ from the page"

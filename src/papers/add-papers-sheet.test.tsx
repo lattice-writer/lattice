@@ -149,6 +149,18 @@ describe("AddPapersSheet batches", () => {
   });
 });
 
+describe("AddPapersSheet added rows", () => {
+  it("names what an added link's entry lacks, as the citation report says", async () => {
+    const add = (items: PaperAddRequest[]) => {
+      void runAddQueue(items, async () => ({ citationKey: "sparse", missing: ["title", "author", "year"] }), () => true);
+    };
+    await paste("https://example.com/post", vi.fn().mockResolvedValue(RECORD), vi.fn(), vi.fn(add));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add 1 paper" })); });
+    expect(await screen.findByText("Missing title, author and year")).toBeInTheDocument();
+    clearAddQueue();
+  });
+});
+
 describe("AddPapersSheet PDF files", () => {
   const PATH = "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf";
   // What `inspect_local_pdf` answers for the Qwen-SVG tech report (ipc/papers.rs LocalPdfCard).

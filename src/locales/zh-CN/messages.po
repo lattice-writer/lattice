@@ -721,6 +721,7 @@ msgid "{first} and {more} more; build again"
 msgstr "{first} 等 {more} 个文件；请重新编译"
 
 #: src/editor/latex/visual/visual-numbering.ts
+#: src/papers/add-papers-sheet.tsx
 #: src/papers/paper-identity.ts
 msgid "{first} and {second}"
 msgstr "{first} 和 {second}"
@@ -2947,6 +2948,10 @@ msgstr "请将文件夹中选中的文件附加到问题报告。"
 #: src/papers/literature-discovery-panel.tsx
 msgid "Attention Is All You Need, diffusion, …"
 msgstr "Attention Is All You Need、扩散模型…"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "author"
+msgstr "作者"
 
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bib-visual-editor.tsx
@@ -11045,6 +11050,10 @@ msgstr "{type} 缺少 {field}"
 #: src/papers/audit-messages.ts
 msgid "Missing {field} or {alternative} field for {type} entry."
 msgstr "{type} 缺少 {field} 或 {alternative}"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "Missing {fields}"
+msgstr "缺{fields}"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Missing {files} — ICML Build will Emergency stop. In Terminal: sudo tlmgr install algorithms   (or click Install BasicTeX in Lattice)."
@@ -19915,6 +19924,10 @@ msgstr "色调"
 msgid "Tip"
 msgstr "提示"
 
+#: src/papers/add-papers-sheet.tsx
+msgid "title"
+msgstr "标题"
+
 #: src/editor/markdown/engine/views/code-block-view.tsx
 #: src/editor/markdown/engine/views/component-views.tsx
 #: src/papers/add-papers-sheet.tsx
@@ -21307,6 +21320,10 @@ msgstr "XeLaTeX 引擎"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Xi"
 msgstr "克西"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "year"
+msgstr "年份"
 
 #: src/papers/bib-entry-dialog.tsx
 #: src/papers/bibliography-audit.tsx

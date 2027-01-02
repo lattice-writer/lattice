@@ -41,6 +41,8 @@
 .add-papers-rows > li[data-state="resolving"] .add-papers-main > strong,
 .add-papers-rows > li[data-state="failed"] .add-papers-main > strong { font-family: var(--editor-font); font-size: var(--type-caption-size); }
 .add-papers-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
+/* What the added entry lacks, under the title, past the kind's chip. */
+.add-papers-missing { margin-top: calc(-1 * var(--space-2)); padding: 0 var(--space-6) var(--space-5) calc(var(--space-6) + 56px + var(--space-5)); display: flex; align-items: center; gap: var(--space-3); color: color-mix(in srgb, var(--status-warning) 72%, var(--text-primary)); font-size: var(--type-caption-size); line-height: var(--type-caption-line-height); }
 
 /* What happens to the row: New in the success ink, the duplicate's key to
    copy, the choice to make, and once adding, the row's own progress. */

@@ -38,7 +38,7 @@ import { pdfCardRow, type LocalPdfCard } from "./pdf-card";
 import { isPdfFile, takePdfPaths } from "./pdf-paths";
 import { ZoteroBrowser, type ZoteroBrowserHandle, type ZoteroPaper } from "./zotero-browser";
 import "./add-papers-sheet.css";
-import { joinPhrases } from "../i18n";
+import { joinList, joinPhrases } from "../i18n";
 
 /** One of each kind the box reads; identifiers and BibTeX read the same in every locale, and so does a cited title. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- examples of what to paste, not prose
@@ -314,6 +314,23 @@ export function AddPapersSheet(props: {
         resolving ? t`Looking up ${resolving}…` : "",
       ]);
 
+  // "Missing author and year", under the rows the native app says it under: a link, a PDF or a Zotero paper.
+  const missingOf = (id: string) => {
+    const missing = progress.get(id)?.missing;
+    if (!missing?.length || !/^(url|pdf|zotero):/.test(id)) return null;
+    const names: Record<string, string> = { title: t`title`, author: t`author`, year: t`year` };
+    const listedNames = missing.map((name) => names[name] ?? name);
+    const second = listedNames.pop()!;
+    const first = joinList(listedNames);
+    const fields = first ? t`${first} and ${second}` : second;
+    return (
+      <div className="add-papers-missing">
+        <CircleAlert size={12} aria-hidden="true" />
+        {t`Missing ${fields}`}
+      </div>
+    );
+  };
+
   const stateOf = (row: Row) => {
     const item = progress.get(row.reference.id);
     if (item) {
@@ -491,6 +508,7 @@ export function AddPapersSheet(props: {
                       </span>
                       {stateOf(row)}
                     </div>
+                    {missingOf(row.reference.id)}
                     {open && row.candidates && (
                       <div className="add-papers-candidates">
                         <CitationCandidates
