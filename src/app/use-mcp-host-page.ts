@@ -21,6 +21,7 @@ import {
   type AgentProjectDocumentToolRequest,
 } from "../agent/agent-project-document-tools";
 import { diagnosticSeverity, type CompileDiagnostic } from "../build/compile-diagnostics";
+import { withCommandNames } from "../build/compile-explain";
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { listenInThisWindow } from "./window-events";
 import type { AgentHostContextSnapshot } from "../agent/agent-host-context";
@@ -182,7 +183,7 @@ function readState(input: McpHostPageInput): McpHostPageState {
       ? {
         state: building ? "running" : outcome?.status ?? "idle",
         rootDocument: outcome?.rootDocument ?? build?.rootDocument ?? null,
-        diagnostics: build?.diagnostics ?? [],
+        diagnostics: build ? withCommandNames(build.diagnostics, build.log, build.rootDocument) : [],
       }
       : null,
     pdf: input.pdfPageCount ? { page: input.pdfPage, pageCount: input.pdfPageCount } : null,

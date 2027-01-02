@@ -398,6 +398,24 @@ function excerptAround(source: string, line: number | undefined, token?: string)
 }
 
 /**
+ * The diagnostics as a program connected over MCP reads them: TeX's words for
+ * an undefined command leave out which one, so the name the Messages panel
+ * shows is added.
+ */
+export function withCommandNames(diagnostics: CompileDiagnostic[], log: string, rootDocument?: string): CompileDiagnostic[] {
+  return diagnostics.map((diagnostic, index) => {
+    if (!diagnostic.message.startsWith("Undefined control sequence")) return diagnostic;
+    const token = explainDiagnostic(diagnostic, {
+      log, rootDocument, source: null, afterError: true,
+      sameAfter: diagnostics.slice(index + 1)
+        .filter((other) => other.file === diagnostic.file && other.line === diagnostic.line && other.message === diagnostic.message).length,
+    })?.token;
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- read by the program connected over MCP, never shown in Lattice
+    return token ? { ...diagnostic, message: `${diagnostic.message} Unknown command ${token}.` } : diagnostic;
+  });
+}
+
+/**
  * Plain words for one diagnostic: null for one the table does not know, or
  * for Lattice's own advice (which is already in plain words).
  */
