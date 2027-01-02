@@ -8,7 +8,7 @@ import { titleParts, titleSymbols } from "./title-symbols";
 afterEach(cleanup);
 
 /** The title the lists show for a `.bib` value, as `parse_bibliography` reads it. */
-const listed = (source: string) => titleSymbols(source).replace(/[{}]/g, "").replace(/\\([&$])/g, "$1").replace(/\s+/g, " ").trim();
+const listed = (source: string) => titleSymbols(source).replace(/[{}]/g, "").replace(/\\([&$%])/g, "$1").replace(/\s+/g, " ").trim();
 
 describe("a paper's heading", () => {
   it("draws the formulas, reads and copies them as the list's symbols", async () => {
@@ -53,4 +53,28 @@ describe("a paper's heading", () => {
     expect(title).toBe("$5.82 $5.82 η₀");
     expect(titleParts(title, source)?.map((part) => part.text)).toEqual(["$5.82 $5.82 ", "η₀"]);
   });
+
+  // Each character as `bib_text` (web_metadata.rs) writes it in a `.bib` title.
+  it("draws the formula in every short title that also holds characters written as commands", () => {
+    const commands: Record<string, string> = {
+      "~": "\\textasciitilde{}", "\\": "\\textbackslash{}", "{": "\\textbraceleft{}", "}": "\\textbraceright{}",
+      "^": "\\textasciicircum{}", "_": "\\_", "#": "\\#", "%": "\\%", "&": "\\&",
+    };
+    const formula = { typed: "η₀", written: "{$\\eta_0$}" };
+    const pieces = [formula, ...["x", " ", ...Object.keys(commands), "textbackslash"]
+      .map((typed) => ({ typed, written: commands[typed] ?? typed }))];
+    let titles = [{ typed: "", written: "" }];
+    for (let length = 1; length <= 4; length += 1) {
+      titles = titles.flatMap((title) => pieces.map((piece) => ({
+        typed: title.typed + piece.typed, written: title.written + piece.written,
+      })));
+      for (const { typed, written } of titles) {
+        if (!written.includes("$")) continue;
+        const title = typed.replace(/\s+/g, " ").trim();
+        const parts = titleParts(title, written);
+        if (!parts?.some((part) => part.tex === "\\eta_0")) expect.fail(`no formula: ${JSON.stringify(written)}`);
+        if (parts.map((part) => part.text).join("") !== title) expect.fail(`reads differently: ${JSON.stringify(written)}`);
+      }
+    }
+  }, 60_000);
 });
