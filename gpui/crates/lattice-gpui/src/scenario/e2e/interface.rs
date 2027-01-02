@@ -130,7 +130,7 @@ impl Run {
             );
 
             // Undo takes back the one change that did all of it.
-            cx.update(interface::undo);
+            let _ = cx.update(interface::undo);
             self.settle_titlebar(cx).await?;
             let restored = self.titlebar_parts(cx);
             let tree_back = cx.update(|cx| cx.palette().project_tree());

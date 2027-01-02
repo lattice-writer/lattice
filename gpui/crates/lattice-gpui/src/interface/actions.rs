@@ -63,8 +63,15 @@ pub(crate) fn reset(by: Actor, cx: &mut App) {
 
 fn undo(cx: &mut App) {
     let title = match super::undo(cx) {
-        Some(_) => t!("Interface change undone"),
-        None => t!("No interface change to undo"),
+        Ok(Some((_, kept))) => {
+            let done = t!("Interface change undone").to_string();
+            match super::kept_sentence(&kept) {
+                Some(kept) => format!("{done} · {kept}"),
+                None => done,
+            }
+        }
+        Ok(None) => t!("No interface change to undo").to_string(),
+        Err(error) => return notices::error(t!("Couldn’t take the change back"), error, cx),
     };
     notices::show(
         Notice::new(ToastLevel::Info, title).key("interface-undo"),

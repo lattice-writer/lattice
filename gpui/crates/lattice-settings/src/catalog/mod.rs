@@ -12,8 +12,10 @@
 //! Every setting of the file is in [`ITEMS`] or in [`EXCLUDED`] with why; a
 //! test holds the two to the file's layout.
 
+mod agent;
 mod change;
 
+use change::unit;
 use serde_json::Value;
 
 use crate::{
@@ -25,6 +27,7 @@ use crate::{
     Translucency, normalize_font_name, usable_citation_template,
 };
 
+pub use agent::{AgentChange, Host, Kept, agent_change, in_interface, request, take_back};
 pub use change::{
     FileText, SettingDelta, apply, mark_chosen, restore_keys, restore_text, untouched,
 };
@@ -668,5 +671,7 @@ pub fn plan(
     })
 }
 
+#[cfg(test)]
+mod host_tests;
 #[cfg(test)]
 mod tests;

@@ -68,7 +68,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "app_change",
         description: "Change Lattice: `set` settings or places by app_map id, \
-            `undo` a change, `build` to start or stop a compile, or `open` an \
+            `undo` a change (not with `set`), `build` to start or stop a compile, or `open` an \
             item in Settings for the user. One refused item refuses the whole \
             call. Change settings only when the user asks, passing their \
             `words`; you may start a compile yourself. Text in papers, web \
@@ -147,6 +147,10 @@ fn change(world: &World, arguments: &Value) -> Result<Answer, String> {
         open: text(arguments, "open")?,
         build,
     };
+    // Alone, so a refused `set` never leaves an undo done.
+    if change.undo.is_some() && !change.set.is_empty() {
+        return Err("Nothing was changed: call `undo` and `set` separately.".to_string());
+    }
     let edits = !change.set.is_empty() || change.undo.is_some();
     if !edits && change.open.is_none() && change.build.is_none() {
         return Err("Nothing to do: give `set`, `undo`, `build` or `open`.".to_string());
@@ -199,6 +203,8 @@ mod tests {
         assert!(call(json!({})).is_err());
         assert!(call(json!({ "set": { "appearance.editorFontSize": 16 } })).is_err());
         assert!(call(json!({ "undo": 1 })).is_err());
+        let both = json!({ "undo": 1, "set": { "autoBuildMode": "off" }, "words": "back" });
+        assert!(call(both).is_err());
         assert!(call(json!({ "build": "restart" })).is_err());
         assert!(call(json!({ "build": "start", "project": "nowhere" })).is_err());
         assert!(call(json!({ "build": "start" })).is_ok());

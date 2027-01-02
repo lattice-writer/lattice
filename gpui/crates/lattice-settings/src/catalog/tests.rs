@@ -9,12 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::*;
-use crate::{
-    USER_SET_KEY, file_in,
-    interface::{Actor, Interface},
-    read, write,
-};
+use super::{host_tests::TestHost, *};
+use crate::{USER_SET_KEY, file_in, interface::Interface, read, write};
 
 const SEED: u64 = 0x1344_2027_0101;
 
@@ -34,7 +30,7 @@ impl Rng {
     }
 }
 
-fn scratch(name: &str) -> PathBuf {
+pub(super) fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "lattice-settings-catalog-{name}-{}",
         std::process::id()
@@ -44,7 +40,7 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-fn installed() -> Installed {
+pub(super) fn installed() -> Installed {
     Installed {
         fonts: vec!["Menlo".into(), "Georgia".into()],
         themes: vec!["dev.lattice.rose".into()],
@@ -97,12 +93,23 @@ fn random_edits(rng: &mut Rng, from: &[&'static Item]) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// A file as a writer may hold it: none, or some settings of their own.
+/// Files an older version wrote, which this one still reads.
+const OLDER: [&str; 2] = [
+    r#"{"appearance":{"editorFontSize":15}}"#,
+    r#"{"version":1,"autoBuildMode":"off","terminal":{"cursor":"bar"},"someOldKey":true}"#,
+];
+
+/// A file as a writer may hold it: none, an older version's, or some
+/// settings of their own.
 fn random_start(rng: &mut Rng, path: &Path) -> Settings {
     let _ = std::fs::remove_file(path);
     let mut settings = Settings::default();
     if rng.below(4) == 0 {
         return settings;
+    }
+    if rng.below(4) == 0 {
+        std::fs::write(path, rng.pick(&OLDER)).unwrap();
+        return read(path).unwrap();
     }
     write(path, &settings).unwrap();
     for _ in 0..rng.below(3) {
@@ -112,48 +119,6 @@ fn random_start(rng: &mut Rng, path: &Path) -> Settings {
         write(path, &settings).unwrap();
     }
     settings
-}
-
-/// One agent change made as the app makes it.
-fn agent_change(
-    history: &mut Interface,
-    path: &Path,
-    current: &mut Settings,
-    edits: &[(String, Value)],
-) -> Option<u64> {
-    let planned = plan(current, edits, &installed()).unwrap();
-    let before = std::fs::read_to_string(path).ok();
-    let deltas = apply(Some(path), current, &planned).unwrap();
-    *current = planned.settings;
-    let file = (!deltas.is_empty()).then(|| FileText {
-        before,
-        after: std::fs::read_to_string(path).unwrap(),
-    });
-    history.record(
-        Actor::Agent("test".into()),
-        1,
-        &[],
-        Some("bigger".into()),
-        deltas,
-        file,
-    )
-}
-
-/// The change taken back as the app takes it back; returns the ids kept.
-fn take_back(history: &mut Interface, path: &Path, current: &mut Settings, id: u64) -> Vec<String> {
-    let entry = history.history.iter().find(|e| e.id == id).unwrap().clone();
-    assert!(history.revert(id));
-    match &entry.file {
-        Some(file) if untouched(path, file, &entry.settings) => {
-            *current = restore_text(path, file).unwrap();
-            Vec::new()
-        }
-        _ => {
-            let (settings, kept) = restore_keys(Some(path), current, &entry.settings).unwrap();
-            *current = settings;
-            kept
-        }
-    }
 }
 
 #[test]
@@ -192,8 +157,11 @@ fn a_setting_only_the_writer_changes_never_changes_and_refuses_the_whole_call() 
             rng.below(edits.len() + 1),
             (locked.clone(), rng.pick(&values)),
         );
-        let refused = plan(&current, &edits, &installed());
-        assert!(refused.is_err(), "case {case}: {locked} was accepted");
+        let mut host = TestHost::new(&path, current.clone());
+        assert!(
+            host.agent_edits(&edits).is_err(),
+            "case {case}: {locked} was accepted"
+        );
         assert_eq!(std::fs::read_to_string(&path).ok(), stored, "case {case}");
         // Without it, the edits change only what an agent may.
         edits.retain(|(id, _)| *id != locked);
@@ -220,24 +188,24 @@ fn a_change_taken_back_leaves_the_file_byte_for_byte() {
     let dir = scratch("bytes");
     let path = file_in(&dir);
     for case in 0..600 {
-        let mut current = random_start(&mut rng, &path);
-        let mut history = Interface::default();
+        let settings = random_start(&mut rng, &path);
         let start = std::fs::read_to_string(&path).ok();
-        let settings = current.clone();
+        let mut host = TestHost::new(&path, settings.clone());
         let mut made = Vec::new();
         for _ in 0..1 + rng.below(3) {
             let edits = random_edits(&mut rng, &settable());
-            made.extend(agent_change(&mut history, &path, &mut current, &edits));
+            made.extend(host.agent_edits(&edits).unwrap());
         }
         // The history as a restart reads it.
-        let mut history_read = Interface::default();
-        history_read.load_history(&history.history_text());
+        let history = host.history.history_text();
+        host.history = Interface::default();
+        host.history.load_history(&history);
         for id in made.into_iter().rev() {
-            let kept = take_back(&mut history_read, &path, &mut current, id);
+            let kept = take_back(&mut host, id).unwrap();
             assert!(kept.is_empty(), "case {case}: kept {kept:?}");
         }
         assert_eq!(std::fs::read_to_string(&path).ok(), start, "case {case}");
-        assert_eq!(current, settings, "case {case}");
+        assert_eq!(host.settings, settings, "case {case}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -260,23 +228,35 @@ fn taking_a_change_back_keeps_what_the_writer_chose_since() {
     .map(|id| item(id).unwrap())
     .collect();
     for case in 0..800 {
-        let mut current = random_start(&mut rng, &path);
-        let mut history = Interface::default();
+        let current = random_start(&mut rng, &path);
+        let mut host = TestHost::new(&path, current);
         let edits = random_edits(&mut rng, &few);
-        let Some(id) = agent_change(&mut history, &path, &mut current, &edits) else {
+        let Some(id) = host.agent_edits(&edits).unwrap() else {
             continue;
         };
+        let agents: Vec<String> = host.history.history[0]
+            .settings
+            .iter()
+            .map(|delta| delta.id.clone())
+            .collect();
         let mut chosen = std::collections::BTreeMap::new();
         for _ in 0..1 + rng.below(4) {
-            let planned = plan(&current, &random_edits(&mut rng, &few), &installed()).unwrap();
-            write(&path, &planned.settings).unwrap();
-            history.writer_chose(&current, &planned.settings);
-            for id in &planned.changed {
-                chosen.insert(*id, value(&planned.settings, id));
+            for id in host.writer(&random_edits(&mut rng, &few)) {
+                chosen.insert(id, value(&host.settings, id));
             }
-            current = planned.settings;
         }
-        take_back(&mut history, &path, &mut current, id);
+        let kept = take_back(&mut host, id).unwrap();
+        // Exactly what both set is kept, each as the writer's.
+        let mut kept: Vec<(String, Option<u64>)> =
+            kept.into_iter().map(|kept| (kept.id, kept.later)).collect();
+        kept.sort();
+        let mut both: Vec<(String, Option<u64>)> = agents
+            .into_iter()
+            .filter(|id| chosen.contains_key(id.as_str()))
+            .map(|id| (id, None))
+            .collect();
+        both.sort();
+        assert_eq!(kept, both, "case {case}");
         let stored = read(&path).unwrap();
         let text: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         for (id, expected) in &chosen {
@@ -294,7 +274,7 @@ fn taking_a_change_back_keeps_what_the_writer_chose_since() {
                 "case {case}: {unit} is no longer the writer's",
             );
         }
-        assert_eq!(stored, current, "case {case}");
+        assert_eq!(stored, host.settings, "case {case}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

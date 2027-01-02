@@ -148,10 +148,13 @@ pub fn run(call: InterfaceCall, by: &str, cx: &mut App) -> Result<Value, String>
             let id = super::edit(actor, edits, cx);
             Ok(answer_for(id, "did", cx))
         }
-        InterfaceCall::Undo => match super::undo(cx) {
-            Some(id) => {
+        InterfaceCall::Undo => match super::undo(cx)? {
+            Some((id, kept)) => {
                 let mut value = answer_for(Some(id), "undid", cx);
                 value["undo"] = json!("Taken back.");
+                if let Some(sentence) = super::kept_sentence(&kept) {
+                    value["kept"] = json!(sentence);
+                }
                 Ok(value)
             }
             None => Ok(json!({ "changed": false, "note": "There is no change to undo." })),

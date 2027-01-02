@@ -9,16 +9,13 @@ use futures::future::{Either, select};
 use gpui::{AnyWindowHandle, App, AppContext as _, AsyncApp, Entity};
 use lattice_settings::{
     Settings, SettingsTab,
-    catalog::{self, Access, Installed, Item},
-    interface::{
-        ANCHORS, Actor, Anchor, Entry, Kind, REGIONS, RegionColor, Setting, color_target, hex,
-        hide_target, may_hide, parse_hex, plugin_button_of,
-    },
+    catalog::{self, Access, AgentChange, Installed, Item, Kept, in_interface},
+    interface::{ANCHORS, Actor, Anchor, Entry, Kind, REGIONS, hex},
 };
 use serde_json::{Value, json};
 
 use crate::{
-    interface::{self, AgentChange, name_of},
+    interface::{self, name_of},
     mcp::{
         tools::app::{AppCall, BuildOp, Change},
         world::{BuildState, Site},
@@ -38,8 +35,17 @@ const PROBLEMS: usize = 30;
 const SHOWN_CHOICES: &[&str] = &[
     "terminal.startIn",
     "overleafSyncMode",
-    "overleafSyncVia",
+    "overleafRemoteDelete",
+    "agentPanelConsent",
     "linkDestination",
+];
+
+/// Held in the keychain, which nothing here opens.
+const IN_KEYCHAIN: &[&str] = &[
+    "modelEndpointKey",
+    "overleafAccount",
+    "overleafGitToken",
+    "literatureKeys",
 ];
 
 pub(super) type Windows = HashMap<u64, (Entity<Shell>, AnyWindowHandle)>;
@@ -101,8 +107,9 @@ fn row_name(row: Option<&str>) -> Option<String> {
 /// A value only the writer changes, without what it holds.
 fn locked_value(settings: &Settings, id: &str) -> String {
     match catalog::value(settings, id) {
-        // Kept in the keychain, which this does not open.
-        Value::Null => "not read here".to_string(),
+        Value::Null if IN_KEYCHAIN.contains(&id) => "kept in the keychain, not read".to_string(),
+        // Per project or beside another file.
+        Value::Null => "not in settings.json; `open` shows it".to_string(),
         value @ (Value::Bool(_) | Value::Number(_)) => value.to_string(),
         value @ Value::String(_) if SHOWN_CHOICES.contains(&id) => value.to_string(),
         Value::String(text) if text.is_empty() => "not set".to_string(),
@@ -203,7 +210,15 @@ fn did(entry: &Entry) -> Vec<String> {
         .collect()
 }
 
-fn build_value(shell: &Entity<Shell>, cx: &App) -> Value {
+/// The compile of the project at `root`, which the window reads only while
+/// that project is in front.
+fn build_value(shell: &Entity<Shell>, root: &Path, cx: &App) -> Value {
+    if shell.read(cx).root(cx).as_deref() != Some(root) {
+        return json!({
+            "state": "unknown",
+            "note": "That project is in a background tab; call open_project to read its compile.",
+        });
+    }
     let build = shell.read(cx).mcp_build(cx);
     let mut problems = build.diagnostics;
     // Errors first, so the cap drops warnings.
@@ -272,8 +287,11 @@ fn map(
                     )
                 }),
         );
-        if let Some(shell) = shell {
-            lines.push(format!("Last compile: {}", build_value(shell, cx)));
+        if let (Some(shell), Some(site)) = (shell, site) {
+            lines.push(format!(
+                "Last compile: {}",
+                build_value(shell, &site.root, cx)
+            ));
         }
         return Ok(lines.join("\n"));
     };
@@ -294,95 +312,6 @@ fn map(
         .map(|item| item_line(item, root, &installed, cx))
         .collect::<Vec<_>>()
         .join("\n"))
-}
-
-/// Whether `id` is the interface map's, not the settings catalog's.
-fn in_interface(id: &str) -> bool {
-    id == "interface"
-        || id.starts_with("region.")
-        || plugin_button_of(id).is_some()
-        || ANCHORS.iter().any(|anchor| anchor.id == id)
-}
-
-/// The interface edits `set` asks for, and why any of them is refused.
-fn interface_edits(set: &[(String, Value)], cx: &App) -> (Vec<(String, Setting)>, Vec<String>) {
-    let model = interface::model(cx);
-    let mut edits: Vec<(String, Setting)> = Vec::new();
-    let mut colors: Vec<(&str, RegionColor)> = Vec::new();
-    let mut refused = Vec::new();
-    // Everything back first, so a place or color set beside it wins.
-    for (id, value) in set.iter().filter(|(id, _)| id == "interface") {
-        if value.as_str() == Some(catalog::DEFAULT) {
-            edits.extend(model.non_default());
-        } else {
-            refused.push(format!("{id}: takes \"default\""));
-        }
-    }
-    for (id, value) in set
-        .iter()
-        .filter(|(id, _)| id != "interface" && in_interface(id))
-    {
-        let text = value.as_str();
-        if let Some(rest) = id.strip_prefix("region.") {
-            let region = rest.split_once('.').and_then(|(region, appearance)| {
-                let region = REGIONS.iter().find(|known| **known == region)?;
-                matches!(appearance, "light" | "dark").then_some((*region, appearance))
-            });
-            let Some((region, appearance)) = region else {
-                refused.push(format!("{id}: no such color; app_map lists them"));
-                continue;
-            };
-            let color = match text {
-                Some(catalog::DEFAULT) => None,
-                Some(text) => match parse_hex(text) {
-                    Some(rgb) => Some(rgb),
-                    None => {
-                        refused.push(format!("{id}: takes #rrggbb or \"default\""));
-                        continue;
-                    }
-                },
-                None => {
-                    refused.push(format!("{id}: takes #rrggbb or \"default\""));
-                    continue;
-                }
-            };
-            let at = match colors.iter().position(|(known, _)| *known == region) {
-                Some(at) => at,
-                None => {
-                    colors.push((region, model.color(region)));
-                    colors.len() - 1
-                }
-            };
-            match appearance {
-                "light" => colors[at].1.light = color,
-                _ => colors[at].1.dark = color,
-            }
-            continue;
-        }
-        let by_default = ANCHORS
-            .iter()
-            .any(|anchor| anchor.id == id && anchor.default_hidden);
-        let hidden = match text {
-            Some("hidden") => true,
-            Some("shown") => false,
-            Some(catalog::DEFAULT) => by_default,
-            _ => {
-                refused.push(format!("{id}: takes shown, hidden or default"));
-                continue;
-            }
-        };
-        if hidden && !may_hide(id) {
-            refused.push(format!("{id}: always shown, so the user keeps a way back"));
-            continue;
-        }
-        edits.push((hide_target(id), Setting::Hidden(hidden)));
-    }
-    edits.extend(
-        colors
-            .into_iter()
-            .map(|(region, color)| (color_target(region), Setting::Color(color))),
-    );
-    (edits, refused)
 }
 
 /// Where Settings shows `id`: its page and row.
@@ -407,8 +336,7 @@ fn settings_row(id: &str) -> Result<(SettingsTab, &'static str), String> {
         .ok_or_else(|| format!("{id}: Settings has no row for it on this computer"))
 }
 
-/// The window showing the site's project in front, which a compile and the
-/// project's settings need.
+/// The window showing the site's project in front, which a compile needs.
 fn front<'a>(
     site: Option<&Site>,
     windows: &'a Windows,
@@ -424,6 +352,25 @@ fn front<'a>(
         );
     }
     Ok(view)
+}
+
+/// What a take-back left as it is, in the ids an agent uses.
+fn report_kept(answer: &mut Value, kept: &[Kept]) {
+    let writers: Vec<&str> = kept
+        .iter()
+        .filter(|kept| kept.later.is_none())
+        .map(|kept| kept.id.as_str())
+        .collect();
+    if !writers.is_empty() {
+        answer["keptAsTheUserSetThem"] = json!(writers);
+    }
+    let later: Vec<Value> = kept
+        .iter()
+        .filter_map(|kept| Some(json!({ "id": kept.id, "heldByChange": kept.later? })))
+        .collect();
+    if !later.is_empty() {
+        answer["heldByLaterChanges"] = json!(later);
+    }
 }
 
 async fn perform(
@@ -474,40 +421,21 @@ async fn perform(
                 ));
             }
         }
-        let (edits, mut refused) = interface_edits(&change.set, cx);
-        let settings: Vec<(String, Value)> = change
-            .set
-            .iter()
-            .filter(|(id, _)| !in_interface(id))
-            .cloned()
-            .collect();
         let root = site.as_ref().map(|site| site.root.clone());
-        if root.is_none() && settings.iter().any(|(id, _)| id.starts_with("project.")) {
-            refused.push("project settings: no project is open".to_string());
-        }
-        let current = crate::settings::saved(cx);
-        let plan = catalog::plan(&current, &settings, &installed(cx));
-        let plan = match plan {
-            Ok(plan) if refused.is_empty() => plan,
-            Ok(_) => return Err(format!("Nothing was changed. {}.", refused.join(". "))),
-            Err(error) if refused.is_empty() => return Err(error),
-            Err(error) => return Err(format!("{error} {}.", refused.join(". "))),
-        };
+        let (edits, plan) = catalog::request(
+            &change.set,
+            interface::model(cx),
+            &crate::settings::saved(cx),
+            &installed(cx),
+            root.is_some(),
+        )?;
         if let Some(id) = change.undo {
-            let kept = interface::take_back(id, cx)
-                .ok_or_else(|| format!("Change {id} could not be taken back."))?;
+            let kept = interface::take_back(id, cx)?;
             answer["undone"] = json!(id);
-            if !kept.is_empty() {
-                answer["keptAsTheUserSetThem"] = json!(kept);
-            }
+            report_kept(&mut answer, &kept);
         }
         let mut entry = None;
         if !change.set.is_empty() {
-            // Planned again after an undo, which may have moved the base.
-            let plan = match change.undo {
-                Some(_) => catalog::plan(&crate::settings::saved(cx), &settings, &installed(cx))?,
-                None => plan,
-            };
             entry = interface::agent_change(
                 AgentChange {
                     by: Actor::Agent(by.clone()),
@@ -536,15 +464,21 @@ async fn perform(
     if let Some((id, (tab, row))) = opened
         && let Some((shell, handle)) = window.clone()
     {
-        cx.update(|cx| {
-            cx.update_window(handle, |_, window, cx| {
-                shell.update(cx, |shell, cx| {
-                    shell.show_setting(tab, row, window, cx);
-                });
+        let shown = cx
+            .update(|cx| {
+                cx.update_window(handle, |_, window, cx| {
+                    shell.update(cx, |shell, cx| shell.show_setting(tab, row, window, cx))
+                })
             })
-        })
-        .map_err(|_| "That window is gone.".to_string())?;
-        answer["opened"] = json!(id);
+            .map_err(|_| "That window is gone.".to_string())?;
+        if shown {
+            answer["opened"] = json!(id);
+        } else {
+            answer["notOpened"] = json!(
+                "Settings could not show it now: a window is still writing to its project, or \
+                 the row needs an open project."
+            );
+        }
     }
     if let Some(op) = change.build {
         let (shell, handle) = front(site.as_ref(), &windows, cx)?.clone();
@@ -573,7 +507,10 @@ async fn perform(
                     .map_err(|_| "That window is gone.".to_string())?;
                 let patience = cx.background_executor().timer(BUILD_PATIENCE);
                 answer["build"] = match select(settled, patience).await {
-                    Either::Left(_) => cx.update(|cx| build_value(&shell, cx)),
+                    Either::Left(_) => {
+                        let root = site.as_ref().map(|site| site.root.clone());
+                        cx.update(|cx| build_value(&shell, &root.unwrap_or_default(), cx))
+                    }
                     Either::Right(_) => {
                         json!({ "state": "running", "note": "Still compiling; app_map shows it." })
                     }
@@ -614,14 +551,6 @@ mod tests {
                 continue;
             }
             assert!(rows.contains(&row), "{}: no row {row}", item.id);
-        }
-    }
-
-    #[test]
-    fn every_place_of_the_interface_map_is_the_interfaces() {
-        for anchor in ANCHORS {
-            assert!(in_interface(anchor.id), "{}", anchor.id);
-            assert!(catalog::item(anchor.id).is_none(), "{}", anchor.id);
         }
     }
 }

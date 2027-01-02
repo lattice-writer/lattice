@@ -1,3 +1,7 @@
+#: lattice-gpui/src/interface/names.rs
+msgid "A later change still holds these, so take it back too: {names}"
+msgstr "后来的改动还占着这些项，请把那次也撤回：{names}"
+
 #: lattice-gpui/src/interface.rs
 msgid "An edit to a settings file"
 msgstr "对设置文件的编辑"
@@ -26,6 +30,10 @@ msgstr "给{name}着色：浅色 {light}，深色 {dark}"
 msgctxt "macOS menu bar"
 msgid "Command Palette…"
 msgstr "命令面板…"
+
+#: lattice-gpui/src/interface.rs
+msgid "Couldn’t take the change back"
+msgstr "无法撤回这次改动"
 
 #: lattice-gpui/src/interface.rs
 msgid "Customize the interface…"
@@ -59,6 +67,10 @@ msgstr "已撤销界面更改"
 #: lattice-gpui/src/interface.rs
 msgid "Interface reset to the default"
 msgstr "界面已恢复默认"
+
+#: lattice-gpui/src/interface/names.rs
+msgid "Left as you set them: {names}"
+msgstr "这些是你自己改过的，保持不动：{names}"
 
 #: lattice-gpui/src/interface.rs
 msgid "No changes yet. Hide a place or color a region and it shows here."

@@ -4,7 +4,7 @@
 
 use lattice_i18n::t;
 use lattice_settings::{
-    catalog::{self, SettingDelta},
+    catalog::{self, Kept, SettingDelta},
     interface::{Actor, Delta, Entry, Setting, hex},
 };
 use serde_json::Value;
@@ -105,6 +105,32 @@ fn shown_value(value: &Value) -> String {
         Value::String(text) => text.clone(),
         value => value.to_string(),
     }
+}
+
+/// What a take-back left as it is, in a sentence; none when it left nothing.
+pub fn kept_sentence(kept: &[Kept]) -> Option<String> {
+    let names = |later: bool| {
+        kept.iter()
+            .filter(|kept| kept.later.is_some() == later)
+            .map(|kept| setting_name(&kept.id))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut sentences = Vec::new();
+    let (writers, later) = (names(false), names(true));
+    if !writers.is_empty() {
+        sentences.push(t!("Left as you set them: {names}", names = writers).to_string());
+    }
+    if !later.is_empty() {
+        sentences.push(
+            t!(
+                "A later change still holds these, so take it back too: {names}",
+                names = later
+            )
+            .to_string(),
+        );
+    }
+    (!sentences.is_empty()).then(|| sentences.join(" · "))
 }
 
 /// One setting a change set, in a sentence.

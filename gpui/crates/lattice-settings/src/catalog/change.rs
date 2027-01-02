@@ -41,7 +41,7 @@ pub struct FileText {
     pub after: String,
 }
 
-fn unit(id: &str) -> &str {
+pub(super) fn unit(id: &str) -> &str {
     match id.split_once('.') {
         Some(("terminal", _)) => "terminal",
         _ => id,

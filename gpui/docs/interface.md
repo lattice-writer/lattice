@@ -46,6 +46,7 @@ Each pick is fitted with `lattice_theme::color::fit_contrast` against the region
 Settings (⌘,), the command palette and **View › Reset Interface** are never hidden, whatever the file says: `Interface::hidden` is false for any way back, any region and any unknown id.
 **View › Default Interface for This Session** and holding Shift at launch (or `LATTICE_GPUI_DEFAULT_INTERFACE=1`) show the default interface until Lattice quits, without touching either file; Settings says so and offers Back to my interface.
 Reset interface shows every place except the two hidden by default, which it hides again, and takes every color off as one change, with an Undo in the notice, and Undo last interface change takes back the latest change not yet taken back.
+The list and both undos cover the settings an outside agent changed, too; a setting the writer or a later change has set since stays, and the notice names it.
 Undoing the latest change restores the file's bytes exactly.
 
 ## Checked
@@ -63,7 +64,7 @@ A change answers with what it did and the writer sees it in Settings › Appeara
 
 An outside agent (Claude Code, Codex) has `app_map` and `app_change` on the MCP host instead (`mcp/tools/app.rs`, performed by `shell/mcp_host/app_control.rs`), which reach the settings, this map and the compile.
 What it may change is the catalog's to say (`lattice_settings::catalog`): every setting by id with what it takes and whether only the writer changes it, and a test fails when a setting of `settings.json` is neither listed nor excluded with why.
-Its change of settings and places is one history entry with the writer's words (`interface/change.rs`).
+Its change of settings and places is one history entry with the writer's words; `lattice_settings::catalog`'s `agent.rs` orders the writes of making and taking back one, and `interface/change.rs` runs it on the app.
 Taking it back puts `settings.json` back byte for byte while nothing else has written it; otherwise each setting goes back only if the writer has not chosen it since, with its `userSet` mark.
 On macOS, where the window can be captured, the answer to a change carries a PNG of the whole window.
 The `customize-lattice` skill tells the panel's agent which tool to call; an outside agent is told in the MCP `initialize` instructions.

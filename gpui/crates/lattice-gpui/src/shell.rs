@@ -65,6 +65,7 @@ mod open_failure;
 pub(crate) mod open_target;
 mod open_window;
 use crate::leave::permit_new_or_say;
+pub(crate) use agent_control::reload_manifests;
 use lattice_editor::write::{disk, same_file};
 pub(crate) use open_window::{leave_behind, leaving_behind};
 mod opening;

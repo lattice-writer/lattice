@@ -60,7 +60,12 @@ impl Loaded {
 /// when there is no file.
 fn parse(path: &Path) -> Option<Result<Settings, String>> {
     let text = std::fs::read_to_string(path).ok()?;
-    Some(match serde_json::from_str::<serde_json::Value>(&text) {
+    Some(parse_text(path, &text))
+}
+
+/// The settings `text`, the file at `path`, holds, or why it does not read.
+fn parse_text(path: &Path, text: &str) -> Result<Settings, String> {
+    match serde_json::from_str::<serde_json::Value>(text) {
         Ok(value)
             if value
                 .get("version")
@@ -74,7 +79,7 @@ fn parse(path: &Path) -> Option<Result<Settings, String>> {
             path.display()
         )),
         Err(error) => Err(format!("{} does not parse: {error}", path.display())),
-    })
+    }
 }
 
 /// Move the file at `path` aside to `settings.json.unreadable` (or
