@@ -76,7 +76,7 @@ pub fn tile(
         vec![ring(edge)]
     };
     let name: gpui::SharedString = name.into();
-    // The scenario finds a tile by its id (`settings_other_font`).
+    // The scenario finds a tile by its id (`settings_font_list`).
     let probe = match &id {
         ElementId::Name(tile) => parity::probe(format!("settings/tile/{tile}")),
         _ => None,

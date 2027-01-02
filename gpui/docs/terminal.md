@@ -18,7 +18,7 @@ Appearance:
 - Higher contrast lifts a program's colours to 4.5:1 on the ground, on by default.
 
 Font, cursor and the colours redraw every open terminal at once.
-- The face follows the editor's, or is a monospace face installed on this computer: the list holds the well-known monospace faces it finds plus any whose name says mono or code, and Other font lets you type any name.
+- The face follows the editor's, or is one installed on this computer: the list holds the well-known monospace faces it finds plus any whose name says mono or code, and its search field also finds every other installed family.
 - Size is 10 to 24 px (12 by default), line height 1.0 to 2.0 (1.2), and ligatures are off.
 - The cursor is a bar (default), block or underline, blinking by default.
 

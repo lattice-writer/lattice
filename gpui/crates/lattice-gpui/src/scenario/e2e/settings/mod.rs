@@ -7,15 +7,15 @@
 //! the app applies within a second or two, and Escape closes Settings with
 //! the keyboard left in the window. It also holds what were the modules
 //! `settings_controls`, `settings_pages`, `settings_island`,
-//! `settings_mcp_scroll`, `settings_viewport` and `settings_other_font`.
+//! `settings_mcp_scroll`, `settings_viewport` and `settings_font_list`.
 
 #[cfg(unix)]
 mod controls;
+mod font_list;
 #[cfg(target_os = "macos")]
 mod island;
 #[cfg(target_os = "macos")]
 mod mcp_scroll;
-mod other_font;
 mod pages;
 #[cfg(target_os = "macos")]
 mod viewport;
@@ -509,7 +509,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
                 run.settings_mcp_scroll(cx, steps).await?;
                 run.settings_viewport(cx, steps).await?;
             }
-            run.settings_other_font(cx, steps).await
+            run.settings_font_list(cx, steps).await
         })
     },
 };

@@ -21,6 +21,7 @@ use super::{
     controls::{self, PageWidth, Row, Wrap},
     dialog::SettingsDialog,
     editor_pane::row,
+    font_choices::font_choices,
     sliders::slider,
 };
 
@@ -32,16 +33,15 @@ const SCROLLBACK_PRESETS: [u32; 7] = [1_000, 2_000, 5_000, 10_000, 20_000, 50_00
 pub(super) struct TerminalFields {
     pub font_size: Entity<SliderState>,
     pub line_height: Entity<SliderState>,
-    pub font_name: Entity<InputState>,
     pub shell_path: Entity<InputState>,
     pub shell_args: Entity<InputState>,
     pub start_folder: Entity<InputState>,
     /// The monospace faces this computer has, by name.
     pub fonts: Vec<String>,
+    /// Its other families, which the list offers to a search.
+    pub other_fonts: Vec<String>,
     /// The shells this computer lists, beside the login shell.
     pub shells: Vec<lattice_core::terminal::ShellChoice>,
-    /// A face is being typed by name ("Other font…").
-    pub font_other: bool,
 }
 
 /// Faces whose names say they are fixed-width, or that are well known to be.
@@ -72,31 +72,25 @@ const KNOWN_MONOSPACE: &[&str] = &[
     "Ioskeley Mono",
 ];
 
-/// The installed faces to offer: the well-known fixed-width ones and any
-/// whose name says "Mono" or "Code". A face outside both is still one
-/// "Other font…" away.
-fn monospace_faces(installed: Vec<String>) -> Vec<String> {
-    let mut faces: Vec<String> = installed
-        .into_iter()
-        .filter(|name| !name.starts_with('.'))
-        .filter(|name| {
-            let lower = name.to_lowercase();
-            KNOWN_MONOSPACE
-                .iter()
-                .any(|known| known.eq_ignore_ascii_case(name))
-                || lower.contains("mono")
-                || lower.contains(" code")
-                || lower.ends_with("code")
-        })
-        .collect();
-    faces.sort_by_key(|name| name.to_lowercase());
-    faces.dedup();
-    faces
+/// The installed faces in two: the well-known fixed-width ones and any whose
+/// name says "Mono" or "Code", which the list shows, and the rest, which it
+/// offers to a search.
+fn monospace_faces(installed: &[String]) -> (Vec<String>, Vec<String>) {
+    installed.iter().cloned().partition(|name| {
+        let lower = name.to_lowercase();
+        KNOWN_MONOSPACE
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(name))
+            || lower.contains("mono")
+            || lower.contains(" code")
+            || lower.ends_with("code")
+    })
 }
 
 impl TerminalFields {
     pub(super) fn new(
         settings: &TerminalSettings,
+        installed: &[String],
         window: &mut Window,
         cx: &mut Context<SettingsDialog>,
     ) -> Self {
@@ -111,23 +105,12 @@ impl TerminalFields {
                 state
             })
         };
-        let fonts = monospace_faces(cx.text_system().all_font_names());
-        let font_other = !settings.font_family.is_empty() && !fonts.contains(&settings.font_family);
+        let (fonts, other_fonts) = monospace_faces(installed);
         let (size_min, size_max) = TERMINAL_FONT_SIZE_RANGE;
         let (line_min, line_max) = TERMINAL_LINE_HEIGHT_RANGE;
         Self {
             font_size: slider(size_min, size_max, 1., settings.font_size, cx),
             line_height: slider(line_min, line_max, 0.05, settings.line_height, cx),
-            font_name: input(
-                if font_other {
-                    &settings.font_family
-                } else {
-                    ""
-                },
-                "JetBrains Mono",
-                window,
-                cx,
-            ),
             shell_path: input(
                 if settings.shell_custom {
                     &settings.shell
@@ -145,8 +128,8 @@ impl TerminalFields {
             shell_args: input(&settings.shell_args, "--no-config", window, cx),
             start_folder: input(&settings.start_folder, "~/Projects", window, cx),
             fonts,
+            other_fonts,
             shells: lattice_core::terminal::shell_choices(),
-            font_other,
         }
     }
 
@@ -185,15 +168,6 @@ impl TerminalFields {
                 cx,
             ),
             on_text(
-                &self.font_name,
-                |t, name| {
-                    t.font_family = lattice_settings::normalize_font_name(Some(
-                        &serde_json::Value::String(name),
-                    ))
-                },
-                cx,
-            ),
-            on_text(
                 &self.shell_path,
                 |t, path| t.shell = path.trim().to_string(),
                 cx,
@@ -212,11 +186,6 @@ impl TerminalFields {
             if state.read(cx).value().start() != value {
                 state.update(cx, |state, cx| state.set_value(value, window, cx));
             }
-        }
-        if !self.font_name.read(cx).focus_handle(cx).is_focused(window)
-            && !settings.font_family.is_empty()
-        {
-            self.font_other = !self.fonts.contains(&settings.font_family);
         }
     }
 }
@@ -322,73 +291,29 @@ fn font(
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
     let settings = terminal(cx);
-    let faces = dialog.fields.terminal.fonts.clone();
-    let other = dialog.fields.terminal.font_other;
-    // "Follow the editor", each face, "Other font…": the index the select shows.
-    let mut options: Vec<(usize, SharedString)> = vec![(0, t!("Follow the editor").into())];
-    options.extend(
-        faces
-            .iter()
-            .enumerate()
-            .map(|(ix, name)| (ix + 1, SharedString::from(name.clone()))),
+    let fields = &dialog.fields.terminal;
+    let choices = font_choices(
+        t!("Follow the editor").into(),
+        &[],
+        &fields.fonts,
+        &fields.other_fonts,
+        &dialog.fields.installed_fonts,
+        &settings.font_family,
     );
-    let other_index = faces.len() + 1;
-    options.push((other_index, t!("Other font…").into()));
-    let chosen = if other {
-        other_index
-    } else {
-        faces
-            .iter()
-            .position(|name| *name == settings.font_family)
-            .map_or(0, |ix| ix + 1)
-    };
-    let name_field = dialog.fields.terminal.font_name.clone();
-    let this = cx.entity();
-    let pick_faces = faces.clone();
-    let face = controls::select(
-        "terminal-font",
-        options,
-        chosen,
-        move |choice, window, cx| {
-            let other = choice == other_index;
-            let typed = name_field.read(cx).value().trim().to_string();
-            this.update(cx, |dialog, cx| {
-                dialog.fields.terminal.font_other = other;
-                cx.notify();
-            });
-            if other {
-                name_field.update(cx, |input, cx| input.focus(window, cx));
-            }
-            let family = match choice {
-                0 => String::new(),
-                _ if other => typed,
-                ix => pick_faces[ix - 1].clone(),
-            };
-            if other && family.is_empty() {
-                return;
-            }
-            super::update(cx, |s| s.terminal.font_family = family);
-        },
-    );
+    let face = controls::font_select("terminal-font", choices, |family, cx| {
+        super::update(cx, |s| s.terminal.font_family = family)
+    });
     let mut rows = vec![row(
         dialog,
         Row::new("terminal-font", t!("Font"))
             .description(
-                t!("Follow the editor uses the source editor’s font. The list shows the monospace fonts this computer has."),
+                t!("Follow the editor uses the source editor’s font. The list shows the monospace fonts this computer has; search to pick any other installed font."),
                 cx,
             )
             .control(face),
         width,
         cx,
     )];
-    if other {
-        let field = dialog.fields.terminal.font_name.clone();
-        rows.push(
-            Row::new("terminal-font-name", t!("Font name"))
-                .control(div().w(controls::CONTROL_WIDTH).child(Field::new(&field)))
-                .render(width, cx),
-        );
-    }
     let size = Slider::new(
         ElementId::Name("terminal-font-size-slider".into()),
         &dialog.fields.terminal.font_size,
