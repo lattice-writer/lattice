@@ -26,7 +26,9 @@ beforeEach(() => {
     const before = document.createRange();
     before.setStart(drawing, 0);
     before.setEnd(this.startContainer, this.startOffset);
-    return [new DOMRect(before.toString().length * SYMBOL, 0, SYMBOL, SYMBOL)] as unknown as DOMRectList;
+    // A prime is drawn small and high.
+    const prime = this.toString() === "′";
+    return [new DOMRect(before.toString().length * SYMBOL, 0, SYMBOL, prime ? SYMBOL / 2 : SYMBOL)] as unknown as DOMRectList;
   });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); Reflect.deleteProperty(document, "elementFromPoint"); });
@@ -134,4 +136,10 @@ it.each([["the letter alone", 0, SYMBOL - 1, "$L$"], ["the letter and its prime"
   const { left, drag, copied } = await open("L'=x");
   drag(left("L", from), to === "prime" ? left("′", SYMBOL - 1) : left("L", to));
   expect(copied()).toBe(want);
+});
+
+it("takes the prime a drag runs on past its letter, below the prime", async () => {
+  const { left, drag, copied } = await open("L'=x");
+  drag(left("L"), left("′", SYMBOL - 1), SYMBOL - 1);
+  expect(copied()).toBe("$L'$");
 });

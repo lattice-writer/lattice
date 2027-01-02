@@ -1796,7 +1796,7 @@ delimiters with spaces beside them, as in `2 * 3 and 4 * 5` or `a == b and c == 
 - A drag selects part of a formula, from inside it or from the text around it, in the editor and in a paper's full text.
   The selection holds whole TeX structures: a drag inside a script, a numerator or a root selects inside it, and a drag that crosses out of one selects it all.
   A script's base without its script can be selected and copied.
-  So can the letter under a prime: `L` of `L'`.
+  So can the letter under a prime: `L` of `L'`; the prime is taken by a drag that runs on past the letter at the letter's own height.
   A character such as `²` and a project command that writes a script are the exception: each is selected together with its base.
   A formula whose symbols cannot be matched to its TeX is selected whole.
 - A drag takes what it covered, whether the hand aimed at the edges of the symbols or at the middles of its two end symbols, a pixel or two off; over most of one symbol it takes that symbol.
