@@ -10,8 +10,9 @@ use std::{path::Path, time::Duration};
 use anyhow::Result;
 use gpui::AsyncApp;
 use serde_json::json;
+use trellis::runtime::keymap::Command as Trellis;
 
-use super::{Steps, narrow_window::WIDE_WINDOW};
+use super::Steps;
 use crate::{editor_panel::DocumentView, scenario::Run};
 
 impl Run {
@@ -389,13 +390,21 @@ impl Run {
 
         // Alone, the form spans the panel; beside the source it is laid out
         // narrower, the source taking the rest. A narrow editor panel stacks
-        // the two at one width, so the PDF is put away and the window
-        // widened for this.
-        self.show_pdf(cx, false).await?;
-        let window_size = self.with_window(cx, |_, window, _| window.viewport_size())?;
-        let height = f32::from(window_size.height);
-        self.resize_to(cx, WIDE_WINDOW, height).await?;
-        self.flushed(cx).await;
+        // the two at one width, and neither a wider window (a screen may hold
+        // none wide enough) nor hiding the PDF is sure to widen it, so it is
+        // maximized for this.
+        self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                let view = shell
+                    .active_document(cx)
+                    .and_then(|key| shell.view_of_document(&key, cx));
+                if let Some(view) = view {
+                    shell.engine_do(cx, |engine| engine.focus_view(&view));
+                }
+                shell.run_trellis(Trellis::FrameToggle, cx);
+            })
+        })?;
+        self.settle_workspace(cx).await?;
         let alone = cx.update(|cx| bib.read(cx).laid_out_width());
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
@@ -415,8 +424,10 @@ impl Run {
             alone > 0. && split,
             json!({ "alone": alone, "beside": beside }),
         );
-        self.resize_to(cx, f32::from(window_size.width), height)
-            .await?;
+        self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| shell.run_trellis(Trellis::FrameToggle, cx))
+        })?;
+        self.settle_workspace(cx).await?;
         // The next bibliography opens in the source again.
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {
@@ -424,7 +435,6 @@ impl Run {
             })
         })?;
         self.press(cx, 'w', true).await?;
-        self.show_pdf(cx, true).await?;
         // The writer goes back to the manuscript, as the steps after expect.
         self.open(cx, &root.join("main.tex"), None)?;
         Ok(())
