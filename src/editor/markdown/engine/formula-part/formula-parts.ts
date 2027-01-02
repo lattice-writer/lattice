@@ -13,7 +13,8 @@ import type { EditorView } from "@tiptap/pm/view";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { drafting } from "../draft-lock";
 import { passageText } from "../paper-copy";
-import { formulaText, isHeld, nearestEnd, pieceText, readFormula, remainder, type Reading } from "./formula-glyphs";
+import { crossed, endInto, endsBetween, nearestEnd, strokeAt, type Spot } from "./formula-aim";
+import { formulaText, isHeld, pieceText, readFormula, remainder, type Reading } from "./formula-glyphs";
 import { isFormula, PartSelection, selectionBetween, type Part, type Point, type ReadFormula } from "./part-selection";
 import { drawnFormula, pageMacros } from "./drawn-formula";
 import { registerPassage } from "./selected-passage";
@@ -32,8 +33,9 @@ type State = { request: FieldRequest | null; composing: Composing | null };
 
 const key = new PluginKey<State>("latticeFormulaParts");
 const SURFACE = ".lx-md-math, .lx-md-math-display";
-/** A press that moves less than this, in px, is a click. */
+/** A press that moves less than this, in px, is a click, unless it passes a symbol's middle after `SHORT_DRAG_PX`. */
 const DRAG_PX = 3;
+const SHORT_DRAG_PX = 2;
 /** How far above or below an inline formula the pointer is still on it, in px: WebKit gives that strip to the line above. */
 const STRIP_PX = 6;
 let requests = 0;
@@ -59,28 +61,73 @@ function formulaUnder(view: EditorView, target: EventTarget | Element | null): {
   return pos == null ? null : { element, pos };
 }
 
+/** An inline formula's strip is its own line's: past that, the pointer is on the next line's text. */
+function ownLine<T extends { element: Element }>(found: T | null, y: number): T | null {
+  if (!found?.element.matches(".lx-md-math")) return null;
+  const box = found.element.getBoundingClientRect();
+  const leading = (parseFloat(getComputedStyle(found.element.parentElement!).lineHeight) - box.height) / 2;
+  const away = Math.max(box.top - y, y - box.bottom);
+  // No line height to read (`normal`): the whole strip.
+  // Rounded up: a pointer's position is a whole pixel, the box's is not.
+  return Number.isNaN(leading) || away <= Math.max(Math.ceil(leading), 1) ? found : null;
+}
+
 /** The formula the pointer is on, an inline one from its strip too. */
 function formulaAt(view: EditorView, event: MouseEvent) {
   if (typeof document.elementFromPoint !== "function") return formulaUnder(view, event.target);
   const at = (dy: number) => formulaUnder(view, document.elementFromPoint(event.clientX, event.clientY + dy));
-  const inline = (found: ReturnType<typeof at>) => (found?.element.matches(".lx-md-math") ? found : null);
-  return at(0) ?? inline(at(STRIP_PX)) ?? inline(at(-STRIP_PX));
+  return at(0) ?? ownLine(at(STRIP_PX), event.clientY) ?? ownLine(at(-STRIP_PX), event.clientY);
 }
 
-function pointAt(view: EditorView, event: MouseEvent): Point | null {
+/** A point and where the pointer was; `stroke` is the fraction or root a press on its bar or sign starts from. */
+type Held = Point & Spot & { stroke?: End | null };
+
+function pointAt(view: EditorView, event: MouseEvent): Held | null {
+  const x = event.clientX;
+  let y = event.clientY;
   const formula = formulaAt(view, event);
   if (formula) {
+    // From the strip, the column decides the symbol, not whichever reaches highest or lowest.
+    const box = formula.element.getBoundingClientRect();
+    if (box.height > 4) y = Math.min(Math.max(y, box.top + 2), box.bottom - 2);
     const read = readAt(view, formula.pos);
-    const end = read && nearestEnd(read.reading, event.clientX, event.clientY);
-    return { pos: formula.pos, inside: end ? { ...read, end } : "whole" };
+    const end = read && nearestEnd(read.reading, { x, y });
+    return { pos: formula.pos, inside: end ? { ...read, end } : "whole", x, y };
   }
-  const found = view.posAtCoords({ left: event.clientX, top: event.clientY });
-  return found ? { pos: found.pos } : null;
+  const found = view.posAtCoords({ left: x, top: y });
+  return found ? { pos: found.pos, x, y } : null;
+}
+
+/** What a drag between two points selects. */
+function between(doc: EditorState["doc"], anchor: Held, head: Held): Selection {
+  const a = anchor.inside;
+  const b = head.inside;
+  if (a && a !== "whole" && b && b !== "whole" && anchor.pos === head.pos) {
+    const ends = anchor.stroke ? [anchor.stroke, b.end] : endsBetween(a.reading, anchor, head);
+    if (ends) return selectionBetween(doc, { pos: anchor.pos, inside: { ...a, end: ends[0]! } }, { pos: head.pos, inside: { ...b, end: ends[1]! } });
+  }
+  // One end in a formula and the other outside it. A formula and the text right before it share a position; the text comes first.
+  const forward = anchor.pos < head.pos || (anchor.pos === head.pos && !a);
+  const entered = (point: Held, first: boolean): Point => {
+    const inside = point.inside;
+    if (!inside || inside === "whole") return point;
+    const end = point.stroke ?? endInto(inside.reading, point, first);
+    return end ? { pos: point.pos, inside: { ...inside, end } } : point;
+  };
+  return selectionBetween(doc, entered(anchor, forward), entered(head, !forward));
 }
 
 /** A drag under way; `selection` is what it means while it is over, or started on, a formula. */
-type Drag = { anchor: Point; selection: Selection | null };
+type Drag = { anchor: Held; selection: Selection | null };
 const drags = new WeakMap<EditorView, Drag>();
+/** Where the last drag over a formula started, for a Shift-press to extend. */
+const extents = new WeakMap<EditorView, { anchor: Held; selection: Selection }>();
+
+function drawDrag(view: EditorView, drag: Drag, head: Held) {
+  drag.selection = between(view.state.doc, drag.anchor, head);
+  extents.set(view, { anchor: drag.anchor, selection: drag.selection });
+  show(view, drag.selection);
+}
 
 /** What a drag under way on a formula selects, which the browser's own range cannot show on an editable page. */
 export function draggedSelection(view: EditorView): Selection | null {
@@ -109,8 +156,29 @@ function stale(view: EditorView, point: Point): boolean {
   return !isFormula(node) || (point.inside !== "whole" && node!.attrs.tex !== point.inside.formula.tex);
 }
 
+/** Shift: from where the selection started to the formula pressed, or from a piece of a formula to anywhere. */
+function extend(view: EditorView, event: MouseEvent): boolean {
+  const { selection } = view.state;
+  const kept = extents.get(view);
+  // Both ways, as in `show`.
+  const from = kept && kept.selection.eq(selection) && selection.eq(kept.selection) && kept.selection.$anchor.doc === view.state.doc ? kept.anchor : null;
+  if (!formulaUnder(view, event.target) && !(from && selection instanceof PartSelection)) return false;
+  event.preventDefault();
+  if (view.editable) view.focus();
+  const drag: Drag = { anchor: from ?? { pos: selection.anchor, x: 0, y: 0 }, selection: null };
+  drags.set(view, drag);
+  const move = (next: MouseEvent) => {
+    const head = pointAt(view, next);
+    if (head && !stale(view, drag.anchor)) drawDrag(view, drag, head);
+  };
+  move(event);
+  follow(view, move, () => {});
+  return true;
+}
+
 function press(view: EditorView, event: MouseEvent): boolean {
-  if (event.button !== 0 || event.shiftKey || event.ctrlKey || drafting(view.state)) return false;
+  if (event.button !== 0 || event.ctrlKey || drafting(view.state)) return false;
+  if (event.shiftKey) return extend(view, event);
   const formula = formulaUnder(view, event.target);
   if (!formula) {
     pressText(view, event);
@@ -121,18 +189,19 @@ function press(view: EditorView, event: MouseEvent): boolean {
   // A press on the formula already selected keeps its field, so the focus stays there until a drag starts.
   const selected = selection instanceof NodeSelection && selection.from === formula.pos;
   if (view.editable && !selected) view.focus();
-  const anchor = pointAt(view, event) ?? { pos: formula.pos, inside: "whole" as const };
+  const anchor: Held = pointAt(view, event) ?? { pos: formula.pos, inside: "whole", x: event.clientX, y: event.clientY };
+  const reading = anchor.inside && anchor.inside !== "whole" ? anchor.inside.reading : null;
+  anchor.stroke = reading && strokeAt(reading, anchor);
   const drag: Drag = { anchor, selection: null };
   drags.set(view, drag);
   let moved = false;
   const move = (next: MouseEvent) => {
-    if (!moved && Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) < DRAG_PX) return;
+    const far = Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY);
+    if (!moved && far < DRAG_PX && !(far >= SHORT_DRAG_PX && reading && crossed(reading, anchor, next.clientX))) return;
     if (!moved && view.editable) view.focus();
     moved = true;
     const head = pointAt(view, next);
-    if (!head || stale(view, anchor)) return;
-    drag.selection = selectionBetween(view.state.doc, anchor, head);
-    show(view, drag.selection);
+    if (head && !stale(view, anchor)) drawDrag(view, drag, head);
   };
   follow(view, move, () => {
     if (!moved && !stale(view, anchor)) click(view, formula.pos, anchor, event.detail);
@@ -140,25 +209,27 @@ function press(view: EditorView, event: MouseEvent): boolean {
   return true;
 }
 
-/** A drag that starts in text is the browser's, until it runs onto a formula. */
+/** A drag that starts in text is the browser's, until it runs onto a formula; from a formula's strip it starts on the formula. */
 function pressText(view: EditorView, press: MouseEvent) {
   let drag: Drag | null = null;
   follow(view, (next) => {
     // Folding, zooming and resizing take their presses by preventing them, after this handler has seen them.
     if (press.defaultPrevented) return;
     if (!drag) {
+      // A click that slips stays a click.
+      if (Math.hypot(next.clientX - press.clientX, next.clientY - press.clientY) < DRAG_PX) return;
       // Asked at the first move, before the page can have scrolled.
-      const anchor = view.posAtCoords({ left: press.clientX, top: press.clientY });
+      const anchor = pointAt(view, press);
       if (!anchor) return;
-      drag = { anchor: { pos: anchor.pos }, selection: null };
+      drag = { anchor, selection: null };
       drags.set(view, drag);
     }
     const head = pointAt(view, next);
     if (!head || stale(view, drag.anchor)) return;
-    if (!head.inside && !drag.selection) return;
-    drag.selection = selectionBetween(view.state.doc, drag.anchor, head);
-    show(view, drag.selection);
-    if (!head.inside) drag.selection = null;
+    const text = !head.inside && !drag.anchor.inside;
+    if (text && !drag.selection) return;
+    drawDrag(view, drag, head);
+    if (text) drag.selection = null;
   }, () => {});
 }
 
@@ -180,7 +251,9 @@ function follow(view: EditorView, move: (event: MouseEvent) => void, release: ()
     following.delete(view);
   };
   following.set(view, end);
-  const up = () => {
+  const up = (event: MouseEvent) => {
+    // Where the button is let go, which may be past the last move.
+    move(event);
     end();
     release();
   };

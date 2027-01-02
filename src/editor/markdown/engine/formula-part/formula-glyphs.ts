@@ -21,6 +21,8 @@ export type Ink = {
   end: End | null;
   /** A space stands before it on the page. */
   space: boolean;
+  /** A fraction's bar or a radical's sign, which a press may start on. */
+  stroke: "bar" | "radical" | null;
   rects: () => DOMRect[];
 };
 
@@ -82,6 +84,12 @@ function markedRendering(formula: Formula) {
   return result;
 }
 
+function strokeOf(node: Node, item: Tree["items"][number] | undefined): Ink["stroke"] {
+  if (!(node instanceof Element)) return null;
+  if (node.classList.contains("frac-line")) return "bar";
+  return node.classList.contains("hide-tail") && item?.command === "\\sqrt" ? "radical" : null;
+}
+
 /** `drawn` is the formula's `.katex-html` as the page has it. */
 export function readFormula(drawn: Element, formula: Formula): Reading | null {
   const reference = markedRendering(formula);
@@ -96,6 +104,7 @@ export function readFormula(drawn: Element, formula: Formula): Reading | null {
       // A scripted item's own marks are its base's; its scripts hold items of their own.
       end: item ? { item, onBase: item.kind === "scripted" } : null,
       space: mark.space,
+      stroke: strokeOf(mark.node, item),
       rects: () => {
         if (!(mark.node instanceof Text)) return [(mark.node as Element).getBoundingClientRect()];
         const range = document.createRange();
@@ -109,23 +118,6 @@ export function readFormula(drawn: Element, formula: Formula): Reading | null {
 }
 
 export const isHeld = (piece: Piece, ink: Ink) => Boolean(ink.end && holds(piece, ink.end.item, ink.end.onBase));
-
-/** The symbol nearest a point: the end a press or a drag over the formula means. */
-export function nearestEnd(reading: Reading, x: number, y: number): End | null {
-  let best: End | null = null;
-  let distance = Infinity;
-  for (const ink of reading.ink) {
-    if (!ink.char || !ink.end) continue;
-    for (const rect of ink.rects()) {
-      const dx = Math.max(rect.left - x, 0, x - rect.right);
-      // Rows are told apart before columns: a numerator from its denominator.
-      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
-      const from = dx * dx + 4 * dy * dy + Math.hypot(x - (rect.left + rect.right) / 2, y - (rect.top + rect.bottom) / 2) / 1000;
-      if (from < distance) [best, distance] = [ink.end, from];
-    }
-  }
-  return best;
-}
 
 /** The piece's symbols as plain text, spaced as the page spaces them. */
 export const pieceText = (reading: Reading, piece: Piece) => spelled(reading.ink.filter((ink) => isHeld(piece, ink)));

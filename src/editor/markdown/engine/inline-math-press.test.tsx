@@ -53,13 +53,16 @@ describe("pressing an inline formula", () => {
     expect(formulaField()).toHaveFocus();
   });
 
-  it("leaves a Shift-press on the formula, and a press beside it, to the editor", async () => {
-    const { editor, glyph } = await renderFormula("Before $x^2$ after.");
+  it("extends the selection on a Shift-press on the formula, and leaves a press beside it to the editor", async () => {
+    const { editor, position, glyph } = await renderFormula("Before $x^2$ after.");
     act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2))));
     // ProseMirror's own press handling hit-tests the point; jsdom has no layout to hit.
-    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => null });
-    expect(fireEvent.mouseDown(glyph, { button: 0, shiftKey: true })).toBe(true);
+    const under = (element: Element | null) => Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => element });
+    under(glyph);
+    expect(fireEvent.mouseDown(glyph, { button: 0, shiftKey: true })).toBe(false);
     fireEvent.mouseUp(glyph, { button: 0, shiftKey: true });
+    expect([editor.state.selection.from, editor.state.selection.to]).toEqual([2, position + 1]);
+    under(null);
     const paragraph = surface().querySelector("p")!;
     expect(fireEvent.mouseDown(paragraph, { button: 0 })).toBe(true);
     fireEvent.mouseUp(paragraph, { button: 0 });

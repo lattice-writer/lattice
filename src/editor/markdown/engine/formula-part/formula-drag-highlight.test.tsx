@@ -52,7 +52,8 @@ async function dragFromText() {
   const rightEdge = () => Math.max(0, ...[...(document.querySelector(".lx-md-selection-shape path")?.getAttribute("d") ?? "").matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((pair) => Number(pair[1])));
 
   act(() => view.focus());
-  fireEvent.mouseDown(view.dom.querySelector("p")!, { clientX: 1, clientY: 5, button: 0, buttons: 1 });
+  // Above every formula: the text before it, wherever a test says the formula is drawn.
+  fireEvent.mouseDown(view.dom.querySelector("p")!, { clientX: 1, clientY: -8, button: 0, buttons: 1 });
   act(browserDrags);
   await new Promise((done) => setTimeout(done, 50));
   // Frames run by hand from here: a paint may come before `selectionchange` does.
