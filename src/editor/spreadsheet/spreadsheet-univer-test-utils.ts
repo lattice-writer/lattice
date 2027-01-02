@@ -102,6 +102,7 @@ export function makeApi(records: UniverRecords) {
       return true;
     }),
     getActiveWorkbook: () => active,
+    getFormula: () => ({ executeCalculation: vi.fn() }),
     createMenu: (item: MockMenuItem) => {
       const menu: { item: MockMenuItem; path?: string } = { item };
       records.menus.push(menu);
