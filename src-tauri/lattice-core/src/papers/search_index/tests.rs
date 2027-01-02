@@ -200,6 +200,16 @@ fn rebuilds_an_index_that_cannot_be_read() {
     assert!(!library.sync_wrote());
 }
 
+/// With no paper to index nothing is ever committed, so the index on disk
+/// has no payload. The next launch keeps it instead of rebuilding it.
+#[test]
+fn keeps_the_index_of_a_library_without_papers() {
+    let library = Library::new(&[]);
+    assert!(!library.sync_wrote());
+    OPEN.lock().unwrap().remove(&library.index());
+    assert!(open_index(&library.index()).unwrap().indexed.is_empty());
+}
+
 /// The writer lock can stay busy for a moment after its writer went: a
 /// child process spawned meanwhile holds a copy of its descriptor until it
 /// execs. A sync waits that out. A lock held for longer is another process's

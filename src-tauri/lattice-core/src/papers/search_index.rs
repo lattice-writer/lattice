@@ -218,15 +218,19 @@ fn open_index(dir: &Path) -> tantivy::Result<OpenIndex> {
     let (schema, fields) = schema();
     let (index, indexed) = if dir.join("meta.json").exists() {
         let index = Index::open_in_dir(dir)?;
-        let payload = index.load_metas()?.payload.and_then(|payload| {
-            serde_json::from_str::<Payload>(&payload)
+        let metas = index.load_metas()?;
+        let papers = match metas.payload {
+            Some(payload) => serde_json::from_str::<Payload>(&payload)
                 .ok()
                 .filter(|payload| payload.schema == SCHEMA_VERSION)
-        });
-        let Some(payload) = payload.filter(|_| index.schema() == schema) else {
+                .map(|payload| payload.papers),
+            // Made for a library without papers: nothing was committed yet.
+            None => metas.segments.is_empty().then(BTreeMap::new),
+        };
+        let Some(papers) = papers.filter(|_| index.schema() == schema) else {
             return Err(TantivyError::SchemaError(format!("not schema {SCHEMA_VERSION}")));
         };
-        (index, payload.papers)
+        (index, papers)
     } else {
         fs::create_dir_all(dir)?;
         (Index::create_in_dir(dir, schema)?, BTreeMap::new())
