@@ -356,7 +356,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <li><strong>已核对无误</strong>——与正式发表记录一致的条目。</li>
 </ul>
 <p><strong>应用</strong> 把一条修正写进 <code>.bib</code>；<strong>全部应用</strong> 采纳所有安全的补全和预印本升级，有争议的值留给你决定。报告会随项目保存，下次打开还在。</p>
-<p>检查引用还会列出 PDF 里印不对的标题，比如公式被写成了代码，或者希腊字母直接打在文字里。<strong>改好标题</strong> 只改这一条的标题，引用键不变；报告开着时可以撤销。</p>
+<p>检查引用还会列出 PDF 里印不对的标题，比如公式被写成了代码，或者希腊字母直接打在文字里。<strong>改好标题</strong> 只改这一条的标题，引用键不变；报告开着时可以撤销。单独出现的 <code>_</code>、<code>^</code>、<code>&amp;</code>、<code>#</code>、<code>%</code> 会按原字符写入；想要下标，请把公式放在美元符号之间。像纯文字里的 <code>x_{ij}</code>、<code>\alpha</code> 这样可能是漏了美元符号的公式的标题，只列出来让你手动改。</p>
 <div class="callout callout-tip" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2a4.3 4.3 0 0 0-2.6 7.7c.5.4.8 1 .9 1.6h3.4c.1-.6.4-1.2.9-1.6A4.3 4.3 0 0 0 8 2Zm-1.5 11.3h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>提示</span></div><div class="callout-body"><p>AI 助手也会通过同一套 <code>bibcite</code> 流水线调用 <code>cite</code> 和 <code>upgrade_bibliography</code>，因此直接让助手「引用 Attention Is All You Need」或「把 arXiv 预印本升级为正式发表版本」，同样会写入经过核验的真实 BibTeX。</p>
 </div></div>
 <h2 id="zotero">Zotero<a class="anchor" href="#zotero" aria-hidden="true">#</a></h2>
