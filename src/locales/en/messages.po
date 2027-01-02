@@ -8944,6 +8944,10 @@ msgstr "Include replies"
 msgid "Include subfolders"
 msgstr "Include subfolders"
 
+#: src/onboarding/get-started-panel.tsx
+msgid "Incomplete"
+msgstr "Incomplete"
+
 #: src/papers/pdf-card.ts
 msgid "Incomplete details"
 msgstr "Incomplete details"
@@ -11085,6 +11089,11 @@ msgstr "Missing style file `{file}`. It is part of the {venue} template and belo
 #: src/build/tex-setup-wizard.tsx
 msgid "Missing tools: {0}"
 msgstr "Missing tools: {0}"
+
+#. placeholder {0}: missingTexParts.join(", ")
+#: src/onboarding/get-started-panel.tsx
+msgid "Missing: {0}"
+msgstr "Missing: {0}"
 
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx

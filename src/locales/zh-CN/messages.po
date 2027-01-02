@@ -8965,6 +8965,10 @@ msgstr "包含回复"
 msgid "Include subfolders"
 msgstr "包含子分类"
 
+#: src/onboarding/get-started-panel.tsx
+msgid "Incomplete"
+msgstr "不完整"
+
 #: src/papers/pdf-card.ts
 msgid "Incomplete details"
 msgstr "信息不全"
@@ -11107,6 +11111,11 @@ msgstr "缺少样式文件 `{file}`。它属于 {venue} 模板，应与 main.tex
 #: src/build/tex-setup-wizard.tsx
 msgid "Missing tools: {0}"
 msgstr "缺少工具：{0}"
+
+#. placeholder {0}: missingTexParts.join(", ")
+#: src/onboarding/get-started-panel.tsx
+msgid "Missing: {0}"
+msgstr "缺少：{0}"
 
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx

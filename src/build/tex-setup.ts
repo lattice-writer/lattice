@@ -50,8 +50,13 @@ function toolOk(report: DoctorReportLike, name: string): boolean {
 export function missingTexToolNames(report: DoctorReportLike | null | undefined): string[] {
   if (!report) return [];
   const missing: string[] = REQUIRED_ALWAYS.filter((name) => !toolOk(report, name));
-  if (!TEX_ENGINES.some((name) => toolOk(report, name))) missing.push("pdflatex");
+  if (!isTexInstalled(report)) missing.push("pdflatex");
   return missing;
+}
+
+/** Whether there is a TeX to build with at all, even one without some of the tools above. */
+export function isTexInstalled(report: DoctorReportLike | null | undefined): boolean {
+  return !!report && TEX_ENGINES.some((name) => toolOk(report, name));
 }
 
 export function isConferenceFontsMissing(report: DoctorReportLike | null | undefined): boolean {
