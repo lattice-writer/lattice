@@ -5,8 +5,8 @@
 //! (`terminal/launch.rs`), which the rows that hold them say.
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, ElementId, Entity, Focusable as _,
-    ParentElement as _, SharedString, Styled as _, Subscription, Window, div,
+    AnyElement, App, AppContext as _, Context, ElementId, Entity, ParentElement as _, SharedString,
+    Styled as _, Subscription, Window, div,
 };
 use gpui_kit::base::slider::{SliderEvent, SliderState};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -624,7 +624,7 @@ fn behaviour(
 
 #[cfg(test)]
 mod tests {
-    use super::monospace_faces;
+    use super::{super::font_choices::installed_families, monospace_faces};
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|name| name.to_string()).collect()
@@ -643,8 +643,10 @@ mod tests {
             "Source Code Pro",
             "Menlo",
         ]);
+        let (listed, more) = monospace_faces(&installed_families(installed));
+        assert_eq!(more, names(&["Helvetica Neue", "SF Pro"]));
         assert_eq!(
-            monospace_faces(installed),
+            listed,
             names(&[
                 "JetBrains Mono",
                 "Lucida Console",
