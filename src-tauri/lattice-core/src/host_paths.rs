@@ -27,6 +27,36 @@ fn windows_home(
         .map(PathBuf::from)
 }
 
+/// This build's folder in the one the XDG variable `variable` names, or in
+/// `default` of the home folder, where Tauri's `app_data_dir` and
+/// `app_cache_dir` are too. `earlier` is where versions up to 0.42 made it:
+/// a folder already there is still used, for it holds what the writer allowed
+/// (shell escape, the agent's folders) and the tools installed in it.
+#[cfg(target_os = "linux")]
+pub(crate) fn linux_app_folder(variable: &str, default: &str, earlier: &str) -> Option<PathBuf> {
+    linux_app_folder_in(
+        std::env::var_os(variable).map(PathBuf::from),
+        home_dir(),
+        default,
+        earlier,
+        crate::app_identity::identifier(),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn linux_app_folder_in(
+    named: Option<PathBuf>, home: Option<PathBuf>, default: &str, earlier: &str, identifier: &str,
+) -> Option<PathBuf> {
+    let earlier = home.as_ref().map(|home| home.join(earlier).join(identifier));
+    earlier.filter(|folder| folder.is_dir()).or_else(|| {
+        // The XDG specification has a relative path ignored.
+        named
+            .filter(|folder| folder.is_absolute())
+            .or_else(|| home.map(|home| home.join(default)))
+            .map(|folder| folder.join(identifier))
+    })
+}
+
 /// Redact both path separators and Windows' extended-length spelling, also
 /// when a diagnostic was serialized once already and escaped its backslashes.
 pub(crate) fn redact_home(text: &str, home: &str) -> String {
@@ -106,6 +136,28 @@ mod tests {
             Some(PathBuf::from(r"H:\Users\Ada"))
         );
         assert_eq!(windows_home(None, None, None), None);
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_folders_follow_xdg_unless_an_earlier_version_made_one() {
+        let home = crate::test_support::TempDir::new("linux-folders");
+        let folder = |named: Option<&str>, home: Option<PathBuf>| {
+            let named = named.map(PathBuf::from);
+            linux_app_folder_in(named, home, ".local/share", "Library/Application Support", "app")
+        };
+        let at_home = || Some(home.join(""));
+        assert_eq!(folder(None, at_home()), Some(home.join(".local/share/app")));
+        assert_eq!(folder(Some("/data"), at_home()), Some(PathBuf::from("/data/app")));
+        for ignored in ["", "data"] {
+            assert_eq!(folder(Some(ignored), at_home()), Some(home.join(".local/share/app")));
+        }
+        assert_eq!(folder(Some("/data"), None), Some(PathBuf::from("/data/app")));
+        assert_eq!(folder(None, None), None);
+
+        let earlier = home.join("Library/Application Support/app");
+        std::fs::create_dir_all(&earlier).unwrap();
+        assert_eq!(folder(None, at_home()), Some(earlier.clone()));
+        assert_eq!(folder(Some("/data"), at_home()), Some(earlier));
     }
     #[test]
     fn logs_redact_windows_native_slash_extended_and_escaped_paths() {
