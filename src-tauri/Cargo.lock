@@ -7067,6 +7067,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "futures-util",
+ "gtk",
  "lattice-core",
  "lattice-mcp",
  "libc",

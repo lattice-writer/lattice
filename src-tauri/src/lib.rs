@@ -11,6 +11,8 @@ mod app_log;
 mod app_restart;
 mod browser_host;
 mod desktop_window;
+#[cfg(target_os = "linux")]
+mod font_hinting;
 mod ipc;
 #[cfg(any(target_os = "linux", test))]
 mod linux_release_notice;
@@ -160,6 +162,8 @@ fn resources(app: &tauri::App) -> tauri::Result<lattice_core::host::Resources> {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     log::info!(target: "lattice::app", "Lattice {} starting", app.package_info().version);
+    #[cfg(target_os = "linux")]
+    font_hinting::init();
     app.manage(AppState::from_environment());
     app.manage(open_request::OpenRequests::default());
     app.manage(browser_host::BrowserHost::default());

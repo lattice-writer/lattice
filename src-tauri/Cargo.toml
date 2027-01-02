@@ -85,6 +85,10 @@ futures-util = { version = "0.3.33", default-features = false, features = ["std"
 tokio = { version = "1", features = ["sync", "net", "time"] }
 axum = { version = "0.8", features = ["ws"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The GTK that Tauri's windows run on, for its font settings (src/font_hinting.rs).
+gtk = "0.18"
+
 [dev-dependencies]
 lattice-core = { path = "lattice-core", features = ["test-support"] }
 # The mock runtime, to drive the terminal commands through real IPC requests.
