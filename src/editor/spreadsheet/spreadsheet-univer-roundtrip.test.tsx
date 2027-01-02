@@ -224,7 +224,7 @@ describe("SpreadsheetEditor over Univer", () => {
     ["typed over another formula", "B6", ({ sheet }) => sheet().getRange("B6").setValue("=B3+1"), "=B3+1"],
     ["pasted", "J21", ({ api, sheet }) => {
       sheet().getRange("J21").activate();
-      return api.getActiveWorkbook()!.pasteIntoSheet(undefined, "=B3+1");
+      return api.pasteIntoSheet(undefined, "=B3+1");
     }, "=B3+1"],
   ])("saves a formula %s, with its result", async (_label, notation, edit, formula) => {
     const editor = await open(FIXTURE);
