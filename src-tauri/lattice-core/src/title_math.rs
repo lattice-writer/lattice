@@ -8,7 +8,7 @@
 
 use crate::web_metadata::bib_text;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -286,8 +286,16 @@ fn spelled(math: &str) -> String {
             // Braced, so that it can be a script's argument.
             out.push_str(&format!("{{\\ensuremath{{{letter}}}}}"));
         } else if let Some(name) = command_for(symbol) {
-            command(name, &mut out);
-            named = true;
+            // Braced, a Greek letter needs no space before a letter, which the
+            // lists would show.
+            if GREEK.iter().any(|(letter, _)| *letter == symbol)
+                && chars.peek().is_some_and(char::is_ascii_alphabetic)
+            {
+                out.push_str(&format!("{{\\{name}}}"));
+            } else {
+                command(name, &mut out);
+                named = true;
+            }
         } else if symbol == '°' {
             out.push_str(if out.ends_with('^') { "\\circ" } else { "^\\circ" });
             named = true;
@@ -497,6 +505,90 @@ fn symbols_in_text(text: &str) -> String {
     out
 }
 
+/// Commands whose argument may hold `_` and the like as themselves.
+const SHIELDING: [&str; 5] = ["url", "href", "nolinkurl", "path", "ensuremath"];
+
+/// Commands only a formula may hold, besides those that name a symbol.
+const FORMULA_ONLY: &str =
+    "frac sqrt hat bar vec leq geq mathbb mathcal mathrm mathbf mathit mathsf";
+
+/// Those commands and the ones naming a symbol, but for the few text takes.
+static MATH_ONLY: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    ('\u{80}'..='\u{2bff}')
+        .filter(|symbol| !matches!(symbol, '\u{2026}' | '\u{2713}'))
+        .filter_map(command_for)
+        .chain(FORMULA_ONLY.split_whitespace())
+        .collect()
+});
+
+/// A title's text with each character LaTeX would take as markup written as
+/// that character, and whether something is left that may be a formula missing
+/// its dollars (`x_{i}`, `\alpha`, a lone `$`), which is not guessed at. What
+/// stands between two dollars TeX would pair (`$ x $`) is math, left as it is.
+fn specials_in_text(text: &str) -> (String, bool) {
+    let (mut out, mut unsure, mut math) = (String::new(), false, false);
+    let mut rest = text;
+    while let Some(next) = rest.chars().next() {
+        let mut taken = next.len_utf8();
+        let after = &rest[taken..];
+        match next {
+            '\\' => {
+                let name = &after[..after.len()
+                    - after.trim_start_matches(|c: char| c.is_ascii_alphabetic()).len()];
+                taken += name.len().max(after.chars().next().map_or(0, char::len_utf8));
+                let argument = &rest[taken..];
+                if let Some(close) = [("(", "\\)"), ("[", "\\]")]
+                    .iter()
+                    .find(|(open, _)| after.starts_with(open))
+                    .and_then(|(_, close)| rest.find(close))
+                {
+                    taken = close + 2;
+                } else if SHIELDING.contains(&name) && argument.starts_with('{') {
+                    let mut depth = 0;
+                    let close = argument.find(|c| {
+                        depth += match c {
+                            '{' => 1,
+                            '}' => -1,
+                            _ => 0,
+                        };
+                        depth == 0
+                    });
+                    taken += close.map_or(argument.len(), |at| at + 1);
+                } else if matches!(name, "verb" | "begin") {
+                    taken = rest.len();
+                } else {
+                    unsure |= !math && MATH_ONLY.contains(name);
+                }
+                out.push_str(&rest[..taken]);
+            }
+            '$' => {
+                let lone = !math
+                    && after.starts_with(|c: char| c.is_ascii_digit())
+                    && !after.replace("\\\\", "").replace("\\$", "").contains('$');
+                if lone {
+                    // A price's dollar.
+                    out.push_str("\\$");
+                } else {
+                    taken += usize::from(after.starts_with('$'));
+                    math = !math;
+                    out.push_str(&rest[..taken]);
+                }
+            }
+            _ if math => out.push(next),
+            '&' | '%' | '#' => out.extend(['\\', next]),
+            '_' | '^' if after.starts_with('{') => {
+                unsure = true;
+                out.push(next);
+            }
+            '_' => out.push_str("\\_"),
+            '^' => out.push_str("\\textasciicircum{}"),
+            _ => out.push(next),
+        }
+        rest = &rest[taken..];
+    }
+    (out, unsure || math)
+}
+
 /// Text outside a formula, where `\$` and the like already mean the character.
 fn plain(text: &str) -> String {
     // Escapes pair from the left: in `\\%` the percent is not escaped.
@@ -525,13 +617,13 @@ pub(crate) fn bib_title(title: &str) -> String {
 
 /// A title that already is BibTeX (a resolver's or a pasted record's) with its
 /// formulas made to compile. Its text is left as written, but for the symbols
-/// pdfLaTeX cannot print.
+/// pdfLaTeX cannot print and the characters it would take as markup.
 pub(crate) fn portable_title(value: &str) -> String {
     let mut out = String::new();
     let parts = parts(value);
     for (index, part) in parts.iter().enumerate() {
         match part {
-            Part::Text(text) => out.push_str(&symbols_in_text(text)),
+            Part::Text(text) => out.push_str(&symbols_in_text(&specials_in_text(text).0)),
             Part::Math(math, written) => {
                 let Some(formula) = formula(math) else {
                     out.push_str(written);
@@ -618,11 +710,15 @@ pub enum TitleFault {
     Code,
     /// The document does not compile.
     Error,
+    /// The document does not compile, and what the title means is not certain
+    /// enough to rewrite it.
+    Manual,
 }
 
 /// A `.bib` title value an earlier add escaped as plain text, or one holding a
-/// symbol that stops pdfLaTeX, written as adding its paper writes it today.
-/// `None` when there is nothing of the kind to change.
+/// symbol or a bare `_`, `&` and the like that stops pdfLaTeX, written as adding
+/// its paper writes it today. A `Manual` one comes back as it is. `None` when
+/// there is nothing of the kind.
 pub(crate) fn repaired_title(value: &str) -> Option<(TitleFault, String)> {
     // Each formula with its dollars.
     fn formulas(text: &str) -> impl Iterator<Item = String> + '_ {
@@ -644,8 +740,20 @@ pub(crate) fn repaired_title(value: &str) -> Option<(TitleFault, String)> {
             return (written != value).then_some((fault, written));
         }
     }
+    let (mut bare, mut unsure) = (false, false);
+    for part in parts(value) {
+        if let Part::Text(text) = part {
+            let (written, left) = specials_in_text(text);
+            bare |= written != text;
+            unsure |= left;
+        }
+    }
+    if unsure {
+        return Some((TitleFault::Manual, value.to_string()));
+    }
     let written = portable_title(value);
-    (stops_pdflatex(value) && !stops_pdflatex(&written)).then_some((TitleFault::Error, written))
+    ((bare || stops_pdflatex(value)) && !stops_pdflatex(&written))
+        .then_some((TitleFault::Error, written))
 }
 
 /// `value` as a title to show, compare or make a key from: the stand-ins and
@@ -688,7 +796,13 @@ pub(crate) fn comparable_title(value: &str) -> String {
     for part in parts(&value) {
         match part {
             Part::Text(text) => spelled_out.push_str(text),
-            Part::Math(math, _) => spelled_out.push_str(&format!("${}$", spelled(math))),
+            Part::Math(math, _) => {
+                // `{\pi}x` and `\pi x` are one spelling.
+                static BRACED: LazyLock<Regex> =
+                    LazyLock::new(|| Regex::new(r"\{(\\[A-Za-z]+)\}([A-Za-z])").unwrap());
+                let math = spelled(math);
+                spelled_out.push_str(&format!("${}$", BRACED.replace_all(&math, "$1 $2")));
+            }
         }
     }
     let mut out = String::new();

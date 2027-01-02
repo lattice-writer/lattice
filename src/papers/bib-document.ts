@@ -305,7 +305,7 @@ const ACCENTS: Record<string, string> = {
 };
 const LETTERS: Record<string, string> = {
   aa: "å", AA: "Å", ae: "æ", AE: "Æ", oe: "œ", OE: "Œ", o: "ø", O: "Ø", ss: "ß", l: "ł", L: "Ł", i: "ı", j: "ȷ",
-  textendash: "–", textemdash: "—", ldots: "…", dots: "…", textregistered: "®", copyright: "©", S: "§", P: "¶",
+  textendash: "–", textemdash: "—", ldots: "…", dots: "…", textasciicircum: "^", textregistered: "®", copyright: "©", S: "§", P: "¶",
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", zeta: "ζ", eta: "η", theta: "θ",
   kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", chi: "χ",
   psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Pi: "Π", Sigma: "Σ", Phi: "Φ", Omega: "Ω",

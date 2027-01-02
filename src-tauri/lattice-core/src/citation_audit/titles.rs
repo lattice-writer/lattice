@@ -88,7 +88,7 @@ pub fn set_title(
     let entry = &whole[start..end];
     let span = title_span(entry)
         .filter(|span| &entry[span.clone()] == before)
-        .filter(|_| repairs(before, after) || repairs(after, before))
+        .filter(|_| before != after && (repairs(before, after) || repairs(after, before)))
         .ok_or("The bibliography entry changed after the preview. Scan it again.")?;
     let mut next = whole.to_string();
     next.replace_range(start + span.start..start + span.end, after);

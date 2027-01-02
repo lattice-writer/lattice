@@ -91,7 +91,7 @@ preferred-citation:
     let bibtex = cff_bibtex(cff, &repository("doe", "my-tool")).unwrap();
     let entry = crate::project::parse_bibliography(&bibtex).remove(0);
     assert!(bibtex.starts_with("@article{"), "{bibtex}");
-    assert_eq!(entry.title, "A Paper About My\\_Tool");
+    assert_eq!(entry.title, "A Paper About My_Tool");
     assert!(
         bibtex.contains("author = {Doe, Jane and van Beethoven, Ludwig and {The Tool Consortium}}")
     );

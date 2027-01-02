@@ -9454,6 +9454,10 @@ msgstr "文件大小为 {size}，编辑器最多只能打开 {limit} 的文件�
 msgid "It is still cited in the manuscript ({cited})."
 msgstr "稿件中仍有引用（{cited} 处）。"
 
+#: src/papers/bibliography-tidy.tsx
+msgid "It may be a formula or plain text, so edit it by hand."
+msgstr "无法判断这里是公式还是普通文字，请手动修改。"
+
 #: src/settings/grammar-rule-reasons.ts
 msgid "It reads ranges and quantities like “from easy to hard” or “sum to one” as a misspelled “too”."
 msgstr "它会把 “from easy to hard”、“sum to one” 这类表示范围和数量的写法误认为拼错的 “too”。"

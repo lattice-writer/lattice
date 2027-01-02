@@ -81,7 +81,7 @@ Choose **Check all**, or tick specific references and choose **Check selected**.
 
 **Apply** writes one fix into your `.bib`; **Apply all** takes every safe fix that only fills in missing metadata or upgrades a preprint, while leaving disputed values to you. The report is saved with the project so you can pick up where you left off.
 
-Check references also lists titles your PDF cannot print properly, such as a formula written as code or a Greek letter typed as plain text. **Fix title** rewrites only that title and keeps the citation key, and you can undo it while the report is open.
+Check references also lists titles your PDF cannot print properly, such as a formula written as code or a Greek letter typed as plain text. **Fix title** rewrites only that title and keeps the citation key, and you can undo it while the report is open. A bare `_`, `^`, `&`, `#` or `%` is written as that character; for a subscript, put the formula between dollars. A title that may be a formula missing its dollars, such as `x_{ij}` or `\alpha` in plain text, is listed for you to edit by hand.
 
 > [!TIP]
 > The Agent can also run `upgrade_bibliography` and `cite` through the same verified `bibcite` pipeline, so asking the Agent to "cite Attention Is All You Need" or "upgrade my arXiv preprints" produces real, checked BibTeX entries.

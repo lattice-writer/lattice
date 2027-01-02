@@ -32,7 +32,7 @@ fn read_back(value: &str) -> String {
 /// One spelling for what a title may write several ways.
 fn same_spelling(title: &str) -> String {
     // `η` is `\eta`, with the space a letter after it needs.
-    let lettered = LETTERED.replace_all(title, r"\eta $1");
+    let lettered = LETTERED.replace_all(title, r"{\eta}$1");
     let text = lettered.replace('η', r"\eta").replace(r"\lbrace ", "{").replace(r"\rbrace ", "}");
     ESCAPE_ANY
         .replace_all(&text, |found: &regex::Captures<'_>| match &found[1] {
@@ -308,4 +308,90 @@ fn a_math_alphabet_letter_is_written_for_pdflatex_and_reads_back() {
     // A record or a lookup spelling the plain letter is the same title.
     assert_eq!(comparable_title(&bib_title("𝜋0.5 $𝐀$")), comparable_title("π0.5 $A$"));
     assert_eq!(key_title(&bib_title("𝜋0.5: Flow")), "𝜋0.5: Flow");
+}
+
+/// Seen in 0.43.0: Fix title left a bare `x_i` in the title it wrote.
+#[test]
+fn a_repair_leaves_no_bare_character_pdflatex_stops_at() {
+    for (title, written) in [
+        (r"$π$ for x_i", r"{$\pi$} for x\_i"),
+        ("x^2 R&D C# 50% of $1M", r"x\textasciicircum{}2 R\&D C\# 50\% of \$1M"),
+        (r"snake_case \& \url{a_b} \(y_1\)", r"snake\_case \& \url{a_b} \(y_1\)"),
+    ] {
+        assert_eq!(
+            repaired_title(title),
+            Some((TitleFault::Error, written.to_string())),
+            "{title}"
+        );
+        assert_eq!(repaired_title(written), None, "{written}");
+        assert_eq!(portable_title(written), written);
+    }
+    // TeX pairs these dollars though the list of formulas does not.
+    assert_eq!(repaired_title("$ x_i $ nets"), None);
+    // What may be a formula without its dollars is listed and not guessed at.
+    for title in ["x_{ij} nets", r"\alpha_i bounds", "$x_i and π", r"The \mathcal{X} space"] {
+        assert_eq!(repaired_title(title), Some((TitleFault::Manual, title.to_string())), "{title}");
+    }
+    // The title a list reads is still the one written before the repair.
+    let entry = format!("@misc{{k, title={{{}}}}}", portable_title("x^2 of x_i & C#"));
+    assert_eq!(parse_bibliography(&entry).remove(0).title, "x^2 of x_i & C#");
+}
+
+/// Whether TeX would meet `_`, `^`, `&`, `#` or `%` as markup outside a
+/// formula, and whether the value's dollars pair up.
+fn bare_markup(value: &str) -> (bool, bool) {
+    let (mut bare, mut math) = (false, false);
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => _ = chars.next(),
+            '$' => {
+                _ = chars.next_if_eq(&'$');
+                math = !math;
+            }
+            '_' | '^' | '&' | '#' | '%' => bare |= !math,
+            _ => {}
+        }
+    }
+    (bare, !math)
+}
+
+/// Every title of up to four pieces whose braces pair: one with a bare
+/// character is listed, and what Fix title writes has none, is not offered
+/// again and reads in the Papers list as the title did.
+#[test]
+fn every_short_title_a_fix_writes_has_no_bare_markup_and_reads_as_it_did() {
+    const PIECES: [&str; 15] =
+        ["x", "1", " ", "_", "^", "&", "#", "%", "$", "{", "}", r"\_", r"\alpha", "π", "-"];
+    let listed =
+        |value: &str| parse_bibliography(&format!("@misc{{k, title={{{value}}}}}")).remove(0).title;
+    let mut digits = [0usize; 4];
+    let mut fixed = 0;
+    for length in 0..=digits.len() {
+        for mut number in 0..PIECES.len().pow(length as u32) {
+            for digit in digits.iter_mut().take(length) {
+                *digit = number % PIECES.len();
+                number /= PIECES.len();
+            }
+            let title: String = digits[..length].iter().map(|&at| PIECES[at]).collect();
+            let mut depth = 0i32;
+            let paired = title.chars().all(|c| {
+                depth += i32::from(c == '{') - i32::from(c == '}');
+                depth >= 0
+            });
+            if !paired || depth != 0 {
+                continue;
+            }
+            let found = repaired_title(&title);
+            if bare_markup(&title) == (true, true) {
+                assert!(found.is_some(), "not listed: {title:?}");
+            }
+            let Some((TitleFault::Error, after)) = found else { continue };
+            assert_eq!(bare_markup(&after), (false, true), "{title:?} was written {after:?}");
+            assert_eq!(repaired_title(&after), None, "offered again: {title:?} as {after:?}");
+            assert_eq!(listed(&after), listed(&title), "{title:?} was written {after:?}");
+            fixed += 1;
+        }
+    }
+    assert!(fixed > 1_000, "{fixed}");
 }

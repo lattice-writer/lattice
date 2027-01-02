@@ -119,7 +119,12 @@ pub(crate) fn parse_bibliography(bibliography: &str) -> Vec<CitationInfo> {
             let shown = raw.get("title").map(|value| {
                 let symbols = crate::title_math::title_symbols(value);
                 title_source = (symbols != *value).then(|| value.clone());
-                clean_bibliography_value(&symbols).replace("\\$", "$")
+                let mut shown =
+                    clean_bibliography_value(&symbols.replace("\\textasciicircum{}", "^"));
+                for symbol in ["$", "_", "#", "%"] {
+                    shown = shown.replace(&format!("\\{symbol}"), symbol);
+                }
+                shown
             });
             let fields = raw
                 .into_iter()

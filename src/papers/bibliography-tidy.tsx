@@ -6,8 +6,8 @@ import { without } from "./audit-carry-over";
 import { Disclosure } from "./audit-disclosure";
 import { auditIssueText, type CodedAuditIssue } from "./audit-messages";
 
-/** An entry whose title prints as code or stops pdfLaTeX: its `.bib` value as written and as repaired. */
-type TitleRepair = { path: string; key: string; line: number; fault: "code" | "error"; before: string; after: string };
+/** An entry whose title prints as code or stops pdfLaTeX: its `.bib` value as written and as repaired. A `manual` one has no repair. */
+type TitleRepair = { path: string; key: string; line: number; fault: "code" | "error" | "manual"; before: string; after: string };
 export type AuditScanFindings = { issues: ({ path: string; key?: string } & CodedAuditIssue)[]; titleRepairs?: TitleRepair[] };
 type Row = TitleRepair & { fixed?: boolean };
 type Entry = { path: string; key: string; title: string; bibtex: string; inline?: string };
@@ -62,15 +62,16 @@ export function BibliographyTidy<S extends AuditScanFindings & { entries: Entry[
       <h3><AlertTriangle size={13} aria-hidden="true" />{rows.length === 1 ? t`1 title will not print properly` : t`${rows.length} titles will not print properly`}</h3>
       <ul>{rows.map(row => <li key={id(row)}>
         <code>{row.path}, {row.key}</code>
-        <p>{row.fault === "error" ? t`pdfLaTeX stops with an error on this title.` : t`The PDF prints the formula as code.`}</p>
+        <p>{row.fault === "code" ? t`The PDF prints the formula as code.` : t`pdfLaTeX stops with an error on this title.`}</p>
+        {row.fault === "manual" && <p>{t`It may be a formula or plain text, so edit it by hand.`}</p>}
         <dl>
           <dt>{t`Before`}</dt><dd>{row.before}</dd>
-          <dt>{t`After`}</dt><dd>{row.after}</dd>
+          {row.fault !== "manual" && <><dt>{t`After`}</dt><dd>{row.after}</dd></>}
         </dl>
-        <div className="bibliography-audit-detail-actions">
+        {row.fault !== "manual" && <div className="bibliography-audit-detail-actions">
           {row.fixed && <span className="bibliography-audit-tag" data-tone="success"><Check size={11} aria-hidden="true" />{t`Title fixed`}</span>}
           <Button size="compact" variant={row.fixed ? "ghost" : "secondary"} disabled={props.disabled || writing} onClick={() => write(row)}>{row.fixed ? t`Undo` : t`Fix title`}</Button>
-        </div>
+        </div>}
       </li>)}</ul>
     </section>}
     {issues.length > 0 && <Disclosure className="bibliography-audit-local"

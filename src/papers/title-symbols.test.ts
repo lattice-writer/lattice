@@ -106,6 +106,7 @@ describe("title symbols", () => {
   it("keeps a price's dollar and spells a formula in a BibTeX value", () => {
     expect(bibTextToPlain("{$\\pi_{0.5}$} for \\$5.82")).toBe("π0.5 for $5.82");
     expect(bibTextToPlain("Matching for $5.82")).toBe("Matching for $5.82");
+    expect(bibTextToPlain("x\\textasciicircum{}2 of x\\_i")).toBe("x^2 of x_i");
   });
 
   it("converts once, touches only formulas, and matches Rust over every generated title", () => {

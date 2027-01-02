@@ -101,6 +101,7 @@ fn accent_mark(accent: &str) -> Option<char> {
 /// A letter-making command's letter (`\ss` is "ß", `\alpha` "α").
 fn letter(name: &str) -> Option<&'static str> {
     Some(match name {
+        "textasciicircum" => "^",
         "aa" => "å",
         "AA" => "Å",
         "ae" => "æ",
