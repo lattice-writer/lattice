@@ -76,7 +76,7 @@ describe("paper formulas", () => {
     await waitFor(() => expect(reads).toBe(2));
     await expectInvoked("repair_paper_formulas_unasked", { arxivId: ID, projectRoot: ROOT });
     await act(async () => beside.resolve("# Doubled body"));
-    const copy = await findElement(".trellis-snapshot");
+    const copy = await findElement(".trellis-paper-snapshot");
     await waitFor(() => expect(copy).toHaveTextContent("Repaired body"));
   });
 
