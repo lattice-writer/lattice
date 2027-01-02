@@ -9,6 +9,7 @@
  * plugin is installed. A run reports a progress line, then answers after a
  * moment (`?pluginDelay=<ms>`, default 600), so the progress row shows.
  */
+import type { PluginListing } from "../../src/plugins/plugin-registry";
 import { NOT_HANDLED, type Args } from "../mock-backend/tauri-internals";
 
 type Permissions = { projectRead: string[]; networkLocal: number[]; network: string[]; secrets: string[] };
@@ -94,6 +95,9 @@ export function pluginsAnswer(
       return new Promise((resolve) => setTimeout(() => resolve(result(commandId, input)), delay));
     }
     case "plugins_cancel": return null;
+    // Browse's list: fetched, verified and empty.
+    case "plugins_registry":
+      return { plugins: [], verified: true, blockedOffers: {}, fetchedAt: null, status: { kind: "fresh" }, installed: [] } satisfies PluginListing;
     default: return plugins[0];
   }
 }
