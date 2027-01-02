@@ -91,6 +91,22 @@ export function separatedBoxes(boxes: readonly Box[]): Box[] {
   return separated;
 }
 
+/**
+ * A formula symbol's box as the highlight covers it: the browser's box reaches
+ * past the ink above and below, a subscript's past the formula itself, and
+ * neither may make the highlight taller than the whole formula's. Its middle
+ * always stays inside.
+ */
+function symbolBox(symbol: Box, formula: Box): Box {
+  const reach = 0.1 * (symbol.bottom - symbol.top);
+  const middle = (symbol.top + symbol.bottom) / 2;
+  return {
+    ...symbol,
+    top: Math.max(symbol.top + reach, Math.min(formula.top, middle)),
+    bottom: Math.min(symbol.bottom - reach, Math.max(formula.bottom, middle)),
+  };
+}
+
 function boxOf(rect: DOMRect): Box {
   return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
 }
@@ -162,7 +178,9 @@ function selectedContent(range: Range, view: EditorView, metrics: (block: Elemen
         else {
           // The drawing itself may scroll sideways (a long display formula); its text also sits in a clipped MathML copy.
           const clip = clipOf(atom.querySelector(".katex-html")?.closest(".lx-md-math-display") ?? atom.parentElement ?? root);
-          for (const rect of pieces.selected) add(boxOf(rect), block, clip, false);
+          const formula = boxOf(atom.getBoundingClientRect());
+          // Whole: a formula stacks symbols above and below one another, which one row of text height would not reach.
+          for (const rect of pieces.selected) add(symbolBox(boxOf(rect), formula), block, clip, true);
           unselected.push(...pieces.clear.map(boxOf));
         }
       }

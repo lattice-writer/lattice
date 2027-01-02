@@ -21,7 +21,7 @@ export type SelectedBox = Rect & {
   /** The block's font size and line height, in px. */
   em: number;
   pitch: number;
-  /** An inline formula, a chip: the row covers all of it, not a text's height about its middle. */
+  /** An inline formula or one of its symbols, a chip: the row covers all of it, not a text's height about its middle. */
   whole?: boolean;
   /** The sideways scroller's visible part, which nothing of the row may leave. */
   clip?: Rect | null;

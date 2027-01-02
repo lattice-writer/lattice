@@ -110,3 +110,56 @@ it("stays on an inline formula while the pointer is in the thin strip above or b
   move(start, -8);
   expect(view.state.selection.to).toBeLessThan(1 + paragraph.textContent!.indexOf("要花") + 1);
 });
+
+// `\frac{1}{N}\sum_{i=1}^{N} x_i` as WebKit lays it out: [left, top, right, bottom] of each
+// character's box, in the order KaTeX writes them. One visual line, three heights.
+const STACKED = [
+  ["N", 292, 79, 300, 88], ["1", 294, 66, 299, 78], ["∑", 306, 68, 321, 86], ["i", 321, 78, 325, 88], ["=", 325, 76, 333, 88],
+  ["1", 333, 76, 338, 88], ["N", 321, 66, 330, 76], ["x", 341, 70, 350, 84], ["i", 350, 76, 353, 86],
+] as const;
+
+/** Whether the point is painted: even-odd over the outline's corners, which are the path's curve controls. */
+function painted(path: string, x: number, y: number): boolean {
+  let inside = false;
+  for (const loop of path.split("M").slice(1)) {
+    const corners = [...loop.matchAll(/Q(-?[\d.]+) (-?[\d.]+)/g)].map((match) => [Number(match[1]), Number(match[2])] as const);
+    for (const [index, [ax, ay]] of corners.entries()) {
+      const [bx, by] = corners[(index + 1) % corners.length]!;
+      if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+it("covers every symbol a drag took, the lower limit of a sum included", async () => {
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => computedStyle(element.namespaceURI === "http://www.w3.org/1998/Math/MathML" ? element.closest("span")! : element, pseudo));
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  const boxOf = ([, left, top, right, bottom]: (typeof STACKED)[number]) => new DOMRect(left, top, right - left, bottom - top);
+  vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+    const drawing = this.startContainer.parentElement?.closest(".katex-html");
+    if (!drawing) return [] as unknown as DOMRectList;
+    const before = document.createRange();
+    before.setStart(drawing, 0);
+    before.setEnd(this.startContainer, this.startOffset);
+    const symbol = STACKED[before.toString().replace(/[\s\u200b]/g, "").length];
+    return (symbol ? [boxOf(symbol)] : []) as unknown as DOMRectList;
+  });
+  render(<LatticeVisualMarkdownEditor activePath="notes.md" text={"取 $\\frac{1}{N}\\sum_{i=1}^{N} x_i$ 的值。"} onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+  await waitFor(() => expect(document.querySelector(".ProseMirror .katex")).not.toBeNull());
+  const math = document.querySelector(".lx-md-math")!;
+  const drawing = math.querySelector(".katex-html")!;
+  math.setAttribute("contenteditable", "false");
+  const { editor } = document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor };
+  // The formula's own element and its node's, which the drag and the highlight each measure.
+  for (const element of new Set([math, editor.view.nodeDOM(1 + "取 ".length) as Element])) vi.spyOn(element, "getBoundingClientRect").mockReturnValue(new DOMRect(290, 67, 64, 17));
+  vi.spyOn(drawing.querySelector(".frac-line")!, "getBoundingClientRect").mockReturnValue(new DOMRect(292, 77, 9, 1));
+  const at = (index: number) => ({ clientX: boxOf(STACKED[index]!).x + boxOf(STACKED[index]!).width / 2, clientY: boxOf(STACKED[index]!).y + boxOf(STACKED[index]!).height / 2, button: 0, buttons: 1 });
+
+  // From the numerator to the lower limit: the fraction and the sum with both limits.
+  fireEvent.mouseDown(drawing, at(1));
+  fireEvent.mouseMove(drawing, at(3));
+
+  const shown = () => document.querySelector(".lx-md-selection-shape path")?.getAttribute("d") ?? "";
+  await waitFor(() => expect(shown()).not.toBe(""));
+  expect(STACKED.map((_, index) => painted(shown(), at(index).clientX, at(index).clientY))).toEqual([true, true, true, true, true, true, true, false, false]);
+});
