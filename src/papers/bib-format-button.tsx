@@ -85,10 +85,10 @@ export function BibFormatButton({ path, disabled }: { path: string; disabled?: b
                     </ul>
                   </>
                 )}
-            <div className="bib-format-actions">
-              <Button variant="ghost" onClick={() => setOpen(false)}>{t`Cancel`}</Button>
-              <Button disabled={busy || !!preview.unavailable || preview.changes.length === 0} onClick={() => void apply()}>{t`Apply`}</Button>
-            </div>
+          </div>
+          <div className="table-generator-actions">
+            <Button variant="ghost" onClick={() => setOpen(false)}>{t`Cancel`}</Button>
+            <Button disabled={busy || !!preview.unavailable || preview.changes.length === 0} onClick={() => void apply()}>{t`Apply`}</Button>
           </div>
         </SheetDialog>
       )}

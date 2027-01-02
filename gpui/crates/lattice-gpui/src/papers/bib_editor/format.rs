@@ -8,12 +8,17 @@ use lattice_editor::write::{disk, same_file};
 use std::path::PathBuf;
 
 use gpui::{
-    AnyElement, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Task, WeakEntity, Window, anchored, deferred, div, point, px,
+    AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Task,
+    WeakEntity, Window, anchored, deferred, div, point, px,
 };
 use lattice_core::citation_format::{self, FormatChange, FormatPreview};
 use lattice_i18n::t;
-use lattice_ui::{ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, components::Button};
+use lattice_ui::{
+    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
+    components::Button,
+    scrollbar::{FluidScrollbar, ScrollbarFeel},
+};
 
 use super::BibEditor;
 use crate::search::sheet::SheetFrame;
@@ -30,6 +35,7 @@ pub struct FormatSheet {
     root: PathBuf,
     path: String,
     state: State,
+    scroll: ScrollHandle,
     _task: Option<Task<()>>,
 }
 
@@ -45,6 +51,7 @@ impl FormatSheet {
             root,
             path,
             state: State::Reading,
+            scroll: ScrollHandle::new(),
             _task: None,
         };
         sheet.read(cx);
@@ -131,6 +138,7 @@ fn pair(change: &FormatChange, cx: &gpui::App) -> AnyElement {
     };
     div()
         .flex()
+        .flex_none()
         .flex_col()
         .gap(px(4.))
         .child(
@@ -200,13 +208,35 @@ impl Render for FormatSheet {
                 })
                 .into_any_element(),
         ];
+        // The entries scroll by themselves, above the pinned buttons.
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .id("bib-format-body")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .pr(px(12.))
+                    .children(body),
+            )
+            .child(
+                FluidScrollbar::vertical("bib-format-scrollbar", &self.scroll)
+                    .feel(ScrollbarFeel::LIST),
+            )
+            .into_any_element();
         let viewport = window.viewport_size();
         let view = cx.entity().downgrade();
         let sheet = SheetFrame {
             id: "bib-format",
             icon: Icon::WAND_SPARKLES,
             title: t!("Format .bib"),
-            body,
+            body: vec![body],
             actions,
             scrim_closes: true,
         }
