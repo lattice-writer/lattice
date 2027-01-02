@@ -20,7 +20,7 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, State, Window};
 
 const LOGIN_WINDOW: &str = "overleaf-login";
-const TASK: &str = "The Overleaf task";
+pub(super) const TASK: &str = "The Overleaf task";
 const CHAT: &str = "The Overleaf chat task";
 const COMPARISON: &str = "The Overleaf comparison";
 /// Told to every window when Overleaf turns the stored session away, so
@@ -331,9 +331,13 @@ pub async fn overleaf_clone_target(
     .await
 }
 
+use super::overleaf_track_changes::{reopen_local_under_lease, ReopenLocalRequest};
+
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn overleaf_clone_project(
     app: AppHandle,
+    state: State<'_, AppState>,
     window: Window,
     project_id: String,
     name: String,
@@ -347,30 +351,84 @@ pub async fn overleaf_clone_project(
 ) -> Result<String, String> {
     let config = overleaf_config_dir(&app)?;
     let parent = PathBuf::from(parent);
-    let downloaded = run_blocking("The Overleaf download", move || {
-        overleaf::check_download_parent(&parent)?;
-        let access_level = access_level.as_deref();
-        let progress = report_download(window);
-        if adopt.unwrap_or(false) {
-            let target = overleaf::clone_target(&project_id, &name, &parent)?;
-            if target.kind == "occupied" {
-                let existing = Path::new(&target.path);
-                return overleaf::adopt_project(
-                    &config,
-                    &project_id,
-                    &name,
-                    existing,
-                    access_level,
-                );
+    let target_parent = parent.clone();
+    let target_id = project_id.clone();
+    let target_name = name.clone();
+    let target = run_blocking("The Overleaf download", move || {
+        overleaf::check_download_parent(&target_parent)?;
+        overleaf::clone_target(&target_id, &target_name, &target_parent)
+    })
+    .await?;
+    let root = if adopt.unwrap_or(false) && target.kind == "occupied" {
+        let existing = PathBuf::from(&target.path);
+        let existing_canon = std::fs::canonicalize(&existing).unwrap_or_else(|_| existing.clone());
+        let lease = state.lease(&existing_canon, Lease::Exclusive).await;
+        let existing_root = existing_canon.clone();
+        let adopted = run_blocking("The Overleaf download", move || {
+            overleaf::adopt_project_checked(
+                &config,
+                &project_id,
+                &name,
+                &existing_root,
+                access_level.as_deref(),
+            )
+        })
+        .await;
+        if matches!(&adopted, Ok((_, true))) {
+            lease.project.shutdown_realtime();
+        }
+        drop(lease);
+        state.retire_unused_projects();
+        settled(&app, adopted.map(|(path, _)| path)).await?
+    } else if target.kind == "open" {
+        reopen_local_under_lease(
+            &app,
+            state.inner(),
+            ReopenLocalRequest {
+                config,
+                project_id,
+                name,
+                parent,
+                access_level,
+                existing: PathBuf::from(&target.path),
+            },
+        )
+        .await?
+    } else {
+        let dl_config = config.clone();
+        let dl_id = project_id.clone();
+        let dl_name = name.clone();
+        let dl_parent = parent.clone();
+        let dl_access = access_level.clone();
+        let downloaded = run_blocking("The Overleaf download", move || {
+            overleaf::check_download_parent(&dl_parent)?;
+            let progress = report_download(window);
+            let outcome = overleaf::clone_fresh_project(
+                &dl_config,
+                &dl_id,
+                &dl_name,
+                &dl_parent,
+                dl_access.as_deref(),
+                &progress,
+            )?;
+            if matches!(outcome, overleaf::CloneFreshOutcome::Cloned(_)) {
+                overleaf::remember_download_parent(&dl_config, &dl_parent);
+            }
+            Ok(outcome)
+        })
+        .await;
+        match settled(&app, downloaded).await? {
+            overleaf::CloneFreshOutcome::Cloned(root) => root,
+            overleaf::CloneFreshOutcome::AlreadyLinked(existing) => {
+                reopen_local_under_lease(
+                    &app,
+                    state.inner(),
+                    ReopenLocalRequest { config, project_id, name, parent, access_level, existing },
+                )
+                .await?
             }
         }
-        let root =
-            overleaf::clone_project(&config, &project_id, &name, &parent, access_level, &progress)?;
-        overleaf::remember_download_parent(&config, &parent);
-        Ok(root)
-    })
-    .await;
-    let root = settled(&app, downloaded).await?;
+    };
     // Cloned projects start version tracking immediately so the Versions
     // timeline can show what each future sync changed.
     let _ = git::init(&root);
@@ -421,17 +479,23 @@ pub async fn overleaf_reopen_local_copy(
     name: Option<String>, access_level: Option<String>,
 ) -> Result<(), String> {
     let config = overleaf_config_dir(&app)?;
-    let _lease = state.lease(&path, Lease::Shared).await;
-    run_blocking("Overleaf local copy", move || {
+    let raw = PathBuf::from(&path);
+    let canon = std::fs::canonicalize(&raw).unwrap_or(raw);
+    let lease = state.lease(&canon, Lease::Exclusive).await;
+    let reopen_root = canon.clone();
+    let res = run_blocking("Overleaf local copy", move || {
         overleaf::reopen_local_copy(
             &config,
-            Path::new(&path),
+            &reopen_root,
             &project_id,
             name.as_deref(),
             access_level.as_deref(),
         )
     })
-    .await
+    .await;
+    drop(lease);
+    state.retire_unused_projects();
+    res
 }
 
 #[tauri::command]
@@ -562,6 +626,8 @@ pub async fn overleaf_set_paused(
     run_blocking("Overleaf sync setting", move || overleaf::set_paused(&root, paused)).await
 }
 
+/// Enable or disable per-project Overleaf Review sync (only tags this account's edits).
+
 #[tauri::command]
 pub async fn overleaf_probe(
     app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
@@ -654,77 +720,4 @@ pub async fn overleaf_sync(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn full_overleaf_syncs_cannot_exhaust_the_download_allowance() {
-        let now = Instant::now();
-
-        assert!(full_sync_delay(None, now).is_zero());
-        assert_eq!(
-            full_sync_delay(Some(now - Duration::from_secs(3)), now),
-            Duration::from_secs(4)
-        );
-        assert!(full_sync_delay(Some(now - Duration::from_secs(7)), now).is_zero());
-    }
-
-    /// #670: deleting or creating a file waited behind a sync's whole
-    /// download for the project lease, minutes for a large project, and the
-    /// Overleaf delete dialog after it.
-    #[test]
-    fn file_writes_go_ahead_while_a_full_sync_downloads() {
-        let state = AppState::from_environment();
-        let root = "/project/a";
-        tauri::async_runtime::block_on(async {
-            let download = async {
-                // What `delete_project_entry` and `create_project_entry` take.
-                let write = state.structural_lease(root, Lease::Shared);
-                tokio::time::timeout(Duration::from_secs(5), write)
-                    .await
-                    .map(drop)
-                    .map_err(|_| "a file write waited for the download".to_string())
-            };
-            let ((), _lease) = ahead_of_full_sync(&state, root, download).await.unwrap();
-            // The rest of the sync still keeps file writes out.
-            let write = state.lease(root, Lease::Shared);
-            assert!(tokio::time::timeout(Duration::from_millis(100), write).await.is_err());
-        });
-    }
-
-    /// The gate a ZIP download passes: the first goes straight through, one
-    /// within the gap of it waits out the rest, and the stamp is free to
-    /// read meanwhile.
-    #[test]
-    fn a_download_waits_out_the_gap_since_the_previous_one() {
-        let started = Mutex::new(None);
-        let at = Instant::now();
-        wait_for_download_gap(&started);
-        assert!(at.elapsed() < Duration::from_secs(1), "no download before this one");
-
-        // As if the previous download started 6.5 s ago, half a second short
-        // of the 7 s gap.
-        *started.lock().unwrap() = Some(Instant::now() - Duration::from_millis(6500));
-        let at = Instant::now();
-        std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| wait_for_download_gap(&started));
-            std::thread::sleep(Duration::from_millis(100));
-            assert!(!waiting.is_finished(), "the gap is waited out");
-            assert!(started.try_lock().is_ok(), "the stamp is not held while waiting");
-        });
-        assert!(at.elapsed() >= Duration::from_millis(500));
-        assert!(at.elapsed() < Duration::from_secs(3));
-    }
-
-    #[test]
-    fn the_login_return_control_gets_its_page_and_text_as_data() {
-        let login: tauri::Url = "https://www.overleaf.com/login".parse().unwrap();
-        let script = login_return_script(&login, "返回 \"Overleaf\" 登录</script>");
-
-        // The label is a JSON string handed to the script, never spliced in
-        // as code, so no translation can break out of it.
-        assert!(script.ends_with(
-            r#"({"label":"返回 \"Overleaf\" 登录</script>","url":"https://www.overleaf.com/login"});"#
-        ));
-    }
-}
+mod tests;

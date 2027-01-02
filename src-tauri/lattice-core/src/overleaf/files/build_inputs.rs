@@ -11,8 +11,8 @@
 //! what syncs.
 
 use super::super::link::STATE_DIR;
+use super::is_app_folder_name;
 use super::overleafignore::OverleafIgnore;
-use super::APP_FOLDERS;
 use crate::project_fs::ProjectDir;
 use regex::Regex;
 use std::collections::{BTreeSet, VecDeque};
@@ -106,7 +106,7 @@ fn roots(root: &Path, ignore: &OverleafIgnore) -> Vec<String> {
     let walker = walkdir::WalkDir::new(root).into_iter().filter_entry(|entry| {
         entry.depth() == 0
             || !(entry.file_type().is_dir()
-                && APP_FOLDERS.contains(&entry.file_name().to_string_lossy().as_ref()))
+                && is_app_folder_name(&entry.file_name().to_string_lossy()))
     });
     let mut documents = Vec::new();
     for entry in walker.filter_map(Result::ok).filter(|entry| entry.file_type().is_file()) {

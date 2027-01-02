@@ -24,6 +24,9 @@ pub struct OverleafRealtimeState {
     /// Overleaf's main document as this connection last reported it (the join,
     /// then each tree change), which `record_root_document` writes to the link.
     pub root_document: Option<String>,
+    /// True once a `TreeChanged` event has explicitly reported `root_document`
+    /// (distinguishing an explicit `None` from not having received a report yet).
+    pub root_document_reported: bool,
 }
 
 impl OverleafRealtimeState {
@@ -35,6 +38,7 @@ impl OverleafRealtimeState {
         self.joined_paths.clear();
         self.join_receipts.clear();
         self.root_document = None;
+        self.root_document_reported = false;
         self.client.take()
     }
 
@@ -149,5 +153,21 @@ mod tests {
         state.cancel(None);
         assert!(!state.owns(generation_b, &root_b));
         assert!(state.root.is_none());
+        assert!(!state.root_document_reported);
+    }
+
+    #[test]
+    fn root_document_reported_resets_across_connections() {
+        let mut state = OverleafRealtimeState::default();
+        let root = PathBuf::from("/project/a");
+        assert!(!state.root_document_reported);
+        state.begin(root.clone());
+        state.root_document_reported = true;
+        state.root_document = None;
+        assert!(state.root_document_reported);
+        assert!(state.root_document.is_none());
+        state.begin(root);
+        assert!(!state.root_document_reported);
+        assert!(state.root_document.is_none());
     }
 }

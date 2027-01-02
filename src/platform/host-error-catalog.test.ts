@@ -160,6 +160,10 @@ const UNTRANSLATED: Record<string, string> = {
   "paper_pdf_proxy.rs: The response is not a PDF": "the GPUI reader logs it and shows its own translated message",
   "plugins/manifest.rs: This plugin runs no process.": "a plugin with no process declares no commands, so a run stops at its unknown command first",
   "project/open_target.rs: The selected path is neither a file nor a folder.": "logged by startup and single-instance handoff; never returned to the frontend",
+  "overleaf/track_changes_conflict/mod.rs: Invalid base byte range for hunk {idx}.": "the frontend computes UTF-8 byte offsets from the same local base; only a caller bug hits this",
+  "overleaf/track_changes_conflict/mod.rs: Invalid current byte range for hunk {idx}.": "the frontend computes UTF-8 byte offsets from the same local text; only a caller bug hits this",
+  "overleaf/track_changes_conflict/mod.rs: Local base text no longer matches removed slice for hunk {idx}.": "the frontend slices the same local base it sends; only a caller bug hits this",
+  "overleaf/track_changes_conflict/mod.rs: Local text no longer matches added slice for hunk {idx}.": "the frontend slices the same local text it sends; only a caller bug hits this",
 };
 
 /** The attribute of test-only code, including fixtures a shell's tests share (`test-support`). */

@@ -97,6 +97,8 @@ pub async fn overleaf_rt_connect(
     let event_root = root.clone();
     let emit_label = window.label().to_string();
     let emitter = app.clone();
+    let expected_project_id = project_id.clone();
+    let event_project_id = project_id.clone();
     let connecting = RealtimeClient::connect(
         overleaf_rt::RealtimeConfig { user_id, host, cookie, project_id },
         move |event| {
@@ -104,14 +106,19 @@ pub async fn overleaf_rt_connect(
             let owned = event_state.lock().is_ok_and(|mut realtime| {
                 let owns = realtime.owns(generation, &event_root);
                 if let (true, RealtimeEvent::TreeChanged { root_document, .. }) = (owns, &event) {
-                    reported = realtime.root_document != *root_document;
+                    reported = !realtime.root_document_reported
+                        || realtime.root_document != *root_document;
+                    realtime.root_document_reported = true;
                     realtime.root_document = root_document.clone();
                 }
                 owns
             });
             if reported {
                 let (project, root) = (Weak::clone(&event_project), event_root.clone());
-                tauri::async_runtime::spawn(record_root_document(project, root, generation));
+                let expected = event_project_id.clone();
+                tauri::async_runtime::spawn(record_root_document(
+                    project, root, generation, expected,
+                ));
             }
             if owned {
                 let event = ScopedEvent { project_root: &event_root, event };
@@ -136,21 +143,38 @@ pub async fn overleaf_rt_connect(
     // instead of depending on an event that may have been emitted before its
     // listener was registered.
     let tree = client.project();
-    let mut joined = serde_json::to_value(tree).map_err(|error| error.to_string())?;
+    let cancel_owned = |proj: &ProjectResources| {
+        if let Ok(mut realtime) = proj.realtime.lock() {
+            if realtime.owns(generation, &root) {
+                realtime.cancel(Some(&root));
+            }
+        }
+        client.shutdown();
+    };
+    let mut joined = match serde_json::to_value(tree) {
+        Ok(value) => value,
+        Err(error) => {
+            cancel_owned(&project);
+            return Err(error.to_string());
+        }
+    };
     joined["publicId"] = client.public_id().into();
     // The colour our own suggestions are drawn in until Overleaf restates them.
     joined["ownHue"] = overleaf_rt::presence_hue(tree.user_id.as_deref()).into();
-    let mut installed = false;
-    if current_root(&state, &window).is_ok_and(|current| current == root) {
-        let mut realtime = project.realtime()?;
-        if realtime.owns(generation, &root) {
-            realtime.client = Some(Arc::clone(&client));
-            realtime.root_document = tree.root_document.clone();
-            installed = true;
+    let current_matches = current_root(&state, &window).is_ok_and(|current| current == root);
+    let owned_before_lease = if current_matches {
+        match project.realtime() {
+            Ok(realtime) => realtime.owns(generation, &root),
+            Err(error) => {
+                cancel_owned(&project);
+                return Err(error);
+            }
         }
-    }
-    if !installed {
-        client.shutdown();
+    } else {
+        false
+    };
+    if !owned_before_lease {
+        cancel_owned(&project);
         return Err("A newer Overleaf connection replaced this one.".to_string());
     }
     // `joinProject` is the only source for the root folder id required by the
@@ -161,24 +185,104 @@ pub async fn overleaf_rt_connect(
     let root_folder_id = tree.root_folder_id.clone();
     let permission = tree.permission.as_str().to_string();
     let project_name = tree.project_name.clone();
+    let track_changes_capability = tree.track_changes_capability;
     let lease = ProjectLease::take(project, Lease::Exclusive).await;
-    if current_root(&state, &window)? != root {
-        return Err("The project changed before Overleaf could finish connecting.".to_string());
+    let shutdown_if_owned = |proj: &ProjectResources| {
+        if let Ok(mut realtime) = proj.realtime.lock() {
+            if realtime.owns(generation, &root) {
+                realtime.cancel(Some(&root));
+            }
+        }
+        client.shutdown();
+    };
+    let current_ok = current_root(&state, &window);
+    if !matches!(current_ok.as_deref(), Ok(current) if current == root.as_path()) {
+        shutdown_if_owned(&lease.project);
+        return match current_ok {
+            Ok(_) => {
+                Err("The project changed before Overleaf could finish connecting.".to_string())
+            }
+            Err(err) => Err(err),
+        };
     }
-    let root_document = reported_root_document(&lease.project, generation, &root)?;
-    run_blocking("The Overleaf metadata update", move || {
-        overleaf::set_realtime_metadata(
-            &root,
+    let root_document = {
+        let realtime = match lease.project.realtime() {
+            Ok(rt) => rt,
+            Err(err) => {
+                shutdown_if_owned(&lease.project);
+                return Err(err);
+            }
+        };
+        if !realtime.owns(generation, &root) {
+            client.shutdown();
+            return Err("A newer Overleaf connection replaced this one.".to_string());
+        }
+        if realtime.root_document_reported {
+            realtime.root_document.clone()
+        } else {
+            tree.root_document.clone()
+        }
+    };
+    let meta_root = root.clone();
+    let meta_result = run_blocking("The Overleaf metadata update", move || {
+        overleaf::set_realtime_metadata_for_project(
+            &meta_root,
+            &expected_project_id,
             &root_folder_id,
             &permission,
             project_name.as_deref(),
         )?;
-        match root_document {
-            Some(path) => overleaf::record_root_document(&root, path.as_deref()),
-            None => Ok(()),
+        if track_changes_capability != crate::overleaf_rt::TrackChangesCapability::Unknown {
+            if let Err(err) = overleaf::record_track_changes_capability_for_project(
+                &meta_root,
+                &expected_project_id,
+                track_changes_capability,
+            ) {
+                tracing::warn!(error = %err, "Could not persist Overleaf Track Changes capability");
+            }
         }
+        overleaf::record_root_document_for_project(
+            &meta_root,
+            &expected_project_id,
+            root_document.as_deref(),
+        )
     })
-    .await?;
+    .await;
+    if let Err(err) = meta_result {
+        shutdown_if_owned(&lease.project);
+        return Err(err);
+    }
+    let current_ok = current_root(&state, &window);
+    if !matches!(current_ok.as_deref(), Ok(current) if current == root.as_path()) {
+        shutdown_if_owned(&lease.project);
+        return match current_ok {
+            Ok(_) => {
+                Err("The project changed before Overleaf could finish connecting.".to_string())
+            }
+            Err(err) => Err(err),
+        };
+    }
+    let installed = match lease.project.realtime() {
+        Ok(mut realtime) => {
+            if realtime.owns(generation, &root) {
+                realtime.client = Some(Arc::clone(&client));
+                if !realtime.root_document_reported {
+                    realtime.root_document = tree.root_document.clone();
+                }
+                true
+            } else {
+                false
+            }
+        }
+        Err(err) => {
+            shutdown_if_owned(&lease.project);
+            return Err(err);
+        }
+    };
+    if !installed {
+        client.shutdown();
+        return Err("A newer Overleaf connection replaced this one.".to_string());
+    }
     Ok(joined)
 }
 
@@ -195,12 +299,14 @@ fn reported_root_document(
 
 /// Record the main document a tree change reported in the link state, which
 /// the sync rewrites too; one at a time.
-async fn record_root_document(project: Weak<ProjectResources>, root: PathBuf, generation: u64) {
+async fn record_root_document(
+    project: Weak<ProjectResources>, root: PathBuf, generation: u64, expected_project_id: String,
+) {
     let Some(project) = project.upgrade() else { return };
     let lease = ProjectLease::take(project, Lease::Exclusive).await;
     let Ok(Some(path)) = reported_root_document(&lease.project, generation, &root) else { return };
     let _ = run_blocking("Overleaf main document", move || {
-        overleaf::record_root_document(&root, path.as_deref())
+        overleaf::record_root_document_for_project(&root, &expected_project_id, path.as_deref())
     })
     .await;
 }
@@ -312,11 +418,21 @@ pub async fn overleaf_rt_leave_doc(
                 "The Overleaf document ownership changed before it could be released.".to_string()
             );
         }
+        // Cancellation leaves (`checkpoint: null`) are idempotent when a newer
+        // join receipt already replaced ours or the document is no longer joined.
+        if checkpoint.is_none()
+            && realtime.root.as_deref() == Some(root.as_path())
+            && realtime.join_receipts.get(&doc_id).map(String::as_str) != Some(receipt.as_str())
+        {
+            return Ok(());
+        }
         realtime.checkpoint_before_leave(&root, &doc_id, &receipt, checkpoint.as_ref())?;
     }
     client.leave_doc(&doc_id).await?;
     if let Ok(mut realtime) = lease.project.realtime.lock() {
-        if realtime.is_current(&client) {
+        if realtime.is_current(&client)
+            && realtime.join_receipts.get(&doc_id).map(String::as_str) == Some(receipt.as_str())
+        {
             realtime.joined_paths.remove(&doc_id);
             realtime.join_receipts.remove(&doc_id);
         }
@@ -356,10 +472,36 @@ pub async fn overleaf_rt_send_ops(
     tracked: Option<bool>,
 ) -> Result<(), String> {
     let (client, _lease) = live_client(&state, &window, &project_root).await?;
+    let mut send_tracked = tracked.unwrap_or(false);
+    let root = scoped_root(&state, &window, &project_root)?;
+    let link = run_blocking("Overleaf project link", move || overleaf::project_link(&root)).await?;
+    if let Some(link) = link {
+        if link.sync_track_changes {
+            let project = client.project();
+            let effective_cap = if project.track_changes_capability
+                != overleaf_rt::TrackChangesCapability::Unknown
+            {
+                project.track_changes_capability
+            } else if project.track_changes {
+                overleaf_rt::TrackChangesCapability::Supported
+            } else {
+                overleaf_rt::TrackChangesCapability::parse(link.track_changes_capability.as_deref())
+            };
+            if !project.permission.can_suggest()
+                || effective_cap != overleaf_rt::TrackChangesCapability::Supported
+            {
+                return Err(
+                    "Overleaf Review sync is enabled, but this account or project cannot send tracked suggestions."
+                        .to_string(),
+                );
+            }
+            send_tracked = true;
+        }
+    }
     let dup_if_source = dup_if_source.unwrap_or_default();
     let submission =
         overleaf_rt::Submission { dup_if_source: &dup_if_source, hash: hash.as_deref() };
-    client.send_ops(&doc_id, version, ops, tracked.unwrap_or(false), submission).await
+    client.send_ops(&doc_id, version, ops, send_tracked, submission).await
 }
 
 /// Read a joined document's comments and suggestions back from Overleaf.

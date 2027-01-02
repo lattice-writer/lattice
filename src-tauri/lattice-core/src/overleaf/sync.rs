@@ -438,7 +438,32 @@ fn sync_files(
     let agreed = agreed_copy(&state);
     let (ignore, newly_ignored) = (&linked.ignore, &linked.newly_ignored);
     ignored::record(root, &mut state, &mut result, ignore, agreed, newly_ignored, ignored.as_ref());
-    save_state(root, &state)?;
+    // Preserve user-controlled preferences and channel/link metadata written while sync ran.
+    super::link::with_state_lock(root, || {
+        let latest = super::link::load_state(root)?;
+        if latest.project_id != state.project_id {
+            return Err("This project was relinked while syncing.".to_string());
+        }
+        state.sync_via = latest.sync_via;
+        state.permission = latest.permission;
+        state.root_folder_id = latest.root_folder_id;
+        state.root_document = latest.root_document;
+        state.project_name = latest.project_name;
+        state.pending_relocations = latest.pending_relocations;
+        state.sync_track_changes = latest.sync_track_changes;
+        state.auto_move_agent_edits = latest.auto_move_agent_edits;
+        state.unpromoted_track_changes_paths = latest.unpromoted_track_changes_paths;
+        state.accepted_unpromoted_paths = latest.accepted_unpromoted_paths;
+        state.paused = latest.paused;
+        let latest_cap = crate::overleaf_rt::TrackChangesCapability::parse(
+            latest.track_changes_capability.as_deref(),
+        );
+        if latest_cap != crate::overleaf_rt::TrackChangesCapability::Unknown {
+            state.track_changes_capability = latest.track_changes_capability;
+            state.track_changes_checked_at = latest.track_changes_checked_at;
+        }
+        save_state(root, &state)
+    })?;
     renames::forget_old_bases(root, &renames);
     let held = renames.held.keys().chain(&held_back).chain(&stood_down);
     let held = held.chain(&result.edited_during_sync);

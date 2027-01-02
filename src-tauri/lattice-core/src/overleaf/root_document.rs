@@ -3,7 +3,7 @@
 //! (`project::open`). The document builds compile is otherwise the writer's
 //! choice (`Set as main document`), and Overleaf's never switches it.
 
-use super::link::{load_state, save_state};
+use super::link::{load_state, save_state, with_state_lock};
 use std::path::Path;
 
 /// `None` when `root` is not linked to Overleaf; else Overleaf's main document
@@ -20,12 +20,32 @@ pub fn record_root_document(root: &Path, path: Option<&str>) -> Result<(), Strin
     let path = path
         .map(|path| path.trim().replace('\\', "/"))
         .filter(|path| path.to_ascii_lowercase().ends_with(".tex"));
-    let mut state = load_state(root)?;
-    if state.root_document == path {
-        return Ok(());
-    }
-    state.root_document = path;
-    save_state(root, &state)
+    with_state_lock(root, || {
+        let mut state = load_state(root)?;
+        if state.root_document == path {
+            return Ok(());
+        }
+        state.root_document = path;
+        save_state(root, &state)
+    })
+}
+
+/// Like [`record_root_document`], but skips writing if the folder was relinked
+/// to a different Overleaf project meanwhile.
+pub fn record_root_document_for_project(
+    root: &Path, expected_project_id: &str, path: Option<&str>,
+) -> Result<(), String> {
+    let path = path
+        .map(|path| path.trim().replace('\\', "/"))
+        .filter(|path| path.to_ascii_lowercase().ends_with(".tex"));
+    with_state_lock(root, || {
+        let mut state = load_state(root)?;
+        if state.project_id != expected_project_id || state.root_document == path {
+            return Ok(());
+        }
+        state.root_document = path;
+        save_state(root, &state)
+    })
 }
 
 #[cfg(test)]

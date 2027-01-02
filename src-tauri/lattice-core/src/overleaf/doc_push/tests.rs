@@ -304,3 +304,20 @@ fn without_the_live_channel_everything_is_left_to_the_upload_as_before() {
     assert!(LiveDocs::open(&remote, &text, &files(&[("main.tex", "x,y")])).is_none());
     assert!(*hits.lock().unwrap() > 0);
 }
+
+#[test]
+fn live_track_changes_overrides_stale_cached_unsupported() {
+    use crate::overleaf_rt::TrackChangesCapability;
+    assert_eq!(
+        effective_capability(TrackChangesCapability::Unknown, true, Some("unsupported")),
+        TrackChangesCapability::Supported
+    );
+    assert_eq!(
+        effective_capability(TrackChangesCapability::Unknown, false, Some("unsupported")),
+        TrackChangesCapability::Unsupported
+    );
+    assert_eq!(
+        effective_capability(TrackChangesCapability::Unsupported, true, Some("supported")),
+        TrackChangesCapability::Unsupported
+    );
+}

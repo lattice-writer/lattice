@@ -170,7 +170,7 @@ pub(crate) fn safe_zip_entry_name<R: Read + ?Sized>(
     let unsafe_path = file.is_symlink()
         || file.enclosed_name().is_none()
         || trimmed.starts_with('/')
-        || trimmed.split('/').any(|part| part == ".." || part.is_empty());
+        || trimmed.split('/').any(|part| part == "." || part == ".." || part.is_empty());
     #[cfg(windows)]
     let unsafe_path = unsafe_path
         || trimmed
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn import_refuses_entries_that_leave_the_project_and_cleans_up() {
-        for bad in ["../escape.tex", "/abs.tex", "a//b.tex"] {
+        for bad in ["../escape.tex", "/abs.tex", "a//b.tex", "./foo.tex", "a/./b.tex"] {
             let scratch = Fixture::empty("zip-slip");
             let zip_path = scratch.path("evil.zip");
             let mut writer = ZipWriter::new(File::create(&zip_path).unwrap());

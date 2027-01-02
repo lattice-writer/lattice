@@ -7,7 +7,7 @@
 //! line-level merge needs, which is what lets edits to different parts of the
 //! same file land together instead of one side being pushed aside.
 
-use super::link::{load_state, SyncState, STATE_DIR, STATE_FILE};
+use super::link::{load_state, SyncState};
 use super::names::{name_problem, RejectedName};
 use super::review::HistoryFrom;
 use crate::project_fs::ProjectDir;
@@ -58,6 +58,18 @@ pub(super) const BASE_DIR: &str = ".research/overleaf-base";
 
 /// Lattice's own folders (state, versions, legacy agent config), never synced.
 pub(super) const APP_FOLDERS: [&str; 3] = [".research", ".git", ".omp"];
+
+/// True when `name` matches one of Lattice's private app folder names
+/// (matched case-insensitively so Windows/macOS folds cannot slip through).
+pub(super) fn is_app_folder_name(name: &str) -> bool {
+    APP_FOLDERS.iter().any(|dir| name.eq_ignore_ascii_case(dir))
+}
+
+/// True when any path segment of `rel` is one of Lattice's private app folders
+/// (matched case-insensitively so Windows/macOS folds cannot slip through).
+pub(super) fn is_in_app_folder(rel: &str) -> bool {
+    rel.split('/').any(is_app_folder_name)
+}
 
 /// Marks the start of an unresolved conflict; also the guard that stops a file
 /// full of markers from being uploaded to Overleaf.
@@ -221,9 +233,7 @@ pub(super) fn is_excluded(path: &str) -> bool {
     // Legacy `.omp/` folders may hold MCP server config, whose `env` is where
     // someone puts an API key. Uploading it would hand that key to everyone on
     // the Overleaf project and write it into the project's history.
-    let in_app_folder = APP_FOLDERS.iter().any(|dir| {
-        path.strip_prefix(dir).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    });
+    let in_app_folder = is_in_app_folder(path);
     in_app_folder
         || is_transient_pdf_render_path(path)
         || path == ".gitignore"
@@ -299,7 +309,7 @@ pub(super) fn read_local_files(root: &Path) -> Result<LocalFiles, String> {
         let name = e.file_name().to_string_lossy();
         e.depth() == 0
             || !(e.file_type().is_dir()
-                && (APP_FOLDERS.contains(&name.as_ref())
+                && (is_app_folder_name(&name)
                     || relative_slash_path(root, e.path())
                         .is_some_and(|path| is_transient_pdf_render_path(&path))))
     });
@@ -400,22 +410,40 @@ pub(super) fn read_base_copy(root: &Path, rel: &str) -> Option<String> {
 }
 
 pub(super) fn write_base_copy(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), String> {
+    validate_inventory_path(rel)?;
     if !is_mergeable_text(rel, bytes) {
         remove_base_copy(root, rel);
         return Ok(());
     }
-    let path = base_copy_path(root, rel);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(err)?;
+    // Use symlink-refusing atomic writes matching `checkpoint_realtime_text`.
+    write_local_file(root, &format!("{BASE_DIR}/.gitignore"), b"*\n")?;
+    write_local_file(root, &format!("{BASE_DIR}/{rel}"), bytes)
+        .map_err(|e| format!("Could not record the sync base for {rel}: {e}"))
+}
+
+pub(super) fn prune_empty_parent_dirs(project: &ProjectDir, relative: &str, stop_at: Option<&str>) {
+    let mut cur = relative;
+    while let Some((parent, _)) = cur.rsplit_once('/') {
+        if Some(parent) == stop_at {
+            break;
+        }
+        if project.remove_empty_dir(parent).is_err() {
+            break;
+        }
+        cur = parent;
     }
-    // The shadow tree is Lattice's bookkeeping, never the user's work, so keep
-    // it out of the version timeline with a self-ignoring directory.
-    let _ = fs::write(base_copy_path(root, ".gitignore"), "*\n");
-    fs::write(&path, bytes).map_err(|e| format!("Could not record the sync base for {rel}: {e}"))
 }
 
 pub(super) fn remove_base_copy(root: &Path, rel: &str) {
-    let _ = fs::remove_file(base_copy_path(root, rel));
+    if validate_inventory_path(rel).is_err() {
+        return;
+    }
+    let Ok(project) = ProjectDir::open(root) else {
+        return;
+    };
+    let base_rel = format!("{BASE_DIR}/{rel}");
+    let _ = project.remove(&base_rel);
+    prune_empty_parent_dirs(&project, &base_rel, Some(BASE_DIR));
 }
 
 #[derive(serde::Deserialize)]
@@ -428,19 +456,25 @@ pub struct RealtimeCheckpoint {
 /// This is an OT-proven ancestor, not a save of the (possibly AI-edited) file.
 pub fn checkpoint_realtime_text(root: &Path, rel: &str, text: &str) -> Result<(), String> {
     validate_inventory_path(rel)?;
-    let mut state = load_state(root)?;
     if !is_mergeable_text(rel, text.as_bytes()) {
         return Ok(());
     }
-    // Write the copy first. A failure between these atomic writes leaves an
-    // older hash and a genuine shared ancestor, never a new hash with old text.
-    write_local_file(root, &format!("{BASE_DIR}/{rel}"), text.as_bytes())?;
-    write_local_file(root, &format!("{BASE_DIR}/.gitignore"), b"*\n")?;
-    state.files.insert(rel.to_string(), sha256_hex(text.as_bytes()));
-    let now = super::clock::now_ms(&state.host);
-    state.own_writes.insert(rel.to_string(), HistoryFrom::Time(now));
-    let body = serde_json::to_string_pretty(&state).map_err(err)? + "\n";
-    write_local_file(root, &format!("{STATE_DIR}/{STATE_FILE}"), body.as_bytes())
+    let expected_project_id = load_state(root)?.project_id;
+    let hash = sha256_hex(text.as_bytes());
+    super::link::with_state_lock(root, || {
+        let mut state = load_state(root)?;
+        if state.project_id != expected_project_id {
+            return Err("This project was relinked while checkpointing.".to_string());
+        }
+        // Write the copy first. A failure between these atomic writes leaves an
+        // older hash and a genuine shared ancestor, never a new hash with old text.
+        write_local_file(root, &format!("{BASE_DIR}/{rel}"), text.as_bytes())?;
+        write_local_file(root, &format!("{BASE_DIR}/.gitignore"), b"*\n")?;
+        state.files.insert(rel.to_string(), hash);
+        let now = super::clock::now_ms(&state.host);
+        state.own_writes.insert(rel.to_string(), HistoryFrom::Time(now));
+        super::link::save_state(root, &state)
+    })
 }
 
 /// The text both sides last agreed `rel` held — the base copy, while the

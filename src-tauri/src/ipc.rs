@@ -23,6 +23,7 @@ pub(crate) mod overleaf_conflicts;
 pub(crate) mod overleaf_destination;
 pub(crate) mod overleaf_history;
 pub(crate) mod overleaf_realtime;
+pub(crate) mod overleaf_track_changes;
 pub(crate) mod papers;
 pub(crate) mod plugins;
 pub(crate) mod presentation;

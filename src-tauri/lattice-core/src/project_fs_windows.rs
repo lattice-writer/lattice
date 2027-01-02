@@ -221,6 +221,12 @@ impl ProjectDir {
         Ok(())
     }
 
+    pub fn remove_empty_dir(&self, relative: &str) -> Result<(), String> {
+        let (parent, name) = self.parent(relative, false)?;
+        Self::reject_link(&parent, &name)?;
+        parent.remove_dir(&name).map_err(err)
+    }
+
     pub fn prune_json_files(&self, relative: &str, limit: usize) -> Result<(), String> {
         let (directory, _) = self.parent(&format!("{relative}/entry"), false)?;
         let mut names = directory

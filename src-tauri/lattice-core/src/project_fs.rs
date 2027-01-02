@@ -241,6 +241,14 @@ impl ProjectDir {
         Ok(())
     }
 
+    pub fn remove_empty_dir(&self, relative: &str) -> Result<(), String> {
+        let (parent, name) = self.open_parent(relative, false)?;
+        if file_type_at(&parent, &name).map_err(err)? != FileType::Directory {
+            return Err(SYMLINK_REFUSED.into());
+        }
+        fs::unlinkat(&parent, &name, AtFlags::REMOVEDIR).map_err(err)
+    }
+
     pub fn prune_json_files(&self, relative: &str, limit: usize) -> Result<(), String> {
         let (directory, _) = self.open_parent(&format!("{relative}/entry"), false)?;
         let mut names = fs::Dir::read_from(open_directory(&directory, ".").map_err(err)?)
