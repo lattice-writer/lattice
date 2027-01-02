@@ -424,12 +424,12 @@ export function useReferenceImport({
         if (!paper) return result;
         const { addZoteroAnnotations } = await zoteroNotes();
         const { path, added } = await addZoteroAnnotations(root, paper, annotations, labels);
-        const note = added === 0 ? t`Annotations already in ${path}`
+        const annotationsNote = added === 0 ? t`Annotations already in ${path}`
           : added === 1 ? t`1 annotation in ${path}` : t`${added} annotations in ${path}`;
-        return { ...result, note };
+        return { ...result, annotationsNote };
       } catch (reason) {
         const problem = hostErrorMessage(reason);
-        return { ...result, note: t`Could not add the annotations: ${problem}` };
+        return { ...result, annotationsNote: t`Could not add the annotations: ${problem}` };
       }
     }, () => projectRootRef.current === root);
   };

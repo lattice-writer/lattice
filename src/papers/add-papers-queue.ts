@@ -39,9 +39,12 @@ export type PaperAddItem = {
   note?: string;
 };
 
-/** What one import answered, as much of it as a row says; `note` says where its annotations went. */
+/**
+ * What one import answered, as much of it as a row says. The host's own `note`
+ * is English for the Agent, so the row never reads it.
+ */
 export type PaperAddOutcome = {
-  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; note?: string; textGap?: TextGap;
+  citationKey?: string; title?: string; cancelled?: boolean; alreadyImported?: boolean; fetchError?: string; annotationsNote?: string; textGap?: TextGap;
 } | undefined;
 
 /** What a batch is given for each paper. */
@@ -141,7 +144,7 @@ async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperA
       // The converter's stderr ends with its one meaningful "Error: …" line.
       const failure = result.fetchError?.trim().split("\n").filter((line) => line.trim()).pop()?.replace(/^Error:\s*/, "");
       const gap = result.textGap && textGapSentence(result.textGap);
-      const note = [failure && hostErrorMessage(failure), result.note, gap].filter(Boolean).join(" · ") || undefined;
+      const note = [failure && hostErrorMessage(failure), result.annotationsNote, gap].filter(Boolean).join(" · ") || undefined;
       update(id, {
         state: "added", citationKey: result.citationKey, title: result.title || undefined,
         alreadyImported: result.alreadyImported, note,
