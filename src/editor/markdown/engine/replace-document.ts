@@ -177,7 +177,6 @@ export function replaceDocument(editor: Editor, doc: PmNode, caretAtStart = fals
     }
   }
   if (selection instanceof TextSelection && !caretAtStart && !replay) {
-    // The focus has its own place: a selection across the change keeps its two ends.
     const move = changedPosition(current, transaction.doc);
     const $anchor = transaction.doc.resolve(move(selection.anchor));
     const $head = transaction.doc.resolve(move(selection.head));

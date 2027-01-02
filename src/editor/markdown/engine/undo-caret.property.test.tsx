@@ -106,7 +106,6 @@ describe("adding a paragraph after an undo", () => {
     caretAt(editor, end);
     type(editor, "xyz");
     await host.undo();
-    // An edit the serializer spells by rewriting its block undoes to the file's own bytes all the same.
     expect(host.text, context).toBe(file);
     const { selection } = editor.state;
     expect({ from: selection.from, to: selection.to }, context).toEqual({ from: end, to: end });
