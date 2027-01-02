@@ -103,6 +103,17 @@ fn element(rng: &mut Rng, i: u64) -> Value {
     e
 }
 
+/// Equal, reading 3 and 3.0 as one number: a save may write a whole number
+/// without its point.
+fn same(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+        }
+        _ => a.as_f64().map_or(a == b, |a| b.as_f64() == Some(a)),
+    }
+}
+
 /// Rule: a saved board holds every element, every picture an element shows,
 /// the canvas settings and the unknown fields, and reads back as that board.
 #[test]
@@ -151,11 +162,10 @@ fn property_a_saved_board_reads_back_what_was_written() {
         for e in &elements {
             let saved = out[e["id"].as_str().unwrap()];
             for (key, value) in e.as_object().unwrap() {
-                let kept = match (value.as_f64(), saved[key].as_f64()) {
-                    (Some(a), Some(b)) if key != "customData" && key != "fromAnotherProgram" => {
-                        a == b
-                    }
-                    _ => *value == saved[key],
+                let kept = if key == "customData" || key == "fromAnotherProgram" {
+                    *value == saved[key]
+                } else {
+                    same(value, &saved[key])
                 };
                 assert!(kept, "case {case}: {key} {value} became {}", saved[key]);
             }
