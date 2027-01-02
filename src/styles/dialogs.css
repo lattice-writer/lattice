@@ -668,7 +668,11 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
 .settings-body { height: 100%; display: grid; grid-template-columns: var(--settings-nav-width) minmax(0, 1fr); }
 /* Its rows are controls on the dialog's continuous corners, and so is the
    hover fill that glides between them (fluid-hover.css). */
-.settings-nav { --nested-corner-shape: squircle; --nested-corner-smoothing: var(--corner-smoothing); padding: var(--settings-nav-padding-block) var(--settings-nav-padding-inline); border-right: 1px solid var(--border-subtle); background: var(--surface-chrome); overflow-y: auto; }
+.settings-nav { --nested-corner-shape: squircle; --nested-corner-smoothing: var(--corner-smoothing); --settings-nav-inline: var(--settings-nav-padding-inline); --settings-nav-end: var(--settings-nav-padding-block); min-height: 0; display: flex; flex-direction: column; padding: var(--settings-nav-padding-block) var(--settings-nav-inline) 0; border-right: 1px solid var(--border-subtle); background: var(--surface-chrome); }
+/* The search stays put and only the list under it scrolls, so the scrollbar
+   starts below the search instead of at the top of the dialog. */
+.settings-nav > :not(.settings-nav-list) { flex: none; }
+.settings-nav-list { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--settings-nav-inline)); padding: 0 var(--settings-nav-inline) var(--settings-nav-end); overflow-y: auto; }
 .settings-nav-group + .settings-nav-group { margin-top: var(--settings-nav-group-gap); }
 /* The margin equalizes optical rhythm, not box gaps: nav buttons are 32px tall
    around an 18px line box, so adjacent item labels sit 14px apart, while the
@@ -686,6 +690,9 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
 /* The pages sit on the sheet, a step under the dialog, so their cards can
    lift off it. */
 .settings-content { min-width: 0; background: var(--surface-panel); }
+/* The page's scrollbar starts under the floating close rather than running up
+   past it into the dialog's corner. */
+.settings-content > .lattice-scrollbar[data-orientation="vertical"] { --settings-close-band: calc(var(--space-5) + var(--control-size-icon) + var(--space-2)); height: calc(100% - var(--settings-close-band)); margin-top: var(--settings-close-band); }
 /* Search sits above the page list and, while it holds a query, replaces it.
    A result reads as its setting first and its page second; the keyboard's
    result is lit like a hovered page, the one open now carries the accent. */
@@ -1076,7 +1083,7 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
   .settings-modal .settings-body { grid-template-columns: minmax(0, 1fr); }
   .settings-modal .settings-body[data-narrow-view="root"] .settings-content { display: none; }
   .settings-modal .settings-body[data-narrow-view="page"] .settings-nav { display: none; }
-  .settings-modal .settings-nav { padding: var(--space-5) var(--space-6) var(--space-8); border-right: 0; background: var(--surface-panel); }
+  .settings-modal .settings-nav { --settings-nav-inline: var(--space-6); --settings-nav-end: var(--space-8); padding: var(--space-5) var(--settings-nav-inline) 0; border-right: 0; background: var(--surface-panel); }
   .settings-root-title {
     display: block;
     margin: 0 calc(var(--control-size-icon) + var(--space-4)) var(--space-5) var(--space-2);

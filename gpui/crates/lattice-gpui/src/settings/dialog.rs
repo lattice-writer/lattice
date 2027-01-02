@@ -207,6 +207,9 @@ impl SettingsDialog {
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
                 if let InputEvent::Change = event {
                     this.result = 0;
+                    // The search stays put over a scrolled list, whose
+                    // results would otherwise start out of view.
+                    this.nav_scroll.set_offset(point(px(0.), px(0.)));
                     cx.notify();
                 }
             }),

@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll-area";
-import { FluidHoverSurface } from "../components/ui/fluid-hover-surface";
 import { CloseButton } from "../components/ui/icon-button";
 import { SettingsSectionHeader } from "../components/ui/settings-section-header";
 import { SettingsGroup, SettingsRow } from "../components/ui/settings-row";
@@ -319,8 +318,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
         />
         <CloseButton className="settings-close" label={t`Close settings`} tooltip={false} onClick={props.onClose} />
         <div className="settings-body" data-narrow-view={narrowPage ? "page" : "root"}>
-          <nav className="settings-nav fluid-hover-surface" aria-label={t`Settings sections`}>
-            <FluidHoverSurface selector=".settings-nav-group > button" preserveSelection follow={null} />
+          <nav className="settings-nav" aria-label={t`Settings sections`}>
             <h2 className="settings-root-title">{t`Settings`}</h2>
             <SettingsSearch
               inputRef={searchRef}
@@ -330,26 +328,27 @@ export function SettingsDialog(props: SettingsDialogProps) {
               onQueryChange={setSearchQuery}
               current={reveal && reveal.entry.tab === props.tab ? settingsEntryKey(reveal.entry) : null}
               onOpen={openSearchResult}
-            />
-            {!searchQuery.trim() && settingsNavGroups.map((group, groupIndex) => (
-              <div key={group.label} className="settings-nav-group" role="group" aria-labelledby={`settings-nav-${groupIndex}`}>
-                <div className="settings-nav-group-label" id={`settings-nav-${groupIndex}`}>{group.label}</div>
-                {group.items.map((item) => (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    className={props.tab === item.tab ? "active" : ""}
-                    aria-current={props.tab === item.tab ? "page" : undefined}
-                    onClick={(event) => openPage(item.tab, event.currentTarget)}
-                  >
-                    <AnimatedProductIcon kind={item.icon} size={15} />
-                    <span title={item.label}>{item.label}</span>
-                    {item.tab === "doctor" && texUpdatesAvailable && <span className="settings-nav-badge" role="img" aria-label={t`Updates available`} />}
-                    <ChevronRight className="settings-nav-chevron" size={14} strokeWidth={1.6} aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            ))}
+            >
+              {!searchQuery.trim() && settingsNavGroups.map((group, groupIndex) => (
+                <div key={group.label} className="settings-nav-group" role="group" aria-labelledby={`settings-nav-${groupIndex}`}>
+                  <div className="settings-nav-group-label" id={`settings-nav-${groupIndex}`}>{group.label}</div>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.tab}
+                      type="button"
+                      className={props.tab === item.tab ? "active" : ""}
+                      aria-current={props.tab === item.tab ? "page" : undefined}
+                      onClick={(event) => openPage(item.tab, event.currentTarget)}
+                    >
+                      <AnimatedProductIcon kind={item.icon} size={15} />
+                      <span title={item.label}>{item.label}</span>
+                      {item.tab === "doctor" && texUpdatesAvailable && <span className="settings-nav-badge" role="img" aria-label={t`Updates available`} />}
+                      <ChevronRight className="settings-nav-chevron" size={14} strokeWidth={1.6} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </SettingsSearch>
           </nav>
           <ScrollArea className="settings-content" viewportRef={settingsViewportRef} fadeEdges={false}>
             <button type="button" className="settings-back" onClick={(event) => closePage(event.currentTarget)}>
