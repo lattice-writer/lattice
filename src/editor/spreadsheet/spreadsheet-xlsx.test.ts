@@ -49,6 +49,23 @@ describe("spreadsheetWorkbookToXlsx", () => {
     expect(exported.getCell("B1").isMerged).toBe(true);
   });
 
+  it("writes shrink to fit from the shrink style, never from clipping or on wrapped text", async () => {
+    const source = createDefaultSpreadsheet("Results").workbook;
+    source.sheets[source.sheetOrder[0]].cellData = {
+      0: {
+        0: { v: "shrunk", s: { stf: 1 } },
+        1: { v: "clipped", s: { tb: 2 } },
+        2: { v: "wrapped", s: { tb: 3, stf: 1 } },
+      },
+    };
+
+    const exported = await exportAndReload(source, "Sheet1");
+    expect(exported.getCell("A1").alignment?.shrinkToFit).toBe(true);
+    expect(exported.getCell("B1").alignment?.shrinkToFit).toBeUndefined();
+    expect(exported.getCell("C1").alignment?.wrapText).toBe(true);
+    expect(exported.getCell("C1").alignment?.shrinkToFit).toBeUndefined();
+  });
+
   it("preserves the tutorial workbook's formatting showcase", async () => {
     const exported = await exportAndReload(parseSpreadsheetFile(tutorialSpreadsheetSource)!.workbook, "Illustrative results");
     expect(exported.getCell("A1").font).toMatchObject({ name: "Georgia", size: 16, bold: true });
