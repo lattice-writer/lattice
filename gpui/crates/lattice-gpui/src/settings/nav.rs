@@ -204,22 +204,18 @@ impl SettingsDialog {
         let query = self.fields.search.read(cx).value().to_string();
         self.query = query.clone();
         let searching = !query.trim().is_empty();
-        let mut column = div()
-            .id("settings-nav")
-            .flex()
-            .flex_col()
-            .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.nav_scroll)
-            .map(|this| {
-                if narrow {
-                    this.pt(px(10.)).px(px(12.)).pb(px(16.))
-                } else {
-                    this.py(NAV_PAD_BLOCK).px(NAV_PAD_INLINE)
-                }
-            });
+        let pad_inline = if narrow { px(12.) } else { NAV_PAD_INLINE };
+        // The title and the search stay put; only the list under them
+        // scrolls, so its scrollbar starts below the search.
+        let mut header = div().flex_none().px(pad_inline).map(|this| {
+            if narrow {
+                this.pt(px(10.))
+            } else {
+                this.pt(NAV_PAD_BLOCK)
+            }
+        });
         if narrow {
-            column = column.child(
+            header = header.child(
                 div()
                     .mr(px(36.))
                     .ml(px(4.))
@@ -230,17 +226,26 @@ impl SettingsDialog {
                     .child(t!("Settings")),
             );
         }
-        column = column.child(
+        header = header.child(
             div()
                 .relative()
                 .mb(if narrow { px(16.) } else { NAV_GROUP_GAP })
                 .children(lattice_ui::parity::probe("settings/search"))
                 .child(Field::new(&self.fields.search).search().compact()),
         );
+        let column = div()
+            .id("settings-nav")
+            .flex()
+            .flex_col()
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.nav_scroll)
+            .px(pad_inline)
+            .pb(if narrow { px(16.) } else { NAV_PAD_BLOCK });
         self.nav_hover = None;
         if searching {
             let column = column.child(self.results_list(window, cx));
-            return self.nav_frame(column, narrow, cx);
+            return self.nav_frame(header, column, narrow, cx);
         }
 
         // The gliding fill: one wash that moves to the section under the
@@ -321,14 +326,16 @@ impl SettingsDialog {
                 .children(hover.map(|hover| hover.highlight()))
                 .children(items),
         );
-        self.nav_frame(column, narrow, cx)
+        self.nav_frame(header, column, narrow, cx)
     }
 
-    /// The column's frame: the scrolling column and, over it, the app's
-    /// scrollbar. The frame owns the width, ground and border so the bar's
-    /// track lies over the column's own edge, not outside it.
+    /// The column's frame: the fixed header over the scrolling list, and over
+    /// the list the app's scrollbar. The frame owns the width, ground and
+    /// border so the bar's track lies over the column's own edge, not outside
+    /// it.
     fn nav_frame(
         &self,
+        header: impl IntoElement,
         column: impl IntoElement,
         narrow: bool,
         cx: &mut Context<Self>,
@@ -343,6 +350,8 @@ impl SettingsDialog {
                     ..Default::default()
                 },
             ))
+            .flex()
+            .flex_col()
             .flex_none()
             .h_full()
             .map(|this| {
@@ -355,10 +364,9 @@ impl SettingsDialog {
                         .border_color(palette.line)
                 }
             })
-            .child(column)
-            .child(FluidScrollbar::vertical(
-                "settings-nav-scrollbar",
-                &self.nav_scroll,
+            .child(header)
+            .child(div().relative().flex_1().min_h_0().child(column).child(
+                FluidScrollbar::vertical("settings-nav-scrollbar", &self.nav_scroll),
             ))
             .into_any_element()
     }
