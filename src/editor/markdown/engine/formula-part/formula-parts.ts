@@ -34,6 +34,8 @@ const key = new PluginKey<State>("latticeFormulaParts");
 const SURFACE = ".lx-md-math, .lx-md-math-display";
 /** A press that moves less than this, in px, is a click. */
 const DRAG_PX = 3;
+/** How far above or below an inline formula the pointer is still on it, in px: WebKit gives that strip to the line above. */
+const STRIP_PX = 6;
 let requests = 0;
 
 /** The formula at `pos` as the page draws it, or null where its TeX cannot be told apart symbol by symbol. */
@@ -57,9 +59,16 @@ function formulaUnder(view: EditorView, target: EventTarget | Element | null): {
   return pos == null ? null : { element, pos };
 }
 
+/** The formula the pointer is on, an inline one from its strip too. */
+function formulaAt(view: EditorView, event: MouseEvent) {
+  if (typeof document.elementFromPoint !== "function") return formulaUnder(view, event.target);
+  const at = (dy: number) => formulaUnder(view, document.elementFromPoint(event.clientX, event.clientY + dy));
+  const inline = (found: ReturnType<typeof at>) => (found?.element.matches(".lx-md-math") ? found : null);
+  return at(0) ?? inline(at(STRIP_PX)) ?? inline(at(-STRIP_PX));
+}
+
 function pointAt(view: EditorView, event: MouseEvent): Point | null {
-  const under = typeof document.elementFromPoint === "function" ? document.elementFromPoint(event.clientX, event.clientY) : event.target as Element;
-  const formula = formulaUnder(view, under);
+  const formula = formulaAt(view, event);
   if (formula) {
     const read = readAt(view, formula.pos);
     const end = read && nearestEnd(read.reading, event.clientX, event.clientY);
@@ -72,6 +81,13 @@ function pointAt(view: EditorView, event: MouseEvent): Point | null {
 /** A drag under way; `selection` is what it means while it is over, or started on, a formula. */
 type Drag = { anchor: Point; selection: Selection | null };
 const drags = new WeakMap<EditorView, Drag>();
+
+/** What a drag under way on a formula selects, which the browser's own range cannot show on an editable page. */
+export function draggedSelection(view: EditorView): Selection | null {
+  const selection = drags.get(view)?.selection;
+  // Not once the document has changed under the drag: its positions are the old one's.
+  return selection && selection.$anchor.doc === view.state.doc ? selection : null;
+}
 
 function show(view: EditorView, selection: Selection) {
   // Both ways: a plain text selection calls itself equal to a partial one with the same ends.
