@@ -4,7 +4,7 @@
  * rewritten while closed, so the Agent's tools work the results out here, with
  * Univer's formula engine and nothing drawn.
  */
-import { LogLevel, Univer, UniverInstanceType, type IWorkbookData, type Workbook } from "@univerjs/core";
+import { LifecycleService, LifecycleStages, LocaleType, LogLevel, Univer, UniverInstanceType, type IWorkbookData, type Workbook } from "@univerjs/core";
 import { FUniver } from "@univerjs/core/facade";
 import { UniverFormulaEnginePlugin } from "@univerjs/engine-formula";
 import "@univerjs/engine-formula/facade";
@@ -15,16 +15,25 @@ import { clone, type SpreadsheetWorkbookData } from "./spreadsheet-types";
 const hasFormula = (workbook: SpreadsheetWorkbookData) => workbook.sheetOrder.some((id) =>
   Object.values(workbook.sheets[id].cellData).some((row) => Object.values(row).some((cell) => cell.f || cell.si)));
 
+/** Well past what the largest sheets take, so that a stalled engine is an error rather than an endless tool call. */
+const CALCULATION_TIMEOUT_MS = 60_000;
+
 /** `workbook` with every formula's result worked out from the values it holds now. */
 export async function withFormulaResults(workbook: SpreadsheetWorkbookData): Promise<SpreadsheetWorkbookData> {
   if (!hasFormula(workbook)) return workbook;
-  const univer = new Univer({ logLevel: LogLevel.WARN });
+  // Nothing here is shown, but Univer throws on a message asked for with no locale.
+  const univer = new Univer({ locale: LocaleType.EN_US, locales: { [LocaleType.EN_US]: {} }, logLevel: LogLevel.WARN });
   try {
     univer.registerPlugin(UniverFormulaEnginePlugin);
     univer.registerPlugin(UniverSheetsPlugin);
-    univer.registerPlugin(UniverSheetsFormulaPlugin, { initialFormulaComputing: CalculationMode.FORCED });
+    univer.registerPlugin(UniverSheetsFormulaPlugin, { initialFormulaComputing: CalculationMode.NO_CALCULATION });
     const unit = univer.createUnit<IWorkbookData, Workbook>(UniverInstanceType.UNIVER_SHEET, clone(workbook) as unknown as IWorkbookData);
-    await FUniver.newAPI(univer).getFormula().onCalculationResultApplied();
+    // Outside Node, the engine takes calculations only once Univer counts as
+    // rendered, which nothing but its UI ever declares.
+    univer.__getInjector().get(LifecycleService).stage = LifecycleStages.Rendered;
+    const formula = FUniver.newAPI(univer).getFormula();
+    formula.executeCalculation();
+    await formula.onCalculationResultApplied(CALCULATION_TIMEOUT_MS);
     const computed = unit.save() as unknown as SpreadsheetWorkbookData;
     const output = clone(workbook);
     for (const id of output.sheetOrder) copyValues(output.sheets[id].cellData, computed.sheets[id].cellData);
